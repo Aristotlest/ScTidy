@@ -121,7 +121,7 @@ def main(D, OUT, SEED):
     stage('hvg', t)
     t = time.time()
     a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
-                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_gb=8.0)
+                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_bytes=8_000_000_000)
     stage('scale', t)
     t = time.time()
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=SEED)
@@ -157,6 +157,9 @@ def main(D, OUT, SEED):
         cells[k] = a.obs[c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
+    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # column names used by the R side and by the frozen evidence files (values unchanged).
+    mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_res0.5.csv', index=False)
     tm['write_outputs'] = time.time() - t
     import threadpoolctl

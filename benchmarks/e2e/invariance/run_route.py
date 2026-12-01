@@ -65,7 +65,7 @@ def route(D, seed=1):
     a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000)
     out['hvg'] = h(a.var['highly_variable'].to_numpy()); out['hvg_var_norm'] = h(a.var['variances_norm'].to_numpy())
     a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
-                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_gb=8.0)
+                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_bytes=8_000_000_000)
     out['scaled'] = h(scaled_dense(a.layers['scaled']))
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=seed)
     out['pca'] = h(a.obsm['X_pca']); out['loadings'] = h(a.varm['PCs'])

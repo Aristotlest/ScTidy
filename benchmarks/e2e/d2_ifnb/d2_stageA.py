@@ -80,7 +80,7 @@ def main(D, R, OUT):
         a3[s] = dict(r_column=col[0], max_rel=rel(rv[ok], pv[ok]), n_compared=int(ok.sum()),
                      top2000_set_equal=set(b.var_names[b.var['highly_variable']]) == set(rr.index[rr.notna()]))
     r_hvg = (R / 'hvg.txt').read_text().split()
-    b = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_key='sample')
+    b = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
     v = b.var.loc[b.var['highly_variable']]
     py_hvg = list(v.sort_values(['highly_variable_nbatches', 'highly_variable_rank'], ascending=[False, True]).index)
     a3['consensus'] = dict(set_equal=set(py_hvg) == set(r_hvg), n_only_R=len(set(r_hvg) - set(py_hvg)),
@@ -90,7 +90,7 @@ def main(D, R, OUT):
 
     a.var['r_hvg'] = a.var_names.isin(r_hvg)
     a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
-                   max_value=10, mask_var='r_hvg', allow_dense=True, max_dense_gb=8.0)
+                   max_value=10, mask_var='r_hvg', allow_dense=True, max_dense_bytes=8_000_000_000)
     rs = pd.read_csv(R / 'stageA_scale.csv', index_col=0)
     rs.columns = [c.strip() for c in rs.columns]
     rs = rs.loc[r_hvg, sc_cells].astype(float)
@@ -104,6 +104,9 @@ def main(D, R, OUT):
     a.obs['r_res05'] = pd.Categorical(lab.astype(str), categories=[str(x) for x in sorted(lab.unique())])
     mk = find_all_markers(a, source='layer:lognorm', groupby='r_res05', logfc_threshold=0.1, min_pct=0.1,
                           only_pos=True, max_cells_per_ident=2000, random_seed=42)
+    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # column names used by the R side and by the frozen evidence files (values unchanged).
+    mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_py_on_R_labels.csv', index=False)
     rm = pd.read_csv(R / 'markers_res0.5.csv')
     rm['cluster'] = rm['cluster'].astype(str); mk['cluster'] = mk['cluster'].astype(str)

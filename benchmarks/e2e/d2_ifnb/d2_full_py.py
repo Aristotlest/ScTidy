@@ -6,7 +6,7 @@ Input construction matches d2_full_r.R (demuxlet singlets; Seurat CreateSeuratOb
 min.features=200 then min.cells=3); the resulting cell/feature sets are asserted equal to the R
 run's input_*.txt (R_RUN_DIR, any seed). Then, per the user's workflow:
 scDblFinder port per sample (n_components=50, min_cells=100) -> remove doublets -> pct_mt (^MT-)
--> LogNormalize (1e4) -> vst HVG 2000 per sample + consensus (seurat_v3, batch_key=sample)
+-> LogNormalize (1e4) -> vst HVG 2000 per sample + consensus (seurat_v3, batch_column=sample)
 -> Seurat ScaleData regressing pct_mt (scale.max 10) -> PCA 50 -> harmonypy with the Seurat
 HarmonyIntegration settings (lambda 1, max.iter.cluster 20, epsilon.cluster 1e-5, epsilon.harmony 0.01)
 -> Seurat SNN (harmony dims 1:30, k=20, exact kNN) -> Louvain 0.1-0.9 -> FindAllMarkers port at 0.5
@@ -95,12 +95,12 @@ def main(D, OUT, SEED, RDIR):
     t = time.time()
     a = add_seurat_qc_metrics(a, source='layer:counts', species='human')
     a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm')
-    a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_key='sample')
+    a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
     hvg_mask = a.var['highly_variable'].to_numpy()
     order = a.var.loc[hvg_mask].sort_values(['highly_variable_nbatches', 'highly_variable_rank'],
                                             ascending=[False, True]).index
     a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
-                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_gb=8.0)
+                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_bytes=8_000_000_000)
     tm['normalize_hvg_scale'] = time.time() - t
     t = time.time()
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=SEED)
@@ -130,6 +130,9 @@ def main(D, OUT, SEED, RDIR):
         cells[k] = a.obs[c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
+    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # column names used by the R side and by the frozen evidence files (values unchanged).
+    mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_res0.5.csv', index=False)
     peak_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
     import sctidy, harmonypy, scanpy
