@@ -1,0 +1,9 @@
+{
+  "Seurat": "6.0.1",
+  "SeuratObject": "5.4.0",
+  "R": "R version 4.6.2 (2026-10-29)",
+  "collate": "C",
+  "nfeatures": 200,
+  "layers": ["counts.A", "counts.B"],
+  "columns": ["vf_vst_counts.A_variance.standardized", "vf_vst_counts.A_rank", "vf_vst_counts.B_variance.standardized", "vf_vst_counts.B_rank"]
+}

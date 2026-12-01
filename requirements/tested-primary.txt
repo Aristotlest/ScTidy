@@ -1,0 +1,18 @@
+# Measured direct/project-relevant distributions; NOT a complete lock.
+# No clean-install test; these pins do not guarantee automatic pip compatibility.
+numpy==2.2.6
+numba==0.61.2
+pandas==2.3.1
+scipy==1.15.2
+anndata==0.12.0
+IPython==9.1.0
+scanpy==1.11.3
+scikit-misc==0.5.2
+umap-learn==0.5.9.post2
+igraph==0.11.9
+pydeseq2==0.5.4
+matplotlib==3.10.3
+nbformat==5.11.1
+nbclient==0.11.0
+ipykernel==6.29.5
+jupyter-client==8.6.3

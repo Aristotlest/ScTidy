@@ -1,0 +1,182 @@
+[
+  {
+    "file": "Artistic-2.0.txt",
+    "sha256": "bae466ac8d7100c304fe76632ccc627203a3897d3f7166f3cce00fb9df8c2074"
+  },
+  {
+    "file": "LICENSE",
+    "sha256": "f3335029996473824e696edbaff6bc6802e0e1b699c1990b28b4d0c7792e1e47"
+  },
+  {
+    "file": "pyproject.toml",
+    "sha256": "486ae028997d3c794bd0443c1f37d800769bcadd23b6349ac9e44faec882376b"
+  },
+  {
+    "file": "r-commit.json",
+    "sha256": "699f9eaab16922162585f543a59b594ba7e2beef738119628b77b74d279e4873"
+  },
+  {
+    "file": "tree.json",
+    "sha256": "1786db98b9c04b9c47befd06459f3e51c21c390f69d2c42b60721d50a76afbe1"
+  },
+  {
+    "file": "tests/test_expr_models.py",
+    "sha256": "20d97efd9b792b0c16270030c8b5b58d936c280266fe043aeaaa57e0b62c3dc7"
+  },
+  {
+    "file": "tests/test_clustering_cpp.py",
+    "sha256": "c5bf476ed25886a3a66b65b14f4d7a4ad580e70c474e509d6fb50e15725031f4"
+  },
+  {
+    "file": "tests/_fixtures.py",
+    "sha256": "03b1b3d9f7f7223485e333782ef7b594bc28cc8bbb906f767c32c3ac145e28ea"
+  },
+  {
+    "file": "tests/conftest.py",
+    "sha256": "8bf8d2dbbb901e5e8738396ac0fdf633d6134c3ddc036b37bbc83c031298c460"
+  },
+  {
+    "file": "tests/test_plotting.py",
+    "sha256": "1501dec4c5b70957ce6773bcdcbdccac16b7707f081e2221163162ed0e5333c8"
+  },
+  {
+    "file": "tests/test_learn_graph.py",
+    "sha256": "cf3f8f3cf953a0c7f3c8e8832577df2b9eb58b91b153d9430d6fbfbc3647e8b0"
+  },
+  {
+    "file": "tests/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "file": "tests/test_preprocess.py",
+    "sha256": "3ed1b004dabce591ed9eb79d6b6e0f6b3e2142816155d1cc1e6248fda17b8c18"
+  },
+  {
+    "file": "tests/test_cluster_cells.py",
+    "sha256": "def790a1cb05cd99c95b2e8d6934349f929ffb2c616eec4a17364963ea58e5ad"
+  },
+  {
+    "file": "tests/test_reduce_dimensions.py",
+    "sha256": "c21464e46eca71d674467838bee4fbe300f43c5c5b4d9babb6f65493c9c2be0e"
+  },
+  {
+    "file": "tests/test_alignment.py",
+    "sha256": "f2a2b7d219681cbbcf78e5f87de2dde28555cce604d76fd957cf824891c4e69d"
+  },
+  {
+    "file": "tests/test_graph_test.py",
+    "sha256": "1597662b16da28c76c212ed4363a0e887e011480a07a369e3ad19af469ee0c8b"
+  },
+  {
+    "file": "tests/test_nearest_neighbors.py",
+    "sha256": "d2af5646de0689d34726798eca665c885f809e61a8f58797b99ff0aca45dcd9a"
+  },
+  {
+    "file": "R-original/DESCRIPTION",
+    "sha256": "dc0fbf323e444e4a10e3bbcc6dc414f3c44124e52170e26d457bac69bb2caf35"
+  },
+  {
+    "file": "R-original/LICENSE",
+    "sha256": "1637c70cad982fb636e25d0931ff159eced22f2e049683befea77d5cad85d53e"
+  },
+  {
+    "file": "monocle3/plotting.py",
+    "sha256": "8ea445e0e106ab9651141b3158f2c0ac6e16c30e1dc166dae41064f868a4bbbb"
+  },
+  {
+    "file": "monocle3/_utils.py",
+    "sha256": "ae7683a354ff7e152d061f5c777b988fe45b4ad32d9963ac1f1a9383da1a2b4e"
+  },
+  {
+    "file": "monocle3/label_transfer.py",
+    "sha256": "9545874d2247e775a7ee0e2ca0bc482f52593b9a7b586998e86f58c8c56ddac8"
+  },
+  {
+    "file": "monocle3/_download.py",
+    "sha256": "d2df38c67e22d26ebdb9c1198d4a34ffb1318a0538662043ad4557981739cd83"
+  },
+  {
+    "file": "monocle3/_clustering_cpp.py",
+    "sha256": "7f60fd5bb8b4b17296b8a7269d3cb1b358e798eb83496c4218ee4a7237b9055f"
+  },
+  {
+    "file": "monocle3/reduce_dimensions.py",
+    "sha256": "1165d788987023848b0e488e80f1dd31c8bb10f133c5158e7d3ac2b3bdd2d5f2"
+  },
+  {
+    "file": "monocle3/__init__.py",
+    "sha256": "41de8235b453fc6fcdf9a67073573526f84937054ab5913f88e3075dbcc15553"
+  },
+  {
+    "file": "monocle3/nearest_neighbors.py",
+    "sha256": "cf0e191db8066d4dac087dc80c1abc468eb4896c51937d337bc315126f769616"
+  },
+  {
+    "file": "monocle3/alignment.py",
+    "sha256": "e757ea8eed2db1d4fa81c4e29809f6391a185a850e049f237a679b0786684599"
+  },
+  {
+    "file": "monocle3/_accessors.py",
+    "sha256": "5131ffa83b0871a3048b26010384a42501ceb5c95e28febbcb3be05d4e3d5aa1"
+  },
+  {
+    "file": "monocle3/preprocess.py",
+    "sha256": "0cb1875e1f6d233e88f3c3636ad56eeec3707eecb460d929edcdc324cfb03a74"
+  },
+  {
+    "file": "monocle3/graph_test.py",
+    "sha256": "ad371584ccdac075740f23ba7ea734ed2a8b75d4cc20121be75ef40b4100ba74"
+  },
+  {
+    "file": "monocle3/cluster_genes.py",
+    "sha256": "7f670790e0e7f0a45a35763f60b2ee21d2b152569ba1f3b1ca3f776dd20b7fba"
+  },
+  {
+    "file": "monocle3/datasets.py",
+    "sha256": "3237aa7c6cd44b7f27ee32934b12881ecd614b3c25150141d72260b836193f78"
+  },
+  {
+    "file": "monocle3/_batchelor.py",
+    "sha256": "6b3ee88c454503da10f11a317b79c07639a2f7e4591dab8d6cfe26b510f0f7c4"
+  },
+  {
+    "file": "monocle3/plotting_3d.py",
+    "sha256": "dde119d067b99d855155c33578408883ce4ffd8cfc904e245195776e609180d1"
+  },
+  {
+    "file": "monocle3/find_markers.py",
+    "sha256": "ca699077ab1074ae7b19e4725a2d6b53a17f23cdaa92e922ce498d50424c59af"
+  },
+  {
+    "file": "monocle3/order_cells.py",
+    "sha256": "28340330d76bf759bb841256335cc2d2d576369411377f5c65f51762ce88e2a4"
+  },
+  {
+    "file": "monocle3/projection.py",
+    "sha256": "1fd678522a02df2f0c9e1fec087f1ddfea3500cc2332b63d4932826b9543ab47"
+  },
+  {
+    "file": "monocle3/cluster_cells.py",
+    "sha256": "3e55c22e7234c1a320421b03e4f09355ebb909524f7c1adbd3e91700726e7fc8"
+  },
+  {
+    "file": "monocle3/learn_graph.py",
+    "sha256": "ad31f36766e04a97a4e9c60fa076f1cc9a4ceca0a7ccc1e4d06d46798c7dadc0"
+  },
+  {
+    "file": "monocle3/expr_models.py",
+    "sha256": "3977b05f8c130eee37c8ee48540e3c0c5794ca052d05ad63a08c03733e5d38b0"
+  },
+  {
+    "file": "monocle3/_registry.py",
+    "sha256": "28574d6f57cb7d804763d6c53d2773c29686ef4886c0e8630a1d589e245b9280"
+  },
+  {
+    "file": "R-original/R/order_cells.R",
+    "sha256": "1518f6b3eb834fff6c76724c2e5be8a3b51432c39891ba3fa4925c0364a20866"
+  },
+  {
+    "file": "R-original/R/learn_graph.R",
+    "sha256": "a76c4d5350e59407ba02a6a7b4b5a11ecf5cdc39d6c38b3b5164939722ad6fcb"
+  }
+]

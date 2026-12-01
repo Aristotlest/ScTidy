@@ -1,0 +1,26 @@
+Scrublet scoring closure, from official Scrublet 0.2.3 (Samuel Wolock).
+MIT License: see LICENSE. Original source hashes and URLs: SOURCE_MANIFEST.json.
+Original three Python files are preserved verbatim in upstream/*.py.txt.
+
+ScTidy modifications: retain core Scrublet class through call_doublets; omit
+visualization methods. Extract only the transitive helper closure, retaining
+function text and all formulas, defaults, preprocessing branches and thresholds.
+Replace wildcard imports with explicit closure imports. Relocate Annoy import
+to the private _annoy package. No alternative neighbor/PCA/threshold algorithm.
+Require the built private Annoy extension at package import so a broken build
+cannot silently take upstream's sklearn fallback on the default path.
+
+Annoy 1.17.3 (Spotify AB) is included as unmodified C++/Python source under
+_annoy/, licensed Apache-2.0; see _annoy/LICENSE and _annoy/NOTICE. Build uses
+upstream default compiler flags; wheels are platform/CPython-specific and
+-march=native follows upstream (not a portable manylinux compatibility claim).
+NumPy, SciPy and sklearn remain external base dependencies. Matplotlib is
+only needed for explicit helper filter_genes(show_vscore_plot=True). UMAP,
+fa2, community and networkx occur only outside this scoring closure and are not
+required. External scrublet and annoy distributions are not runtime dependencies.
+
+scikit-image 0.26.0 threshold_minimum (with its histogram helper) is ported into
+_threshold.py (BSD-2-Clause thresholding.py / BSD-3-Clause exposure.py; see
+skimage.LICENSE.txt); call_doublets imports it instead of skimage.filters, so
+scikit-image is not a runtime dependency. Only the flattened 1-D histogram path
+is retained; formulas, smoothing loop and errors are unchanged.

@@ -1,0 +1,39 @@
+ScTidy vendors a pinned upstream pybanksy 1.3.5 BANKSY feature-construction closure.
+Upstream: https://github.com/prabhakarlab/Banksy_py
+Release: https://pypi.org/project/pybanksy/1.3.5/
+Authors (distribution metadata): Nigel Chou, Yifei Yue, Vipul Singhal.
+Publication URL (distribution metadata): https://www.nature.com/articles/s41588-024-01664-3
+Distributed under the GNU General Public License version 3 (GPL-3.0); the
+unmodified license text shipped with the distribution (LICENSE.md) is in LICENSE.
+
+Source: the pybanksy 1.3.5 distribution installed in the sctidy environment
+(every original file below matches the SHA-256 in the distribution RECORD).
+SOURCE_MANIFEST.json records the SHA-256 of every original file used, of every
+vendored file and of the license, with per-file changes. Original line endings
+are kept (main.py, csr_operations.py and _time_utils.py use CRLF, as upstream).
+
+Retained closure: banksy/initialize_banksy.py (initialize_banksy),
+banksy/embed_banksy.py (generate_banksy_matrix, create_nbr_matrix,
+create_mat_list, convert2dense), banksy/main.py (spatial kNN distance graphs,
+distance-decay weights, azimuthal angles and AGF phases, median nearest-neighbour
+distance, z-scoring and lambda-weighted concatenation), banksy/csr_operations.py
+(CSR helpers incl. row normalisation) and banksy_utils/time_utils.py (timer).
+Numerical code is unchanged.
+
+Changes: relative imports; imports outside the closure removed (matplotlib,
+seaborn, igraph, leidenalg, banksy.labels, banksy_utils.plot_utils); the plotting
+functions plot_1d_gaussian and plot_std_per_gene and the Leiden clustering class
+LeidenPartition removed with them; the plotting branches of initialize_banksy
+and generate_banksy_matrix removed, their plot flags default to False and
+requesting a plot raises NotImplementedError. Omitted: cluster_methods (Leiden,
+mclust), labels, plot_banksy, run_banksy, banksy_utils PCA/UMAP, clustering,
+filtering, loading, plotting and reference-data modules. No external banksy,
+banksy_utils, scanpy, leidenalg, igraph, umap, matplotlib or seaborn is imported
+by this runtime closure. The external installed pybanksy remains a test-only
+independent oracle.
+
+Upstream behaviour kept as is: generate_banksy_matrix passes its
+variance_balance argument positionally into the `center` parameter of
+create_nbr_matrix, so with the default variance_balance=False the AGF is
+computed without neighbourhood mean-centring and PCA variance balancing is
+never run through this path. ScTidy calls it with the upstream default.

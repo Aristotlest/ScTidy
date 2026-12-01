@@ -1,0 +1,377 @@
+"""Explicit, ID-aligned access to native AnnData (independent P1 script).
+
+No pipeline activation is needed. Scientific dependencies are local to this
+module, not imported by the standard-library pipeline compiler.
+"""
+from collections.abc import Mapping
+import os
+from typing import NamedTuple, Any
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+from sctidy.tidy_table import _copy_metadata  # noqa: F401  (shared pandas-only helper)
+from sctidy.tidy_table import _metadata_columns as _columns  # noqa: F401  (shared; re-exported)
+from sctidy._threads import single_threaded
+
+
+class Expression(NamedTuple):
+    matrix: Any
+    obs_ids: pd.Index
+    feature_ids: pd.Index
+
+
+def _ids(values, label):
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f'{label} must be a sequence, not a string')
+    values = list(values)
+    if any(not isinstance(x, str) or not x.strip() for x in values):
+        raise ValueError(f'{label} must contain nonmissing, nonempty string IDs')
+    result = pd.Index(values)
+    if not result.is_unique:
+        raise ValueError(f'{label} must be unique')
+    return result
+
+
+def _validate(adata):
+    if not isinstance(adata, ad.AnnData):
+        raise TypeError('expected native AnnData')
+    _ids(adata.obs_names, 'obs_names')
+    _ids(adata.var_names, 'var_names')
+    _columns(adata.obs)
+    _columns(adata.var)
+
+
+def _select(index, requested, label, order='original'):
+    if order not in ('original', 'request'):
+        raise ValueError("order must be 'original' or 'request'")
+    if requested is None:
+        return np.arange(len(index))
+    wanted = _ids(requested, label)
+    if len(wanted) == 0:
+        raise ValueError(f'{label} cannot be empty')
+    if not wanted.isin(index).all():
+        raise ValueError(f'unknown {label}: {wanted[~wanted.isin(index)].tolist()}')
+    return (np.flatnonzero(index.isin(wanted)) if order == 'original'
+            else index.get_indexer(wanted))
+
+
+def _names(columns, available):
+    if columns is None:
+        return list(available)
+    result = _ids(columns, 'columns').tolist()
+    if not pd.Index(result).isin(available).all():
+        raise ValueError('unknown columns')
+    return result
+
+
+def _detach_target_metadata(target):
+    """Detach native-copy metadata, including raw.var, not arbitrary uns objects."""
+    target.var = _copy_metadata(target.var)
+    if target.raw is not None:
+        # Raw.var has no public setter. Replace its detached columns in-place;
+        # do not rebuild Raw or copy/densify its expression matrix again.
+        frame = _copy_metadata(target.raw.var)
+        for name in frame.columns:
+            target.raw.var[name] = frame[name]
+    for key, value in list(target.obsm.items()):
+        if isinstance(value, pd.DataFrame):
+            target.obsm[key] = _copy_metadata(value)
+
+
+def _table(frame):
+    """Return detached native pandas metadata."""
+    _columns(frame)
+    return _copy_metadata(frame)
+
+
+def _check_format(format):
+    if format != 'pandas':
+        raise ValueError("format must be 'pandas'")
+
+
+def _axis_table(adata, axis, columns):
+    _validate(adata)
+    frame, id_name = (adata.obs, 'obs_id') if axis == 'obs' else (adata.var, 'feature_id')
+    if id_name in frame.columns:
+        raise ValueError(f'metadata collides with reserved {id_name}')
+    result = frame.loc[:, _names(columns, frame.columns)].copy(deep=True)
+    result.insert(0, id_name, frame.index.to_numpy(copy=True))
+    return _table(result.reset_index(drop=True))
+
+
+def get_metadata(adata, *, columns=None):
+    return _axis_table(adata, 'obs', columns)
+
+
+def get_features(adata, *, columns=None):
+    return _axis_table(adata, 'var', columns)
+
+
+def _embedding(adata, key):
+    if not isinstance(key, str) or key not in adata.obsm:
+        raise ValueError('provide an existing explicit obsm key')
+    value = adata.obsm[key]
+    if isinstance(value, pd.DataFrame):
+        _columns(value)
+        if not value.index.equals(adata.obs_names):
+            raise ValueError('embedding index is not aligned with obs_names')
+        result = _copy_metadata(value)
+    elif isinstance(value, np.ndarray) and value.ndim == 2:
+        result = pd.DataFrame(value.copy(), index=adata.obs_names,
+                              columns=[f'{key}:{i + 1}' for i in range(value.shape[1])])
+    else:
+        raise TypeError('obsm embedding must be a two-dimensional ndarray or pandas DataFrame')
+    if 'obs_id' in result.columns:
+        raise ValueError('embedding column collides with obs_id')
+    return result
+
+
+def get_embedding(adata, key):
+    _validate(adata)
+    result = _embedding(adata, key)
+    result.insert(0, 'obs_id', adata.obs_names.to_numpy(copy=True))
+    return _table(result.reset_index(drop=True))
+
+
+def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
+                   order='original', copy=True):
+    """Return matrix + axes; never infer biological meaning or gene symbols."""
+    _validate(adata)
+    if adata.isbacked:
+        raise ValueError('expression access requires explicit adata.to_memory() for backed data')
+    if source == 'X':
+        matrix, features = adata.X, adata.var_names
+    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in adata.layers:
+        matrix, features = adata.layers[source[6:]], adata.var_names
+    elif source == 'raw':
+        if adata.raw is None:
+            raise ValueError('raw is absent')
+        matrix, features = adata.raw.X, adata.raw.var_names
+    else:
+        raise ValueError("source must be 'X', an existing 'layer:<key>', or 'raw'")
+    if matrix is None:
+        raise ValueError('selected matrix is absent')
+    _ids(features, 'source feature IDs')
+    oi = _select(adata.obs_names, obs_ids, 'obs_ids', order)
+    fi = _select(features, feature_ids, 'feature_ids', order)
+    # Two-axis advanced indexing retains sparse storage, never calls toarray().
+    selected = matrix[np.ix_(oi, fi)]
+    if copy:
+        selected = selected.copy()
+    return Expression(selected, adata.obs_names[oi].copy(), features[fi].copy())
+
+
+@single_threaded
+def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
+               embeddings=None, max_values=1000000, format='pandas'):
+    """Combine explicitly requested columns; obs_columns=None selects no metadata."""
+    _validate(adata)
+    if 'obs_id' in adata.obs.columns:
+        raise ValueError('metadata collides with reserved obs_id')
+    result = pd.DataFrame({'obs_id': adata.obs_names.to_numpy(copy=True)}, index=adata.obs_names)
+    for name in _names([] if obs_columns is None else obs_columns, adata.obs.columns):
+        result[f'obs:{name}'] = adata.obs[name].copy(deep=True)
+    if feature_ids is not None:
+        wanted = _ids(feature_ids, 'feature_ids')
+        if not len(wanted):
+            raise ValueError('feature_ids cannot be empty')
+        if source is None:
+            raise ValueError('expression requires explicit source')
+        if isinstance(max_values, bool) or not isinstance(max_values, (int, np.integer)) or max_values < 0:
+            raise ValueError('max_values must be a nonnegative integer')
+        if adata.n_obs * len(wanted) > max_values:
+            raise ValueError('expression exceeds max_values before densification')
+        expression = get_expression(adata, source=source, feature_ids=wanted)
+        values = expression.matrix
+        values = values.toarray() if sparse.issparse(values) else np.asarray(values)
+        for i, name in enumerate(expression.feature_ids):
+            result[f'gene:{name}'] = values[:, i]
+    if embeddings is not None:
+        keys = _ids(embeddings, 'embeddings')
+        for key in keys:
+            value = _embedding(adata, key)
+            for i in range(value.shape[1]):
+                # DataFrame fields carry meaning; ndarray names are already
+                # generated by _embedding, so must not be prefixed twice.
+                name = (f'{key}:{value.columns[i]}'
+                        if isinstance(adata.obsm[key], pd.DataFrame) else value.columns[i])
+                if name in result.columns:
+                    raise ValueError(f'output column collision: {name}')
+                result[name] = value.iloc[:, i].copy(deep=True)
+    table = _table(result.reset_index(drop=True))
+    _check_format(format)                 # after column validation, as before
+    return table
+
+
+@single_threaded
+def subset(adata, *, obs_ids=None, feature_ids=None):
+    _validate(adata)
+    oi = _select(adata.obs_names, obs_ids, 'obs_ids')
+    fi = _select(adata.var_names, feature_ids, 'feature_ids')
+    result = adata[oi, fi].copy()
+    # AnnData's slicing can prune unused categories. Retain complete scientific
+    # metadata (levels, ordered flags and nullable dtypes) from the source axes.
+    result.obs = _copy_metadata(adata.obs.iloc[oi])
+    result.var = _copy_metadata(adata.var.iloc[fi])
+    _detach_target_metadata(result)
+    _restore_category_colors(adata, result)
+    warnings.warn('subset inherits representations and induced graphs; uns results are retained '
+                  'and require reassessment, not recomputed. raw retains its own feature axis.',
+                  UserWarning, skip_file_prefixes=(_PACKAGE_PREFIX,))
+    return result
+
+
+_PACKAGE_PREFIX = os.path.dirname(os.path.abspath(__file__)) + os.sep
+
+
+def _restore_category_colors(source, result):
+    """Keep ``uns['<col>_colors']`` aligned with the retained (complete) levels.
+
+    AnnData slicing prunes unused categories and trims their colour lists;
+    subset restores the full levels, so the source palette is restored for
+    every categorical obs column whose palette matched its level count.
+    """
+    for name in source.obs.columns:
+        key = f'{name}_colors'
+        if key not in source.uns or not isinstance(source.obs[name].dtype, pd.CategoricalDtype):
+            continue
+        colors = source.uns[key]
+        try:
+            n_colors = len(colors)
+        except TypeError:
+            continue
+        if n_colors == len(source.obs[name].cat.categories):
+            result.uns[key] = (colors.copy() if isinstance(colors, np.ndarray) else list(colors))
+
+
+def _input_table(table):
+    if not isinstance(table, pd.DataFrame):
+        raise TypeError('table must be a pandas.DataFrame; explicitly convert other table types')
+    result = _copy_metadata(table)
+    _columns(result)
+    return result
+
+
+def _writable(adata, copy):
+    _validate(adata)
+    if adata.isbacked:
+        raise ValueError('backed writes rejected; explicitly call to_memory() first')
+    if adata.is_view and not copy:
+        raise ValueError('view writes require copy=True')
+
+
+def _updated_column(old, incoming, index):
+    """Build a detached complete column, preserving target categorical semantics."""
+    if old is not None and isinstance(old.dtype, pd.CategoricalDtype):
+        categories = old.cat.categories.tolist()
+        additions = (incoming.cat.categories.tolist() if isinstance(incoming.dtype, pd.CategoricalDtype)
+                     else incoming.dropna().tolist())
+        for value in additions:
+            if value not in categories:
+                categories.append(value)
+        result = old.cat.set_categories(categories).copy(deep=True)
+        incoming = pd.Series(pd.Categorical(incoming, categories=categories,
+                                            ordered=old.cat.ordered), index=incoming.index)
+        result.loc[incoming.index] = incoming
+        return result
+    if old is None:
+        return incoming.reindex(index)
+    if isinstance(incoming.dtype, pd.CategoricalDtype):
+        if len(incoming) == len(index):
+            # Full coverage: incoming levels (including unused) and ordered
+            # flag are authoritative, regardless of the old non-cat dtype.
+            return incoming.reindex(index)
+        categories = incoming.cat.categories.tolist()
+        for value in old.loc[~old.index.isin(incoming.index)].dropna():
+            if value not in categories:
+                categories.append(value)
+        values = old.astype(object).copy(deep=True)
+        values.loc[incoming.index] = incoming.astype(object)
+        return pd.Series(pd.Categorical(values, categories=categories,
+                                        ordered=incoming.cat.ordered), index=index)
+    result = old.copy(deep=True)
+    result.loc[incoming.index] = incoming
+    return result
+
+
+@single_threaded
+def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False,
+                 allow_partial=False, inplace=False):
+    """Validate every column, then commit one new obs frame (ID-aligned, atomic)."""
+    if not isinstance(inplace, (bool, np.bool_)):
+        raise TypeError('inplace must be bool')
+    copy = not inplace
+    _writable(adata, copy)
+    if not isinstance(id_column, str) or not id_column:
+        raise ValueError('id_column must be a nonempty string')
+    if id_column in adata.obs.columns:
+        raise ValueError(f'metadata collides with ID column {id_column}')
+    frame = _input_table(table)
+    if id_column not in frame:
+        raise ValueError('missing ID column')
+    ids = _ids(frame[id_column], id_column)
+    if not len(ids):
+        raise ValueError('ID table cannot be empty')
+    if not ids.isin(adata.obs_names).all():
+        raise ValueError('table contains extra IDs')
+    if not allow_partial and (len(ids) != adata.n_obs):
+        raise ValueError('full ID coverage required unless allow_partial=True')
+    names = _names(columns, frame.columns.drop(id_column))
+    if not overwrite and any(name in adata.obs for name in names):
+        raise ValueError('existing columns require overwrite=True')
+    frame.index = ids
+    candidate = _copy_metadata(adata.obs)
+    for name in names:
+        candidate[name] = _updated_column(candidate[name] if name in candidate else None,
+                                          frame[name], candidate.index)
+    # No mutation of adata (including copy=False) occurs before this point.
+    target = adata.copy() if copy else adata
+    if copy:
+        _detach_target_metadata(target)
+    target.obs = candidate
+    return target
+
+
+@single_threaded
+def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
+                    unmapped='error', inplace=False):
+    if not isinstance(inplace, (bool, np.bool_)):
+        raise TypeError('inplace must be bool')
+    copy = not inplace
+    _writable(adata, copy)
+    if not isinstance(groupby, str) or groupby not in adata.obs:
+        raise ValueError('unknown groupby column')
+    if not isinstance(column, str) or not column or column == 'obs_id':
+        raise ValueError('annotation column must be a nonempty non-ID name')
+    if not isinstance(mapping, Mapping):
+        raise TypeError('mapping must be a mapping')
+    if unmapped not in ('error', 'na', 'keep'):
+        raise ValueError("unmapped must be 'error', 'na', or 'keep'")
+    if any(pd.isna(k) for k in mapping):
+        raise ValueError('missing mapping keys are not supported; use unmapped policy')
+    values = []
+    for value in adata.obs[groupby]:
+        if not pd.isna(value) and value in mapping:
+            values.append(mapping[value])
+        elif unmapped == 'error':
+            raise ValueError('unmapped or missing group')
+        else:
+            values.append(pd.NA if unmapped == 'na' or pd.isna(value) else value)
+    return set_metadata(adata, pd.DataFrame({'obs_id': adata.obs_names, column: values}),
+                        columns=[column], overwrite=overwrite, inplace=not (copy))
+
+
+@single_threaded
+def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False):
+    if not isinstance(inplace, (bool, np.bool_)):
+        raise TypeError('inplace must be bool')
+    copy = not inplace
+    _validate(child)
+    names = _names(columns, child.obs.columns)
+    table = get_metadata(child, columns=names)
+    return set_metadata(parent, table, columns=names, overwrite=overwrite,
+                        allow_partial=True, inplace=not (copy))

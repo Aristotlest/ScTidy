@@ -1,0 +1,8 @@
+regulon	method	selected	comment
+bimodal	minimumDens	0.14959433301207181	
+normal	L_k2	0.21212761533583338	Few cells have high AUC values (0% cells with AUC> 0.20). The AUC might follow a normal distribution (random gene-set?). The global distribution overlaps the partial distributions. 
+zeroheavy	Global_k1	0.052541046180803359	Few cells have high AUC values (0.012% cells with AUC> 0.20). 88% (more than 0.75%) of AUC are zero. 
+skewed	L_k2	0.10252964976726765	Few cells have high AUC values (0.0033% cells with AUC> 0.20). The global distribution overlaps the partial distributions. 
+trimodal	minimumDens	0.212141566330315	
+lowvals	L_k2	0.12612459212519767	Few cells have high AUC values (0% cells with AUC> 0.20). 
+ties	minimumDens	0.10510567514677102	Few cells have high AUC values (0.0083% cells with AUC> 0.20). 

@@ -1,0 +1,631 @@
+"""Obs-only descriptive QC filtering, with a complete pre-subset audit."""
+from collections.abc import Sequence
+from copy import deepcopy
+import math
+import numbers
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+
+from sctidy.sc_features import _memory_only
+from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata
+from sctidy._api_utils import single_cell_only, qc_assay, check_renamed
+from sctidy._threads import single_threaded
+from sctidy._r_stats import r_mean
+
+# Defaults follow the object's assay: nFeature_<assay>, nCount_<assay>, pct_mt.
+_COUNTS = ('nFeature_RNA', 'nCount_RNA', 'nFeature_Spatial', 'nCount_Spatial')
+_PERCENTS = ('pct_mt', 'pct_rb', 'pct_hb')
+
+
+def _default_metrics(assay):
+    return (f'nFeature_{assay}', f'nCount_{assay}', 'pct_mt')
+_DIRECTIONS = ('both', 'lower', 'higher')
+
+
+def _names(value, label, *, empty=False):
+    if isinstance(value, (str, bytes)) or not isinstance(value, (Sequence, pd.Index, np.ndarray)):
+        raise TypeError(f'{label} must be a string sequence')
+    names = list(value)
+    if (not empty and not names) or any(not isinstance(x, str) or not x.strip() for x in names):
+        raise ValueError(f'{label} must contain nonblank strings')
+    if len(set(names)) != len(names):
+        raise ValueError(f'{label} must be unique')
+    return names
+
+
+def _positive_real(value, name):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) or not np.isfinite(value) or value <= 0:
+        raise ValueError(f'{name} must be a finite positive real, not bool')
+
+
+def _registry(a, overwrite):
+    root = a.uns.get('sctidy', {})
+    if not isinstance(root, dict):
+        raise ValueError("uns['sctidy'] must be a dict")
+    for key in ('sources', 'defaults', 'reductions', 'qc', 'qc_filter'):
+        if key in root and not isinstance(root[key], dict):
+            raise ValueError(f'sctidy {key} must be a dict')
+    if 'schema_version' in root and root['schema_version'] != '1.0':
+        raise ValueError("schema_version must be '1.0'")
+    for name, entry in root.get('sources', {}).items():
+        if not isinstance(name, str) or not (name in ('X', 'raw') or
+                (name.startswith('layer:') and name[6:].strip())) or not isinstance(entry, dict):
+            raise ValueError('invalid source registration')
+        if 'kind' in entry and (not isinstance(entry['kind'], str) or not entry['kind'].strip()):
+            raise ValueError('source kind must be a nonblank string')
+    if 'qc_filter' in root and not overwrite:
+        raise ValueError('qc_filter exists; use overwrite=True')
+    return root
+
+
+def _numeric(series, name):
+    dtype = series.dtype
+    if (not pd.api.types.is_numeric_dtype(dtype) or pd.api.types.is_bool_dtype(dtype)
+            or pd.api.types.is_complex_dtype(dtype)):
+        raise ValueError(f'{name!r} must be real numeric, not bool/complex')
+    values = series.to_numpy(dtype=float, na_value=np.nan)
+    if np.isinf(values).any():
+        raise ValueError(f'{name!r} contains inf/-inf')
+    return values
+
+
+def _batches(a, column):
+    if column is None:
+        return pd.Series(['all_cells'] * a.n_obs, index=a.obs_names)
+    if not isinstance(column, str) or not column.strip() or column not in a.obs:
+        raise ValueError('batch_column must name an existing nonblank obs column')
+    values = a.obs[column]
+    kinds = set()
+    for value in values:
+        if isinstance(value, str):
+            if not value.strip():
+                raise ValueError('batch contains blank values')
+            kinds.add('string')
+        elif isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_)):
+            if not np.isfinite(value):
+                raise ValueError('batch contains missing/nonfinite values')
+            kinds.add('numeric')
+        else:
+            raise ValueError('batch must contain nonmissing homogeneous string or numeric values')
+    if len(kinds) != 1:
+        raise ValueError('batch must not mix string and numeric values')
+    # Preserve actual values, but not unused category levels in report tables.
+    return pd.Series(values.to_numpy(copy=True), index=a.obs_names)
+
+
+def _options(method, thresholds, qc_columns, directions, log_columns, assay='RNA'):
+    bounds = {}
+    if method == 'fixed':
+        if any(x is not None for x in (qc_columns, directions, log_columns)):
+            raise ValueError('fixed requires qc_columns/directions/log_columns=None')
+        if not isinstance(thresholds, dict) or not thresholds:
+            raise ValueError('fixed requires a nonempty thresholds dict')
+        metrics = _names(list(thresholds), 'threshold metrics')
+        for metric, pair in thresholds.items():
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2 or all(x is None for x in pair):
+                raise ValueError(f'{metric}: require (lower, upper), at least one bound')
+            for value in pair:
+                if value is not None and (isinstance(value, (bool, np.bool_)) or
+                        not isinstance(value, numbers.Real) or not np.isfinite(value)):
+                    raise ValueError(f'{metric}: bounds must be finite real non-bool or None')
+            lo, hi = (-np.inf if pair[0] is None else float(pair[0]),
+                      np.inf if pair[1] is None else float(pair[1]))
+            if lo > hi:
+                raise ValueError(f'{metric}: lower must be <= upper')
+            bounds[metric] = (lo, hi)
+        dirs = {m: 'higher' if bounds[m][0] == -np.inf else
+                'lower' if bounds[m][1] == np.inf else 'both' for m in metrics}
+        return metrics, dirs, [], bounds
+    if thresholds is not None:
+        raise ValueError('mad requires thresholds=None')
+    metrics = list(_default_metrics(assay)) if qc_columns is None else _names(qc_columns, 'qc_columns')
+    if directions is None:
+        dirs = {m: 'both' if m in _COUNTS else 'higher' for m in metrics}
+    elif isinstance(directions, str):
+        dirs = dict.fromkeys(metrics, directions)
+    elif isinstance(directions, dict) and set(directions) == set(metrics):
+        dirs = dict(directions)
+    else:
+        raise ValueError('directions must be scalar or dict covering exactly selected metrics')
+    if any(not isinstance(d, str) or d not in _DIRECTIONS for d in dirs.values()):
+        raise ValueError('directions must be both/lower/higher')
+    logs = [m for m in metrics if m in _COUNTS] if log_columns is None else _names(log_columns, 'log_columns', empty=True)
+    if not set(logs).issubset(metrics):
+        raise ValueError('log_columns must be a subset of selected metrics')
+    return metrics, dirs, logs, bounds
+
+
+def _log10p1(values):
+    """R ``log10(x + 1)`` elementwise with the C library log10 (as R and
+    ``math.log10``); numpy's vectorised log10 differs by ulps, which can flip
+    cells sitting exactly on a MAD threshold. NaN stays NaN."""
+    out = np.full(values.shape, np.nan)
+    ok = ~np.isnan(values)
+    out[ok] = [math.log10(v + 1.) for v in values[ok].tolist()]
+    return out
+
+
+def _mad_bounds(ev, nmads, direction):
+    """scuttle::isOutlier bounds for one batch of non-missing values.
+
+    stats::mad = 1.4826 * median(|x - median(x)|); diff = nmads * mad;
+    bounds = median -/+ diff, with the unused side at -Inf/Inf. Operation
+    order follows R so boundary cells compare identically. Returns
+    (median, unscaled MAD, lower, upper).
+    """
+    med = float(np.median(ev))
+    raw_mad = float(np.median(np.abs(ev - med)))
+    width = float(nmads) * (1.4826 * raw_mad)
+    lo = med - width if direction in ('both', 'lower') else -np.inf
+    hi = med + width if direction in ('both', 'higher') else np.inf
+    return med, raw_mad, lo, hi
+
+
+def _raw_bound(value, logged):
+    if not logged or np.isinf(value):
+        return value
+    with np.errstate(over='ignore', under='ignore', invalid='raise'):
+        return float(np.expm1(value * np.log(10.)))
+
+
+def _candidate(a, keep, record):
+    rows = np.flatnonzero(keep)
+    target = a[rows, :].copy()
+    target.obs = _copy_metadata(a.obs.iloc[rows])
+    target.var = _copy_metadata(a.var)
+    _detach_target_metadata(target)
+    # Explicitly restore Raw categories from the original axis as well.
+    if a.raw is not None:
+        frame = _copy_metadata(a.raw.var)
+        for name in frame:
+            target.raw.var[name] = frame[name]
+    for key, value in a.obsm.items():
+        if isinstance(value, pd.DataFrame):
+            target.obsm[key] = _copy_metadata(value.iloc[rows])
+    for key, value in a.varm.items():
+        if isinstance(value, pd.DataFrame):
+            target.varm[key] = _copy_metadata(value)
+    if a.raw is not None:
+        for key, value in a.raw.varm.items():
+            if isinstance(value, pd.DataFrame):
+                target.raw.varm[key] = _copy_metadata(value)
+    target.uns = deepcopy(a.uns)
+    target.uns.setdefault('sctidy', {})['qc_filter'] = record
+    return target
+
+
+@single_threaded
+@single_cell_only
+def filter_qc(data, *, method='mad', thresholds=None, qc_columns=None,
+              batch_column=None, n_mads=4, directions=None, log_columns=None,
+              min_cells=3, missing='drop', overwrite=False, inplace=False,
+              return_type='object'):
+    """Filter cells by inclusive fixed or per-batch MAD bounds; preserve all features.
+
+    See docs/FILTER_QC.md for audit schema, missing policy and the dependency on
+    AnnData's private _inplace_subset_obs for native inplace identity preservation.
+    """
+    return _filter_qc(data, method=method, thresholds=thresholds, qc_columns=qc_columns,
+                      batch_column=batch_column, nmads=n_mads, directions=directions,
+                      log_columns=log_columns, min_cells=min_cells, missing=missing,
+                      overwrite=overwrite, inplace=inplace, return_type=return_type, min_floor=1)
+
+
+def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, directions,
+               log_columns, min_cells, missing, overwrite, inplace, return_type, min_floor):
+    """filter_qc engine. ``min_floor=0`` (R wrappers only) lets a batch without
+    any valid value pass: its cells are all missing, as scuttle + R TRUE-fill."""
+    from sctidy.sc_tidy_object import ScTidyObject
+    for name, value in (('overwrite', overwrite), ('inplace', inplace)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    if return_type not in ('object', 'report', 'both'):
+        raise ValueError("return_type must be 'object', 'report', or 'both'")
+    if not isinstance(method, str) or method not in ('mad', 'fixed'):
+        raise ValueError('method must be mad or fixed')
+    if not isinstance(missing, str) or missing not in ('drop', 'keep', 'error'):
+        raise ValueError('missing must be drop, keep or error')
+    _positive_real(nmads, 'n_mads')
+    if (isinstance(min_cells, (bool, np.bool_)) or not isinstance(min_cells, numbers.Integral)
+            or min_cells < min_floor):
+        raise ValueError(f'min_cells must be integer >={min_floor}, not bool')
+    metrics, dirs, logs, fixed = _options(method, thresholds, qc_columns, directions, log_columns,
+                                          qc_assay(data))
+    wrapper = isinstance(data, ScTidyObject)
+    a = data.adata if wrapper else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    if inplace and a.is_view:
+        raise ValueError('view inplace writes rejected; use inplace=False')
+    _validate(a)
+    frames = [a.obs, a.var]
+    if a.raw is not None:
+        _ids(a.raw.var_names, 'raw var_names')
+        frames.append(a.raw.var)
+    for frame in frames:
+        if not frame.columns.is_unique or any(not isinstance(c, str) or not c.strip() for c in frame):
+            raise ValueError('metadata column names must be unique nonblank strings')
+    _registry(a, overwrite)
+    if not a.n_obs:
+        raise ValueError('cell axis is empty')
+    if any(m not in a.obs for m in metrics):
+        check_renamed([m for m in metrics if m not in a.obs], qc_assay(a))
+        raise ValueError('selected QC metric missing from obs')
+    batch = _batches(a, batch_column)
+    values = {m: _numeric(a.obs[m], m) for m in metrics}
+    for m in logs:
+        if np.any(values[m] <= -1):
+            raise ValueError(f'{m}: log10p1 requires raw values > -1')
+    if missing == 'error' and any(np.isnan(v).any() for v in values.values()):
+        raise ValueError('missing QC values with missing=error')
+    cells = pd.DataFrame(index=a.obs_names.copy())
+    cells.index.name = 'cell_id'
+    cells['batch'] = batch.to_numpy(copy=True)
+    reasons = [[] for _ in range(a.n_obs)]
+    outlier = np.zeros(a.n_obs, dtype=bool)
+    has_missing = np.zeros(a.n_obs, dtype=bool)
+    rows = []
+    collapsed = []
+    batches = pd.unique(batch)
+    for m in metrics:
+        cells['metric:' + m] = a.obs[m].array.copy()
+        raw = values[m]
+        na = np.isnan(raw)
+        ev = _log10p1(raw) if m in logs else raw
+        lower = np.zeros(a.n_obs, dtype=bool)
+        upper = lower.copy()
+        for b in batches:
+            mask = (batch == b).to_numpy()
+            valid = mask & ~na
+            n = int(valid.sum())
+            med = mad = np.nan
+            if method == 'fixed':
+                lo, hi = fixed[m]
+            elif n < min_cells:
+                raise ValueError(f'batch {b!r}, metric {m!r}: valid n={n} < min_cells={min_cells}')
+            elif n == 0:
+                # Only reachable with min_floor=0: every cell here is missing.
+                lo = np.nan if dirs[m] in ('both', 'lower') else -np.inf
+                hi = np.nan if dirs[m] in ('both', 'higher') else np.inf
+            else:
+                med, mad, lo, hi = _mad_bounds(ev[valid], nmads, dirs[m])
+                if mad == 0:
+                    collapsed.append((b, m))
+            lower[valid] = ev[valid] < lo
+            upper[valid] = ev[valid] > hi
+            rows.append(dict(batch=b, metric=m, scale='log10p1' if m in logs else 'raw',
+                             direction=dirs[m], n_valid=n, n_missing=int((mask & na).sum()),
+                             eval_median=med, eval_mad=mad, eval_lower=lo, eval_upper=hi,
+                             raw_lower=_raw_bound(lo, m in logs), raw_upper=_raw_bound(hi, m in logs)))
+        for flag, prefix in ((lower, 'lower'), (upper, 'upper'), (na, 'missing')):
+            cells[f'{prefix}:{m}'] = flag
+            for i in np.flatnonzero(flag):
+                reasons[i].append(f'{prefix}:{m}')
+        outlier |= lower | upper
+        has_missing |= na
+    keep = ~outlier & (~has_missing if missing == 'drop' else True)
+    cells['keep'] = keep
+    cells['is_outlier'] = outlier
+    cells['has_missing'] = has_missing
+    cells['reasons'] = [';'.join(r) for r in reasons]
+    summary = pd.DataFrame([dict(batch=b, before=int((batch == b).sum()),
+                                kept=int(keep[(batch == b).to_numpy()].sum()),
+                                removed=int((~keep[(batch == b).to_numpy()]).sum())) for b in batches])
+    config = dict(schema=1, method=method, qc_columns=metrics, directions=dirs,
+                  log_columns=logs, missing=missing, n_before=a.n_obs,
+                  n_kept=int(keep.sum()), n_removed=int((~keep).sum()))
+    if method == 'fixed':
+        config['thresholds'] = {m: [float(lo), float(hi)] for m, (lo, hi) in fixed.items()}
+    if batch_column is not None:
+        config['batch_column'] = batch_column
+    if method == 'mad':
+        config.update(nmads=float(nmads), min_cells=int(min_cells), mad_consistency=1.4826)
+    record = dict(config=config, thresholds=pd.DataFrame(rows), cells=cells, summary=summary)
+    if return_type == 'report':
+        if inplace:
+            raise ValueError('report is read-only; inplace must be False')
+        return record
+    target = _candidate(a, keep, record)
+    partial = []
+    for m in metrics:
+        if m in _PERCENTS and m + '_unknown' in a.obs:
+            unknown = _numeric(a.obs[m + '_unknown'], m + '_unknown')
+            if np.any(unknown > 0):
+                partial.append(m)
+    if collapsed:
+        warnings.warn(f'MAD=0 for {len(collapsed)} batch/metric pairs; collapsed cutoffs are sensitive, '
+                      'not statistical significance.', UserWarning, stacklevel=2)
+    if partial:
+        warnings.warn('Partial QC annotations: confirmed percentages are a lower bound; unknown counts '
+                      'are not automatically excluded. Add fixed thresholds on *_unknown if needed.',
+                      UserWarning, stacklevel=2)
+    if not keep.all():
+        from sctidy.scanpy_workflow import _warn_downstream
+        _warn_downstream(a, change='filter', context='FilterQC inherits induced graphs; raw retains all its features.')
+    if inplace:
+        if wrapper:
+            data._adata = target
+        else:
+            # AnnData 0.12 standard private API; do not manipulate __dict__.
+            a._inplace_subset_obs(keep)
+            a.obs = target.obs
+            a.var = target.var
+            for key, value in target.obsm.items():
+                if isinstance(value, pd.DataFrame):
+                    a.obsm[key] = value
+            if a.raw is not None:
+                for name in target.raw.var:
+                    a.raw.var[name] = target.raw.var[name]
+                for key, value in target.raw.varm.items():
+                    if isinstance(value, pd.DataFrame):
+                        a.raw.varm[key] = value
+            a.uns = target.uns
+        result = data
+    else:
+        result = ScTidyObject(target, validate=False) if wrapper else target
+    if return_type == 'both':
+        return {'object': result, 'report': record}
+    return result
+
+
+
+
+# ---------------------------------------------------------------------------
+# R run_seurat_qc_report.R entry points (preview / filter / report).
+# ---------------------------------------------------------------------------
+_R_QC_COLUMNS = ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
+_R_DIRECTIONS = ('both', 'both', 'higher')
+_R_LOG_COLUMNS = ('nFeature_RNA', 'nCount_RNA')
+
+
+def _r_qc_options(qc_columns, batch_column, directions, log_columns):
+    """R prepare_seurat_qc argument contract -> (metrics, directions dict, logs).
+
+    A length-1 ``directions`` (or a plain string) is recycled as in R.
+    Duplicated log_columns (R would log-transform twice) and QC/batch names that
+    collide with the qc_table columns (cell_id, is_outlier, outlier_*, missing_*)
+    are rejected rather than reproduced.
+    """
+    if isinstance(qc_columns, str) or isinstance(log_columns, str):
+        raise ValueError('qc_columns and log_columns must be sequences of column names')
+    metrics = _names(qc_columns, 'qc_columns')
+    if batch_column is not None and (not isinstance(batch_column, str) or not batch_column.strip()):
+        raise ValueError('batch_column must be None or one nonblank column name')
+    dirs = [directions] if isinstance(directions, str) else directions
+    if isinstance(dirs, (Sequence, pd.Index, np.ndarray)):
+        dirs = list(dirs)
+    if (not isinstance(dirs, list) or any(not isinstance(d, str) or d not in _DIRECTIONS for d in dirs)
+            or len(dirs) not in (1, len(metrics))):
+        raise ValueError("directions must have length 1 or the same length as qc_columns, and "
+                         "contain only 'both', 'lower', or 'higher'")
+    if len(dirs) == 1:
+        dirs = dirs * len(metrics)
+    logs = _names(log_columns, 'log_columns', empty=True)
+    if not set(logs) <= set(metrics):
+        raise ValueError('log_columns must contain only names from qc_columns')
+    for name in metrics + ([batch_column] if batch_column is not None else []):
+        if name in ('cell_id', 'is_outlier') or name.startswith(('outlier_', 'missing_')):
+            raise ValueError(f'{name!r} collides with R qc_table columns')
+    return metrics, dict(zip(metrics, dirs)), logs
+
+
+def _r_native(data):
+    from sctidy.sc_tidy_object import ScTidyObject
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    return a
+
+
+def _r_engine(data, metrics, batch_column, nmads, dirs, logs, *, overwrite, inplace, return_type):
+    return _filter_qc(data, method='mad', thresholds=None, qc_columns=metrics,
+                      batch_column=batch_column, nmads=nmads, directions=dirs, log_columns=logs,
+                      min_cells=0, missing='drop', overwrite=overwrite, inplace=inplace,
+                      return_type=return_type, min_floor=0)
+
+
+def _r_columns(a, metrics, batch_column):
+    columns = list(dict.fromkeys(metrics + ([batch_column] if batch_column is not None else [])))
+    absent = [c for c in columns if c not in a.obs]
+    if absent:
+        check_renamed(absent, qc_assay(a))
+        raise ValueError(f'The following columns are missing from obs: {", ".join(absent)}')
+    return columns
+
+
+def _r_qc_table(frame, report, metrics):
+    """R filter_seurat_qc qc_table: cell_id, QC (+batch) columns, outlier_*, missing_*, is_outlier.
+
+    outlier_<m> is TRUE for a MAD outlier or a missing value (R fills NA flags
+    with TRUE); missing_<m> marks the missing value itself.
+    """
+    cells = report['cells']
+    table = pd.DataFrame({'cell_id': frame.index.to_numpy(dtype=object, copy=True)})
+    for column in frame:
+        table[column] = frame[column].reset_index(drop=True)
+    for m in metrics:
+        table['outlier_' + m] = (cells['lower:' + m] | cells['upper:' + m]
+                                 | cells['missing:' + m]).to_numpy(dtype=bool)
+    for m in metrics:
+        table['missing_' + m] = cells['missing:' + m].to_numpy(dtype=bool)
+    table['is_outlier'] = table[['outlier_' + m for m in metrics]].any(axis=1)
+    return table
+
+
+def _r_levels(series):
+    """Group/facet order of R dplyr::group_by and ggplot facets on a column.
+
+    factor -> observed levels in level order; numeric -> ascending; character ->
+    C-locale (code point) order, as dplyr>=1.1 and ggplot2 under LC_COLLATE=C.
+    """
+    if isinstance(series.dtype, pd.CategoricalDtype):
+        present = set(series.dropna())
+        return [c for c in series.cat.categories if c in present]
+    return sorted(pd.unique(series.dropna()))
+
+
+@single_threaded
+@single_cell_only
+def preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4,
+                      directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS):
+    """R preview_seurat_qc as a table instead of printed text; read-only.
+
+    One row per metric x batch (metrics in qc_columns order, batches in
+    first-appearance order; ``all_cells`` without batch_column). Columns:
+    min/median/mean/max of the non-missing raw values, scuttle MAD bounds shown
+    on the raw scale (R ``10^t - 1`` for log10(x+1) metrics; -inf/inf when the
+    side is unused), lower_n/upper_n outlier counts, missing count and the
+    evaluation-scale bounds. A batch without any valid value gives NaN/NA, as
+    R prints NA. No file is written; nothing is printed.
+    """
+    _positive_real(n_mads, 'n_mads')
+    a = _r_native(data)
+    metrics, dirs, logs = _r_qc_options(qc_columns, batch_column, directions, log_columns)
+    _r_columns(a, metrics, batch_column)
+    report = _r_engine(data, metrics, batch_column, n_mads, dirs, logs,
+                       overwrite=True, inplace=False, return_type='report')
+    cells = report['cells']
+    batch = cells['batch'].to_numpy()
+    rows = []
+    for t in report['thresholds'].itertuples(index=False):
+        m, logged = t.metric, t.metric in logs
+        mask = batch == t.batch
+        valid = mask & ~cells['missing:' + m].to_numpy(dtype=bool)
+        row = dict(metric=m, direction=t.direction, scale='log10(x+1)' if logged else 'raw',
+                   batch=t.batch, min=np.nan, median=np.nan, mean=np.nan, max=np.nan,
+                   lower=np.nan, lower_n=pd.NA, upper=np.nan, upper_n=pd.NA,
+                   missing=int(t.n_missing), eval_lower=np.nan, eval_upper=np.nan)
+        if valid.any():
+            raw = cells['metric:' + m].to_numpy(dtype=float, na_value=np.nan)[valid]
+
+            def shown(v):
+                if np.isinf(v) or not logged:
+                    return float(v)
+                return 10. ** v - 1.                      # R show_threshold: 10^value - 1
+            row.update(min=float(raw.min()), median=float(np.median(raw)),
+                       mean=r_mean(raw), max=float(raw.max()),
+                       lower=shown(t.eval_lower), upper=shown(t.eval_upper),
+                       lower_n=int((cells['lower:' + m].to_numpy(dtype=bool) & mask).sum()),
+                       upper_n=int((cells['upper:' + m].to_numpy(dtype=bool) & mask).sum()),
+                       eval_lower=float(t.eval_lower), eval_upper=float(t.eval_upper))
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    for column in ('lower_n', 'upper_n'):
+        out[column] = out[column].astype('Int64')
+    return out
+
+
+@single_threaded
+@single_cell_only
+def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,
+                     directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True,
+                     overwrite=False, inplace=False):
+    """R filter_seurat_qc: per-batch scuttle MAD filter on existing obs metrics.
+
+    log10(x+1) for log_columns; strict bounds (boundary cells kept); a missing
+    metric value removes the cell; a batch whose metric is entirely missing is
+    removed instead of raising (no min_cells). Removing every cell raises, as
+    the R Seurat subset does. Returns ``{'obj_filtered', 'qc_table',
+    'outlier_cells'}`` (return_table=True) or the filtered object. The object
+    carries the filter_qc audit in ``uns['sctidy']['qc_filter']``.
+    """
+    if type(return_table) is not bool:
+        raise TypeError('return_table must be Python bool')
+    _positive_real(n_mads, 'n_mads')
+    a = _r_native(data)
+    metrics, dirs, logs = _r_qc_options(qc_columns, batch_column, directions, log_columns)
+    frame = a.obs[_r_columns(a, metrics, batch_column)].copy(deep=True)
+    args = (data, metrics, batch_column, n_mads, dirs, logs)
+    # In place: decide on a read-only report first so an all-removed input stays untouched.
+    report = _r_engine(*args, overwrite=overwrite, inplace=False, return_type='report') if inplace else None
+    if report is not None and report['config']['n_kept'] == 0:
+        raise ValueError('QC filtering removed all cells (R subset: No cells found).')
+    if inplace:
+        obj = _r_engine(*args, overwrite=overwrite, inplace=True, return_type='object')
+    else:
+        both = _r_engine(*args, overwrite=overwrite, inplace=False, return_type='both')
+        obj, report = both['object'], both['report']
+        if report['config']['n_kept'] == 0:
+            raise ValueError('QC filtering removed all cells (R subset: No cells found).')
+    if not return_table:
+        return obj
+    table = _r_qc_table(frame, report, metrics)
+    return {'obj_filtered': obj, 'qc_table': table,
+            'outlier_cells': table.loc[table.is_outlier, 'cell_id'].tolist()}
+
+
+@single_threaded
+@single_cell_only
+def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
+                         batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS,
+                         log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA',
+                         facet_column=None, overwrite=False):
+    """R run_seurat_qc_report's returned list as one dict; input unchanged.
+
+    Keys: sample_name, params (qc_cols, batch_col, nmads, directions as given,
+    log_cols), obj_filtered, qc_table, outlier_cells, summary_table,
+    metric_summary_table, batch_summary_table (None without batch_column) and
+    plots {scatter, violin, density} (plotnine). R's printed preview
+    (``verbose``) and file outputs (output_directory/prefix/save_plot/
+    save_table/plot size) are not part of this API: use preview_seurat_qc and
+    save explicitly.
+    """
+    from sctidy.sc_qc_plotting import prepare_seurat_qc_plots, plot_seurat_qc_scatter, plot_seurat_qc_metrics
+    if not isinstance(sample_name, str) or not sample_name:
+        raise ValueError('sample_name must be one non-empty string')
+    _positive_real(n_mads, 'n_mads')
+    a = _r_native(data)
+    if not a.n_obs:
+        raise ValueError('data must contain at least one cell')
+    given_dirs = [directions] if isinstance(directions, str) else list(directions)
+    res = filter_seurat_qc(data, qc_columns=qc_columns, batch_column=batch_column, n_mads=n_mads,
+                           directions=directions, log_columns=log_columns, return_table=True,
+                           overwrite=overwrite)
+    table, outliers = res['qc_table'], res['outlier_cells']
+    metrics = list(qc_columns)
+    n = int(a.n_obs)
+    kept = _r_native(res['obj_filtered']).n_obs
+    summary = pd.DataFrame({'sample_id': [sample_name], 'total_cells': [n], 'outlier_cells': [len(outliers)],
+                            'kept_cells': [kept], 'removed_fraction': [len(outliers) / n]})
+    rows = []
+    for m in metrics:
+        flag, miss = table['outlier_' + m].to_numpy(), table['missing_' + m].to_numpy()
+        valid_cells = n - int(miss.sum())
+        valid_outliers = int((flag & ~miss).sum())
+        rows.append(dict(metric=m, n_outliers=int(flag.sum()), missing_cells=int(miss.sum()),
+                         valid_cells=valid_cells, valid_outliers=valid_outliers,
+                         fraction=valid_outliers / valid_cells if valid_cells > 0 else np.nan))
+    metric_summary = pd.DataFrame(rows)
+    batch_summary = None
+    if batch_column is not None:
+        any_missing = table[['missing_' + m for m in metrics]].any(axis=1).to_numpy()
+        values = table[batch_column]
+        rows = []
+        for level in _r_levels(values):
+            mask = (values == level).to_numpy()
+            total, out = int(mask.sum()), int(table.is_outlier.to_numpy()[mask].sum())
+            rows.append({batch_column: level, 'total_cells': total, 'outlier_cells': out,
+                         'kept_cells': total - out, 'removed_fraction': out / total,
+                         'missing_qc_cells': int(any_missing[mask].sum())})
+        batch_summary = pd.DataFrame(rows)
+        if isinstance(values.dtype, pd.CategoricalDtype):
+            batch_summary[batch_column] = pd.Categorical(batch_summary[batch_column],
+                                                         categories=values.cat.categories)
+    plot_table = prepare_seurat_qc_plots(a.obs, table[['cell_id', 'is_outlier']])
+    plots = {
+        'scatter': plot_seurat_qc_scatter(plot_table, x=scatter_x, y=scatter_y, facet_column=facet_column),
+        'violin': plot_seurat_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
+                                         plot_type='violin', facet_column=facet_column),
+        'density': plot_seurat_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
+                                          plot_type='density', facet_column=facet_column),
+    }
+    params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
+              'directions': given_dirs, 'log_cols': list(log_columns)}
+    return {'sample_name': sample_name, 'params': params, 'obj_filtered': res['obj_filtered'],
+            'qc_table': table, 'outlier_cells': outliers, 'summary_table': summary,
+            'metric_summary_table': metric_summary, 'batch_summary_table': batch_summary,
+            'plots': plots}

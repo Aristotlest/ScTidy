@@ -1,0 +1,47 @@
+{
+  "upstream_repository": "https://github.com/jinworks/CellChat",
+  "upstream_commit": "623f48f7bb0ddf3b317055d1581150fcc5fad4e3",
+  "upstream_package_version": "2.2.0",
+  "upstream_license": "GPL-3",
+  "files": {
+    "GPL-3.txt": {
+      "url": "https://raw.githubusercontent.com/jinworks/CellChat/623f48f7bb0ddf3b317055d1581150fcc5fad4e3/LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "bytes": 35149,
+      "verified_2026_11_27": "Byte-identical (same sha256) to LICENSE of the installed CellChat 2.2.0 (RemoteSha 623f48f) in the legacy R environment; first retrieved from 75253cd."
+    },
+    "db-selection-modeling.R": {
+      "url": "https://raw.githubusercontent.com/jinworks/CellChat/623f48f7bb0ddf3b317055d1581150fcc5fad4e3/R/modeling.R",
+      "sha256": "c283faabf306cc6fd525873e27a5e9d6005716b01795627bdc40845f151956d0",
+      "bytes": 66925
+    }
+  },
+  "adapted_functions": [
+    "computeCommunProb",
+    "computeCommunProbPathway",
+    "aggregateNet",
+    "computeExpr_LR",
+    "computeExpr_complex",
+    ".computeExprGroup_complex",
+    ".computeExprGroup_coreceptor",
+    "computeExprGroup_agonist",
+    "computeExprGroup_antagonist",
+    "geometricMean",
+    "triMean"
+  ],
+  "history": {
+    "previous_upstream_commit": "75253cd0c9e68410e6e721a6d3a0419a1d7e358f",
+    "files": {
+      "modeling.R": {
+        "url": "https://raw.githubusercontent.com/jinworks/CellChat/75253cd0c9e68410e6e721a6d3a0419a1d7e358f/R/modeling.R",
+        "sha256": "edf75f668a1527207c0d1a89316416becbbf7977a28f7226621d661366bd2cfe",
+        "bytes": 66940
+      }
+    },
+    "adapted_function_differences": {
+      "triMean": "collapse::fquantile (75253cd) -> stats::quantile (623f48f)",
+      "computeCommunProb": "bootstrap loop my.sapply -> sapply (execution only)"
+    }
+  },
+  "note": "Exact pinned source and license; no CellChat database bundled."
+}

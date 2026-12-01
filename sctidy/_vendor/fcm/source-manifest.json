@@ -1,0 +1,39 @@
+{
+  "version": "0.5.0",
+  "metadata_url": "https://pypi.org/pypi/scikit-fuzzy/0.5.0/json",
+  "archive_url": "https://files.pythonhosted.org/packages/98/1c/eeffa327ecf44e11fdd312b2b8cf5a7ac7f6cd2956646980893dc4aa56d8/scikit_fuzzy-0.5.0.tar.gz",
+  "archive_filename": "scikit_fuzzy-0.5.0.tar.gz",
+  "archive_sha256": "2ee5340523aa7635ca568b9d8029c7738d05f9ea550fc89d4054b4cb50f34e7f",
+  "archive_verified": true,
+  "checked_at": "2026-11-08T05:23:46.958636+00:00",
+  "sources": [
+    {
+      "archive_member": "scikit_fuzzy-0.5.0/skfuzzy/cluster/_cmeans.py",
+      "sha256": "e5ff1b915d7ae0f0188c1ad268fa9392a100b8921aa16583325ebc7b18b677e0",
+      "installed_identical": true
+    },
+    {
+      "archive_member": "scikit_fuzzy-0.5.0/skfuzzy/cluster/normalize_columns.py",
+      "sha256": "28ad8e83060fbeeccb404e22519f9e060ba11435c078ffc378a3457ab7c45d6a",
+      "installed_identical": true
+    },
+    {
+      "archive_member": "scikit_fuzzy-0.5.0/LICENSE.txt",
+      "sha256": "66a6773017fc9494a59bc6281d275a93411abf0767304c609ce46b1b8920637b",
+      "installed_identical": true
+    }
+  ],
+  "selected_functions": [
+    "_cmeans0",
+    "_distance",
+    "_fp_coeff",
+    "cmeans"
+  ],
+  "files": {
+    "LICENSE.txt": "66a6773017fc9494a59bc6281d275a93411abf0767304c609ce46b1b8920637b",
+    "NOTICE": "f2811d0c1824c36478e215b5b5d727e5b9a97d167b3fca4304014329f884c281",
+    "__init__.py": "22c9764cb93174c885002abf197f74db9ede21f37e85035d0424b950640ba617",
+    "_cmeans.py": "abbef9d56256653df2ec0f57064425320c8bbbdd7ee63cbc42966a6ba1b9c130",
+    "normalize_columns.py": "28ad8e83060fbeeccb404e22519f9e060ba11435c078ffc378a3457ab7c45d6a"
+  }
+}

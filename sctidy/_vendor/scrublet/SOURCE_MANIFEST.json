@@ -1,0 +1,120 @@
+{
+  "scrublet": {
+    "version": "0.2.3",
+    "tag": "v0.2.3",
+    "repository": "https://github.com/swolock/scrublet",
+    "license_url": "https://raw.githubusercontent.com/swolock/scrublet/master/LICENSE",
+    "sdist_url": "https://files.pythonhosted.org/packages/bf/f8/52cecc93d2ac7b7ffe53662b60c34b2ad7f97eed7360e3d264080f8b1608/scrublet-0.2.3.tar.gz",
+    "sdist_sha256": "2185f63070290267f82a36e5b4cae8c321f10415d2d0c9f7e5e97b1126bf653a"
+  },
+  "annoy": {
+    "version": "1.17.3",
+    "tag": "v1.17.3",
+    "repository": "https://github.com/spotify/annoy",
+    "sdist_url": "https://files.pythonhosted.org/packages/07/38/e321b0e05d8cc068a594279fb7c097efb1df66231c295d482d7ad51b6473/annoy-1.17.3.tar.gz",
+    "sdist_sha256": "9cbfebefe0a5f843eba29c6be4c84d601f4f41ad4ded0486f1b88c3b07739c15"
+  },
+  "helper_closure": [
+    "filter_genes",
+    "get_knn_graph",
+    "get_vscores",
+    "log_normalize",
+    "pipeline_apply_gene_filter",
+    "pipeline_get_gene_filter",
+    "pipeline_log_transform",
+    "pipeline_mean_center",
+    "pipeline_normalize",
+    "pipeline_normalize_variance",
+    "pipeline_pca",
+    "pipeline_truncated_svd",
+    "pipeline_zscore",
+    "print_optional",
+    "runningquantile",
+    "sparse_multiply",
+    "sparse_var",
+    "sparse_zscore",
+    "subsample_counts",
+    "tot_counts_norm"
+  ],
+  "original_files": [
+    {
+      "project": "scrublet",
+      "path": "src/scrublet/scrublet.py",
+      "sha256": "c2065e0acac00c405da36c2cc3fd9fc9453b907d5f66987a9efdee906181b1dc"
+    },
+    {
+      "project": "scrublet",
+      "path": "src/scrublet/__init__.py",
+      "sha256": "15100472108f815995dbb571b1779ccd8da8d05e2245557fc27eff71bdb34673"
+    },
+    {
+      "project": "scrublet",
+      "path": "src/scrublet/helper_functions.py",
+      "sha256": "bfd54fc68d3dde827615e9ea2ccbd0927fc52811fbdb34700acb34cbdcd5c70e"
+    },
+    {
+      "project": "annoy",
+      "path": "src/kissrandom.h",
+      "sha256": "45dcfd94a43bdad3c4ed7a3a5d210b99db8377d429c61becc08fc93a6e08cf15"
+    },
+    {
+      "project": "annoy",
+      "path": "src/mman.h",
+      "sha256": "8749f6953edc912d9f5c15da8efd9c4b695b6242944163d0736dfa806df32fe5"
+    },
+    {
+      "project": "annoy",
+      "path": "src/annoymodule.cc",
+      "sha256": "cb8a19a0acc9a267d2dd462990bd20e0636b2aa81d6053a80c8ab64cd7749e63"
+    },
+    {
+      "project": "annoy",
+      "path": "src/annoylib.h",
+      "sha256": "9b787062093bb5cd276a803935e70814bffd88665c02eaa353ceef3c47d046ad"
+    },
+    {
+      "project": "annoy",
+      "path": "annoy/__init__.py",
+      "sha256": "d9b7711158d66ef6d82f62fdb2d0522bf48fa79da2e223f9960f7ef948eecb43"
+    },
+    {
+      "project": "annoy",
+      "path": "LICENSE",
+      "sha256": "57d48dc5d1db768bf5606301138a9d5d6216afff57c51f9e672b4750106804b2"
+    },
+    {
+      "project": "annoy",
+      "path": "setup.py",
+      "sha256": "1a9396d3540c1a91c887e69b45ee06e56e9ad347e38ade1e2cb27a192d0a86e5"
+    }
+  ],
+  "license_sha256": "542d94ae09d6d98b9aec48152a2189069b9b03ee4c7ef6206b82bccacb287417",
+  "embedded_files": {
+    "_vendor/scrublet/NOTICE": "72e0b0200dfc65144b2486c9a9b63765d23fa71a86b9f4f95c405e941df6546f",
+    "_vendor/scrublet/__init__.py": "5c84e6d7920e8778e263618f157fe7cedcbcb14cd433c3c340dc97ec4b52b967",
+    "_vendor/scrublet/LICENSE": "542d94ae09d6d98b9aec48152a2189069b9b03ee4c7ef6206b82bccacb287417",
+    "_vendor/scrublet/scrublet.py": "77e64720f33ef3e682779b1ee7d23e675572259c50acb1e94a3ce60d506dda8c",
+    "_vendor/scrublet/helper_functions.py": "ad69e5a9de133ae53ca27986e60050f0a0949bd4c3c9389939b3e83eb5e00b42",
+    "_vendor/scrublet/upstream/scrublet.py.txt": "c2065e0acac00c405da36c2cc3fd9fc9453b907d5f66987a9efdee906181b1dc",
+    "_vendor/scrublet/upstream/__init__.py.txt": "15100472108f815995dbb571b1779ccd8da8d05e2245557fc27eff71bdb34673",
+    "_vendor/scrublet/upstream/helper_functions.py.txt": "bfd54fc68d3dde827615e9ea2ccbd0927fc52811fbdb34700acb34cbdcd5c70e",
+    "_vendor/scrublet/_annoy/NOTICE": "823961659cbb4127d57e8def992a4d20914d760445f04116555e9030d7b2199d",
+    "_vendor/scrublet/_annoy/__init__.py": "d9b7711158d66ef6d82f62fdb2d0522bf48fa79da2e223f9960f7ef948eecb43",
+    "_vendor/scrublet/_annoy/annoymodule.cc": "cb8a19a0acc9a267d2dd462990bd20e0636b2aa81d6053a80c8ab64cd7749e63",
+    "_vendor/scrublet/_annoy/LICENSE": "57d48dc5d1db768bf5606301138a9d5d6216afff57c51f9e672b4750106804b2",
+    "_vendor/scrublet/_annoy/mman.h": "8749f6953edc912d9f5c15da8efd9c4b695b6242944163d0736dfa806df32fe5",
+    "_vendor/scrublet/_annoy/kissrandom.h": "45dcfd94a43bdad3c4ed7a3a5d210b99db8377d429c61becc08fc93a6e08cf15",
+    "_vendor/scrublet/_annoy/annoylib.h": "9b787062093bb5cd276a803935e70814bffd88665c02eaa353ceef3c47d046ad",
+    "_vendor/scrublet/_threshold.py": "e3d8f83be94638fc106b5efa77d27c269c761ff9f1fc60259f6bb7c804fea6b0",
+    "_vendor/scrublet/skimage.LICENSE.txt": "611d3207504dcb4a808df209d2e7c9b4f2e89fe690f84735c0d548160966b527"
+  },
+  "scikit_image": {
+    "version": "0.26.0",
+    "repository": "https://github.com/scikit-image/scikit-image",
+    "ported": [
+      "skimage/filters/thresholding.py:threshold_minimum",
+      "skimage/filters/thresholding.py:_validate_image_histogram",
+      "skimage/exposure/exposure.py:histogram (1-D path)"
+    ]
+  }
+}

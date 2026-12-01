@@ -1,0 +1,98 @@
+# Bulk gene-ID renaming
+
+`gene_annotation_db.convert_gene_ids_to_symbol` is the single entry for pure
+feature-name renaming. For a pandas `DataFrame` it returns `{'bulk_data': renamed_copy, 'mapping': per_input_row_table}`.
+With `gene_column=None`, IDs are the index; a string or zero-based integer selects
+an ID column. IDs must be unique, nonmissing, nonblank strings. The selected
+values are renamed in place in the copy, while row order, index, values, other
+columns, dtypes and `DataFrame.attrs` are retained. Empty tables are supported.
+
+Only the selected ID axis/column may change dtype; all other dtypes are preserved.
+An unchanged ID axis/column retains its original dtype too. Non-numeric metadata,
+negative values, NA and infinite expression values are allowed: this function
+only changes names, so downstream scientific functions must validate their own
+input scales. `DataFrame.copy(deep=True)` does not recursively isolate arbitrary
+Python objects stored inside object-valued cells; their contents are not touched.
+
+The lookup is offline and uses the existing validated SQLite annotation database.
+`species` is `'human'` (default) or `'mouse'`; when omitted, mouse-like feature
+names trigger a warning (never an automatic switch); `auto` recognizes a
+canonical SYMBOL first, then species-shaped ENSEMBL and numeric ENTREZID.
+ENSEMBL versions are stripped only for lookup. Unmatched IDs remain unchanged.
+One-to-many mappings are retained as the original ID with status
+`ambiguous_kept`, or rejected with `ambiguous='error'`; no candidate is silently
+chosen. If several input rows resolve to one SYMBOL, every such row receives
+`SYMBOL_original_id`, including an input already named as that SYMBOL. Any
+suffix collision or duplicate output is an error. There is no aggregation,
+row deletion, normalization, expression-scale validation, automatic saving,
+or mutation of the input.
+
+The mapping has one row per input and the columns `original_id`, `lookup_id`,
+`from_type`, `symbol`, `output_id`, `status`, and `duplicate_symbol`. Its attrs
+carry the native annotation provenance. This is not a full Seurat implementation.
+
+## AnnData current-axis renaming
+
+```python
+from sctidy.gene_annotation_db import convert_gene_ids_to_symbol
+renamed = convert_gene_ids_to_symbol(
+    adata, species='human', from_type='auto', ambiguous='keep',
+    db_path=None, inplace=False, reference_policy='error',
+)
+```
+
+Accepts in-memory native AnnData or `ScTidyObject` and returns the same type:
+a copy by default, the input object itself with `inplace=True`. `inplace` must be an actual bool.
+Backed objects and inplace views are rejected; a non-inplace view is copied.
+No saving, normalization, aggregation, row removal, or cross-species conversion.
+
+The function reuses the bulk converter's offline human/mouse, version stripping,
+ambiguity, many-to-one suffix and collision rules exactly. It really changes
+`var_names`, adds `var['original_id']`, and records one mapping row per feature
+in `uns['gene_id_renaming']`, including when names do not change. Existing
+`original_id` columns or `gene_id_renaming` records are errors; they are never
+overwritten. Existing symbol/label metadata are not automatically rewritten.
+The record contains primitive string/bool arrays and provenance scalars; absent
+mapping strings are represented by `''`, not None. The mapping columns and status
+retain the bulk meanings. Tests exercise actual temporary h5ad write/read.
+
+X/layers values, order and dense/CSR/CSC representations, obs/obsm/obsp and other
+var columns are preserved. DataFrame varm indexes track the new var axis without
+changing values; DataFrame varp axes, if retained by the installed AnnData, track
+both feature dimensions. AnnData 0.12 converts public varp DataFrame assignments
+to ndarrays, so these have no labels to rewrite. Raw is an independent namespace:
+raw.X, raw.var_names, raw.var and raw.varm remain completely unchanged, even with
+a different feature count/order. The record declares `raw_policy='preserve'`.
+No `old_assay` layer is created. Downstream raw-based analyses must still use raw
+IDs, not the renamed main axis.
+
+### Existing analysis references and transaction boundary
+
+The default `reference_policy='error'` inspects existing uns recursively for exact
+occurrences of IDs changed by this call: dict keys and values, lists/tuples,
+NumPy arrays (including structured fields), and pandas Series/DataFrame values
+and axes. Known feature-result keys (including rank_genes_groups and keys
+containing that name, marker_genes, rank_features, differential_expression) are
+also conservatively rejected, even if no ID changes. Errors identify concrete
+uns paths. Cyclic containers, nesting beyond 100 active containers and unsupported
+custom objects are explicitly rejected under either policy. This is conservative
+inspection, not a proof that arbitrary encoded strings or external models contain
+no references. It does not perform substring/global string replacement.
+
+Explicit `reference_policy='preserve'` retains all old uns content without editing
+or removing any result, and records known reference paths and whether old-ID
+references/results were found (`references_use_old_ids`). These results may be
+stale relative to the current axis; no arbitrary model is claimed to be migrated.
+Even with no references the old uns content is retained. An otherwise unserializable
+old uns object is not made serializable by this function; only the newly added
+namespace is designed for h5ad serialization.
+
+All validations, annotation queries, reference checks, copies and axis preparation
+precede the commit. The commit installs prepared var/varm/varp/uns backing state
+in one built-in dictionary update, avoiding AnnData setters that mutate existing
+varm DataFrames before validation. Inplace mode does not duplicate expression or
+raw matrices. No user callbacks or I/O run during commit. The nonmutating copy
+uses native AnnData copy semantics, which do not recursively isolate arbitrary
+Python objects in object-valued metadata cells; such contents are not modified.
+This is a bounded AnnData current-feature-axis operation, **not full Seurat
+migration**, automatic model-reference migration, or raw-axis synchronization.

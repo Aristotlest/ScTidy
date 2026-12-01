@@ -1,0 +1,1430 @@
+"""Cluster marker tables: one-vs-rest markers with two methods, R post-filter, scran scores.
+
+``find_all_markers(method='seurat')`` ports Seurat ``FindAllMarkers``;
+``method='scanpy'`` uses Scanpy ``rank_genes_groups``. The two are distinct
+algorithms (see ``docs/MARKERS.md``). Tests are cell-level and descriptive. They
+are not sample-level condition DE tests and do not treat cells as independent
+biological replicates; optional sample support counts describe coverage only.
+"""
+import numbers
+import re
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+from sctidy.sc_features import _memory_only
+from sctidy.single_cell import _validate, _ids
+from sctidy.scanpy_workflow import _log_matrix, _same_axis
+from sctidy.sample_analysis import _strings
+from sctidy._api_utils import check_renamed, check_retired_stat_columns
+from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+
+_QC_GENE = re.compile(r'^(?:MT-|mt-|RPL|Rpl|RPS|Rps|HSP|Hsp)')
+_QC_NAMES = frozenset({'MALAT1', 'Malat1'})
+_ENSEMBL = re.compile(r'^ENSG[0-9]+(?:\.[0-9]+)?$')
+_CORE_COLUMNS = ['p_value', 'avg_log2_fc', 'pct_1', 'pct_2', 'adjusted_p_value', 'cluster', 'gene_id']
+_SCANPY_EXTRA = ['score', 'pct_difference', 'marker_score', 'n_cells_group', 'n_cells_out_group']
+_SAMPLE_COLUMNS = ['n_samples_group', 'n_samples_out_group']
+
+
+def _positive_real(value, name):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+            or not np.isfinite(value) or value < 0):
+        raise ValueError(f'{name} must be finite nonnegative real, not bool')
+    return float(value)
+
+
+def _positive_int(value, name, minimum=1):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral)
+            or value < minimum):
+        raise ValueError(f'{name} must be a non-bool integer >= {minimum}')
+    return int(value)
+
+
+def _subset(matrix, mask):
+    return matrix[mask]
+
+
+def _detected(matrix, mask):
+    sub = _subset(matrix, mask)
+    return np.asarray(sub.getnnz(axis=0) if sparse.issparse(sub) else (sub > 0).sum(axis=0)).ravel()
+
+
+def _scanpy_markers(a, *, source, groupby, groups, sample_column, min_cells_group, min_pct,
+                    logfc_threshold, final_min_log2_fc, final_min_pct_in_group,
+                    final_min_pct_difference, adjusted_p_value_cutoff, exclude_qc_genes,
+                    exclude_ensembl, max_cells_per_ident, top_n, random_seed, gene_symbol_column):
+    """``find_all_markers(method='scanpy')``: Scanpy Wilcoxon, thresholds after ranking."""
+    if not isinstance(groupby, str) or not groupby.strip() or groupby not in a.obs:
+        raise ValueError('groupby must name an existing obs column')
+    _strings(a.obs[groupby], groupby)
+    if sample_column is not None:
+        if not isinstance(sample_column, str) or sample_column not in a.obs:
+            raise ValueError('sample_column must name an existing obs column')
+        _strings(a.obs[sample_column], sample_column)
+    if gene_symbol_column is not None:
+        if not isinstance(gene_symbol_column, str) or gene_symbol_column not in a.var:
+            raise ValueError('gene_symbol_column must name an existing var column')
+        _strings(a.var[gene_symbol_column], gene_symbol_column, allow_na=True)
+    min_cells = _positive_int(min_cells_group, 'min_cells_group')
+    for name, value in (('min_pct', min_pct),
+                        ('final_min_pct_in_group', final_min_pct_in_group),
+                        ('final_min_pct_difference', final_min_pct_difference),
+                        ('adjusted_p_value_cutoff', adjusted_p_value_cutoff)):
+        value = _positive_real(value, name)
+        if value > 1:
+            raise ValueError(f'{name} must be in [0, 1]')
+    final_min_log2_fc = _positive_real(final_min_log2_fc, 'final_min_log2_fc')
+    logfc_threshold = _positive_real(logfc_threshold, 'logfc_threshold')
+    for name, value in (('exclude_qc_genes', exclude_qc_genes),
+                        ('exclude_ensembl', exclude_ensembl)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    if max_cells_per_ident is not None:
+        max_cells_per_ident = _positive_int(max_cells_per_ident, 'max_cells_per_ident')
+    if top_n is not None:
+        top_n = _positive_int(top_n, 'top_n')
+    random_seed = _positive_int(random_seed, 'random_seed', minimum=0)
+    labels = a.obs[groupby]
+    observed = list(pd.unique(labels.dropna()))
+    if groups is None:
+        selected = observed
+    else:
+        selected = _ids(groups, 'groups').tolist()
+        if any(group not in observed for group in selected):
+            raise ValueError('groups must be observed labels')
+    if not selected:
+        raise ValueError('no groups selected')
+    counts = labels.value_counts()
+    for group in selected:
+        n_group = int(counts.get(group, 0))
+        n_rest = int(a.n_obs - n_group)
+        if n_group < min_cells:
+            raise ValueError(f'group {group!r} has {n_group} cells < min_cells_group={min_cells}')
+        if n_rest < min_cells:
+            raise ValueError(f'group {group!r} leaves {n_rest} cells < min_cells_group={min_cells}')
+    _same_axis(a, source)
+    matrix = _log_matrix(a, source)
+    matrix.eliminate_zeros()
+    binary = matrix.copy()
+    binary.data = np.ones_like(binary.data, dtype=np.float64)
+    if max_cells_per_ident is not None:
+        if max_cells_per_ident < min_cells:
+            raise ValueError('max_cells_per_ident must be >= min_cells_group')
+        rng = np.random.default_rng(random_seed)
+        labels = labels.copy()
+        for group in observed:
+            rows = np.flatnonzero(labels.eq(group).fillna(False).to_numpy(dtype=bool))
+            if len(rows) > max_cells_per_ident:
+                drop = rng.choice(rows, size=len(rows) - max_cells_per_ident, replace=False)
+                labels.iloc[drop] = pd.NA
+        work_mask = labels.notna().to_numpy()
+    else:
+        work_mask = np.ones(a.n_obs, dtype=bool)
+    total_detected = binary[work_mask].getnnz(axis=0)
+    work = ad.AnnData(X=matrix[work_mask],
+                      obs=pd.DataFrame({'__group__': pd.Categorical(labels[work_mask])},
+                                       index=a.obs_names[work_mask]),
+                      var=pd.DataFrame(index=a.var_names))
+    import scanpy as sc
+    sc.tl.rank_genes_groups(work, groupby='__group__', groups=selected,
+                            reference='rest', method='wilcoxon', corr_method='benjamini-hochberg',
+                            tie_correct=False, n_genes=None, pts=False, random_state=random_seed)
+    rows = []
+    for group in selected:
+        table = sc.get.rank_genes_groups_df(work, group=group)
+        positions = pd.Index(a.var_names).get_indexer(table['names'])
+        if (positions < 0).any():
+            raise ValueError('marker result contains unknown feature IDs')
+        in_group = labels.eq(group).fillna(False).to_numpy(dtype=bool)
+        out_group = ~in_group & work_mask
+        n_in = int(in_group.sum())
+        n_out = int(out_group.sum())
+        detected_in = _detected(binary, in_group)
+        detected_out = total_detected - detected_in
+        pct_in = detected_in / n_in
+        pct_out = detected_out / n_out
+        # Table rows are rank-sorted; support vectors are feature-ordered.
+        pct_in_rows = pct_in[positions]
+        pct_out_rows = pct_out[positions]
+        log2fc = table['logfoldchanges'].to_numpy(dtype=float)
+        pvalue = table['pvals'].to_numpy(dtype=float)
+        pvalue_adj = table['pvals_adj'].to_numpy(dtype=float)
+        score = table['scores'].to_numpy(dtype=float)
+        keep = (np.isfinite(pvalue_adj) & np.isfinite(log2fc) & np.isfinite(pvalue)
+                & (pvalue_adj < adjusted_p_value_cutoff)
+                & (log2fc > final_min_log2_fc)
+                & (pct_in_rows > min_pct)
+                & (pct_in_rows > final_min_pct_in_group)
+                & ((pct_in_rows - pct_out_rows) > final_min_pct_difference)
+                & (log2fc > logfc_threshold))
+        features = table['names'].to_numpy()
+        symbols = (a.var[gene_symbol_column].reindex(features).to_numpy()
+                   if gene_symbol_column is not None else features)
+        if exclude_qc_genes:
+            keep &= np.array([_QC_GENE.match(str(f)) is None and str(f) not in _QC_NAMES
+                              for f in symbols])
+        if exclude_ensembl:
+            keep &= np.array([_ENSEMBL.match(str(f)) is None for f in features])
+        n_samples_group = (a.obs.loc[in_group, sample_column].nunique()
+                           if sample_column is not None else pd.NA)
+        n_samples_out = (a.obs.loc[out_group, sample_column].nunique()
+                         if sample_column is not None else pd.NA)
+        for i in np.flatnonzero(keep):
+            row = {'p_value': pvalue[i], 'avg_log2_fc': log2fc[i], 'pct_1': pct_in_rows[i],
+                   'pct_2': pct_out_rows[i], 'adjusted_p_value': pvalue_adj[i], 'cluster': group,
+                   'gene_id': features[i], 'score': score[i],
+                   'pct_difference': pct_in_rows[i] - pct_out_rows[i],
+                   'marker_score': log2fc[i] * (pct_in_rows[i] - pct_out_rows[i]) * pct_in_rows[i],
+                   'n_cells_group': n_in, 'n_cells_out_group': n_out}
+            if sample_column is not None:
+                row.update(n_samples_group=n_samples_group, n_samples_out_group=n_samples_out)
+            rows.append(row)
+    columns = _CORE_COLUMNS + _SCANPY_EXTRA + (_SAMPLE_COLUMNS if sample_column is not None else [])
+    result = pd.DataFrame(rows, columns=columns)
+    if result.empty:
+        raise ValueError('no markers passed the configured filters')
+    result = result.sort_values(['cluster', 'marker_score', 'avg_log2_fc'],
+                                ascending=[True, False, False], kind='mergesort').reset_index(drop=True)
+    if top_n is not None:
+        result = (result.groupby('cluster', observed=True, sort=False)
+                  .head(top_n).reset_index(drop=True))
+    if gene_symbol_column is not None:
+        result['gene_symbol'] = a.var[gene_symbol_column].reindex(result['gene_id']).to_numpy()
+    result.attrs.update(method='scanpy', random_state=random_seed,
+                        gene_symbol_column=gene_symbol_column, sample_column=sample_column,
+                        test='wilcoxon (Scanpy rank_genes_groups, tie_correct=False)',
+                        p_adjust_method='benjamini-hochberg',
+                        expression_contract='user-declared natural-log1p normalized',
+                        thresholds_stage='post-ranking; BH over all source features',
+                        source=source, groupby=groupby,
+                        note=('Exploratory cell-level one-vs-rest ranking; not sample-level '
+                              'condition DE and not independent-replicate inference.'))
+    return result
+
+
+
+
+# --------------------------------------------------------------------------
+# Seurat FindAllMarkers (test.use='wilcox', presto backend) port
+# --------------------------------------------------------------------------
+def _r_round3(values):
+    """R (>= 4.0) ``round(x, 3)``: nearer of floor/ceil candidates in double, ties to even.
+
+    Differs from Python ``round`` (e.g. R gives ``round(0.2625, 3) == 0.262``).
+    """
+    x = np.asarray(values, dtype=np.float64)
+    x10 = 1000.0 * x
+    i10 = np.floor(x10)
+    down = i10 / 1000.0
+    up = np.ceil(x10) / 1000.0
+    du, dd = up - x, x - down
+    return np.where((du < dd) | ((du == dd) & (np.fmod(i10, 2.0) == 1)), up, down)
+
+
+def _presto_pvalues(block, n1):
+    """presto ``wilcoxauc`` two-sided p-values for the first ``n1`` rows vs the rest.
+
+    ``block`` is a cells x features CSC matrix with nonnegative values and no
+    stored zeros. Ranking follows the presto 1.1.0 ``dgCMatrix`` kernel
+    (``cpp_wilcox_stats_dgc``): values compared in double precision (presto
+    1.0.0 used single precision), average ranks for ties, the zero block
+    ranked as one tie group; normal approximation with continuity and tie
+    correction. A fully tied feature (zero rank variance) gets ``z = 0``,
+    i.e. p = 1, as in presto 1.1.0 ``compute_pval``.
+    """
+    n, m = block.shape
+    indptr = block.indptr
+    nnz = np.diff(indptr)
+    col = np.repeat(np.arange(m), nnz)
+    values = block.data.astype(np.float64)
+    order = np.lexsort((values, col))
+    sorted_col = col[order]
+    sorted_val = values[order]
+    position = np.arange(order.size) - indptr[sorted_col]          # 0-based within column
+    new_run = np.ones(order.size, dtype=bool)
+    new_run[1:] = (sorted_col[1:] != sorted_col[:-1]) | (sorted_val[1:] != sorted_val[:-1])
+    run_id = np.cumsum(new_run) - 1
+    run_start = position[new_run].astype(np.float64)
+    run_len = np.bincount(run_id).astype(np.float64)
+    run_col = sorted_col[new_run]
+    mean_rank = run_start + (run_len - 1) / 2 + 1
+    n_zero = (n - nnz).astype(np.float64)
+    rank = np.empty(order.size)
+    rank[order] = mean_rank[run_id] + n_zero[sorted_col]
+    in_group = block.indices < n1
+    grs = np.bincount(col[in_group], weights=rank[in_group], minlength=m)
+    nnz1 = np.bincount(col[in_group], minlength=m).astype(np.float64)
+    n2 = n - n1
+    n1n2 = float(n1 * n2)
+    zero_rank = (n - nnz + 1) / 2
+    ustat = (n1 - nnz1) * zero_rank + grs - n1 * (n1 + 1) / 2
+    ties = run_len[run_len > 1]
+    tie_sum = np.bincount(run_col[run_len > 1], weights=ties ** 3 - ties, minlength=m)
+    tie_sum = tie_sum + (n_zero ** 3 - n_zero)
+    z = ustat - 0.5 * n1n2
+    z = z - np.sign(z) * 0.5
+    x1 = float(n) ** 3 - n
+    x2 = 1 / (12 * (float(n) ** 2 - n))
+    usigma = np.sqrt(n1n2 * ((x1 - tie_sum) * x2))
+    from scipy.special import log_ndtr, ndtr
+    with np.errstate(divide='ignore', invalid='ignore'):
+        z = z / usigma
+    z[~np.isfinite(z)] = 0.0
+    pval = 2 * ndtr(-np.abs(z))
+    # scipy's ndtr flushes to 0 below ~1e-308 where R's pnorm still returns
+    # subnormal values; recover them from the log-CDF so p-value order (and
+    # Seurat's p_val sort) is kept for extremely strong markers.
+    tiny = pval == 0
+    if tiny.any():
+        pval[tiny] = 2 * np.exp(log_ndtr(-np.abs(z[tiny])))
+    return pval
+
+
+def _seurat_prefilter(csc, expm1, cells1, cells2, *, min_pct, min_diff_pct, logfc_threshold,
+                      only_pos, pseudocount, log):
+    """Seurat ``FoldChange`` + ``FindMarkers.default`` feature prefilter for one comparison.
+
+    ``csc`` is cells x features (log1p values, no stored zeros), ``expm1`` the
+    same matrix with ``expm1`` applied. Returns ``(tested, fc, pct1, pct2)``:
+    tested feature positions and per-feature fold change and rounded pcts.
+    """
+    n1, n2 = len(cells1), len(cells2)
+    sum1 = np.asarray(expm1[cells1].sum(axis=0)).ravel()
+    sum2 = np.asarray(expm1[cells2].sum(axis=0)).ravel()
+    with np.errstate(divide='ignore'):
+        fc = log((sum1 + pseudocount) / n1) - log((sum2 + pseudocount) / n2)
+    pct1 = _r_round3(np.diff(csc[cells1].tocsc().indptr) / n1)
+    pct2 = _r_round3(np.diff(csc[cells2].tocsc().indptr) / n2)
+    alpha_min = np.maximum(pct1, pct2)
+    alpha_diff = alpha_min - np.minimum(pct1, pct2)
+    keep = (alpha_min >= min_pct) & (alpha_diff >= min_diff_pct)
+    keep &= (fc >= logfc_threshold) if only_pos else (np.abs(fc) >= logfc_threshold)
+    return np.flatnonzero(keep), fc, pct1, pct2
+
+
+def _seurat_wilcox_table(csc, names, cells1, cells2, tested, fc, pct1, pct2, *, fc_name,
+                         only_pos, n_total):
+    """Presto Wilcoxon p-values and Seurat ordering/Bonferroni for prefiltered features."""
+    block = csc[np.concatenate([cells1, cells2])][:, tested].tocsc()
+    block.sort_indices()
+    pval = _presto_pvalues(block, len(cells1))
+    table = pd.DataFrame({'p_value': pval, fc_name: fc[tested], 'pct_1': pct1[tested],
+                          'pct_2': pct2[tested]})
+    table['gene_id'] = names[tested]
+    if only_pos:
+        table = table[table[fc_name] > 0]
+    order = np.lexsort((-np.abs(table['pct_1'].to_numpy() - table['pct_2'].to_numpy()),
+                        table['p_value'].to_numpy()))
+    table = table.iloc[order]
+    table.insert(4, 'adjusted_p_value', np.minimum(1.0, table['p_value'].to_numpy() * n_total))
+    return table
+
+
+# --------------------------------------------------------------------------
+# Seurat FindMarkers test.use = 't' / 'LR' (Seurat 6.0.1 DiffTTest / LRDETest)
+# --------------------------------------------------------------------------
+SEURAT_TESTS = ('wilcox', 't', 'LR')
+_SEURAT_TEST_LABELS = {'wilcox': 'wilcox (presto)',
+                       't': 't (Welch two-sample stats::t.test)',
+                       'LR': 'LR (binomial glm likelihood-ratio test, lmtest::lrtest)'}
+# Seurat RunDEBlocked densifies at most 2e7 values at a time; same bound here.
+_BLOCK_ELEMS = 20_000_000
+
+
+class _SeuratTestError(ValueError):
+    """An R error raised inside a Seurat test (FindAllMarkers skips that identity)."""
+
+
+def _seurat_test(test):
+    if not isinstance(test, str) or test not in SEURAT_TESTS:
+        raise ValueError(f"test must be one of {SEURAT_TESTS}")
+    return test
+
+
+def _dense_blocks(block):
+    """Yield ``(start, stop, genes x cells dense float64)`` from a cells x genes CSC block."""
+    n_cells, n_genes = block.shape
+    step = max(1, _BLOCK_ELEMS // max(1, n_cells))
+    for start in range(0, n_genes, step):
+        stop = min(n_genes, start + step)
+        yield start, stop, np.ascontiguousarray(block[:, start:stop].toarray().T, dtype=np.float64)
+
+
+def _r_mean_var(x):
+    """R ``mean()`` and ``var()`` of each row: two-pass long-double sums (summary.c, cov.c)."""
+    n = x.shape[1]
+    xl = x.astype(np.longdouble)
+    s = xl.sum(axis=1) / n
+    s = s + (xl - s[:, None]).sum(axis=1) / n
+    mean = s.astype(np.float64)
+    d = xl - mean.astype(np.longdouble)[:, None]
+    var = ((d * d).sum(axis=1) / (n - 1)).astype(np.float64)
+    return mean, var
+
+
+def _r_t_two_sided(t, df):
+    """R ``2 * pt(-abs(t), df)`` following nmath/pt.c of R 4.6.2 (scipy incomplete beta)."""
+    from scipy.special import betainc, betaincc, betaln
+    x = -np.abs(t)
+    n = df
+    p = np.full(np.shape(t), np.nan)
+    with np.errstate(all='ignore'):
+        finite = np.isfinite(x) & np.isfinite(n) & (n > 0)
+        p[np.isinf(x) & ~np.isnan(n)] = 0.0                 # pt(-Inf, n) = 0
+        xf, nf = x[finite], n[finite]
+        nx = 1 + (xf / nf) * xf
+        big = nx > 1e100
+        lval = (-0.5 * nf * (2 * np.log(np.abs(xf)) - np.log(nf))
+                - betaln(0.5 * nf, 0.5) - np.log(0.5 * nf))
+        val = np.where(nf > xf * xf, betaincc(0.5, nf / 2., xf * xf / (nf + xf * xf)),
+                       betainc(nf / 2., 0.5, 1. / nx))
+        val = np.where(big, np.exp(lval), val)
+        # x <= 0 flips to the upper tail: pt = val / 2, so 2 * pt = val.
+        p[finite] = 2 * (val / 2.)
+    return p
+
+
+def _welch_t_pvalues(block, n1):
+    """Seurat ``DiffTTest``: ``t.test(x = cells.1, y = cells.2)$p.value`` per feature.
+
+    R ``t.test.default`` (Welch): ``stderr = sqrt(vx/nx + vy/ny)`` built as in
+    R, ``df = stderr^4 / (stderrx^4/(nx-1) + stderry^4/(ny-1))``, two-sided
+    ``2 * pt(-|t|, df)``. A feature with ``stderr < 10 * eps * max(|mx|, |my|)``
+    raises R's "data are essentially constant" (all-zero features give NaN, as in R).
+    """
+    eps = np.finfo(np.float64).eps
+    n = block.shape[0]
+    nx, ny = float(n1), float(n - n1)
+    out = np.empty(block.shape[1])
+    for start, stop, dense in _dense_blocks(block):
+        mx, vx = _r_mean_var(dense[:, :n1])
+        my, vy = _r_mean_var(dense[:, n1:])
+        with np.errstate(all='ignore'):
+            stderrx = np.sqrt(vx / nx)
+            stderry = np.sqrt(vy / ny)
+            stderr = np.sqrt(stderrx * stderrx + stderry * stderry)
+            df = np.power(stderr, 4.0) / (np.power(stderrx, 4.0) / (nx - 1)
+                                          + np.power(stderry, 4.0) / (ny - 1))
+            constant = ~np.isnan(stderr) & (stderr < 10 * eps * np.maximum(np.abs(mx), np.abs(my)))
+            if constant.any():
+                raise _SeuratTestError('data are essentially constant')
+            tstat = (mx - my - 0.0) / stderr
+        out[start:stop] = _r_t_two_sided(tstat, df)
+    return out
+
+
+try:  # numba is a hard dependency; plain Python is an identical slow fallback
+    from numba import njit as _njit
+except ImportError:  # pragma: no cover
+    def _njit(*args, **kwargs):
+        return (lambda f: f) if not args or not callable(args[0]) else args[0]
+
+_DBL_EPS = float(np.finfo(np.float64).eps)
+_INV_EPS = 1.0 / _DBL_EPS
+
+
+@_njit(cache=False)
+def _logit_linkinv(eta):
+    # R stats family.c logit_linkinv: clamp at |eta| > 30.
+    if eta < -30.0:
+        tmp = _DBL_EPS
+    elif eta > 30.0:
+        tmp = _INV_EPS
+    else:
+        tmp = np.exp(eta)
+    return tmp / (1.0 + tmp)
+
+
+@_njit(cache=False)
+def _logit_mu_eta(eta):
+    e = np.exp(eta)
+    opexp = 1.0 + e
+    if eta > 30.0 or eta < -30.0:
+        return _DBL_EPS
+    return e / (opexp * opexp)
+
+
+@_njit(cache=False)
+def _neumaier(values):
+    s = 0.0
+    c = 0.0
+    for v in values:
+        t = s + v
+        if abs(s) >= abs(v):
+            c += (s - t) + v
+        else:
+            c += (v - t) + s
+        s = t
+    return s + c
+
+
+@_njit(cache=False)
+def _binomial_dev(y, mu, out):
+    # R binomial_dev_resids with unit weights and y in {0, 1}.
+    for i in range(y.size):
+        if y[i] != 0.0:
+            out[i] = 2.0 * (np.log(1.0 / mu[i]) + 0.0)
+        else:
+            out[i] = 2.0 * (0.0 + np.log(1.0 / (1.0 - mu[i])))
+    return _neumaier(out)
+
+
+@_njit(cache=False)
+def _binomial_loglik(y, mu, out):
+    # logLik.glm = rank - aic / 2 with the binomial aic -2 * sum(dbinom(y, 1, mu, log = TRUE));
+    # dbinom_raw (R 4.6.2) for n = 1 uses log/log1p of the smaller of p and q.
+    for i in range(y.size):
+        p = mu[i]
+        q = 1.0 - p
+        if y[i] == 0.0:
+            out[i] = np.log(q) if p > q else np.log1p(-p)
+        else:
+            out[i] = np.log1p(-q) if p > q else np.log(p)
+    return -2.0 * _neumaier(out)
+
+
+@_njit(cache=False)
+def _glm_logit_aic(x, y, use_x):
+    """R ``glm.fit`` (binomial, logit, unit weights) on ``y ~ x`` or ``y ~ 1``; returns raw aic.
+
+    IRLS as in R 4.6.2: ``mustart = (y + 0.5) / 2``, at most 25 iterations,
+    convergence when ``|dev - devold| / (|dev| + 0.1) < 1e-8``. Weighted least
+    squares per step by projection on the intercept (Householder-equivalent).
+    """
+    n = y.size
+    eta = np.empty(n)
+    mu = np.empty(n)
+    w = np.empty(n)
+    z = np.empty(n)
+    work = np.empty(n)
+    for i in range(n):
+        ms = (y[i] + 0.5) / 2.0
+        eta[i] = np.log(ms / (1.0 - ms))
+        mu[i] = _logit_linkinv(eta[i])
+    devold = _binomial_dev(y, mu, work)
+    for _ in range(25):
+        for i in range(n):
+            me = _logit_mu_eta(eta[i])
+            z[i] = eta[i] + (y[i] - mu[i]) / me
+            w[i] = np.sqrt((me * me) / (mu[i] * (1.0 - mu[i])))
+        saa = 0.0
+        sar = 0.0
+        for i in range(n):
+            saa += w[i] * w[i]
+            sar += w[i] * (z[i] * w[i])
+        if use_x:
+            sac = 0.0
+            for i in range(n):
+                sac += w[i] * (x[i] * w[i])
+            ratio = sac / saa
+            spp = 0.0
+            spr = 0.0
+            for i in range(n):
+                perp = x[i] * w[i] - w[i] * ratio
+                spp += perp * perp
+                spr += perp * (z[i] * w[i])
+            b1 = spr / spp
+            b0 = (sar - sac * b1) / saa
+            for i in range(n):
+                eta[i] = b0 + x[i] * b1
+        else:
+            b0 = sar / saa
+            for i in range(n):
+                eta[i] = b0
+        for i in range(n):
+            mu[i] = _logit_linkinv(eta[i])
+        dev = _binomial_dev(y, mu, work)
+        if abs(dev - devold) / (0.1 + abs(dev)) < 1e-8:
+            break
+        devold = dev
+    return _binomial_loglik(y, mu, work)
+
+
+@_njit(cache=False)
+def _lr_statistics(dense, y, null_aic):
+    out = np.empty(dense.shape[0])
+    ll0 = 1.0 - (null_aic + 2.0) / 2.0
+    for g in range(dense.shape[0]):
+        x = dense[g]
+        constant = True
+        for i in range(1, x.size):
+            if x[i] != x[0]:
+                constant = False
+                break
+        if constant:
+            out[g] = -1.0     # rank-deficient: same fit as the null model
+            continue
+        aic = _glm_logit_aic(x, y, True)
+        ll1 = 2.0 - (aic + 4.0) / 2.0
+        out[g] = 2.0 * abs(ll0 - ll1)
+    return out
+
+
+def _lr_pvalues(block, n1):
+    """Seurat ``LRDETest`` without latent variables.
+
+    Per feature ``glm(group ~ GENE, binomial)`` vs ``glm(group ~ 1, binomial)``
+    (response 1 for ``cells.2``) and ``lmtest::lrtest``:
+    ``pchisq(2 * |logLik1 - logLik0|, df = 1, lower.tail = FALSE)``. A feature
+    that is constant over the tested cells makes the GENE column aliased (rank
+    1, as R's pivoting QR), so both models coincide and ``p = 1``.
+    """
+    from scipy.special import gammaincc
+    n = block.shape[0]
+    y = np.concatenate([np.zeros(n1), np.ones(n - n1)])
+    null_aic = _glm_logit_aic(np.zeros(n), y, False)
+    out = np.empty(block.shape[1])
+    for start, stop, dense in _dense_blocks(block):
+        stat = _lr_statistics(dense, y, null_aic)
+        p = gammaincc(0.5, stat / 2.0)
+        p[stat < 0] = 1.0
+        out[start:stop] = p
+    return out
+
+
+def _seurat_test_table(csc, names, cells1, cells2, tested, fc, pct1, pct2, *, fc_name,
+                       only_pos, n_total, test):
+    """Seurat FindMarkers table for ``test`` ('wilcox' is ``_seurat_wilcox_table``)."""
+    if test == 'wilcox':
+        return _seurat_wilcox_table(csc, names, cells1, cells2, tested, fc, pct1, pct2,
+                                    fc_name=fc_name, only_pos=only_pos, n_total=n_total)
+    block = csc[np.concatenate([cells1, cells2])][:, tested].tocsc()
+    block.sort_indices()
+    pval = (_welch_t_pvalues if test == 't' else _lr_pvalues)(block, len(cells1))
+    table = pd.DataFrame({'p_value': pval, fc_name: fc[tested], 'pct_1': pct1[tested],
+                          'pct_2': pct2[tested]})
+    table['gene_id'] = names[tested]
+    if only_pos:
+        table = table[table[fc_name] > 0]
+    order = np.lexsort((-np.abs(table['pct_1'].to_numpy() - table['pct_2'].to_numpy()),
+                        table['p_value'].to_numpy()))
+    table = table.iloc[order]
+    table.insert(4, 'adjusted_p_value', np.minimum(1.0, table['p_value'].to_numpy() * n_total))
+    return table
+
+
+def _seurat_inputs(a, *, source, features, logfc_threshold, min_pct, min_diff_pct, only_pos,
+                   max_cells_per_ident, random_seed, min_cells_group, pseudocount, base,
+                   gene_symbol_column):
+    """Validate the shared Seurat FindMarkers options; return the prepared matrices."""
+    for name, value in (('logfc_threshold', logfc_threshold), ('min_pct', min_pct),
+                        ('pseudocount', pseudocount)):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) \
+                or not np.isfinite(value) or value < 0:
+            raise ValueError(f'{name} must be a finite nonnegative number')
+    if isinstance(min_diff_pct, (bool, np.bool_)) or not isinstance(min_diff_pct, numbers.Real) \
+            or np.isnan(min_diff_pct):
+        raise ValueError('min_diff_pct must be a real number (-inf disables it)')
+    if isinstance(base, (bool, np.bool_)) or not isinstance(base, numbers.Real) \
+            or not np.isfinite(base) or base <= 0 or base == 1:
+        raise ValueError('base must be a positive number other than 1')
+    if type(only_pos) is not bool:
+        raise TypeError('only_pos must be Python bool')
+    if gene_symbol_column is not None:
+        if not isinstance(gene_symbol_column, str) or gene_symbol_column not in a.var:
+            raise ValueError('gene_symbol_column must name an existing var column')
+        _strings(a.var[gene_symbol_column], gene_symbol_column, allow_na=True)
+    min_cells_group = _positive_int(min_cells_group, 'min_cells_group')
+    if max_cells_per_ident is not None:
+        max_cells_per_ident = _positive_int(max_cells_per_ident, 'max_cells_per_ident')
+    if isinstance(random_seed, (bool, np.bool_)) or not isinstance(random_seed, numbers.Integral):
+        raise ValueError('random_seed must be an integer (R set.seed semantics)')
+    _same_axis(a, source)
+    matrix = _log_matrix(a, source)
+    matrix.eliminate_zeros()
+    var_names = pd.Index(a.var_names)
+    if features is None:
+        feat_pos = np.arange(a.n_vars)
+    else:
+        feat_pos = var_names.get_indexer(_ids(features, 'features'))
+        if (feat_pos < 0).any():
+            raise ValueError('features must be source feature IDs')
+    csc = matrix.tocsc()[:, feat_pos]
+    expm1 = csc.copy()
+    expm1.data = np.expm1(expm1.data)
+    log = np.log2 if base == 2 else (np.log10 if base == 10 else (lambda x: np.log(x) / np.log(base)))
+    fc_name = 'avg_log2_fc' if base == 2 else ('avg_log_fc' if base == np.e else f'avg_log{base:g}_fc')
+    return dict(csc=csc, expm1=expm1, names=var_names[feat_pos].to_numpy(), n_total=a.n_vars,
+                log=log, fc_name=fc_name, min_cells_group=min_cells_group,
+                max_cells_per_ident=max_cells_per_ident)
+
+
+def _seurat_find_markers(prepared, cells1, cells2, *, min_pct, min_diff_pct, logfc_threshold,
+                         only_pos, pseudocount, random_seed, test):
+    """Seurat ``FindMarkers.default`` on positional cell groups; ``None`` if no feature passes.
+
+    Prefilter on all cells, then ``set.seed(random.seed)`` + ``sample`` of each
+    side above ``max.cells.per.ident``, then the test (``test.use``).
+    """
+    from sctidy.sc_cell_cycle import _RRandom
+    csc = prepared['csc']
+    tested, fc, pct1, pct2 = _seurat_prefilter(
+        csc, prepared['expm1'], cells1, cells2, min_pct=min_pct, min_diff_pct=min_diff_pct,
+        logfc_threshold=logfc_threshold, only_pos=only_pos, pseudocount=pseudocount,
+        log=prepared['log'])
+    if tested.size == 0:
+        return None
+    max_cells = prepared['max_cells_per_ident']
+    if max_cells is not None:
+        n1, n2 = len(cells1), len(cells2)
+        rng = _RRandom(int(random_seed))
+        if n1 > max_cells:
+            cells1 = cells1[rng.sample_int(n1, max_cells)]
+        if n2 > max_cells:
+            cells2 = cells2[rng.sample_int(n2, max_cells)]
+    return _seurat_test_table(csc, prepared['names'], cells1, cells2, tested, fc, pct1, pct2,
+                              fc_name=prepared['fc_name'], only_pos=only_pos,
+                              n_total=prepared['n_total'], test=test)
+
+
+def _seurat_markers(a, *, source, groupby, features, logfc_threshold, min_pct, min_diff_pct,
+                    only_pos, max_cells_per_ident, random_seed, min_cells_group, return_thresh,
+                    pseudocount, base, sample_column, gene_symbol_column, test='wilcox'):
+    """``find_all_markers(method='seurat')``: Seurat ``FindAllMarkers`` (wilcox via presto, t, LR)."""
+    import warnings
+    test = _seurat_test(test)
+    if not isinstance(groupby, str) or groupby not in a.obs:
+        raise ValueError('groupby must name an existing obs column')
+    labels = a.obs[groupby]
+    if labels.isna().any():
+        raise ValueError('groupby contains missing labels')
+    if isinstance(labels.dtype, pd.CategoricalDtype):
+        present = set(labels.astype(object))
+        idents = [c for c in labels.cat.categories if c in present]
+    else:
+        idents = sorted(pd.unique(labels.astype(str)))
+        labels = labels.astype(str)
+    label_values = labels.astype(object).to_numpy()
+    if isinstance(return_thresh, (bool, np.bool_)) or not isinstance(return_thresh, numbers.Real) \
+            or not np.isfinite(return_thresh) or return_thresh < 0:
+        raise ValueError('return_thresh must be a finite nonnegative number')
+    if sample_column is not None:
+        if not isinstance(sample_column, str) or sample_column not in a.obs:
+            raise ValueError('sample_column must name an existing obs column')
+        _strings(a.obs[sample_column], sample_column)
+    prepared = _seurat_inputs(
+        a, source=source, features=features, logfc_threshold=logfc_threshold, min_pct=min_pct,
+        min_diff_pct=min_diff_pct, only_pos=only_pos, max_cells_per_ident=max_cells_per_ident,
+        random_seed=random_seed, min_cells_group=min_cells_group, pseudocount=pseudocount,
+        base=base, gene_symbol_column=gene_symbol_column)
+    min_cells_group = prepared['min_cells_group']
+    n_total = prepared['n_total']
+    fc_name = prepared['fc_name']
+    tables = []
+    for ident in idents:
+        cells1 = np.flatnonzero(label_values == ident)
+        cells2 = np.flatnonzero(label_values != ident)
+        if len(cells1) < min_cells_group or len(cells2) < min_cells_group:
+            warnings.warn(f'group {ident!r}: fewer than {min_cells_group} cells in a comparison '
+                          'group; test not performed (Seurat skips it)', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+            continue
+        try:
+            table = _seurat_find_markers(
+                prepared, cells1, cells2, min_pct=min_pct, min_diff_pct=min_diff_pct,
+                logfc_threshold=logfc_threshold, only_pos=only_pos, pseudocount=pseudocount,
+                random_seed=random_seed, test=test)
+        except _SeuratTestError as err:
+            # FindAllMarkers catches the FindMarkers error and skips this identity.
+            warnings.warn(f'group {ident!r}: test not performed ({err}; Seurat skips it)',
+                          UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+            continue
+        if table is None:
+            continue
+        table = table[table['p_value'] < return_thresh]
+        table.insert(5, 'cluster', ident)
+        tables.append(table)
+    columns = ['p_value', fc_name, 'pct_1', 'pct_2', 'adjusted_p_value', 'cluster', 'gene_id']
+    result = (pd.concat(tables, ignore_index=True) if tables
+              else pd.DataFrame(columns=columns))[columns]
+    if result.empty:
+        warnings.warn('No DE genes identified', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    if sample_column is not None:
+        # Support counts over all cells of each side (before any test downsampling).
+        samples = a.obs[sample_column].to_numpy()
+        support = {ident: (len(pd.unique(samples[label_values == ident])),
+                           len(pd.unique(samples[label_values != ident]))) for ident in idents}
+        result['n_samples_group'] = np.array([support[c][0] for c in result['cluster']], dtype=np.int64)
+        result['n_samples_out_group'] = np.array([support[c][1] for c in result['cluster']],
+                                                 dtype=np.int64)
+    if gene_symbol_column is not None:
+        result['gene_symbol'] = a.var[gene_symbol_column].reindex(result['gene_id']).to_numpy()
+    result['cluster'] = pd.Categorical(result['cluster'], categories=idents)
+    result.attrs.update(method='seurat', source=source, groupby=groupby,
+                        test=_SEURAT_TEST_LABELS[test],
+                        p_adjust_method='bonferroni', n_features_adjust=int(n_total),
+                        note='Seurat FindAllMarkers port; cell-level one-vs-rest test, not '
+                             'replicate-aware inference.')
+    return result
+
+
+_METHOD_DEFAULTS = {
+    'seurat': dict(min_pct=0.01, random_seed=1, min_diff_pct=-np.inf, only_pos=False,
+                   return_thresh=0.01, pseudocount=1.0, base=2.0, test='wilcox'),
+    'scanpy': dict(min_pct=0.1, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25,
+                   final_min_pct_in_group=0.1, final_min_pct_difference=0.1,
+                   exclude_qc_genes=True, exclude_ensembl=False),
+}
+_SEURAT_ONLY = ('features', 'min_diff_pct', 'only_pos', 'return_thresh', 'pseudocount', 'base',
+                'test')
+_SCANPY_ONLY = ('groups', 'adjusted_p_value_cutoff', 'final_min_log2_fc', 'final_min_pct_in_group',
+                'final_min_pct_difference', 'exclude_qc_genes', 'exclude_ensembl', 'top_n')
+
+
+@single_threaded
+def find_all_markers(data, *, source, groupby, method='seurat', features=None, groups=None,
+                     logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None,
+                     max_cells_per_ident=None, random_seed=None, min_cells_group=3,
+                     return_thresh=None, pseudocount=None, base=None, test=None,
+                     adjusted_p_value_cutoff=None, final_min_log2_fc=None,
+                     final_min_pct_in_group=None, final_min_pct_difference=None,
+                     exclude_qc_genes=None, exclude_ensembl=None, top_n=None,
+                     sample_column=None, gene_symbol_column=None):
+    """One-vs-rest cluster markers by the Seurat (default) or the Scanpy method.
+
+    ``method='seurat'`` ports Seurat 6.0.1 ``FindAllMarkers``. ``test='wilcox'``
+    (default) is the presto Wilcoxon rank-sum (normal approximation with
+    continuity and tie correction); ``test='t'`` is Seurat ``DiffTTest`` (R
+    Welch ``t.test`` per feature) and ``test='LR'`` is Seurat ``LRDETest``
+    without latent variables (binomial ``glm(group ~ GENE)`` against
+    ``glm(group ~ 1)``, ``lmtest::lrtest`` chi-square p value). An identity whose
+    t test hits R's "data are essentially constant" error is skipped with a
+    warning, as ``FindAllMarkers`` does. For each identity (one vs all other cells)
+    ``pct_1``/``pct_2`` are detection rates rounded with R ``round(x, 3)`` and
+    ``avg_log2_fc = log2((sum(expm1(x1)) + 1)/n1) - log2((sum(expm1(x2)) + 1)/n2)``
+    over all cells; features are prefiltered *before* the test by ``min_pct``
+    (max of the two pcts), ``min_diff_pct`` and ``logfc_threshold`` (signed when
+    ``only_pos``); ``max_cells_per_ident`` downsamples each side with R's
+    ``set.seed``/``sample`` stream (R RNG port) before the test; rows are ordered
+    by ``p_value`` then ``-|pct_1 - pct_2|``; ``adjusted_p_value`` is Bonferroni over all
+    source features; rows with ``p_value >= return_thresh`` are dropped. Groups
+    with fewer than ``min_cells_group`` cells (or rest) are skipped with a
+    warning, as Seurat does. Identities follow the categorical order (observed
+    levels) or sorted labels. Apply the ``find_all_cluster_markers.R`` final
+    filters with ``filter_all_markers``.
+
+    ``method='scanpy'`` uses Scanpy ``rank_genes_groups(method='wilcoxon',
+    reference='rest', tie_correct=False)`` with Benjamini-Hochberg adjustment
+    over all source features, Scanpy's log2 fold change from expm1 of the group
+    means of the log1p values,
+    ``log2((expm1(mean(x_group)) + 1e-9) / (expm1(mean(x_rest)) + 1e-9))``, and
+    unrounded detection rates. All thresholds are applied to the ranked table
+    *after* the test: ``adjusted_p_value < adjusted_p_value_cutoff``, ``avg_log2_fc >
+    final_min_log2_fc`` and ``> logfc_threshold``, ``pct_1 > min_pct`` and
+    ``> final_min_pct_in_group``, ``pct_1 - pct_2 > final_min_pct_difference``,
+    plus QC-name (``MT-/mt-/RPL/Rpl/RPS/Rps/HSP/Hsp``, ``MALAT1/Malat1``; matched
+    on ``gene_symbol_column`` when given) and Ensembl-ID exclusions. Only positive
+    markers are returned. ``groups`` selects tested groups (default all observed
+    labels; missing labels are rejected by both methods); a selected group or its rest with
+    fewer than ``min_cells_group`` cells raises ``ValueError``, as does an empty
+    result. ``max_cells_per_ident`` subsamples each group with NumPy
+    ``default_rng(random_seed)`` and detection/support then refer to retained
+    cells. Rows are ordered by cluster, ``marker_score`` and ``avg_log2_fc``
+    descending; ``top_n`` keeps the first rows per cluster.
+
+    The two methods compute ``avg_log2_fc``, ``p_value`` and ``adjusted_p_value``
+    differently; on the same data they give different values and the results
+    are not interchangeable. See ``docs/MARKERS.md``.
+
+    Defaults (``None`` resolves per method):
+
+    ============================  ==========  ==========
+    parameter                     seurat      scanpy
+    ============================  ==========  ==========
+    ``logfc_threshold``           0.1 (pre)   0.1 (post)
+    ``min_pct``                   0.01 (pre)  0.1 (post)
+    ``random_seed``               1           42
+    ``min_cells_group``           3 (skip)    3 (raise)
+    ``min_diff_pct``              -inf        n/a
+    ``only_pos``                  False       n/a
+    ``return_thresh``             0.01        n/a
+    ``pseudocount``               1.0         n/a
+    ``base``                      2.0         n/a
+    ``test``                      'wilcox'    n/a
+    ``features``                  all         n/a
+    ``groups``                    n/a         all
+    ``adjusted_p_value_cutoff``       n/a         0.05
+    ``final_min_log2_fc``          n/a         0.25
+    ``final_min_pct_in_group``    n/a         0.1
+    ``final_min_pct_difference``  n/a         0.1
+    ``exclude_qc_genes``          n/a         True
+    ``exclude_ensembl``           n/a         False
+    ``top_n``                     n/a         None
+    ============================  ==========  ==========
+
+    Passing a parameter marked n/a for the chosen method raises ``ValueError``;
+    for ``method='seurat'`` the final filters, QC/Ensembl exclusions and
+    ``top_n`` belong to ``filter_all_markers``. ``max_cells_per_ident``,
+    ``sample_column`` and ``gene_symbol_column`` apply to both.
+
+    Returns one DataFrame with columns ``p_value, avg_log2_fc, pct_1, pct_2,
+    adjusted_p_value, cluster, gene_id`` (``avg_log_fc``/``avg_log{base}FC`` for a
+    Seurat ``base`` other than 2). The Scanpy method appends ``score`` (Wilcoxon
+    z), ``pct_difference``, ``marker_score = avg_log2_fc * (pct_1 - pct_2) *
+    pct_1``, ``n_cells_group`` and ``n_cells_out_group``. With ``sample_column``
+    either method appends ``n_samples_group``/``n_samples_out_group``: the number
+    of samples with at least one cell in the group and in the rest; they never
+    change the test. With ``gene_symbol_column`` a ``gene_symbol`` annotation is
+    appended; ``gene_id`` stays the source feature ID. ``attrs['method']`` records
+    the method. The input is never modified. Cell-level tests; not sample-level
+    condition DE and not replicate-aware inference.
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    if not isinstance(method, str) or method not in _METHOD_DEFAULTS:
+        raise ValueError("method must be 'seurat' or 'scanpy'")
+    given = dict(features=features, groups=groups, min_diff_pct=min_diff_pct, only_pos=only_pos,
+                 return_thresh=return_thresh, pseudocount=pseudocount, base=base, test=test,
+                 adjusted_p_value_cutoff=adjusted_p_value_cutoff, final_min_log2_fc=final_min_log2_fc,
+                 final_min_pct_in_group=final_min_pct_in_group,
+                 final_min_pct_difference=final_min_pct_difference,
+                 exclude_qc_genes=exclude_qc_genes, exclude_ensembl=exclude_ensembl, top_n=top_n)
+    other, foreign = (('scanpy', _SCANPY_ONLY) if method == 'seurat' else ('seurat', _SEURAT_ONLY))
+    passed = [name for name in foreign if given[name] is not None]
+    if passed:
+        hint = (' (apply the final filters, gene exclusions and top_n with filter_all_markers)'
+                if method == 'seurat' else '')
+        raise ValueError(f"{', '.join(passed)} only apply to method='{other}', not "
+                         f"method='{method}'{hint}")
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    _validate(a)
+    options = {k: v for k, v in dict(given, min_pct=min_pct, random_seed=random_seed).items()
+               if k in _METHOD_DEFAULTS[method] or k in ('features', 'groups', 'top_n')}
+    for name, default in _METHOD_DEFAULTS[method].items():
+        if options.get(name) is None:
+            options[name] = default
+    common = dict(source=source, groupby=groupby, logfc_threshold=logfc_threshold,
+                  max_cells_per_ident=max_cells_per_ident, min_cells_group=min_cells_group,
+                  sample_column=sample_column, gene_symbol_column=gene_symbol_column)
+    if method == 'seurat':
+        options.pop('groups')
+        options.pop('top_n')
+        return _seurat_markers(a, **common, **options)
+    options.pop('features')
+    return _scanpy_markers(a, **common, **options)
+
+
+
+def _minimump(pvalues):
+    """metap 1.14 ``minimump(p)$p`` (``wilkinsonp(p, r = 1)``): ``pbeta(min(p), 1, k)``.
+
+    ``p`` outside [0, 1] are dropped; fewer than two valid values give NaN (metap
+    returns ``NA`` with a warning). ``pbeta(x, 1, k) = 1 - (1 - x)^k`` is
+    evaluated as ``-expm1(k * log1p(-x))``.
+    """
+    keep = (pvalues >= 0) & (pvalues <= 1)
+    if keep.sum() < 2:
+        return np.nan, True
+    k = int(keep.sum())
+    x = float(np.min(pvalues[keep]))
+    return float(-np.expm1(k * np.log1p(-x))), False
+
+
+def _label_strings(values, name):
+    if isinstance(values, str):
+        values = [values]
+    try:
+        values = list(values)
+    except TypeError:
+        raise TypeError(f'{name} must be a string or a list of strings') from None
+    if not values or any(not isinstance(v, str) for v in values) or len(set(values)) != len(values):
+        raise ValueError(f'{name} must be a non-empty list of distinct strings')
+    return values
+
+
+@single_threaded
+def find_conserved_markers(data, *, source, groupby, group, grouping_column, reference=None,
+                           test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01,
+                           min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None,
+                           random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0,
+                           gene_symbol_column=None):
+    """Markers of ``group`` conserved across the levels of ``grouping_column``.
+
+    Port of Seurat 6.0.1 ``FindConservedMarkers(ident.1 = group, ident.2 =
+    reference, grouping.var = grouping_column)`` with its default
+    ``meta.method = metap::minimump``. Within each level of ``grouping_column``
+    the cells of ``group`` (labels of ``groupby``; one label or a list) are tested
+    against the cells of ``reference`` in the same level, or against all other
+    cells of that level when ``reference`` is ``None``, with the Seurat
+    ``FindMarkers`` port used by ``find_all_markers(method='seurat')`` (same
+    ``test``, prefilters, fold change, detection rates, ``max_cells_per_ident``
+    downsampling with R's ``set.seed(random_seed)``/``sample`` and Bonferroni
+    over all source features; no ``return_thresh``).
+
+    Levels are visited as R ``names(sort(table(grouping)))``: ascending cell
+    count, ties in level order (categorical categories, unused ones included,
+    otherwise sorted strings). A level is skipped with a warning when a
+    ``group`` label is absent from it, when it has fewer than ``min_cells_group``
+    ``group`` cells, or when a ``reference`` label is absent from it. A level
+    whose rest is empty (``reference=None``), whose reference side has fewer than
+    ``min_cells_group`` cells, or whose t test meets constant data raises
+    ``ValueError``, as the R function stops. Only features returned by every
+    tested level are kept, in the order of the first tested level.
+
+    Returns one DataFrame: ``gene_id``, then for each tested level ``L`` the
+    columns ``L_p_value``, ``L_avg_log2_fc``, ``L_pct_1``, ``L_pct_2``,
+    ``L_adjusted_p_value`` (fold-change name follows ``base`` as in
+    ``find_all_markers``), then, when at least two levels were tested,
+    ``max_p_value`` (row maximum of the ``L_p_value``) and ``minimump_p_value``
+    (``1 - (1 - min p)^k`` over the ``k`` non-missing level p values; NaN when
+    fewer than two), with rows ordered by ``minimump_p_value`` (stable, NaN last).
+    With a single tested level a warning is issued and the two columns are
+    omitted. ``gene_symbol_column`` appends ``gene_symbol``. ``attrs`` record the
+    tested and skipped levels. Missing ``groupby``/``grouping_column`` values
+    are rejected. The input is never modified. Cell-level descriptive test; not
+    replicate-aware inference.
+    """
+    import warnings
+    from sctidy.sc_tidy_object import ScTidyObject
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    _validate(a)
+    test = _seurat_test(test)
+    for name, column in (('groupby', groupby), ('grouping_column', grouping_column)):
+        if not isinstance(column, str) or column not in a.obs:
+            raise ValueError(f'{name} must name an existing obs column')
+        if a.obs[column].isna().any():
+            raise ValueError(f'{name} contains missing values')
+    if groupby == grouping_column:
+        raise ValueError('groupby and grouping_column must differ')
+    group = _label_strings(group, 'group')
+    if reference is not None:
+        reference = _label_strings(reference, 'reference')
+        if set(reference) & set(group):
+            raise ValueError('reference must not share labels with group')
+    prepared = _seurat_inputs(
+        a, source=source, features=features, logfc_threshold=logfc_threshold, min_pct=min_pct,
+        min_diff_pct=min_diff_pct, only_pos=only_pos, max_cells_per_ident=max_cells_per_ident,
+        random_seed=random_seed, min_cells_group=min_cells_group, pseudocount=pseudocount,
+        base=base, gene_symbol_column=gene_symbol_column)
+    min_cells_group = prepared['min_cells_group']
+    idents = a.obs[groupby].astype(str).to_numpy(dtype=object)
+    grouping = a.obs[grouping_column]
+    if isinstance(grouping.dtype, pd.CategoricalDtype):
+        level_order = [str(c) for c in grouping.cat.categories]
+    else:
+        level_order = sorted(pd.unique(grouping.astype(str)))
+    grouping = grouping.astype(str).to_numpy(dtype=object)
+    counts = pd.Series(grouping).value_counts()
+    sizes = [int(counts.get(level, 0)) for level in level_order]
+    levels = [level_order[i] for i in sorted(range(len(sizes)), key=lambda i: sizes[i])]
+    in_group = np.isin(idents, group)
+    tables, skipped = {}, []
+    for level in levels:
+        in_level = grouping == level
+        present = set(idents[in_level])
+        missing = [g for g in group if g not in present]
+        if missing:
+            warnings.warn(f"Identity: {', '.join(missing)} not present in group {level}. "
+                          f'Skipping {level}', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+            skipped.append(level)
+            continue
+        cells1 = np.flatnonzero(in_level & in_group)
+        if len(cells1) < min_cells_group:
+            warnings.warn(f"{level} has fewer than {min_cells_group} cells in Identity: "
+                          f"{', '.join(group)}. Skipping {level}", UserWarning,
+                          skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+            skipped.append(level)
+            continue
+        if reference is None:
+            cells2 = np.flatnonzero(in_level & ~in_group)
+            if cells2.size == 0:
+                raise ValueError(f"Only one identity class present: {', '.join(group)} "
+                                 f'(level {level})')
+        else:
+            missing = [r for r in reference if r not in present]
+            if missing:
+                warnings.warn(f"Identity: {', '.join(missing)} not present in group {level}. "
+                              f'Skipping {level}', UserWarning,
+                              skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+                skipped.append(level)
+                continue
+            cells2 = np.flatnonzero(in_level & np.isin(idents, reference))
+        if len(cells2) < min_cells_group:
+            raise ValueError(f'level {level}: cell group 2 has fewer than {min_cells_group} cells')
+        try:
+            table = _seurat_find_markers(
+                prepared, cells1, cells2, min_pct=min_pct, min_diff_pct=min_diff_pct,
+                logfc_threshold=logfc_threshold, only_pos=only_pos, pseudocount=pseudocount,
+                random_seed=random_seed, test=test)
+        except _SeuratTestError as err:
+            raise ValueError(f'level {level}: {err}') from None
+        if table is None:
+            warnings.warn(f'level {level}: no features pass the prefilters', UserWarning,
+                          skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+            table = pd.DataFrame(columns=['p_value', prepared['fc_name'], 'pct_1', 'pct_2',
+                                          'adjusted_p_value', 'gene_id'])
+        tables[level] = table.set_index('gene_id')
+    if not tables:
+        raise ValueError('no level of grouping_column could be tested')
+    tested = list(tables)
+    conserved = list(tables[tested[0]].index)
+    for level in tested[1:]:
+        keep = set(tables[level].index)
+        conserved = [g for g in conserved if g in keep]
+    blocks = []
+    for level in tested:
+        block = tables[level].loc[conserved]
+        block.columns = [f'{level}_{c}' for c in block.columns]
+        blocks.append(block)
+    result = pd.concat(blocks, axis=1)
+    result.index.name = 'gene_id'
+    result = result.reset_index()
+    if len(tested) > 1:
+        pcols = [f'{level}_p_value' for level in tested]
+        pmat = result[pcols].to_numpy(dtype=np.float64)
+        result['max_p_value'] = (np.max(pmat, axis=1) if len(result) else np.empty(0))
+        combined, few = [], False
+        for row in pmat:
+            value, invalid = _minimump(row[~np.isnan(row)])
+            combined.append(value)
+            few |= invalid
+        if few:
+            warnings.warn('minimump: fewer than two valid p values for some features; '
+                          'minimump_p_value is NaN there (metap returns NA)', UserWarning,
+                          skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+        result['minimump_p_value'] = np.asarray(combined, dtype=np.float64)
+        order = np.argsort(result['minimump_p_value'].to_numpy(), kind='stable')
+        result = result.iloc[order].reset_index(drop=True)
+    else:
+        warnings.warn('Only a single group was tested', UserWarning,
+                      skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    if gene_symbol_column is not None:
+        result['gene_symbol'] = a.var[gene_symbol_column].reindex(result['gene_id']).to_numpy()
+    result.attrs.update(method='seurat FindConservedMarkers', source=source, groupby=groupby,
+                        group=list(group), reference=None if reference is None else list(reference),
+                        grouping_column=grouping_column, test=_SEURAT_TEST_LABELS[test],
+                        tested_levels=tested, skipped_levels=skipped,
+                        meta_method='metap::minimump', p_adjust_method='bonferroni (per level)',
+                        n_features_adjust=int(prepared['n_total']),
+                        note='Seurat FindConservedMarkers port; cell-level test per level, '
+                             'not replicate-aware inference.')
+    return result
+
+
+_R_QC_GENE = r'^(?:MT-|RPL|RPS|HSP)'
+
+
+@single_threaded
+def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25,
+                       final_min_pct_in_group=0.1, final_min_pct_difference=0.1,
+                       exclude_ensembl=True, exclude_qc_genes=True,
+                       qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',),
+                       top_n=None):
+    """Post-filter a ``find_all_markers(method='seurat')`` table as find_all_cluster_markers.R does.
+
+    Gene-name filters run first: Ensembl ``ENSG`` IDs, then ``qc_gene_pattern`` and
+    ``qc_gene_names`` (R defaults ``^(?:MT-|RPL|RPS|HSP)`` and ``MALAT1``; no mouse
+    prefixes). Rows are kept when ``adjusted_p_value < adjusted_p_value_cutoff``,
+    ``avg_log2_fc > final_min_log2_fc``, ``pct_1 > final_min_pct_in_group`` and
+    ``pct_1 - pct_2 > final_min_pct_difference``; all comparisons are strict and
+    missing values drop the row. ``marker_score = avg_log2_fc * (pct_1 - pct_2) *
+    pct_1`` is appended, and rows are ordered by cluster (categorical level order,
+    otherwise sorted labels), ``marker_score`` descending, then ``avg_log2_fc``
+    descending; ties keep input order. ``top_n`` keeps the first rows of each
+    cluster, which equals dplyr ``slice_max(marker_score, n, with_ties = FALSE)``
+    on that order.
+
+    Differences from the R script: the adjusted_p_value threshold is a parameter (R fixes
+    0.05), the Ensembl and QC exclusions are configurable, and a table that has only
+    a natural-log ``avg_log_fc`` column (Seurat v3 or ``base=e``) is converted to
+    ``avg_log2_fc = avg_log_fc / ln 2`` (R copied it unconverted). Plots, scran
+    scoreMarkers and sample consistency are not part of this function. Extra
+    columns (e.g. sample support) are carried along. Returns one new DataFrame;
+    the input is never modified.
+
+    A ``method='scanpy'`` table (``attrs['method'] == 'scanpy'``) raises
+    ``ValueError``: that method already applies its own thresholds after ranking
+    (pass them to ``find_all_markers``), and its statistics differ from the
+    Seurat values these filters were written for.
+    """
+    if not isinstance(markers, pd.DataFrame):
+        raise TypeError('markers must be a DataFrame from find_all_markers')
+    if markers.attrs.get('method') == 'scanpy':
+        raise ValueError("filter_all_markers applies to find_all_markers(method='seurat') output; "
+                         "method='scanpy' output is already filtered after ranking (pass its "
+                         "threshold parameters to find_all_markers instead)")
+    for name, value in (('exclude_ensembl', exclude_ensembl), ('exclude_qc_genes', exclude_qc_genes)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    for name, value in (('final_min_log2_fc', final_min_log2_fc),
+                        ('final_min_pct_in_group', final_min_pct_in_group),
+                        ('final_min_pct_difference', final_min_pct_difference)):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) or not np.isfinite(value):
+            raise ValueError(f'{name} must be a finite real number')
+    if (isinstance(adjusted_p_value_cutoff, (bool, np.bool_)) or not isinstance(adjusted_p_value_cutoff, numbers.Real)
+            or not 0 < adjusted_p_value_cutoff <= 1):
+        raise ValueError('adjusted_p_value_cutoff must be a real number in (0, 1]')
+    if top_n is not None:
+        top_n = _positive_int(top_n, 'top_n')
+    if isinstance(qc_gene_names, str) or not isinstance(qc_gene_names, (list, tuple, set, frozenset)):
+        raise TypeError('qc_gene_names must be a list, tuple or set of gene names')
+    try:
+        qc_regex = re.compile(qc_gene_pattern)
+    except (re.error, TypeError) as exc:
+        raise ValueError('qc_gene_pattern must be a valid regular expression') from exc
+    table = markers.copy()
+    if 'avg_log2_fc' not in table and 'avg_log_fc' in table:
+        # avg_log_fc is a natural-log fold change (Seurat v3 / base=e); convert to log2
+        # so final_min_log2_fc and marker_score use the documented log2 scale. The R
+        # script copied the column without conversion; that was a scale error.
+        table['avg_log2_fc'] = pd.to_numeric(table['avg_log_fc'], errors='coerce') / np.log(2)
+    missing = [c for c in ('cluster', 'gene_id', 'adjusted_p_value', 'pct_1', 'pct_2', 'avg_log2_fc') if c not in table]
+    if missing:
+        check_renamed([c for c in ('gene', 'pct.1', 'pct.2') if c in table], where='marker table')
+        check_retired_stat_columns(table, 'markers')
+        raise ValueError('markers is missing required column(s): ' + ', '.join(missing))
+    for column in ('adjusted_p_value', 'pct_1', 'pct_2', 'avg_log2_fc'):
+        if not pd.api.types.is_numeric_dtype(table[column]) or pd.api.types.is_bool_dtype(table[column]):
+            raise ValueError(f'markers column {column} must be numeric')
+    if table.empty:
+        raise ValueError('markers contains no rows')
+    if table['gene_id'].isna().any() or table['cluster'].isna().any():
+        raise ValueError('markers gene_id and cluster must not contain missing values')
+    genes = table['gene_id'].astype(str)
+    keep = np.ones(len(table), dtype=bool)
+    if exclude_ensembl:
+        keep &= ~genes.str.contains(_ENSEMBL.pattern, regex=True).to_numpy()
+    if exclude_qc_genes:
+        names = frozenset(str(n) for n in qc_gene_names)
+        keep &= ~(genes.str.contains(qc_regex.pattern, regex=True).to_numpy() | genes.isin(names).to_numpy())
+    table = table.loc[keep]
+    if table.empty:
+        raise ValueError('no markers remain after gene-name filtering')
+    fc = table['avg_log2_fc'].to_numpy(dtype=float)
+    pct1 = table['pct_1'].to_numpy(dtype=float)
+    pct2 = table['pct_2'].to_numpy(dtype=float)
+    padj = table['adjusted_p_value'].to_numpy(dtype=float)
+    with np.errstate(invalid='ignore'):
+        passed = ((padj < adjusted_p_value_cutoff) & (fc > final_min_log2_fc)
+                  & (pct1 > final_min_pct_in_group) & ((pct1 - pct2) > final_min_pct_difference))
+    table = table.loc[passed]
+    if table.empty:
+        raise ValueError('no markers passed the configured filtering thresholds')
+    fc, pct1, pct2 = fc[passed], pct1[passed], pct2[passed]
+    score = fc * (pct1 - pct2) * pct1
+    table = table.assign(marker_score=score)
+    cluster = table['cluster']
+    codes = (cluster.cat.codes.to_numpy() if isinstance(cluster.dtype, pd.CategoricalDtype)
+             else pd.factorize(cluster, sort=True)[0])
+    order = np.lexsort((-fc, -score, codes))
+    result = table.iloc[order].reset_index(drop=True)
+    if top_n is not None:
+        result = result.groupby('cluster', observed=True, sort=False).head(top_n).reset_index(drop=True)
+    result.attrs.update(post_filter='find_all_cluster_markers.R', adjusted_p_value_cutoff=float(adjusted_p_value_cutoff),
+                        top_n=top_n)
+    return result
+
+
+_SCORE_EFFECTS = ('logFC.cohen', 'AUC', 'logFC.detected')
+# scran effect names -> ScTidy column stems (mean_/min_/median_/max_/rank_ prefixes).
+_SCORE_EFFECT_PUBLIC = {'logFC.cohen': 'log_fc_cohen', 'AUC': 'auc', 'logFC.detected': 'log_fc_detected'}
+
+
+def _min_rank(effects):
+    """scran computeMinRank: per-comparison min-ties rank of decreasing effect."""
+    from scipy.stats import rankdata
+    ranks = np.full(effects.shape, np.nan)
+    for j in range(effects.shape[1]):
+        column = effects[:, j]
+        finite = ~np.isnan(column)
+        ranks[finite, j] = rankdata(-column[finite], method='min')
+    with np.errstate(invalid='ignore'):
+        out = np.where(np.isnan(ranks).all(axis=1), np.nan,
+                       np.nanmin(np.where(np.isnan(ranks), np.inf, ranks), axis=1))
+    return out
+
+
+def _row_summary(effects):
+    with np.errstate(invalid='ignore'), __import__('warnings').catch_warnings():
+        __import__('warnings').simplefilter('ignore', RuntimeWarning)
+        empty = np.isnan(effects).all(axis=1)
+        mean = np.nanmean(effects, axis=1)
+        low = np.where(empty, np.inf, np.nanmin(np.where(np.isnan(effects), np.inf, effects), axis=1))
+        high = np.where(empty, -np.inf, np.nanmax(np.where(np.isnan(effects), -np.inf, effects), axis=1))
+        median = np.nanmedian(effects, axis=1)
+    return mean, low, median, high
+
+
+@single_threaded
+def score_markers(data, *, source, groupby, features=None):
+    """scran ``scoreMarkers`` (1.34, defaults) on a log-normalized source.
+
+    For every ordered pair of groups, Cohen's d (``(m1 - m2)/sqrt((v1 + v2)/2)``
+    with sample variances, 0 when the means are equal), the AUC (Mann-Whitney U
+    over ``n1*n2``, ties 0.5) and ``log_fc_detected`` (scran ``logFC.detected``; log2 ratio of detected
+    proportions with scran's size-scaled pseudo-counts) are computed once per
+    unordered pair and reversed (``-x`` or ``1 - x``) for the opposite
+    direction, as scran does with ``lfc = 0``. Each group's table summarises its
+    comparisons against all other groups (``mean/min/median/max`` ignoring NaN)
+    and ``rank_*`` is the minimum over comparisons of the decreasing min-ties
+    rank (``computeMinRank``). ``self/other_average`` and ``self/other_detected``
+    are the group mean and detected proportion and the unweighted mean over the
+    other groups. Groups follow categorical order (observed levels) or sorted
+    labels; ``features`` restricts genes (``subset.row``; ranks are within it).
+
+    No ``block``, ``pairings``, ``lfc`` or ``full.stats`` options are provided.
+    Effects are cell-level and descriptive, not replicate-aware inference.
+
+    Returns ``{group: DataFrame}`` (``gene_id`` index; scran column order with
+    scran ``self.average``/``logFC.cohen``/``AUC``/``logFC.detected`` written as ``self_average``/``log_fc_cohen``/``auc``/``log_fc_detected``: ``mean_log_fc_cohen``, ``rank_auc``...).
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy._scran_markers import group_stats_and_auc
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    _validate(a)
+    if not isinstance(groupby, str) or groupby not in a.obs:
+        raise ValueError('groupby must name an existing obs column')
+    labels = a.obs[groupby]
+    if labels.isna().any():
+        raise ValueError('groupby contains missing labels')
+    if isinstance(labels.dtype, pd.CategoricalDtype):
+        present = set(labels.astype(object))
+        levels = [c for c in labels.cat.categories if c in present]
+    else:
+        labels = labels.astype(str)
+        levels = sorted(pd.unique(labels))
+    if len(levels) < 2:
+        raise ValueError('score_markers requires at least two groups')
+    _same_axis(a, source)
+    matrix = _log_matrix(a, source)
+    matrix.eliminate_zeros()
+    var_names = pd.Index(a.var_names)
+    if features is None:
+        feat_pos = np.arange(a.n_vars)
+    else:
+        feat_pos = var_names.get_indexer(_ids(features, 'features'))
+        if (feat_pos < 0).any():
+            raise ValueError('features must be source feature IDs')
+    csc = matrix.tocsc()[:, feat_pos]
+    csc.sort_indices()
+    lookup = {level: i for i, level in enumerate(levels)}
+    codes = np.array([lookup[v] for v in labels.astype(object)], dtype=np.int64)
+    k = len(levels)
+    ncells = np.bincount(codes, minlength=k).astype(np.int64)
+    # collapse.symmetric: one comparison per unordered pair, left = larger index
+    pairs = [(i, j) for i in range(k) for j in range(i)]
+    left = np.array([p[0] for p in pairs], dtype=np.int64)
+    right = np.array([p[1] for p in pairs], dtype=np.int64)
+    means, variances, detected, u_stat = group_stats_and_auc(
+        csc.indptr.astype(np.int64), csc.indices.astype(np.int64), csc.data.astype(np.float64),
+        codes, ncells, left, right)
+    nl, nr = ncells[left].astype(float), ncells[right].astype(float)
+    delta = means[:, left] - means[:, right]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        cohen = delta / np.sqrt((variances[:, left] + variances[:, right]) / 2)
+    cohen[delta == 0] = 0.0
+    auc = u_stat / (nl * nr)
+    min_n = np.minimum(nl, nr)
+    lp, rp = nl / min_n, nr / min_n
+    with np.errstate(divide='ignore'):
+        lfc_det = np.log2(((detected[:, left] + lp) / (nl + lp * 2))
+                          / ((detected[:, right] + rp) / (nr + rp * 2)))
+    effects = dict(zip(_SCORE_EFFECTS, (cohen, auc, lfc_det)))
+    index = {p: q for q, p in enumerate(pairs)}
+    offset = 0.01
+    with np.errstate(divide='ignore'):
+        logit = (detected / ncells + offset) / (1 + 2 * offset)
+        back = np.exp(np.log(logit / (1 - logit)))
+    prop = np.clip(back / (back + 1) * (1 + 2 * offset) - offset, 0, 1)
+    genes = var_names[feat_pos]
+    out = {}
+    for g, level in enumerate(levels):
+        others = [h for h in range(k) if h != g]
+        columns = {'self_average': means[:, g], 'other_average': means[:, others].mean(axis=1),
+                   'self_detected': prop[:, g], 'other_detected': prop[:, others].mean(axis=1)}
+        for name, values in effects.items():
+            mat = np.empty((len(genes), len(others)))
+            for c, h in enumerate(others):
+                if g > h:
+                    mat[:, c] = values[:, index[(g, h)]]
+                else:
+                    col = values[:, index[(h, g)]]
+                    mat[:, c] = 1 - col if name == 'AUC' else -col
+            mean, low, median, high = _row_summary(mat)
+            name = _SCORE_EFFECT_PUBLIC[name]
+            columns.update({f'mean_{name}': mean, f'min_{name}': low, f'median_{name}': median,
+                            f'max_{name}': high, f'rank_{name}': _min_rank(mat)})
+        table = pd.DataFrame(columns, index=genes.copy().rename('gene_id'))
+        table.attrs.update(source=source, groupby=groupby, group=level, method='scran scoreMarkers',
+                           note='cell-level descriptive effect sizes; not replicate-aware inference')
+        out[level] = table
+    return out
+
+
+
+
+
+
+@single_threaded
+def summarize_marker_consistency(data, *, source, groupby, sample_column,
+                                 markers, min_cells=3):
+    """Describe within-sample detection direction, never a replicate DE test.
+
+    ``markers`` is a marker table with ``cluster`` and ``gene_id`` columns, such as
+    ``find_all_markers`` output of either method (other columns are ignored).
+    Return ``{'detail': DataFrame, 'summary': DataFrame}`` keyed by ``cluster``
+    and ``gene_id``. Insufficient target/background support yields NA; neutral
+    eligible direction is zero. Missing sample/group rejected. The source is
+    explicitly declared natural-log1p normalized, as for markers.
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    _memory_only(a)
+    _validate(a)
+    for column in (groupby, sample_column):
+        if column not in a.obs:
+            raise ValueError(f'unknown obs column {column!r}')
+        _strings(a.obs[column], column)
+    min_cells = _positive_int(min_cells, 'min_cells')
+    if not isinstance(markers, pd.DataFrame) or not {'cluster', 'gene_id'} <= set(markers):
+        if isinstance(markers, pd.DataFrame):
+            check_renamed([c for c in ('gene',) if c in markers], where='marker table')
+        raise ValueError('markers requires cluster and gene_id columns')
+    pairs = markers[['cluster', 'gene_id']].astype(object).drop_duplicates()
+    if pairs.empty or pairs.isna().any().any():
+        raise ValueError('markers must contain nonmissing cluster-gene pairs')
+    if not pairs.cluster.isin(a.obs[groupby]).all() or not pairs.gene_id.isin(a.var_names).all():
+        raise ValueError('unknown marker cluster or gene ID')
+    _same_axis(a, source)
+    matrix = _log_matrix(a, source)
+    matrix.eliminate_zeros()
+    rows = []
+    samples = list(pd.unique(a.obs[sample_column]))
+    for group, feature in pairs.itertuples(index=False, name=None):
+        j = a.var_names.get_loc(feature)
+        for sample in samples:
+            sm = a.obs[sample_column].eq(sample).to_numpy()
+            target = sm & a.obs[groupby].eq(group).to_numpy()
+            background = sm & ~a.obs[groupby].eq(group).to_numpy()
+            ni, no = int(target.sum()), int(background.sum())
+            eligible = ni >= min_cells and no >= min_cells
+            diff = (matrix[target, j].count_nonzero() / ni -
+                    matrix[background, j].count_nonzero() / no) if eligible else np.nan
+            rows.append((group, feature, sample, ni, no, eligible, diff))
+    detail = pd.DataFrame(rows, columns=['cluster', 'gene_id', 'sample_id', 'n_target',
+                                         'n_background', 'eligible', 'pct_difference'])
+    summaries = []
+    for (group, feature), part in detail.groupby(['cluster', 'gene_id'], sort=False, observed=True):
+        valid = part.pct_difference.dropna()
+        n = len(valid)
+        summaries.append(dict(cluster=group, gene_id=feature, eligible_samples=n,
+                              positive_samples=int((valid > 0).sum()),
+                              negative_samples=int((valid < 0).sum()),
+                              neutral_samples=int((valid == 0).sum()),
+                              direction_consistency=float((valid > 0).mean()) if n else np.nan,
+                              sample_coverage=n / len(samples)))
+    summary = pd.DataFrame(summaries)
+    for table in (detail, summary):
+        table.attrs.update(source=source, min_cells=min_cells,
+                           note='Descriptive within-sample detection direction; not biological DE')
+    return {'detail': detail, 'summary': summary}

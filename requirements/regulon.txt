@@ -1,0 +1,6 @@
+# pySCENIC-compatible GRN/AUCell/cisTarget are natively ported (sctidy/_grn_native.py,
+# _pyscenic_native.py, _ctxcore_native.py); no Dask. pyarrow reads cisTarget Feather v2
+# ranking databases (verified 26.0.1 in sctidy).
+-r anndata.txt
+scikit-learn
+pyarrow

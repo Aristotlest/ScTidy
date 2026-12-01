@@ -1,0 +1,3 @@
+regulon	n_targets	top_GO_BP	top_GO_MF
+Cycle_TF	14	chromosome segregation; nuclear chromosome segregation; nuclear division; mitotic nuclear division	histone kinase activity; protein serine kinase activity; protein serine/threonine kinase activity; cyclin-dependent protein serine/threonine kinase regulator activity
+Tcell_TF	16	antigen receptor-mediated signaling pathway; T cell receptor signaling pathway; immune response-activating cell surface receptor signaling pathway; immune response-regulating cell surface receptor signaling pathway	immune receptor activity; non-membrane spanning protein tyrosine kinase activity; cytokine receptor activity; protein tyrosine kinase binding

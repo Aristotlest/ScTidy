@@ -1,0 +1,16 @@
+from,to,database,source
+L01,R01,synthetic_db1,synthetic
+L01,R02,synthetic_db2,synthetic
+L02,R02,synthetic_db1,synthetic
+L03,R03,synthetic_db2,synthetic
+L04,R04,synthetic_db1,synthetic
+L05,R05,synthetic_db2,synthetic
+L06,R06,synthetic_db1,synthetic
+L07,R01,synthetic_db2,synthetic
+L08,R07,synthetic_db1,synthetic
+L09,R08,synthetic_db2,synthetic
+L10,R03,synthetic_db1,synthetic
+HLA-Q,R04,synthetic_db2,synthetic
+L99,R01,synthetic_db1,synthetic
+L05,R99,synthetic_db2,synthetic
+L02,R02,synthetic_db1,synthetic

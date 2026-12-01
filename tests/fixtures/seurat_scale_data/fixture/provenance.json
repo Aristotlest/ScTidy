@@ -1,0 +1,26 @@
+{
+  "Seurat": "6.0.1",
+  "R": "R version 4.6.2 (2026-10-29)",
+  "cases": {
+    "plain": {
+      "vars": {},
+      "scale_max": 10
+    },
+    "regress": {
+      "vars": ["pct_mt", "S.Score", "G2M.Score"],
+      "scale_max": 10
+    },
+    "factor": {
+      "vars": ["S.Score", "sample"],
+      "scale_max": 10
+    },
+    "aliased": {
+      "vars": ["pct_mt", "const"],
+      "scale_max": 10
+    },
+    "noclip": {
+      "vars": "pct_mt",
+      "scale_max": "Inf"
+    }
+  }
+}

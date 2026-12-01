@@ -1,0 +1,56 @@
+ScTidy ships a native Python port of the edgeR 5.0.0 quasi-likelihood pipeline
+(glmQLFit.DGEList/glmQLFit.default with legacy=FALSE or legacy=TRUE,
+glmQLFTest, estimateDisp with a design).
+Upstream: edgeR 5.0.0, Bioconductor, https://bioconductor.org/packages/edgeR/
+Source tarball: edgeR_5.0.0.tar.gz, md5 68c8bd0c9b7e7ae9a7b4b4aa2377c1c3
+Authors (DESCRIPTION): Yunshun Chen, Lizhong Chen, Aaron TL Lun, Davis J
+McCarthy, Pedro Baldoni, Matthew E Ritchie, Belinda Phipson, Yifang Hu, Xiaobei
+Zhou, Mark D Robinson, Gordon K Smyth.
+Maintainers: Yunshun Chen, Gordon Smyth.
+License: GPL (>=2); this port is distributed under the same terms (LICENSE).
+
+Methods:
+Chen Y, Chen L, Lun ATL, Baldoni PL, Smyth GK. edgeR v4: powerful differential
+analysis of sequencing data with expanded functionality and improved support
+for small counts and larger datasets. Nucleic Acids Research 53(2):gkaf018
+(2025). doi:10.1093/nar/gkaf018
+Lund SP, Nettleton D, McCarthy DJ, Smyth GK. Detecting differential expression
+in RNA-sequence data using quasi-likelihood with shrunken dispersion estimates.
+Statistical Applications in Genetics and Molecular Biology 11(5) (2012).
+doi:10.1515/1544-6115.1826
+Robinson MD, McCarthy DJ, Smyth GK. edgeR: a Bioconductor package for
+differential expression analysis of digital gene expression data.
+Bioinformatics 26(1):139-140 (2010). doi:10.1093/bioinformatics/btp616
+
+Ported (translated, not copied; see SOURCE_MANIFEST.json for hashes):
+R: glmQLFit.DGEList, glmQLFit.default (legacy=FALSE and legacy=TRUE),
+glmQLFTest (including the Poisson bound and .isBelowPoissonBound),
+glmFit.default (with start), glmLRT, aveLogCPM.default/aveLogCPM.DGEList,
+mglmOneGroup/mglmOneWay/mglmLevenberg dispatch, getOffset, the expansion rules
+of makeCompressedMatrix, the design rule of filterByExpr, estimateDisp.DGEList
+and estimateDisp.default (design path), WLEB, adjustedProfileLik (with start),
+.comboGroups and .residDF (residDF.R), maximizeInterpolant, locfitByCol,
+movingAverageByCol; limma 4.0.0 chooseLowessSpan.
+C: fit_glm_mat, glm_one_group_vec, the one-way fit, get_groups_from_design,
+get_leven_start (use_null), fit_leven_vec, and their starting-coefficient
+paths (glm.c); fit_apl and check_poisson_bound (R_exports.c); max_interpolant
+and find_max (interpolator.c); locfit_by_col_mat with degree 0, including R's
+rsort_with_index (locfit_lite.c); coxreid_disp_top_opt and
+brent_fmin (coxreid.c); compute_unit_nb_deviance (compute_nbdev.c);
+compute_adj_profile_ll (compute_apl.c); update_prior, compute_prior,
+compute_adjust_vec (ql_glm.c); compute_weight_negbin and its Chebyshev tables
+(ql_weights.c, literal table values copied); glm_ftest_mat including the
+TREAT/upshot branch (ftest.c); pred_fc_mat (pred_fc.c); compute_offsets and
+add_prior_count (add_prior_count.c); average_log_cpm (compute_cpm.c).
+Fortran: lowess (lowess.f) via the existing ScTidy limma clowess port;
+spline (spline.f, Forsythe-Malcolm-Moler cubic spline).
+limma 4.0.0 contrastAsCoef is reimplemented (LINPACK dqrdc2/dqrsl; qr.qy for
+glmLRT contrasts); variance squeezing reuses sctidy._vendor.limma.squeeze_var
+(legacy=FALSE and legacy=TRUE).
+
+InMoose: not used as a code source (see LICENSE).
+
+Not ported: the classic (design-free) mode and the loess/locfit.mixed trends
+of estimateDisp (locfit_lite.c degree > 0), the other dispersion estimators,
+exactTest, glmTreat, binomial QL weights, observation weights,
+compressed-matrix storage and plotting.

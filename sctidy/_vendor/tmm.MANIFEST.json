@@ -1,0 +1,26 @@
+{
+  "algorithm": "Robinson MD, Oshlack A (2010), Genome Biology 11:R25",
+  "doi": "10.1186/gb-2010-11-3-r25",
+  "paper": "https://doi.org/10.1186/gb-2010-11-3-r25",
+  "static_behavior_reference": {
+    "url": "https://raw.githubusercontent.com/bioconductor-source/edgeR/RELEASE_3_20/R/calcNormFactors.R",
+    "version": "RELEASE_3_20 branch snapshot; exact package patch version not established",
+    "sha256": "0d00b4214188142eefe477b788668fee37a490d3d0576cde0c8f67c81dd5fda1",
+    "local_read_only_path": "not shipped; obtain from url and verify sha256"
+  },
+  "code_origin": "independently authored mathematical implementation; no edgeR or conorm code copied",
+  "runtime_dependencies": [
+    "numpy",
+    "pandas",
+    "scipy"
+  ],
+  "differences": [
+    "explicit reference or None for upper-quartile / square-root-sum automatic selection",
+    "ordinary TMM rejects no overlap/invalid variance; TMMwsp pairs singletons and returns unity when no pairs remain",
+    "strict integer counts and exact sum bound",
+    "TMMwsp pair ordering and edge cases remain bounded to synthetic comparisons"
+  ],
+  "R_runtime_oracle": "edgeR 4.4.2; ordinary/TMMwsp weighted/unweighted and trimming comparison: docs/validation/gam/extension-results.json",
+  "conorm": "license-failed prior candidate only; not read/imported/copied this task",
+  "implementation_sha256": "3251bcfe60107b74b7bb97c4e40826e62fc6f3ef354dd3441731992c39541ec1"
+}

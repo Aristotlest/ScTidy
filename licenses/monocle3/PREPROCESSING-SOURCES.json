@@ -1,0 +1,31 @@
+{
+  "upstream_commit": "11897dba008b4c1e00710b1b8178162a233ce138",
+  "source_files": [
+    {
+      "file": "monocle3/preprocess.py",
+      "sha256": "0cb1875e1f6d233e88f3c3636ad56eeec3707eecb460d929edcdc324cfb03a74"
+    },
+    {
+      "file": "monocle3/reduce_dimensions.py",
+      "sha256": "1165d788987023848b0e488e80f1dd31c8bb10f133c5158e7d3ac2b3bdd2d5f2"
+    },
+    {
+      "file": "monocle3/cluster_cells.py",
+      "sha256": "3e55c22e7234c1a320421b03e4f09355ebb909524f7c1adbd3e91700726e7fc8"
+    },
+    {
+      "file": "monocle3/_clustering_cpp.py",
+      "sha256": "7f60fd5bb8b4b17296b8a7269d3cb1b358e798eb83496c4218ee4a7237b9055f"
+    }
+  ],
+  "modified_files": [
+    {
+      "file": "sctidy/monocle3_preprocessing.py",
+      "sha256": "b499186528975698edf4bce0f34e352c436b8f3333bd45112b768acedc79db31"
+    },
+    {
+      "file": "sctidy/monocle3_clustering.py",
+      "sha256": "afc80b093848f4dff9066a086ea2623356024f19a008decaad8c6b545559c0c0"
+    }
+  ]
+}

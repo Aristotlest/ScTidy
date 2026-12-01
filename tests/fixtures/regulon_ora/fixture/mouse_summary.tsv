@@ -1,0 +1,5 @@
+regulon	n_targets	top_GO_BP	top_GO_CC	top_GO_MF
+Cycle_TF	14	chromosome segregation; nuclear chromosome segregation; nuclear division	chromosome, centromeric region; condensed chromosome; chromosomal region	histone kinase activity; protein serine kinase activity; protein serine/threonine kinase activity
+Mixed_TF	10	adult heart development; relaxation of muscle; sarcomere organization	myosin II complex; myosin complex; Z disc	protease binding; structural constituent of cytoskeleton; actin filament binding
+Ribo_TF	14	cytoplasmic translation; translation at presynapse; translation at synapse	cytosolic ribosome; ribosomal subunit; ribosome	structural constituent of ribosome; rRNA binding; 5S rRNA binding
+Tcell_TF	16	antigen receptor-mediated signaling pathway; T cell receptor signaling pathway; immune response-activating cell surface receptor signaling pathway	T cell receptor complex; external side of plasma membrane; immunological synapse	immune receptor activity; non-membrane spanning protein tyrosine kinase activity; cytokine receptor activity

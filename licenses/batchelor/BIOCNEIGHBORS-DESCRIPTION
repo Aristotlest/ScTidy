@@ -1,0 +1,34 @@
+Package: BiocNeighbors
+Version: 2.8.0
+Date: 2026-08-21
+Title: Nearest Neighbor Detection for Bioconductor Packages
+Authors@R: c(person("Aaron", "Lun", role=c("aut", "cre", "cph"), email="infinite.monkeys.with.keyboards@gmail.com"))
+Imports: Rcpp, methods
+Suggests: Matrix, DelayedArray, beachmat, BiocParallel, testthat,
+        BiocStyle, S4Vectors, knitr, rmarkdown
+biocViews: Clustering, Classification
+Description: 
+    Implements exact and approximate methods for nearest neighbor detection, in a framework that allows them to be easily switched within Bioconductor packages or workflows.
+    Exact searches can be performed using the k-means for k-nearest neighbors algorithm, vantage point trees, or an exhaustive search.
+    Approximate searches can be performed using the Annoy or HNSW libraries.
+    Each search can be performed with a variety of different distance metrics, parallelization, and variable numbers of neighbors.
+    Range-based searches (to find all neighbors within a certain distance) are also supported.
+License: GPL-3
+LinkingTo: Rcpp, assorthead, beachmat
+URL: https://github.com/knncolle/BiocNeighbors
+BugReports: https://github.com/knncolle/BiocNeighbors/issues
+VignetteBuilder: knitr
+SystemRequirements: C++17
+Encoding: UTF-8
+Config/roxygen2/version: 8.0.0
+git_url: https://git.bioconductor.org/packages/BiocNeighbors
+git_branch: RELEASE_3_24
+git_last_commit: d3151e6
+git_last_commit_date: 2026-11-23
+Repository: Bioconductor 3.24
+Date/Publication: 2026-11-23
+NeedsCompilation: yes
+Packaged: 2026-11-24 05:53:46 UTC; biocbuild
+Author: Aaron Lun [aut, cre, cph]
+Maintainer: Aaron Lun <infinite.monkeys.with.keyboards@gmail.com>
+Built: R 4.6.2; x86_64-conda-linux-gnu; 2026-11-27 02:38:30 UTC; unix

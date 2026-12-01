@@ -1,0 +1,133 @@
+"""Synthetic memory gates, independent of native backend compatibility."""
+import builtins
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+from sctidy._regulon_memory import dense_bytes, expression_preflight
+from sctidy.sc_regulon_inference import run_pyscenic_aucell, run_pyscenic_grn
+from sctidy.sc_regulon_cistarget import run_pyscenic_cistarget
+
+
+class Noncopyable:
+    def __deepcopy__(self, memo):
+        raise AssertionError('metadata must not be copied')
+
+
+def fixture():
+    x = pd.DataFrame({'TF': np.arange(1, 5, dtype=np.int16),
+                      'g': np.arange(2, 6, dtype=np.float64)},
+                     index=['NA', '001', 'c3', 'c4'])
+    x.attrs = {'sentinel': Noncopyable(), 'NA': pd.NA}
+    return x
+
+
+def calls(x, budget):
+    yield lambda: run_pyscenic_grn(x, tf_names=['TF'], expression_scale='counts', memory_budget_mb=budget)
+    yield lambda: run_pyscenic_aucell(x, pd.DataFrame({'regulon': ['TF(+)'], 'tf': ['TF'],
+                       'target': ['g'], 'weight': [1.]}), expression_scale='counts', memory_budget_mb=budget)
+    yield lambda: run_pyscenic_cistarget(x, pd.DataFrame({'TF': ['TF'], 'target': ['g'],
+                       'importance': [1.]}), ranking_paths=['unused'], motif_annotations_path='unused',
+                       expression_scale='counts', memory_budget_mb=budget)
+
+
+class MemoryTests(unittest.TestCase):
+    def test_integrated_gate_before_copy_and_native_import(self):
+        x = fixture()
+        before = x.to_numpy().copy()
+        attrs = x.attrs
+        original_import = builtins.__import__
+
+        def guarded_import(name, *args, **kwargs):
+            if name.split('.')[0] in {'pyscenic', 'ctxcore', 'dask', 'distributed', 'arboreto', 'pyarrow'} \
+                    or name in {'sctidy._grn_native', 'sctidy._pyscenic_native', 'sctidy._ctxcore_native'}:
+                raise AssertionError('native import before gate')
+            return original_import(name, *args, **kwargs)
+
+        for call in calls(x, 1e-9):
+            with patch.object(pd.DataFrame, 'to_numpy', side_effect=AssertionError('interleave before gate')), \
+                 patch.object(pd.DataFrame, 'copy', side_effect=AssertionError('copy before gate')), \
+                 patch('builtins.__import__', side_effect=guarded_import):
+                with self.assertRaisesRegex(MemoryError, r'estimated.*MiB.*memory_budget_mb=.*MiB'):
+                    call()
+        np.testing.assert_array_equal(x.to_numpy(), before)
+        self.assertIs(x.attrs, attrs)
+        self.assertEqual(x.index[0], 'NA')
+        self.assertIs(x.attrs['NA'], pd.NA)
+        self.assertEqual(x.dtypes.iloc[0], np.dtype('int16'))
+
+    def test_valid_heterogeneous_metadata_only_and_exact_estimate(self):
+        x = fixture()
+        # Resident 40 + promoted copies 128 + validation 64 + masks 16
+        # + GRN predictor copies 128 + estimator 32 = 408 bytes.
+        with patch.object(pd.DataFrame, 'to_numpy', side_effect=AssertionError('interleaved')):
+            self.assertEqual(expression_preflight(x, 'grn', 408 / 2**20), 408)
+            for stage in ('ctx', 'auc'):
+                self.assertGreater(expression_preflight(x, stage, 10, edges=1, regulons=1), 0)
+        with self.assertRaises(MemoryError):
+            expression_preflight(x, 'grn', 407 / 2**20)
+        a = expression_preflight(x, 'ctx', 10)
+        b = expression_preflight(x, 'ctx', 10, mask_dropouts=False)
+        self.assertEqual(b - a, 2 * 2 * 8 * 2)
+
+    def test_sparse_never_densifies(self):
+        for format in ('csr', 'csc', 'coo'):
+            x = sparse.eye(10, format=format)
+            data = x.data.copy()
+            with patch.object(x, 'toarray', side_effect=AssertionError('densified')):
+                for call in calls(x, 1e-9):
+                    with self.assertRaises(MemoryError):
+                        call()
+                for call in calls(x, 10):
+                    with self.assertRaisesRegex(TypeError, 'sparse'):
+                        call()
+            np.testing.assert_array_equal(x.data, data)
+
+    def test_strict_budget_all_entries(self):
+        for budget in (True, np.bool_(False), '1', 1j, [], np.nan, np.inf, -np.inf, 0, -1):
+            for call in calls(fixture(), budget):
+                with self.subTest(budget=budget), self.assertRaises((TypeError, ValueError)):
+                    call()
+        for budget in (1, 1.5, np.int64(2), np.float64(2)):
+            self.assertGreater(expression_preflight(fixture(), 'grn', budget), 0)
+
+    def test_dtype_rejection_without_conversion(self):
+        for dtype in (object, bool, complex, 'Int64', 'Float64', pd.SparseDtype(float)):
+            x = pd.DataFrame([[1, 2], [3, 4]], columns=['TF', 'g']).astype(dtype)
+            for call in calls(x, 10):
+                with patch.object(pd.DataFrame, 'to_numpy', side_effect=AssertionError('converted')):
+                    with self.assertRaises(TypeError):
+                        call()
+
+    def test_overflow_safe_shape_arithmetic(self):
+        self.assertEqual(dense_bytes((np.int64(2**62), np.int64(2**62)), 8), 2**127)
+        for shape in ((-1, 2), (True, 2), (1, 2, 3)):
+            with self.assertRaises((TypeError, ValueError)):
+                dense_bytes(shape, 8)
+        with self.assertRaises(MemoryError):
+            expression_preflight(fixture(), 'auc', 1, regulons=2**100)
+
+    def test_none_is_noop_and_values_still_validated(self):
+        self.assertIsNone(expression_preflight(object(), 'ignored', None))
+        for budget in (None, 10):
+            for invalid in (np.nan, -1, np.inf):
+                x = fixture()
+                x.iloc[0, 1] = invalid
+                for call in calls(x, budget):
+                    with self.assertRaisesRegex(ValueError, 'finite and nonnegative'):
+                        call()
+
+    def test_valid_budget_preserves_scientific_guard(self):
+        for budget in (None, 10):
+            x = fixture()
+            x.iloc[0, 1] = 0.5
+            for call in calls(x, budget):
+                with self.assertRaisesRegex(ValueError, 'integer'):
+                    call()
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

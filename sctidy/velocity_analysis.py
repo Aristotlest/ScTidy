@@ -1,0 +1,780 @@
+"""Safe, non-persisting velocity analysis facade for native AnnData."""
+from __future__ import annotations
+
+import warnings
+from contextlib import contextmanager
+import random
+from importlib.metadata import version
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import sparse
+from sctidy._api_utils import single_cell_only
+from sctidy._threads import SKIP_PACKAGE_FRAMES, require_single_thread, single_threaded
+
+
+def _model_int(value, name, minimum=1, maximum=None):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer))
+            or value < minimum or (maximum is not None and value > maximum)):
+        raise ValueError(f'{name} must be an integer in [{minimum}, {maximum or "unbounded"}]')
+    return int(value)
+
+
+def _model_input(data, overwrite, inplace):
+    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.single_cell import _validate, _ids, _columns
+    for name, flag in (('overwrite', overwrite), ('inplace', inplace)):
+        if not isinstance(flag, (bool, np.bool_)):
+            raise TypeError(f'{name} must be bool')
+    if inplace:
+        raise ValueError('inplace=True is unsupported; model outputs are copy-only')
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    _validate(a)
+    if a.isbacked:
+        raise ValueError('backed inputs are unsupported')
+    if a.raw is not None:
+        _ids(a.raw.var_names, 'raw feature IDs')
+        _columns(a.raw.var)
+    reg = _preparation_registry(a)
+    for section in ('analyses', 'defaults', 'reductions'):
+        for key, entry in reg.get(section, {}).items():
+            if not isinstance(key, str):
+                raise ValueError('registry keys must be strings')
+            if section == 'analyses' and not isinstance(entry, dict):
+                raise ValueError(f'malformed analysis registry entry {key!r}')
+            if section == 'reductions' and not isinstance(entry, (str, dict)):
+                raise ValueError(f'malformed reduction registry entry {key!r}')
+            if section == 'defaults' and not isinstance(entry, str):
+                raise ValueError(f'malformed default registry entry {key!r}')
+    for key, entry in reg.get('sources', {}).items():
+        kind = entry.get('kind', 'unknown')
+        if not isinstance(kind, str) or kind not in ('counts', 'processed', 'normalized', 'lognorm', 'scaled', 'unknown'):
+            raise ValueError(f'unknown source kind for {key!r}')
+        if 'source' in entry and not isinstance(entry['source'], str):
+            raise ValueError(f'malformed nested source annotation for {key!r}')
+    return a
+
+
+def _model_copy(a, features=None):
+    from sctidy.single_cell import _copy_metadata
+    b = a.copy() if features is None else a[:, features].copy()
+    b.obs, b.var = _copy_metadata(b.obs), _copy_metadata(b.var)
+    b.uns = _preparation_metadata(a.uns)
+    if b.raw is not None:
+        raw = b.raw.to_adata()
+        raw.var = _copy_metadata(raw.var)
+        b.raw = raw
+    for slot in ('obsm', 'varm'):
+        for key, val in list(getattr(b, slot).items()):
+            if isinstance(val, pd.DataFrame):
+                getattr(b, slot)[key] = _preparation_metadata(val)
+    return b
+
+
+def _model_return(data, result):
+    from sctidy.sc_tidy_object import ScTidyObject
+    return ScTidyObject(result) if isinstance(data, ScTidyObject) else result
+
+
+@contextmanager
+def _model_scope(seed, n_jobs):
+    import scanpy as sc
+    from threadpoolctl import threadpool_limits
+    state, py_state, jobs = np.random.get_state(), random.getstate(), sc.settings.n_jobs
+    try:
+        if seed is not None:
+            np.random.seed(seed)
+            random.seed(seed)
+        sc.settings.n_jobs = n_jobs
+        with threadpool_limits(limits=n_jobs):
+            yield
+    finally:
+        np.random.set_state(state)
+        random.setstate(py_state)
+        sc.settings.n_jobs = jobs
+
+
+def _model_registry(result):
+    reg = result.uns.setdefault('sctidy', {})
+    reg.setdefault('schema_version', '1.0')
+    for key in ('sources', 'reductions', 'defaults', 'analyses'):
+        reg.setdefault(key, {})
+    return reg
+
+
+def _model_inherited(a):
+    return pd.DataFrame([(f'{slot}:{key}', 'requires_reassessment')
+                         for slot in ('obsm', 'varm', 'obsp', 'varp', 'uns')
+                         for key in getattr(a, slot) if not (slot == 'uns' and key == 'sctidy')],
+                        columns=['key', 'status'])
+
+
+@single_threaded
+@single_cell_only
+def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
+                 min_shared_counts=20, n_top_genes=2000, n_pcs=30,
+                 n_neighbors=30, dynamical=False, counts_source='layer:counts',
+                 overwrite=False, inplace=False):
+    """Fit CPU stochastic scVelo on a detached copy; never save, plot or train dynamics.
+
+    Seurat HVGs are selected on a logged temporary copy of normalized X. Output X
+    is logged once after selection; splice layers are normalized, backups are counts.
+    ``n_jobs``: only 1 is supported in this release.
+    """
+    a = _model_input(data, overwrite, inplace)
+    if not isinstance(dynamical, (bool, np.bool_)):
+        raise TypeError('dynamical must be bool')
+    if dynamical:
+        raise NotImplementedError('dynamical training is outside this interface')
+    if method != 'scvelo':
+        raise NotImplementedError('only method=scvelo stochastic is supported')
+    n_jobs = require_single_thread(n_jobs, 'n_jobs')
+    seed = _model_int(random_seed, 'random_seed', 0, 2**32 - 1)
+    threshold = _model_int(min_shared_counts, 'min_shared_counts', 0)
+    if n_top_genes is not None:
+        n_top_genes = _model_int(n_top_genes, 'n_top_genes', 2)
+    n_pcs = _model_int(n_pcs, 'n_pcs')
+    n_neighbors = _model_int(n_neighbors, 'n_neighbors', 2)
+    if a.n_obs < 3 or a.n_vars < 2 or n_neighbors >= a.n_obs:
+        raise ValueError('requires >=3 cells, >=2 genes and n_neighbors < n_obs')
+    outputs = {'layers': ('Ms', 'Mu', 'velocity', 'variance_velocity', 'spliced_counts', 'unspliced_counts'),
+               'obsm': ('X_pca',), 'varm': ('PCs',),
+               'uns': ('pca', 'neighbors', 'velocity_graph', 'velocity_graph_neg', 'velocity_params', 'hvg', 'log1p'),
+               'obsp': ('connectivities', 'distances')}
+    conflicts = [f'{slot}:{key}' for slot, keys in outputs.items() for key in keys if key in getattr(a, slot)]
+    var_keys = [k for k in a.var if k.startswith(('velocity_', 'fit_')) or k in
+                ('highly_variable', 'means', 'dispersions', 'dispersions_norm', 'n_counts', 'gene_count_corr')]
+    obs_keys = [k for k in a.obs if k.startswith(('velocity_', 'initial_size')) or k == 'n_counts']
+    reg = _preparation_registry(a)
+    if conflicts or var_keys or obs_keys or 'velocity' in reg.get('analyses', {}):
+        if not overwrite:
+            raise FileExistsError('model output/default PCA/neighbors namespace exists; set overwrite=True')
+    if not isinstance(counts_source, str):
+        raise TypeError('counts_source must be an explicit string')
+    if counts_source in {'layer:' + k for k in outputs['layers']} | {'layer:spliced', 'layer:unspliced'}:
+        raise ValueError('counts_source overlaps a normalized or model output layer')
+    rows, cols = np.arange(a.n_obs), np.arange(a.n_vars)
+    matrices = {}
+    for label, source in (('X', counts_source), ('spliced', 'layer:spliced'), ('unspliced', 'layer:unspliced')):
+        entry = reg.get('sources', {}).get(source, {})
+        if entry.get('kind', 'unknown') not in ('counts', 'unknown'):
+            raise ValueError(f'{source} is explicitly registered as processed, not counts')
+        matrices[label] = _preparation_counts(_preparation_source(a, source), rows, cols, f'{source} integer counts')
+    try:
+        import scvelo as scv
+        import scanpy as sc
+    except ImportError as exc:
+        raise RuntimeError('scvelo and scanpy optional backends are required; see docs/DEPENDENCIES.md') from exc
+    from sctidy.dimensionality import _scanpy_neighbors
+    # No inherited metadata participates in scientific computation.
+    work = ad.AnnData(X=matrices['X'].copy(), obs=pd.DataFrame(index=a.obs_names.copy()),
+                      var=pd.DataFrame(index=a.var_names.copy()))
+    for key in ('spliced', 'unspliced'):
+        work.layers[key] = matrices[key].copy()
+        work.layers[key + '_counts'] = matrices[key].copy()
+    with _model_scope(seed, n_jobs):
+        scv.pp.filter_and_normalize(work, min_shared_counts=threshold,
+                                    layers_normalize=['spliced', 'unspliced'], use_initial_size=False)
+        if work.n_vars < 2:
+            raise ValueError('min_shared_counts filtering retained fewer than two genes')
+        if n_top_genes is not None:
+            if n_top_genes > work.n_vars:
+                raise ValueError('n_top_genes exceeds genes retained by min_shared_counts')
+            temp = ad.AnnData(X=work.X.copy(), var=pd.DataFrame(index=work.var_names.copy()))
+            sc.pp.log1p(temp)
+            sc.pp.highly_variable_genes(temp, flavor='seurat', n_top_genes=n_top_genes)
+            for key in ('highly_variable', 'means', 'dispersions', 'dispersions_norm'):
+                work.var[key] = temp.var[key].copy()
+            work = work[:, temp.var['highly_variable'].to_numpy()].copy()
+        if not 0 < n_pcs < min(work.shape):
+            raise ValueError('n_pcs must be strictly smaller than retained cells and genes')
+        sc.pp.log1p(work)
+        sc.pp.pca(work, n_comps=n_pcs, random_state=seed, mask_var=None)
+        _scanpy_neighbors(sc, work, n_neighbors=n_neighbors, n_pcs=n_pcs,
+                          use_rep='X_pca', random_state=seed, method='umap')
+        scv.pp.moments(work, n_pcs=n_pcs, n_neighbors=n_neighbors)
+        scv.tl.velocity(work, mode='stochastic')
+        scv.tl.velocity_graph(work, n_jobs=n_jobs, show_progress_bar=False)
+    for key in ('Ms', 'Mu', 'velocity'):
+        values = work.layers[key]
+        if not np.isfinite(values.data if sparse.issparse(values) else values).all():
+            raise ValueError(f'scvelo returned nonfinite {key}; inspect input/model suitability')
+    result = _model_copy(a, work.var_names)
+    for slot, keys in outputs.items():
+        for key in keys:
+            getattr(result, slot).pop(key, None)
+    result.var.drop(columns=var_keys, inplace=True)
+    result.obs.drop(columns=obs_keys, inplace=True)
+    result.X = work.X.copy()
+    for slot in ('layers', 'obsm', 'varm', 'obsp', 'uns'):
+        for key, value in getattr(work, slot).items():
+            getattr(result, slot)[key] = _preparation_metadata(value)
+    for key in work.var:
+        result.var[key] = work.var[key].copy()
+    for key in work.obs:
+        result.obs[key] = work.obs[key].copy()
+    q = _model_registry(result)
+    for key, kind in (('X', 'processed'), ('layer:spliced', 'normalized'),
+                      ('layer:unspliced', 'normalized'), ('layer:spliced_counts', 'counts'),
+                      ('layer:unspliced_counts', 'counts'), ('layer:Ms', 'processed'),
+                      ('layer:Mu', 'processed'), ('layer:velocity', 'processed')):
+        origin = ('layer:unspliced' if key in ('layer:unspliced', 'layer:unspliced_counts', 'layer:Mu')
+                  else 'layer:spliced' if key in ('layer:spliced', 'layer:spliced_counts', 'layer:Ms')
+                  else counts_source)
+        q['sources'][key] = {'kind': kind, 'operation': 'run_velocity', 'source': origin}
+    q['sources']['layer:variance_velocity'] = {'kind': 'processed', 'operation': 'run_velocity',
+                                             'source': 'layer:spliced,layer:unspliced'}
+    q['analyses']['velocity'] = {
+        'method': 'scvelo_stochastic', 'counts_source': counts_source,
+        'source_kind': reg.get('sources', {}).get(counts_source, {}).get('kind', 'unknown'),
+        'input_shape': np.asarray(a.shape), 'output_shape': np.asarray(result.shape),
+        'filtered_features': a.n_vars - result.n_vars, 'random_seed': seed, 'n_jobs': n_jobs,
+        'min_shared_counts': threshold, 'n_top_genes': 'none' if n_top_genes is None else n_top_genes,
+        'n_pcs': n_pcs, 'n_neighbors': n_neighbors, 'graph_key': 'uns:velocity_graph',
+        'preprocessing': 'filter shared counts; per-cell median normalization; temporary log1p X Seurat HVG; subset; log1p X; PCA; neighbors; moments',
+        'hvg_input': 'temporary natural-log1p normalized X; seurat internally expm1 for dispersion',
+        'scvelo_version': version('scvelo'), 'scanpy_version': version('scanpy'),
+        'inherited_status': _model_inherited(a), 'inplace': False,
+        'validation_boundary': 'numerical counts and backend outputs, not biological validity'}
+    return _model_return(data, result)
+
+
+def _preparation_source(adata, source):
+    """Resolve without slicing: sparse slicing may consolidate duplicate entries."""
+    if not isinstance(source, str):
+        raise TypeError('source must be an explicit string')
+    if source == 'X':
+        matrix = adata.X
+    elif source.startswith('layer:') and source[6:] in adata.layers:
+        matrix = adata.layers[source[6:]]
+    else:
+        raise ValueError("source must be X or an existing layer:<key>; raw is unsupported")
+    if matrix is None:
+        raise ValueError('selected source matrix is absent')
+    return matrix
+
+
+def _preparation_counts(matrix, rows, columns, label):
+    """Validate effective selection BEFORE canonicalization; never densify.
+
+    Counts are bounded per coordinate by int64, not by a global total. Sparse
+    duplicate sums use Python integers only for duplicate groups, avoiding both
+    int64 overflow and float rounding. Integer-valued floats are accepted as the
+    exact stored value, strictly below 2**63; no lost upstream precision is inferred.
+    """
+    dtype = matrix.dtype
+    if dtype.kind not in 'iuf':
+        raise ValueError(f'{label}: original dtype must be real numeric, not bool/complex/object')
+
+    def validate(values):
+        if (not np.isfinite(values).all() or (values < 0).any()
+                or (dtype.kind == 'f' and not np.equal(values, np.floor(values)).all())):
+            raise ValueError(f'{label}: counts must be finite nonnegative integers')
+        # Float comparison to int64.max would round the bound UP to 2**63.
+        if dtype.kind == 'f':
+            outside = (values >= 2**63).any()
+        else:
+            outside = (values > np.iinfo(np.int64).max).any()
+        if outside:
+            raise ValueError(f'{label}: counts exceed supported int64 range')
+
+    if not sparse.issparse(matrix):
+        selected = np.asarray(matrix)[np.ix_(rows, columns)].copy()
+        validate(selected)
+        return selected
+    # COO conversion preserves original stored duplicates for CSR/CSC/COO.
+    coo = matrix.tocoo(copy=True)
+    row_lookup = np.full(matrix.shape[0], -1, dtype=np.intp)
+    col_lookup = np.full(matrix.shape[1], -1, dtype=np.intp)
+    row_lookup[rows] = np.arange(len(rows))
+    col_lookup[columns] = np.arange(len(columns))
+    r, c = row_lookup[coo.row], col_lookup[coo.col]
+    keep = (r >= 0) & (c >= 0)
+    values, r, c = coo.data[keep], r[keep], c[keep]
+    validate(values)
+    order = np.lexsort((c, r))
+    values, r, c = values[order].astype(np.int64), r[order], c[order]
+    if len(values):
+        starts = np.r_[0, np.flatnonzero((r[1:] != r[:-1]) | (c[1:] != c[:-1])) + 1]
+        ends = np.r_[starts[1:], len(values)]
+        sums = values[starts].copy()
+        for i in np.flatnonzero(ends - starts > 1):
+            total = sum(int(v) for v in values[starts[i]:ends[i]])
+            if total > np.iinfo(np.int64).max:
+                raise ValueError(f'{label}: duplicate count sum exceeds int64 range')
+            sums[i] = total
+        values, r, c = sums, r[starts], c[starts]
+    return sparse.csr_matrix((values, (r, c)), shape=(len(rows), len(columns)))
+
+
+def _preparation_metadata(value):
+    """Detach ordinary nested metadata, including object cells inside uns frames."""
+    from copy import deepcopy
+    from sctidy.single_cell import _copy_metadata
+    if isinstance(value, pd.DataFrame):
+        return _copy_metadata(value)
+    if isinstance(value, dict):
+        return {key: _preparation_metadata(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_preparation_metadata(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_preparation_metadata(item) for item in value)
+    if isinstance(value, np.ndarray) and value.dtype.kind == 'O':
+        result = value.copy()
+        for index in np.ndindex(value.shape):
+            result[index] = _preparation_metadata(value[index])
+        return result
+    return deepcopy(value)
+
+
+def _preparation_registry(adata):
+    registry = adata.uns.get('sctidy', {})
+    if not isinstance(registry, dict):
+        raise ValueError('uns[sctidy] must be a dict')
+    for key in ('sources', 'analyses', 'reductions', 'defaults'):
+        if not isinstance(registry.get(key, {}), dict):
+            raise ValueError(f'uns[sctidy][{key}] must be a dict')
+    if 'schema_version' in registry and registry['schema_version'] != '1.0':
+        raise ValueError('unsupported sctidy schema_version')
+    if any(not isinstance(value, dict) for value in registry.get('sources', {}).values()):
+        raise ValueError('source annotations must be dicts')
+    return registry
+
+
+@single_threaded
+@single_cell_only
+def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
+                           unspliced_source, obs_ids=None, feature_ids=None,
+                           barcode_map=None, cell_policy='exact', gene_policy='exact',
+                           overwrite=False, inplace=False):
+    """Attach ID-aligned splice counts on a detached target copy; never fit a model.
+
+    X is explicitly replaced by the selected TARGET counts, without normalization.
+    Sources are X or layer:<key>, never raw. Validation covers effective selected
+    cells/features only (original dtypes and pre-consolidation stored entries).
+    Target original order is authoritative; donor extras are allowed. Barcode maps
+    are plain dicts from original donor IDs to target IDs; unmapped IDs are unchanged.
+    Inherited graphs/results remain present but require scientific reassessment.
+    """
+    from sctidy.single_cell import _validate, _ids, _columns, _select, subset
+    from sctidy.sc_tidy_object import ScTidyObject
+    for label, flag in (('overwrite', overwrite), ('inplace', inplace)):
+        if not isinstance(flag, (bool, np.bool_)):
+            raise TypeError(f'{label} must be bool')
+    if inplace:
+        raise ValueError('inplace=True is unsupported: preparation may change shape')
+    for label, policy in (('cell_policy', cell_policy), ('gene_policy', gene_policy)):
+        if not isinstance(policy, str) or policy not in ('exact', 'intersection'):
+            raise ValueError(f'{label} must be exact or intersection')
+    target = data.adata if isinstance(data, ScTidyObject) else data
+    donor = velocity_data.adata if isinstance(velocity_data, ScTidyObject) else velocity_data
+    for a in (target, donor):
+        _validate(a)
+        if a.isbacked:
+            raise ValueError('backed inputs are unsupported; explicitly use to_memory()')
+        if a.raw is not None:
+            _ids(a.raw.var_names, 'raw feature IDs')
+            _columns(a.raw.var)
+        _preparation_registry(a)
+    registry = _preparation_registry(target)
+    target_matrix = _preparation_source(target, source)
+    splice_matrix = _preparation_source(donor, spliced_source)
+    unsplice_matrix = _preparation_source(donor, unspliced_source)
+    rows = _select(target.obs_names, obs_ids, 'obs_ids')
+    cols = _select(target.var_names, feature_ids, 'feature_ids')
+    requested_rows, requested_cols = rows.copy(), cols.copy()
+    if barcode_map is None:
+        barcode_map = {}
+    if type(barcode_map) is not dict:
+        raise TypeError('barcode_map must be a plain dict of donor ID -> target ID')
+    _ids(barcode_map.keys(), 'barcode_map donor IDs')
+    _ids(barcode_map.values(), 'barcode_map target IDs')
+    if (not pd.Index(list(barcode_map)).isin(donor.obs_names).all()
+            or not pd.Index(list(barcode_map.values())).isin(target.obs_names).all()):
+        raise ValueError('barcode_map contains unknown donor or target IDs')
+    mapped = pd.Index([barcode_map.get(name, name) for name in donor.obs_names])
+    if not mapped.is_unique:
+        raise ValueError('barcode_map collides across mapped and unmapped donor IDs')
+    row_present = target.obs_names[rows].isin(mapped)
+    col_present = target.var_names[cols].isin(donor.var_names)
+    for policy, present, label in ((cell_policy, row_present, 'cells'),
+                                   (gene_policy, col_present, 'features')):
+        if policy == 'exact' and not present.all():
+            raise ValueError(f'exact policy: donor is missing requested target {label}')
+    rows, cols = rows[row_present], cols[col_present]
+    if not len(rows) or not len(cols):
+        raise ValueError('alignment retained no cells or no features')
+    if not overwrite and (any(k in target.layers for k in ('spliced', 'unspliced'))
+                          or 'prepare_velocity_input' in registry.get('analyses', {})):
+        raise FileExistsError('preparation output exists; set overwrite=True explicitly')
+    donor_rows = mapped.get_indexer(target.obs_names[rows])
+    donor_cols = donor.var_names.get_indexer(target.var_names[cols])
+    # Validate all three matrices before target subsetting can consolidate storage.
+    counts = _preparation_counts(target_matrix, rows, cols, 'target source')
+    spliced = _preparation_counts(splice_matrix, donor_rows, donor_cols, 'spliced source')
+    unspliced = _preparation_counts(unsplice_matrix, donor_rows, donor_cols, 'unspliced source')
+    result = subset(target, obs_ids=target.obs_names[rows], feature_ids=target.var_names[cols])
+    result.uns = _preparation_metadata(target.uns)
+    for slot in ('obsm', 'varm'):
+        for key, value in list(getattr(result, slot).items()):
+            if isinstance(value, pd.DataFrame):
+                getattr(result, slot)[key] = _preparation_metadata(value)
+    result.X = counts
+    result.layers['spliced'], result.layers['unspliced'] = spliced, unspliced
+    affected = []
+    reason = 'inherited, not recomputed after cell/feature alignment, source-to-X and splice attachment'
+    for slot in ('obsm', 'varm', 'obsp', 'varp', 'uns'):
+        for key in getattr(target, slot):
+            if slot != 'uns' or key != 'sctidy':
+                affected.append((f'{slot}:{key}', 'requires_reassessment', reason))
+    for key in target.layers:
+        if key not in ('spliced', 'unspliced'):
+            status = 'requires_reassessment' if key in ('Ms', 'Mu') or 'velocity' in key else 'inherited'
+            affected.append((f'layer:{key}', status, 'retained target layer; moments/velocity are not revalidated'))
+    for kind in ('sources', 'reductions', 'analyses'):
+        for key in registry.get(kind, {}):
+            affected.append((f'sctidy.{kind}:{key}', 'requires_reassessment', reason))
+    reg = result.uns.setdefault('sctidy', {})
+    reg.setdefault('schema_version', '1.0')
+    sources = reg.setdefault('sources', {})
+    previous = {name: _preparation_metadata(sources[name])
+                for name in ('X', 'layer:spliced', 'layer:unspliced') if name in sources}
+    for name, origin, owner in (('X', source, 'target'),
+                                ('layer:spliced', spliced_source, 'donor'),
+                                ('layer:unspliced', unspliced_source, 'donor')):
+        sources[name] = {'kind': 'counts', 'source': origin, 'input_object': owner,
+                         'validation_scope': 'effective selected cells/features; original stored entries',
+                         'operation': 'prepare_velocity_input'}
+    support = pd.DataFrame({'target_id': target.obs_names[rows].tolist(),
+                            'donor_original_id': donor.obs_names[donor_rows].tolist(),
+                            'donor_mapped_id': mapped[donor_rows].tolist()})
+    mapping = pd.DataFrame({'donor_original_id': donor.obs_names.tolist(),
+                           'donor_mapped_id': mapped.tolist(),
+                           'explicitly_mapped': [name in barcode_map for name in donor.obs_names],
+                           'retained': np.isin(np.arange(donor.n_obs), donor_rows)})
+    record = {
+        'source': source, 'spliced_source': spliced_source, 'unspliced_source': unspliced_source,
+        'source_to_X': 'selected target counts copied to X without normalization',
+        'original_X_status': ('inherited selected counts' if source == 'X'
+                              else 'replaced by explicit target source; original annotations inherited, not revalidated'),
+        'target_shape': np.asarray(target.shape, dtype=np.int64),
+        'donor_shape': np.asarray(donor.shape, dtype=np.int64),
+        'output_shape': np.asarray(result.shape, dtype=np.int64),
+        'cell_policy': cell_policy, 'gene_policy': gene_policy,
+        'overwrite': bool(overwrite), 'inplace': False,
+        'counts_validation_scope': 'effective retained cells/features only; original dtype and stored entries before consolidation',
+        'count_range': 'each stored value and consolidated coordinate <= int64.max; exact Python integer duplicate sums',
+        'model_computed': False, 'training_performed': False,
+        'alignment': {'requested_cells': len(requested_rows), 'requested_features': len(requested_cols),
+                      'retained_cells': len(rows), 'retained_features': len(cols),
+                      'lost_cells': len(requested_rows) - len(rows),
+                      'lost_features': len(requested_cols) - len(cols),
+                      'unrequested_target_cells': target.n_obs - len(requested_rows),
+                      'unrequested_target_features': target.n_vars - len(requested_cols),
+                      'unused_donor_cells': donor.n_obs - len(rows),
+                      'unused_donor_features': donor.n_vars - len(cols)},
+        'cell_support': support, 'barcode_mapping': mapping,
+        'feature_support': pd.DataFrame({'target_id': target.var_names[cols].tolist(),
+                                         'donor_id': donor.var_names[donor_cols].tolist()}),
+        'inherited_status': pd.DataFrame(affected, columns=['key', 'status', 'reason']),
+        'previous_source_annotations': previous,
+    }
+    reg.setdefault('analyses', {})['prepare_velocity_input'] = record
+    warnings.warn('prepare_velocity_input only aligns counts; inherited embeddings, graphs, moments, '
+                  'analyses and source annotations require reassessment, not revalidation.',
+                  UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    return ScTidyObject(result) if isinstance(data, ScTidyObject) else result
+
+
+# ---------------------------------------------------------------------------
+# Batch runs and plotting (ported from py_scripts velocity_workflow.py and
+# plot_rna_velocity.py; no path cache, loom, R bridge or automatic saving).
+# ---------------------------------------------------------------------------
+
+_VELOCITY_METHODS = {'scvelo': 'scVelo', 'velovi': 'VeloVI'}
+_VELOCITY_PLOTS = ('stream', 'grid', 'embedding', 'umap')
+# Fixed creation sizes (inches); callers resize the returned figures afterwards.
+_VELOCITY_FIGSIZE = (8.0, 8.0)
+_VELOCITY_RESULT_FIGSIZE = (10.0, 8.0)
+
+
+def _plot_real(value, name, *, positive):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating))
+            or not np.isfinite(value) or (value <= 0 if positive else value < 0)):
+        raise ValueError(f'{name} must be a finite {"positive" if positive else "nonnegative"} number')
+    return float(value)
+
+
+def _plot_adata(data):
+    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.single_cell import _validate
+    a = data.adata if isinstance(data, ScTidyObject) else data
+    _validate(a)
+    if a.isbacked:
+        raise ValueError('backed inputs are unsupported; explicitly use to_memory()')
+    return a
+
+
+def _plot_basis(a, reduction):
+    """scVelo/Scanpy basis name and obsm key for a lowercase reduction name."""
+    from sctidy._api_utils import resolve_reduction
+    key = resolve_reduction(a, reduction)
+    return (key[2:] if key.startswith('X_') else key), key
+
+
+def _plot_velocity_input(a, embedding_key):
+    """Minimum fields used by scVelo plotting (py_scripts validate_velocity_input)."""
+    if embedding_key not in a.obsm:
+        raise ValueError(f'input lacks obsm[{embedding_key!r}]')
+    embedding = np.asarray(a.obsm[embedding_key])
+    if (embedding.ndim != 2 or embedding.shape[0] != a.n_obs or embedding.shape[1] < 2
+            or embedding.dtype.kind not in 'iuf'):
+        raise ValueError(f'{embedding_key!r} requires aligned cells and at least two real dimensions')
+    if not np.isfinite(embedding).all():
+        raise ValueError(f'{embedding_key!r} must be finite')
+    if 'velocity' not in a.layers:
+        raise ValueError("input lacks layers['velocity']; run velocity first")
+    graph = a.uns.get('velocity_graph', a.obsp.get('velocity_graph'))
+    if graph is None:
+        raise ValueError('input lacks velocity_graph; run velocity_graph first')
+    if getattr(graph, 'shape', None) != (a.n_obs, a.n_obs):
+        raise ValueError('velocity_graph must be aligned with all cells')
+
+
+def _plot_work_copy(a):
+    """Detached plotting copy; scVelo/Scanpy write velocity_<basis> and palettes."""
+    work = a.copy()
+    for key in ('velocity_graph', 'velocity_graph_neg'):
+        # scVelo reads the graph from uns; mirror an obsp-only graph on the copy.
+        if key not in work.uns and key in work.obsp:
+            work.uns[key] = work.obsp[key]
+    return work
+
+
+def _plot_colors(a, color):
+    colors = [color] if isinstance(color, str) else color
+    if isinstance(colors, (bytes, dict)) or not isinstance(colors, (list, tuple, pd.Index)):
+        raise TypeError('color must be an obs column name or a list/tuple of names')
+    colors = list(colors)
+    if not colors or any(not isinstance(c, str) or not c.strip() for c in colors):
+        raise ValueError('color must contain at least one nonblank obs column name')
+    if len(set(colors)) != len(colors):
+        raise ValueError('color must not contain duplicates')
+    missing = [c for c in colors if c not in a.obs.columns]
+    if missing:
+        raise ValueError(f'requested color fields are absent from obs: {missing}')
+    return colors
+
+
+def _plot_velocity_one(work, color, plot, basis_name, figsize, smooth, min_mass):
+    import scvelo as scv
+    if plot == 'stream':
+        return scv.pl.velocity_embedding_stream(work, basis=basis_name, color=color, figsize=figsize,
+                                                smooth=smooth, min_mass=min_mass, show=False)
+    if plot == 'grid':
+        return scv.pl.velocity_embedding_grid(work, basis=basis_name, color=color, figsize=figsize,
+                                              smooth=smooth, min_mass=min_mass, show=False)
+    if plot == 'embedding':
+        return scv.pl.velocity_embedding(work, basis=basis_name, color=color, figsize=figsize, show=False)
+    import scanpy as sc
+    from matplotlib import pyplot as plt
+    with plt.rc_context({'figure.figsize': figsize}):
+        return sc.pl.embedding(work, basis=basis_name, color=color, show=False)
+
+
+@single_threaded
+def plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0):
+    """Draw scVelo velocity plots on a detached copy; never show, save or mutate input.
+
+    ``plot`` is stream, grid, embedding (scVelo arrows) or umap (plain Scanpy
+    embedding of ``reduction``). Requires layers['velocity'], an aligned
+    velocity_graph (uns or obsp) and finite obsm['X_<reduction>']; ``color`` must be
+    obs columns. scVelo computes ``velocity_<reduction>`` on the copy when absent.
+    Returns one Matplotlib Axes for a single color name, or a dict color->Axes
+    for a list/tuple of colors (one figure each). Callers manage/close figures.
+    Each figure is drawn at 8 x 8 inches; resize it before display or saving
+    with ``ax.figure.set_size_inches(w, h)`` (no size parameter).
+    """
+    a = _plot_adata(data)
+    if not isinstance(plot, str) or plot not in _VELOCITY_PLOTS:
+        raise ValueError(f'plot must be one of: {", ".join(_VELOCITY_PLOTS)}')
+    basis_name, embedding_key = _plot_basis(a, reduction)
+    smooth = _plot_real(smooth, 'smooth', positive=False)
+    min_mass = _plot_real(min_mass, 'min_mass', positive=False)
+    _plot_velocity_input(a, embedding_key)
+    colors = _plot_colors(a, color)
+    try:
+        import scvelo  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError('scvelo optional backend is required; see docs/DEPENDENCIES.md') from exc
+    work = _plot_work_copy(a)
+    axes = {c: _plot_velocity_one(work, c, plot, basis_name, _VELOCITY_FIGSIZE, smooth, min_mass)
+            for c in colors}
+    return axes[color] if isinstance(color, str) else axes
+
+
+@single_threaded
+def plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.0,
+                         time_cmap='coolwarm'):
+    """Method-specific UMAP metric panels plus an annotation stream plot.
+
+    Ported from py_scripts ``plot_velocity_result`` for an in-memory result
+    (no path layout, h5ad loading, external Seurat UMAP or R bridge). Panels:
+    scvelo -> annotation, velocity_pseudotime, velocity_confidence (both
+    required in obs); velovi -> annotation, latent_time (required). The
+    UniTVelo backend was removed: method='unitvelo' raises ValueError. Metrics are displayed, never computed. For velovi the velocity
+    layer is densified (float32) and velocity_umap recomputed on the copy, as in
+    the source. ``time_cmap`` colors the continuous panels only; no global
+    settings change. Returns {'embedding': Figure, 'stream': Axes}; the
+    embedding figure is 10 x 8 inches and the stream figure 8 x 8 inches.
+    Resize with ``embedding.set_size_inches(w, h)`` and
+    ``stream.figure.set_size_inches(w, h)`` (no size parameters).
+    """
+    from matplotlib import colormaps
+    from matplotlib.colors import Colormap
+    a = _plot_adata(data)
+    if isinstance(method, str) and method.lower() == 'unitvelo':
+        raise ValueError("the UniTVelo backend was removed from ScTidy; method must be scvelo or velovi")
+    if not isinstance(method, str) or method.lower() not in _VELOCITY_METHODS:
+        raise ValueError('method must be scvelo or velovi')
+    label = _VELOCITY_METHODS[method.lower()]
+    if not isinstance(annotation_column, str) or not annotation_column.strip():
+        raise ValueError('annotation_column must be a nonblank obs column name')
+    if not isinstance(time_cmap, (str, Colormap)):
+        raise TypeError('time_cmap must be a Matplotlib colormap name or a Colormap')
+    cmap = colormaps.get_cmap(time_cmap)
+    smooth = _plot_real(smooth, 'smooth', positive=False)
+    min_mass = _plot_real(min_mass, 'min_mass', positive=False)
+    _plot_velocity_input(a, 'X_umap')
+    if annotation_column not in a.obs:
+        raise ValueError(f'{label} result lacks obs[{annotation_column!r}]')
+    if label == 'scVelo':
+        metrics = ['velocity_pseudotime', 'velocity_confidence']
+        missing = [k for k in metrics if k not in a.obs]
+        if missing:
+            raise ValueError(f'scVelo result lacks obs fields: {missing}; compute them explicitly '
+                             '(e.g. scvelo.tl.velocity_confidence / velocity_pseudotime)')
+        titles = ['scVelo annotation', 'scVelo pseudotime', 'scVelo confidence']
+    else:
+        if 'latent_time' not in a.obs:
+            raise ValueError("VeloVI result lacks obs['latent_time']")
+        metrics = ['latent_time']
+        titles = ['VeloVI annotation', 'VeloVI latent time']
+    try:
+        import scanpy as sc
+        import scvelo as scv
+    except ImportError as exc:
+        raise RuntimeError('scvelo and scanpy optional backends are required; see docs/DEPENDENCIES.md') from exc
+    work = _plot_work_copy(a)
+    if label == 'VeloVI':
+        if sparse.issparse(work.layers['velocity']):
+            work.layers['velocity'] = work.layers['velocity'].toarray().astype('float32')
+        scv.tl.velocity_embedding(work, basis='umap')
+        projected = np.asarray(work.obsm['velocity_umap'])
+        if projected.shape != (work.n_obs, 2) or not np.isfinite(projected).all():
+            raise ValueError('velocity projection onto X_umap is invalid; check for a degenerate layout')
+    colors = [annotation_column, *metrics]
+    panels = sc.pl.umap(work, color=colors, ncols=len(colors), title=titles,
+                        color_map=cmap, show=False)
+    figure = (panels[0] if isinstance(panels, list) else panels).figure
+    figure.set_size_inches(*_VELOCITY_RESULT_FIGSIZE)
+    stream = _plot_velocity_one(work, annotation_column, 'stream', 'umap',
+                                _VELOCITY_FIGSIZE, smooth, min_mass)
+    return {'embedding': figure, 'stream': stream}
+
+
+def _batch_write_h5ad(adata, destination):
+    import os
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix='.h5ad', dir=destination.parent)
+    os.close(fd)
+    try:
+        adata.write_h5ad(tmp)
+        os.link(tmp, destination)  # atomic no-overwrite publication
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+@single_threaded
+def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1,
+                       random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30,
+                       n_neighbors=30, dynamical=False, counts_source='layer:counts',
+                       overwrite=False, output_h5ad=None):
+    """Run ``run_velocity`` sequentially on explicit datasets; return {dataset_id: result}.
+
+    ``datasets`` is a nonempty dict of dataset_id -> AnnData/ScTidyObject that
+    already carry spliced/unspliced layers; results keep its order and input
+    container types. Every dataset (and the optional ``annotation_column``,
+    which must be nonmissing and nonblank in each one) is validated before any
+    model runs. No parallelism across datasets; ``n_jobs``: only 1 is supported
+    in this release; it is forwarded to each run_velocity call unchanged.
+    Nothing is written unless ``output_h5ad`` maps dataset IDs to new ``.h5ad`` paths; existing files are never replaced
+    (``overwrite`` only forwards run_velocity's field-overwrite switch). On
+    failure the original exception is re-raised with the dataset ID noted;
+    files already written for earlier datasets remain.
+    """
+    from pathlib import Path
+    from sctidy.sc_tidy_object import ScTidyObject
+    if type(datasets) is not dict or not datasets:
+        raise TypeError('datasets must be a nonempty dict of dataset_id -> AnnData/ScTidyObject')
+    for key, value in datasets.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError('dataset IDs must be nonblank strings')
+        if not isinstance(value, (ad.AnnData, ScTidyObject)):
+            raise TypeError(f'dataset {key!r} must be AnnData or ScTidyObject')
+    if len({id(v.adata if isinstance(v, ScTidyObject) else v) for v in datasets.values()}) != len(datasets):
+        raise ValueError('datasets must be distinct objects')
+    n_jobs = require_single_thread(n_jobs, 'n_jobs')
+    if annotation_column is not None and (not isinstance(annotation_column, str)
+                                          or not annotation_column.strip()):
+        raise ValueError('annotation_column must be None or a nonblank obs column name')
+    destinations = {}
+    if output_h5ad is not None:
+        if type(output_h5ad) is not dict or not output_h5ad:
+            raise TypeError('output_h5ad must be None or a nonempty dict of dataset_id -> path')
+        unknown = [k for k in output_h5ad if k not in datasets]
+        if unknown:
+            raise ValueError(f'output_h5ad has unknown dataset IDs: {unknown}')
+        for key, path in output_h5ad.items():
+            if not isinstance(path, (str, Path)):
+                raise TypeError('output_h5ad paths must be str or pathlib.Path')
+            dest = Path(path).expanduser().resolve()
+            if dest.suffix != '.h5ad':
+                raise ValueError('output_h5ad paths must end with .h5ad')
+            if not dest.parent.is_dir():
+                raise FileNotFoundError(f'output directory does not exist: {dest.parent}')
+            if dest.exists():
+                raise FileExistsError(f'output exists and is never replaced: {dest}')
+            destinations[key] = dest
+        if len(set(destinations.values())) != len(destinations):
+            raise ValueError('output_h5ad paths must be distinct')
+    for key, value in datasets.items():
+        a = _model_input(value, overwrite, False)
+        if not {'spliced', 'unspliced'}.issubset(a.layers):
+            raise ValueError(f'dataset {key!r} lacks spliced/unspliced layers')
+        if annotation_column is not None:
+            if annotation_column not in a.obs:
+                raise ValueError(f'dataset {key!r} lacks obs[{annotation_column!r}]')
+            labels = a.obs[annotation_column]
+            if labels.isna().any() or labels.astype(str).str.strip().eq('').any():
+                raise ValueError(f'dataset {key!r}: obs[{annotation_column!r}] has missing or blank labels')
+    results = {}
+    for key, value in datasets.items():
+        try:
+            result = run_velocity(value, method=method, n_jobs=n_jobs, random_seed=random_seed,
+                                  min_shared_counts=min_shared_counts, n_top_genes=n_top_genes,
+                                  n_pcs=n_pcs, n_neighbors=n_neighbors, dynamical=dynamical,
+                                  counts_source=counts_source, overwrite=overwrite, inplace=False)
+            source = value.adata if isinstance(value, ScTidyObject) else value
+            out = result.adata if isinstance(result, ScTidyObject) else result
+            if not out.obs_names.equals(source.obs_names):
+                raise ValueError('result cells differ from the input dataset')
+            if key in destinations:
+                _batch_write_h5ad(out, destinations[key])
+        except Exception as exc:
+            exc.add_note(f'run_velocity_batch stopped at dataset {key!r}; no results were returned')
+            raise
+        results[key] = result
+    return results

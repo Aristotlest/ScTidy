@@ -1,0 +1,82 @@
+{
+  "upstream": "edgeR",
+  "version": "5.0.0",
+  "source_url": "https://bioconductor.org/packages/edgeR/",
+  "source_tarball": {
+    "name": "edgeR_5.0.0.tar.gz",
+    "md5": "68c8bd0c9b7e7ae9a7b4b4aa2377c1c3"
+  },
+  "license": "GPL (>=2)",
+  "origin": "Translated by hand from the edgeR 5.0.0 R/C/Fortran sources (read only; nothing in the source tree was executed). Only the Chebyshev coefficient tables of src/ql_weights.c are copied literally (_ql_weights_tables.py).",
+  "reference_only": {
+    "InMoose": "GPL-3.0-or-later; not used as a code source (directory listing only)",
+    "limma 4.0.0 contrastAsCoef": "function body printed from the installed limma 4.0.0 in the R oracle environment; reimplemented",
+    "limma 4.0.0 chooseLowessSpan": "function body printed from the installed limma 4.0.0 in the R oracle environment; reimplemented"
+  },
+  "source_sha256": {
+    "DESCRIPTION": "cd6eb53e673445ec2f8d4035db509c38f870980d89289ed71d328dd40c86e74e",
+    "R/glmQLFTest.R": "6fbafa35b3852777f1bfb8309c25a4dd3ec47e0d51b223052459f2bd7ab00258",
+    "R/glmfit.R": "89878ce9f129d1ead21c519cca59baa708a91424013fc320a467b2e44fe1fac0",
+    "R/aveLogCPM.R": "355175f53d5ad422752125061bc3822c2e29e194ac63e1c62e6df73d29eb2ddd",
+    "R/makeCompressedMatrix.R": "2c7a0077232c9404dc0bcec4e6848524a78ad0733f7d417fa7305f239af6a93e",
+    "R/filterByExpr.R": "6efcbf2bdae4e1c090fb7d63f598d190c393651fc797d49e2897b46d4137619c",
+    "R/adjustedProfileLik.R": "b8e176903553b842d6ba2b2a5fd2cfeb36365c560ef5c6491dfcb7feafd09e9f",
+    "R/getOffset.R": "9cb70fc8a52d82bd57668f7d9094845d60f62b3134d1c7bccb91b886681582de",
+    "R/mglmLevenberg.R": "521cbdca3a672e341de6b43562491d4014d090186f8e39c186a39c9f80f02a99",
+    "R/mglmOneGroup.R": "510f79e59ab0b7f21f816132a0cd6b4154d5b2a1309340fbf62d8d26d44b1c53",
+    "R/mglmOneWay.R": "f6386f743ad09cb1ba7bd99ddf8c652fbed49e2b22399d8cd5f8ae83286c69f7",
+    "R/DGEList.R": "45468b3c2f5aaed81145659129be285f3474d2b4f92419e8f8e2e80dd66375f4",
+    "R/residDF.R": "030337bf1e12ee71ef075c5a9ef9d97d1bb97525f75c8e020edfe8979715cbdd",
+    "src/glm.c": "c01e078c0cbc9f74beb07f97d831facda6949ea816f6ea169f40720202bdc6b8",
+    "src/coxreid.c": "94f7714bf1cf850842d4e870773ababff34e98cd7e5538e97e7fae77f933142f",
+    "src/compute_nbdev.c": "513913185e3a9d9a1d533e4639d1edb700d63d7accff8232af136c825c16714f",
+    "src/utils.c": "f63eb560986e93c01e0483dada4040659c997c5143bfeec7d2d5cddd1096e919",
+    "src/compute_apl.c": "ef1244b4244b7962fdd11dcd2faf6de71e3b009ca5dea694416ee6811014896b",
+    "src/ql_glm.c": "d17dac9fcef6086f4bd3d1ea8e52ec2e2f13fb9ac06f906c6d20db4f95f714f6",
+    "src/ql_weights.c": "8a06374a0595930b005cead78322846b332b475a6e448334d2f829db353c3c04",
+    "src/ftest.c": "5ab78ca123d6433b0c0922559f12c441ed79c0df5842b52b80111f9298861366",
+    "src/pred_fc.c": "9352edb53278c2ccc4d08b1c8412f323c56b9883dbce7856f31c90f5d8bc469f",
+    "src/add_prior_count.c": "36282a727c3068858f5d1ce096a89088c863c2d6bad675bbbb2c34a174589ad2",
+    "src/compute_cpm.c": "1291d75055e18299a436c4474225f5d1f73556a7ddb149a0b6c94f9e20d723fd",
+    "src/lowess.f": "acb25db1abdab5ee8c43e9e4a8152daad9d680bbfd738e0393bad9088ca83012",
+    "src/R_exports.c": "1176f104d87358cc378de1679278b54783edef496b9af5feb91dd25b9f8376b0",
+    "R/estimateDisp.R": "27c9bef020e00300209a243b3aa380406bd6bb44d7cd166a283487d07e17ff7c",
+    "R/maximizeInterpolant.R": "e079b1269be569f97756bef8d64fa2861e21b1dc35c0244e4d9e3fcd9a2f41cd",
+    "R/locfitByCol.R": "a4d6bee1ffe66ea60800d4f2418a2ca2aa05bd21e8a22a81993706d04eab2009",
+    "R/movingAverageByCol.R": "33dd9716c06192662951453831ef9034b19d1356677c2587734c71c2b3b7acc5",
+    "src/interpolator.c": "a11c4b7cd172d0f47ccabf1bb83a2c190185f6b05fac7c7d93433893bf263dc6",
+    "src/spline.f": "f2a00372acc5f9b26aa50f7de5741df216cca1130d422f2f218973f5122eb98e",
+    "src/locfit_lite.c": "a458df9ca19cc94db2576a9ec0dbd67cb983d8aac3ef5ea7cbd622b9858b3879"
+  },
+  "ported": {
+    "glm.py": "glmFit.default (prior.count shrinkage as in C pred_fc_mat), aveLogCPM.default, getOffset/.compressOffsets, makeCompressedMatrix expansion; C fit_glm_mat dispatch, get_groups_from_design, get_leven_start(use_null), compute_offsets/add_prior_count, average_log_cpm; glmFit.default with start= (starting coefficients for the unshrunk fit; C fit_glm_mat one-way and Levenberg start paths), glmLRT (R/glmfit.R, including qr.Q(complete=TRUE, Dvec) via LINPACK dqrsl Qy)",
+    "_kernels.py": "C glm_one_group_vec, one-way fit, fit_leven_vec (dpotrf/dpotrs reimplemented), compute_unit_nb_deviance, compute_adj_profile_ll (dsytf2 upper, dqrdc2 + Qy hat), compute_adjust_vec (ql_glm.c), brent_fmin (coxreid.c); glm_one_group_vec with a starting value and the one-way fit with starting coefficients (glm.c), check_poisson_bound (R_exports.c)",
+    "_ql_weights.py": "C compute_weight_negbin (anbinomdevc_1/2, knbinomdevc_1/2, Poisson alpha/kappa)",
+    "_ql_weights_tables.py": "literal coefficient tables of src/ql_weights.c",
+    "ql.py": "glmQLFit.DGEList/default (legacy=FALSE), coxreid_disp_top_opt, update_prior/compute_prior, glmQLFTest, glm_ftest_mat (incl. TREAT/upshot), limma contrastAsCoef; glmQLFit.default legacy=TRUE (glmFit at the given dispersion, .residDF zero adjustment, squeezeVar legacy=TRUE), glmQLFTest on legacy fits (unscaled dispersion, df.residual.zeros, Poisson bound with .isBelowPoissonBound and a dispersion-0 refit tested by glmLRT)",
+    "dispersion.py": "estimateDisp.DGEList and estimateDisp.default (design path; trend.method locfit/movingave/none), WLEB, adjustedProfileLik(start=, get.coef=TRUE) via C fit_apl (R_exports.c), .comboGroups and .residDF (residDF.R), maximizeInterpolant with C max_interpolant/find_max (interpolator.c) and the FMM spline (spline.f), locfitByCol with C locfit_by_col_mat degree 0 (locfit_lite.c: bandwidth, tricube, local_kernel, adaptive vertex tree, smooth_column, R rsort_with_index), movingAverageByCol, limma chooseLowessSpan"
+  },
+  "deviations": [
+    "Dense (genes x libraries) arrays instead of compressed matrices; values identical.",
+    "Observation weights are fixed at 1; offsets come only from lib.size * norm.factors (DGEList path).",
+    "Non-convergence of the one-group/Levenberg fits returns the last iterate as in C, without the R warning.",
+    "Cholesky (dpotrf/dpotrs), dsytf2 and dqrdc2 are reimplemented in numba; LAPACK dgeqrf/dormqr/dtrtrs come from scipy. Rounding differs from R's OpenBLAS at the 1e-16 level; in genes with all-zero libraries in a whole block of the design (fitted values tending to 0) the ill-conditioned Levenberg fit amplifies it (observed up to ~6e-5 relative, ~3e-8 absolute, on coefficients of order 1e-5).",
+    "limma squeezeVar uses the vendored sctidy._vendor.limma.squeeze_var (scipy bounded Brent instead of R optimize): df.prior relative differences ~3e-7 observed.",
+    "qf(upper) for the TREAT F statistic is computed through scipy betaincinv (the identity R uses) instead of scipy f.isf, which loses ~1e-5 relative accuracy near p=1e-13.",
+    "With starting values, glm_one_group_vec leaves the coefficient unassigned when Newton does not converge; the port returns the last iterate (as for the unstarted path).",
+    "estimate_disp raises ValueError where R returns NA dispersions with a warning (no residual df) or stops with an unrelated .comboGroups error (no gene with rowSums >= min.row.sum).",
+    "Robust squeezeVar (legacy=TRUE) in estimateDisp/glmQLFit uses the vendored squeeze_var (scipy brentq/bounded Brent instead of R uniroot/optimize): prior.df/prior.n relative differences up to ~3e-7 and tagwise dispersions ~2e-7 observed.",
+    "Not ported: the classic (design-free) estimateDisp mode, its loess and locfit.mixed trends (locfit_lite.c degree > 0) and legacy.span, the other dispersion estimators, exactTest, glmTreat, binomial models, plotting."
+  ],
+  "vendored_sha256": {
+    "LICENSE": "e6b547ee087e7cef3fe0bd2e754744249631f1fab48efdebe884579191f5033c",
+    "NOTICE": "d6134ecf582f37170d8597a23d5177ba66f3b03052b76869aebae6366da9406f",
+    "__init__.py": "0bb04b3d67dd828f6ffc5deb47efbd9aef627ed35f3f8892fc5b6943e3e123a5",
+    "_kernels.py": "ce3ed373a807bf6a068ebd8c94d27132df15fee8e5427582e915c332fa8f3806",
+    "_ql_weights.py": "aa2f3b875c32407f3c29b03b13e9f832188575fe91f771687de264d905ca7f18",
+    "_ql_weights_tables.py": "5baf73a01a4b69bd3338ee1e006506373b2f35b4d0dc535709c5d6989bd41a91",
+    "dispersion.py": "3849a49eedaa325f2b0eb90515a52a15bb5256056ae12c70f7330ff5c4ab1756",
+    "glm.py": "c3a3744eb8161c5e499fad72d1be3302266ae96e75076ee858d5d96305d864df",
+    "ql.py": "e41b7074743d6a34b262bbd5d5f3b819bab214115d24250f073100c86a591c21"
+  }
+}

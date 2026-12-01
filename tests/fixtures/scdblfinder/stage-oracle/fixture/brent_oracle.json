@@ -1,0 +1,120 @@
+{
+  "R_version": "R version 4.6.2 (2026-10-29)",
+  "default_tol": "0x1p-13",
+  "scDblFinder_version": "1.28.0",
+  "cases": [
+    {
+      "name": "quadratic",
+      "lower": "0x0p+0",
+      "upper": "0x1p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.3333333333333p-2",
+      "objective": "0x0p+0",
+      "evaluations": ["0x1.8722191a02d6p-2", "0x1.3c6ef372fe94fp-1", "0x1.e3779b97f4a7cp-3", "0x1.3333333333333p-2", "0x1.333dde2aaaaaap-2", "0x1.3328883bbbbbcp-2", "0x1.3333333333333p-2"]
+    },
+    {
+      "name": "quartic_two_minima",
+      "lower": "0x0p+0",
+      "upper": "0x1p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.0c921353851e8p-3",
+      "objective": "0x1.6fde3edf7e1p-9",
+      "evaluations": ["0x1.8722191a02d6p-2", "0x1.3c6ef372fe94fp-1", "0x1.e3779b97f4a7cp-3", "0x1.2acc969c11046p-3", "0x1.715609f7c746dp-4", "0x1.170c0f80c9f15p-3", "0x1.0e7612b8e32d1p-3", "0x1.0c52bb8606d18p-3", "0x1.0c921353851e8p-3", "0x1.0ca768ebfef8bp-3", "0x1.0c7cbdbb0b445p-3", "0x1.0c921353851e8p-3"]
+    },
+    {
+      "name": "quartic_wide",
+      "lower": "-0x1p-1",
+      "upper": "0x1.8p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.0c8ed87103049p-3",
+      "objective": "0x1.6fde3f5eaa25cp-9",
+      "evaluations": ["0x1.0e44323405acp-2", "0x1.78dde6e5fd29ep-1", "-0x1.c8864680b584p-6", "0x1.8d6b1526d5473p-2", "0x1.38454127b0962p-3", "0x1.5664b4e08822cp-4", "0x1.1b8f311fbd486p-3", "0x1.0faa70ee03bc1p-3", "0x1.0c059e1673b32p-3", "0x1.0c8ed87103049p-3", "0x1.0ca42e097c1p-3", "0x1.0c7982d889f92p-3", "0x1.0c8ed87103049p-3"]
+    },
+    {
+      "name": "step_plateaus",
+      "lower": "0x0p+0",
+      "upper": "0x1p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.87281b060a501p-1",
+      "objective": "0x1.8p+0",
+      "evaluations": ["0x1.8722191a02d6p-2", "0x1.3c6ef372fe94fp-1", "0x1.8722191a02d6p-1", "0x1.b54cda58fbbeep-1", "0x1.9e3779b97f4a7p-1", "0x1.95664b4e08822p-1", "0x1.8ff34785799e5p-1", "0x1.8c951ce291b9dp-1", "0x1.8a8043bceaba8p-1", "0x1.8936f23fa9d56p-1", "0x1.886b6a9743bb3p-1", "0x1.87eda0c268f04p-1", "0x1.879fe2eedda0fp-1", "0x1.876fd6ed8e254p-1", "0x1.8752251b5251bp-1", "0x1.873fcaec3ea9ap-1", "0x1.87347349167e2p-1", "0x1.872d70bd2b019p-1", "0x1.87281b060a501p-1", "0x1.87281b060a501p-1"]
+    },
+    {
+      "name": "sawtooth",
+      "lower": "0x0p+0",
+      "upper": "0x1p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.99b3e22fb6c47p-4",
+      "objective": "0x1.4bde72cdedb39p-7",
+      "evaluations": ["0x1.8722191a02d6p-2", "0x1.3c6ef372fe94fp-1", "0x1.e3779b97f4a7cp-3", "0x1.2acc969c11046p-3", "0x1.715609f7c746dp-4", "0x1.c8864680b584p-5", "0x1.98aa94fa00137p-4", "0x1.e0d4fa2967675p-4", "0x1.a0acfd912a98ap-4", "0x1.92213d86f6765p-4", "0x1.996e9cea7f592p-4", "0x1.9b0ede7b971e7p-4", "0x1.99b3e22fb6c47p-4", "0x1.99de8d40ce67ap-4", "0x1.99b3e22fb6c47p-4"]
+    },
+    {
+      "name": "abs_tol",
+      "lower": "-0x1p+1",
+      "upper": "0x1.4p+2",
+      "tol": "0x1.5798ee2308c3ap-27",
+      "default_tol": false,
+      "minimum": "0x1.5555555360e42p-2",
+      "objective": "0x1.f4713p-34",
+      "evaluations": ["0x1.58f757db09edp-1", "0x1.29c22a093d84ap+1", "-0x1.63dd5f6c27b5p-2", "0x1.fd467e1bb88e2p-2", "0x1.132d23d5f21bp-2", "0x1.d164928ff981ap-3", "0x1.5e51b2b0f95d7p-2", "0x1.9b08f6634088ep-2", "0x1.5619610b264bfp-2", "0x1.4734bb08f1ad9p-2", "0x1.541e1c77abbddp-2", "0x1.560d5e20c246bp-2", "0x1.554990e4cf124p-2", "0x1.54d72f376e022p-2", "0x1.5562e11f5b994p-2", "0x1.5551a30c90c8ep-2", "0x1.5555a81b63502p-2", "0x1.555ab5115efa2p-2", "0x1.5555b74dfda98p-2", "0x1.555493ce5a91bp-2", "0x1.55553e91c5e4cp-2", "0x1.555523c4adcb5p-2", "0x1.55555b5a2eb7fp-2", "0x1.555578ab82d8fp-2", "0x1.555557a53b33cp-2", "0x1.5555519281271p-2", "0x1.5555555360e42p-2", "0x1.555554c4c7672p-2", "0x1.555555e1fa612p-2", "0x1.5555555360e42p-2"]
+    },
+    {
+      "name": "sqrt2",
+      "lower": "0x0p+0",
+      "upper": "0x1.8p+1",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.6a0a09db00a05p+0",
+      "objective": "0x1.3a2a6d766a025p-35",
+      "evaluations": ["0x1.255992d382208p+0", "0x1.daa66d2c7ddf6p+0", "0x1.6a99b4b1f77dcp-1", "0x1.4b98d1cdd6787p+0", "0x1.5dd67900c4ce5p+0", "0x1.700032aa099c1p+0", "0x1.6a361d3f3cb5p+0", "0x1.69ef79cc9e963p+0", "0x1.6a0a09db00a05p+0", "0x1.6a075ed5d3733p+0", "0x1.6a0cb4e02dcd7p+0", "0x1.6a0a09db00a05p+0"]
+    },
+    {
+      "name": "constant",
+      "lower": "0x0p+0",
+      "upper": "0x1p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.fff755d186a22p-1",
+      "objective": "0x1p+0",
+      "evaluations": ["0x1.8722191a02d6p-2", "0x1.3c6ef372fe94fp-1", "0x1.8722191a02d6p-1", "0x1.b54cda58fbbeep-1", "0x1.d1d53ec107172p-1", "0x1.e3779b97f4a7cp-1", "0x1.ee5da329126f6p-1", "0x1.f519f86ee2385p-1", "0x1.f943aaba3037p-1", "0x1.fbd64db4b2015p-1", "0x1.fd6d5d057e35bp-1", "0x1.fe68f0af33cb9p-1", "0x1.ff046c564a6a2p-1", "0x1.ff648458e9618p-1", "0x1.ff9fe7fd6108bp-1", "0x1.ffc49c5b8858dp-1", "0x1.ffdb4ba1d8afdp-1", "0x1.ffe950b9afa8fp-1", "0x1.fff1fae82906dp-1", "0x1.fff755d186a22p-1", "0x1.fff755d186a22p-1"]
+    },
+    {
+      "name": "nan_left",
+      "lower": "0x0p+0",
+      "upper": "0x1p+0",
+      "tol": "0x1p-13",
+      "default_tol": true,
+      "minimum": "0x1.6666666666666p-1",
+      "objective": "0x0p+0",
+      "evaluations": ["0x1.8722191a02d6p-2", "0x1.3c6ef372fe94fp-1", "0x1.8722191a02d6p-1", "0x1.61c8864680b58p-1", "0x1.6666666666666p-1", "0x1.666bbc1555555p-1", "0x1.666110b777777p-1", "0x1.6666666666666p-1"]
+    }
+  ],
+  "toy_threshold": [
+    {
+      "rate": "0x0p+0",
+      "dbr_sd": "0x1.999999999999ap-6",
+      "stringency": 0.7,
+      "importance": 0.25,
+      "threshold": "0x1.872e1d53da505p-2"
+    },
+    {
+      "rate": "0x1.999999999999ap-5",
+      "dbr_sd": "0x1.999999999999ap-5",
+      "stringency": 0.7,
+      "importance": 0.25,
+      "threshold": "0x1.872e1d53da505p-2"
+    },
+    {
+      "rate": "0x1.3333333333333p-2",
+      "dbr_sd": "0x1.6666666666666p-3",
+      "stringency": 0.7,
+      "importance": 0.25,
+      "threshold": "0x1.872e1d53da505p-2"
+    }
+  ]
+}

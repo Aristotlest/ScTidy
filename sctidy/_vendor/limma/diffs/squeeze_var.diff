@@ -1,0 +1,52 @@
+--- upstream/squeeze_var.py
++++ vendor/squeeze_var.py
+@@ -1,3 +1,9 @@
++# Modified 2026-11-08: function-level closure extraction for ScTidy isolated prototype.
++# Original algorithm bodies preserved; scope adapters are documented in MANIFEST.json.
++# Note 2026-11-26: limma versions named in pylimma's docstrings refer to limma 3.66.0,
++# the release pylimma 0.3.0 ports. ScTidy pins and validates against limma 3.62.2. The
++# fit_f_dist_unequal_df1 divergence (scale = NaN in R for two informative values plus a
++# zero prior weight) was checked to occur identically in limma 3.62.2.
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ #
+ # This module is a Python port of code from R limma. Original R copyrights:
+@@ -26,28 +32,20 @@
+ from __future__ import annotations
+ 
+ import warnings
+-
+ import numpy as np
+ from scipy import linalg
+ from scipy.optimize import brentq
+ from scipy.special import polygamma
+ from scipy.stats import f as f_dist
+-
+ from .lmfit import _qr_r_style
+-from .utils import (
+-    _f_logsf,
+-    _r_approx_rule2,
+-    _r_qf,
+-    _r_trimmed_mean,
+-    loess_fit,
+-    logmdigamma,
+-    trigamma_inverse,
+-)
+-
+-# Pre-compute 128-point Gauss-Legendre quadrature nodes and weights
++from .utils import _f_logsf, _r_approx_rule2, _r_qf, _r_trimmed_mean, loess_fit, logmdigamma, trigamma_inverse
++
+ _GAUSS_NODES, _GAUSS_WEIGHTS = np.polynomial.legendre.leggauss(128)
+-# Transform from [-1, 1] to [0, 1] for uniform distribution
++
++
+ _GAUSS_NODES_UNIFORM = (_GAUSS_NODES + 1) / 2
++
++
+ _GAUSS_WEIGHTS_UNIFORM = _GAUSS_WEIGHTS / 2
+ 
+ 
+@@ -1256,3 +1254,4 @@
+         "var_prior": fit["scale"],
+         "var_post": np.asarray(var_post).reshape(var_in.shape, order="F"),
+     }
++

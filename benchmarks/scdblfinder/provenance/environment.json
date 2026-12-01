@@ -1,0 +1,21 @@
+{
+  "receipt_kind": "post-run read-only inspection of existing environments; not a pre-run lockfile",
+  "inspected_utc": "2026-10-30T11:27:35.534437+00:00",
+  "python": "3.12.11",
+  "platform": "Linux-5.15.0-191-generic-x86_64-with-glibc2.35",
+  "python_packages": {
+    "numpy": "2.2.6",
+    "scipy": "1.15.2",
+    "pandas": "2.3.1",
+    "anndata": "0.12.0",
+    "scikit-learn": "1.7.1",
+    "xgboost-cpu": "3.4.1",
+    "scanpy": "1.11.3",
+    "scrublet": "0.2.3",
+    "psutil": "7.0.0",
+    "matplotlib": "3.10.3",
+    "threadpoolctl": "3.6.0"
+  },
+  "scrublet_constructor_signature": "(counts_matrix, total_counts=None, sim_doublet_ratio=2.0, n_neighbors=None, expected_doublet_rate=0.1, stdev_doublet_rate=0.02, random_state=0)",
+  "scrublet_scrub_doublets_signature": "(self, synthetic_doublet_umi_subsampling=1.0, use_approx_neighbors=True, distance_metric='euclidean', get_doublet_neighbor_parents=False, min_counts=3, min_cells=3, min_gene_variability_pctl=85, log_transform=False, mean_center=True, normalize_variance=True, n_prin_comps=30, svd_solver='arpack', verbose=True)"
+}

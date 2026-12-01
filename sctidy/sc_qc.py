@@ -1,0 +1,412 @@
+"""Missing-aware per-cell QC for an explicitly selected counts source."""
+from copy import deepcopy
+import numbers
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+
+from sctidy.sample_analysis import _counts
+from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata
+from sctidy.sc_features import _memory_only
+from sctidy._api_utils import single_cell_only, qc_assay
+from sctidy._species import DEFAULT_SPECIES, resolve_species
+from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+
+_SETS = ('mt', 'ribo', 'hb')
+# Seurat-style obs names; the count columns carry the assay (RNA or Spatial).
+_PCT = {'mt': 'pct_mt', 'ribo': 'pct_rb', 'hb': 'pct_hb'}
+
+
+def _outputs(assay):
+    return (f'nCount_{assay}', f'nFeature_{assay}', *(_PCT[k] for k in _SETS),
+            *(_PCT[k] + '_unknown' for k in _SETS))
+
+
+_GENE_OUTPUTS = ('gene_qc_n_cells_detected', 'gene_qc_pct_cells_detected',
+                 'gene_qc_total_counts', 'gene_qc_mean_counts')
+
+
+def _source_name(value):
+    return isinstance(value, str) and (value in ('X', 'raw') or
+           (value.startswith('layer:') and bool(value[6:].strip())))
+
+
+def _registry(a, source, overwrite):
+    root = a.uns.get('sctidy', {})
+    if not isinstance(root, dict):
+        raise ValueError("uns['sctidy'] must be a dict")
+    for key in ('sources', 'defaults', 'qc'):
+        if key in root and not isinstance(root[key], dict):
+            raise ValueError(f'sctidy {key} must be a dict')
+    if 'schema_version' in root and root['schema_version'] != '1.0':
+        raise ValueError("schema_version must be '1.0'")
+    sources = root.get('sources', {})
+    for name, entry in sources.items():
+        if not _source_name(name) or not isinstance(entry, dict):
+            raise ValueError('invalid source registration')
+        if 'kind' in entry and (not isinstance(entry['kind'], str) or not entry['kind'].strip()):
+            raise ValueError('source kind must be a nonblank string')
+    defaults = root.get('defaults', {})
+    if 'source' in defaults and not _source_name(defaults['source']):
+        raise ValueError('invalid default source')
+    kind = sources.get(source, {}).get('kind', 'unknown')
+    if kind not in ('counts', 'unknown'):
+        raise ValueError('selected source is declared non-counts; counts required')
+    if not overwrite and ('qc' in root or any(c in a.obs for c in _outputs(qc_assay(a)))):
+        raise ValueError('QC output exists; use overwrite=True')
+    return root, kind
+
+
+def _gene_registry(a, source, overwrite):
+    """Validate the shared registry but only the gene-QC output namespace."""
+    root = a.uns.get('sctidy', {})
+    if not isinstance(root, dict):
+        raise ValueError("uns['sctidy'] must be a dict")
+    for key in ('sources', 'defaults', 'qc', 'gene_qc'):
+        if key in root and not isinstance(root[key], dict):
+            raise ValueError(f'sctidy {key} must be a dict')
+    if 'schema_version' in root and root['schema_version'] != '1.0':
+        raise ValueError("schema_version must be '1.0'")
+    for name, entry in root.get('sources', {}).items():
+        if not _source_name(name) or not isinstance(entry, dict):
+            raise ValueError('invalid source registration')
+        if 'kind' in entry and (not isinstance(entry['kind'], str) or not entry['kind'].strip()):
+            raise ValueError('source kind must be a nonblank string')
+    defaults = root.get('defaults', {})
+    if 'source' in defaults and not _source_name(defaults['source']):
+        raise ValueError('invalid default source')
+    kind = root.get('sources', {}).get(source, {}).get('kind', 'unknown')
+    if kind not in ('counts', 'unknown'):
+        raise ValueError('selected source is declared non-counts; counts required')
+    if not overwrite and ('gene_qc' in root or any(c in a.var for c in _GENE_OUTPUTS)):
+        raise ValueError('gene QC output exists; use overwrite=True')
+    return root, kind
+
+
+def _flag_masks(var, key):
+    column = 'qc_' + key
+    if column not in var:
+        raise ValueError(f'{column} missing in selected source var; annotate that feature axis first')
+    member = np.zeros(len(var), dtype=bool)
+    unknown = np.zeros(len(var), dtype=bool)
+    for i, value in enumerate(var[column]):
+        if not pd.api.types.is_scalar(value):
+            raise ValueError(f'{column} must contain bool or numeric 0/1/NA')
+        if isinstance(value, (complex, np.complexfloating, str, bytes)):
+            raise ValueError(f'{column} must contain bool or numeric 0/1/NA')
+        if pd.isna(value):
+            unknown[i] = True
+        elif isinstance(value, (numbers.Real, bool, np.bool_)) and value in (0, 1):
+            member[i] = bool(value)
+        else:
+            raise ValueError(f'{column} must contain bool or numeric 0/1/NA')
+    return member, unknown
+
+
+@single_threaded
+@single_cell_only
+def calculate_qc(data, *, source, overwrite=False, inplace=False):
+    """Write eight obs metrics and latest qc config; preserve missing flag semantics.
+
+    Columns: ``nCount_<assay>``, ``nFeature_<assay>``, ``pct_mt``, ``pct_rb``,
+    ``pct_hb`` and ``pct_<set>_unknown``. ``<assay>`` is ``Spatial`` when
+    ``uns['sctidy']['assay'] == 'Spatial'`` (spatial readers), otherwise ``RNA``.
+
+    Percentages use 0–100. Partial annotations give confirmed-member lower
+    bounds plus unknown-count percentages; zero-total percentages are NaN.
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    for name, value in (('overwrite', overwrite), ('inplace', inplace)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    if not _source_name(source):
+        raise ValueError('source must be X, layer:<key>, or raw')
+    wrapper = isinstance(data, ScTidyObject)
+    a = data.adata if wrapper else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    if inplace and a.is_view:
+        raise ValueError('view inplace writes rejected; use inplace=False')
+    _validate(a)
+    root, kind = _registry(a, source, overwrite)
+    if a.n_obs == 0:
+        raise ValueError('cell axis is empty')
+    counts, var = _counts(a, source)
+    if counts.shape[1] == 0:
+        raise ValueError('selected source feature axis is empty')
+    if counts.shape != (a.n_obs, len(var)):
+        raise ValueError('source shape does not match cell and feature axes')
+    for frame in (a.obs, a.var, var):
+        if any(not c.strip() for c in frame.columns):
+            raise ValueError('column names must be nonblank strings')
+    masks = {key: _flag_masks(var, key) for key in _SETS}
+    counts.sum_duplicates()
+    counts.eliminate_zeros()
+    totals = np.asarray(counts.sum(axis=1)).ravel().astype(np.int64)
+    assay = qc_assay(a)
+    outputs = _outputs(assay)
+    metrics = {outputs[0]: totals, outputs[1]: np.diff(counts.indptr).astype(np.int64)}
+    sets = {}
+    for key, (member, unknown) in masks.items():
+        for suffix, mask in (('', member), ('_unknown', unknown)):
+            numerator = np.asarray(counts[:, mask].sum(axis=1)).ravel()
+            pct = np.full(a.n_obs, np.nan, dtype=np.float64)
+            if suffix or not unknown.all():
+                np.divide(numerator.astype(np.float64) * 100., totals, out=pct, where=totals != 0)
+            metrics[_PCT[key] + suffix] = pct
+        sets[key] = {'flag_column': 'qc_' + key, 'known_features': int((~unknown).sum()),
+                     'unknown_features': int(unknown.sum()), 'member_features': int(member.sum())}
+    record = {
+        'source': source, 'declared_kind': kind, 'metric_version': '1.0', 'sets': sets,
+        'assay': assay,
+        'nCount_formula': 'sum(counts)', 'nFeature_formula': 'sum(counts > 0)',
+        'percent_formula': f'100 * sum(counts[flag == 1]) / nCount_{assay}',
+        'unknown_percent_formula': f'100 * sum(counts[isNA(flag)]) / nCount_{assay}',
+        'partial_interpretation': 'Confirmed-member percentage is a lower bound when flags are partially unknown.',
+        'undefined': 'All percentages NA for zero total; confirmed percentage NA for all-NA flags.',
+    }
+    obs = a.obs.copy(deep=True) if inplace else _copy_metadata(a.obs)
+    for column in outputs:
+        obs[column] = metrics[column]
+    target = a if inplace else a.copy()
+    if not inplace:
+        _detach_target_metadata(target)
+    new_root = dict(root) if inplace else deepcopy(target.uns.get('sctidy', {}))
+    new_root['qc'] = record
+    if kind == 'unknown':
+        warnings.warn('Selected source provenance is unknown; numeric checks do not prove raw counts.',
+                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    target.obs = obs
+    target.uns['sctidy'] = new_root
+    if inplace:
+        return data
+    return ScTidyObject(target, validate=False) if wrapper else target
+
+
+@single_threaded
+def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
+    """Write per-feature detection/count summaries without filtering features.
+
+    Counts are read from the explicit source; X/layers/raw are never rewritten and
+    no feature is removed. Zero-total features are valid zeros (not NA). The source
+    feature axis must exactly match the main var axis, so a differently indexed
+    raw axis is rejected instead of being silently mislabelled.
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    for name, value in (('overwrite', overwrite), ('inplace', inplace)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    if not _source_name(source):
+        raise ValueError('source must be X, layer:<key>, or raw')
+    wrapper = isinstance(data, ScTidyObject)
+    a = data.adata if wrapper else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    if inplace and a.is_view:
+        raise ValueError('view inplace writes rejected; use inplace=False')
+    _validate(a)
+    root, kind = _gene_registry(a, source, overwrite)
+    if a.n_obs == 0:
+        raise ValueError('cell axis is empty')
+    counts, var = _counts(a, source)
+    if not var.index.equals(a.var_names):
+        raise ValueError('source feature axis must exactly match main var; differently indexed raw is not relabelled')
+    if counts.shape[1] == 0:
+        raise ValueError('selected source feature axis is empty')
+    if counts.shape != (a.n_obs, len(var)):
+        raise ValueError('source shape does not match cell and feature axes')
+    for frame in (a.obs, a.var, var):
+        if not frame.columns.is_unique or any(not c.strip() for c in frame.columns):
+            raise ValueError('column names must be unique nonblank strings')
+    counts.sum_duplicates()
+    counts.eliminate_zeros()
+    csc = counts.tocsc()
+    detected = np.diff(csc.indptr).astype(np.int64)
+    totals = np.asarray(counts.sum(axis=0)).ravel().astype(np.int64)
+    pct = detected.astype(np.float64) * 100. / a.n_obs
+    mean = totals.astype(np.float64) / a.n_obs
+    record = {
+        'source': source, 'declared_kind': kind, 'metric_version': '1.0',
+        'n_cells': int(a.n_obs), 'n_features': int(a.n_vars),
+        'n_zero_total_features': int((totals == 0).sum()),
+        'detection_formula': 'sum(counts > 0) per feature',
+        'percent_formula': '100 * detected_cells / n_cells',
+        'mean_formula': 'feature_total_counts / n_cells',
+        'zero_total': 'Zero is a valid observed zero, not NA; no feature is removed.',
+    }
+    var_new = a.var.copy(deep=True) if inplace else _copy_metadata(a.var)
+    var_new['gene_qc_n_cells_detected'] = detected
+    var_new['gene_qc_pct_cells_detected'] = pct
+    var_new['gene_qc_total_counts'] = totals
+    var_new['gene_qc_mean_counts'] = mean
+    target = a if inplace else a.copy()
+    if not inplace:
+        _detach_target_metadata(target)
+        target.obs = _copy_metadata(a.obs)
+    new_root = dict(root) if inplace else deepcopy(target.uns.get('sctidy', {}))
+    new_root['gene_qc'] = record
+    if kind == 'unknown':
+        warnings.warn('Selected source provenance is unknown; numeric checks do not prove raw counts.',
+                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    target.var = var_new
+    target.uns['sctidy'] = new_root
+    if inplace:
+        return data
+    return ScTidyObject(target, validate=False) if wrapper else target
+
+
+def _copy_qc_metadata(value):
+    """Detach nested metadata with the established repository helper."""
+    from sctidy.sc_integration import _copy_uns
+    return _copy_uns(value)
+
+
+@single_threaded
+@single_cell_only
+def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
+    """Compose cell- and gene-level QC without changing counts or filtering."""
+    from sctidy.sc_tidy_object import ScTidyObject
+    for name, value in (('overwrite', overwrite), ('inplace', inplace)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    wrapper = isinstance(data, ScTidyObject)
+    a = data.adata if wrapper else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _memory_only(a)
+    if inplace and a.is_view:
+        raise ValueError('view inplace writes rejected; use inplace=False')
+    _validate(a)
+    _registry(a, source, overwrite)
+    _gene_registry(a, source, overwrite)
+
+    # AnnData.copy does not recursively isolate arbitrary nested pandas payloads.
+    isolated = a.copy()
+    isolated.obs = _copy_metadata(a.obs)
+    isolated.var = _copy_metadata(a.var)
+    _detach_target_metadata(isolated)
+    isolated.uns = _copy_qc_metadata(a.uns)
+    for key, value in a.varm.items():
+        if isinstance(value, pd.DataFrame):
+            isolated.varm[key] = _copy_metadata(value)
+
+    # Each child retains its own validation and calculation path on this candidate.
+    candidate = calculate_qc(isolated, source=source, overwrite=overwrite, inplace=True)
+    candidate = calculate_gene_qc(candidate, source=source, overwrite=overwrite, inplace=True)
+    result = candidate
+    # Only output columns and the two child records are committed in place.
+    obs, var = a.obs.copy(deep=True), a.var.copy(deep=True)
+    for column in _outputs(qc_assay(a)):
+        obs[column] = result.obs[column]
+    for column in _GENE_OUTPUTS:
+        var[column] = result.var[column]
+    root = result.uns['sctidy']
+    uns = dict(a.uns)
+    uns['sctidy'] = root
+    updates = (obs, var, uns)
+
+    if not inplace:
+        if wrapper:
+            return ScTidyObject(result, validate=False)
+        return result
+
+    root = a.uns.get('sctidy', {})
+    new_root = dict(root)
+    new_root['qc'] = result.uns['sctidy']['qc']
+    new_root['gene_qc'] = result.uns['sctidy']['gene_qc']
+    uns = dict(a.uns)
+    uns['sctidy'] = new_root
+    updates = (obs, var, uns)
+
+    # Keep original slot objects so even a late AnnData setter failure is reversible.
+    names = ('obs', 'var', 'uns')
+    originals = tuple(getattr(a, name) for name in names)
+    try:
+        for name, value in zip(names, updates):
+            setattr(a, name, value)
+    except BaseException:
+        # Restore AnnData's owned backing slots directly: a failing setter may
+        # also reject restoration, or may raise after it has assigned its value.
+        for name, original in zip(names, originals):
+            a.__dict__['_' + name] = original
+        raise
+    return data
+
+
+@single_threaded
+@single_cell_only
+def preview_qc(data, *, method='mad', thresholds=None, qc_columns=None,
+               batch_column=None, n_mads=4, directions=None, log_columns=None,
+               min_cells=3, missing='drop'):
+    """Return a read-only QC report using exactly the filtering decision engine.
+
+    Reads explicit obs metrics only; no expression source or scale is inferred.
+    Small/all-missing batches retain FilterQC's explicit min_cells error policy.
+    """
+    from sctidy.sc_qc_filter import filter_qc
+    return filter_qc(data, method=method, thresholds=thresholds, qc_columns=qc_columns,
+                     batch_column=batch_column, n_mads=n_mads, directions=directions,
+                     log_columns=log_columns, min_cells=min_cells, missing=missing,
+                     overwrite=True, return_type='report')
+
+
+@single_threaded
+@single_cell_only
+def add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
+                           mitochondrial_column='pct_mt', hemoglobin_column='pct_hb',
+                           ribosomal_column='pct_rb', preserve_existing_mitochondrial=False,
+                           overwrite=True, inplace=False):
+    """Compute the R helper's species-pattern percentages on explicit counts.
+
+    This separate entry uses gene IDs and R's patterns; calculate_qc continues
+    to use annotated feature flags and retains its missing-annotation semantics.
+    ``species`` is 'human' (``^MT-``, ``^HB[^P]``, ``^RP[SL]``; default) or
+    'mouse' (``^mt-``, ``^Hb[^p]``, ``^Rp[sl]``). When omitted, mouse-like
+    feature names emit a UserWarning; the species is never switched.
+    """
+    import re
+    from sctidy.sc_annotation_transfer import _native, _candidate
+    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.single_cell import _ids
+    for name, value in (('overwrite', overwrite), ('inplace', inplace),
+                        ('preserve_existing_mitochondrial', preserve_existing_mitochondrial)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    species = resolve_species(species, lambda: _native(data).var_names,
+                              caller='add_seurat_qc_metrics')
+    columns = _ids([mitochondrial_column, hemoglobin_column, ribosomal_column], 'QC columns')
+    if 'obs_id' in columns:
+        raise ValueError('QC columns cannot overwrite obs_id')
+    a = _native(data)
+    if inplace and a.is_view:
+        raise ValueError('inplace view writes are unsupported')
+    preserve = preserve_existing_mitochondrial and mitochondrial_column in a.obs
+    targets = list(columns[1:]) if preserve else list(columns)
+    if not overwrite and any(c in a.obs for c in targets):
+        raise ValueError('QC metric columns already exist; use overwrite=True')
+    from sctidy.sc_tidy_object import _record, _mapping
+    if _mapping(_record(a), 'defaults').get('idents') in targets:
+        raise ValueError('QC output cannot overwrite active identities')
+    counts, var = _counts(a, source)
+    patterns = ('^MT-', '^HB[^P]', '^RP[SL]') if species == 'human' else ('^mt-', '^Hb[^p]', '^Rp[sl]')
+    totals = np.asarray(counts.sum(axis=1)).ravel().astype(float)
+    metrics = {}
+    for column, pattern in zip(columns, patterns):
+        if column not in targets:
+            continue
+        mask = np.array([bool(re.search(pattern, gene)) for gene in var.index])
+        numerator = np.asarray(counts[:, mask].sum(axis=1)).ravel().astype(float)
+        value = np.full(a.n_obs, np.nan)
+        np.divide(100. * numerator, totals, out=value, where=totals != 0)
+        metrics[column] = value
+    candidate = _candidate(a)
+    for column, values in metrics.items():
+        candidate.obs[column] = values
+    if inplace:
+        a.obs = candidate.obs
+        return data
+    return ScTidyObject(candidate) if isinstance(data, ScTidyObject) else candidate

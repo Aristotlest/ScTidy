@@ -1,0 +1,35 @@
+Package: BiocSingular
+Version: 1.30.0
+Date: 2026-11-18
+Title: Singular Value Decomposition for Bioconductor Packages
+Authors@R: c(person("Aaron", "Lun", role=c("aut", "cre", "cph"),
+        email="infinite.monkeys.with.keyboards@gmail.com"))
+Imports: BiocGenerics, S4Vectors, Matrix, methods, utils, DelayedArray,
+        BiocParallel, ScaledMatrix, irlba, rsvd, Rcpp, beachmat (>=
+        2.25.1)
+Suggests: testthat, BiocStyle, knitr, rmarkdown, ResidualMatrix
+biocViews: Software, DimensionReduction, PrincipalComponent
+Description: Implements exact and approximate methods for singular value
+        decomposition and principal components analysis, in a framework that
+        allows them to be easily switched within Bioconductor packages or 
+        workflows. Where possible, parallelization is achieved using 
+        the BiocParallel framework.
+License: GPL-3
+LinkingTo: Rcpp, beachmat, assorthead
+VignetteBuilder: knitr
+SystemRequirements: C++17
+Encoding: UTF-8
+BugReports: https://github.com/LTLA/BiocSingular/issues
+URL: https://github.com/LTLA/BiocSingular
+Config/roxygen2/version: 8.1.0
+git_url: https://git.bioconductor.org/packages/BiocSingular
+git_branch: RELEASE_3_24
+git_last_commit: e691f7d
+git_last_commit_date: 2026-11-23
+Repository: Bioconductor 3.24
+Date/Publication: 2026-11-23
+NeedsCompilation: yes
+Packaged: 2026-11-24 05:53:35 UTC; biocbuild
+Author: Aaron Lun [aut, cre, cph]
+Maintainer: Aaron Lun <infinite.monkeys.with.keyboards@gmail.com>
+Built: R 4.6.2; x86_64-conda-linux-gnu; 2026-11-27 02:38:30 UTC; unix

@@ -1,0 +1,56 @@
+ScTidy vendors the Slingshot fitting closure of a pinned upstream pyslingshot
+0.2.0.
+Upstream: https://github.com/mossjacob/pyslingshot
+Release: https://pypi.org/project/pyslingshot/0.2.0/
+Author (distribution metadata): Jacob Moss.
+Licence: the distribution metadata declares "License-Expression: MIT" and the
+repository pyproject.toml declares license = "MIT". Neither the 0.2.0
+distribution nor the upstream repository (checked 2026-11-29) ships a licence
+text. LICENSE in this directory is the standard MIT licence text completed with
+the author named in the distribution metadata; it is not an upstream file. The
+unmodified distribution metadata is kept as UPSTREAM-METADATA.
+Method: Street K, Risso D, Fletcher RB, Das D, Ngai J, Yosef N, Purdom E,
+Dudoit S. Slingshot: cell lineage and pseudotime inference for single-cell
+transcriptomics. BMC Genomics 19, 477 (2018). doi:10.1186/s12864-018-4772-0
+
+Source: the pyslingshot 0.2.0 distribution installed in the sctidy environment
+(every original file below matches the SHA-256 in the distribution RECORD).
+SOURCE_MANIFEST.json records the SHA-256 of every original file used, of every
+vendored file and of the licence, with per-file changes.
+
+Retained closure: pyslingshot/slingshot.py (class Slingshot: construction,
+construct_mst, get_lineages, construct_initial_curves, fit, calculate_cell_weights,
+fit_lineage_curves, avg_curves, avg_branch_curves, shrinkage_percent,
+shrink_curves, shrink_branch_curves, unified_pseudotime, list_lineages),
+pyslingshot/lineage.py (unchanged) and pyslingshot/util.py (unchanged). The
+principal curves come from the vendored pcurvepy2 0.2.1 (../pcurvepy2).
+Numerical code is unchanged.
+
+Changes in slingshot.py: provenance comment; PrincipalCurve imported from the
+vendored ..pcurvepy2; the matplotlib Axes import moved under TYPE_CHECKING
+(annotations only); tqdm removed (the epoch loop iterates over
+range(num_epochs)); SlingshotPlotter (plotter.py) not vendored (self.plotter is
+None) and _set_debug_axes raises NotImplementedError for any debug_axes, so the
+debug-plot branches cannot run; load_params/save_params (pickle-based numpy
+files) removed; construct_mst takes element [0, 0] of the 1 x 1 mahalanobis
+result before storing it (same value; assigning the 1 x 1 array to a scalar
+element is deprecated since NumPy 1.25 and warns on NumPy 2.2). Omitted:
+plotter.py, pyslingshot/__init__.py (replaced). No external pyslingshot,
+pcurvepy2, matplotlib, seaborn, tqdm, networkx or notebook is imported by this
+runtime closure (networkx is used only by plotter.py upstream). The external
+installed pyslingshot remains a test-only independent oracle.
+
+Upstream behaviour kept as is (see docs/SLINGSHOT.md): an end cluster is
+attached to the cluster whose index in the end-removed cluster list is nearest,
+used directly as a full cluster index, and the end-node index mapping assumes
+sorted end nodes (the ScTidy adapter numbers end clusters last, where both are
+exact); final cell weights are those computed at the start of the last epoch;
+pseudotimes are not re-zeroed after the last shrinkage; every cell gets a
+pseudotime on every lineage; unified_pseudotime takes the last lineage
+containing a cell's cluster. Changed for determinism (2026-11-29): upstream
+avg_curves keeps branch curves in a set of PrincipalCurve objects
+(memory-address iteration order), so with three or more child curves at a
+cluster the averaging order, its rounding and, amplified over epochs, the
+results vary between runs; the vendored copy uses an insertion-ordered dict
+(lineage order), which gives one of the upstream outcomes deterministically.
+Binary trees are unaffected.

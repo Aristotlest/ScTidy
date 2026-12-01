@@ -1,0 +1,7 @@
+Derived from scikit-fuzzy 0.5.0 (scikit-fuzzy developers), BSD-3-Clause.
+The complete upstream copyright, conditions and disclaimer are in LICENSE.txt.
+_cmeans.py retains only _cmeans0, _distance, _fp_coeff, cmeans, with their
+function source unchanged; imports are limited to NumPy, SciPy cdist and the
+relative normalization module. Prediction functions are omitted.
+normalize_columns.py and LICENSE.txt are byte-identical to the official sdist.
+No optimization algorithm or numerical defaults were rewritten.

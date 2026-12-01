@@ -1,0 +1,3 @@
+# Scanpy adapter calls need Scanpy; base imports are inherited via anndata.txt
+-r anndata.txt
+scanpy

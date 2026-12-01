@@ -1,0 +1,24 @@
+{
+  "commit": "11897dba008b4c1e00710b1b8178162a233ce138",
+  "source": {
+    "monocle3/alignment.py": "e757ea8eed2db1d4fa81c4e29809f6391a185a850e049f237a679b0786684599",
+    "monocle3/_batchelor.py": "6b3ee88c454503da10f11a317b79c07639a2f7e4591dab8d6cfe26b510f0f7c4",
+    "LICENSE": "f3335029996473824e696edbaff6bc6802e0e1b699c1990b28b4d0c7792e1e47",
+    "pyproject.toml": "486ae028997d3c794bd0443c1f37d800769bcadd23b6349ac9e44faec882376b"
+  },
+  "modified": {
+    "monocle3_alignment.py": "c73e0d6d0549b6cb6846008132b13b6cebf42b25d76d40be07439da03bef39cd",
+    "_monocle3_mnn.py": "eabb67dae3602ef0303fbe43fb4568186fb11bf5ef8b6b9152271801c09c3241",
+    "sc_tidy_object.py": "f795953700ce0ea190f2095ecd06d6f569858e878140f8eb6b54fe293f6b9aec",
+    "pyproject.toml": "f20a1e76da863cd8cc7bbe7c3b54cfb454a648140e376163589669a5592a6e85",
+    "tests/test_monocle3_alignment.py": "1ea61449d85e60833c291f9252277e4d9ef11b7d4bf1d6304d3c65b44e167335",
+    "examples/monocle3_alignment.py": "e8cf8499c45255b699b71da6da2732e97ad2fee2b5320190f6c5f7e3c323af02",
+    "docs/monocle3_alignment.md": "80f47b7231bf76959b42156b453b2a633cdab7aad7a4e6f96fc8a55e80b5a5ab"
+  },
+  "license_files": {
+    "licenses/monocle3/BATCHELOR-DESCRIPTION": "f4ffc5dc52258ac966801dd2520631f8674ba34a11e22be4288ef0f6926621f7",
+    "licenses/monocle3/ALIGNMENT-NOTICE.md": "b71f78ef00cc89fccc24b2fdc13bda418aacd2d197632f5c10e84a0403e520da",
+    "licenses/monocle3/GPL-3.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "licenses/monocle3/BIOCNEIGHBORS-DESCRIPTION": "86165137082c0f2916274f1c0da3b6e1b5955bce1093808c662fe58f26a9e9bc"
+  }
+}

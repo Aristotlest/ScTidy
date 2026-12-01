@@ -1,0 +1,17 @@
+This is an independently authored implementation of the mathematical TMM
+method described by Robinson and Oshlack (2010), Genome Biology 11:R25,
+doi:10.1186/gb-2010-11-3-r25. No conorm source was read, imported or copied. Public edgeR RELEASE_3_20 calcNormFactors.R was read solely as
+a behavior reference (rank ties, cutoff, variance, geometric centering),
+not translated or copied. This is not an independent-room legal certification:
+the author observed edgeR public algorithm definitions. No edgeR code is
+included in this distribution. Exact reference hash and declared behavioral
+differences are in tmm.MANIFEST.json. Runtime edgeR/R is not required.
+
+MIT applies to this newly authored tmm.py only. It does not relicense the
+separately vendored limma implementation or its dependencies. Root project
+licensing and the existing limma distribution/release gate remain unchanged.
+
+Citation (2026-11-30): ScTidy Methods text cites (verified via Crossref 2026-11-30):
+Robinson MD, Oshlack A. A scaling normalization method for differential
+expression analysis of RNA-seq data. Genome Biol 11:R25 (2010).
+doi:10.1186/gb-2010-11-3-r25.

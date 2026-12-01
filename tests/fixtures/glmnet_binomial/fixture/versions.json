@@ -1,0 +1,1 @@
+{"glmnet":"5.2","R":"R version 4.6.2 (2026-10-29)","control":{"fdev":1e-05,"eps":1e-06,"big":9.9000000000000005e+35,"mnlam":5,"devmax":0.999,"pmin":1e-09,"exmx":250,"itrace":0,"prec":1e-10,"mxit":100,"epsnr":1e-06,"mxitnr":25,"thresh":1e-07,"maxit":100000,"dfmax":{},"pmax":{},"trace.it":0}}

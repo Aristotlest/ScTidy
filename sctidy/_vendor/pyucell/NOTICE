@@ -1,0 +1,26 @@
+ScTidy vendors a pinned upstream pyUCell 0.8.0 CPU-derived implementation.
+Upstream: https://github.com/carmonalab/pyUCell
+Release: https://pypi.org/project/pyucell/0.8.0/
+Copyright (c) 2025, Massimo Andreatta. Distributed under the MIT License;
+the unmodified complete license is in LICENSE.
+
+Source: the pyucell 0.8.0 distribution installed in the sctidy environment.
+SOURCE_MANIFEST.json records SHA-256 for every original Python source file
+and the original license, with per-file extraction changes. Full originals
+and unified diffs for this extraction were retained in an external temporary
+validation directory (validation artifacts, not shipped or used at runtime).
+
+Retained closure: get_rankings, _rankings_cpu, compute_ucell_scores,
+compute_scores_from_ranks, _parse_sig, _prepare_sig_indices, _calculate_U,
+_score_chunk. The numerical CPU helpers are unchanged. CPU scoring keeps
+upstream chunk assembly, float32 arithmetic, missing-gene rules, negative
+clipping, and joblib Parallel(backend="loky") worker behavior.
+
+Changes: rewrite scoring import to relative .ranks; omit all GPU helpers,
+GPU dispatch and _torch_utils imports; reject non-CPU device requests; keep
+CPU chunk default 500 and unindent the original CPU branch. Omit unrelated
+KNN smoothing (which imported scanpy). Package initialization exports only
+the three CPU entry points and a literal pinned version, avoiding external
+pyucell distribution metadata. Device docstrings describe this CPU-only copy.
+No external pyucell, scanpy or torch is imported by this runtime closure.
+The external installed pyucell remains a test-only independent oracle.

@@ -1,0 +1,84 @@
+# Python / build artefacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+site/
+
+# Large benchmark runs and raw/real data (kept locally, not versioned)
+# benchmarks: version scripts, protocols and reports only; run outputs and data stay local
+/benchmarks/**
+!/benchmarks/**/
+!/benchmarks/**/*.md
+!/benchmarks/**/*.R
+!/benchmarks/**/*.py
+!/benchmarks/**/*.sh
+# scDblFinder internal development history (diagnosis rounds, superseded protocols) stays local
+/benchmarks/scdblfinder/part*/
+/benchmarks/scdblfinder/development-*/
+/benchmarks/scdblfinder/cluster-parity/
+/benchmarks/scdblfinder/baseline_repair/*
+# ...except the repaired-baseline report the scDblFinder README/report corrections cite
+!/benchmarks/scdblfinder/baseline_repair/REPORT.md
+# scDblFinder validation-report evidence: aggregate metrics, hashes, figures (no per-cell data)
+!/benchmarks/scdblfinder/ARTIFACTS.sha256
+!/benchmarks/scdblfinder/manifest.json
+!/benchmarks/scdblfinder/PROTOCOL.amendment-001.json
+!/benchmarks/scdblfinder/results/*.csv
+!/benchmarks/scdblfinder/provenance/*.json
+!/benchmarks/scdblfinder/figures/*.svg
+/benchmarks/**/archive/
+docs/benchmarks/
+validation/
+data/
+# ...except the small versioned test references read by the test suite.
+!tests/data/
+*.h5ad
+*.rds
+# synthetic NicheNet rds fixtures (no Zenodo data) read by tests/test_sc_nichenet.py
+!tests/fixtures/nichenet/*.rds
+*.RData
+*.loom
+*.mtx.gz
+*.fastq.gz
+*.fq.gz
+*.bam
+*.whl
+
+# Annotation databases are downloaded separately (1.3 GB)
+annotations/*.sqlite
+annotations/releases/
+
+# Large historical GAM validation runs (the test fixtures they provided are
+# copied to tests/fixtures/gam/)
+docs/validation/gam/run-*/
+
+# Internal development records
+internal/
+AGENTS.md
+AGENTS.md.bak_*
+REMAINING.md
+RESULTS.md
+RESULTS.json
+repair-RESULTS.md
+.sync_contracts/
+sctidy-gap02-*/
+docs/SESSION_HANDOFF.md
+docs/history/
+
+# Secrets
+.env
+*.env
+*.so
+
+# Local pre-edit backups
+backups/
+
+# Machine-specific test paths and logs
+tests/local_paths.toml
+*.log

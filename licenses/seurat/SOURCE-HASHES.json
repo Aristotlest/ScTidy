@@ -1,0 +1,12 @@
+{
+  "seurat_version": "5.4.0",
+  "sha256": {
+    "INSTALLED-DESCRIPTION": "da3554aa5283ca4a56926dcd0681f76dc16b09440c8b3894e2ed6bb4bfc90b28",
+    "MIT.txt": "019f1fffac48d45bb5dff791caabb19d03c26de036d03248c1e6f677422b097c",
+    "NOTICE.md": "ca2cbb07fae2632a3adbbfc75f95edb6c62708858c16e3606eda56daf5bd126b",
+    "UPSTREAM-LICENSE": "78b856611315077c592df6641f61ce0d37ac3523fd434461fe87912a4517cb82",
+    "data_manipulation.cpp": "b0a88a1b75ba0549b59126239ba4ce57502142ccd6b45b08537daa9c20b0cc82",
+    "installed-functions.R": "99847d2c4700de06e2ef03ca4f62fc7269a9b1c8c2622cee97cd4581b332dd16",
+    "integration.cpp": "ae85ddaf3f8c40faedbe5291d20d40772c289e99c507ba68ee19111f0e423407"
+  }
+}

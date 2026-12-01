@@ -1,0 +1,151 @@
+{
+  "upstream": "DESeq2",
+  "version": "1.54.0",
+  "source_url": "https://bioconductor.org/packages/3.24/bioc/src/contrib/DESeq2_1.54.0.tar.gz",
+  "source_tarball": {
+    "name": "DESeq2_1.54.0.tar.gz",
+    "md5": "6fdc158a4673b54ea1abed7df0d77344",
+    "sha256": "52d5cb085f4e8d91b6e5c9c1c3abf7962c2d20f804a70f49c78a56ff9c761c1c"
+  },
+  "license": "LGPL (>= 3) (DESeq2); GPL (>= 2) (R 4.6.2 optim/L-BFGS-B, nmath, LINPACK parts; locfit 1.5-9.12 part)",
+  "origin": "Translated by hand from the DESeq2 1.54.0 R/C++ sources and the R 4.6.2 C/Fortran sources (read only; nothing in either source tree was built or executed). BLAS/LAPACK/Armadillo operation order measured against the R 4.6.2 oracle build; no code copied from OpenBLAS, LAPACK or Armadillo.",
+  "reference_only": {
+    "PyDESeq2": "previous ScTidy backend; not used as a code source",
+    "OpenBLAS 0.3.34 / LAPACK 3.12 / Armadillo 15.8": "operation order measured (BSD-3 / modified BSD / Apache-2.0); no code copied",
+    "R-4.6.2 tarball": {
+      "url": "https://cran.r-project.org/src/base/R-4/R-4.6.2.tar.gz",
+      "sha256": "c297040f6392b1dac6e5c0eb398422cfdaedf540ae2205edb9ad0d10cb10ee00"
+    }
+  },
+  "source_sha256": {
+    "DESCRIPTION": "5e70f24dc3ee8d9ea116f3a171db56f26532aa0b89216847178980fc6adf6b0c",
+    "R/core.R": "1aa7f02de40d176c6930e0990697f1db59ab5b49b8a4bd730bc9de8660042aec",
+    "R/fitNbinomGLMs.R": "118610271b8eeff98318fc3a1285d065fde59acf6a751001acdb7854661a3c6c",
+    "R/wrappers.R": "d010157c275f9f5850379507f222e70c83b92f0e176b26524c600a88066fe35d",
+    "R/results.R": "bf23751da82f2e1483d7a9b66c8464608b4fcd9494d64bda78fb778be305ea47",
+    "R/methods.R": "dd8320dc0ea8634ee91748bb5a10d4e466fd7aa0c4e31001ac053481b60798e8",
+    "R/helper.R": "e971995d8c8bdc440c1d2e34b2311e0d26f73a9c91fb98aac36ee49043fb51d1",
+    "src/DESeq2.cpp": "5eccb42572664cf133bcf275207bc01dfd375bfb123fb681631c15ec921a6fde",
+    "R-4.6.2/src/appl/lbfgsb.c": "bc7317b9e98c2eb947468ee4578bb2db117460dfcc101fb131879a27197e8748",
+    "R-4.6.2/src/appl/optim.c": "dfb9b0fc55dd7b66d70fa64ecf734ce2e242ed98ff244ba54322018a498f5e0e",
+    "R-4.6.2/src/library/stats/src/optim.c": "50b03696a5ef7bfd75132f3c671a63d94da89b7575e409438df8cd4eec58a7b8",
+    "R-4.6.2/src/library/stats/R/optim.R": "d6f3f83a6d6f630042f6a2a23a27b0fcaa15fa31c85effc16c7b3fd57c519678",
+    "R-4.6.2/src/nmath/stirlerr.c": "e62848cfccfb63aa232564b941d41ec039243621c62dab40a200c768a57df334",
+    "R-4.6.2/src/nmath/bd0.c": "550aa20e1ba3d90f709e554b540859e0f860cb38189c2cb9c219c32d1f039e8d",
+    "R-4.6.2/src/nmath/pgamma.c": "68c75e333a6979a1edffad17ab99263f0d1725bb0f0fad4a224dd6402942a262",
+    "R-4.6.2/src/nmath/dbinom.c": "c10c86a864299a8cff7cfe6d3cd83aa1dab9073a73e5a447b5134cfd3b851402",
+    "R-4.6.2/src/nmath/dnbinom.c": "e0c398be1ba255afab81f83220b7518d8a61113be2e3686e78de0c35df2068a3",
+    "R-4.6.2/src/nmath/dnorm.c": "c58a286891465f3260ac0d7da36710fdc46b57219e7dc70542e0f95379b7f495",
+    "R-4.6.2/src/nmath/pnorm.c": "01d86add6dd5c272852559603f11ae504533c2b4a798d2be5cc88027e7a4c873",
+    "R-4.6.2/src/appl/dqrdc2.f": "8eda625e983c5a653cc0418dec8370b65af326e973ddc49c64cfc45911e901cb",
+    "R-4.6.2/src/appl/dqrsl.f": "a47f21b8b2928c7359b8745ce602ac27b154f4fe9e1f0587024bcb81984ec9db",
+    "R-4.6.2/src/appl/dqrutl.f": "9961803883725cf2ea8820666be89af5a799c4623a5926164f69f6f03168b26b",
+    "R-4.6.2/src/main/array.c": "305740802e45901e24f52e5ec2f2b4ff322f01ea219b7780166a2bf2b32a9a80",
+    "R-4.6.2/src/main/arithmetic.c": "2f6d06dca8be89cd0bbf1484b69121c1b53da49a773b832b20e3f2b058de2a7f",
+    "R-4.6.2/src/library/stats/R/p.adjust.R": "f118c13d63412ab45e18191763e3e55e6addd880f5557a908f2f11b5b90e060c",
+    "R-4.6.2/src/library/stats/R/glm.R": "92f52968cd173d98447de65cde009025bc773d78bf501f1d9c8af05fa1bb32ef",
+    "R-4.6.2/src/library/stats/R/family.R": "0f105bf4aa21b21ca943c0b98109e1bca63e94b80df72a27e0e3bdafa9e64062",
+    "R-4.6.2/src/library/stats/src/lm.c": "bc286b2fd9c726305bd1b3147368d60c69704ce28d77a696cdf2f5d5a2238694",
+    "R-4.6.2/src/appl/dqrls.f": "fb7526af3a806d12dc25f0a59600ade307437cecb18f7084bb1d22e7e28ae64e",
+    "locfit-1.5-9.12/DESCRIPTION": "08f53ba618ceed9b19936d312ae817885e3cf18ed16f31f06ce6c4ab52804586",
+    "locfit-1.5-9.12/README": "0592228c9842511a704e7ae25b28ab152ac4e796eddc4f7fd64b3ddaf58fc941",
+    "locfit-1.5-9.12/R/locfit.r": "fb81214de10e54bd41334c12fc6a7059b04305f0c88dbe8eb2e13192d3db6895",
+    "locfit-1.5-9.12/src/S_enter.c": "72fbdc2fcb75cbebf91747049d2b964eeab54ab37569ab19782e352d725ed133",
+    "locfit-1.5-9.12/src/startlf.c": "5319ed4cb35710a6a2c5bfe139d38d20b318b2e691e8b709f2478f97ec661fc0",
+    "locfit-1.5-9.12/src/pcomp.c": "792c38a2b442829f75e6a541a5bf63fafd727c7761c9870d3ded0538a08344ca",
+    "locfit-1.5-9.12/src/ev_atree.c": "669c3fe508e7492a6571135dce4a4ff7303a3efe06d88335dba29e6a6faff8fc",
+    "locfit-1.5-9.12/src/ev_main.c": "5b77873d8928488af79d191280443909df4892ee979b27ab0ae9b85f841e3926",
+    "locfit-1.5-9.12/src/ev_interp.c": "74e46f32a7e064b299cca43e844fa3a5d0045887d2b6586874d64e9327dec3c3",
+    "locfit-1.5-9.12/src/procv.c": "291955b8f91dc20e44cef0ed6e0f39076b44fcdb616de0ec364be24fc590ac97",
+    "locfit-1.5-9.12/src/locfit.c": "813b5d6fa4c38c648e181a10575fa76c767b1d4be84c13219a5c524755f98a02",
+    "locfit-1.5-9.12/src/lf_nbhd.c": "71a12baa28645aa2f9aecd00f618ac8341cadb65c07945c8819dd909beae7b74",
+    "locfit-1.5-9.12/src/weight.c": "ac5125a63952de577a73eac932c1a913063736f6bb43cb8ad4c736197afb6f78",
+    "locfit-1.5-9.12/src/lf_fitfun.c": "e87c57f64a3761c6e916369b11a333a069239c8b9c530f0f6b849a952c371d02",
+    "locfit-1.5-9.12/src/family.c": "3fe86c44c5b226a7d9c20e76ff7dc02df0ce1155fea75c46d413af1e79f5098a",
+    "locfit-1.5-9.12/src/m_max.c": "88baf820a55103737653ffe0a8ae372fdf8c7f73032c9b891345bc77f11e0de1",
+    "locfit-1.5-9.12/src/m_jacob.c": "c864b1a47dcc6c4f4ef7b1a4fae9df2c91c853375d381420e7aedf58a4d84e89",
+    "locfit-1.5-9.12/src/m_eigen.c": "6fcf99511b4af784cd113de604e1b6e75eb1aa9d17d2585f0da4f05d54f8e5a4",
+    "locfit-1.5-9.12/src/m_vector.c": "a823bffd949ef7589d5bfc0f7b9cb7da10a4e3a01791266e85c32cd30e8fff89",
+    "locfit-1.5-9.12/src/local.h": "28b63584694f2fe6ef743158ccfdc1fb7325c0faaa163c7ae82ad192f44f47c5",
+    "locfit-1.5-9.12/src/preplot.c": "320dc5ebd978a97fa4d702e33282b0a2c9c69b1b91ba0e1cb0c6668f3d8d566e"
+  },
+  "ported": {
+    "_core.py": {
+      "R/core.R": "DESeq 274, estimateDispersionsGeneEst 658, estimateDispersionsFit 865 (parametric; automatic fitType = \"local\" substitution on failure), estimateDispersionsMAP 944, estimateDispersionsPriorVar 1136, nbinomWaldTest 1333, replaceOutliers 2089, getBaseMeansAndVariances 2158, robustMethodOfMomentsDisp 2297, trimmedCellVariance 2322, trimmedVariance 2346, calculateCooksDistance 2353, recordMaxCooks 2369, nOrMoreInCell 2386, roughDispEstimate 2442, momentsDispEstimate 2459, linearModelMu 2474, linearModelMuNormalized 2485, refitWithoutOutliers 2504, checkFullRank 2644, getAndCheckWeights 2717 (weights fixed at 1); parametricDispersionFit 2186 (ported here with R glm.fit on Cdqrls); estimateSizeFactorsForMatrix 536 reused from sctidy._deseq2_size_factors; localDispersionFit 2214 (through _locfit.py); varLogDispEsts and the prior variance reused from sctidy._deseq2_dispersion",
+      "R/fitNbinomGLMs.R": "fitNbinomGLMs 29, fitNbinomGLMsOptim 340",
+      "R/wrappers.R": "fitDispWrapper 26, fitDispGridWrapper 63, fitBetaWrapper 102",
+      "R/results.R": "results 303 (numeric contrast, Wald), pvalueAdjustment 669, filtered_p 752, getContrast 791, cleanContrast 863, contrastAllZeroNumeric 1276",
+      "R/methods.R": "checkForExperimentalReplicates 580",
+      "R-4.6.2 src/main/array.c": "matprod dispatch 798, simple_matprod 744",
+      "R-4.6.2 src/main/arithmetic.c": "R_pow 205",
+      "R-4.6.2 src/library/stats/R/glm.R": "glm.fit 149 (IRLS for the Gamma(identity) parametric trend)",
+      "R-4.6.2 src/library/stats/R/family.R": "Gamma 444 (identity link, variance, dev.resids, validmu)",
+      "R-4.6.2 src/library/stats/src/lm.c": "Cdqrls 42",
+      "R-4.6.2 src/appl": "dqrls.f dqrls 82, dqrdc2.f, dqrsl.f dqrsl 140 (job 1110: Q'y and back substitution)"
+    },
+    "_kernels.py": {
+      "src/DESeq2.cpp": "log_posterior 31, dlog_posterior 68, d2log_posterior 111 (not used by fitDisp), fitDisp 164, fitBeta 283 (useQR path), fitDispGrid 469",
+      "BLAS/LAPACK/Armadillo": "operation-order models of the oracle build: dgemm, dgemv N/T (dgemv_t_4.c driver), dtrtrs, dgeqr2/dorg2r/dlarfg/dlarf1f/dlapy2, dgetf2/dgetri (n <= 9), Armadillo det/inv tiny forms, trace, dot"
+    },
+    "_lbfgsb.py": {
+      "R-4.6.2 src/appl/lbfgsb.c": "setulb 133, mainlb 358, active 929, bmv 1025, cauchy 1154, cmprlb 1652, errclb 1745, formk 1800, formt 2143, freev 2217, hpsolb 2316, lnsrlb 2425, matupd 2562, projgr 2663, subsm, dcsrch, dcstep; LINPACK dpofa, dtrsl",
+      "R-4.6.2 src/appl/optim.c": "lbfgsb 642",
+      "R-4.6.2 src/library/stats/src/optim.c": "fminfn 69, fmingr 94, optim 203 (L-BFGS-B branch)",
+      "R-4.6.2 src/library/stats/R/optim.R": "optim (L-BFGS-B defaults: factr 1e7, pgtol 0, lmm 5, ndeps 1e-3, maxit 100)"
+    },
+    "_nmath.py": {
+      "R-4.6.2 src/nmath": "stirlerr.c stirlerr 53, bd0.c bd0 48, pgamma.c logcf/log1pmx 121/lgamma1p 146, dbinom.c dbinom_raw 73, dnbinom.c dnbinom_mu 72, dnorm.c dnorm4 34, pnorm.c pnorm_both 90"
+    },
+    "_linpack.py": {
+      "R-4.6.2 src/appl": "dqrdc2.f, dqrsl.f (qy branch, job 10000), dqrutl.f dqrqy 16"
+    },
+    "_blas.py": {
+      "OpenBLAS 0.3.34 (SkylakeX)": "daxpy and ddot operation-order models (ddot: 32-element blocks into four 8-lane fma accumulators folded to 4 lanes, one 16-element block, then the scalar tail; bitwise for n <= 6000); dnrm2 called from SciPy's OpenBLAS; C library fma/pow via ctypes"
+    },
+    "_locfit.py": {
+      "locfit-1.5-9.12 R/locfit.r": "locfit 1, locfit.raw 48 (defaults on the DESeq2 path), predict.locfit 393, rbox 499 (cut 0.8), preplot.locfit 584, preplot.locfit.raw 653",
+      "locfit-1.5-9.12 src/S_enter.c": "slocfit 257, recoef 365, spreplot 406, guessnv 535",
+      "locfit-1.5-9.12 src/startlf.c": "set_flim 60, startlf 121",
+      "locfit-1.5-9.12 src/pcomp.c": "noparcomp 12, compparcomp 55, subparcomp 125, addparcomp 185",
+      "locfit-1.5-9.12 src/ev_atree.c": "atree_guessnv 16, atree_split 55, atree_grow 83, atree_start 126, atree_int 162",
+      "locfit-1.5-9.12 src/ev_main.c": "findpt 178, newsplit 191",
+      "locfit-1.5-9.12 src/ev_interp.c": "hermite2 14, rectcell_interp 64, exvval 113, exvvalpv 159, dointpoint 227",
+      "locfit-1.5-9.12 src/preplot.c": "predptall 29, prepvector 53, preplot 96 (vector, coef)",
+      "locfit-1.5-9.12 src/procv.c": "procvraw 16, procv 63",
+      "locfit-1.5-9.12 src/locfit.c": "smpar_init 32, likereg 120, reginit 220, lfinit 277, lfiter 306, use_robust_scale 325, locfit 332",
+      "locfit-1.5-9.12 src/lf_nbhd.c": "rho 14, kordstat 50, compbandwid 94, nbhd1 116, nbhd 209",
+      "locfit-1.5-9.12 src/weight.c": "W 13 (tricube), weightsph 77, weight 92",
+      "locfit-1.5-9.12 src/lf_fitfun.c": "fitfun 125, designmatrix 233",
+      "locfit-1.5-9.12 src/family.c": "defaultlink 12, famgaus 90 (qgaussian, identity link)",
+      "locfit-1.5-9.12 src/m_max.c": "max_nr 171",
+      "locfit-1.5-9.12 src/m_jacob.c": "jacob_dec 31 (JAC_EIGD), jacob_solve 60",
+      "locfit-1.5-9.12 src/m_eigen.c": "e_tol 17, eig_dec 28 (Jacobi), eig_solve 71",
+      "locfit-1.5-9.12 src/m_vector.c": "innerprod 34, addouter 45 (summation order)"
+    }
+  },
+  "deviations": [
+    "Explicit full-rank model matrix only (DESeq(full = X) / design formula expanded by the caller); observation weights fixed at 1; betaPrior, LRT, useT, lfcShrink not ported.",
+    "Dispersion trend: parametric, with DESeq2's automatic fitType = \"local\" substitution when the parametric fit fails (locfit 1.5-9.12 port, _locfit.py, UserWarning with DESeq2's note, trend type \"local\" recorded). A user-selected fitType is not offered. locfit comp_vari/ressumm (variances, degrees of freedom; R's \"Estimated rdf < 1.0\" warning) are not ported; they do not change the fit. spreplot takes the fitting box from the same fit, where R uses the static lfit of the most recent locfit fit (identical unless another locfit fit runs between DESeq2's fit and prediction).",
+    "Floating-point operation order follows the oracle build (R 4.6.2, OpenBLAS 0.3.34 SkylakeX, Armadillo 15.8, -march=nocona). Not modelled (rounding-level differences possible; not reached in the synthetic oracle): inv of more than 9 coefficients (blocked getrf), solve() via NumPy dgesv, qf() via SciPy betaincinv.",
+    "Synthetic R oracle (10 scenarios, 59 L-BFGS-B rows: 8 gene-wise, 51 Wald; Cook refit in 2 scenarios; tests/test_deseq2_native.py): every per-gene quantity (sizeFactors, baseMean, baseVar, dispGeneEst/Iter, dispFit, dispMAP, dispersion, dispIter, dispOutlier, replace, maxCooks, betaIter, beta, SE, Cook's distances), filterThreshold and results columns bitwise identical on both kernel backends (numba, python); fitDisp, fitDispGrid, fitBeta and parametricDispersionFit (40-4,000 genes) bitwise; identical selected genes. Kang 2018 pseudobulk (8 cell types x singlet/all-droplet): max |dLFC| 6.2e-15, Jaccard 1."
+  ],
+  "vendored_sha256": {
+    "LICENSE": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+    "NOTICE": "beac8b07567fc6d2e8111388df7c544ee682fe6b504c39cd97c4a3af1573342e",
+    "__init__.py": "917c4cef23ced56ab3bde3787204782b49158e66abc0d947eefab7d724ddce29",
+    "_blas.py": "b610fd40c78a934d39515c318905106e3b33027fb407bcf8a93fd1fcf43b1ee4",
+    "_core.py": "e20af03c0daf8fe30f559b60452042127e979488cb6021d154e2b41fc3798043",
+    "_kernels.py": "53acb902621cd737187af202e7dabf753af9970946f04b5bb8818e487c0ad2e0",
+    "_lbfgsb.py": "8c2bd98f248ffe13ca428cad3c21c58ad73ceddb7c4a71e3df85cf9b9bb51bfc",
+    "_linpack.py": "1a0d4220e99adda44cea5567fec3c48a0f848a1a8963d0f9929fa3ce680b19c1",
+    "_locfit.py": "0c4c80a9e4d9fb8ae0108b8d3d898036ba4b4b3f31ebead41615fd4cd89f640b",
+    "_nmath.py": "a5b554a2e90f0c8d1b1d7ff3ee6183e48cbd1e59d24107f3a72de3f7d82924f0"
+  },
+  "locfit_tarball": {
+    "name": "locfit_1.5-9.12.tar.gz",
+    "url": "https://cran.r-project.org/src/contrib/locfit_1.5-9.12.tar.gz",
+    "md5": "358f4fde91d135b36ec2a2331d75393b",
+    "sha256": "fa31b9d407f3557a6fcb7105cbd7b16a32a6fb868a7c60bc38a3e33cb7a39343",
+    "license": "GPL (>= 2); Copyright (c) 1996-2001 Lucent Technologies (Catherine Loader)"
+  }
+}

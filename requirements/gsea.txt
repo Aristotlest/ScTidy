@@ -1,0 +1,2 @@
+# Optional local preranked GSEA and GSVA backend (tested upstream version)
+gseapy==1.3.2

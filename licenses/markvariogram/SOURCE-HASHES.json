@@ -1,0 +1,53 @@
+{
+  "kind": "installed metadata and inspected runtime definitions; not release tarballs",
+  "sources": [
+    {
+      "path": "external validation directory: spatial-native-markvariogram/r-functions.txt",
+      "sha256": "9300b2acd1f127bb0f189e6222a4985d1dba345ed8264a1974481eedbb526347"
+    },
+    {
+      "path": "external validation directory: spatial-native-markvariogram/r-kernel.txt",
+      "sha256": "a421448fce50e904b3eb946e3227dae6125f925e053c716a5a747eadde98f283"
+    },
+    {
+      "path": "external validation directory: spatial-native-markvariogram/density.txt",
+      "sha256": "347f9af52d3563c11be26653fb930d2f16116832c1f1569485dbb9c62a61a01c"
+    },
+    {
+      "path": "external validation directory: spatial-native-markvariogram/geometry.txt",
+      "sha256": "437c962a5ac1c45fe98e3217b03f1bb12d0a74f533d177e894ff0abebb26c69f"
+    },
+    {
+      "path": "external validation directory: spatial-native-markvariogram/oracle.R",
+      "sha256": "f471b99d2041e2f5530c2bd9a3b52cee93761f87f2c5bd5fdb0dab255d2e1430"
+    },
+    {
+      "path": "external validation directory: spatial-native-markvariogram/oracle-irregular.R",
+      "sha256": "95388ef9a15122cba1fd59912d93a35ce5659cc52337614719a3262a0c16c516"
+    },
+    {
+      "path": "installed R package Seurat 5.4.0: DESCRIPTION",
+      "sha256": "da3554aa5283ca4a56926dcd0681f76dc16b09440c8b3894e2ed6bb4bfc90b28"
+    },
+    {
+      "path": "installed R package spatstat.explore 3.6-0: DESCRIPTION",
+      "sha256": "76a6dbe7630b7c175e2086a54841d746831877d5513817549a38a1af8c1d5603"
+    },
+    {
+      "path": "installed R package spatstat.geom 3.6-1: DESCRIPTION",
+      "sha256": "c62c4f641ef128a6d198eaabaeb779633d22ccf9a1a8bc1804fa94d25c6b2b1c"
+    },
+    {
+      "path": "installed R package spatstat.univar 3.1-5: DESCRIPTION",
+      "sha256": "00515642fcce74b17e553641860433a0eeea7290813847e88c78856295cdb877"
+    },
+    {
+      "path": "installed R package Seurat 5.4.0: LICENSE",
+      "sha256": "78b856611315077c592df6641f61ce0d37ac3523fd434461fe87912a4517cb82"
+    },
+    {
+      "path": "R installation: share/licenses/GPL-2",
+      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+    }
+  ]
+}

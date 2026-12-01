@@ -1,0 +1,3 @@
+# Seurat v3 LOESS backend; call-time optional
+-r scanpy.txt
+scikit-misc

@@ -1,0 +1,6 @@
+Annoy 1.17.3, Copyright (c) 2013 Spotify AB.
+Apache License 2.0; full license in LICENSE. Sources retained unmodified.
+Private package relocation and ScTidy build integration only; no algorithm edits.
+The Windows-only mman.h carries its upstream MIT notice and source URL
+https://code.google.com/p/mman-win32/; it is not compiled on Linux.
+Annoy's source release contains no upstream NOTICE file.

@@ -1,0 +1,31 @@
+Package: assorthead
+Version: 1.8.0
+Date: 2026-10-08
+Title: Assorted Header-Only C++ Libraries
+Authors@R: person("Aaron", "Lun", role=c("cre", "aut"), email="infinite.monkeys.with.keyboards@gmail.com")
+Description: 
+    Vendors an assortment of useful header-only C++ libraries.
+    Bioconductor packages can use these libraries in their own C++ code by LinkingTo this package without introducing any additional dependencies.
+    The use of a central repository avoids duplicate vendoring of libraries across multiple R packages,
+    and enables better coordination of version updates across cohorts of interdependent C++ libraries.
+License: MIT + file LICENSE
+Suggests: knitr, rmarkdown, BiocStyle
+VignetteBuilder: knitr
+URL: https://github.com/LTLA/assorthead
+BugReports: https://github.com/LTLA/assorthead/issues
+Encoding: UTF-8
+biocViews: SingleCell, QualityControl, Normalization,
+        DataRepresentation, DataImport, DifferentialExpression,
+        Alignment
+RoxygenNote: 7.3.3
+git_url: https://git.bioconductor.org/packages/assorthead
+git_branch: RELEASE_3_24
+git_last_commit: f54a117
+git_last_commit_date: 2026-11-23
+Repository: Bioconductor 3.24
+Date/Publication: 2026-11-23
+NeedsCompilation: no
+Packaged: 2026-11-24 05:36:24 UTC; biocbuild
+Author: Aaron Lun [cre, aut]
+Maintainer: Aaron Lun <infinite.monkeys.with.keyboards@gmail.com>
+Built: R 4.6.2; ; 2026-11-27 02:16:21 UTC; unix

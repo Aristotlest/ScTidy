@@ -1,0 +1,20 @@
+{
+  "upstream_repository": "https://github.com/Bio-Babel/Monocle3-python",
+  "upstream_commit": "11897dba008b4c1e00710b1b8178162a233ce138",
+  "sources": {
+    "monocle3/expr_models.py": "3977b05f8c130eee37c8ee48540e3c0c5794ca052d05ad63a08c03733e5d38b0",
+    "tests/test_expr_models.py": "20d97efd9b792b0c16270030c8b5b58d936c280266fe043aeaaa57e0b62c3dc7"
+  },
+  "implementation": "Adapted family dispatch and semantics; native statsmodels likelihood backend, not upstream package runtime. Mixed NB explicitly unimplemented.",
+  "licenses": {
+    "upstream_python": "Artistic-2.0 (PYTHON-LICENSE)",
+    "official_R": "MIT scientific reference, not runtime",
+    "statsmodels": "BSD-3-Clause, existing dependency"
+  },
+  "modified_files": {
+    "monocle3_models.py": "586239796d1f8bbdccc1c391555d9a636fece5723363a052ed116d6301ce118b",
+    "tests/test_monocle3_model_extensions.py": "7e914fbfa4b88bc4b20deb69b2304195657e20f61f95f4487141daa6f76180a1",
+    "examples/monocle3_model_extensions.py": "e79da57ab448341a70263f07c280f88d132b7d46de61d43c055534bbe0612fa4"
+  },
+  "official_R_helper_sha256": "e65f7ff24c2555134b83a42de055030c26f729bfb9696b0a04ef809968f990c0"
+}

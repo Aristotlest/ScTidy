@@ -1,0 +1,4 @@
+There are ties in the preranked stats (87% of the list). The order of those tied genes will be arbitrary, which may produce unexpected results.
+There were 1 pathways for which P-values were not calculated properly; pvalue, NES and log2err are set to NA for them. The usual cause is an unbalanced gene-level statistic (no genes on one side of the ranking), which makes the permutation null degenerate; a gene set covering the whole ranked list is excluded before this point. You can try to increase nPermSimple, or pass reportNA = TRUE to keep these rows.
+Invalid p-values detected (NA, non-finite, <0, or >1). qvalue will be computed on valid p-values only.
+1 of 5 gene set(s) have no estimable p-value and were dropped (pvalue, NES and log2err are NA for them). Pass reportNA = TRUE to keep them, or raise nPermSimple.

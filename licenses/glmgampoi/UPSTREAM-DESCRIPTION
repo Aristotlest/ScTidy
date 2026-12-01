@@ -1,0 +1,44 @@
+Package: glmGamPoi
+Type: Package
+Title: Fit a Gamma-Poisson Generalized Linear Model
+Version: 1.18.0
+Authors@R: c(person("Constantin", "Ahlmann-Eltze", email = "artjom31415@googlemail.com", 
+                    role = c("aut", "cre"), comment = c(ORCID = "0000-0002-3762-068X")),
+             person("Nathan", "Lubock", email="lubock.nathan@gmail.com", role = "ctb", 
+                    comment = c(ORCID = "0000-0001-8064-2465")),
+             person("Michael", "Love", email="michaelisaiahlove@gmail.com", role = "ctb"))
+Description: Fit linear models to overdispersed count data.
+     The package can estimate the overdispersion and fit repeated models
+     for matrix input. It is designed to handle large input datasets as they
+     typically occur in single cell RNA-seq experiments.
+License: GPL-3
+Encoding: UTF-8
+SystemRequirements: C++11
+Suggests: testthat (>= 2.1.0), zoo, DESeq2, edgeR, limma, beachmat,
+        MASS, statmod, ggplot2, bench, BiocParallel, knitr, rmarkdown,
+        BiocStyle, TENxPBMCData, muscData, scran, Matrix, dplyr
+LinkingTo: Rcpp, RcppArmadillo, beachmat
+Imports: Rcpp, DelayedMatrixStats, matrixStats, MatrixGenerics,
+        SparseArray (>= 1.5.21), DelayedArray, HDF5Array,
+        SummarizedExperiment, SingleCellExperiment, BiocGenerics,
+        methods, stats, utils, splines, rlang, vctrs
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
+URL: https://github.com/const-ae/glmGamPoi
+BugReports: https://github.com/const-ae/glmGamPoi/issues
+biocViews: Regression, RNASeq, Software, SingleCell
+VignetteBuilder: knitr
+git_url: https://git.bioconductor.org/packages/glmGamPoi
+git_branch: RELEASE_3_20
+git_last_commit: cadcedb
+git_last_commit_date: 2024-10-29
+Repository: Bioconductor 3.20
+Date/Publication: 2024-10-29
+NeedsCompilation: yes
+Packaged: 2024-10-30 01:02:19 UTC; biocbuild
+Author: Constantin Ahlmann-Eltze [aut, cre]
+    (<https://orcid.org/0000-0002-3762-068X>),
+  Nathan Lubock [ctb] (<https://orcid.org/0000-0001-8064-2465>),
+  Michael Love [ctb]
+Maintainer: Constantin Ahlmann-Eltze <artjom31415@googlemail.com>
+Built: R 4.4.3; x86_64-conda-linux-gnu; 2025-04-26 10:30:41 UTC; unix

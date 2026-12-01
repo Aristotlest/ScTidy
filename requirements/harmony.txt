@@ -1,0 +1,6 @@
+# Inspected backend API/orientation; no multi-version guarantee.
+anndata
+numpy
+pandas
+scipy
+harmonypy==0.0.10

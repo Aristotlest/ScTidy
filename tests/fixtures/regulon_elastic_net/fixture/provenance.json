@@ -1,0 +1,20 @@
+{
+  "R": "R version 4.6.2 (2026-10-29)",
+  "glmnet": "5.2",
+  "cases": {
+    "balanced_1se": {
+      "lambda_choice": "lambda.1se",
+      "class_balance": true,
+      "seed": 123,
+      "n_selected": 14,
+      "group_levels": ["G1", "G2", "G3"]
+    },
+    "unbalanced_min": {
+      "lambda_choice": "lambda.min",
+      "class_balance": false,
+      "seed": 11,
+      "n_selected": 20,
+      "group_levels": ["G1", "G2", "G3"]
+    }
+  }
+}

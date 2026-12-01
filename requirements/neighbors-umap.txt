@@ -1,0 +1,3 @@
+# Neighbors/UMAP call-time dependencies
+-r scanpy.txt
+umap-learn

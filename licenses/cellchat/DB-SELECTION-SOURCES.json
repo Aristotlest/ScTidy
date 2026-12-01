@@ -1,0 +1,27 @@
+{
+  "package_version": "2.2.0",
+  "source_commit": "623f48f7bb0ddf3b317055d1581150fcc5fad4e3",
+  "previous_compute_commit": "75253cd0c9e68410e6e721a6d3a0419a1d7e358f",
+  "compute_commit": "623f48f7bb0ddf3b317055d1581150fcc5fad4e3",
+  "repository": "https://github.com/jinworks/CellChat",
+  "files": {
+    "db-selection-utilities.R": {
+      "sha256": "061f90e679279382d96d6ccae09a825c6ad53571513df4dc4fb4ac8b9ba38895",
+      "bytes": 57169
+    },
+    "db-selection-database.R": {
+      "sha256": "fcce8c7fa5a3ae836f6184610f4e58660dd2341b62cbf8dd49301dbd5c420ac3",
+      "bytes": 22484
+    },
+    "db-selection-modeling.R": {
+      "sha256": "c283faabf306cc6fd525873e27a5e9d6005716b01795627bdc40845f151956d0",
+      "bytes": 66925
+    },
+    "db-selection-DESCRIPTION": {
+      "sha256": "0dd5a0380dd3dbd9191035fadcfc6d8d4ce101c87cf635a5700870c8b942cbec",
+      "bytes": 1540
+    }
+  },
+  "license": "GPL-3",
+  "database_redistribution": "Unresolved DB-specific/third-party terms: no official DB bundled"
+}

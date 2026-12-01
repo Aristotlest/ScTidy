@@ -1,0 +1,17 @@
+regulon	enrichment_type	term_id	term_description	GeneRatio	BgRatio	pvalue	p.adjust	genes
+Tcell_TF	GO_BP	GO:0050851	antigen receptor-mediated signaling pathway	12/16	214/25209	1.8121593561233988e-22	6.8499623661464474e-20	Cd3e/Cd3d/Cd3g/Cd4/Cd8a/Lck/Zap70/Lat/Itk/Cd28/Cd247/Cd5
+Tcell_TF	GO_BP	GO:0050852	T cell receptor signaling pathway	11/16	169/25209	3.7496894694036641e-21	7.0869130971729252e-19	Cd3e/Cd3d/Cd3g/Cd4/Cd8a/Lck/Zap70/Lat/Itk/Cd28/Cd247
+Tcell_TF	GO_BP	GO:0002429	immune response-activating cell surface receptor signaling pathway	12/16	336/25209	4.4830404614207867e-20	5.6486309813901916e-18	Cd3e/Cd3d/Cd3g/Cd4/Cd8a/Lck/Zap70/Lat/Itk/Cd28/Cd247/Cd5
+Tcell_TF	GO_BP	GO:0002768	immune response-regulating cell surface receptor signaling pathway	12/16	369/25209	1.397948142073958e-19	1.3210609942598904e-17	Cd3e/Cd3d/Cd3g/Cd4/Cd8a/Lck/Zap70/Lat/Itk/Cd28/Cd247/Cd5
+Cycle_TF	GO_BP	GO:0007059	chromosome segregation	13/14	438/25209	1.5186921894035344e-22	8.170563978991015e-20	Mki67/Top2a/Ccnb1/Cdk1/Bub1/Aurka/Aurkb/Plk1/Cenpf/Cdc20/Kif11/Ccnb2/Bub1b
+Cycle_TF	GO_BP	GO:0098813	nuclear chromosome segregation	12/14	339/25209	2.5580802470402135e-21	6.8812358645381741e-19	Top2a/Ccnb1/Cdk1/Bub1/Aurka/Aurkb/Plk1/Cenpf/Cdc20/Kif11/Ccnb2/Bub1b
+Cycle_TF	GO_BP	GO:0000280	nuclear division	12/14	481/25209	1.7870109621979728e-19	3.2047063255416978e-17	Mki67/Top2a/Ccnb1/Cdk1/Bub1/Aurka/Aurkb/Plk1/Cdc20/Kif11/Ccnb2/Bub1b
+Cycle_TF	GO_BP	GO:0140014	mitotic nuclear division	10/14	283/25209	2.6090439310547386e-17	3.5091640872686236e-15	Mki67/Ccnb1/Cdk1/Bub1/Aurka/Aurkb/Plk1/Cdc20/Kif11/Bub1b
+Tcell_TF	GO_MF	GO:0140375	immune receptor activity	7/16	165/23527	7.9649618735434382e-12	3.4249336056236784e-10	Cd3e/Cd3d/Cd3g/Cd4/Cd247/Il2ra/Il7r
+Tcell_TF	GO_MF	GO:0004715	non-membrane spanning protein tyrosine kinase activity	3/16	47/23527	4.1085553623676585e-06	8.8333940290904651e-05	Lck/Zap70/Itk
+Tcell_TF	GO_MF	GO:0004896	cytokine receptor activity	3/16	114/23527	5.9258940808641442e-05	0.00081556833609064644	Cd4/Il2ra/Il7r
+Tcell_TF	GO_MF	GO:1990782	protein tyrosine kinase binding	3/16	134/23527	9.5825151401806468e-05	0.00081556833609064644	Cd4/Cd247/Cd2
+Cycle_TF	GO_MF	GO:0035173	histone kinase activity	4/14	29/23527	1.8470459168784486e-09	8.8658204010165531e-08	Cdk1/Bub1/Aurka/Aurkb
+Cycle_TF	GO_MF	GO:0106310	protein serine kinase activity	6/14	364/23527	3.5601406767213803e-08	8.5443376241313132e-07	Cdk1/Bub1/Aurka/Aurkb/Plk1/Bub1b
+Cycle_TF	GO_MF	GO:0004674	protein serine/threonine kinase activity	6/14	435/23527	1.0224479582394021e-07	1.6359167331830433e-06	Cdk1/Bub1/Aurka/Aurkb/Plk1/Bub1b
+Cycle_TF	GO_MF	GO:0016538	cyclin-dependent protein serine/threonine kinase regulator activity	3/14	49/23527	3.0407670317982397e-06	2.91913635052631e-05	Ccnb1/Ccna2/Ccnb2

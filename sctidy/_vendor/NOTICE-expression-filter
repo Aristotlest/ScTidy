@@ -1,0 +1,21 @@
+ScTidy group-aware expression filtering
+
+File: expression_filter.py
+License: GPL-3.0-only (separate from tmm.py's MIT declaration).
+
+Behavioral source examined: installed edgeR 4.4.2, R/filterByExpr.R,
+filterByExpr.default. Upstream project: https://bioconductor.org/packages/edgeR/
+Upstream edgeR declares GPL (>= 2). This implementation explicitly acknowledges
+source exposure; it is not represented as a formally isolated clean-room work.
+It implements only the group-based rule with count-derived library sizes,
+strict ScTidy count validation and named pandas output.
+
+Validation uses actual edgeR::filterByExpr calls on synthetic matrices.
+See tests/data/filter_by_expr_edger.json and docs/BULK_LIMMA.md in the source tree.
+Production has no R/edgeR dependency. General design-matrix inputs, custom
+library sizes and full edgeR compatibility are not claimed.
+
+The GNU GPL version 3 text is distributed with ScTidy at
+share/sctidy/licenses/gam/COPYING (source tree: licenses/gam/COPYING).
+This notice does not relicense other ScTidy components or settle the separate
+combined-distribution license review.

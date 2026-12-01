@@ -1,0 +1,46 @@
+{
+  "upstream": "pybanksy",
+  "version": "1.3.5",
+  "source_url": "https://github.com/prabhakarlab/Banksy_py",
+  "release_url": "https://pypi.org/project/pybanksy/1.3.5/",
+  "license": "GPL-3.0",
+  "origin": "Installed sctidy environment pybanksy 1.3.5 distribution (site-packages banksy/, banksy_utils/, pybanksy-1.3.5.dist-info); every original listed in source_sha256 matches the distribution RECORD",
+  "source_sha256": {
+    "banksy/__init__.py": "fdea5d2af965e20b3687db2803c0f2f7ba8e6fc37ceb1575c0b6dc5e52394467",
+    "banksy/csr_operations.py": "97fa4745fc118f8002c64a9dc079436e357bca9096e9f235b9aba52fdb3f920e",
+    "banksy/embed_banksy.py": "7747cdd5c1139894e6fbeb4c512d6ee6df678b51b3c3beab035c5f086d722544",
+    "banksy/initialize_banksy.py": "25e2ca4c1ad1d5f05ebfd44e235b050decee72cf3bedf489c808908bffe201a5",
+    "banksy/main.py": "87c3dc0b90b77ad13ec3002641d5619a10e82836c614da07202ae493c1e2c131",
+    "banksy_utils/__init__.py": "4b2070e753ec6e843bf5999fd94a4ae4871a3692c46ed00b221f387e04bb06f8",
+    "banksy_utils/time_utils.py": "2bdb236a00430ac2f23703ff707b62ba345c867994ac5ac2e2a59ce1376e9b95"
+  },
+  "license_sha256": "585e25ef8f5946a52bf2aed68d5becfc38be94a8663aa01c1b31d88aa57f1de3",
+  "vendored_from": {
+    "main.py": "banksy/main.py",
+    "csr_operations.py": "banksy/csr_operations.py",
+    "initialize_banksy.py": "banksy/initialize_banksy.py",
+    "embed_banksy.py": "banksy/embed_banksy.py",
+    "_time_utils.py": "banksy_utils/time_utils.py",
+    "LICENSE": "pybanksy-1.3.5.dist-info/licenses/LICENSE.md"
+  },
+  "vendored_sha256": {
+    "LICENSE": "585e25ef8f5946a52bf2aed68d5becfc38be94a8663aa01c1b31d88aa57f1de3",
+    "NOTICE": "3bb37b5b4750d4324d594a7bf69ca77dd08345c821c8c1270ae10e6e153a3e3f",
+    "__init__.py": "6c6bbac13916c3fbf1ea159c569b28a72543a3294461b6f690deaca05abaef30",
+    "_time_utils.py": "2bdb236a00430ac2f23703ff707b62ba345c867994ac5ac2e2a59ce1376e9b95",
+    "csr_operations.py": "68bf9d49fc879d1ee3f94bd57972ba4587c7af9a7ad3691176d78164a79916cb",
+    "embed_banksy.py": "a51ba34496e0b64985f0817073170fabe01a3b849af8072e7fd9f8ff4bf00a18",
+    "initialize_banksy.py": "242ab27ff14f485d7031dc9b49467cfd243b1e434920924bd63c39a71c9a7b74",
+    "main.py": "cfa79f78cb21562c92edbd48271aa72af4df2b415f4eaf5007d2ab3e97bd56b7"
+  },
+  "changes": {
+    "__init__.py": "New package initializer: exports initialize_banksy and generate_banksy_matrix and a literal pinned version; replaces banksy/__init__.py (docstring and __version__ only).",
+    "main.py": "From banksy/main.py (CRLF kept). Relative imports of ._time_utils.timer and .csr_operations; removed imports outside the closure: matplotlib (mpl, pyplot), seaborn, igraph, leidenalg (with their two commented-out version prints) and banksy.labels.Label; removed the functions that needed them: plot_1d_gaussian (pyplot) and the Leiden Clustering section (class LeidenPartition: igraph, leidenalg, Label). All other functions unchanged.",
+    "csr_operations.py": "From banksy/csr_operations.py (CRLF kept). Only change: relative import of ._time_utils.timer.",
+    "initialize_banksy.py": "From banksy/initialize_banksy.py. Relative import of .main; removed import of banksy_utils.plot_utils (plot_edge_histograms, plot_weights, plot_theta_graph) and the four plotting branches that called them; plt_edge_hist, plt_nbr_weights and plt_theta default True -> False (plt_agf_angles already False); any plot flag True raises NotImplementedError. Graph and weight construction unchanged.",
+    "embed_banksy.py": "From banksy/embed_banksy.py. Relative import of .main.concatenate_all; removed matplotlib.pyplot import, plot_std_per_gene and the plot_std branch; plot_std=True raises NotImplementedError. create_nbr_matrix, create_mat_list, convert2dense, save_matrix code and the positional variance_balance -> center call unchanged.",
+    "_time_utils.py": "Byte-identical copy of banksy_utils/time_utils.py (timer decorator).",
+    "LICENSE": "Byte-identical copy of pybanksy-1.3.5.dist-info/licenses/LICENSE.md (GPL-3.0 text).",
+    "omitted": "banksy/cluster_methods.py (Leiden/mclust partitioning), labels.py, plot_banksy.py, run_banksy.py (multi-parameter clustering and figure workflow) and banksy_utils cluster_utils, color_lists, filter_utils, load_data, pca, plot_utils, plotting, preprocessing, refine_clusters, slideseq_ref_data, umap_pca, umap_pca_2 are outside the feature-construction closure; downstream PCA/neighbours/clustering use existing ScTidy functions."
+  }
+}

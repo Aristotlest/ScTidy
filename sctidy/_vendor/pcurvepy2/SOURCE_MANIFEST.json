@@ -1,0 +1,33 @@
+{
+  "upstream": "pcurvepy2",
+  "version": "0.2.1",
+  "source_url": "https://github.com/mossjacob/pcurvepy",
+  "release_url": "https://pypi.org/project/pcurvepy2/0.2.1/",
+  "license": "GPL-3.0 (licence file shipped with the distribution; the distribution metadata declares MIT, see NOTICE)",
+  "origin": "Installed sctidy environment pcurvepy2 0.2.1 distribution (site-packages pcurvepy2/, pcurvepy2-0.2.1.dist-info); every original listed in source_sha256 and the licence match the distribution RECORD",
+  "source_sha256": {
+    "pcurvepy2/pcurve.py": "df426cf362227641e161315a94b8d92ffb1bf80aff3c9b7784d7df80edc64644",
+    "pcurvepy2-0.2.1.dist-info/licenses/LICENSE": "42323311713a92c14aa261f9ea9a205ed66fe5381e8ade1243dac05c26dee5bc",
+    "pcurvepy2-0.2.1.dist-info/METADATA": "1c750a31a1843f52cb0a2c0a64a7560c89c1b1bf14a0ce920460d0ace6a8c1f7"
+  },
+  "license_sha256": "42323311713a92c14aa261f9ea9a205ed66fe5381e8ade1243dac05c26dee5bc",
+  "vendored_from": {
+    "pcurve.py": "pcurvepy2/pcurve.py",
+    "LICENSE": "pcurvepy2-0.2.1.dist-info/licenses/LICENSE",
+    "UPSTREAM-METADATA": "pcurvepy2-0.2.1.dist-info/METADATA"
+  },
+  "vendored_sha256": {
+    "LICENSE": "42323311713a92c14aa261f9ea9a205ed66fe5381e8ade1243dac05c26dee5bc",
+    "NOTICE": "7a0c1d4d9f1742153a1fbd616f78f093ae420c2d2f5940eb2906373c1185a48d",
+    "UPSTREAM-METADATA": "1c750a31a1843f52cb0a2c0a64a7560c89c1b1bf14a0ce920460d0ace6a8c1f7",
+    "__init__.py": "18c3fa468f056a0840a20f898a78cdeec1682d10f6c2260f4f35345c5a7d66c7",
+    "pcurve.py": "df426cf362227641e161315a94b8d92ffb1bf80aff3c9b7784d7df80edc64644"
+  },
+  "changes": {
+    "__init__.py": "New package initializer: exports PrincipalCurve and a literal pinned version; replaces pcurvepy2/__init__.py (which only exports PrincipalCurve).",
+    "pcurve.py": "Byte-identical copy of pcurvepy2/pcurve.py (numpy, scipy, scikit-learn only).",
+    "LICENSE": "Byte-identical copy of pcurvepy2-0.2.1.dist-info/licenses/LICENSE (GNU GPL version 3 text).",
+    "UPSTREAM-METADATA": "Byte-identical copy of pcurvepy2-0.2.1.dist-info/METADATA (declares License-Expression: MIT).",
+    "omitted": "pcurvepy2/__init__.py (replaced); nothing else."
+  }
+}

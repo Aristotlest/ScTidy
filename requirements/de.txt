@@ -1,0 +1,3 @@
+# pydeseq2 is needed only by Milo run_milo_da(solver='pydeseq2'); the pseudobulk DE routes use the built-in DESeq2 1.54.0 port
+-r anndata.txt
+pydeseq2

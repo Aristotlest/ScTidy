@@ -1,0 +1,26 @@
+{
+  "upstream": "harmonypy",
+  "version": "0.0.10",
+  "source_url": "https://files.pythonhosted.org/packages/1a/69/9af6183745618057797b940a76320c52a38ad2a69e688e6345e2a0219655/harmonypy-0.0.10.tar.gz",
+  "archive_sha256": "27bd39a6f9ada1708ffa577e46c9b7363d1e2fd62740e477ce11fd61819a54df",
+  "harmony_py_sha256": "4ae9995b5425bff9f998b41cd842aa816e4131af69f1251d90b4cd4b728b6105",
+  "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+  "license": "GPL-3.0-or-later",
+  "algorithm_diff": "zero bytes; entire harmony.py identical",
+  "included_definitions": [
+    "run_harmony",
+    "Harmony",
+    "safe_entropy",
+    "moe_correct_ridge"
+  ],
+  "excluded": [
+    "lisi.py",
+    "full upstream package"
+  ],
+  "adapter_changes": [
+    "internal source import",
+    "internal pinned version instead of distribution metadata"
+  ],
+  "release_gate": "Do not distribute until project owner reviews GPL-3.0-or-later combined-work compatibility and corresponding-source obligations. Root license unchanged.",
+  "scientific_scope": "Same-source Python archive oracle only; no R parity, biological validity or cross-platform claim."
+}

@@ -1,0 +1,260 @@
+"""Copy-only CPU CellRank transition and explicitly specified terminal-state fates."""
+import numpy as np
+import pandas as pd
+from scipy import sparse
+from importlib.metadata import version
+from sctidy.velocity_analysis import (_model_input, _model_copy, _model_return, _model_int,
+                               _model_scope, _model_registry, _model_inherited,
+                               _preparation_source)
+from sctidy._threads import require_single_thread, single_threaded
+
+
+def _key(value, name):
+    if not isinstance(value, str) or not value.strip() or '/' in value:
+        raise ValueError(f'{name} must be a nonblank key without slashes')
+    return value
+
+
+def _matrix(matrix, shape, label, stochastic=False):
+    if matrix.shape != shape or matrix.dtype.kind not in 'iuf':
+        raise ValueError(f'{label} must be aligned real numeric shape {shape}')
+    values = matrix.data if sparse.issparse(matrix) else np.asarray(matrix)
+    if not np.isfinite(values).all() or (values < 0).any():
+        raise ValueError(f'{label} must be finite and nonnegative')
+    m = sparse.csr_matrix(matrix, dtype=float, copy=True)
+    m.sum_duplicates()
+    if not np.isfinite(m.data).all() or np.any(np.asarray(m.sum(axis=1)).ravel() <= 0):
+        raise ValueError(f'{label} has nonfinite or degenerate zero rows')
+    if stochastic and not np.allclose(np.asarray(m.sum(axis=1)).ravel(), 1, atol=1e-10, rtol=1e-8):
+        raise ValueError(f'{label} must be row stochastic')
+    return m
+
+
+@single_threaded
+def run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity',
+                            neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42,
+                            transition_key='cellrank_transition', overwrite=False, inplace=False):
+    """Compute deterministic correlation VelocityKernel; seed is not Monte Carlo.
+
+    ``n_jobs``: only 1 is supported in this release.
+    """
+    a = _model_input(data, overwrite, inplace)
+    n_jobs = require_single_thread(n_jobs, 'n_jobs')
+    seed = _model_int(random_seed, 'random_seed', 0, 2**32 - 1)
+    if not isinstance(backward, (bool, np.bool_)):
+        raise TypeError('backward must be bool')
+    _key(neighbors_key, 'neighbors_key')
+    _key(transition_key, 'transition_key')
+    if a.n_obs < 3 or a.n_vars < 2:
+        raise ValueError('requires >=3 cells and >=2 features')
+    for source in (expression_source, velocity_source):
+        if not isinstance(source, str) or not source.startswith('layer:'):
+            raise ValueError('expression_source and velocity_source must name aligned layers')
+        matrix = _preparation_source(a, source)
+        values = matrix.data if sparse.issparse(matrix) else np.asarray(matrix)
+        if matrix.shape != a.shape or matrix.dtype.kind not in 'iuf' or not np.isfinite(values).all():
+            raise ValueError(f'{source} must be aligned finite real numeric')
+        if source == expression_source and (values < 0).any():
+            raise ValueError('expression source must be nonnegative moments')
+    meta = a.uns.get(neighbors_key)
+    if not isinstance(meta, dict) or not isinstance(meta.get('params'), dict):
+        raise ValueError('valid neighbors metadata with params is required')
+    conn_key = meta.get('connectivities_key')
+    dist_key = meta.get('distances_key')
+    if not isinstance(conn_key, str) or conn_key not in a.obsp or not isinstance(dist_key, str) or dist_key not in a.obsp:
+        raise ValueError('neighbors metadata must resolve existing connectivities and distances')
+    graph = _matrix(a.obsp[conn_key], (a.n_obs, a.n_obs), 'connectivities')
+    _matrix(a.obsp[dist_key], graph.shape, 'distances')
+    if transition_key in (conn_key, dist_key):
+        raise ValueError('transition output cannot overwrite an input graph')
+    reg = a.uns.get('sctidy', {})
+    if not overwrite and (transition_key in a.obsp or 'cellrank_transition' in reg.get('analyses', {})):
+        raise FileExistsError('CellRank transition output exists; set overwrite=True')
+    try:
+        from cellrank.kernels import VelocityKernel
+    except ImportError as exc:
+        raise RuntimeError('cellrank optional backend is required; see docs/DEPENDENCIES.md') from exc
+    # Backend writes only to an isolated working object, not to inherited namespaces.
+    b = _model_copy(a)
+    with _model_scope(seed, n_jobs):
+        kernel = VelocityKernel(b, attr='layers', xkey=expression_source[6:],
+                                vkey=velocity_source[6:], conn_key=conn_key, backward=bool(backward))
+        if kernel._xdata.shape[1] < 2:
+            raise ValueError('VelocityKernel requires at least two selected velocity genes')
+        centered = kernel._vdata - kernel._vdata.mean(axis=1, keepdims=True)
+        if np.any(np.linalg.norm(centered, axis=1) == 0):
+            raise ValueError('degenerate velocity row: correlation is undefined')
+        kernel.compute_transition_matrix(model='deterministic', similarity='correlation',
+                                         n_jobs=n_jobs, show_progress_bar=False)
+    transition = _matrix(kernel.transition_matrix, graph.shape, 'transition', stochastic=True)
+    support = (graph.T if backward else graph).tocsr(copy=True)
+    support.eliminate_zeros()
+    support.data[:] = 1
+    if (transition - transition.multiply(support)).nnz:
+        raise ValueError('transition support escapes the supplied neighbor graph')
+    b.obsp[transition_key] = transition
+    q = _model_registry(b)
+    q['analyses']['cellrank_transition'] = {
+        'transition_key': transition_key, 'expression_source': expression_source,
+        'velocity_source': velocity_source, 'neighbors_key': neighbors_key,
+        'connectivities_key': conn_key, 'backward': bool(backward), 'model': 'deterministic',
+        'random_seed': seed, 'seed_role': 'scoped RNG only; deterministic kernel has no Monte Carlo sampling',
+        'n_jobs': n_jobs, 'cellrank_version': version('cellrank'), 'shape': np.asarray(transition.shape),
+        'softmax_scale': float(kernel.params['softmax_scale']),
+        'velocity_provenance_present': 'velocity' in reg.get('analyses', {}),
+        'terminal_states_computed': False, 'inherited_status': _model_inherited(a)}
+    return _model_return(data, b)
+
+
+@single_threaded
+def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition',
+                      n_jobs=1, overwrite=False, inplace=False):
+    """Direct GPCCA absorption probabilities for explicit disjoint barcode sets.
+
+    No automatic terminal inference, fitting, plotting, saving or graph repair.
+    ``n_jobs``: only 1 is supported in this release.
+    """
+    a = _model_input(data, overwrite, inplace)
+    n_jobs = require_single_thread(n_jobs, 'n_jobs')
+    _key(transition_key, 'transition_key')
+    if transition_key not in a.obsp:
+        raise ValueError('transition_key is absent from obsp')
+    t = _matrix(a.obsp[transition_key], (a.n_obs, a.n_obs), 'transition', stochastic=True)
+    if type(terminal_states) is not dict or not terminal_states:
+        raise ValueError('terminal_states must be a nonempty name -> barcode list dict')
+    states, used = {}, set()
+    for label, cells in terminal_states.items():
+        _key(label, 'terminal state name')
+        if not isinstance(cells, (list, tuple, pd.Index, np.ndarray)) or not len(cells):
+            raise ValueError('terminal sets must be nonempty barcode sequences')
+        cells = list(cells)
+        if any(not isinstance(c, str) or c not in a.obs_names for c in cells):
+            raise ValueError('terminal set contains unknown or non-string barcode')
+        if len(set(cells)) != len(cells) or used.intersection(cells):
+            raise ValueError('terminal sets must be unique and disjoint, without overlap')
+        states[label] = cells
+        used.update(cells)
+    # Reverse reachability rejects closed transient classes before the direct solve.
+    reached = set(a.obs_names.get_indexer(list(used)))
+    reverse = t.T.tocsr()
+    pending = list(reached)
+    while pending:
+        node = pending.pop()
+        for parent in reverse.indices[reverse.indptr[node]:reverse.indptr[node + 1]]:
+            if reverse[node, parent] > 0 and parent not in reached:
+                reached.add(int(parent)); pending.append(int(parent))
+    if len(reached) != a.n_obs:
+        raise ValueError('no absorption: some transient cells cannot reach any supplied terminal state')
+    reg = a.uns.get('sctidy', {})
+    out_key = 'cellrank_fate_probabilities'
+    if not overwrite and (out_key in a.obsm or 'cellrank_fate' in reg.get('analyses', {})):
+        raise FileExistsError('CellRank fate output exists; set overwrite=True')
+    try:
+        from cellrank.kernels import PrecomputedKernel
+        from cellrank.estimators import GPCCA
+    except ImportError as exc:
+        raise RuntimeError('cellrank optional backend is required; see docs/DEPENDENCIES.md') from exc
+    # GPCCA native term_states/lineages keys remain confined to this scratch copy.
+    scratch = _model_copy(a)
+    with _model_scope(None, n_jobs):
+        estimator = GPCCA(PrecomputedKernel(scratch, obsp_key=transition_key))
+        estimator.set_terminal_states(states=states)
+        estimator.compute_fate_probabilities(solver='direct', use_petsc=False,
+                                             n_jobs=n_jobs, show_progress_bar=False)
+    probabilities = estimator.fate_probabilities
+    table = pd.DataFrame(np.asarray(probabilities), index=a.obs_names.copy(),
+                         columns=list(probabilities.names)).loc[:, list(states)]
+    values = table.to_numpy()
+    if (not np.isfinite(values).all() or (values < 0).any()
+            or not np.allclose(values.sum(axis=1), 1, atol=1e-8)):
+        raise ValueError('GPCCA returned invalid absorption probabilities')
+    b = _model_copy(a)
+    b.obsm[out_key] = table
+    q = _model_registry(b)
+    q['analyses']['cellrank_fate'] = {
+        'transition_key': transition_key, 'output_key': out_key, 'solver': 'direct',
+        'use_petsc': False, 'n_jobs': n_jobs, 'cellrank_version': version('cellrank'),
+        'terminal_states': pd.DataFrame([(name, cell) for name, cells in states.items() for cell in cells],
+                                        columns=['terminal_state', 'cell_id']),
+        'terminal_inference': 'none; user supplied barcode sets', 'shape': np.asarray(table.shape),
+        'inherited_status': _model_inherited(a)}
+    return _model_return(data, b)
+
+
+def _scatter_grid(embedding, values, titles, figsize):
+    """py_scripts plot_cellrank_result panel layout: up to three columns, viridis.
+
+    Constrained layout is recomputed at every draw/save, so the figure can be
+    resized afterwards with ``set_size_inches`` without clipping or overlap.
+    """
+    from matplotlib import pyplot as plt
+    n_panels = values.shape[1]
+    n_columns = min(3, n_panels)
+    n_rows = int(np.ceil(n_panels / n_columns))
+    figure, axes = plt.subplots(n_rows, n_columns, figsize=figsize, squeeze=False,
+                                layout='constrained')
+    for index, axis in enumerate(axes.flat):
+        if index >= n_panels:
+            axis.axis('off')
+            continue
+        scatter = axis.scatter(embedding[:, 0], embedding[:, 1], c=values[:, index],
+                               s=3, cmap='viridis', linewidths=0)
+        axis.set_title(titles[index])
+        axis.set_xlabel('umap_1')
+        axis.set_ylabel('umap_2')
+        figure.colorbar(scatter, ax=axis, fraction=0.046, pad=0.04)
+    return figure
+
+
+# Fixed creation size (inches); callers resize the returned figures afterwards.
+_CELLRANK_FIGSIZE = (10.0, 8.0)
+
+
+@single_threaded
+def plot_cellrank_result(data):
+    """Plot run_cellrank_fate terminal-state memberships and fate probabilities on X_umap.
+
+    Reads obsm['cellrank_fate_probabilities'] and the terminal barcode sets in
+    uns['sctidy']['analyses']['cellrank_fate']; memberships are 1 for supplied
+    terminal barcodes and 0 elsewhere (no macrostate fitting or inference).
+    Never shows, saves or mutates the input. Returns
+    {'terminal_states': Figure, 'fate_probabilities': Figure}, one panel per
+    terminal state in fate-column order. Both figures are 10 x 8 inches with
+    constrained layout; resize with ``fig.set_size_inches(w, h)`` before display
+    or saving (no size parameters).
+    """
+    from sctidy.velocity_analysis import _plot_adata
+    a = _plot_adata(data)
+    if 'X_umap' not in a.obsm:
+        raise ValueError('input lacks obsm["X_umap"]')
+    embedding = np.asarray(a.obsm['X_umap'])
+    if embedding.shape != (a.n_obs, 2) or embedding.dtype.kind not in 'iuf' or not np.isfinite(embedding).all():
+        raise ValueError('X_umap must be finite real numeric shaped (n_obs, 2)')
+    fate = a.obsm.get('cellrank_fate_probabilities')
+    record = a.uns.get('sctidy', {})
+    record = record.get('analyses', {}) if isinstance(record, dict) else {}
+    record = record.get('cellrank_fate') if isinstance(record, dict) else None
+    if not isinstance(fate, pd.DataFrame) or not isinstance(record, dict):
+        raise ValueError('run_cellrank_fate output (obsm fate DataFrame and analysis record) is required')
+    if not fate.index.equals(a.obs_names) or fate.shape[1] < 1:
+        raise ValueError('fate probabilities must be indexed by obs_names with at least one state')
+    probabilities = fate.to_numpy(dtype=float)
+    if not np.isfinite(probabilities).all():
+        raise ValueError('fate probabilities must be finite')
+    terminal = record.get('terminal_states')
+    if not isinstance(terminal, pd.DataFrame) or not {'terminal_state', 'cell_id'}.issubset(terminal.columns):
+        raise ValueError('cellrank_fate record lacks the terminal_state/cell_id table')
+    states = [str(s) for s in fate.columns]
+    if set(terminal['terminal_state'].astype(str)) != set(states):
+        raise ValueError('terminal-state table does not match fate columns')
+    rows = a.obs_names.get_indexer(terminal['cell_id'].astype(str))
+    if (rows < 0).any():
+        raise ValueError('terminal-state table contains unknown barcodes')
+    memberships = np.zeros(probabilities.shape)
+    memberships[rows, [states.index(str(s)) for s in terminal['terminal_state']]] = 1.0
+    return {
+        'terminal_states': _scatter_grid(embedding, memberships,
+                                         [f'terminal state: {s}' for s in states], _CELLRANK_FIGSIZE),
+        'fate_probabilities': _scatter_grid(embedding, probabilities,
+                                            [f'fate probability: {s}' for s in states], _CELLRANK_FIGSIZE),
+    }

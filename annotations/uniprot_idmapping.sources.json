@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "bytes": 57014931,
+      "downloaded_at": "2026-12-01T08:30:50.103577+00:00",
+      "file": "HUMAN_9606_idmapping_selected.tab.gz",
+      "last_modified": "Wed, 04 Nov 2026 14:15:14 GMT",
+      "sha256": "e299499c2366c62ab099fd3f6217e3f06db9e0354faba4928227a44121c9f9d9",
+      "status": 200,
+      "url": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/idmapping/by_organism/HUMAN_9606_idmapping_selected.tab.gz"
+    },
+    {
+      "bytes": 25238467,
+      "downloaded_at": "2026-12-01T08:31:38.725321+00:00",
+      "file": "MOUSE_10090_idmapping_selected.tab.gz",
+      "last_modified": "Wed, 04 Nov 2026 14:15:14 GMT",
+      "sha256": "e9249f3c20b0c86722834b4b28c830a624e0add6eec247a8004a1b6910dadb71",
+      "status": 200,
+      "url": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/idmapping/by_organism/MOUSE_10090_idmapping_selected.tab.gz"
+    },
+    {
+      "bytes": 3819,
+      "downloaded_at": "2026-12-01T08:31:39.569351+00:00",
+      "file": "README",
+      "last_modified": "Wed, 04 Nov 2026 14:15:14 GMT",
+      "sha256": "d26e86c36180e06f6821d8e778d1fd632818b24ae90b10d4c9e8be9d4fa0d052",
+      "status": 200,
+      "url": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/idmapping/README"
+    },
+    {
+      "bytes": 1125,
+      "downloaded_at": "2026-12-01T08:31:40.413380+00:00",
+      "file": "relnotes.txt",
+      "last_modified": "Wed, 04 Nov 2026 14:17:00 GMT",
+      "sha256": "764d77997cab2d053555fe859aabeb946bef4a93359c30681f560b84ed436e86",
+      "status": 200,
+      "url": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/relnotes.txt"
+    },
+    {
+      "bytes": 144655,
+      "downloaded_at": "2026-12-01T08:31:42.341446+00:00",
+      "file": "reviewed_9606.list",
+      "last_modified": null,
+      "sha256": "21883a8ff24b952b1294dd05198b823d725428e842894005d32baba7bbe03fdf",
+      "status": 200,
+      "url": "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true&format=list",
+      "x_uniprot_release": "2026_04"
+    },
+    {
+      "bytes": 121219,
+      "downloaded_at": "2026-12-01T08:31:44.205511+00:00",
+      "file": "reviewed_10090.list",
+      "last_modified": null,
+      "sha256": "3299a13711399dbdbb50e047e84836de50d95cb4f94898410ba608fed0ad22bf",
+      "status": 200,
+      "url": "https://rest.uniprot.org/uniprotkb/stream?query=organism_id:10090+AND+reviewed:true&format=list",
+      "x_uniprot_release": "2026_04"
+    }
+  ],
+  "filter": "UniProtKB/Swiss-Prot (reviewed) accessions only",
+  "local_directory": "annotations/releases/20261201-uniprot-2026_04",
+  "uniprot_release": "2026_04",
+  "uniprot_release_date": "2026-11-04"
+}

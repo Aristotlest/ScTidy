@@ -1,0 +1,33 @@
+{
+  "upstream": "infercnvpy",
+  "version": "0.6.1",
+  "source_url": "https://github.com/icbi-lab/infercnvpy",
+  "release_url": "https://pypi.org/project/infercnvpy/0.6.1/",
+  "license": "BSD-3-Clause",
+  "origin": "Installed sctidy environment infercnvpy 0.6.1 distribution; full source archived in an external temporary validation directory (not shipped)",
+  "source_sha256": {
+    "__init__.py": "b5229a2f3b2a043f20595195eb365108b935626cf27d2f4cc4b0e4a7eb1c96a1",
+    "_util.py": "0916619ebad9fdb641c851d35aa80cbbd40be701bfb47c021e4a5ca3e77c2909",
+    "datasets/__init__.py": "2ecd607ac16bd9e8e3463906730df6f708573bd5dad50cbd17a2b6222b866516",
+    "datasets/data/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "io/__init__.py": "f79ed338d6253ed70736050be1449f407defd1c51240e59cd382fc4f476a94cc",
+    "io/_genepos.py": "adf787e0a19461a8c18f82f483f9129a48fdfd00e98684f52f9858bb51cace34",
+    "io/_scevan.py": "f2b7b5294d0d9d3c1596674444da8c2d399ff7cb35ca391c5ce8ee54a30d5a83",
+    "pl/__init__.py": "096429184d5539bf3c5922d72861967cfa3fe196d69e728a03fc68363237fcb5",
+    "pl/_chromosome_heatmap.py": "1ba5119b148a934db32ac3027f0bacfbe66f8574cf626c370d115af2523a1f76",
+    "pp/__init__.py": "1ff58e2aa1960f3d41f776abb2d6e5c0757e82d7e9377cdcadcea6e13467a080",
+    "tl/__init__.py": "9b0a72d097fefbbf3a5228d1aa3633084d8d1d32007154db7d9f5921044aa9b1",
+    "tl/_copykat.py": "26855227e90ea75f7cbec1796775319a18075bc7a33e701aba388c2c4060e06f",
+    "tl/_infercnv.py": "bde17e95d1c35905d48973dad6b12a26489f0a9813f70df1f21660f52e1852ab",
+    "tl/_scores.py": "ac7ca5aad9c1370d0f68062f2d2cf007bab6ff6148f327f18dceee0c4e148857"
+  },
+  "license_sha256": "4638306a771c56863e6d4a664b519f44ae7ada16eb83ae0c100467c24478c048",
+  "changes": {
+    "__init__.py": "New package initializer: exports infercnv, cnv_score, ithgex, ithcna and a literal pinned version; no importlib.metadata lookup and no datasets/io/pl/pp/tl imports.",
+    "_infercnv.py": "From tl/_infercnv.py. Relative ._util import; drop itertools, multiprocessing.cpu_count, scanpy.logging, tqdm and tqdm.contrib.concurrent.process_map imports; add warnings. Two logging.warning calls become warnings.warn(UserWarning) with identical messages. process_map over cell chunks replaced by a serial list comprehension calling _infercnv_chunk with the same chunks/arguments in the same order (per-chunk dynamic threshold unchanged). n_jobs default None -> 1; values other than 1 raise ValueError; n_jobs docstring updated. All numerical helpers unchanged.",
+    "_scores.py": "From tl/_scores.py. Only change: relative ._util import.",
+    "_util.py": "Unchanged copy.",
+    "LICENSE": "Unmodified copy of infercnvpy-0.6.1.dist-info/licenses/LICENSE.",
+    "omitted": "tl/_copykat.py (R copykat bridge), tl/__init__.py scanpy wrappers (leiden, pca, umap, tsne), pp (scanpy neighbors wrapper), pl (plotting), io (gene-position annotation via biomart/GTF, SCEVAN import) and datasets are outside the CNV inference/score closure."
+  }
+}

@@ -1,0 +1,45 @@
+# pySCENIC regulon activity tables
+
+The IO/specificity functions below consume saved cell-by-regulon AUC and barcode-indexed metadata. They do not run GRN inference, AUCell scoring, plots, writes, PT analysis, condition contrasts, ORA, or evidence tiers. HC means hierarchical clustering, not high confidence.
+
+Separate optional modules now provide [four-condition raw-AUC responses and sample-grouped elastic-net selection](REGULON_RESPONSE_AND_ENET.md). They do not change the existing HC+pseudotime evidence tiers.
+
+```python
+import pandas as pd
+from sctidy.sc_regulon_io import binarize_pyscenic_activity
+from sctidy.sc_regulon_specificity import summarize_pyscenic_auc, analyze_pyscenic_modules, select_pyscenic_candidates
+
+auc = pd.DataFrame({"TF(+)": [0., 2., 4., None], "TF(-)": [4., 3., 1., 0.]},
+                   index=["cell-1", "cell-2", "cell-3", "cell-4"])
+metadata = pd.DataFrame(
+    {"celltype": ["A", "A", "B", "B"], "sample_id": ["s1", "s2", "s1", "s2"]},
+    index=auc.index,
+)
+summary = summarize_pyscenic_auc(auc, metadata, level="group")
+modules = analyze_pyscenic_modules(auc, metadata, row_cluster_k=2)
+candidates = select_pyscenic_candidates(modules, group_specificity="unique_highest")
+binary = binarize_pyscenic_activity(auc, pd.Series({"TF(+)": 0., "TF(-)": 1.}))
+```
+
+This example is complete synthetic input. AUC input is always a cells x regulons AUC DataFrame (e.g. from `sc_regulon_inference.run_pyscenic_aucell`); ScTidy has no file reader for pySCENIC AUCell exports. Results computed by an external pySCENIC run can be passed as the same DataFrame (for example a CSV loaded with pandas, cells as index and regulons as columns). Thresholds are never read from saved files; estimate them explicitly (below) or pass your own to `binarize_pyscenic_activity`.
+
+Threshold estimation (R `method = "binary"`) is a separate explicit step: `sc_aucell_thresholds.explore_aucell_thresholds(auc, random_seed=1)` ports `AUCell_exploreThresholds` and returns `selected` / `candidates` tables; pass `result['selected']['threshold']` to `binarize_pyscenic_activity(..., missing_threshold='na')` (all-zero regulons have NaN thresholds, as in the R script).
+
+AUC and metadata must have exactly matching unique nonblank string barcodes. AUC is reordered to metadata IDs for computation; unused categorical levels are excluded without changing the input. True NA is missing, zero is observed, values must be finite/nonnegative when observed, and no upper AUC bound is assumed.
+
+By default, group means first average valid cells within each `sample_id` × group × regulon, then average eligible samples equally. `min_cells_per_sample_group` counts valid cells for that regulon. `level="sample"` returns every observed group × observed sample × regulon combination, including absent combinations with zero total cells and NA means; its sample column is named `sample_id` (Naming batch 2). `sample_column=None` explicitly requests cell-weighted group means; sample support and main HC eligibility then remain unavailable.
+
+RSS is cell-weighted over each regulon's own observed cells. The calculation uses natural-log Jensen-Shannon distance directly as returned by SciPy: RSS = 1 - distance (no second square root). An all-missing regulon, zero total mass, or target group with no observed cells yields NA with a distinct reason. Coverage columns expose support differences. Other-group means are equally weighted across finite groups. Sample consistency compares a target sample only when its target and at least one other group are eligible; the rest is the equal-weight mean of its eligible other-group means. Consistency is the fraction of strictly positive paired differences. Undefined comparisons remain NA.
+
+The single global HC tree uses across-group mean z-scores with sample SD (`ddof=1`) and a port of R `stats::dist`/`hclust`/`cutree` (every R distance, minkowski with R's default p=2, and every R linkage; R's first-minimum tie rule and `hcass2` leaf order), not SciPy linkage; `tests/test_r_hclust_oracle.py` matches R merge/height/order/cutree on all 48 method pairs including tied data. Tree eligibility requires at least two groups, finite means in every group, positive total mass, and nonzero across-group SD. Main HC eligibility additionally requires at least two participating samples for the target group. Rows are retained when ineligible. With `row_cluster_k=None`, the observed group count is used, except a single eligible regulon uses `k=1`; with `leaf_order='input'` tied distances follow R's leaf order; the default `'lexical'` clusters in sorted regulon order instead. Explicit `row_cluster_k` above the eligible regulon count raises; choose a valid value for small eligible sets.
+
+With the default `leaf_order='lexical'`, eligible regulons are clustered in sorted order, so `module` and `row_order` do not depend on the AUC column order. `leaf_order='input'` clusters them in AUC column order, as R `stats::hclust` does. That reproduces R's leaf order and its first-seen module numbering. The R oracle `tests/test_regulon_modules_r_oracle.py` runs in the legacy R environment and covers cell mode, sample mode, and sample mode with k=3. In each case `mean_auc`, `rest_mean_auc`, `delta_auc`, `rss`, `nearest_group_gap` and the eligible-row `mean_auc_z` match R's `hc_*` columns within rtol 1e-10. `rss_rank`, `module`, `row_order` (with `input`), tree eligibility, `paired_consistency` and `n_comparable_samples` are identical to R. Differences from R:
+- For ineligible regulons, R sets sd to 1 and outputs a centred z (for example 0), while Python leaves z as NaN.
+- R `hc_mean_auc_rest` becomes NA whenever any group mean is missing, while Python averages only the groups that have a mean.
+- Python always uses the first-appearance order of the metadata as the group order and ignores categorical levels. R uses factor levels, or the first-appearance order of the AUC cells.
+- `row_distance_method` / `row_hclust_method` accept every R `stats::dist` / `hclust` method (exact ports in `_r_hclust`); the defaults are euclidean/complete.
+- `hc_main_eligible` and `candidate_main` are Python's own extensions; `candidate_exploratory` and `candidate_rank` port R `select_pyscenic_candidates` (below).
+
+Candidate selection retains all input rows and adds exploratory and main flags; it does not apply a top-N truncation or any evidence tier. `candidate_exploratory` follows R `select_pyscenic_candidates` (R `hc_candidate` = `hc_difference_candidate`): tree-eligible, finite `rss`, `delta_auc > min_delta_auc` (strict), optional `rss >= min_rss`, `group_specificity` `'highest'` / `'unique_highest'` requiring a non-NA `nearest_group_gap` `>= 0` / `> 0`, and optional non-NA `nearest_group_gap >= min_nearest_group_gap`. Sample support enters only through `min_consistency`: then non-NA `paired_consistency >= min_consistency` and `n_comparable_samples >= min_comparable_samples` are both required; without `min_consistency`, `min_comparable_samples` has no effect, so cell mode (`sample_column=None`) and single-sample groups can be candidates. `min_consistency` without sample information (all `n_comparable_samples` NA, or `attrs['sample_column']` None) raises, as in R. `candidate_rank` (R `hc_selection_rank`, nullable Int64) ranks candidates within each cell group by `rss` desc, `delta_auc` desc, then regulon by code point (R order in the C locale; other R collation locales may order case-differing names differently); non-candidates are NA. `attrs['candidate_selection']` holds R's `settings` list. `candidate_main` (Python only) additionally requires `hc_main_eligible` and at least two participating and comparable samples. R oracle: `tests/test_regulon_select_r_oracle.py` (pipeline in cell and sample mode with `min_consistency` NULL/given, `min_comparable_samples` 1/2/3, every threshold and exact name ties; a hand-built table with values exactly at each threshold and NA fields; error branches): flags, ranks with NA, candidate order and settings identical, gap rtol 1e-10. Native inputs are stricter than R: thresholds must be Python numbers (integral `min_comparable_samples`), `group_specificity` must be an exact choice (no `match.arg` partial matching or `NULL`), and eligibility flags must be non-missing booleans. Threshold application is separate and uses strict `AUC > threshold`; a missing threshold errors unless `missing_threshold="na"` is explicit. Saved thresholds are not read from files; thresholds are either explicit or estimated by the separate `explore_aucell_thresholds` step.
+
+The sample-balanced definition matches the source R `.psm_sample_stats` definition for eligible sample-group means and per-sample equal-rest direction comparisons. Python adds explicit full observed grids, exact barcode alignment, per-regulon eligibility and named support, HC main sample gate, and transparent RSS support/reasons. It uses SciPy for mature numerical primitives rather than copying pySCENIC GPL implementation code. ScTidy release-license review of source-script redistribution remains separate.

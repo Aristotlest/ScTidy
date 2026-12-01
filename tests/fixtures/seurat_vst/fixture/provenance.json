@@ -1,0 +1,20 @@
+{
+  "Seurat": "6.0.1",
+  "SeuratObject": "5.4.0",
+  "R": "R version 4.6.2 (2026-10-29)",
+  "loess_span": 0.3,
+  "cases": {
+    "all": {
+      "n_cells": 240,
+      "n_features": 2135,
+      "nfeatures": 200,
+      "order_identical": true
+    },
+    "A_only": {
+      "n_cells": 140,
+      "n_features": 2135,
+      "nfeatures": 200,
+      "order_identical": true
+    }
+  }
+}

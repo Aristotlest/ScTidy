@@ -1,0 +1,238 @@
+--- upstream/classes.py
++++ vendor/classes.py
+@@ -1,3 +1,5 @@
++# Modified 2026-11-08: function-level closure extraction for ScTidy isolated prototype.
++# Original algorithm bodies preserved; scope adapters are documented in MANIFEST.json.
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ #
+ # This module is a Python port of code from R limma. Original R copyrights:
+@@ -35,22 +37,13 @@
+ 
+ from __future__ import annotations
+ 
+-import functools
+-import inspect
+ import numbers
+ import warnings
+ from copy import deepcopy
+ from typing import Any
+-
+ import numpy as np
+ import pandas as pd
+-
+ from .utils import _as_dense_array
+-
+-# ----------------------------------------------------------------------------
+-# Weight-shape dispatcher (port of R limma's asMatrixWeights)
+-# ----------------------------------------------------------------------------
+-
+ 
+ def _shape_error(name: str, actual, expected, message: str) -> ValueError:
+     """Shape-mismatch error for a genes x samples matrix argument.
+@@ -170,14 +163,17 @@
+     raise ValueError("weights is of unexpected size")
+ 
+ 
+-# ----------------------------------------------------------------------------
+-# Slot-classification tables (port of subsetting.R:84-103 and :107-182)
+-# ----------------------------------------------------------------------------
+-
+ _ELIST_IJ = ("E", "Eb", "weights")
++
++
+ _ELIST_IX = ("genes",)
++
++
+ _ELIST_JX = ("targets", "design")
++
++
+ _ELIST_I: tuple[str, ...] = ()
++
+ 
+ _MARRAYLM_IJ = (
+     "coefficients",
+@@ -187,8 +183,14 @@
+     "lods",
+     "weights",
+ )
++
++
+ _MARRAYLM_IX = ("genes",)
++
++
+ _MARRAYLM_JX: tuple[str, ...] = ()
++
++
+ _MARRAYLM_I = (
+     "Amean",
+     "sigma",
+@@ -199,11 +201,6 @@
+     "F",
+     "F_p_value",
+ )
+-
+-
+-# ----------------------------------------------------------------------------
+-# Helpers
+-# ----------------------------------------------------------------------------
+ 
+ 
+ def _is_anndata(obj: Any) -> bool:
+@@ -285,17 +282,6 @@
+     return arr[i, :] if isinstance(i, slice) else arr[np.atleast_1d(i), :]
+ 
+ 
+-def _slice_cols(x, j):
+-    if x is None:
+-        return None
+-    if isinstance(x, pd.DataFrame):
+-        return x.iloc[j]
+-    arr = np.asarray(x)
+-    if arr.ndim == 1:
+-        return arr[j]
+-    return arr[j, :] if isinstance(j, slice) else arr[np.atleast_1d(j), :]
+-
+-
+ def _slice_1d(x, i):
+     if x is None:
+         return None
+@@ -331,11 +317,6 @@
+     return f"${name}\n{x}\n"
+ 
+ 
+-# ----------------------------------------------------------------------------
+-# Base class
+-# ----------------------------------------------------------------------------
+-
+-
+ class _LargeDataObject(dict):
+     """Shared behaviour for EList and MArrayLM.
+ 
+@@ -478,11 +459,6 @@
+         for name, value in self.items():
+             lines.append(_print_head(value, name))
+         return "\n".join(lines).rstrip() + "\n"
+-
+-
+-# ----------------------------------------------------------------------------
+-# Public classes
+-# ----------------------------------------------------------------------------
+ 
+ 
+ class EList(_LargeDataObject):
+@@ -684,10 +660,6 @@
+                     columns[f"{name}.{label}"] = arr[:, j]
+         return pd.DataFrame(columns, index=row_names)
+ 
+-
+-# ----------------------------------------------------------------------------
+-# Polymorphic input dispatcher
+-# ----------------------------------------------------------------------------
+ 
+ _UNSUPPORTED_WRAPPER_NAMES = {
+     "RGList",
+@@ -990,37 +962,6 @@
+     }
+ 
+ 
+-def _elist_from_layer(y, layer: str | None = None, weights_layer: str | None = None):
+-    """Resolve an AnnData layer selection into an EList at a function's entry.
+-
+-    For functions whose internals call ``get_eawp(y)`` more than once
+-    (the gene-set tests), resolving ``layer`` / ``weights_layer`` once up
+-    front lets those internals stay unchanged. When both are None the
+-    input is returned untouched; otherwise the result carries the same
+-    exprs / weights / probes / targets / design that ``get_eawp`` reads,
+-    so the voom companion-weights and design pickup behave as for an
+-    EList produced by voom in R.
+-    """
+-    if layer is None and weights_layer is None:
+-        return y
+-    eawp = get_eawp(y, layer=layer, weights_layer=weights_layer)
+-    slots = {
+-        "E": eawp["exprs"],
+-        "weights": eawp["weights"],
+-        "genes": eawp["probes"],
+-        "targets": eawp["targets"],
+-        "design": eawp["design"],
+-        # A stored design that cannot be matched (_eawp_design)
+-        "design_error": eawp.get("design_error"),
+-    }
+-    return EList({k: v for k, v in slots.items() if v is not None})
+-
+-
+-# ----------------------------------------------------------------------------
+-# Polymorphic output dispatcher
+-# ----------------------------------------------------------------------------
+-
+-
+ def _frame_like(matrix, original, index=None, columns=None):
+     """A matrix result as a DataFrame with the labels of a DataFrame input
+     (R keeps dimnames); the bare matrix for any other input. ``index`` and
+@@ -1031,20 +972,6 @@
+         # the sample columns: get_eawp drops a leading gene-ID column
+         columns = original.columns[original.shape[1] - np.shape(matrix)[1] :]
+     return pd.DataFrame(matrix, index=original.index if index is None else index, columns=columns)
+-
+-
+-def _keeps_frame_labels(func):
+-    """Decorator for a matrix function whose result is shaped like its first
+-    argument: a DataFrame argument gives a DataFrame result with the same
+-    labels (see _frame_like)."""
+-
+-    first = next(iter(inspect.signature(func).parameters))
+-
+-    @functools.wraps(func)
+-    def wrapper(*args, **kwargs):
+-        return _frame_like(func(*args, **kwargs), args[0] if args else kwargs.get(first))
+-
+-    return wrapper
+ 
+ 
+ def put_eawp(
+@@ -1156,11 +1083,6 @@
+     return {k: v for k, v in {**slots, "E": E}.items() if v is not None}
+ 
+ 
+-# ----------------------------------------------------------------------------
+-# Helper for fit-consuming functions (e_bayes, contrasts_fit, top_table, ...)
+-# ----------------------------------------------------------------------------
+-
+-
+ def _resolve_fit_input(data, key: str):
+     """Resolve the fit input for functions that consume an existing fit.
+ 
+@@ -1240,33 +1162,3 @@
+         fit[slot] = fit[slot].astype(str).tolist()
+     return fit
+ 
+-
+-def get_fit(adata, key: str = "pylimma") -> MArrayLM:
+-    """Extract a fit stored in ``adata.uns[key]`` as a standalone MArrayLM.
+-
+-    pylimma stores AnnData fits as plain dicts (for h5ad compatibility).
+-    This helper returns an independent :class:`MArrayLM` with the name
+-    slots restored to lists (h5ad stores them as arrays).
+-
+-    The fit has no ``targets`` slot: ``adata.obs`` may have been subset,
+-    reordered or edited since the fit was made, so it cannot be
+-    guaranteed to describe the fitted samples. Read ``adata.obs``
+-    directly if you need the sample metadata.
+-
+-    Parameters
+-    ----------
+-    adata : AnnData
+-        Object holding a fit from :func:`lm_fit` / :func:`e_bayes` /
+-        :func:`contrasts_fit` / :func:`treat`.
+-    key : str, default "pylimma"
+-        The ``adata.uns`` entry holding the fit.
+-
+-    Returns
+-    -------
+-    MArrayLM
+-        A deep copy: editing it does not change ``adata.uns[key]``.
+-    """
+-    if not _is_anndata(adata):
+-        raise TypeError(f"get_fit expects an AnnData object; got {type(adata).__name__}")
+-    fit, _, _ = _resolve_fit_input(adata, key)
+-    return MArrayLM(deepcopy(dict(fit)))

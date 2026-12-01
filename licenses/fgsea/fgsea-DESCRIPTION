@@ -1,0 +1,47 @@
+Package: fgsea
+Title: Fast Gene Set Enrichment Analysis
+Version: 1.40.0
+Authors@R: c(person("Gennady", "Korotkevich", role = "aut"),
+             person("Vladimir", "Sukhov", role = "aut"),
+             person("Nikita", "Golikov", role = "aut"),
+             person("Nikolay", "Budin", role = "ctb"),
+             person("Nikita", "Gusak", role = "ctb"),
+             person("Zieman", "Mark", role = "ctb"),
+			 person("Alexey", "Sergushichev", email = "alsergbox@gmail.com", role = c("aut", "cre")))
+Description: The package implements an algorithm for fast gene set enrichment
+    analysis. Using the fast algorithm allows to make more permutations and get
+    more fine grained p-values, which allows to use accurate stantard approaches to
+    multiple hypothesis correction.
+biocViews: GeneExpression, DifferentialExpression, GeneSetEnrichment,
+        Pathways
+Depends: R (>= 4.1)
+Imports: Rcpp, data.table, BiocParallel, stats, ggplot2 (>= 2.2.0),
+        cowplot, grid, fastmatch, Matrix, scales, utils
+Suggests: testthat, knitr, rmarkdown, reactome.db, AnnotationDbi,
+        parallel, org.Mm.eg.db, limma, GEOquery (>= 2.81.21), msigdbr,
+        aggregation, Seurat
+License: MIT + file LICENCE
+LazyData: true
+LinkingTo: Rcpp, BH
+Encoding: UTF-8
+VignetteBuilder: knitr
+URL: https://github.com/alserglab/fgsea/
+BugReports: https://github.com/alserglab/fgsea/issues
+Config/roxygen2/version: 8.0.0
+git_url: https://git.bioconductor.org/packages/fgsea
+git_branch: RELEASE_3_24
+git_last_commit: a32f814
+git_last_commit_date: 2026-11-23
+Repository: Bioconductor 3.24
+Date/Publication: 2026-11-24
+NeedsCompilation: yes
+Packaged: 2026-11-25 01:45:05 UTC; biocbuild
+Author: Gennady Korotkevich [aut],
+  Vladimir Sukhov [aut],
+  Nikita Golikov [aut],
+  Nikolay Budin [ctb],
+  Nikita Gusak [ctb],
+  Zieman Mark [ctb],
+  Alexey Sergushichev [aut, cre]
+Maintainer: Alexey Sergushichev <alsergbox@gmail.com>
+Built: R 4.6.2; x86_64-conda-linux-gnu; 2026-11-27 02:36:45 UTC; unix

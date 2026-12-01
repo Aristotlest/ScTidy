@@ -1,0 +1,32 @@
+{
+  "R": "R version 4.6.2 (2026-10-29)",
+  "harmony": "2.1.0",
+  "RcppArmadillo": "15.8.0.1",
+  "BLAS": "<R reference env>/lib/libopenblasp-r0.3.34.so",
+  "collate": "C",
+  "n_cells": 900,
+  "dims": 20,
+  "configs": {
+    "seurat": {
+      "seed": 42,
+      "vars": "batch",
+      "kmeans_rounds": [10, 7, 5, 5],
+      "objective_harmony": ["113.026146", "60.0894012", "-168.26947", "-178.723221", "-178.898941"],
+      "K": 30
+    },
+    "defaults": {
+      "seed": 1,
+      "vars": "batch",
+      "kmeans_rounds": [4, 4, 4, 4],
+      "objective_harmony": ["137.457336", "91.1391373", "-126.566261", "-142.723618", "-143.240173"],
+      "K": 30
+    },
+    "twocov": {
+      "seed": 3,
+      "vars": ["batch", "donor"],
+      "kmeans_rounds": [20, 7, 5, 5],
+      "objective_harmony": ["120.948647", "73.5811539", "-156.166519", "-165.833328", "-165.961624"],
+      "K": 30
+    }
+  }
+}

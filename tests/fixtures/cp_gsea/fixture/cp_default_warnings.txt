@@ -1,0 +1,1 @@
+For some pathways, in reality P-values are less than 1e-10. You can set the eps argument to zero for better estimation.

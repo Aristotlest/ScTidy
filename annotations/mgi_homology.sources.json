@@ -1,0 +1,29 @@
+[
+  {
+    "bytes": 15112913,
+    "downloaded_at": "2026-11-05T07:55:23.819689+00:00",
+    "file": "HOM_MouseHumanSequence.rpt",
+    "last_modified": "Mon, 02 Nov 2026 13:00:21 GMT",
+    "sha256": "08a8f98f05194d7862eb1a79b48dd3d0a136a86512c5f003b94f02a8c954889d",
+    "status": 200,
+    "url": "https://www.informatics.jax.org/downloads/reports/HOM_MouseHumanSequence.rpt"
+  },
+  {
+    "bytes": 12953169,
+    "downloaded_at": "2026-11-05T07:55:23.747244+00:00",
+    "file": "HGNC_AllianceHomology.rpt",
+    "last_modified": "Mon, 02 Nov 2026 13:00:20 GMT",
+    "sha256": "69698c0964da4e24153b69991acfad8dbc8343c28787068cf14b495953cc88a3",
+    "status": 200,
+    "url": "https://www.informatics.jax.org/downloads/reports/HGNC_AllianceHomology.rpt"
+  },
+  {
+    "bytes": 1991127,
+    "downloaded_at": "2026-11-05T07:55:22.866788+00:00",
+    "file": "HMD_HumanPhenotype.rpt",
+    "last_modified": "Mon, 02 Nov 2026 13:00:20 GMT",
+    "sha256": "33645d579a08db16bd66831e7e41b016b751816a6bd3e8211e4c9fcd058774f0",
+    "status": 200,
+    "url": "https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt"
+  }
+]

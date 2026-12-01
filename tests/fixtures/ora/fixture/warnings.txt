@@ -1,0 +1,5 @@
+hsa_go_all	
+hsa_go_significant	
+hsa_go_simplified	semData is not provided. It will be calculated automatically.
+hsa_go_universe	
+hsa_go_mf	

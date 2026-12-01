@@ -1,0 +1,746 @@
+"""Explicit single-sample 10x orchestration: Cell Ranger gene counts and STARsolo splice counts."""
+
+from pathlib import Path
+import re, os, subprocess, tempfile, warnings, shutil, copy
+import numpy as np
+import pandas as pd
+from scipy import sparse
+import anndata as ad
+from sctidy.starsolo_workflow import plan_starsolo_workflow, run_starsolo, read_starsolo_velocity
+from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan_fields
+from sctidy._threads import single_threaded
+from sctidy import _vendor_env
+
+
+def _reference_bytes(reference):
+    # Only inspect known STAR index metadata, never FASTQ contents.
+    root = Path(reference) / 'star'
+    return sum(
+        (root / name).stat().st_size for name in ('Genome', 'SA', 'SAindex') if (root / name).is_file()
+    )
+
+
+_SAFE = re.compile(r'^[A-Za-z0-9_-]+$')
+_FASTQ = re.compile(r'^(?P<prefix>.+)_S\d+_L\d{3}_R(?P<read>[12])_\d{3}\.fastq(?:\.gz)?$', re.I)
+# Illumina index reads (I1/I2) written by bcl2fastq / cellranger mkfastq; tolerated, never paired.
+_INDEX_FASTQ = re.compile(r'^.+_S\d+_L\d{3}_I[12]_\d{3}\.fastq(?:\.gz)?$', re.I)
+
+
+@single_threaded
+def run_omics_workflow(
+    *, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs
+):
+    """One FASTQ entry, one dict; delegate to existing vendor workflows.
+
+    platform is explicitly single_cell, visium, visium_hd or stereoseq; FASTQ
+    filenames cannot establish the assay. Default run=False plans without writes.
+    Single-cell uses Cell Ranger count only, not implicit velocity analysis;
+    stereoseq uses SAW 8.3 ``saw count`` and always validates the chosen GEF.
+    kwargs are the selected workflow's existing parameters. reader_options
+    supports matrix_file, positions_file and load_images for Visium/HD only.
+    result is None unless run=True and return_result=True, when it is always
+    a ScTidyObject. No H5AD is automatically saved. Native vendor outputs/logs
+    are retained, including on failure; exceptions propagate, not partial success.
+    """
+    platforms = ('single_cell', 'visium', 'visium_hd', 'stereoseq')
+    if platform not in platforms:
+        raise ValueError(
+            f'platform must be explicitly one of {platforms}; FASTQ auto detection is unsupported'
+        )
+    if type(run) is not bool or type(return_result) is not bool:
+        raise ValueError('run and return_result must be bool')
+    if reader_options is not None and not isinstance(reader_options, dict):
+        raise TypeError('reader_options must be a dict or None')
+    options = dict(reader_options or {})
+    if platform not in ('visium', 'visium_hd') and options:
+        raise ValueError('reader_options applies only to Visium/HD')
+    if set(options) - {'matrix_file', 'positions_file', 'load_images'}:
+        raise ValueError('unsupported reader_options; use matrix_file, positions_file, load_images')
+    if 'load_images' in options and type(options['load_images']) is not bool:
+        raise ValueError('load_images must be bool')
+    args = dict(kwargs, sample_id=sample_id, output_dir=output_dir)
+    if platform == 'single_cell':
+        if run:
+            from sctidy.scanpy_workflow import _require_backend
+
+            _require_backend('scanpy', 'h5py')
+        workflow = run_cellranger_workflow(**args, run=run)
+    else:
+        from sctidy.spatial_fastq import run_visium_workflow, run_visium_hd_workflow, run_stereoseq_workflow
+
+        if platform == 'stereoseq':
+            workflow = run_stereoseq_workflow(**args, run=run, return_result=return_result)
+        else:
+            # Image import is opt-in, consistent with the result readers.
+            options.setdefault('load_images', False)
+            runner = run_visium_workflow if platform == 'visium' else run_visium_hd_workflow
+            workflow = runner(**args, run=run, **options)
+    native = None
+    validation = dict(workflow.get('verified_output', {}))
+    if run and platform == 'single_cell':
+        from sctidy.object_io import read_sc_object
+
+        # Existing executor checks files; parsing additionally verifies counts.
+        try:
+            native = read_sc_object(workflow['matrix_path'], format='10x', source_kind='counts').adata
+            if not native.n_obs or not native.n_vars:
+                raise ValueError('empty count axes')
+        except Exception as exc:
+            log = Path(workflow['output_dir']) / 'logs' / f'{sample_id}_cellranger_count.log'
+            raise RuntimeError(f'Cell Ranger output validation failed; outputs retained; see {log}') from exc
+        validation = {
+            'n_obs': native.n_obs,
+            'n_vars': native.n_vars,
+            'total_counts': int(native.layers['counts'].data.sum(dtype=np.float64)),
+        }
+    elif run and return_result:
+        if platform == 'stereoseq':
+            native = workflow['result']
+        else:
+            from sctidy.spatial_io import read_visium, read_visium_hd
+
+            reader = read_visium_hd if platform == 'visium_hd' else read_visium
+            extra = {'bin_size': workflow['bin_size']} if platform == 'visium_hd' else {}
+            native = reader(workflow['outs_dir'], sample_id=sample_id, **extra, **options)
+    result = None
+    if run and return_result:
+        from sctidy.sc_tidy_object import ScTidyObject
+
+        # The legacy single-cell 10x reader aliases counts and X. The unified
+        # workflow result must keep raw counts stable if users later edit X.
+        if 'counts' in native.layers:
+            native.layers['counts'] = native.layers['counts'].copy()
+        result = ScTidyObject(native)
+    # Keep large data only at result, not duplicated inside workflow metadata.
+    workflow = {k: v for k, v in workflow.items() if k != 'result'}
+    output_keys = (
+        'run_dir',
+        'outs_dir',
+        'matrix_path',
+        'matrix_dir',
+        'matrix_h5',
+        'bam',
+        'bam_dir',
+        'native_gef',
+        'gem_path',
+    )
+    outputs = {k: workflow[k] for k in output_keys if k in workflow}
+    outputs['output_dir'] = workflow['output_dir']
+    logs = []
+    if run:
+        logs = (
+            [workflow['log']]
+            if 'log' in workflow
+            else [str(Path(workflow['output_dir']) / 'logs' / f'{sample_id}_cellranger_count.log')]
+        )
+    return {
+        'platform': platform,
+        'status': ('planned' if not run else 'validated' if validation else 'raw_only'),
+        'workflow': workflow,
+        'outputs': outputs,
+        'logs': logs,
+        'validation': validation,
+        'reader_options': options,
+        'result': result,
+    }
+
+
+def _plan_count(
+    sample_id,
+    fastq_dir,
+    transcriptome,
+    output_dir,
+    *,
+    cellranger='cellranger',
+    n_jobs=None,
+    memory_gb=None,
+    include_introns=True,
+    chemistry='auto',
+    total_memory_gb=None,
+):
+    resources = resolve_fastq_resources(
+        memory_gb=memory_gb,
+        total_memory_gb=total_memory_gb,
+        n_jobs=n_jobs,
+        reference_index_bytes=_reference_bytes(transcriptome),
+    )
+    n_jobs, memory_gb = resources['n_jobs'], resources['memory_gb']
+    if (
+        not isinstance(sample_id, str)
+        or not sample_id
+        or sample_id.strip() != sample_id
+        or not _SAFE.fullmatch(sample_id)
+    ):
+        raise ValueError('sample_id must contain only ASCII letters, digits, underscore, hyphen')
+    fq = Path(fastq_dir).resolve()
+    ref = Path(transcriptome).resolve()
+    out = Path(output_dir).resolve()
+    if not fq.is_dir():
+        raise FileNotFoundError(fq)
+    if not ref.is_dir():
+        raise FileNotFoundError(ref)
+    all_fastq = [
+        p.name
+        for p in fq.iterdir()
+        if p.is_file()
+        and re.search(r'\.fastq(?:\.gz)?$', p.name, re.I)
+        and not _INDEX_FASTQ.fullmatch(p.name)
+    ]
+    files = []
+    for name in all_fastq:
+        match = _FASTQ.fullmatch(name)
+        if match is None:
+            raise ValueError(f'unsupported FASTQ filename {name!r}')
+        if match.group('prefix') == sample_id:
+            files.append(name)
+    pairs = {}
+    for name in files:
+        m = _FASTQ.fullmatch(name)
+        if not m:
+            raise ValueError(
+                f'unsupported FASTQ filename {name!r}; expected 10x sample_Sn_Lnnn_R1/2_nnn.fastq[.gz]'
+            )
+        prefix = m.group('prefix')
+        if prefix != sample_id:
+            continue
+        key = re.sub(r'_R[12]_', '_R_', name, flags=re.I)
+        pairs.setdefault(key, set()).add(m.group('read'))
+    if not pairs or any(v != {'1', '2'} for v in pairs.values()):
+        raise ValueError('FASTQ R1/R2 lane/chunk files must be paired')
+    if type(include_introns) is not bool:
+        raise ValueError('include_introns must be bool')
+    if type(n_jobs) is not int or type(memory_gb) is not int or n_jobs < 1 or memory_gb < 1:
+        raise ValueError('n_jobs and memory_gb must be positive integers')
+    run_dir = out / sample_id
+    matrix = run_dir / 'outs' / 'filtered_feature_bc_matrix'
+    bam = run_dir / 'outs' / 'possorted_genome_bam.bam'
+    count = [
+        str(cellranger),
+        'count',
+        '--id',
+        sample_id,
+        '--transcriptome',
+        str(ref),
+        '--fastqs',
+        str(fq),
+        '--sample',
+        sample_id,
+        '--localcores',
+        str(n_jobs),
+        '--localmem',
+        str(memory_gb),
+        '--create-bam',
+        'true',
+        '--include-introns',
+        str(bool(include_introns)).lower(),
+        '--chemistry',
+        chemistry,
+    ]
+    return {
+        'resources': resources,
+        'max_concurrent_samples': 1,
+        'create_bam': True,
+        'sample_id': sample_id,
+        'fastq_dir': str(fq),
+        'transcriptome': str(ref),
+        'include_introns': include_introns,
+        'chemistry': chemistry,
+        'n_jobs': n_jobs,
+        'memory_gb': memory_gb,
+        'output_dir': str(out),
+        'run_dir': str(run_dir),
+        'matrix_dir': str(matrix),
+        'matrix_h5': str(matrix) + '.h5',
+        'matrix_path': str(matrix) + '.h5',
+        'bam': str(bam),
+        'steps': [{'stage': 'cellranger_count', 'argv': count, 'cwd': str(out)}],
+        'tools': {'cellranger': str(cellranger)},
+    }
+
+
+_BACKENDS = ('cellranger', 'starsolo', 'both')
+
+
+def _check_backend(backend):
+    if isinstance(backend, str) and backend == 'velocyto':
+        raise ValueError(
+            "backend='velocyto' was removed: ScTidy no longer runs velocyto or reads "
+            "loom files. Use backend='starsolo' for spliced/unspliced/ambiguous layers "
+            "from STARsolo Velocyto matrices, or backend='cellranger' for gene-expression "
+            "counts only."
+        )
+    if backend is None:
+        raise ValueError(
+            f'backend is required and must be explicitly one of {_BACKENDS}: '
+            "'cellranger' = gene counts only, 'starsolo' = counts plus "
+            "spliced/unspliced/ambiguous, 'both' = independent objects for each"
+        )
+    if not isinstance(backend, str) or backend not in _BACKENDS:
+        raise ValueError(f'backend must be one of {_BACKENDS}; got {backend!r}')
+    return backend
+
+
+@single_threaded
+def plan_cellranger_workflow(
+    sample_id,
+    fastq_dir,
+    transcriptome,
+    output_dir,
+    *,
+    cellranger='cellranger',
+    n_jobs=None,
+    memory_gb=None,
+    include_introns=True,
+    chemistry='auto',
+    total_memory_gb=None,
+):
+    """Plan Cell Ranger count only: gene-expression counts with the retained BAM.
+
+    No splice counts are planned here; spliced/unspliced/ambiguous layers come
+    from the STARsolo backend (fastq_to_object(..., backend='starsolo')).
+    """
+    resources = resolve_fastq_resources(
+        memory_gb=memory_gb,
+        total_memory_gb=total_memory_gb,
+        n_jobs=n_jobs,
+        reference_index_bytes=_reference_bytes(transcriptome),
+    )
+    p = _plan_count(
+        sample_id,
+        fastq_dir,
+        transcriptome,
+        output_dir,
+        cellranger=cellranger,
+        n_jobs=resources['n_jobs'],
+        memory_gb=resources['memory_gb'],
+        include_introns=include_introns,
+        chemistry=chemistry,
+    )
+    p['resources'] = resources
+    return p
+
+
+@single_threaded
+def execute_cellranger_workflow(plan, *, run=False):
+    """Execute a canonical Cell Ranger count plan; run=False returns the plan unchanged."""
+    if type(run) is not bool:
+        raise ValueError('run must be bool')
+    if not run:
+        return plan
+    _reject_renamed_plan_fields(plan, 'plan_cellranger_workflow')
+    original = copy.deepcopy(plan)
+    canonical = plan_cellranger_workflow(
+        original['sample_id'],
+        original['fastq_dir'],
+        original['transcriptome'],
+        original['output_dir'],
+        cellranger=original['tools']['cellranger'],
+        n_jobs=original['n_jobs'],
+        memory_gb=original['memory_gb'],
+        include_introns=original['include_introns'],
+        chemistry=original['chemistry'],
+    )
+    for key in ('steps', 'run_dir', 'matrix_dir', 'bam'):
+        if original.get(key) != canonical[key]:
+            raise ValueError(f'workflow plan {key} does not match canonical plan')
+    found = shutil.which(str(canonical['tools']['cellranger']))
+    if not found:
+        raise FileNotFoundError(f'required executable not found: {canonical["tools"]["cellranger"]}')
+    count = run_cellranger_workflow(
+        canonical['sample_id'],
+        canonical['fastq_dir'],
+        canonical['transcriptome'],
+        canonical['output_dir'],
+        cellranger=str(Path(found).resolve()),
+        n_jobs=canonical['n_jobs'],
+        memory_gb=canonical['memory_gb'],
+        include_introns=canonical['include_introns'],
+        chemistry=canonical['chemistry'],
+        run=True,
+    )
+    canonical.update({k: v for k, v in count.items() if k != 'resources'})
+    # BAM is fixed project policy for BAM-capable vendors; plan fields cannot disable it.
+    canonical['create_bam'] = True
+    canonical['resources'] = {**copy.deepcopy(original['resources']), 'create_bam': True}
+    return canonical
+
+
+def _read_cellranger_counts(cellranger_dir, *, sample_id):
+    """Read Cell Ranger filtered Gene Expression counts as native AnnData; no splice layers."""
+    from sctidy.object_io import read_sc_object
+
+    if (
+        not isinstance(sample_id, str)
+        or not sample_id
+        or sample_id.strip() != sample_id
+        or not _SAFE.fullmatch(sample_id)
+    ):
+        raise ValueError('invalid sample_id')
+    root = Path(cellranger_dir)
+    mtx = root / 'outs' / 'filtered_feature_bc_matrix'
+    h5 = root / 'outs' / 'filtered_feature_bc_matrix.h5'
+    if h5.exists():
+        mtx = h5  # The H5 is authoritative when present; corrupt H5 raises, no MTX fallback.
+    cr = read_sc_object(mtx, format='10x', source_kind='counts').adata
+    if 'feature_type' in cr.var:
+        keep = np.asarray(cr.var['feature_type'].astype(str) == 'Gene Expression')
+    elif 'genome' in cr.var:
+        keep = np.ones(cr.n_vars, dtype=bool)
+    else:
+        raise ValueError('cannot establish Gene Expression features')
+    if not keep.any():
+        raise ValueError('no Gene Expression features in Cell Ranger output')
+    if not keep.all():
+        warnings.warn('non-Gene Expression features excluded from Cell Ranger gene counts', UserWarning)
+    cr = cr[:, keep].copy()
+    cids = list(map(str, cr.obs_names))
+    gids = list(map(str, cr.var_names))
+    if (
+        len(set(cids)) != len(cids)
+        or len(set(gids)) != len(gids)
+        or any(not x or any(ch.isspace() for ch in x) for x in cids + gids)
+    ):
+        raise ValueError('duplicate or blank authoritative IDs')
+    x = cr.X.copy()
+    x = x.tocsr() if sparse.issparse(x) else sparse.csr_matrix(np.asarray(x))
+    xd = x.data
+    if (
+        np.iscomplexobj(xd)
+        or not np.isfinite(xd).all()
+        or (xd < 0).any()
+        or not np.equal(xd, np.floor(xd)).all()
+    ):
+        raise ValueError('Cell Ranger X must contain nonnegative finite integer counts')
+    obs = cr.obs.copy()
+    obs.index = pd.Index([f'{sample_id}:{bc}' for bc in cids])
+    obs['sample_id'] = sample_id
+    obs['original_barcode'] = cids
+    var = cr.var.copy()
+    var.index = pd.Index(gids, name=None)
+    a = ad.AnnData(X=x, obs=obs, var=var)
+    a.layers['counts'] = x.copy()
+    sources = {
+        k: {
+            'kind': 'counts',
+            'origin': 'Cell Ranger raw counts',
+            'backend': 'cellranger',
+            'counting_definition': 'Cell Ranger filtered gene-expression counts',
+        }
+        for k in ('X', 'layer:counts')
+    }
+    a.uns['sctidy'] = {
+        'schema_version': '1.0',
+        'defaults': {'source': 'layer:counts'},
+        'sources': sources,
+        'fastq_workflow': {
+            'backend': 'cellranger',
+            'sample_id': sample_id,
+            'cellranger_dir': str(root.resolve()),
+            'counts_path': str(mtx.resolve()),
+            'counts_format': '10x-h5' if mtx == h5 else '10x-mtx',
+            'bam': str((root / 'outs' / 'possorted_genome_bam.bam').resolve()),
+            'filtered_cells': len(cids),
+            'filtered_genes': len(gids),
+            'velocity_layers': False,
+        },
+    }
+    return a
+
+
+def _private_write_h5ad(a, dest, *, overwrite=False):
+    fd, tmp = tempfile.mkstemp(suffix='.h5ad', dir=dest.parent)
+    os.close(fd)
+    try:
+        a.write_h5ad(tmp)
+        if overwrite:
+            os.replace(tmp, dest)
+        else:
+            os.link(tmp, dest)
+            os.unlink(tmp)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+@single_threaded
+def fastq_to_h5ad(
+    sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs
+):
+    """fastq_to_object with a mandatory explicit output_h5ad; run=True returns native AnnData.
+
+    backend has the same explicit choices as fastq_to_object. 'both' needs an
+    output_h5ad mapping and returns {'cellranger': AnnData, 'starsolo': AnnData}.
+    """
+    if output_h5ad is None:
+        raise ValueError('output_h5ad is required for fastq_to_h5ad')
+    result = fastq_to_object(
+        sample_id,
+        fastq_dir,
+        transcriptome,
+        output_dir,
+        backend=backend,
+        output_h5ad=output_h5ad,
+        run=run,
+        **kwargs,
+    )
+    if not run:
+        return result
+    return {k: v.adata for k, v in result.items()} if isinstance(result, dict) else result.adata
+
+
+@single_threaded
+def run_cellranger_workflow(
+    sample_id,
+    fastq_dir,
+    transcriptome,
+    output_dir,
+    *,
+    cellranger='cellranger',
+    n_jobs=None,
+    memory_gb=None,
+    include_introns=True,
+    chemistry='auto',
+    total_memory_gb=None,
+    run=False,
+):
+    """规划或仅运行 Cell Ranger count；保留原生 H5、MTX 与 BAM。"""
+    if type(run) is not bool:
+        raise ValueError('run must be bool')
+    plan = _plan_count(
+        sample_id,
+        fastq_dir,
+        transcriptome,
+        output_dir,
+        cellranger=cellranger,
+        n_jobs=n_jobs,
+        memory_gb=memory_gb,
+        include_introns=include_introns,
+        chemistry=chemistry,
+        total_memory_gb=total_memory_gb,
+    )
+    plan['steps'] = plan['steps'][:1]
+    plan['tools'] = {'cellranger': str(cellranger)}
+    if not run:
+        return plan
+    found = shutil.which(str(cellranger))
+    if not found:
+        raise FileNotFoundError(f'required executable not found: {cellranger}')
+    if Path(plan['run_dir']).exists():
+        raise FileExistsError(plan['run_dir'])
+    Path(plan['output_dir']).mkdir(parents=True, exist_ok=True)
+    log = Path(plan['output_dir']) / 'logs'
+    log.mkdir(exist_ok=True)
+    step = plan['steps'][0]
+    step['argv'][0] = found
+    logfile = log / (sample_id + '_cellranger_count.log')
+    print(f'Running cellranger_count; log: {logfile}')
+    # Allowlisted child environment; thread variables pinned to 1 as before.
+    env = _vendor_env.vendor_env(martian=True, threads=_vendor_env.pinned_threads('1'))
+    with logfile.open('w') as stream:
+        try:
+            result = subprocess.run(
+                step['argv'], cwd=step['cwd'], stdout=stream, stderr=subprocess.STDOUT, shell=False, env=env
+            )
+        finally:
+            # Martian dumps [environ] NAME=value lines into _log and its .mri.tgz copy.
+            redaction = _vendor_env.redact_martian_logs(plan['run_dir'], sample_id)
+    plan['log_redaction'] = redaction
+    if result.returncode:
+        raise RuntimeError(
+            f'cellranger_count failed; environment values redacted in {_vendor_env.total_redacted(redaction)} Martian log lines; see {logfile}'
+        )
+    if not Path(plan['bam']).is_file():
+        raise RuntimeError('Cell Ranger BAM output missing')
+    h5 = Path(plan['matrix_h5'])
+    mtx = Path(plan['matrix_dir'])
+    if h5.is_file():
+        plan['matrix_path'] = str(h5)
+    elif mtx.is_dir() and all(
+        any((mtx / (n + suffix)).is_file() for suffix in ('', '.gz'))
+        for n in ('matrix.mtx', 'features.tsv', 'barcodes.tsv')
+    ):
+        plan['matrix_path'] = str(mtx)
+    else:
+        raise RuntimeError('Cell Ranger filtered H5 or complete MTX output missing')
+    plan['tools'] = {'cellranger': str(Path(found).resolve())}
+    return plan
+
+
+@single_threaded
+def fastq_to_object(
+    sample_id,
+    fastq_dir,
+    transcriptome,
+    output_dir,
+    *,
+    backend=None,
+    cellranger='cellranger',
+    samtools='samtools',
+    n_jobs=None,
+    memory_gb=None,
+    include_introns=True,
+    chemistry='auto',
+    output_h5ad=None,
+    run=False,
+    star='STAR',
+    starsolo_genome_dir=None,
+    starsolo_whitelist=None,
+    starsolo_chemistry=None,
+    starsolo_strand='Forward',
+    bam_sort_memory_gb=None,
+    total_memory_gb=None,
+):
+    """Plan or sequentially execute explicit 10x counting backends; save only explicitly.
+
+    backend must be given: 'cellranger' (Cell Ranger count; gene counts only,
+    no velocity layers), 'starsolo' (STARsolo Gene + Velocyto; counts plus
+    spliced/unspliced/ambiguous layers) or 'both' (independent objects keyed
+    by backend). The None sentinel only exists to raise a ValueError listing
+    the choices; it is not a usable default.
+    """
+    from collections.abc import Mapping
+    from sctidy.starsolo_workflow import _preflight, _destination
+
+    backend = _check_backend(backend)
+    if type(run) is not bool:
+        raise ValueError('run must be bool')
+    names = ('cellranger', 'starsolo') if backend == 'both' else (backend,)
+    if 'cellranger' in names and transcriptome is None:
+        raise ValueError('the cellranger backend requires an explicit Cell Ranger transcriptome')
+    destinations = {}
+    if output_h5ad is not None:
+        if backend == 'both':
+            if not isinstance(output_h5ad, Mapping) or set(output_h5ad) != set(names):
+                raise ValueError(
+                    'both output_h5ad must map exactly cellranger and starsolo to independent paths'
+                )
+            if any(v is None for v in output_h5ad.values()):
+                raise ValueError('both save paths must not be None')
+            destinations = {k: _destination(output_h5ad[k]) for k in names}
+        else:
+            if isinstance(output_h5ad, Mapping):
+                raise ValueError('single backend output_h5ad must be a path')
+            destinations = {backend: _destination(output_h5ad)}
+        if len(set(destinations.values())) != len(destinations):
+            raise ValueError('backend save paths must be distinct')
+    plans = {}
+    for name in names:
+        out = Path(output_dir) / name if backend == 'both' else output_dir
+        if name == 'cellranger':
+            plans[name] = plan_cellranger_workflow(
+                sample_id,
+                fastq_dir,
+                transcriptome,
+                out,
+                cellranger=cellranger,
+                n_jobs=n_jobs,
+                memory_gb=memory_gb,
+                include_introns=include_introns,
+                chemistry=chemistry,
+                total_memory_gb=total_memory_gb,
+            )
+            plans[name]['backend'] = 'cellranger'
+        else:
+            plans[name] = plan_starsolo_workflow(
+                sample_id,
+                fastq_dir,
+                starsolo_genome_dir,
+                starsolo_whitelist,
+                out,
+                chemistry=starsolo_chemistry,
+                strand=starsolo_strand,
+                star=star,
+                samtools=samtools,
+                n_jobs=n_jobs,
+                memory_gb=memory_gb,
+                bam_sort_memory_gb=bam_sort_memory_gb,
+                total_memory_gb=total_memory_gb,
+            )
+        if name in destinations:
+            plans[name]['output_h5ad'] = str(destinations[name])
+    # Never allow a save path to collide with a native run directory or its contents.
+    for dest in destinations.values():
+        for p in plans.values():
+            root = Path(p['run_dir'])
+            if dest == root or root in dest.parents or dest in root.parents:
+                raise ValueError('output_h5ad must not overlap a native run directory')
+    if not run:
+        return plans if backend == 'both' else plans[backend]
+    # Complete both-backend preflight before starting count or creating directories.
+    for name, p in plans.items():
+        if Path(p['run_dir']).exists():
+            raise FileExistsError(p['run_dir'])
+        if name == 'starsolo':
+            _preflight(p)
+        elif not shutil.which(str(cellranger)):
+            raise FileNotFoundError(f'required executable not found: {cellranger}')
+    from sctidy.sc_tidy_object import ScTidyObject
+
+    results = {}
+    for name, p in plans.items():
+        try:
+            if name == 'cellranger':
+                done = execute_cellranger_workflow(p, run=True)
+                a = _read_cellranger_counts(done['run_dir'], sample_id=sample_id)
+                a.uns['sctidy']['fastq_workflow'].update(
+                    {
+                        'include_introns': done['include_introns'],
+                        'transcriptome': done['transcriptome'],
+                        'chemistry': done['chemistry'],
+                        'tools': done['tools'],
+                        'counts_path': done['matrix_path'],
+                        'bam': done['bam'],
+                        'cellranger_argv': done['steps'][0]['argv'],
+                        'n_jobs': done['n_jobs'],
+                        'memory_gb': done['memory_gb'],
+                    }
+                )
+                obj = ScTidyObject(a, validate='strict')
+            else:
+                done = run_starsolo(
+                    sample_id,
+                    fastq_dir,
+                    starsolo_genome_dir,
+                    starsolo_whitelist,
+                    p['output_dir'],
+                    chemistry=starsolo_chemistry,
+                    strand=starsolo_strand,
+                    star=star,
+                    n_jobs=p['n_jobs'],
+                    memory_gb=p['memory_gb'],
+                    samtools=samtools,
+                    bam_sort_memory_gb=p['bam_sort_memory_gb'],
+                    run=True,
+                )
+                obj = read_starsolo_velocity(done['run_dir'], sample_id=sample_id)
+                obj.adata.uns['sctidy']['fastq_workflow'].update(
+                    {
+                        'star_argv': done['steps'][0]['argv'],
+                        **{
+                            key: done['steps'][i]['argv']
+                            for i, key in enumerate(
+                                ('bam_quickcheck_argv', 'bam_index_argv', 'bam_index_verify_argv'), 1
+                            )
+                        },
+                        'bam': done['bam'],
+                        'bai': done['bai'],
+                        'tools': done['tools'],
+                        'genome_dir': done['genome_dir'],
+                        'whitelist': done['whitelist'],
+                        'protocol': starsolo_chemistry,
+                        'strand': starsolo_strand,
+                        'n_jobs': done['n_jobs'],
+                        'memory_gb': done['memory_gb'],
+                        'bam_sort_memory_gb': done['bam_sort_memory_gb'],
+                    }
+                )
+            if name in destinations:
+                _private_write_h5ad(obj.adata, destinations[name], overwrite=False)
+            results[name] = obj
+        except Exception as exc:
+            if backend == 'both':
+                raise RuntimeError(
+                    f"both backend {name} failed; completed backends={list(results)}; native outputs and explicit saves retained; no rollback: {exc}"
+                ) from exc
+            raise
+    return results if backend == 'both' else results[backend]

@@ -1,0 +1,5 @@
+harmonypy 0.0.10 source closure
+Copyright and GPL-3.0-or-later header retained verbatim in harmony.py.
+LICENSE is the unmodified upstream full license text.
+Only harmony.py is included, byte-identical to the pinned archive.
+See SOURCE_MANIFEST.json for source URL, hashes and release gate.

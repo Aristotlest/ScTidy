@@ -1,0 +1,5 @@
+# Marker-table live KEGG/offline GO ORA; local gene-set kernel remains GSEApy.
+# Live KEGG download uses the standard-library urllib (requests is not required).
+pandas
+GSEApy==1.3.2
+scipy

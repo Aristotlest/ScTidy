@@ -1,0 +1,30 @@
+case	n	step	warnings	messages
+mix_n2	2	bootstrap_0.05		
+mix_n3	3	bootstrap_0.05		
+mix_n4	4	bootstrap_0.05		
+mix_n10	10	smoother		
+mix_n20	20	smoother		
+mix_n50	50	smoother		
+mix_n200	200	smoother		
+mix_n1000	1000	smoother		
+uniform200	200	smoother		
+max_eq_095	31	smoother		
+max_below_095	31	bootstrap_0.05		
+max_eq_090	26	bootstrap_0.05		
+max_below_090	26	bootstrap_0.05		
+on_lambda_grid	29	smoother		
+ties	20	smoother		
+zeros_ones	4	smoother		
+all_half	10	bootstrap_0.05		
+high4	4	smoother		
+smooth_neg	200	bootstrap_0.05		
+all_zero	3	all_zero		
+all_one	2	all_one		
+singleton	1	failed		qvalue::qvalue() could not estimate q-values; the qvalue column is NA and p.adjust is unaffected. Reason: missing values and NaN's not allowed if 'na.rm' is FALSE
+singleton_high	1	failed		qvalue::qvalue() could not estimate q-values; the qvalue column is NA and p.adjust is unaffected. Reason: need at least 2 points to select a bandwidth automatically
+all_below_005	10	failed		qvalue::qvalue() could not estimate q-values; the qvalue column is NA and p.adjust is unaffected. Reason: missing values and NaN's not allowed if 'na.rm' is FALSE
+with_invalid	46	smoother	Invalid p-values detected (NA, non-finite, <0, or >1). qvalue will be computed on valid p-values only.	
+invalid_only	3	no_valid	Invalid p-values detected (NA, non-finite, <0, or >1). qvalue will be computed on valid p-values only.	
+empty	0	empty		
+small3	3	bootstrap_0.05		
+small5	5	bootstrap_0.05		

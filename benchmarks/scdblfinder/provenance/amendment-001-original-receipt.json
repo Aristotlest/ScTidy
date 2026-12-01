@@ -1,0 +1,7 @@
+{
+  "time_utc": "2026-10-30T10:15:23.250372+00:00",
+  "type": "pre-score documentation correction",
+  "old_protocol_sha256": "00011e54c4780ae984f41ee4d963da23458d27fe7961f5f7dd3031dbe9a2ec63",
+  "new_protocol_sha256": "13a1019345359bf19e9df8977d1ff459b4f5331f9049646af1622789167830ad",
+  "reason": "Verified Scrublet0.2.3 direct constructor default expected_doublet_rate=0.1, not scanpy wrapper .06. No real scores run or inspected."
+}

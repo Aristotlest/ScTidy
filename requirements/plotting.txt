@@ -1,0 +1,8 @@
+# Plotting modules use Matplotlib and/or plotnine; some modules import the scientific base through internal helpers
+-r anndata.txt
+matplotlib
+plotnine
+# Required by the explicit LOESS trajectory trend plot; verified 0.5.2 in sctidy.
+scikit-misc
+# Actual text repulsion for volcano labels; verified 1.4.0 in sctidy.
+adjustText

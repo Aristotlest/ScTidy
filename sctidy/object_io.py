@@ -1,0 +1,730 @@
+"""Explicit readers for AnnData, 10x, and named delimited expression tables."""
+from pathlib import Path
+import csv
+import gzip
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import io, sparse
+from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.single_cell import _copy_metadata
+from sctidy._threads import single_threaded
+# Public re-exports: column renaming applied by the readers (rename_columns=True).
+from sctidy.column_names import (standardize_column_names, ColumnsRenamedWarning,  # noqa: F401
+                                 _rename_read, _rename_reads)
+
+
+
+
+_SEURAT_DEFAULTS = {'counts_layer': 'counts', 'data_layer': None, 'scale_layer': None,
+                    'x': 'counts', 'reductions': True, 'feature_policy': 'strict'}
+
+
+def _seurat_options(assay, counts_layer, data_layer, scale_layer, x, reductions, timeout, feature_policy):
+    for name, value in (('assay', assay), ('counts_layer', counts_layer),
+                        ('data_layer', data_layer), ('scale_layer', scale_layer)):
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise TypeError(f'{name} must be a nonempty string or None')
+    if counts_layer is None:
+        raise ValueError('counts_layer is required; counts cannot be fabricated')
+    if x not in ('counts', 'data', 'scale'):
+        raise ValueError('x must be counts, data, or scale')
+    if (x == 'data' and data_layer is None) or (x == 'scale' and scale_layer is None):
+        raise ValueError('x requires the corresponding explicit data_layer/scale_layer')
+    selected = [v for v in (counts_layer, data_layer, scale_layer) if v is not None]
+    if len(set(selected)) != len(selected):
+        raise ValueError('counts/data/scale must select distinct layers')
+    if not isinstance(reductions, bool):
+        raise TypeError('reductions must be boolean')
+    _check_timeout(timeout)
+    if feature_policy not in ('strict', 'union'):
+        raise ValueError('feature_policy must be strict or union')
+    return {'counts': counts_layer, 'data': data_layer, 'scale': scale_layer,
+            'x': x, 'reductions': reductions, 'feature_policy': feature_policy}
+
+
+def _check_timeout(timeout):
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not np.isfinite(timeout) or timeout <= 0:
+        raise ValueError('timeout must be positive and finite')
+
+
+def _r_options(assay, timeout, **seurat):
+    """Seurat options for the R bridge; ``explicit`` lists Seurat-only arguments
+    the caller set (None means "Seurat default"), which R rejects for
+    non-Seurat objects."""
+    explicit = [name for name, value in seurat.items() if value is not None]
+    values = {name: (_SEURAT_DEFAULTS[name] if value is None else value) for name, value in seurat.items()}
+    options = _seurat_options(assay, timeout=timeout, **values)
+    options['explicit'] = explicit
+    return options
+
+
+@single_threaded
+def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts',
+                    data_layer=None, scale_layer=None, x='counts', reductions=True,
+                    feature_policy='strict', rscript=None, timeout=120, rename_columns=True):
+    """Read trusted Seurat collections sequentially into one dict of independent objects.
+
+    A single path uses internal object names (a single RDS uses its file stem).
+    A mapping supplies file aliases; a sequence uses unique file stems. For these
+    multi-file forms, collection keys are ``alias::object`` and single RDS keys
+    are ``alias``. Names containing ``::`` are rejected to avoid ambiguity.
+    object_names selects exact final keys, in requested order. Any failure raises;
+    no partial dictionary is returned. No merge, layer splitting or saving occurs.
+    R must deserialize each source container, but only one selected object is
+    exported/converted at a time. The returned dictionary still resides in memory.
+    Embeddings and missing-UMAP warnings follow the Seurat defaults of
+    ``read_sc_object``; each missing-UMAP warning/report identifies the source
+    file and object. Every selected object must be a Seurat object.
+    ``rename_columns=True`` (default) renames metadata columns to ScTidy names
+    as in ``read_sc_object``, with one ColumnsRenamedWarning for the whole read;
+    ``rename_columns=False`` applies only ``'.'`` -> ``'_'`` as there.
+    """
+    from collections.abc import Mapping, Sequence
+    from sctidy.r_object_bridge import _seurat_batch_catalog, _read_r_adata
+    options = _seurat_options(assay, counts_layer, data_layer, scale_layer, x, reductions, timeout, feature_policy)
+    single = isinstance(paths, (str, Path))
+    if single:
+        files = [(Path(paths).stem, Path(paths))]
+    elif isinstance(paths, Mapping):
+        files = [(name, Path(path)) for name, path in paths.items()]
+    elif isinstance(paths, Sequence) and not isinstance(paths, (str, bytes)):
+        files = [(Path(path).stem, Path(path)) for path in paths]
+    else:
+        raise TypeError('paths must be a path, name-to-path mapping, or path sequence')
+    if not files:
+        raise ValueError('paths must not be empty')
+    aliases = _validated_ids([name for name, _ in files], 'file names')
+    if any('::' in name for name in aliases):
+        raise ValueError('file names must not contain namespace separator ::')
+    requested = None if object_names is None else _validated_ids(object_names, 'object_names').tolist()
+    catalog = {}
+    for alias, path in files:
+        try:
+            info = _seurat_batch_catalog(path, rscript=rscript, timeout=timeout)
+            for name in info['names']:
+                if '::' in name:
+                    raise ValueError('object names must not contain namespace separator ::')
+                key = alias if info['single'] else (name if single else alias + '::' + name)
+                if key in catalog:
+                    raise ValueError(f'ambiguous output key {key!r}')
+                catalog[key] = (path, name, info)
+        except Exception as exc:
+            raise RuntimeError(f'Seurat batch catalog failed for file {str(path)!r}: {exc}') from exc
+    selected = list(catalog) if requested is None else requested
+    missing = [name for name in selected if name not in catalog]
+    if missing:
+        raise ValueError(f'object_names not found: {missing!r}; available: {list(catalog)!r}')
+    result = {}
+    for key in selected:
+        path, name, info = catalog[key]
+        try:
+            a = _read_r_adata(path, assay=assay, rscript=rscript, timeout=timeout,
+                              seurat_options=options, batch_object=name)
+            a.uns['sctidy']['import']['batch_selection'] = {
+                'key': key, 'available': info['names'], 'ignored': info['ignored'],
+                'selected': list(dict.fromkeys(catalog[k][1] for k in selected
+                                                if catalog[k][0] == path))}
+            result[key] = ScTidyObject(a)
+        except Exception as exc:
+            raise RuntimeError(f'Seurat batch import failed for file {str(path)!r}, object {name!r} '
+                               f'(key {key!r}): {exc}') from exc
+    return _rename_reads(result, rename_columns)
+
+
+def _validated_ids(values, label):
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f'{label} must be a sequence of IDs')
+    try:
+        ids = list(values)
+    except TypeError as exc:
+        raise ValueError(f'{label} must be a sequence of IDs') from exc
+    if not ids or any(not isinstance(x, str) or not x.strip() for x in ids):
+        raise ValueError(f'{label} must contain nonempty, nonmissing string IDs')
+    if len(set(ids)) != len(ids):
+        raise ValueError(f'{label} must be unique')
+    return pd.Index(ids)
+
+def _validate_count_values(values):
+    values = np.asarray(values)
+    if values.dtype.kind not in 'iuIf':
+        raise TypeError('counts must be real numeric values (not boolean)')
+    if not np.isfinite(values).all() or (values < 0).any() or not np.equal(values, np.floor(values)).all():
+        raise ValueError('counts must be finite nonnegative integers')
+
+def _counts_matrix(counts):
+    if isinstance(counts, ad.AnnData):
+        raise TypeError('counts must be a two-dimensional numeric matrix')
+    if sparse.issparse(counts):
+        if counts.ndim != 2:
+            raise TypeError('counts must be a two-dimensional real numeric sparse matrix')
+        coo = counts.copy().tocoo(copy=True)
+        if coo.dtype.kind not in 'iuIf':
+            raise TypeError('counts must be a two-dimensional real numeric sparse matrix')
+        _validate_count_values(coo.data)
+        matrix = sparse.csr_matrix(coo)
+        matrix.sum_duplicates()
+        _validate_count_values(matrix.data)
+        return matrix
+    if isinstance(counts, dict):
+        raise TypeError('counts must be a two-dimensional numeric matrix')
+    if isinstance(counts, pd.DataFrame):
+        if not all(pd.api.types.is_numeric_dtype(dtype) and not pd.api.types.is_bool_dtype(dtype) for dtype in counts.dtypes):
+            raise TypeError('counts DataFrame must contain real numeric values')
+        _validate_count_values(counts.to_numpy())
+        matrix = counts.to_numpy(copy=True)
+        return matrix
+    if isinstance(counts, np.ndarray):
+        if counts.ndim != 2 or counts.dtype.kind not in 'iuIf':
+            raise TypeError('counts must be a two-dimensional real numeric ndarray')
+        _validate_count_values(counts)
+        return counts.copy()
+    raise TypeError('counts must be a numeric DataFrame, ndarray, or scipy sparse matrix')
+
+def _metadata(frame, ids, label):
+    if frame is None:
+        return pd.DataFrame(index=ids.copy())
+    if not isinstance(frame, pd.DataFrame):
+        raise TypeError(f'{label} must be a pandas DataFrame')
+    index = _validated_ids(frame.index, f'{label} index')
+    if len(index) != len(ids) or set(index) != set(ids):
+        raise ValueError(f'{label} IDs must exactly match counts IDs')
+    if not frame.columns.is_unique or any(not isinstance(c, str) or not c.strip() for c in frame.columns):
+        raise ValueError(f'{label} columns must be unique nonempty strings')
+    return _copy_metadata(frame.loc[list(ids)])
+
+@single_threaded
+def create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None,
+                     data_type='single_cell', value_type=None):
+    """Create a ScTidyObject from an obs-by-feature matrix.
+
+    data_type='single_cell' (default): ``counts`` are raw cell-by-feature
+    counts (``value_type`` must stay None). data_type='bulk': ``counts`` is a
+    samples-by-genes matrix whose scale ``value_type`` is required (counts,
+    tpm, fpkm, protein, log_expression; see ``read_sc_object``); duplicate
+    sample/gene IDs raise and ``uns['sctidy']`` records data_type/value_type.
+    """
+    if data_type not in ('single_cell', 'bulk'):
+        raise ValueError("create_sc_object data_type must be 'single_cell' or 'bulk'")
+    if data_type == 'bulk':
+        return _create_bulk(counts, obs=obs, var=var, obs_ids=obs_ids, feature_ids=feature_ids,
+                            value_type=value_type)
+    if value_type is not None:
+        raise ValueError("value_type applies only to data_type='bulk'; single-cell input is raw counts")
+    matrix = _counts_matrix(counts)
+    if len(matrix.shape) != 2 or matrix.shape[0] == 0 or matrix.shape[1] == 0:
+        raise ValueError('counts must have nonempty observation and feature axes')
+    if isinstance(counts, pd.DataFrame):
+        row_ids = _validated_ids(counts.index, 'counts index')
+        col_ids = _validated_ids(counts.columns, 'counts columns')
+        if obs_ids is not None and _validated_ids(obs_ids, 'obs_ids').tolist() != row_ids.tolist():
+            raise ValueError('obs_ids must exactly match DataFrame index order')
+        if feature_ids is not None and _validated_ids(feature_ids, 'feature_ids').tolist() != col_ids.tolist():
+            raise ValueError('feature_ids must exactly match DataFrame columns order')
+    else:
+        if obs_ids is None or feature_ids is None:
+            raise ValueError('obs_ids and feature_ids are required for ndarray and sparse counts')
+        row_ids = _validated_ids(obs_ids, 'obs_ids')
+        col_ids = _validated_ids(feature_ids, 'feature_ids')
+    if matrix.shape != (len(row_ids), len(col_ids)):
+        raise ValueError('counts shape must match observation and feature IDs')
+    obs_frame = _metadata(obs, row_ids, 'obs')
+    var_frame = _metadata(var, col_ids, 'var')
+    a = ad.AnnData(X=matrix.copy(), obs=obs_frame, var=var_frame)
+    a.layers['counts'] = a.X.copy()
+    a.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
+                       'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0'}
+    return ScTidyObject(a)
+
+def _create_bulk(values, *, obs, var, obs_ids, feature_ids, value_type):
+    _check_value_type(value_type)
+    if isinstance(values, pd.DataFrame):
+        sample_ids, gene_ids = values.index, values.columns
+        for given, actual, label in ((obs_ids, sample_ids, 'obs_ids'), (feature_ids, gene_ids, 'feature_ids')):
+            if given is not None and list(map(str, given)) != list(map(str, actual)):
+                raise ValueError(f'{label} must exactly match the DataFrame axis order')
+        try:
+            matrix = values.to_numpy(dtype=float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError('bulk values must be numeric') from exc
+    else:
+        if obs_ids is None or feature_ids is None:
+            raise ValueError('obs_ids (samples) and feature_ids (genes) are required for array input')
+        sample_ids, gene_ids = obs_ids, feature_ids
+        matrix = values.toarray() if sparse.issparse(values) else np.asarray(values, dtype=float)
+    sample_ids = pd.Index(sample_ids).astype(str)
+    _duplicates(sample_ids, 'sample')
+    obs_frame = _sample_metadata(obs, sample_ids)
+    var_frame = None if var is None else _metadata(var, _validated_ids(pd.Index(gene_ids).astype(str), 'genes'), 'var')
+    return _bulk_object(matrix, sample_ids, gene_ids, value_type, obs=obs_frame, var=var_frame)
+
+
+def _open(path, mode='rt'):
+    return gzip.open(path, mode) if str(path).lower().endswith('.gz') else open(path, mode)
+
+def _check_counts(x):
+    vals=x.data if sparse.issparse(x) else np.asarray(x)
+    if not np.isfinite(vals).all() or (vals<0).any() or not np.equal(vals,np.floor(vals)).all(): raise ValueError('counts must be finite nonnegative integers')
+
+def _manifest(a, source_kind=None, fmt='h5ad'):
+    if source_kind not in (None,'counts','unknown'): raise ValueError("source_kind supports only 'counts' or 'unknown'")
+    if source_kind=='counts': _check_counts(a.X)
+    if source_kind is not None:
+        r=a.uns.get('sctidy',{})
+        if not isinstance(r,dict): raise ValueError('existing uns[sctidy] must be a mapping')
+        r=dict(r); src=dict(r.get('sources',{}))
+        old=src.get('X',{}).get('kind') if isinstance(src.get('X',{}),dict) else None
+        if old is not None and old != 'unknown' and old != source_kind: raise ValueError('source_kind conflicts with registered X kind')
+        src['X']={'kind':source_kind}; r['sources']=src; r.setdefault('defaults',{}).setdefault('source','X'); r.setdefault('schema_version','1.0'); r.setdefault('import',{})['format']=fmt; a.uns['sctidy']=r
+    return ScTidyObject(a)
+
+def _read_table(path):
+    sep='\t' if '.tsv' in str(path).lower() else ','
+    with _open(path, 'rt') as stream:
+        header=next(csv.reader(stream, delimiter=sep), None)
+    if not header or len(header)!=len(set(header)):
+        raise ValueError('matrix table has duplicate or missing column headers')
+    table=pd.read_csv(path,sep=sep,dtype=str,index_col=0,keep_default_na=False)
+    if table.index.hasnans or any(not str(x).strip() for x in table.index): raise ValueError('matrix axis IDs must be nonempty')
+    table=table.replace('',np.nan)
+    if table.shape[1]<1: raise ValueError('matrix table must include an ID column and at least one value column')
+    try: table=table.apply(pd.to_numeric,errors='raise')
+    except (TypeError,ValueError) as e: raise ValueError('matrix values must be numeric; empty fields are missing') from e
+    return table
+
+
+def _read_metadata(path, id_column):
+    sep='\t' if '.tsv' in str(path).lower() else ','
+    md=pd.read_csv(path,sep=sep,dtype={id_column:str},keep_default_na=False,na_values=[''])
+    if id_column not in md: raise ValueError(f'metadata missing ID column {id_column!r}')
+    ids=md[id_column]
+    if ids.isna().any() or ids.str.strip().eq('').any(): raise ValueError('metadata IDs must be nonempty')
+    return md
+
+def _read_single_cell(path, *, format='auto', object_name=None, assay=None, source_kind=None, rscript=None,
+                      matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None,
+                      metadata_id_column='obs_id', timeout=None, seurat=None):
+    # CSV/TSV metadata preserve literal NA; only empty non-ID fields are missing.
+    # Delimited files cannot restore R factor levels or ordered status.
+    if object_name is not None and (not isinstance(object_name, str) or not object_name.strip()): raise TypeError('object_name must be a nonempty string or None')
+    p=Path(path)
+    if p.is_dir() is False and not p.is_file(): raise FileNotFoundError(p)
+    fmt=format.lower()
+    if fmt=='rda': fmt='rdata'
+    if fmt=='rds' and object_name is not None: raise ValueError('object_name applies only to RData/rda inputs')
+    if not p.exists(): raise FileNotFoundError(p)
+    if source_kind not in (None,'counts','unknown'): raise ValueError('invalid source_kind')
+    if fmt in ('auto','csv','tsv') and p.is_dir() and matrix_file and str(matrix_file).lower().endswith(('.csv','.tsv','.csv.gz','.tsv.gz')):
+        if feature_file or barcode_file: raise ValueError('named matrix cannot also specify feature/barcode files')
+        mp=Path(matrix_file); p=mp if mp.is_absolute() else p/mp; matrix_file=None; fmt='tsv' if '.tsv' in p.name.lower() else 'csv'
+    if fmt not in ('auto','h5ad','10x','mtx','csv','tsv','rds','rdata','rda'): raise ValueError(f'unsupported format {format!r}')
+    if fmt=='auto' and p.is_dir() and matrix_file: fmt='mtx'
+    if fmt=='auto':
+        if p.is_dir():
+            h5=list(p.glob('*.h5ad'))+list(p.glob('*.h5'))
+            m=list(p.glob('matrix.mtx*')); f=list(p.glob('features.tsv*'))+list(p.glob('genes.tsv*')); b=list(p.glob('barcodes.tsv*'))
+            complete=bool(m and f and b)
+            candidates=(['10x' if x.suffix=='.h5' else 'h5ad' for x in h5]) + (['mtx'] if complete else [])
+            if len(candidates)!=1: raise ValueError('directory must contain exactly one supported input; ambiguous or incomplete directory')
+            fmt=candidates[0]
+            if h5: p=h5[0]
+            elif fmt=='mtx': fmt='10x'
+        else:
+            ext=p.name.lower()
+            fmt='h5ad' if ext.endswith('.h5ad') else 'rdata' if ext.endswith(('.rdata','.rda')) else 'rds' if ext.endswith('.rds') else 'csv' if '.csv' in ext else 'tsv' if '.tsv' in ext else '10x' if ext.endswith('.h5') else 'auto'
+            if fmt=='auto': raise ValueError('cannot infer supported format from path')
+    if fmt not in ('rds','rdata','rda') and (object_name is not None or assay is not None or rscript is not None or timeout is not None):
+        raise ValueError('object_name, assay, rscript, timeout apply only to R inputs')
+    if fmt not in ('rds','rdata','rda') and seurat['explicit']:
+        raise ValueError(f"{seurat['explicit']} apply only to Seurat R inputs")
+    if fmt=='h5ad':
+        if any(v is not None for v in (matrix_file,feature_file,barcode_file,metadata_file,orientation)) or metadata_id_column!='obs_id': raise ValueError('matrix/metadata options are not applicable to h5ad')
+        if object_name is not None or assay is not None: raise ValueError('object_name and assay apply only to R inputs')
+        return _manifest(ad.read_h5ad(p),source_kind,'h5ad')
+    if fmt in ('rds','rdata','rda'):
+        if any(v is not None for v in (matrix_file,feature_file,barcode_file,metadata_file)) or metadata_id_column!='obs_id': raise ValueError('matrix/metadata options are not applicable to R inputs')
+        from sctidy.r_object_bridge import _read_r_object
+        a=_read_r_object(p,format=fmt,object_name=object_name,assay=assay,source_kind=source_kind,rscript=rscript,
+                         orientation=orientation,timeout=120 if timeout is None else timeout,seurat=seurat)
+        return _manifest(a,None,'r')
+    if fmt in ('csv','tsv'):
+        if orientation not in ('features_by_cells','cells_by_features'): raise ValueError('delimited matrix requires explicit orientation')
+        if feature_file or barcode_file: raise ValueError('feature_file/barcode_file are not used for named delimited matrices')
+        if matrix_file: raise ValueError('matrix_file requires a folder input')
+        table=_read_table(p); mat=table.to_numpy()
+        if orientation=='features_by_cells': mat=mat.T; obs=table.columns.astype(str); var=table.index.astype(str)
+        else: obs=table.index.astype(str); var=table.columns.astype(str)
+        a=ad.AnnData(sparse.csr_matrix(mat),obs=pd.DataFrame(index=obs),var=pd.DataFrame(index=var))
+        if metadata_file:
+            mdpath=Path(metadata_file); mdpath=mdpath if mdpath.is_absolute() else (p if p.is_dir() else p.parent)/mdpath
+            md=_read_metadata(mdpath,metadata_id_column)
+            if metadata_id_column not in md: raise ValueError(f'metadata missing ID column {metadata_id_column!r}')
+            ids=md.pop(metadata_id_column).astype(str)
+            if ids.duplicated().any() or set(ids)!=set(obs): raise ValueError('metadata IDs must exactly match matrix cell IDs')
+            md.index=ids; a.obs=md.loc[list(obs)].copy()
+        a.uns['sctidy']={'sources':{'X':{'kind':source_kind or 'unknown'}},'defaults':{'source':'X'},'schema_version':'1.0','import':{'format':fmt}}
+        return _manifest(a,source_kind,fmt)
+    if fmt in ('10x','mtx'):
+        if matrix_file:
+            mp=Path(matrix_file); mp=mp if mp.is_absolute() else p/mp
+            if not mp.exists(): raise ValueError(f'matrix file does not exist: {mp}')
+            if not feature_file or not barcode_file: raise ValueError('explicit MTX requires feature_file and barcode_file')
+            fp=Path(feature_file); bp=Path(barcode_file); fp=fp if fp.is_absolute() else p/fp; bp=bp if bp.is_absolute() else p/bp
+            if not fp.exists() or not bp.exists(): raise ValueError('feature_file or barcode_file does not exist')
+            if orientation not in ('features_by_cells','cells_by_features'): raise ValueError('explicit MTX requires orientation')
+        else:
+            if p.is_file() and fmt=='10x':
+                if any(v is not None for v in (feature_file,barcode_file,metadata_file,orientation)) or metadata_id_column!='obs_id': raise ValueError('matrix/metadata options are not applicable to 10x H5')
+                if source_kind=='unknown': raise ValueError('source_kind conflicts with known 10x counts')
+                import scanpy as sc
+                a=sc.read_10x_h5(p,gex_only=False)
+                if 'gene_ids' not in a.var: raise ValueError('10x H5 has no gene IDs')
+                a.var['gene_name']=a.var_names.to_numpy(); a.var_names=a.var['gene_ids'].astype(str)
+                if 'feature_types' in a.var: a.var['feature_type']=a.var['feature_types'].to_numpy()
+                _check_counts(a.X)
+                if not a.var_names.is_unique: raise ValueError('duplicate 10x feature IDs')
+                a.layers['counts']=a.X; a.uns['sctidy']={'sources':{'X':{'kind':'counts'},'layer:counts':{'kind':'counts'}},'defaults':{'source':'layer:counts'},'schema_version':'1.0','import':{'format':'10x-h5'}}
+                return ScTidyObject(a)
+            mats=list(p.glob('matrix.mtx*')); feats=list(p.glob('features.tsv*'))+list(p.glob('genes.tsv*')); bars=list(p.glob('barcodes.tsv*'))
+            if len(mats)!=1 or len(feats)!=1 or len(bars)!=1: raise ValueError('directory must contain exactly one complete MTX set')
+            mp,fp,bp=mats[0],feats[0],bars[0]; orientation='features_by_cells'
+        with _open(mp,'rb') as f: matrix=io.mmread(f)
+        matrix=sparse.csr_matrix(matrix)
+        features=pd.read_csv(fp,sep='\t',header=None,dtype=str,keep_default_na=False)
+        cells=pd.read_csv(bp,sep='\t',header=None,dtype=str,keep_default_na=False).iloc[:,0].tolist()
+        if any(not str(x).strip() for x in features.iloc[:,0]) or any(not x.strip() for x in cells): raise ValueError('feature and barcode IDs must be nonempty')
+        if features.iloc[:,0].duplicated().any() or len(set(cells))!=len(cells): raise ValueError('feature and barcode IDs must be unique')
+        if orientation=='features_by_cells': matrix=matrix.T.tocsr()
+        if matrix.shape!=(len(cells),len(features)): raise ValueError('MTX dimensions do not match axes/orientation')
+        var=pd.DataFrame(index=pd.Index(features.iloc[:,0]));
+        if features.shape[1]>1: var['gene_name']=features.iloc[:,1].values
+        if features.shape[1]>2: var['feature_type']=features.iloc[:,2].values
+        if metadata_file:
+            mdpath=Path(metadata_file); mdpath=mdpath if mdpath.is_absolute() else (p if p.is_dir() else p.parent)/mdpath
+            md=_read_metadata(mdpath,metadata_id_column)
+            if metadata_id_column not in md: raise ValueError(f'metadata missing ID column {metadata_id_column!r}')
+            ids=md.pop(metadata_id_column).astype(str)
+            if ids.duplicated().any() or set(ids)!=set(cells): raise ValueError('metadata IDs must exactly match matrix cell IDs')
+            md.index=ids; obs=md.loc[cells].copy()
+        else: obs=pd.DataFrame(index=cells)
+        a=ad.AnnData(matrix,obs=obs,var=var)
+        if fmt=='10x' and source_kind=='unknown': raise ValueError('source_kind conflicts with known 10x counts')
+        kind=source_kind or ('counts' if fmt=='10x' else 'unknown')
+        if kind=='counts': _check_counts(a.X)
+        a.uns['sctidy']={'sources':{'X':{'kind':kind}},'defaults':{'source':'X'},'schema_version':'1.0','import':{'format':'10x-mtx' if fmt=='10x' else 'mtx'}}
+        if fmt=='10x':
+            a.layers['counts']=a.X
+            a.uns['sctidy']['sources']['layer:counts']={'kind':'counts'}
+            a.uns['sctidy']['defaults']['source']='layer:counts'
+        return ScTidyObject(a)
+    raise ValueError(f'unsupported format {format!r}')
+
+
+DATA_TYPES = ('single_cell', 'auto', 'visium', 'visium_hd', 'stereoseq', 'bulk')
+VALUE_TYPES = ('counts', 'tpm', 'fpkm', 'protein', 'log_expression')
+BULK_ORIENTATIONS = ('genes_by_samples', 'samples_by_genes')
+
+
+@single_threaded
+def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None,
+                   source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None,
+                   barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id',
+                   counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None,
+                   feature_policy=None, value_type=None, samples=None, gene_column=None,
+                   rename_columns=True, **platform_options):
+    """Read one single-cell, spatial or bulk input into one ScTidyObject.
+
+    data_type
+        'single_cell' (default): h5ad, 10x H5/MTX, MTX, CSV/TSV matrices and
+        trusted R objects (RDS/RData). 'visium', 'visium_hd', 'stereoseq':
+        the spatial readers; their options (``sample_id``, ``bin_size``,
+        ``library_id``, ...) are passed through ``platform_options``.
+        'bulk': a samples-by-genes table, see below. 'auto' uses platform
+        directory signatures, never expression values: Visium/Visium HD
+        directories, SAW ``.gef``/``.gem[.gz]`` (Stereo-seq) and ``.h5ad``; a bare 10x
+        matrix cannot establish single-cell versus spatial origin.
+
+    R inputs
+        R first reports the object class. Seurat objects always use the Seurat
+        path: one assay (default DefaultAssay), mandatory ``counts_layer``
+        (default 'counts'), optional ``data_layer``/``scale_layer``, ``x`` in
+        counts/data/scale, ``reductions`` (default True; a missing 'umap'
+        reduction warns) and ``feature_policy`` ('strict' or 'union' for split
+        counts). SingleCellExperiment objects and matrices use the generic
+        path; a matrix requires ``orientation`` ('features_by_cells' or
+        'cells_by_features'). Seurat-only options raise for them, and any other
+        class raises with its class name. Rscript is located from ``rscript=``,
+        then $SCTIDY_RSCRIPT, $R_HOME/bin/Rscript, an Rscript next to the
+        running Python, and PATH. R deserialization is not a sandbox: read
+        trusted files only. See docs/OBJECT_IMPORT.md.
+
+    Bulk (data_type='bulk')
+        A CSV/TSV[.gz] table. ``value_type`` is required: 'counts' (finite
+        non-negative integers), 'tpm', 'fpkm' (finite, non-negative),
+        'protein' (non-negative, missing allowed) or 'log_expression'
+        (missing allowed). ``orientation`` is 'genes_by_samples' (default)
+        or 'samples_by_genes'; the first column holds the row IDs and every
+        other column must be numeric. For genes_by_samples tables with
+        annotation columns, ``gene_column`` names the gene ID column and other
+        text columns become ``var`` annotations. ``samples`` (DataFrame indexed
+        by sample ID, or a CSV/TSV whose first column is the sample ID) must
+        list exactly the matrix samples. Duplicate IDs raise. The object is
+        samples x genes and ``uns['sctidy']`` records data_type and value_type.
+
+    Column names
+        ``rename_columns=True`` (default) renames obs/var metadata columns to
+        ScTidy names (``column_names.standardize_column_names``): ``'.'`` ->
+        ``'_'`` (``percent.mt`` -> ``pct_mt``), Seurat ``RNA_snn_res.0.5`` ->
+        ``seurat_louvain_res_0_5`` (algorithm inferred), scanpy ``leiden`` ->
+        ``scanpy_leiden_res_{r}``, scanpy cell QC (``total_counts`` ->
+        ``nCount_RNA``, checked against counts), cell-cycle and Scrublet
+        columns. Bulk objects (including the ``samples`` table) only get the
+        ``'.'`` -> ``'_'`` rule. One ColumnsRenamedWarning lists every change
+        and the mapping is kept in ``uns['sctidy']['import']['renamed_columns']``.
+        A scanpy QC column whose Seurat twin is present (``percent.mt`` +
+        ``pct_counts_mt``, ``nCount_RNA`` + ``total_counts``, ...) is merged into
+        the canonical name when the values agree (status ``merged``) and raises
+        otherwise. ``rename_columns=False`` applies only the syntactic rule:
+        every ``'.'`` in an obs/var column name becomes ``'_'`` (``percent.mt``
+        -> ``percent_mt``, ``RNA_snn_res.0.5`` -> ``RNA_snn_res_0_5``), with no
+        fixed QC, cluster, scanpy QC, cell-cycle or Scrublet renames; collisions
+        raise, and the warning and uns record are the same.
+    """
+    if data_type not in DATA_TYPES:
+        raise ValueError(f'data_type must be one of {DATA_TYPES}, got {data_type!r}')
+    if not isinstance(rename_columns, (bool, np.bool_)):
+        raise TypeError('rename_columns must be True or False')
+    return _rename_read(_read_object(path, data_type=data_type, format=format, object_name=object_name,
+        assay=assay, source_kind=source_kind, rscript=rscript, timeout=timeout, matrix_file=matrix_file,
+        feature_file=feature_file, barcode_file=barcode_file, metadata_file=metadata_file,
+        orientation=orientation, metadata_id_column=metadata_id_column, counts_layer=counts_layer,
+        data_layer=data_layer, scale_layer=scale_layer, x=x, reductions=reductions,
+        feature_policy=feature_policy, value_type=value_type, samples=samples, gene_column=gene_column,
+        **platform_options), rename_columns)
+
+
+def _read_object(path, *, data_type, format, object_name, assay, source_kind, rscript, timeout,
+                 matrix_file, feature_file, barcode_file, metadata_file, orientation,
+                 metadata_id_column, counts_layer, data_layer, scale_layer, x, reductions,
+                 feature_policy, value_type, samples, gene_column, **platform_options):
+    p = Path(path)
+    if not p.exists():
+        raise FileNotFoundError(p)
+    single_cell_args = {'object_name': object_name, 'assay': assay, 'source_kind': source_kind,
+                        'rscript': rscript, 'timeout': timeout, 'feature_file': feature_file,
+                        'barcode_file': barcode_file, 'metadata_file': metadata_file,
+                        'counts_layer': counts_layer, 'data_layer': data_layer, 'scale_layer': scale_layer,
+                        'x': x, 'reductions': reductions, 'feature_policy': feature_policy}
+    if metadata_id_column != 'obs_id':
+        single_cell_args['metadata_id_column'] = metadata_id_column
+    bulk_args = {'value_type': value_type, 'samples': samples, 'gene_column': gene_column}
+    if data_type == 'auto':
+        data_type = _platform_signature(p)
+    if data_type == 'bulk':
+        _reject(single_cell_args, 'single-cell/R inputs', data_type)
+        _reject(platform_options, 'spatial inputs', data_type)
+        if matrix_file is not None:
+            raise ValueError("matrix_file does not apply to data_type='bulk'; pass the table path")
+        return _read_bulk(p, format=format, value_type=value_type, samples=samples,
+                          orientation=orientation, gene_column=gene_column)
+    _reject(bulk_args, "data_type='bulk'", data_type)
+    if data_type == 'single_cell':
+        if platform_options:
+            raise TypeError(f'unexpected keyword arguments for single-cell inputs: {sorted(platform_options)}')
+        if timeout is not None:
+            _check_timeout(timeout)
+        seurat = _r_options(assay, 120 if timeout is None else timeout,
+                            counts_layer=counts_layer, data_layer=data_layer, scale_layer=scale_layer,
+                            x=x, reductions=reductions, feature_policy=feature_policy)
+        return _read_single_cell(p, format=format, object_name=object_name, assay=assay,
+                                 source_kind=source_kind, rscript=rscript, matrix_file=matrix_file,
+                                 feature_file=feature_file, barcode_file=barcode_file,
+                                 metadata_file=metadata_file, orientation=orientation,
+                                 metadata_id_column=metadata_id_column, timeout=timeout, seurat=seurat)
+    _reject(single_cell_args, 'single-cell/R inputs', data_type)
+    if orientation is not None:
+        raise ValueError(f'orientation does not apply to data_type={data_type!r}')
+    if format != 'auto':
+        raise ValueError(f"format does not apply to data_type={data_type!r}; leave format='auto'")
+    if matrix_file is not None:
+        platform_options['matrix_file'] = matrix_file
+    # Lazy imports avoid the spatial_io -> object_io dependency cycle.
+    from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
+    readers = {'visium': read_visium, 'visium_hd': read_visium_hd, 'stereoseq': read_stereoseq}
+    return ScTidyObject(readers[data_type](p, **platform_options))
+
+
+def _reject(arguments, owner, data_type):
+    given = sorted(name for name, value in arguments.items() if value is not None)
+    if given:
+        raise ValueError(f'{given} apply only to {owner}, not data_type={data_type!r}')
+
+
+def _platform_signature(p):
+    if p.is_dir():
+        selected_hd = p.name in ('square_002um', 'square_008um', 'square_016um')
+        hd = (p / 'binned_outputs').is_dir() or p.name == 'binned_outputs' or selected_hd
+        spatial = p / 'spatial'
+        visium = any((spatial / name).is_file() for name in (
+            'tissue_positions.csv', 'tissue_positions_list.csv'))
+        if hd and visium and not selected_hd:
+            raise ValueError('ambiguous Visium/HD directory; specify data_type')
+        if hd:
+            return 'visium_hd'
+        if visium:
+            return 'visium'
+        raise ValueError('cannot establish single-cell or spatial origin; '
+                         'specify data_type or provide a complete platform directory')
+    name = p.name.lower()
+    if name.endswith(('.gef', '.gem', '.gem.gz')):
+        # SAW GEF (HDF5) and GEM are Stereo-seq-specific matrix formats.
+        return 'stereoseq'
+    if name.endswith('.h5ad'):
+        # Serialized objects already carry coordinates/metadata; no platform label is assigned.
+        return 'single_cell'
+    raise ValueError('file format alone cannot establish platform; specify data_type')
+
+
+def _check_value_type(value_type):
+    if value_type is None:
+        raise ValueError(f"data_type='bulk' requires value_type, one of {VALUE_TYPES}")
+    if value_type not in VALUE_TYPES:
+        raise ValueError(f'value_type must be one of {VALUE_TYPES}, got {value_type!r}')
+
+
+def _check_bulk_values(values, value_type):
+    missing = np.isnan(values)
+    if value_type in ('counts', 'tpm', 'fpkm') and missing.any():
+        raise ValueError(f'{value_type} values must not be missing')
+    finite = values[~missing]
+    if not np.isfinite(finite).all():
+        raise ValueError(f'{value_type} values must be finite')
+    if value_type != 'log_expression' and (finite < 0).any():
+        raise ValueError(f'{value_type} values must be non-negative')
+    if value_type == 'counts' and not np.equal(finite, np.floor(finite)).all():
+        raise ValueError("value_type='counts' requires non-negative integers; "
+                         "use value_type='tpm'/'fpkm'/'log_expression' for other scales")
+
+
+def _duplicates(ids, label):
+    ids = pd.Index(ids)
+    dup = ids[ids.duplicated()].unique().tolist()
+    if dup:
+        raise ValueError(f'duplicate {label} IDs: {dup[:10]}' + (' ...' if len(dup) > 10 else ''))
+
+
+def _sample_metadata(samples, ids):
+    if samples is None:
+        return pd.DataFrame(index=pd.Index(ids))
+    if isinstance(samples, (str, Path)):
+        sep = '\t' if '.tsv' in str(samples).lower() else ','
+        frame = pd.read_csv(samples, sep=sep, dtype={0: str}, keep_default_na=False, na_values=[''])
+        frame = frame.set_index(frame.columns[0])
+        frame.index = frame.index.astype(str)
+    elif isinstance(samples, pd.DataFrame):
+        frame = samples
+    else:
+        raise TypeError('samples must be a DataFrame indexed by sample ID or a CSV/TSV path')
+    _duplicates(frame.index, 'samples')
+    have, need = set(map(str, frame.index)), list(map(str, ids))
+    missing = [s for s in need if s not in have]
+    extra = [s for s in map(str, frame.index) if s not in set(need)]
+    if missing or extra:
+        raise ValueError('sample IDs must match the matrix exactly; '
+                         f'missing from samples: {missing}; not in the matrix: {extra}')
+    frame = frame.copy()
+    frame.index = frame.index.astype(str)
+    return _copy_metadata(frame.loc[need])
+
+
+def _bulk_object(values, sample_ids, gene_ids, value_type, *, obs=None, var=None, fmt=None):
+    _check_value_type(value_type)
+    sample_ids = pd.Index(sample_ids).astype(str)
+    gene_ids = pd.Index(gene_ids).astype(str)
+    _duplicates(sample_ids, 'sample')
+    _duplicates(gene_ids, 'gene')
+    values = np.asarray(values, dtype=float)
+    if values.shape != (len(sample_ids), len(gene_ids)) or 0 in values.shape:
+        raise ValueError('bulk values must be a nonempty samples x genes matrix matching the IDs')
+    _check_bulk_values(values, value_type)
+    var = pd.DataFrame(index=gene_ids) if var is None else var
+    a = ad.AnnData(X=values, obs=obs if obs is not None else pd.DataFrame(index=sample_ids), var=var)
+    sources = {'X': {'kind': value_type}}
+    default = 'X'
+    if value_type == 'counts':
+        a.layers['counts'] = a.X.copy()
+        sources['layer:counts'] = {'kind': 'counts'}
+        default = 'layer:counts'
+    a.uns['sctidy'] = {'schema_version': '1.0', 'data_type': 'bulk', 'value_type': value_type,
+                       'sources': sources, 'defaults': {'source': default}}
+    if fmt is not None:
+        a.uns['sctidy']['import'] = {'format': fmt}
+    return ScTidyObject(a)
+
+
+def _numeric(column):
+    text = column.astype(str).str.strip()
+    out = pd.to_numeric(text.where(text != ''), errors='coerce')
+    bad = out.isna() & (text != '') & ~text.str.upper().isin(['NA', 'NAN'])
+    return out, bool(bad.any())
+
+
+def _read_bulk(p, *, format, value_type, samples, orientation, gene_column):
+    _check_value_type(value_type)
+    fmt = format.lower()
+    if fmt == 'auto':
+        name = p.name.lower()
+        fmt = 'tsv' if '.tsv' in name or '.txt' in name else 'csv' if '.csv' in name else None
+        if fmt is None:
+            raise ValueError("bulk input must be a CSV/TSV table; set format='csv' or 'tsv'")
+    if fmt not in ('csv', 'tsv') or not p.is_file():
+        raise ValueError('bulk input must be a CSV/TSV file')
+    orientation = 'genes_by_samples' if orientation is None else orientation
+    if orientation not in BULK_ORIENTATIONS:
+        raise ValueError(f'bulk orientation must be one of {BULK_ORIENTATIONS}')
+    sep = '\t' if fmt == 'tsv' else ','
+    with _open(p, 'rt') as stream:
+        header = next(csv.reader(stream, delimiter=sep), None)
+    if not header or len(header) < 2:
+        raise ValueError('bulk table needs an ID column and at least one value column')
+    dup = sorted({h for h in header if header.count(h) > 1})
+    if dup:
+        raise ValueError(f'duplicate column headers: {dup}')
+    table = pd.read_csv(p, sep=sep, dtype=str, keep_default_na=False)
+    if gene_column is not None:
+        if orientation != 'genes_by_samples':
+            raise ValueError("gene_column applies only to orientation='genes_by_samples'")
+        if gene_column not in table.columns:
+            raise ValueError(f'gene_column {gene_column!r} not in the table columns')
+        id_column = gene_column
+    else:
+        id_column = table.columns[0]
+    ids = table[id_column]
+    if (ids.str.strip() == '').any():
+        raise ValueError('row IDs must be nonempty')
+    numeric, text = {}, []
+    for column in table.columns:
+        if column == id_column:
+            continue
+        values, bad = _numeric(table[column])
+        if bad:
+            text.append(column)
+        else:
+            numeric[column] = values
+    if text and gene_column is None:
+        raise ValueError(f'non-numeric value columns {text}; pass gene_column= to name the gene ID '
+                         'column (other text columns are kept as gene annotations)')
+    if not numeric:
+        raise ValueError('bulk table has no numeric value columns')
+    values = pd.DataFrame(numeric).to_numpy(dtype=float)
+    if orientation == 'genes_by_samples':
+        sample_ids, gene_ids, values = list(numeric), ids.tolist(), values.T
+        var = None
+        if text:
+            _duplicates(gene_ids, 'gene')
+            var = _copy_metadata(table[text].set_axis(pd.Index(gene_ids, dtype=str)).replace('', np.nan))
+    else:
+        sample_ids, gene_ids, var = ids.tolist(), list(numeric), None
+    _duplicates(sample_ids, 'sample')
+    obs = _sample_metadata(samples, sample_ids)
+    return _bulk_object(values, sample_ids, gene_ids, value_type, obs=obs, var=var, fmt=fmt)

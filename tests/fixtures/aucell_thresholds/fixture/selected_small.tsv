@@ -1,0 +1,8 @@
+regulon	method	selected	comment
+bimodal	outlierOfGlobal	0.39491889301880834	The AUC might follow a normal distribution (random gene-set?). 
+normal	L_k2	0.19907997345911543	Few cells have high AUC values (0% cells with AUC> 0.20). The AUC might follow a normal distribution (random gene-set?). The global distribution overlaps the partial distributions. 
+zeroheavy	minimumDens	0.12498396140766047	Few cells have high AUC values (0% cells with AUC> 0.20). 85% (more than 0.75%) of AUC are zero. 
+skewed	outlierOfGlobal	0.13167423329175076	Few cells have high AUC values (0% cells with AUC> 0.20). The AUC might follow a normal distribution (random gene-set?). The global distribution overlaps the partial distributions. 
+trimodal	minimumDens	0.22434765010759852	The AUC might follow a normal distribution (random gene-set?). 
+lowvals	outlierOfGlobal	0.1222640909534022	Few cells have high AUC values (0% cells with AUC> 0.20). The AUC might follow a normal distribution (random gene-set?). 
+ties	outlierOfGlobal	0.29826860304233827	Few cells have high AUC values (0% cells with AUC> 0.20). The AUC might follow a normal distribution (random gene-set?). 

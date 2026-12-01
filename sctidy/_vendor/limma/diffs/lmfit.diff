@@ -1,0 +1,69 @@
+--- upstream/lmfit.py
++++ vendor/lmfit.py
+@@ -1,3 +1,5 @@
++# Modified 2026-11-08: function-level closure extraction for ScTidy isolated prototype.
++# Original algorithm bodies preserved; scope adapters are documented in MANIFEST.json.
+ # SPDX-License-Identifier: GPL-3.0-or-later
+ #
+ # This module is a Python port of code from R limma. Original R copyrights:
+@@ -30,28 +32,13 @@
+ import numbers
+ import tokenize
+ import warnings
+-from typing import TYPE_CHECKING
+-
+ import numpy as np
+ import pandas as pd
+ import patsy
+ from scipy import linalg
+-
+-from .classes import (
+-    MArrayLM,
+-    _as_matrix_weights_with_flag,
+-    _eawp_design,
+-    _is_anndata,
+-    _row_means,
+-    as_matrix_weights,
+-    get_eawp,
+-)
++from .classes import MArrayLM, _as_matrix_weights_with_flag, _eawp_design, _is_anndata, _row_means, as_matrix_weights, get_eawp
+ from .dups import _duplicate_groups, duplicate_correlation, unique_genelist, unwrap_dups
+ from .utils import _as_dense_array, _block_labels, _r_scalar, _whole_count
+-
+-if TYPE_CHECKING:
+-    pass
+-
+ 
+ class _Missing:
+     """Default for arguments where R distinguishes missing() from NULL."""
+@@ -1054,25 +1041,6 @@
+     return None
+ 
+ 
+-def _numeric_design(design) -> np.ndarray:
+-    """Design matrix as float64, for functions that take a matrix only.
+-
+-    Formula strings are a pylimma convenience limited to lm_fit and the
+-    voom family (via _parse_design); elsewhere they would otherwise fail
+-    with numpy's unhelpful "could not convert string to float".
+-    """
+-    if isinstance(design, str):
+-        raise ValueError(
+-            f"design={design!r}: formula strings are only supported by lm_fit, "
+-            "voom, voom_with_quality_weights, vooma and vooma_lm_fit. Build the "
+-            "design matrix first, e.g. patsy.dmatrix(formula, adata.obs)."
+-        )
+-    return np.asarray(design, dtype=np.float64)
+-
+-
+-# Names a formula can use besides the columns of data and patsy's built-ins
+-# (C, I, Q, Poly, center, ...); without it patsy would look names up in this
+-# module, where e.g. a missing column called io resolves to the io module
+ _FORMULA_ENV = patsy.EvalEnvironment([{"np": np, "pd": pd}])
+ 
+ 
+@@ -1524,3 +1492,4 @@
+         return None
+     else:
+         return fit
++

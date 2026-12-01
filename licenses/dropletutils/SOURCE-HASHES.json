@@ -1,0 +1,124 @@
+{
+  "DropletUtils": {
+    "version": "1.26.0",
+    "bioconductor": "3.20",
+    "tarball_url": "https://bioconductor.org/packages/3.20/bioc/src/contrib/DropletUtils_1.26.0.tar.gz",
+    "tarball_sha256": "5db6870517a2398181f9088804da8edbf5bea6cd498d137943063226ff85a918",
+    "tarball_md5_official": "0137dbe60c919b23d861ff226a1b933b",
+    "files": [
+      {
+        "path": "DESCRIPTION",
+        "sha256": "b3c24bc2d44f9a691537229db9fb5a9b5ce27d5c2dc0a9dd4602eff742c59418"
+      },
+      {
+        "path": "R/emptyDrops.R",
+        "sha256": "0b115ed954e59c9cd4a1540303f220518ca81825b7edecb196fc8f5f22c6e795"
+      },
+      {
+        "path": "R/ambientProfileEmpty.R",
+        "sha256": "9f4a39c0ef27fe67e026917d552e0c63e07a53bcdd9e9cfd8548649778a3b3c5"
+      },
+      {
+        "path": "R/barcodeRanks.R",
+        "sha256": "8dbce0799bf7af98c5d39d093b16ef96639745e0795e3f8be055390892d40bef"
+      },
+      {
+        "path": "src/montecarlo_pval.cpp",
+        "sha256": "0b00e899bb2df88a37056a2329dd777f044efe6165475d4e2d00245baaac7676"
+      }
+    ]
+  },
+  "edgeR": {
+    "version": "4.4.2",
+    "bioconductor": "3.20",
+    "tarball_url": "https://bioconductor.org/packages/3.20/bioc/src/contrib/edgeR_4.4.2.tar.gz",
+    "tarball_sha256": "8620592ce1f3ca573c8a59852a50f6b50c2c942891f92c1142f002eb23607e3f",
+    "tarball_md5_official": "4ce1d994f76cc821f90d86e09fef6096",
+    "files": [
+      {
+        "path": "DESCRIPTION",
+        "sha256": "7165719e446bdbc081359c2f1a4d7e2fae2d06e4e19a5e0f081c91c586bd95d6"
+      },
+      {
+        "path": "R/goodTuring.R",
+        "sha256": "e57fe8232e7efef647ca9ab5ffaf5ed9ee48926985514ffea50fd7b471ef216b"
+      },
+      {
+        "path": "man/goodTuring.Rd",
+        "sha256": "1a78e337b6ef1425670fc6041fd6175e05c689478af78568f6ecce6d98959cfa"
+      },
+      {
+        "path": "src/good_turing.c",
+        "sha256": "f0b77dac217db4ce9d58380b409a4bc4b64a59273c5875d854cd0c1ee2d64ad9"
+      },
+      {
+        "path": "src/R_exports.c",
+        "sha256": "e999ba0f5860561532d43f25271e902023dee896976727d940306281fcd2228b"
+      }
+    ]
+  },
+  "previous_inspection": {
+    "note": "development snapshots inspected when the port was written; superseded 2026-11-26 (U5b) by the Bioconductor 3.20 release above. The duplicated goodTuring.R entry is kept as recorded.",
+    "DropletUtils": {
+      "repo": "MarioniLab/DropletUtils",
+      "ref": "devel",
+      "commit": "ba4152de3596abef3bd69f9ce441aec8ea4c912e",
+      "files": [
+        {
+          "path": "DESCRIPTION",
+          "url": "https://raw.githubusercontent.com/MarioniLab/DropletUtils/ba4152de3596abef3bd69f9ce441aec8ea4c912e/DESCRIPTION",
+          "sha256": "8f7b47d6ca6cb1dc813f9fa1ddff5e891b28b00c8df3887ee3e187b1b2796319"
+        },
+        {
+          "path": "R/emptyDrops.R",
+          "url": "https://raw.githubusercontent.com/MarioniLab/DropletUtils/ba4152de3596abef3bd69f9ce441aec8ea4c912e/R/emptyDrops.R",
+          "sha256": "a3fee383fe41a630b1afc7094ff18fc92813165b1dba16b6ede2e2efe3131c19"
+        },
+        {
+          "path": "R/ambientProfileEmpty.R",
+          "url": "https://raw.githubusercontent.com/MarioniLab/DropletUtils/ba4152de3596abef3bd69f9ce441aec8ea4c912e/R/ambientProfileEmpty.R",
+          "sha256": "9f4a39c0ef27fe67e026917d552e0c63e07a53bcdd9e9cfd8548649778a3b3c5"
+        },
+        {
+          "path": "R/barcodeRanks.R",
+          "url": "https://raw.githubusercontent.com/MarioniLab/DropletUtils/ba4152de3596abef3bd69f9ce441aec8ea4c912e/R/barcodeRanks.R",
+          "sha256": "fe2704de5df903e8e7004cb36f6214d53c176151bcc4fd4239413f0b1ce8a6d9"
+        }
+      ],
+      "version": "1.33.2"
+    },
+    "edgeR": {
+      "repo": "bioconductor-source/edgeR",
+      "ref": "devel",
+      "commit": "c483b95042073b88571d5b084dbab39951d04611",
+      "files": [
+        {
+          "path": "DESCRIPTION",
+          "url": "https://raw.githubusercontent.com/bioconductor-source/edgeR/c483b95042073b88571d5b084dbab39951d04611/DESCRIPTION",
+          "sha256": "4e0a2d8e12e03b82cec45870e4a9c3fad1dc758a8b93acfb1a46b942ca2bc876"
+        },
+        {
+          "path": "R/goodTuring.R",
+          "url": "https://raw.githubusercontent.com/bioconductor-source/edgeR/c483b95042073b88571d5b084dbab39951d04611/R/goodTuring.R",
+          "sha256": "b69e70621469102077df68af9bd5895e1318e92d4c41f71d6e6294d934c7fe9e"
+        },
+        {
+          "path": "R/goodTuring.R",
+          "url": "https://raw.githubusercontent.com/bioconductor-source/edgeR/c483b95042073b88571d5b084dbab39951d04611/R/goodTuring.R",
+          "sha256": "b69e70621469102077df68af9bd5895e1318e92d4c41f71d6e6294d934c7fe9e"
+        },
+        {
+          "path": "man/goodTuring.Rd",
+          "url": "https://raw.githubusercontent.com/bioconductor-source/edgeR/c483b95042073b88571d5b084dbab39951d04611/man/goodTuring.Rd",
+          "sha256": "98f9a041b29158a36e0e7881d8335a6de01ba1499ace459d61a9983b9aec686c"
+        },
+        {
+          "path": "src/good_turing.c",
+          "url": "https://raw.githubusercontent.com/bioconductor-source/edgeR/c483b95042073b88571d5b084dbab39951d04611/src/good_turing.c",
+          "sha256": "d8a6083152f3052e053f5c72bfada53fe0805e7a3ccd869913cab99fe62b70f7"
+        }
+      ],
+      "version": "4.99.12"
+    }
+  }
+}

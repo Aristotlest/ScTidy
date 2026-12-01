@@ -1,0 +1,8 @@
+{
+  "PROTOCOL.original.md": "13a1019345359bf19e9df8977d1ff459b4f5331f9049646af1622789167830ad",
+  "PROTOCOL.md": "c0f37ce9e8529be4392d57e49dcf37099c8e5633c8f6574918bf054df6062833",
+  "PROTOCOL.amendment-001.json": "99f3b6209596849f8bdce4d48a57c76b3cd72ec148c9cff3d32d45d368c1402f",
+  "PROTOCOL.amendment-002.md": "e016ece4e55eabc58c595b2359a27482adc7b6860a6a4ee589aa07bc755b5245",
+  "initial_v1_recorded_sha256": "00011e54c4780ae984f41ee4d963da23458d27fe7961f5f7dd3031dbe9a2ec63",
+  "archival_limitation": "PROTOCOL.original.md currently hashes to amendment-001 version 13a101..., not initial v1 00011e...; initial hash retained but original bytes are not claimed to be recovered."
+}

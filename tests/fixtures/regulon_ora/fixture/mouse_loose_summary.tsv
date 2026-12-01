@@ -1,0 +1,4 @@
+regulon	n_targets	top_GO_BP
+Cycle_TF	14	chromosome segregation; nuclear chromosome segregation; nuclear division; mitotic nuclear division; sister chromatid segregation
+Mixed_TF	10	adult heart development; relaxation of muscle; sarcomere organization; skin development; glucose homeostasis
+Tcell_TF	16	antigen receptor-mediated signaling pathway; T cell receptor signaling pathway; immune response-activating cell surface receptor signaling pathway; immune response-regulating cell surface receptor signaling pathway; T cell differentiation

@@ -1,0 +1,11 @@
+{
+  "Seurat": "6.0.1",
+  "SeuratObject": "5.4.0",
+  "R": "R version 4.6.2 (2026-10-29)",
+  "RNGkind": ["Mersenne-Twister", "Inversion", "Rejection"],
+  "split_layers": ["data.1", "data.2"],
+  "s_used": 40,
+  "g2m_used": 54,
+  "dim": [2134, 240],
+  "nnz": 194812
+}

@@ -1,0 +1,408 @@
+"""Native Monocle3 SimplePPT learning on explicitly supplied embeddings.
+
+This is not an automatic preprocessing/clustering workflow. Modified source
+provenance and licenses: licenses/monocle3. No monocle3-python dependency.
+"""
+from __future__ import annotations
+import warnings
+import numpy as np
+import pandas as pd
+import igraph as ig
+from sctidy._monocle3_core import (_calc_principal_graph, _kmeans_with_init,
+    search_nn_matrix, _connect_tips, _prune_tree, _project2mst)
+from sctidy._threads import single_threaded
+
+__all__ = ['fit_monocle3_simpleppt', 'learn_monocle3_graph', 'order_monocle3_cells',
+           'plot_monocle3_graph']
+
+
+def _matrix(x, name):
+    raw = np.asarray(x)
+    if raw.dtype.kind not in 'iuf' or raw.ndim != 2 or min(raw.shape) < 1:
+        raise ValueError(f'{name} must be a nonempty real matrix')
+    x = raw.astype(float, copy=True)
+    if not np.isfinite(x).all():
+        raise ValueError(f'{name} must be finite')
+    return x
+
+
+def _positive(x, name, integer=False):
+    if isinstance(x, (bool, np.bool_)) or not np.isscalar(x) or not np.isfinite(x) or x <= 0:
+        raise ValueError(f'{name} must be positive and finite')
+    if integer and int(x) != x:
+        raise ValueError(f'{name} must be an integer')
+
+
+@single_threaded
+def fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100,
+                         tolerance=1e-5, gamma=0.5, sigma=0.01):
+    """Fit SimplePPT; input rows are cells/centers, columns are dimensions.
+
+    Objective = sum_ij W_ij ||C_i-C_j||² - gamma*sigma*
+    sum_n log(sum_k exp(-||X_n-C_k||²/sigma))). W is a symmetric
+    binary minimum spanning tree updated during every iteration. This is
+    reversed graph embedding, not a one-shot MST or DDRTree.
+    The final evaluated objective, assignments, centers and tree are aligned.
+    """
+    x = _matrix(embedding, 'embedding'); c = _matrix(initial_centers, 'initial_centers')
+    if x.shape[1] != c.shape[1]:
+        raise ValueError('embedding and initial_centers dimensions must match')
+    for value, name, integer in [(max_iter, 'max_iter', True), (tolerance, 'tolerance', False),
+                                 (gamma, 'gamma', False), (sigma, 'sigma', False)]:
+        _positive(value, name, integer)
+    r = _calc_principal_graph(x.T, c.T, int(max_iter), tolerance, gamma, sigma)
+    return {'centers': r['Y'].T, 'adjacency': r['W'], 'membership': r['R'],
+            'objective': r['objs'], 'diagnostics': {'converged': r['converged'],
+            'iterations': r['iterations'], 'stop_reason': 'tolerance' if r['converged'] else 'max_iter'}}
+
+
+def _labels(value, index, name, default):
+    if value is None:
+        return pd.Series(default, index=index, name=name)
+    if isinstance(value, pd.Series):
+        if not value.index.equals(index):
+            raise ValueError(f'{name} index must exactly match embedding order')
+        result = value.copy(deep=True)
+    else:
+        if isinstance(value, str) or len(value) != len(index):
+            raise ValueError(f'{name} must have one label per cell')
+        result = pd.Series(value, index=index, name=name)
+    if result.isna().any():
+        raise ValueError(f'{name} cannot contain missing labels; metadata itself is not modified')
+    return result
+
+
+def _learn_graph(embedding, *, partitions=None, clusters=None, n_centers=None,
+                        seed=2016, max_iter=100, tolerance=1e-5, gamma=0.5, sigma=0.01,
+                        close_loop=True, prune_graph=True, minimal_branch_len=10,
+                        euclidean_distance_ratio=1., geodesic_distance_ratio=1/3,
+                        adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False):
+    """Learn partition-specific principal graphs, then project all cells.
+
+    embedding is a barcode-indexed DataFrame. Labels are explicit, not inferred;
+    None partitions/clusters means a single group. Zero-valued labels are valid.
+    Exact sklearn Euclidean neighbors replace the upstream neighbor framework.
+    Loop closure retains the source Holm-adjusted link AND geometric criteria. Projection
+    retains upstream corrected chain closure, Euclidean weights and per-partition
+    minimum-positive-length offset (not exact arc-length pseudotime).
+    """
+    from sctidy.single_cell import _ids
+    if not isinstance(embedding, pd.DataFrame):
+        raise TypeError('embedding must be a barcode-indexed DataFrame')
+    index = _ids(embedding.index, 'embedding index')
+    x = _matrix(embedding, 'embedding')
+    parts = _labels(partitions, index, 'partition', 1)
+    clust = _labels(clusters, index, 'cluster', 1)
+    for v, name in [(minimal_branch_len, 'minimal_branch_len'), (nn_k, 'nn_k')]:
+        _positive(v, name, True)
+    if n_centers is not None: _positive(n_centers, 'n_centers', True)
+    for v, name in [(euclidean_distance_ratio, 'euclidean_distance_ratio'),
+                    (geodesic_distance_ratio, 'geodesic_distance_ratio'),
+                    (adjusted_p_value_cutoff, 'adjusted_p_value_cutoff')]: _positive(v, name)
+    if adjusted_p_value_cutoff > 1: raise ValueError('adjusted_p_value_cutoff must be <= 1')
+    if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
+        raise ValueError('random_seed must be a nonnegative integer')
+    for v in (close_loop, prune_graph, orthogonal_proj_tip):
+        if not isinstance(v, bool): raise TypeError('graph switches must be bool')
+    # Codes, rather than sorting user labels, preserve heterogeneous label identity.
+    codes, levels = pd.factorize(parts, sort=False)
+    graphs, centers, records, node_parts = [], [], {}, []
+    offset = 0
+    for code in range(len(levels)):
+        mask = codes == code; points = x[mask]; n = len(points)
+        k = min(n, int(n_centers) if n_centers is not None else
+                max(1, min(n - 1, round(clust.iloc[np.flatnonzero(mask)].nunique() * 15 * np.log10(max(n, 2))))))
+        # Duplicate coordinates may produce fewer occupied kmeans groups. Only
+        # occupied medoids become nodes; no artificial jitter in the fitted data.
+        if k == 1:
+            labels = np.zeros(n, dtype=int)
+        else:
+            labels, _ = _kmeans_with_init(points, k, seed=seed)
+        nn = search_nn_matrix(points, points, min(n, nn_k + 1))
+        rho = np.exp(-nn['nn.dists'][:, 1:].mean(axis=1)) if n > 1 else np.ones(1)
+        initial = np.asarray([points[np.flatnonzero(labels == j)[np.argmax(rho[labels == j])]]
+                              for j in np.unique(labels)])
+        fit = fit_monocle3_simpleppt(points, initial, max_iter=max_iter,
+                                    tolerance=tolerance, gamma=gamma, sigma=sigma)
+        y = fit['centers']; original = fit['adjacency']; adjacency = original.copy()
+        # Link-test membership must refer to final principal-node IDs, not stale
+        # kmeans labels whose medoids moved during optimization.
+        membership = np.argmax(fit['membership'], axis=1) + 1
+        if close_loop and len(y) > 1:
+            adjacency = _connect_tips(adjacency, y.T, points, membership,
+                euclidean_distance_ratio, geodesic_distance_ratio, adjusted_p_value_cutoff, nn_k)
+        loops = int((np.count_nonzero(adjacency) - np.count_nonzero(original)) // 2)
+        keep = np.arange(len(y))
+        if prune_graph and len(y) > 1:
+            pruned = _prune_tree(original, adjacency, int(minimal_branch_len))
+            if isinstance(pruned, tuple): adjacency, keep = pruned
+            if not len(keep): raise ValueError('pruning removed every principal node')
+            y = y[keep]
+        g = ig.Graph.Adjacency((adjacency != 0).astype(int).tolist(), mode='undirected')
+        g.vs['name'] = [f'Y_{offset+j+1}' for j in range(len(y))]
+        graphs.append(g); centers.append(y); node_parts.extend([code] * len(y))
+        records[str(code)] = {**fit['diagnostics'], 'objective': fit['objective'],
+                             'initial_centers': initial, 'kept_nodes': keep,
+                             'loop_edges_added_before_pruning': loops,
+                             'nodes_pruned': len(original) - len(y)}
+        offset += len(y)
+    g = graphs[0]
+    for other in graphs[1:]: g = g.disjoint_union(other)
+    y = np.concatenate(centers)
+    names = [f'Y_{i+1}' for i in range(len(y))]; g.vs['name'] = names
+    # Internal cell IDs avoid collisions with barcodes such as Y_1.
+    cell_names = [f'cell:{i}' for i in range(len(index))]
+    closest, projection, aug = _project2mst(g, y.T, x.T, codes, cell_names, names, orthogonal_proj_tip)
+    nodes = pd.DataFrame(y, index=pd.Index(names, name='node'), columns=embedding.columns)
+    edges = pd.DataFrame([(names[a], names[b]) for a, b in g.get_edgelist()], columns=['source', 'target'])
+    closest.index = index
+    return {'embedding': embedding.copy(deep=True), 'partitions': parts, 'clusters': clust,
+            'partition_codes': codes, 'node_partition_codes': np.asarray(node_parts),
+            'nodes': nodes, 'edges': edges, 'projection': pd.DataFrame(projection.T, index=index, columns=embedding.columns),
+            'closest_node': pd.Series([names[i-1] for i in closest['V1'].astype(int)], index=index),
+            'augmented_edges': pd.DataFrame([(a, b, w) for (a, b), w in zip(aug.get_edgelist(), aug.es['weight'])], columns=['source', 'target', 'weight']),
+            'diagnostics': records, 'parameters': {'seed': int(seed), 'close_loop': close_loop,
+            'prune_graph': prune_graph, 'max_iter': int(max_iter)}, 'schema_version': '1.0'}
+
+
+def _order_cells(graph, *, root_cells=None, root_pr_nodes=None):
+    """Return indexed pseudotime and root diagnostics using multi-source paths.
+
+    Like R, root cells select their closest principal nodes, and each root node
+    selects its nearest observed cell. Thus an explicitly supplied root cell is
+    not necessarily the zero-PT cell. Unrooted partitions have Inf, never zero.
+    Root-nearest search is constrained to the root's partition to avoid leakage
+    when disconnected partitions overlap geometrically.
+    """
+    if (root_cells is None) == (root_pr_nodes is None):
+        raise ValueError('provide exactly one of root_cells or root_pr_nodes')
+    index = graph['embedding'].index; names = graph['nodes'].index
+    roots = root_cells if root_cells is not None else root_pr_nodes
+    if isinstance(roots, str) or len(roots) == 0 or len(set(roots)) != len(roots):
+        raise ValueError('roots must be a nonempty unique sequence')
+    if root_cells is not None:
+        if not pd.Index(roots).isin(index).all(): raise ValueError('unknown root cell')
+        roots = list(pd.unique(graph['closest_node'].loc[list(roots)]))
+    if not pd.Index(roots).isin(names).all(): raise ValueError('unknown root principal node')
+    x = graph['embedding'].to_numpy(); y = graph['nodes'].to_numpy()
+    source_cells = []
+    for root in roots:
+        j = names.get_loc(root)
+        ids = np.flatnonzero(graph['partition_codes'] == graph['node_partition_codes'][j])
+        source_cells.append(int(ids[np.argmin(np.sum((x[ids] - y[j])**2, axis=1))]))
+    e = graph['augmented_edges']; k = len(names)
+    aug = ig.Graph(n=k+len(index), edges=e[['source', 'target']].to_numpy(dtype=int).tolist())
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='.*unreachable.*', category=RuntimeWarning)
+        distances = np.asarray(aug.distances(source=[k+i for i in source_cells], weights=e['weight'].tolist()))
+    pt = distances[:, k:].min(axis=0)
+    if np.isinf(pt).any(): warnings.warn('Unrooted disconnected partitions have Inf pseudotime (R semantics).', UserWarning)
+    return {'pseudotime': pd.DataFrame({'pseudotime': pt}, index=index),
+            'root_pr_nodes': list(roots), 'root_nearest_cells': index[source_cells].tolist()}
+
+
+def _adata(value):
+    from sctidy.single_cell import _validate
+    from sctidy.sc_tidy_object import ScTidyObject
+    a = value.adata if isinstance(value, ScTidyObject) else value
+    _validate(a)
+    if a.isbacked: raise ValueError('backed AnnData unsupported; call to_memory explicitly')
+    return a
+
+
+@single_threaded
+def map_seurat_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
+                                inplace=False):
+    """R map_seurat_umap_to_monocle3: map an ID-aligned CSV to X_umap and
+    subset to the shared cells in input order.
+
+    Errors follow R's checks and messages in order (overwrite flag, existing
+    UMAP, missing file, required columns, no overlap). Python additionally
+    rejects duplicate CSV IDs (R silently uses the first) and non-finite
+    coordinates. Other reductions survive subsetting. Inplace requires
+    complete cell coverage so this result writer cannot silently change the
+    input's cell axis.
+    """
+    from sctidy.sc_annotation_transfer import _candidate
+    from sctidy.sc_tidy_object import ScTidyObject
+    for name, value in (('overwrite', overwrite), ('inplace', inplace)):
+        if type(value) is not bool:
+            raise TypeError(f'`{name}` must be TRUE or FALSE.' if name == 'overwrite' else f'{name} must be Python bool')
+    a = _adata(data)
+    if inplace and a.is_view:
+        raise ValueError('inplace view writes are unsupported')
+    if not overwrite and 'X_umap' in a.obsm:
+        raise ValueError('UMAP reduction already exists. Use overwrite = TRUE.')
+    import os
+    if not os.path.exists(umap_coordinates_file):
+        raise ValueError(f'File not found: {umap_coordinates_file}')
+    table = pd.read_csv(umap_coordinates_file)
+    required = ['cell_id', 'UMAP_1', 'UMAP_2']
+    if not set(required).issubset(table):
+        raise ValueError('UMAP CSV must contain columns: cell_id, UMAP_1, UMAP_2')
+    from sctidy.single_cell import _ids
+    ids = _ids(table.cell_id, 'UMAP cell IDs')
+    shared = a.obs_names[a.obs_names.isin(ids)]
+    if not len(shared):
+        raise ValueError('No overlapping cells were found between the CSV and cds.')
+    coordinates = table.set_index('cell_id').loc[shared, required[1:]].to_numpy()
+    if coordinates.dtype.kind not in 'iuf' or not np.isfinite(coordinates).all():
+        raise ValueError('UMAP coordinates must be finite numeric values')
+    if inplace and len(shared) != a.n_obs:
+        raise ValueError('inplace requires complete UMAP cell coverage')
+    target = _candidate(a[shared].copy())
+    target.obsm['X_umap'] = coordinates.copy()
+    if inplace:
+        a.obsm['X_umap'] = coordinates.copy()
+        return data
+    return ScTidyObject(target) if isinstance(data, ScTidyObject) else target
+
+
+def _is_object(data):
+    import anndata as ad
+    from sctidy.sc_tidy_object import ScTidyObject
+    return isinstance(data, (ad.AnnData, ScTidyObject))
+
+
+def _return(data, target, inplace):
+    from sctidy.sc_tidy_object import ScTidyObject
+    if inplace:
+        return data
+    return ScTidyObject(target) if isinstance(data, ScTidyObject) else target
+
+
+def _obs_labels(a, value, name):
+    """An obs column name selects labels from the object; other values pass through."""
+    if isinstance(value, str):
+        if value not in a.obs:
+            raise ValueError(f'{name} column {value!r} is not in obs')
+        return a.obs[value]
+    return value
+
+
+@single_threaded
+def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None,
+                         random_seed=2016, max_iter=100, tolerance=1e-5, gamma=0.5, sigma=0.01,
+                         close_loop=True, prune_graph=True, minimal_branch_len=10,
+                         euclidean_distance_ratio=1., geodesic_distance_ratio=1/3,
+                         adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False,
+                         inplace=False, overwrite=False):
+    """Learn partition-specific Monocle3 SimplePPT principal graphs, then project all cells.
+
+    ``data`` is either a barcode-indexed embedding DataFrame (returns the graph
+    dict) or an AnnData/ScTidyObject with ``reduction`` naming the embedding
+    ('umap', 'monocle3_umap', ...; storage ``obsm['X_<reduction>']``), which
+    returns the same type with the graph dict in ``uns['monocle3_graph']``
+    (copy by default; ``inplace=True`` edits and returns the input;
+    ``overwrite=True`` replaces only ``monocle3_graph``). ``partitions`` /
+    ``clusters`` are labels per cell (Series aligned to the cells, or a
+    sequence), or an obs column name for object input; None means one group.
+
+    Labels are explicit, not inferred. Zero-valued labels are valid. Exact
+    sklearn Euclidean neighbors replace the upstream neighbor framework. Loop
+    closure retains the source Holm-adjusted link AND geometric criteria
+    (R ``connect_tips``/``compute_partitions``: Holm over the K x K matrix of
+    represented nodes; R fixes the cutoff at 0.05, here
+    ``adjusted_p_value_cutoff``). Deviations from R: cell membership is the
+    final principal node (not the initial kmeans label), neighbors are exact
+    (R uses its ``nn_control`` method), and zero-variance links get p = 1
+    (R: 0). Projection
+    retains upstream corrected chain closure, Euclidean weights and
+    per-partition minimum-positive-length offset (not exact arc-length
+    pseudotime). Not an R CellDataSet wrapper or numerical oracle.
+    """
+    options = dict(partitions=partitions, clusters=clusters, n_centers=n_centers, seed=random_seed,
+                   max_iter=max_iter, tolerance=tolerance, gamma=gamma, sigma=sigma,
+                   close_loop=close_loop, prune_graph=prune_graph,
+                   minimal_branch_len=minimal_branch_len,
+                   euclidean_distance_ratio=euclidean_distance_ratio,
+                   geodesic_distance_ratio=geodesic_distance_ratio,
+                   adjusted_p_value_cutoff=adjusted_p_value_cutoff, nn_k=nn_k,
+                   orthogonal_proj_tip=orthogonal_proj_tip)
+    if not isinstance(inplace, bool): raise TypeError('inplace must be bool')
+    if not isinstance(overwrite, bool): raise TypeError('overwrite must be bool')
+    if not _is_object(data):
+        if reduction is not None or inplace or overwrite:
+            raise ValueError('reduction, inplace and overwrite apply only to AnnData/ScTidyObject input')
+        if isinstance(partitions, str) or isinstance(clusters, str):
+            raise ValueError('obs column names for partitions/clusters need AnnData/ScTidyObject input')
+        return _learn_graph(data, **options)
+    from sctidy._api_utils import resolve_reduction
+    from sctidy.monocle3_preprocessing import _collision, _target, _prepare
+    from sctidy.single_cell import get_embedding
+    a = _adata(data)
+    _prepare(a, inplace)
+    if reduction is None:
+        raise ValueError("reduction is required for AnnData/ScTidyObject input, e.g. reduction='umap'")
+    key = resolve_reduction(a, reduction)
+    if not overwrite:
+        _collision(a, uns=['monocle3_graph'])
+    options.update(partitions=_obs_labels(a, partitions, 'partitions'),
+                   clusters=_obs_labels(a, clusters, 'clusters'))
+    result = _learn_graph(get_embedding(a, key).set_index('obs_id'), **options)
+    target = _target(a, inplace)
+    target.uns['monocle3_graph'] = result
+    return _return(data, target, inplace)
+
+
+@single_threaded
+def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False,
+                         overwrite=False):
+    """Order cells along a learned Monocle3 graph (multi-source shortest paths).
+
+    ``data`` is either the graph dict from :func:`learn_monocle3_graph`
+    (returns ``{'pseudotime', 'root_pr_nodes', 'root_nearest_cells'}``) or an
+    AnnData/ScTidyObject holding ``uns['monocle3_graph']``, which returns the
+    same type with ``obs['monocle3_pseudotime']`` and ``uns['monocle3_ordering']``
+    (copy by default; ``inplace``/``overwrite`` as in learn_monocle3_graph).
+
+    Like R, root cells select their closest principal nodes, and each root node
+    selects its nearest observed cell, so an explicitly supplied root cell is
+    not necessarily the zero-PT cell. Unrooted partitions have Inf, never zero.
+    Root-nearest search is constrained to the root's partition.
+    """
+    if not isinstance(inplace, bool): raise TypeError('inplace must be bool')
+    if not isinstance(overwrite, bool): raise TypeError('overwrite must be bool')
+    if not _is_object(data):
+        if inplace or overwrite:
+            raise ValueError('inplace and overwrite apply only to AnnData/ScTidyObject input')
+        return _order_cells(data, root_cells=root_cells, root_pr_nodes=root_pr_nodes)
+    from sctidy.monocle3_preprocessing import _collision, _target, _prepare
+    a = _adata(data)
+    _prepare(a, inplace)
+    if not overwrite:
+        _collision(a, obs=['monocle3_pseudotime'], uns=['monocle3_ordering'])
+    if 'monocle3_graph' not in a.uns:
+        raise ValueError("uns['monocle3_graph'] is missing; run learn_monocle3_graph first")
+    graph = a.uns['monocle3_graph']
+    if not graph['embedding'].index.equals(a.obs_names): raise ValueError('graph cell index is stale')
+    result = _order_cells(graph, root_cells=root_cells, root_pr_nodes=root_pr_nodes)
+    target = _target(a, inplace)
+    target.obs['monocle3_pseudotime'] = result['pseudotime']['pseudotime']
+    target.uns['monocle3_ordering'] = result
+    return _return(data, target, inplace)
+
+
+@single_threaded
+def plot_monocle3_graph(graph, ordering=None):
+    """Minimal plotnine graph display on the first two supplied dimensions.
+
+    ``graph`` is the learn_monocle3_graph dict (or ``uns['monocle3_graph']``);
+    ``ordering`` the order_monocle3_cells dict. For the R ``plot_cells``
+    parity plot use ``monocle_trajectory_plotting.plot_monocle3_trajectory``.
+    """
+    from plotnine import ggplot, aes, geom_point, geom_segment, theme_bw
+    if graph['embedding'].shape[1] < 2: raise ValueError('plot requires two dimensions')
+    x = graph['embedding'].iloc[:, :2].copy(); x.columns = ['x', 'y']
+    nodes = graph['nodes'].iloc[:, :2]
+    edges = graph['edges'].copy()
+    for col, endpoint, dim in [('x', 'source', 0), ('y', 'source', 1),
+                               ('xend', 'target', 0), ('yend', 'target', 1)]:
+        edges[col] = edges[endpoint].map(nodes.iloc[:, dim])
+    p = ggplot(x, aes('x', 'y'))
+    if ordering is not None:
+        values = ordering['pseudotime'].reindex(x.index)['pseudotime']
+        x['pseudotime'] = values.where(np.isfinite(values))
+        p = ggplot(x, aes('x', 'y', color='pseudotime'))
+    return (p + geom_point() + geom_segment(data=edges,
+        mapping=aes(x='x', y='y', xend='xend', yend='yend'), inherit_aes=False) + theme_bw())

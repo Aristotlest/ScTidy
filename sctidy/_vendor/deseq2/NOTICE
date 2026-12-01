@@ -1,0 +1,95 @@
+ScTidy ships a native Python port of the DESeq2 1.54.0 Wald pipeline used by
+its pseudobulk DESeq2 route:
+
+  DESeq(dds, test = "Wald", fitType = "parametric", sfType = "poscounts",
+        betaPrior = FALSE, minReplicatesForReplace = 7, useT = FALSE,
+        minmu = 0.5, quiet = TRUE)
+  results(dds, contrast = <numeric>, alpha, independentFiltering = TRUE,
+          pAdjustMethod = "BH")   (default cooksCutoff)
+
+for an explicit full-rank model matrix.
+
+Upstream: DESeq2 1.54.0, Bioconductor 3.24,
+https://bioconductor.org/packages/3.24/bioc/src/contrib/DESeq2_1.54.0.tar.gz
+Source tarball: DESeq2_1.54.0.tar.gz, md5 6fdc158a4673b54ea1abed7df0d77344,
+sha256 52d5cb085f4e8d91b6e5c9c1c3abf7962c2d20f804a70f49c78a56ff9c761c1c
+Authors (DESCRIPTION): Michael Love (aut, cre), Constantin Ahlmann-Eltze,
+Anqi Zhu, Nikolaos Ignatiadis, Raphael Rossellini, Kwame Forbes (ctb), Simon
+Anders and Wolfgang Huber (aut, ctb).
+License: LGPL (>= 3); the DESeq2 parts of this port are distributed under
+LGPL-3 (LICENSE in this directory), as part of ScTidy (GPL-3).
+
+Method:
+Love MI, Huber W, Anders S. Moderated estimation of fold change and dispersion
+for RNA-seq data with DESeq2. Genome Biology 15:550 (2014).
+doi:10.1186/s13059-014-0550-8
+
+Ported from DESeq2 (translated by hand, not copied; nothing in the source tree
+was built or executed; see SOURCE_MANIFEST.json for file hashes and lines):
+R/core.R: DESeq, estimateSizeFactorsForMatrix (poscounts, through
+sctidy._deseq2_size_factors), estimateDispersionsGeneEst,
+estimateDispersionsFit (parametric; automatic local substitution),
+localDispersionFit, estimateDispersionsMAP,
+estimateDispersionsPriorVar, nbinomWaldTest, replaceOutliers,
+getBaseMeansAndVariances, parametricDispersionFit, robustMethodOfMomentsDisp, trimmedCellVariance,
+trimmedVariance, calculateCooksDistance, recordMaxCooks, nOrMoreInCell,
+roughDispEstimate, momentsDispEstimate, linearModelMu,
+linearModelMuNormalized, refitWithoutOutliers, checkFullRank.
+R/fitNbinomGLMs.R: fitNbinomGLMs, fitNbinomGLMsOptim.
+R/wrappers.R: fitDispWrapper, fitDispGridWrapper, fitBetaWrapper.
+R/results.R: results (numeric contrast, Wald, default cooksCutoff,
+independent filtering), pvalueAdjustment, filtered_p, getContrast,
+cleanContrast, contrastAllZeroNumeric.
+R/methods.R: checkForExperimentalReplicates.
+src/DESeq2.cpp: log_posterior, dlog_posterior, fitDisp, fitBeta (QR path),
+fitDispGrid.
+
+Not ported: a user-selected fitType ("local"/"mean"/"glmGamPoi"; "local" is
+reached only through DESeq2's automatic substitution when the parametric trend
+fails), betaPrior = TRUE, LRT, useT, observation weights, lfcShrink, VST/rlog
+and plotting.
+
+R 4.6.2 parts (GPL (>= 2); Copyright (C) The R Core Team and contributors;
+https://cran.r-project.org/src/base/R-4/R-4.6.2.tar.gz, sha256
+c297040f6392b1dac6e5c0eb398422cfdaedf540ae2205edb9ad0d10cb10ee00):
+_lbfgsb.py: src/appl/lbfgsb.c (R's C translation of L-BFGS-B 2.3; "based on
+  Fortran code by Zhu, Byrd, Lu-Chen and Nocedal obtained from Netlib (file
+  opt/lbfgs_bcm.shar)"; Byrd RH, Lu P, Nocedal J, Zhu C (1995) A limited
+  memory algorithm for bound constrained optimization. SIAM J. Scientific
+  Computing 16:1190-1208), the lbfgsb() driver of src/appl/optim.c, the
+  L-BFGS-B branch of optim() (fminfn, fmingr) in
+  src/library/stats/src/optim.c and src/library/stats/R/optim.R, and the
+  LINPACK dpofa/dtrsl used there.
+_nmath.py: src/nmath stirlerr.c, bd0.c, pgamma.c (logcf, log1pmx,
+  lgamma1p), dbinom.c (dbinom_raw), dnbinom.c (dnbinom_mu), dnorm.c (dnorm4),
+  pnorm.c (pnorm_both).
+_linpack.py: src/appl/dqrdc2.f, the qy branch of dqrsl.f, dqrutl.f (dqrqy).
+_core.py: R matprod dispatch (src/main/array.c), R_pow (src/main/arithmetic.c),
+  p.adjust "BH" (through sctidy._r_stats), glm.fit IRLS for the Gamma
+  (identity) trend (src/library/stats/R/glm.R) on Cdqrls
+  (src/library/stats/src/lm.c) / dqrls.f with dqrdc2.f and dqrsl.f job 1110.
+These files are distributed under GPL-3 as part of ScTidy (compatible with
+GPL (>= 2)).
+
+locfit 1.5-9.12 part (GPL (>= 2); Copyright (c) 1996-2001 Lucent Technologies;
+authors Catherine Loader (aut), Jiayang Sun (ctb), Andy Liaw (cre);
+https://cran.r-project.org/src/contrib/locfit_1.5-9.12.tar.gz, sha256
+fa31b9d407f3557a6fcb7105cbd7b16a32a6fb868a7c60bc38a3e33cb7a39343):
+_locfit.py: the locfit() fit and predict() path DESeq2 localDispersionFit uses
+  (all locfit defaults: nn 0.7, degree 2, tricube kernel, qgaussian identity,
+  adaptive-tree evaluation with cut 0.8), translated from R/locfit.r and
+  src/{S_enter,startlf,pcomp,ev_atree,ev_main,ev_interp,procv,locfit,lf_nbhd,
+  weight,lf_fitfun,family,m_max,m_jacob,m_eigen,m_vector}.c; functions and lines
+  in the module docstring and SOURCE_MANIFEST.json. Method: Loader C. Local
+  Regression and Likelihood. Springer (1999). Distributed under GPL-3 as part of
+  ScTidy; notice in licenses/locfit/NOTICE.md.
+
+Floating-point operation-order models (no code copied): _blas.py and
+_kernels.py reproduce the order of the floating-point operations of the
+OpenBLAS 0.3.34 kernels (BSD-3-Clause; SkylakeX: daxpy, ddot, dgemv N/T,
+dgemm, dger, dtrsv/dtrtrs) and of LAPACK 3.12 dgeqr2/dorg2r/dlarfg/dlarf1f/
+dlapy2/dgetf2/dgetri (modified BSD) and Armadillo 15.8 (Apache-2.0: det/inv
+closed forms, trace, dot, qr_econ) as compiled into the R 4.6.2 / DESeq2 1.54.0
+oracle build. They were measured against that build and written
+independently. dnrm2 is called from the OpenBLAS linked by SciPy
+(scipy.linalg.cython_blas) and fma/pow from the C library through ctypes.

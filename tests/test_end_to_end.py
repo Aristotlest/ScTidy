@@ -1,0 +1,168 @@
+"""Synthetic cross-module workflows using real optional backends."""
+import importlib.util
+import tempfile
+from pathlib import Path
+import unittest
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+from scipy import sparse
+from sctidy.single_cell import (set_metadata, map_annotations, get_expression, fetch_data,
+                         get_embedding, get_metadata)
+from sctidy.sample_analysis import summarize_composition, aggregate_pseudobulk, check_sample_design
+from sctidy.differential_expression import run_pseudobulk_de
+
+
+def available(*names):
+    return all(importlib.util.find_spec(n) is not None for n in names)
+
+
+def cells(paired=False):
+    rng = np.random.default_rng(20261028)
+    n_samples, per_sample, genes = 12, 12, 120
+    means = rng.uniform(8, 60, genes)
+    mu = np.tile(means, (n_samples * per_sample, 1))
+    mu[6 * per_sample:, 3:15] *= 2
+    counts = rng.negative_binomial(12, 12 / (12 + mu)).astype('int64')
+    counts[:, 0] = 0
+    obs = pd.DataFrame({'sample': np.repeat([f's{i}' for i in range(n_samples)], per_sample),
+                        'cluster': pd.Categorical(
+                            (['c0'] * 6 + ['c1'] * 6) * n_samples,
+                            categories=['c0', 'c1', 'unused'])},
+                       index=[f'cell{i}' for i in range(len(counts))])
+    samples = pd.DataFrame({'sample_id': [f's{i}' for i in range(n_samples)],
+                            'condition': ['control'] * 6 + ['treated'] * 6,
+                            'donor': ([f'd{i}' for i in range(6)] * 2 if paired else
+                                      [f'd{i}' for i in range(n_samples)])})
+    a = ad.AnnData(sparse.csr_matrix(counts), obs=obs,
+                   var=pd.DataFrame(index=[f'g{i:03d}' for i in range(genes)]))
+    a.layers['counts'] = a.X.copy()
+    return a, samples
+
+
+class EndToEndTests(unittest.TestCase):
+    @unittest.skipUnless(available('scanpy', 'umap', 'igraph', 'matplotlib'),
+                         'single-cell chain requires Scanpy/UMAP/igraph/Matplotlib')
+    def test_single_cell_chain(self):
+        from sctidy.scanpy_workflow import calculate_scanpy_qc, normalize_log1p, select_highly_variable
+        from sctidy.dimensionality import run_pca, build_neighbors, run_umap, cluster_leiden
+        from sctidy.visualization import summarize_expression, plot_feature
+        from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+        from matplotlib.figure import Figure
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        a, _ = cells()
+        original = a.layers['counts'].copy()
+        ids = a.obs_names.copy()
+        table = pd.DataFrame({'obs_id': ids[::-1], 'quality': np.arange(a.n_obs)})
+        a = set_metadata(a, table)
+        self.assertEqual(a.obs.loc[ids[0], 'quality'], a.n_obs - 1)
+        a = map_annotations(a, groupby='cluster', mapping={'c0': 'T', 'c1': 'B', 'unused': 'empty'}, column='type')
+        a = calculate_scanpy_qc(a, source='layer:counts')
+        a = normalize_log1p(a, source='layer:counts')
+        a = select_highly_variable(a, source='layer:lognorm', flavor='seurat', n_top_genes=60)
+        a = run_pca(a, source='layer:lognorm', mask_var='highly_variable', n_comps=10)
+        a = build_neighbors(a, reduction='pca', n_pcs=10, n_neighbors=8)
+        a = run_umap(a, neighbors_key='neighbors')
+        a = cluster_leiden(a, neighbors_key='neighbors')
+        self.assertTrue(a.obs_names.equals(ids))
+        self.assertEqual((a.layers['counts'] != original).nnz, 0)
+        self.assertTrue({'qc:nCount_RNA', 'scanpy_leiden_res_1_0'} <= set(a.obs))
+        self.assertEqual(get_embedding(a, 'X_umap').shape, (a.n_obs, 3))
+        self.assertEqual(get_metadata(a, columns=['scanpy_leiden_res_1_0']).shape[0], a.n_obs)
+        expression = get_expression(a, source='layer:lognorm', feature_ids=['g003'])
+        self.assertEqual(expression.matrix.shape, (a.n_obs, 1))
+        fetched = fetch_data(a, feature_ids=['g003'], source='layer:lognorm',
+                             obs_columns=['type'], embeddings=['X_umap'], format='pandas')
+        self.assertEqual(fetched['obs_id'].tolist(), ids.tolist())
+        summary = summarize_expression(a, source='layer:lognorm', features=['g000', 'g003'], groupby='cluster')
+        self.assertEqual(summary.n_cells.sum(), 2 * a.n_obs)
+        self.assertTrue(summary.loc[summary['group'] == 'unused', 'mean'].isna().all())
+        self.assertTrue((summary.loc[(summary.feature == 'g000') & (summary.n_cells > 0), 'mean'] == 0).all())
+        figure = Figure()
+        canvas = FigureCanvasAgg(figure)
+        ax = figure.subplots()
+        self.assertIs(plot_feature(a, reduction='umap', source='layer:lognorm', feature='g003', ax=ax), ax)
+        canvas.draw()
+        self.assertGreater(len(canvas.buffer_rgba()), 0)
+        dots = prepare_seurat_dotplot(a, source='layer:lognorm', features=['g000', 'g003'],
+                                      cell_type_column='type')
+        self.assertEqual(set(dots['feature']), {'g000', 'g003'})
+        dot_figure = plot_seurat_dotplot(dots).draw()
+        dot_figure.canvas.draw()
+        import matplotlib.pyplot as plt
+        plt.close(dot_figure)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'synthetic.h5ad'
+            a.write_h5ad(path)
+            restored = ad.read_h5ad(path)
+            np.testing.assert_allclose(restored.obsm['X_umap'], a.obsm['X_umap'])
+            self.assertEqual((restored.layers['counts'] != original).nnz, 0)
+            self.assertIn('neighbors', restored.uns)
+
+    def test_independent_cells_to_de(self):
+        a, samples = cells()
+        before = a.X.copy()
+        obs = a.obs.copy(deep=True)
+        # Include an explicitly empty sample to distinguish NA from valid zero.
+        declared = pd.concat([samples, pd.DataFrame({'sample_id': ['empty'],
+                              'condition': ['control'], 'donor': ['empty_donor']})], ignore_index=True)
+        comp = summarize_composition(a, sample_column='sample', groupby='cluster', samples=declared, format='pandas')
+        self.assertTrue(comp.loc[comp.sample_id == 'empty', 'proportion'].isna().all())
+        self.assertTrue((comp.loc[(comp['group'] == 'unused') & (comp.sample_id != 'empty'), 'proportion'] == 0).all())
+        pb = aggregate_pseudobulk(a, sample_column='sample', groupby='cluster', samples=declared, source='layer:counts')
+        support = pb.uns['sctidy']['pseudobulk']['support']
+        self.assertEqual(int(support.included.sum()), 24)
+        part = pb.obs.loc[pb.obs['group'] == 'c0']
+        design = check_sample_design(part, condition='condition', biological_unit='donor', reference='control')
+        self.assertTrue(design['design_info']['full_rank'])
+        pb_before = pb.X.copy()
+        result = run_pseudobulk_de(pb, source='X', group='c0', condition='condition', biological_unit='donor',
+                                   reference='control', contrast='treated')
+        self.check_result(result, a)
+        self.assertEqual((pb.X != pb_before).nnz, 0)
+        self.assertEqual((a.X != before).nnz, 0)
+        pd.testing.assert_frame_equal(a.obs, obs)
+
+    def check_result(self, result, a):
+        self.assertEqual(result.feature_id.tolist(), a.var_names.tolist())
+        self.assertEqual(list(result), ['feature_id', 'base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr', 'passed_filter'])
+        self.assertFalse(result.loc[0, 'passed_filter'])
+        self.assertTrue(result.loc[0, ['base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr']].isna().all())
+        self.assertGreater(result.passed_filter.sum(), 50)
+
+    def test_paired_cells_to_de_and_legacy_rejection(self):
+        a, samples = cells(paired=True)
+        pb = aggregate_pseudobulk(a, sample_column='sample', groupby='cluster', samples=samples, source='layer:counts')
+        part = pb.obs.loc[pb.obs['group'] == 'c0']
+        design = check_sample_design(part, condition='condition', biological_unit='donor', pair_column='donor', reference='control')
+        self.assertEqual(design['design_info']['residual_df'], 5)
+        self.assertTrue(design['design_info']['full_rank'])
+        before = pb.X.copy()
+        obs = pb.obs.copy(deep=True)
+        args = dict(source='X', group='c0', condition='condition', biological_unit='donor', reference='control', contrast='treated')
+        with self.assertRaises(ValueError):
+            run_pseudobulk_de(pb, **args)
+        result = run_pseudobulk_de(pb, design_mode='subject_fixed_effect', **args)
+        self.check_result(result, a)
+        self.assertEqual((pb.X != before).nnz, 0)
+        pd.testing.assert_frame_equal(pb.obs, obs)
+
+    @unittest.skipUnless(available('IPython'), 'interactive chain requires IPython')
+    def test_real_interactive_cross_module_pipeline(self):
+        from IPython.core.interactiveshell import InteractiveShell
+        from sctidy.pipeline_interactive import enable_pipeline, disable_pipeline, pipeline_enabled
+        a, _ = cells()
+        shell = InteractiveShell()
+        shell.user_ns.update(a=a, map_annotations=map_annotations, summarize_composition=summarize_composition)
+        try:
+            enable_pipeline(shell)
+            self.assertTrue(pipeline_enabled(shell))
+            execution = shell.run_cell("result = (a >>> map_annotations(groupby='cluster', mapping={'c0':'T','c1':'B','unused':'empty'}, column='type') >>> summarize_composition(sample_column='sample', groupby='type', format='pandas'))")
+            self.assertIsNone(execution.error_before_exec)
+            self.assertIsNone(execution.error_in_exec)
+            self.assertEqual(shell.user_ns['result'].n_cells.sum(), a.n_obs)
+        finally:
+            disable_pipeline(shell)
+            self.assertFalse(pipeline_enabled(shell))
+            shell.history_manager.end_session()

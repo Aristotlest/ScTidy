@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "source": {
+    "title": "Benchmarking Computational Doublet-Detection Methods for Single-Cell RNA Sequencing Data",
+    "authors": [
+      "Nan Miles Xi",
+      "Jingyi Jessica Li"
+    ],
+    "doi": "10.5281/zenodo.4562782",
+    "license": "CC-BY-4.0",
+    "archive": "real_datasets.zip",
+    "bytes": 749858998,
+    "md5": "72d393ecc0fecf5bb91571ccd985f233"
+  },
+  "datasets": [
+    {
+      "id": "HEK-HMEC-MULTI",
+      "member": "HEK-HMEC-MULTI.rds",
+      "capture_id": null,
+      "capture_evidence": "Barcode suffixes -1/-2 suggest multiple captures; unresolved",
+      "status": "excluded_unresolved",
+      "reason": "Do not merge suspected captures",
+      "group_id": "McGinnis-MULTI",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "HMEC-orig-MULTI",
+      "member": "HMEC-orig-MULTI.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "McGinnis-MULTI",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "HMEC-rep-MULTI",
+      "member": "HMEC-rep-MULTI.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "McGinnis-MULTI",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "J293t-dm",
+      "member": "J293t-dm.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "study-unresolved",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "cline-ch",
+      "member": "cline-ch.rds",
+      "capture_id": "cline-ch",
+      "capture_evidence": "Seurat v3.1 12-HTO: twelve labelled samples pooled and run on a single lane of 10X; Xi maps cline-ch to hto12_umi_mtx.rds/hto12_hto_mtx.rds",
+      "status": "resolved",
+      "reason": "Resolved from original single-lane description plus benchmark preprocessing mapping; not twelve captures",
+      "group_id": "Stoeckius-GSE108313",
+      "seed_repeat_selected": false,
+      "label_evidence": "HTO cross-label positives; unnamed shared-RDS labels retained in native column order; same-label doublets unobserved"
+    },
+    {
+      "id": "hm-12k",
+      "member": "hm-12k.rds",
+      "capture_id": "hm-12k",
+      "capture_evidence": "Xi STAR Methods explicitly maps hm-12k to 10x hgmm_12k v2.1.0, distinct from hgmm_6k",
+      "status": "resolved",
+      "reason": "Named 12k mixture experiment in fixed shared benchmark; source old endpoint now 403, archived methods mapping retained",
+      "group_id": "10x-hgmm",
+      "seed_repeat_selected": false,
+      "label_evidence": "Cross-species barcode positives; mouse to human ortholog mapped counts; unnamed same-RDS label order, same-species doublets unobserved"
+    },
+    {
+      "id": "hm-6k",
+      "member": "hm-6k.rds",
+      "capture_id": "hm-6k",
+      "capture_evidence": "10x hgmm_6k v2.1.0 single capture",
+      "status": "resolved",
+      "reason": "Capture identity verified by discovery evidence; study dependence documented",
+      "label_evidence": "shared counts ortholog-mapped mouse genes; not raw dual-species feature space",
+      "group_id": "10x-hgmm",
+      "seed_repeat_selected": true
+    },
+    {
+      "id": "mkidney-ch",
+      "member": "mkidney-ch.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "study-unresolved",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "nuc-MULTI",
+      "member": "nuc-MULTI.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "McGinnis-MULTI",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "pbmc-1A-dm",
+      "member": "pbmc-1A-dm.rds",
+      "capture_id": "pbmc-1A-dm",
+      "capture_evidence": "GSM2560245 / GSE96583 batch1 well A",
+      "status": "resolved",
+      "reason": "Capture identity verified by discovery evidence; study dependence documented",
+      "label_evidence": "demuxlet; shared RDS excludes GEO ambs; 3298=3178+120",
+      "group_id": "Kang-GSE96583",
+      "seed_repeat_selected": true
+    },
+    {
+      "id": "pbmc-1B-dm",
+      "member": "pbmc-1B-dm.rds",
+      "capture_id": "pbmc-1B-dm",
+      "capture_evidence": "GSM2560246 / GSE96583 batch1 well B",
+      "status": "resolved",
+      "reason": "Capture identity verified by discovery evidence; study dependence documented",
+      "label_evidence": "demuxlet; RDS/GEO label differences retained without relabeling",
+      "group_id": "Kang-GSE96583",
+      "seed_repeat_selected": true
+    },
+    {
+      "id": "pbmc-1C-dm",
+      "member": "pbmc-1C-dm.rds",
+      "capture_id": "pbmc-1C-dm",
+      "capture_evidence": "GSM2560247 / GSE96583 batch1 well C",
+      "status": "resolved",
+      "reason": "Capture identity verified by discovery evidence; study dependence documented",
+      "label_evidence": "demuxlet; RDS/GEO label differences retained without relabeling",
+      "group_id": "Kang-GSE96583",
+      "seed_repeat_selected": true
+    },
+    {
+      "id": "pbmc-2ctrl-dm",
+      "member": "pbmc-2ctrl-dm.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "study-unresolved",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "pbmc-2stim-dm",
+      "member": "pbmc-2stim-dm.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "study-unresolved",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "pbmc-ch",
+      "member": "pbmc-ch.rds",
+      "capture_id": "pbmc-ch",
+      "capture_evidence": "Stoeckius 2018 pooled eight-donor PBMC capture",
+      "status": "resolved",
+      "reason": "Capture identity verified by discovery evidence; study dependence documented",
+      "label_evidence": "cell hashing; one pooled capture",
+      "group_id": "Stoeckius-2018",
+      "seed_repeat_selected": false
+    },
+    {
+      "id": "pdx-MULTI",
+      "member": "pdx-MULTI.rds",
+      "capture_id": null,
+      "capture_evidence": "Pending evidence",
+      "status": "pending_capture_evidence",
+      "reason": "Capture relationship unresolved; excluded pending evidence",
+      "group_id": "McGinnis-MULTI",
+      "seed_repeat_selected": false
+    }
+  ]
+}

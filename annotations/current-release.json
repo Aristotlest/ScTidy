@@ -1,0 +1,184 @@
+{
+  "created": "2026-11-27T17:21:07+0800",
+  "legacy_r_library_modified": false,
+  "previous_release_record": "annotations/releases/20261201-uniprot-2026_04/previous-current-release.json",
+  "releases": {
+    "hsa": {
+      "MT-symbols": 37,
+      "active_database": "annotations/hsa.sqlite",
+      "active_sha256": "b1a015230f476d6b6da3328ccc1e207bf1400e6f89665dcc1865314129d977a1",
+      "all_mapping_pairs_match": true,
+      "cox1_probe": [
+        [
+          "MT-CO1"
+        ]
+      ],
+      "installed_from": "<R reference env>/lib/R/library/org.Hs.eg.db/extdata/org.Hs.eg.sqlite",
+      "mapping_pairs_match": {
+        "ENSEMBL": true,
+        "ENTREZID": true,
+        "SYMBOL": true
+      },
+      "mapping_rows": {
+        "ENSEMBL": 38549,
+        "ENTREZID": 193953,
+        "SYMBOL": 193852
+      },
+      "package": "org.Hs.eg.db",
+      "previous_database": "annotations/releases/20261201-uniprot-2026_04/hsa.previous.sqlite",
+      "size_bytes": 103575552,
+      "source_metadata": {
+        "CENTRALID": "EG",
+        "DBSCHEMA": "HUMAN_DB",
+        "DBSCHEMAVERSION": "2.1",
+        "Db type": "OrgDb",
+        "EGSOURCEDATE": "2026-Oct22",
+        "EGSOURCENAME": "Entrez Gene",
+        "EGSOURCEURL": "ftp://ftp.ncbi.nlm.nih.gov/gene/DATA",
+        "ENSOURCEDATE": "2026-Oct22",
+        "ENSOURCENAME": "Ensembl identifiers (via NCBI Entrez Gene dbXrefs)",
+        "ENSOURCEURL": "ftp://ftp.ncbi.nlm.nih.gov/gene/DATA",
+        "GOEGSOURCEDATE": "2026-Oct19",
+        "GOEGSOURCENAME": "Entrez Gene",
+        "GOEGSOURCEURL": "ftp://ftp.ncbi.nlm.nih.gov/gene/DATA",
+        "GOSOURCEDATE": "2026-10-19",
+        "GOSOURCENAME": "Gene Ontology",
+        "GOSOURCEURL": "http://current.geneontology.org/ontology/go-basic.obo",
+        "GPSOURCEDATE": "2026-Oct19",
+        "GPSOURCENAME": "UCSC Genome Bioinformatics",
+        "GPSOURCEURL": "ftp://hgdownload.cse.ucsc.edu/goldenPath/hg38/database",
+        "KEGGSOURCEDATE": "2011-Mar15",
+        "KEGGSOURCENAME": "KEGG GENOME",
+        "KEGGSOURCEURL": "ftp://ftp.genome.jp/pub/kegg/genomes",
+        "ORGANISM": "Homo sapiens",
+        "SPECIES": "Human",
+        "Supporting package": "AnnotationDbi",
+        "TAXID": "9606",
+        "UPSOURCEDATE": "2026-Oct23",
+        "UPSOURCENAME": "UniProt",
+        "UPSOURCEURL": "https://ftp.uniprot.org/pub/databases/uniprot/current_release/knowledgebase/idmapping"
+      },
+      "source_sha256": "c65dedee40e7effb5b1308b063df54f31c6a6433ffbd81144134135ac1c3839a",
+      "source_sqlite": "annotations/releases/20261127-bioc324/hsa.source.sqlite",
+      "staged_database": "annotations/releases/20261127-bioc324/hsa.sqlite",
+      "staged_sha256": "67a2e22dbc875fbe0a7591456379f6feae5b3918aba1dfa08b25e20096b8a71d",
+      "uniprot": {
+        "filter": "reviewed (UniProtKB/Swiss-Prot)",
+        "release": "2026_04",
+        "release_date": "2026-11-04",
+        "sources_record": "annotations/uniprot_idmapping.sources.json",
+        "stats": {
+          "accessions_with_geneid": 19154,
+          "geneids_not_in_orgdb": 0,
+          "pairs": 19313,
+          "reviewed_accessions": 20429,
+          "reviewed_in_idmapping": 20429
+        }
+      },
+      "version": "3.24.6",
+      "vs_previous_active": {
+        "added_tables": [
+          "xref"
+        ],
+        "mapping_table_identical": true,
+        "previous_sha256": "67a2e22dbc875fbe0a7591456379f6feae5b3918aba1dfa08b25e20096b8a71d"
+      },
+      "xref_rows": {
+        "ENSEMBL": 38549,
+        "ENTREZID": 193953,
+        "SYMBOL": 193953,
+        "UNIPROT": 19313
+      }
+    },
+    "mmu": {
+      "active_database": "annotations/mmu.sqlite",
+      "active_sha256": "2b67731d9fd8a5efd89ba5e27a8a08139dedbdc3052cafa07a7e2cb28bae7eb7",
+      "all_mapping_pairs_match": true,
+      "cox1_probe": [
+        [
+          "mt-Co1"
+        ]
+      ],
+      "installed_from": "<R reference env>/lib/R/library/org.Mm.eg.db/extdata/org.Mm.eg.sqlite",
+      "mapping_pairs_match": {
+        "ENSEMBL": true,
+        "ENTREZID": true,
+        "SYMBOL": true
+      },
+      "mapping_rows": {
+        "ENSEMBL": 34958,
+        "ENTREZID": 112258,
+        "SYMBOL": 111974
+      },
+      "mt-symbols": 37,
+      "package": "org.Mm.eg.db",
+      "previous_database": "annotations/releases/20261201-uniprot-2026_04/mmu.previous.sqlite",
+      "size_bytes": 61415424,
+      "source_metadata": {
+        "CENTRALID": "EG",
+        "DBSCHEMA": "MOUSE_DB",
+        "DBSCHEMAVERSION": "2.1",
+        "Db type": "OrgDb",
+        "EGSOURCEDATE": "2026-Oct22",
+        "EGSOURCENAME": "Entrez Gene",
+        "EGSOURCEURL": "ftp://ftp.ncbi.nlm.nih.gov/gene/DATA",
+        "ENSOURCEDATE": "2026-Oct22",
+        "ENSOURCENAME": "Ensembl identifiers (via NCBI Entrez Gene dbXrefs)",
+        "ENSOURCEURL": "ftp://ftp.ncbi.nlm.nih.gov/gene/DATA",
+        "GOEGSOURCEDATE": "2026-Oct19",
+        "GOEGSOURCENAME": "Entrez Gene",
+        "GOEGSOURCEURL": "ftp://ftp.ncbi.nlm.nih.gov/gene/DATA",
+        "GOSOURCEDATE": "2026-10-19",
+        "GOSOURCENAME": "Gene Ontology",
+        "GOSOURCEURL": "http://current.geneontology.org/ontology/go-basic.obo",
+        "GPSOURCEDATE": "2026-Oct19",
+        "GPSOURCENAME": "UCSC Genome Bioinformatics",
+        "GPSOURCEURL": "ftp://hgdownload.cse.ucsc.edu/goldenPath/mm39/database",
+        "KEGGSOURCEDATE": "2011-Mar15",
+        "KEGGSOURCENAME": "KEGG GENOME",
+        "KEGGSOURCEURL": "ftp://ftp.genome.jp/pub/kegg/genomes",
+        "ORGANISM": "Mus musculus",
+        "SPECIES": "Mouse",
+        "Supporting package": "AnnotationDbi",
+        "TAXID": "10090",
+        "UPSOURCEDATE": "2026-Oct23",
+        "UPSOURCENAME": "UniProt",
+        "UPSOURCEURL": "https://ftp.uniprot.org/pub/databases/uniprot/current_release/knowledgebase/idmapping"
+      },
+      "source_sha256": "e8e483930d0c66514d872648339ec7e87e554d16e58d5ae1279a4961aa6ecab5",
+      "source_sqlite": "annotations/releases/20261127-bioc324/mmu.source.sqlite",
+      "staged_database": "annotations/releases/20261127-bioc324/mmu.sqlite",
+      "staged_sha256": "6d9d79b040441daf6eab016f06586ab5200215e5968f51cabe2708d4f4c6e55e",
+      "uniprot": {
+        "filter": "reviewed (UniProtKB/Swiss-Prot)",
+        "release": "2026_04",
+        "release_date": "2026-11-04",
+        "sources_record": "annotations/uniprot_idmapping.sources.json",
+        "stats": {
+          "accessions_with_geneid": 16365,
+          "geneids_not_in_orgdb": 2,
+          "pairs": 16460,
+          "reviewed_accessions": 17285,
+          "reviewed_in_idmapping": 17285
+        }
+      },
+      "version": "3.24.6",
+      "vs_previous_active": {
+        "added_tables": [
+          "xref"
+        ],
+        "mapping_table_identical": true,
+        "previous_sha256": "6d9d79b040441daf6eab016f06586ab5200215e5968f51cabe2708d4f4c6e55e"
+      },
+      "xref_rows": {
+        "ENSEMBL": 34958,
+        "ENTREZID": 112258,
+        "SYMBOL": 112258,
+        "UNIPROT": 16460
+      }
+    }
+  },
+  "source": "OrgDb SQLite files installed in the R 4.6.2 / Bioconductor 3.24 oracle environment (copied into the release directory)",
+  "update_note": "2026-12-01: added Entrez-keyed xref table (SYMBOL/ENSEMBL/ENTREZID from OrgDb 3.24.6; UNIPROT from UniProt 2026_04 reviewed idmapping) for map_gene_ids; mapping table unchanged row-for-row.",
+  "updated": "2026-12-01T16:48:31+0800"
+}

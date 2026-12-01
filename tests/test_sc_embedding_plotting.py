@@ -1,0 +1,100 @@
+import tempfile
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import pytest
+from anndata import AnnData
+from pandas.testing import assert_frame_equal
+from sctidy.sc_embedding_plotting import prepare_seurat_umap as prepare, plot_seurat_umap as plot
+
+
+def data():
+    a=AnnData(np.arange(6,dtype=float)[:,None],
+        obs=pd.DataFrame({'celltype':['10','2',None,'2','10',''],
+            'patient':['P1']*3+['P2']*3,'score':[2,0,np.nan,5,3,1]},index=list('abcdef')),
+        var=pd.DataFrame(index=['gene']))
+    a.obsm['X_umap']=np.array([[0.,0],[1,2],[2,1],[3,4],[4,3],[5,5]])
+    return a
+
+
+def test_category_counts_medians_and_metadata():
+    a=data();obs=a.obs.copy(deep=True);xy=a.obsm['X_umap'].copy()
+    n=prepare(a,cell_type_column='celltype',split_by='patient')
+    assert n['df'].ColorValue.cat.categories.tolist()==['2','10','unassigned']
+    assert n['df'].selected.all() and 'obs:patient' in n['df']
+    sums=n['counts'].groupby('Split',observed=True).percent.sum()
+    np.testing.assert_allclose(sums,[100,100])
+    assert n['counts'].n.sum()==6
+    m=n['medians']; row=m.loc[m.Split.eq('P2') & m.ColorValue.eq('10')].iloc[0]
+    assert row.umap_1==4 and row.umap_2==3
+    assert_frame_equal(a.obs,obs);np.testing.assert_array_equal(a.obsm['X_umap'],xy)
+
+
+def test_selection_and_continuous_order_sources():
+    n=prepare(data(),cell_type_column='celltype',filter_unassigned=True,split_by='patient',split_levels=['P2'])
+    assert n['df'].selected.sum()==2
+    n=prepare(data(),features='score',source='obs')
+    assert n['df'].loc[n['df'].selected,'ColorValue'].tolist()==[0,1,2,3,5]
+    assert n['df'].shape[0]==6 and n['df'].selected.sum()==5
+    assert n['counts'].empty
+    t=prepare(data(),features='gene',source='X')
+    np.testing.assert_array_equal(t['df'].ColorValue,np.arange(6))
+    with pytest.raises(ValueError):prepare(data(),features='gene')
+    panels=prepare(data(),features=['gene'],source='X')
+    assert list(panels['feature_panels'])==['gene']
+
+
+def test_split_categorical_partial_palette_counts_draw_save():
+    n=prepare(data(),cell_type_column='celltype',split_by='patient')
+    before=n['df'].copy(deep=True)
+    p=plot(n,color_values={'2':'red'},count_position=0,facet_n_columns=2)
+    p.draw()
+    assert len(p.layout.layout)==2
+    # R layer order: points, median labels (label_repel=TRUE default), count text.
+    assert p.layers[1]._data.ColorValue.tolist()==n['medians'].ColorValue.tolist()
+    assert p.layers[2]._data.n.sum()==6
+    with tempfile.TemporaryDirectory() as d:
+        f=Path(d)/'umap.png';p.save(f,width=6,height=4,dpi=80,verbose=False)
+        assert f.stat().st_size>1000
+    assert_frame_equal(n['df'],before)
+    labeled=plot(n,label_repel=True,show_counts=False)
+    labeled.draw()
+    with tempfile.TemporaryDirectory() as d:
+        f=Path(d)/'labels.png';labeled.save(f,dpi=70,verbose=False);assert f.stat().st_size>1000
+    assert_frame_equal(n['df'],before)
+
+
+def test_count_labels_step_over_each_panel_range():
+    # Deliberate deviation from R (whole-plot Dim_2 range): y steps over the
+    # panel's own drawn cells; x = max(Dim_1) of the whole plot - count_position.
+    n=prepare(data(),cell_type_column='celltype',split_by='patient',filter_unassigned=True)
+    p=plot(n,count_position=1,label_repel=False)
+    p.draw()
+    counts=p.layers[1]._data
+    np.testing.assert_allclose(counts._x,[3,3,3,3])      # max drawn Dim_1 (e: 4) - 1
+    got={(s,c):y for s,c,y in zip(counts.Split,counts.ColorValue,counts._y)}
+    # P1 draws a (0,0) and b (1,2): y range [0, 2]; P2 draws d (3,4), e (4,3): [3, 4].
+    assert got==pytest.approx({('P1','2'):2.,('P1','10'):0.,('P2','2'):4.,('P2','10'):3.})
+
+
+def test_continuous_legend_squish_does_not_change_values():
+    n=prepare(data(),features='gene',source='X',split_by='patient')
+    p=plot(n,expression_range=(1,3),expression_colors=['black','yellow'])
+    p.draw()
+    np.testing.assert_array_equal(p.data.ColorValue,np.arange(6))
+    with tempfile.TemporaryDirectory() as d:
+        f=Path(d)/'gene.png';p.save(f,width=6,height=3,dpi=80,verbose=False)
+        assert f.stat().st_size>1000
+    with pytest.raises(ValueError):plot(n,color_values=['red'])
+    # R drops cells with nonfinite coordinates (message) instead of failing.
+    a=data();a.obsm['X_umap'][0,0]=np.nan
+    n=prepare(a,cell_type_column='celltype')
+    assert n['df'].selected.tolist()==[False]+[True]*5 and n['counts'].n.sum()==5
+    assert n['n_invalid']==1
+    with pytest.warns(UserWarning,match='Removed 1 cells with nonfinite'):plot(n)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        plot(prepare(data(),cell_type_column='celltype'))          # nothing removed: no warning
+    a.obsm['X_umap'][:,0]=np.inf
+    with pytest.raises(ValueError,match='No finite'):prepare(a,cell_type_column='celltype')

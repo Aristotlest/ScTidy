@@ -1,0 +1,3 @@
+regulon	n_targets	top_GO_BP	top_GO_CC
+Bcell_TF	11	B cell activation; B cell receptor signaling pathway; B cell proliferation; immune response-activating cell surface receptor signaling pathway	external side of plasma membrane; IgM immunoglobulin complex; membrane raft; membrane microdomain
+IFN_TF	14	defense response to virus; response to virus; negative regulation of viral process; negative regulation of viral genome replication	ribosome; mitochondrial outer membrane; organelle outer membrane; outer membrane

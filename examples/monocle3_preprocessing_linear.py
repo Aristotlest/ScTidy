@@ -1,0 +1,33 @@
+"""Synthetic linear example; no downloads, real data or R runtime.
+Run from the repository root with the sctidy environment:
+python -m examples.monocle3_preprocessing_linear
+(Module execution avoids shadowing by examples/monocle3_trajectory.py.)
+"""
+import numpy as np
+import pandas as pd
+import anndata as ad
+from scipy import sparse
+from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.monocle3_trajectory import plot_monocle3_graph
+
+rng = np.random.default_rng(7)
+time = np.linspace(0, 1, 80)
+rates = np.exp(time[:, None]*np.linspace(-2, 2, 24)[None, :]+2)
+counts = rng.poisson(rates)
+a = ad.AnnData(sparse.csr_matrix(counts),
+    obs=pd.DataFrame({'optional': pd.array([None, 1]*40, dtype='Int64')},
+                     index=[f'cell{i}' for i in range(80)]),
+    var=pd.DataFrame(index=[f'gene{i}' for i in range(24)]))
+a.layers['counts'] = a.X.copy()
+obj = ScTidyObject(a)
+prepared = obj.PreprocessCDS(counts_layer='counts', method='PCA', n_dims=8)
+reduced = prepared.ReduceDimension(reduction='monocle3_pca', n_neighbors=10)
+clustered = reduced.ClusterCells(reduction='monocle3_umap', k=10)
+learned = clustered.LearnMonocle3Graph(reduction='monocle3_umap',
+    partitions='monocle3_partitions', clusters='monocle3_clusters',
+    n_centers=8, close_loop=False, prune_graph=False)
+ordered = learned.OrderMonocle3Cells(root_cells=['cell0'])
+# Computation and drawing stay separate. No files are implicitly written.
+plot = plot_monocle3_graph(ordered.adata.uns['monocle3_graph'],
+                              ordered.adata.uns['monocle3_ordering'])
+figure = plot.draw()

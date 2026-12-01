@@ -1,0 +1,1 @@
+{"R":"R version 4.6.2 (2026-10-29)","Seurat":"6.0.1","presto":"1.1.0","cases":{"default":[],"rscript":{"logfc.threshold":0.1,"min.pct":0.1,"only.pos":true,"random.seed":42,"max.cells.per.ident":60},"diffpct":{"min.diff.pct":0.05,"logfc.threshold":0.25,"return.thresh":0.05},"downsamp":{"max.cells.per.ident":25,"random.seed":7,"only.pos":false,"min.pct":0.05}}}

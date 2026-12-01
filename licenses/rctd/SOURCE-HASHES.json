@@ -1,0 +1,46 @@
+{
+  "spacexr_version": "2.2.1",
+  "spacexr_revision": "9f5dc33c8060f946c6072a138b70e189636e1435",
+  "installed_class_functions": {
+    "export": "installed-class-functions.R (temporary export, not distributed)",
+    "format": "get(namespace) then deparse, check_pairs_type/process_bead_doublet/get_class_df",
+    "sha256": "507af1fd6519efcddaa99d0c142145f70f2e93e7790ee83bfaf4fbb78a162b9c"
+  },
+  "python_candidate_revision": "798bccb5160ccaea6df5382b88515217cdeeab47",
+  "sha256": {
+    "external validation directory: spatial-native-rctd/upstream/prob_model.R": "dfb0a9aaec66e4398f5cdb1075f21cc0a0a1ee6db14b9719cf048a74c0aa2e20",
+    "external validation directory: spatial-native-rctd/upstream/spacexr.R": "630e46cbb6c8915f4dd0e9234fa6d0ae2c5c35b9338c990e6911062625d7eff8",
+    "external validation directory: spatial-native-rctd/upstream/runRCTD.R": "818e086dd1fc02ab19d52ca9143375228038af30d5f9715d7ea1dfbac2848f76",
+    "external validation directory: spatial-native-rctd/upstream/python_likelihood.py": "b174490531e848dc59859d5bc1503e6d3372818dffd0b8b63d1afdfc4ac8ee73",
+    "external validation directory: spatial-native-rctd/upstream/python_normalize.py": "f2b1523db57d2e8bb3878b663aadd33f9690090a310ba6f688995ff2ee509812",
+    "external validation directory: spatial-native-rctd/upstream/python_types.py": "9c7d0d36804d641038e6d8eebd3e3786888db868ff6a28b4c7466b05945c51a4",
+    "external validation directory: spatial-native-rctd/upstream/IRWLS.R": "e5a1687cc39e7a6dd512914133d058c891a7aea641baa19ac3a13b38a1670094",
+    "external validation directory: spatial-native-rctd/upstream/RCTD_helper.R": "550efaf30f1df94be2d8795e3bae5877ae959e19f469dbc905e18abba1e636cf",
+    "external validation directory: spatial-native-rctd/upstream/python-pyproject.toml": "3190d696e90e566545be3cbed6f56f7e8384a5b2d8b60fe172b82d8cb0030b88",
+    "external validation directory: spatial-native-rctd/upstream/platform_effect_normalization.R": "792129b755a3d549a40f9eafe461fa69ea99d1da9b0abaef9bbfcbbcb774e421",
+    "repository: sctidy/_vendor/rctd/likelihood.npz": "9f23934fcc63330b74e15cac57dbf7a566a641f1d3f90e9f879dab22445c5251",
+    "repository: licenses/rctd/COPYING": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "installed R package spacexr 2.2.1: extdata/Qmat/Q_mat_1.rds": "ac39a2e077aea1e37b43cafa3319b2929baf852a632aa86a8b694a7adb262cac",
+    "installed R package spacexr 2.2.1: extdata/Qmat/Q_mat_5.rds": "28b3c01dd636be1f6f2a176358125481e7deeaa31440f7909753480e84048a58",
+    "installed R package spacexr 2.2.1: extdata/Qmat/Q_mat_4.rds": "5c367a541c4d20ae6c8aa9a2920225a16e97de1efa642b7dbcfe4fe324792068",
+    "installed R package spacexr 2.2.1: extdata/Qmat/Q_mat_3.rds": "4daf478ff736f5cb127953c6b8351304797a4f4795ed8491dca6fabef1680d79",
+    "installed R package spacexr 2.2.1: extdata/Qmat/Q_mat_2.rds": "dcde5b7fadbc0f6f27b12db38ee7872b0deab481e17028f0affbeca2f2db34b8",
+    "installed R package spacexr 2.2.1: extdata/Qmat/X_vals.rds": "dafb80895f077fdaed0be8750e69fd7b116702f6dd5b921d3fc6a05a38cd7471"
+  },
+  "priority6c": {
+    "source": "https://github.com/dmcable/spacexr/blob/9f5dc33c8060f946c6072a138b70e189636e1435/R/prob_model.R",
+    "source_sha256": "dfb0a9aaec66e4398f5cdb1075f21cc0a0a1ee6db14b9719cf048a74c0aa2e20",
+    "license": "GPL-3.0",
+    "count_range": [
+      0,
+      1000
+    ],
+    "quadrature": {
+      "N_Y": 5000,
+      "gamma": 0.004,
+      "sigma_keys": "unchanged 126 official integer keys, density sigma=key/100",
+      "grid": "unchanged 439 official X_vals"
+    },
+    "original_resource_sha256": "9f23934fcc63330b74e15cac57dbf7a566a641f1d3f90e9f879dab22445c5251"
+  }
+}

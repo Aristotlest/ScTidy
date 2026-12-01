@@ -1,0 +1,278 @@
+"""Clustering-resolution overlay on an existing single-library embedding.
+
+Plot-data parity target: ``r_scripts/plot_seurat_clustree_overlay.R`` which
+calls ``clustree::clustree_overlay`` (clustree 0.5.1) and then restyles the
+result. The computed node/edge tables, layer order, aesthetics, scales and
+labels follow that R code; see ``docs/CLUSTREE_OVERLAY.md`` for the verified
+scope and the documented differences.
+"""
+
+import numpy as np
+import pandas as pd
+
+from sctidy.sc_annotation_transfer import _native
+from sctidy.visualization import _coordinates, _real
+from sctidy._rplot_scales import r_hcl_colors
+from sctidy._api_utils import parse_resolution
+from sctidy._threads import single_threaded
+
+__all__ = ['prepare_clustree_overlay', 'plot_seurat_clustree_overlay']
+
+_PT = 72.27 / 25.4          # ggplot2 .pt: text size in mm -> points
+_GREY75 = '#BFBFBF'
+_GREY70 = '#B3B3B3'
+
+
+def _r_num(x):
+    """R ``as.character()`` / ``paste0()`` of one finite double (15 significant digits).
+
+    R keeps the fewest significant digits (<= 15) that reproduce the value at
+    15-digit precision and uses fixed notation unless scientific is narrower.
+    """
+    x = float(x)
+    if x == 0:
+        return '0'
+    ref = float(f'{x:.14e}')
+    for sig in range(1, 16):
+        sci = f'{x:.{sig - 1}e}'
+        if float(sci) == ref:
+            break
+    mantissa, exponent = sci.split('e')
+    e = int(exponent)
+    sci = f'{mantissa}e{"-" if e < 0 else "+"}{abs(e):02d}'
+    right = max(0, sig - e - 1)
+    fixed = f'{x:.{right}f}'
+    return fixed if len(fixed) <= len(sci) else sci
+
+
+def _cluster_matrix(obs, columns):
+    """Mirror ``as.matrix(<data.frame of cluster columns>)`` in clustree.
+
+    Returns (labels, sort_keys) per column: the R string used in node names
+    and the value R sorts. All-numeric columns give a numeric matrix (numeric
+    sort); otherwise a character matrix (code-point sort, R under LC_ALL=C)
+    where integer columns are ``format()``-padded to a common width.
+    Unsupported column types raise instead of being approximated.
+    """
+    kinds = []
+    for column in columns:
+        values = obs[column]
+        if isinstance(values.dtype, pd.CategoricalDtype):
+            cats = values.cat.categories
+            if not all(isinstance(v, str) for v in cats) and not pd.api.types.is_integer_dtype(cats.dtype):
+                raise ValueError(f'{column}: categorical clusters need string or integer categories')
+            kinds.append('factor')
+        elif pd.api.types.is_bool_dtype(values.dtype):
+            raise ValueError(f'{column}: logical cluster columns are unsupported')
+        elif pd.api.types.is_integer_dtype(values.dtype):
+            kinds.append('integer')
+        elif pd.api.types.is_float_dtype(values.dtype):
+            kinds.append('double')
+        elif values.dtype == object or pd.api.types.is_string_dtype(values.dtype):
+            if not all(isinstance(v, str) for v in values):
+                raise ValueError(f'{column}: object cluster columns must contain only strings')
+            kinds.append('character')
+        else:
+            raise ValueError(f'{column}: unsupported cluster column dtype {values.dtype}')
+    numeric = all(k in ('integer', 'double') for k in kinds)
+    out = []
+    for column, kind in zip(columns, kinds):
+        values = obs[column]
+        if numeric:
+            v = values.to_numpy(dtype=float)
+            if not np.isfinite(v).all():
+                raise ValueError(f'{column}: numeric clusters must be finite')
+            if all(k == 'integer' for k in kinds):
+                labels = np.array([str(int(x)) for x in values], dtype=object)
+            else:
+                labels = np.array([_r_num(x) for x in v], dtype=object)
+            out.append((labels, v))
+        else:
+            if kind == 'integer':
+                text = [str(int(x)) for x in values]
+                width = max(len(t) for t in text)
+                labels = np.array([t.rjust(width) for t in text], dtype=object)
+            elif kind == 'double':
+                raise ValueError(f'{column}: double clusters mixed with non-numeric columns are '
+                                 'unsupported (R format() rounding)')
+            else:
+                labels = np.array([str(x) for x in values], dtype=object)
+            out.append((labels, labels))
+    return out, numeric
+
+
+@single_threaded
+def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='umap',
+                             components=(0, 1), library_column=None):
+    """Return cells/nodes/edges/resolutions without modifying the input.
+
+    Mirrors clustree's ``get_tree_nodes`` / ``get_tree_edges``: resolutions
+    ascend numerically; clusters within a resolution follow R ``sort(unique())``
+    (numeric when every cluster column is numeric, otherwise code-point order
+    of the R strings). Node coordinates are mean embedding coordinates and
+    ``n`` the cell count. Edges connect adjacent resolutions only, in R
+    ``expand.grid(from, to)`` order, keeping transitions with ``n > 0``;
+    ``incoming_proportion`` = overlap / destination cluster size. ``node`` is
+    the R node name ``r<resolution>C<cluster>``. ``reduction`` names the
+    embedding ('umap' -> ``obsm['X_umap']``); components are zero-based.
+    The returned dict is the input of :func:`plot_seurat_clustree_overlay`.
+    Missing assignments are rejected. library_column validates one observed
+    library; omission asserts that the caller already supplied one library.
+    Cluster columns are ``<prefix><r>`` with the ScTidy resolution token ``r``
+    (``seurat_louvain_res_0_8`` -> 0.8; ``_api_utils.format_resolution``); other
+    suffixes are ignored. The default prefix matches ``find_snn_clusters``
+    algorithm 1 (Seurat default); pass e.g. ``'scanpy_leiden_res_'`` for the
+    scanpy route.
+    """
+    a = _native(data)
+    if not isinstance(prefix, str) or not prefix:
+        raise ValueError('prefix must be a nonempty string')
+    if library_column is not None:
+        if library_column not in a.obs:
+            raise ValueError('library_column must name metadata')
+        lib = a.obs[library_column]
+        if lib.isna().any() or lib.nunique() != 1:
+            raise ValueError('overlay requires one nonmissing library')
+    xy = _coordinates(a, reduction, components)
+    columns = [c for c in a.obs if isinstance(c, str) and c.startswith(prefix)
+               and parse_resolution(c[len(prefix):]) is not None]
+    resolutions = np.array([parse_resolution(c[len(prefix):]) for c in columns])
+    if len(columns) < 2:
+        raise ValueError('require at least two cluster columns matching prefix and numeric suffix')
+    if not np.isfinite(resolutions).all() or len(set(resolutions)) != len(columns):
+        raise ValueError('matching cluster column suffixes must be unique numeric resolutions')
+    missing = [c for c in columns if a.obs[c].isna().any()]
+    if missing:
+        raise ValueError('missing cluster assignments in: ' + ', '.join(missing))
+    order = np.argsort(resolutions, kind='stable')
+    columns = [columns[i] for i in order]
+    resolutions = resolutions[order]
+    res_labels = [_r_num(r) for r in resolutions]
+    matrix, _ = _cluster_matrix(a.obs, columns)
+    cells = pd.DataFrame({'cell_id': a.obs_names.to_numpy(copy=True), 'x': xy[:, 0], 'y': xy[:, 1]})
+    nodes, members = [], []
+    for level, (column, resolution, res_label, (labels, keys)) in enumerate(
+            zip(columns, resolutions, res_labels, matrix)):
+        original = a.obs[column].to_numpy(copy=True)
+        cells[column] = original
+        uniq = {}
+        for key, label, value in zip(keys, labels, original):
+            uniq.setdefault(key, (label, value))
+        level_members = []
+        for code, key in enumerate(sorted(uniq)):
+            label, value = uniq[key]
+            selected = keys == key
+            level_members.append(selected)
+            nodes.append(dict(node_id=f'{level}:{code}', node=f'r{res_label}C{label}', level=level,
+                              resolution=float(resolution), resolution_label=res_label,
+                              column=column, cluster=value, cluster_label=label,
+                              n=int(selected.sum()), x=float(xy[selected, 0].mean()),
+                              y=float(xy[selected, 1].mean())))
+        members.append(level_members)
+    nodes = pd.DataFrame(nodes)
+    lookup = nodes.set_index('node_id')
+    edges = []
+    for level in range(len(columns) - 1):
+        for t, to in enumerate(members[level + 1]):
+            for s, frm in enumerate(members[level]):
+                count = int((frm & to).sum())
+                if count <= 0:                       # clustree count_filter = 0 (strict >)
+                    continue
+                sid, tid = f'{level}:{s}', f'{level + 1}:{t}'
+                src, dst = lookup.loc[sid], lookup.loc[tid]
+                edges.append(dict(source=sid, target=tid, source_node=src.node, target_node=dst.node,
+                                  n=count, incoming_proportion=count / int(to.sum()),
+                                  source_resolution=float(src.resolution),
+                                  resolution=float(dst.resolution),
+                                  x=float(src.x), y=float(src.y), xend=float(dst.x), yend=float(dst.y)))
+    edge_columns = ['source', 'target', 'source_node', 'target_node', 'n', 'incoming_proportion',
+                    'source_resolution', 'resolution', 'x', 'y', 'xend', 'yend']
+    return dict(cells=cells, nodes=nodes, edges=pd.DataFrame(edges, columns=edge_columns),
+                resolutions=pd.DataFrame({'column': columns, 'resolution': resolutions,
+                                          'label': res_labels}),
+                reduction=reduction, components=tuple(components), library_column=library_column)
+
+
+_PREPARED_KEYS = ('cells', 'nodes', 'edges', 'resolutions', 'reduction', 'components')
+
+
+@single_threaded
+def plot_seurat_clustree_overlay(prepared, *, point_alpha=.5, point_size=1,
+        prop_filter=.05, label_nodes=True, label_size=3, node_size_range=(3, 9),
+        edge_width=.5, title='Clustering resolution overlay', base_size=12, stretch=True):
+    """Return the plotnine overlay for :func:`prepare_clustree_overlay` output.
+
+    ``prepared`` is the dict returned by ``prepare_clustree_overlay(data, ...)``
+    (data selection - prefix, reduction, components, library - happens there).
+
+    Layers follow the R build: grey75 background cells; then, from the
+    highest resolution down, that resolution's nodes (fill = resolution,
+    size = cell count) and the edges INTO it (colour = source resolution,
+    alpha = incoming proportion); finally node-name labels. Edges are drawn
+    only when ``incoming_proportion > prop_filter`` (strict, as clustree).
+    Edges are transitions, not significance tests or pseudotime; stretch
+    changes aspect only, never node coordinates.
+    """
+    for name, value in [('label_nodes', label_nodes), ('stretch', stretch)]:
+        if not isinstance(value, (bool, np.bool_)):
+            raise ValueError(f'{name} must be boolean')
+    for name, value in [('point_alpha', point_alpha), ('prop_filter', prop_filter)]:
+        if not 0 <= _real(value, name) <= 1:
+            raise ValueError(f'{name} must be in [0, 1]')
+    for name, value in [('point_size', point_size), ('label_size', label_size),
+                        ('edge_width', edge_width), ('base_size', base_size)]:
+        _real(value, name, positive=True)
+    if (isinstance(node_size_range, (str, bytes)) or len(node_size_range) != 2
+            or any(_real(x, 'node_size_range', positive=True) <= 0 for x in node_size_range)
+            or node_size_range[0] > node_size_range[1]):
+        raise ValueError('node_size_range must be positive increasing bounds')
+    if not isinstance(title, str) or not title:
+        raise ValueError('title must be nonempty')
+    if not isinstance(prepared, dict) or any(k not in prepared for k in _PREPARED_KEYS):
+        raise TypeError('prepared must be the dict returned by prepare_clustree_overlay(data, ...)')
+    result = prepared
+    reduction, components = result['reduction'], result['components']
+    levels = list(result['resolutions'].label)
+    colours = dict(zip(levels, r_hcl_colors(len(levels), 'Dark 3')))
+    by_value = dict(zip(result['resolutions'].resolution, levels))
+    nodes = result['nodes'].copy()
+    nodes['resolution_label'] = pd.Categorical(nodes.resolution_label, categories=levels)
+    edges = result['edges'].copy()
+    edges = edges.loc[edges.incoming_proportion > prop_filter].reset_index(drop=True)
+    edges['source_label'] = pd.Categorical([by_value[v] for v in edges.source_resolution],
+                                           categories=levels)
+    edges['target_label'] = pd.Categorical([by_value[v] for v in edges.resolution], categories=levels)
+    from plotnine import (ggplot, aes, geom_point, geom_segment, geom_label, arrow,
+        scale_size_continuous, scale_alpha_continuous, scale_color_manual, scale_fill_manual,
+        coord_equal, coord_cartesian, theme_classic, theme, element_rect, element_line,
+        element_text, labs)
+    stroke = base_size / 22                       # ggplot2 4 default point stroke (theme borderwidth)
+    p = ggplot() + geom_point(result['cells'], aes('x', 'y'), color=_GREY75, size=point_size,
+                              alpha=point_alpha, shape='o', stroke=stroke)
+    for level in reversed(levels):
+        p += geom_point(nodes.loc[nodes.resolution_label == level].reset_index(drop=True).copy(),
+                        aes('x', 'y', fill='resolution_label', size='n'),
+                        shape='o', color='black', alpha=1, stroke=stroke)
+        p += geom_segment(edges.loc[edges.target_label == level].reset_index(drop=True).copy(),
+                          aes('x', 'y', xend='xend', yend='yend', alpha='incoming_proportion',
+                              color='source_label'),
+                          size=edge_width,
+                          arrow=arrow(angle=30, length=edge_width * 5 / 72.27, ends='last', type='open'))
+    if label_nodes:
+        p += geom_label(nodes, aes('x', 'y', label='node'), size=label_size * _PT,
+                        fill='white', color='black')
+    p += scale_size_continuous(range=tuple(float(v) for v in node_size_range))
+    p += scale_alpha_continuous(limits=(0, 1))
+    p += scale_color_manual(values=colours, limits=levels, drop=False, name='Resolution')
+    p += scale_fill_manual(values=colours, limits=levels, drop=False, name='Resolution')
+    p += coord_cartesian() if stretch else coord_equal()
+    # Lowercase '<reduction>_<n>' axis labels (R draws toupper(reduction) + ' n').
+    p += labs(title=title, x=f'{reduction}_{components[0] + 1}', y=f'{reduction}_{components[1] + 1}',
+              fill='Resolution', color='Resolution', size='Cell count', alpha='Incoming proportion')
+    p += theme_classic(base_size=base_size)
+    p += theme(panel_background=element_rect(fill='white', color='none'),
+               plot_background=element_rect(fill='white', color='none'),
+               axis_line=element_line(color=_GREY70, size=0.35 * _PT),
+               axis_ticks=element_line(color=_GREY70, size=0.3 * _PT),
+               legend_position='right', plot_title=element_text(weight='normal'))
+    return p

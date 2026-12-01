@@ -1,0 +1,33 @@
+ScTidy vendors a pinned upstream infercnvpy 0.6.1 CNV inference closure.
+Upstream: https://github.com/icbi-lab/infercnvpy
+Release: https://pypi.org/project/infercnvpy/0.6.1/
+Copyright (c) 2022, Gregor Sturm. Distributed under the BSD 3-Clause License;
+the unmodified complete license is in LICENSE.
+
+Source: the infercnvpy 0.6.1 distribution installed in the sctidy environment.
+SOURCE_MANIFEST.json records SHA-256 for every original Python source file
+and the original license, with per-file extraction changes. Full originals
+and unified diffs for this extraction were retained in an external temporary
+validation directory (validation artifacts, not shipped or used at runtime).
+
+Retained closure: tl/_infercnv.py (infercnv, _natural_sort, _running_mean,
+_calculate_gene_averages, get_convolution_indices, _running_mean_by_chromosome,
+_running_mean_for_chromosome, _get_reference, _infercnv_chunk), tl/_scores.py
+(cnv_score, ithgex, ithcna) and _util.py (_ensure_array, _choose_mtx_rep),
+flattened into this package directory. Numerical code is unchanged: reference
+selection (single reference or bounded multi-reference difference), log
+fold-change clipping, pyramid-weighted running mean per chromosome, per-cell
+median centering, the per-chunk dynamic noise threshold, per-gene averages,
+and the three heterogeneity/CNV scores.
+
+Changes: relative imports; scanpy.logging warnings replaced by
+warnings.warn(UserWarning) with the same messages; tqdm progress bars and
+tqdm.contrib.concurrent.process_map replaced by an in-process serial loop over
+the same cell chunks in the same order (each chunk still computes its own
+dynamic threshold, as upstream); n_jobs defaults to 1 and any other value is
+rejected. Omitted: copykat, the scanpy wrappers in tl/__init__.py (leiden, pca,
+umap, tsne), pp, pl (plotting), io (gene-position download/GTF/SCEVAN) and
+datasets. Package initialization exports only the four entry points and a
+literal pinned version, avoiding external distribution metadata lookup.
+No external infercnvpy, scanpy or tqdm is imported by this runtime closure.
+The external installed infercnvpy remains a test-only independent oracle.

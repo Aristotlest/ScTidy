@@ -1,0 +1,8 @@
+{
+  "scDblFinder_version": "1.28.0",
+  "R_version": "R version 4.6.2 (2026-10-29)",
+  "nreal": 40,
+  "ncells": 50,
+  "ntop": 500,
+  "whichDbls_1based": [41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
+}

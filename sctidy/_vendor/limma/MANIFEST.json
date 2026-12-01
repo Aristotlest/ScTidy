@@ -1,0 +1,253 @@
+{
+  "source": "pylimma",
+  "version": "0.3.0",
+  "source_url": "https://pypi.org/project/pylimma/0.3.0/",
+  "archive_sha256": "294460aea85a88348245a5543443382ded69b96d961943774b37dcac1a80b870",
+  "license": "GPL-3.0-or-later",
+  "files": [
+    {
+      "path": "_vendor/limma/classes.py",
+      "original_sha256": "d6657b4069b0b0d4e706fba40e773c21ba88fb31a5d74a7c6d957b7769ce63d4",
+      "current_sha256": "6be58db2bdcc46bd4ad4653e6f668903c381b659726eaa354da7e52b116bb1f4",
+      "symbols": [
+        "_shape_error",
+        "as_matrix_weights",
+        "_as_matrix_weights_with_flag",
+        "line:177",
+        "line:178",
+        "line:179",
+        "line:180",
+        "line:182",
+        "line:190",
+        "line:191",
+        "line:192",
+        "_is_anndata",
+        "_resolve_index",
+        "_slice_2d",
+        "_slice_rows",
+        "_slice_1d",
+        "_print_head",
+        "_LargeDataObject",
+        "EList",
+        "MArrayLM",
+        "line:692",
+        "get_eawp",
+        "_expression_values",
+        "_row_means",
+        "_eawp_design",
+        "_stored_design_for_obs",
+        "_eawp_from_elist_like",
+        "_frame_like",
+        "put_eawp",
+        "_resolve_fit_input",
+        "_fit_var",
+        "_var_matches_fit",
+        "_with_list_names"
+      ],
+      "lines": 1164,
+      "bytes": 45409,
+      "diff": "diffs/classes.diff",
+      "prototype_path": "prototype/_vendor/limma/classes.py"
+    },
+    {
+      "path": "_vendor/limma/contrasts.py",
+      "original_sha256": "5b9c9033794d0d9bc5e5c5e32b9ddb8f518a7599ecb6f21826e1bf53f683d69c",
+      "current_sha256": "babeaa151620fe7cc2d4f917c1e1d0aa2154fb27a628c3ccfa44baef5ad25445",
+      "symbols": [
+        "contrasts_fit",
+        "_cov2cor",
+        "_return_fit"
+      ],
+      "lines": 297,
+      "bytes": 12450,
+      "diff": "diffs/contrasts.diff",
+      "prototype_path": "prototype/_vendor/limma/contrasts.py"
+    },
+    {
+      "path": "_vendor/limma/decide_tests.py",
+      "original_sha256": "298e69ab76efd626fddea2853a7c7f5155316a2235f6e4f41b6de94bdde261a9",
+      "current_sha256": "5efa2aa012ba29e468ee4142df2345f72e7cc9a222a1dd40d4dddcbd57439d58",
+      "symbols": [
+        "classify_tests_f",
+        "_as_results"
+      ],
+      "lines": 196,
+      "bytes": 8388,
+      "diff": "diffs/decide_tests.diff",
+      "prototype_path": "prototype/_vendor/limma/decide_tests.py"
+    },
+    {
+      "path": "_vendor/limma/dups.py",
+      "original_sha256": "db9c26072acd7c3eb9ac4cbe22b46dfc09ff2c7fed6edc7235025f80637994aa",
+      "current_sha256": "61c29fb304441359afcf2d5e789cd6a28119042fe8dc92acb6f6e3d016eae811",
+      "symbols": [
+        "_mixed_model_2_fit",
+        "_deviance_gamma",
+        "_glmgam_fit",
+        "_duplicate_groups",
+        "unwrap_dups",
+        "unique_genelist",
+        "duplicate_correlation"
+      ],
+      "lines": 619,
+      "bytes": 21030,
+      "diff": "diffs/dups.diff",
+      "prototype_path": "prototype/_vendor/limma/dups.py"
+    },
+    {
+      "path": "_vendor/limma/ebayes.py",
+      "original_sha256": "55c5af1f9827ecac286c0cf8a504b3eb3104423d20e01bb7245193566dc1b42f",
+      "current_sha256": "5e3f9902e29f839edf848ba4729f6048f9f3f13c1387ea4dd031f571c46c6315",
+      "symbols": [
+        "_classify_tests_f",
+        "_tmixture_vector",
+        "_tmixture_matrix",
+        "e_bayes",
+        "_fit_slots"
+      ],
+      "lines": 431,
+      "bytes": 15902,
+      "diff": "diffs/ebayes.diff",
+      "prototype_path": "prototype/_vendor/limma/ebayes.py"
+    },
+    {
+      "path": "_vendor/limma/lmfit.py",
+      "original_sha256": "e732fd0763b38700baaa0ec5253dcc7addb7b8caaed81f9f12cfdb77e36ca06b",
+      "current_sha256": "14ac5dadf0ed93b32809662c6f4534bf1495ec88fe8db4a044ad04462191452c",
+      "symbols": [
+        "_Missing",
+        "line:63",
+        "_dqrdc2_pivot",
+        "_qr_r_style",
+        "is_fullrank",
+        "non_estimable",
+        "lm_series",
+        "_lm_series_fast",
+        "_lm_series_slow",
+        "_huber_weights",
+        "_bisquare_weights",
+        "mrlm",
+        "gls_series",
+        "_fit_genes",
+        "_design_names",
+        "line:1076",
+        "_formula_design",
+        "_is_ordered_without_contrast",
+        "_formula_operators",
+        "_parse_design",
+        "lm_fit"
+      ],
+      "lines": 1495,
+      "bytes": 56998,
+      "diff": "diffs/lmfit.diff",
+      "prototype_path": "prototype/_vendor/limma/lmfit.py"
+    },
+    {
+      "path": "_vendor/limma/squeeze_var.py",
+      "original_sha256": "10ffc146a70c71cf0bfdf6bf605e8fa96983d2127a9fe3eca35e4a6a2ac00399",
+      "current_sha256": "8f41310580311d93e08dbb62f07f344f5d14148c5fe63e4e7fab822094cf5599",
+      "symbols": [
+        "line:48",
+        "line:50",
+        "line:51",
+        "_winsorized_moments",
+        "_natural_spline_basis",
+        "_fit_spline_trend",
+        "fit_f_dist",
+        "fit_f_dist_robustly",
+        "fit_f_dist_unequal_df1",
+        "_squeeze_var_core",
+        "squeeze_var"
+      ],
+      "lines": 1257,
+      "bytes": 45787,
+      "diff": "diffs/squeeze_var.diff",
+      "prototype_path": "prototype/_vendor/limma/squeeze_var.py"
+    },
+    {
+      "path": "_vendor/limma/utils.py",
+      "original_sha256": "b9a47cfcc7b459e3887428be5e5519c2f13fbea63d040b6e3189de4838339a33",
+      "current_sha256": "b16786a3d5b650fca08ef63738f35b1f0a9d2f99aa78d7c795db787a38856e49",
+      "symbols": [
+        "trigamma_inverse",
+        "logmdigamma",
+        "_r_scalar",
+        "_whole_count",
+        "_block_labels",
+        "_r_qf",
+        "_as_matrix",
+        "_as_dense_array",
+        "_r_trimmed_mean",
+        "choose_lowess_span",
+        "_seq_sum",
+        "_r_lowest",
+        "_r_clowess",
+        "_r_lowess",
+        "_r_approx_rule2",
+        "line:745",
+        "_lowess_find_seeds",
+        "_lowess_find_limits",
+        "_lowess_fit_point",
+        "_weighted_lowess_sorted",
+        "loess_fit",
+        "weighted_lowess",
+        "p_adjust",
+        "line:1507",
+        "_log_betainc",
+        "_t_logsf",
+        "_f_logsf",
+        "_inverse_log_tail",
+        "_t_isf_log"
+      ],
+      "lines": 1032,
+      "bytes": 39388,
+      "diff": "diffs/utils.diff",
+      "prototype_path": "prototype/_vendor/limma/utils.py"
+    },
+    {
+      "path": "_vendor/limma/voom.py",
+      "original_sha256": "ac1ce6bf4029f27d52d58f4b380f8a91280839a51b8aa4ac0e14e617739ede88",
+      "current_sha256": "764351464cddd91f32938a6232aa00179f4c3603fc176a88f564b72510873d56",
+      "symbols": [
+        "_voom_design",
+        "_named_design",
+        "_fitted_values",
+        "_draw_voom_trend",
+        "_normalize_between_arrays",
+        "voom"
+      ],
+      "lines": 374,
+      "bytes": 14863,
+      "diff": "diffs/voom.diff",
+      "prototype_path": "prototype/_vendor/limma/voom.py"
+    }
+  ],
+  "adapters": {
+    "_normalize_between_arrays": "def _normalize_between_arrays(y: np.ndarray, method: str = \"none\") -> np.ndarray:\n    \"\"\"Prototype scope adapter: no between-array normalization is provided.\"\"\"\n    if method != \"none\":\n        raise NotImplementedError(\"prototype supports normalize_method='none' only\")\n    return y\n",
+    "_draw_voom_trend": "def _draw_voom_trend(*args, **kwargs):\n    \"\"\"Prototype scope adapter: plotting is deliberately excluded.\"\"\"\n    raise NotImplementedError(\"plotting is excluded from this prototype\")\n"
+  },
+  "created_utc": "2026-11-08T04:54:29Z",
+  "archive_url": "https://files.pythonhosted.org/packages/60/ab/d78c9947d6cfbc9d5811fefac4821ffc2c60e623b6c8f8fa957c69c55199/pylimma-0.3.0.tar.gz",
+  "new_files": {
+    "prototype/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prototype/_vendor/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prototype/_vendor/limma/__init__.py": "85b2aadeea2b323e43f06711a255d84675339d978493b03a5deefbfb3d9cd6fe"
+  },
+  "legal_files": {
+    "LICENSE": {
+      "original_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "current_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    "NOTICE": {
+      "original_sha256": "7a4d8c4222f440fd33247aba9ae780fa38de57eb501d796a01e9827b721588b2",
+      "current_sha256": "7a4d8c4222f440fd33247aba9ae780fa38de57eb501d796a01e9827b721588b2"
+    }
+  },
+  "production_task": "sctidy-limma-vendor-production-20261108a",
+  "prototype_root": "external temporary prototype directory (build-time artefact, not shipped)",
+  "production_additional_files": {
+    "NOTICE": "453354da099685d3cec24acf62e4750a101887c8c4a461aa7c0dced07bfca1d8",
+    "__init__.py": "85b2aadeea2b323e43f06711a255d84675339d978493b03a5deefbfb3d9cd6fe",
+    "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+  }
+}

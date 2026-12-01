@@ -1,0 +1,70 @@
+ScTidy vendors a pinned upstream pertpy 1.4.0 Milo neighbourhood
+differential-abundance closure.
+Upstream: https://github.com/scverse/pertpy
+Release: https://pypi.org/project/pertpy/1.4.0/
+Authors (distribution metadata): Lukas Heumos, Lilly May, Stefan Peidli,
+Johannes Ostner, Gregor Sturm, Emma Dann, Yuge Ji, Xinyue Zhang, Xichen Wu,
+Tessa Green, Antonia Schumacher.
+Distributed under the MIT License; the unmodified license text shipped with
+the distribution (licenses/LICENSE) is in LICENSE.
+Method: Dann E, Henderson NC, Teichmann SA, Morgan MD, Marioni JC. Differential
+abundance testing on single-cell data using k-nearest neighbor graphs. Nat
+Biotechnol 40, 245-253 (2022). doi:10.1038/s41587-021-01033-z
+
+Source: the pertpy 1.4.0 distribution installed in the sctidy environment
+(every original file below matches the SHA-256 in the distribution RECORD).
+SOURCE_MANIFEST.json records the SHA-256 of every original file used, of every
+vendored file and of the license, with per-file changes.
+
+Retained closure: pertpy/tools/_milo.py (module helpers _contrast_vector,
+_check_residual_df, _weighted_bh, _tmm_factors, _closest_to_median, _nb_irls,
+_nb_lrt; Milo.make_nhoods, count_nhoods, da_nhoods with the pydeseq2 solver,
+the edgeR solver and the negative binomial mixed model, annotate_nhoods,
+annotate_nhoods_continuous, _graph_spatial_fdr), pertpy/tools/_milo_glmm.py
+(one summation change, below) and pertpy/_types.py (unchanged). Numerical code
+is unchanged except the edgeR solver branch and that summation (below).
+
+Change in _milo_glmm.py: the seven np.sum calls inside the numba kernels
+(_pearson_excess, _pseudo_likelihood, _fit_nb_glmm_rows) call
+sctidy._numba_sum.sequential_sum (imported once after the scipy import), numba's
+own np.sum algorithm written out. numba 0.61.2 shares the compiled np.sum of a
+signature across callers whatever their fastmath flag, so a fastmath np.sum
+compiled earlier in the process (for example by CellRank) changed the mixed
+model results with session order; the helper gives the value of a clean np.sum
+bitwise and is not affected.
+
+Changes in _milo.py: relative imports; imports outside the closure removed
+(matplotlib, seaborn, scanpy, fast_array_utils, mudata, scverse_misc,
+pertpy._doc, pertpy._logger); logger calls replaced by warnings.warn; MuData
+replaced by the dict-backed shim _mudata.MuData; the deprecation decorator on
+da_nhoods (subset_samples, deprecated in pertpy 1.1.0) removed; make_nhoods
+samples index vertices with random.Random(seed).sample instead of seeding the
+global random module (identical draws); the edgeR solver branch calls the
+ScTidy pure-Python port of edgeR 5.0.0 (sctidy._vendor.edger: estimate_disp,
+glm_ql_fit_legacy with robust=True, glm_ql_ftest, i.e. estimateDisp,
+glmQLFit(legacy=TRUE) and glmQLFTest) instead of R edgeR/limma through rpy2,
+builds the model matrix with formulaic's PandasMaterializer instead of R
+model.matrix, uses _tmm_factors for calcNormFactors(method="TMM") and
+_contrast_vector without reference levels for limma makeContrasts (an unknown
+term raises ValueError "Failed to build contrast ..." as upstream), and adds
+the BH FDR of topTags(sort.by="none"); an unknown solver raises ValueError;
+the pydeseq2
+DeseqDataSet runs with n_cpus=1 and quiet=True; the mixed-model design matrix is
+built with formulaic's PandasMaterializer instead of formulaic_contrasts
+(identical matrix); ImportError messages point to 'sctidy[de]'; pertpy 1.4.0
+requires scipy>=1.16 for the batched scipy.linalg.solve in _nb_irls, so on an
+older scipy each matrix of the stack is solved separately with the same call
+(_solve; unchanged batched call on scipy>=1.16). Omitted:
+Milo.load, de_nhoods, add_covariate_to_nhoods_obs/_var, build_nhood_graph,
+add_nhood_expression, the rpy2/R helpers (_setup_rpy2, _try_import_bioc_library),
+every plot_* method, group_nhoods,
+annotate_cells_from_nhoods (need igraph via scanpy and build_nhood_graph) and
+find_nhood_group_markers. No external pertpy, mudata, scanpy, scverse_misc,
+fast_array_utils, matplotlib, seaborn or rpy2 is imported by this runtime
+closure. The external installed pertpy remains a test-only independent oracle.
+
+Upstream behaviour kept as is: make_nhoods refines index cells on the full
+obsm[use_rep] matrix even when the kNN graph used fewer components (n_pcs);
+da_nhoods splits the fixed design on '+'/'*' only to find covariates; the
+mixed model reports no plain FDR column (SpatialFDR only); subset_samples is
+kept although upstream deprecated it as buggy in edge cases.

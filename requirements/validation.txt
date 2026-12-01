@@ -1,0 +1,5 @@
+# Capability inventory; no verified minimum versions; not an installation guarantee.
+nbformat
+nbclient
+ipykernel
+jupyter-client

@@ -1,0 +1,32 @@
+{
+  "frozen_at_utc": "2026-10-30T10:11:23.156419+00:00",
+  "sources_sha256": {
+    "_scdblfinder.py": "a1f2ea07f2a58947cd98a407ae255cfb14cc5d8d3f692771c73a00c51fb52585",
+    "_velocity_backend.py": "d5f072cc81555a45491ddf2ce2bfa9bcba1768d05ee0a9614ea171ac81498114",
+    "differential_expression.py": "96a88a5c1404044967b276b307206f63888faa4b374dc894ce28a51182bda6e6",
+    "dimensionality.py": "7a939fbb9269ba0c0ea8468da4d1cc8186aba426483f4493e15f311de0b58504",
+    "fastq_workflow.py": "b66387fa4b97a9ee2fc7d86fdca3b914e69621dcc24670fec2d114d5a4f91669",
+    "gene_annotation_db.py": "f5ffb21e806e420fd78fbbd78c98d1cb625e35b3736867d71352477c059725c1",
+    "object_display.py": "3118568d6ea1b695389c6ea64f4238639479e814953b50f610eba6d60f47278a",
+    "object_io.py": "7b0d3bf53d075de3b0d8b2d566a734675c18d696ce395edf254876ebea8cbcc4",
+    "paired_differential_expression.py": "b4a4244aebe5f36ddd6046301b9e153ba0e587049c0edbde7a477563c5a5cfa5",
+    "pipeline.py": "8a3b016769428e0b1078b744b7e10fc5378be9840a8912a6185ad244ea02049c",
+    "pipeline_interactive.py": "5df0ae65f59dce0b65b4cb719f3a08e7c92e26b44b50c1135c2ad0e0ab18e786",
+    "r_object_bridge.py": "dc8e0f29d1d98be594e9e466b5c01e87bf4bc0f61482cffcc2bf7689143169e6",
+    "sample_analysis.py": "25536277780eb52c6b4461edd61f1180b82c6eaa767841dbba84b3a9f708fc93",
+    "sc_doublets.py": "5961000617ecf3f2fb301227629a8af2ecf55e1e52c7372453c060f6d2ca2144",
+    "sc_features.py": "afd22d731ad777fa85b1d8984f956bbe719ef876b3907977a57222b20c28e976",
+    "sc_input.py": "363a3c07c037efb011df2dfd4df3c0fd88433986733541686e5ce1641c3a5916",
+    "sc_qc.py": "a8388928e13af72da5773dcc4be640e1058a5ed4fbffadeeb34de824dc822a78",
+    "sc_qc_filter.py": "1433292877e36fe4b0d9302840d96c484951556d8c14e0848bcc1fa6f9143737",
+    "sc_tidy_object.py": "76c00d6096f76b35b493fe22864a09d5dae3c620b7b86d450beb0acb2c9c35a1",
+    "scanpy_workflow.py": "22ae7935e1857d63de7ee628c3ae9ac22f0c0a9bdfba4febc39fc23f2ebae0a9",
+    "single_cell.py": "0846c8fe03fc8bda604074478e4a8184e4fb86a672ce9d1f359a3b851cd39a5a",
+    "starsolo_workflow.py": "6060d5b4a7c9bc1e3512f6459432a5327b44cd43c3a1f5d9ff45af8f89e82e82",
+    "tidy_table.py": "fbf60721079e8f80ed713236d00183f5aeb2eedd5ee240e7715e956cbb73e5f5",
+    "velocity_analysis.py": "9eff692762a62dd542ace5902ac98f3b4d8e855dbe465d5df6d8eb1200468bb8",
+    "visualization.py": "51c1646c01f540629526e6bc5a7d63c313c5ac5525fa251a5acb5903ba60ad51"
+  },
+  "algorithm_sources_verified_unchanged": true,
+  "load_scope": "detector directly loaded from snapshot; helper imports used hash-identical checkout files, not an independently vendored dependency environment"
+}

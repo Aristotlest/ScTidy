@@ -1,0 +1,15 @@
+{
+  "upstream_repository": "https://github.com/Bio-Babel/Monocle3-python",
+  "upstream_commit": "11897dba008b4c1e00710b1b8178162a233ce138",
+  "attribution": "Jeffery Liu; Bio-Babel; underlying R Monocle3 authors and MIT notice retained in NOTICE.md",
+  "sources": {
+    "monocle3/graph_test.py": "ad371584ccdac075740f23ba7ea734ed2a8b75d4cc20121be75ef40b4100ba74",
+    "monocle3/expr_models.py": "3977b05f8c130eee37c8ee48540e3c0c5794ca052d05ad63a08c03733e5d38b0",
+    "monocle3/cluster_genes.py": "7f670790e0e7f0a45a35763f60b2ee21d2b152569ba1f3b1ca3f776dd20b7fba"
+  },
+  "modified_files": {
+    "monocle3_graph_test.py": "ff310f0abd316975d7409464dd0ef233d7ceb1690799e72de4cc87a08f1d03b9",
+    "monocle3_models.py": "9a1e59e816d011c5f34488e48493b397bfd01501b37d96df395ca25eab26a4fa",
+    "monocle3_gene_modules.py": "9bd7f93a6fd0e25ec5fd7454266e010aaac47412551347d80046951e5d800886"
+  }
+}

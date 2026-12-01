@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Static checks (ruff; syntax errors and undefined names)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff (pinned)
+        run: python -m pip install "ruff==0.17.6"
+      - name: Run ruff (rules in pyproject.toml [tool.ruff.lint])
+        run: ruff check sctidy tests scripts examples
+
+  tests:
+    name: Fast synthetic tests (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # R oracles and non-versioned reference data are unavailable in CI.
+      # SCTIDY_SKIP_R_ORACLES=1 also overrides SCTIDY_RUN_R_ORACLES=1, which
+      # enables the opt-in R oracles on a development machine
+      # (tests/r_oracle_switch.py).
+      SCTIDY_SKIP_R_ORACLES: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install sctidy with test extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[test,scanpy,plotting]"
+      - name: Build the Annoy extension in place (tests import the checkout)
+        run: python setup.py build_ext --inplace
+      - name: Run the fast synthetic subset (tests/ci_selection.py)
+        run: python -B -m pytest -q -p no:cacheprovider -rfEs $(python tests/ci_selection.py)
+
+  wheel:
+    name: Wheel build and metadata check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel --outdir dist
+      - name: Check wheel metadata and contents
+        run: python scripts/check_wheel.py dist/sctidy-*.whl
+      - name: Install wheel and import from outside the checkout
+        run: |
+          python -m pip install dist/sctidy-*.whl
+          cd "$RUNNER_TEMP"
+          python -B -c "import sctidy, sctidy.sc_tidy_object, sctidy.sc_doublets; from sctidy._vendor.scrublet._annoy import AnnoyIndex; print(sctidy.__version__, sctidy.ScTidyObject, AnnoyIndex)"
+          python -m pip check
