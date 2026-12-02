@@ -43,6 +43,9 @@ jobs:
       - name: Install sctidy with test extras
         run: |
           python -m pip install --upgrade pip
+          # Python 3.12 ships without setuptools and pip builds in an isolated env,
+          # so install the build requirements for the in-place build_ext step below.
+          python -m pip install "setuptools>=77" wheel
           python -m pip install ".[test,scanpy,plotting]"
       - name: Build the Annoy extension in place (tests import the checkout)
         run: python setup.py build_ext --inplace
