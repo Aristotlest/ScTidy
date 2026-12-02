@@ -13,6 +13,26 @@ def prepare_seurat_qc_plots(metadata, qc_table=None):
 
     qc_table columns: cell_id, is_outlier (bool/nullable bool). Missing flag rows
     and NA flags default to False, matching R. Original metadata are preserved.
+
+    Parameters
+    ----------
+    metadata : required
+        ``pandas.DataFrame`` of cell metadata with unique columns and a valid cell-ID index; must
+        not already contain ``cell_id`` or ``is_outlier``.
+    qc_table : default None
+        Optional DataFrame with columns ``cell_id`` and boolean (or nullable boolean)
+        ``is_outlier``, for example the ``qc_table`` from ``filter_seurat_qc``. ``None`` sets all
+        flags to ``False``.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` copy of ``metadata`` with ``cell_id`` (first column) and ``is_outlier``
+    added.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_plotting import prepare_seurat_qc_plots
+    >>> qc_plot_table = prepare_seurat_qc_plots(adata.obs, qc_table=qc_result['qc_table'])
     """
     if not isinstance(metadata,pd.DataFrame) or not metadata.columns.is_unique:
         raise TypeError('metadata must be a DataFrame with unique columns')
@@ -70,6 +90,30 @@ def plot_seurat_qc_scatter(table, *, x='nCount_RNA',y='nFeature_RNA',point_size=
     ``facet_column`` (R facet_wrap(.plot_facet) on both before/after panels)
     names one categorical metadata column; panels become facet rows x stage
     columns (Before | After), keeping R's left/right before-after layout.
+
+    Parameters
+    ----------
+    table : required
+        DataFrame from ``prepare_seurat_qc_plots`` (needs ``is_outlier`` and the metric columns).
+    x : default 'nCount_RNA'
+        Numeric column for the x axis.
+    y : default 'nFeature_RNA'
+        Numeric column for the y axis.
+    point_size : default 0.8
+        Point size (>= 0).
+    point_alpha : default 0.7
+        Point transparency in (0, 1].
+    facet_column : default None
+        Optional categorical column; panels become facet rows x stage columns.
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_plotting import plot_seurat_qc_scatter
+    >>> fig = plot_seurat_qc_scatter(qc_plot_table, x='nCount_RNA', y='nFeature_RNA')
     """
     _columns(table,[x,y]);size,alpha=_style(point_size,point_alpha)
     if facet_column is not None:labels,levels=_plot_facet(table,facet_column)
@@ -102,6 +146,40 @@ def plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pc
     panel layout with facet_wrap over [metric (density only), batch, facet],
     scales='free', ncol=facet_n_columns.
     Sparse/constant density groups follow plotnine's warnings, never fabricated.
+
+    Parameters
+    ----------
+    table : required
+        DataFrame from ``prepare_seurat_qc_plots``.
+    qc_columns : default ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
+        Sequence (not a string) of unique numeric metric columns.
+    batch_column : default None
+        Optional column without missing values; violin plots facet by batch, density plots use
+        metric rows x batch columns.
+    plot_type : default 'violin'
+        ``'violin'`` or ``'density'``.
+    facet_n_columns : default None
+        Positive integer number of facet columns, or ``None`` for the plotnine default.
+    point_size : default 0.2
+        Size of jittered points on violin plots (>= 0; ``0`` draws no points). Validated but not
+        drawn for density plots.
+    point_alpha : default 0.7
+        Value in (0, 1]; used as the fill transparency of density curves (violin points use a fixed
+        alpha).
+    random_seed : default 0
+        Non-bool integer in [0, 2**32) for the jitter positions.
+    facet_column : default None
+        Optional categorical column; replaces the panel layout with a facet over [metric (density
+        only), batch, facet] with free scales.
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_plotting import plot_seurat_qc_metrics
+    >>> fig = plot_seurat_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
     """
     if isinstance(qc_columns,str):raise ValueError('qc_columns must be a sequence')
     columns=list(_ids(qc_columns,'qc_columns'));_columns(table,columns)

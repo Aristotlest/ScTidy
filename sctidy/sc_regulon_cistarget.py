@@ -203,6 +203,76 @@ def run_pyscenic_cistarget(expression, adjacency, *, ranking_paths,
     before copies/imports, not a hard RSS bound. Ranking resources and backend
     extra allocations are not bounded. None preserves behavior without OOM protection.
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    expression : required
+        Dense cells x genes ``pandas.DataFrame`` (at least two cells) with real numeric dtypes,
+        finite nonnegative values and unique nonblank string IDs. Used for TF-target Pearson
+        correlations.
+    adjacency : required
+        ``pandas.DataFrame`` with exactly the columns ``TF``, ``target``, ``importance`` (e.g. from
+        ``run_pyscenic_grn``); all nodes must be expression genes; finite nonnegative importance;
+        no self-loops or duplicate pairs. An empty table returns an empty motif table.
+    ranking_paths : required
+        Nonempty sequence of paths to existing local ranking database files (no URLs, ``.part``
+        files or duplicates).
+    motif_annotations_path : required
+        Path to an existing local motif annotation table (tab-separated, read by the native
+        loader).
+    expression_scale : required
+        Required declaration: ``'counts'`` (integer values required) or ``'normalized'`` (includes
+        nonnegative log1p). No transformation is applied; correlation signs depend on the scale.
+    rank_threshold : default 5000
+        Positive integer rank cutoff for recovery curves; must be valid for each database (it is
+        never shrunk).
+    auc_threshold : default 0.01
+        Fraction in ``(0, 1]`` of the ranking used to compute motif AUCs.
+    nes_threshold : default 3.0
+        Positive normalised enrichment score; motifs with NES at or above it are kept.
+    min_genes : default 5
+        Positive integer minimum module size (counted after the TF itself is added to the module).
+    thresholds : default (0.75, 0.9)
+        Nonempty sequence of unique values in ``(0, 1)``; importance quantiles used to form modules
+        of targets above each quantile.
+    top_n_targets : default (50,)
+        Nonempty sequence of unique positive integers; modules of the top N targets per TF by
+        importance.
+    top_n_regulators : default (5, 10, 50)
+        Nonempty sequence of unique positive integers; modules built from the top N TFs per target.
+    rho_threshold : default 0.03
+        Value in ``(0, 1)``; Pearson correlation above ``+rho_threshold`` marks an edge activating
+        and below ``-rho_threshold`` repressing.
+    mask_dropouts : default True
+        Strict bool; ``True`` computes each TF-target correlation only on cells where both genes
+        are nonzero.
+    keep_only_activating : default True
+        Strict bool; ``True`` builds modules from activating edges only, ``False`` also builds
+        repressing modules.
+    motif_similarity_fdr_cutoff : default 0.001
+        Value in ``[0, 1]``; motif annotations with motif-similarity q-value above it are dropped.
+    orthologous_identity_threshold : default 0.0
+        Value in ``[0, 1]``; motif annotations with orthologous identity below it are dropped.
+    weighted_recovery : default False
+        Strict bool; ``True`` weights recovery by module gene weights, ``False`` uses unit weights
+        for recovery (it does not change membership weights).
+    n_jobs : default 1
+        Only ``1`` is supported in this version.
+    memory_budget_mb : default None
+        Optional positive MiB budget checked against an estimate of known dense arrays before
+        copies; not a hard RSS limit. ``None`` skips the check.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with a (``TF``, ``MotifID``) MultiIndex and the eight ``('Enrichment',
+    field)`` columns ``AUC``, ``NES``, ``MotifSimilarityQvalue``, ``OrthologousIdentity``,
+    ``Annotation``, ``Context``, ``TargetGenes``, ``RankAtMax``. Empty (same schema) when there are
+    no edges, modules or enriched motifs.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_cistarget import run_pyscenic_cistarget
+    >>> motif_enrichment = run_pyscenic_cistarget(expression, adjacency, ranking_paths=['hg38_10kbp_up_10kbp_down.genes_vs_motifs.rankings.feather'], motif_annotations_path='motifs-v10nr_clust-nr.hgnc-m0.001-o0.0.tbl', expression_scale='counts')
     """
     _expression_preflight(expression, 'ctx', memory_budget_mb,
                          edges=len(adjacency) if isinstance(adjacency, pd.DataFrame) else 0,
@@ -318,6 +388,23 @@ def finalize_pyscenic_regulons(motif_enrichment):
     Weights originate in adjacency leading edges, including native add_tf's
     default self-TF weight 1.0; they are not all trained self-edge importances.
     Missing annotation evidence is preserved, not filled. No CSV parsing.
+
+    Parameters
+    ----------
+    motif_enrichment : required
+        Native-typed motif-enrichment ``pandas.DataFrame`` as returned by
+        ``run_pyscenic_cistarget`` (exact TF/MotifID index and eight Enrichment fields, validated).
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``regulon``, ``tf``, ``target``, ``weight`` (float64), one TF
+    per regulon and unique (regulon, target) pairs; directly usable as ``regulons`` in
+    ``run_pyscenic_aucell``. Empty with the same columns when the input is empty.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_cistarget import finalize_pyscenic_regulons
+    >>> regulons = finalize_pyscenic_regulons(motif_enrichment)
     """
     table = _motif_table(motif_enrichment)
     result = pd.DataFrame({c: pd.Series(dtype='float64' if c == 'weight' else object)

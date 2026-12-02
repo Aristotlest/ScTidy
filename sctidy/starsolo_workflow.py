@@ -46,7 +46,54 @@ def plan_starsolo_workflow(
     bam_sort_memory_gb=None,
     total_memory_gb=None,
 ):
-    """Validate explicit inputs and return a command plan without writes or tool probes."""
+    """Validate explicit inputs and return a command plan without writes or tool probes.
+
+    Parameters
+    ----------
+    sample_id : required
+        Sample name; ASCII letters, digits, underscore and hyphen; must match the FASTQ filename
+        prefix.
+    fastq_dir : required
+        Existing FASTQ directory.
+    genome_dir : required
+        Existing STAR index directory containing ``Genome``, ``SA``, ``SAindex``,
+        ``genomeParameters.txt``; not built or modified.
+    whitelist : required
+        Existing uncompressed ``.txt`` barcode whitelist.
+    output_dir : required
+        Parent directory; the run directory ``<output_dir>/<sample_id>`` must not exist.
+    chemistry : default None
+        Required; ``'10x_3prime_v2'`` (UMI length 10) or ``'10x_3prime_v3'`` (UMI length 12). 5' is
+        rejected.
+    strand : default 'Forward'
+        ``--soloStrand``; ``'Forward'``, ``'Reverse'`` or ``'Unstranded'``.
+    star : default 'STAR'
+        STAR executable name or path.
+    samtools : default 'samtools'
+        samtools executable name or path.
+    n_jobs : default None
+        STAR ``--runThreadN``; samtools index uses ``max(0, n_jobs - 1)`` extra threads. Resolved
+        by ``resolve_fastq_resources``.
+    memory_gb : default None
+        Memory budget in GiB; explicit value selects manual resource mode.
+    bam_sort_memory_gb : default None
+        ``--limitBAMsortRAM`` (GiB); default ``min(4, budget/4)``, at most half of the budget.
+    total_memory_gb : default None
+        Physical RAM override for auto resource mode.
+
+    Returns
+    -------
+    ``dict`` plan with keys including ``create_bam``, ``resources``, ``max_concurrent_samples``,
+    ``backend``, ``sample_id``, ``fastq_dir``, ``genome_dir``, ``whitelist``, ``chemistry``,
+    ``strand``, ``n_jobs``, ``memory_gb``, ``bam_sort_memory_gb``, ``index_threads``,
+    ``index_file_bytes``, ``output_dir``, ``run_dir``, ``bam``, ``bai``, ``tools``, ``gzip`` and
+    ``steps``.
+
+    Examples
+    --------
+    >>> from sctidy.starsolo_workflow import plan_starsolo_workflow
+    >>> plan = plan_starsolo_workflow('PBMC1', 'fastq/', 'star_index/', '3M-february-2018.txt', 'runs/', chemistry='10x_3prime_v3', memory_gb=64)
+    """
     if not isinstance(sample_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', sample_id):
         raise ValueError('invalid sample_id')
     if chemistry not in ('10x_3prime_v2', '10x_3prime_v3'):
@@ -249,7 +296,50 @@ def run_starsolo(
     total_memory_gb=None,
     run=False,
 ):
-    """Plan or execute one STAR command, preserving native outputs on failure."""
+    """Plan or execute one STAR command, preserving native outputs on failure.
+
+    Parameters
+    ----------
+    sample_id : required
+        As in ``plan_starsolo_workflow``.
+    fastq_dir : required
+        As in ``plan_starsolo_workflow``.
+    genome_dir : required
+        As in ``plan_starsolo_workflow``.
+    whitelist : required
+        As in ``plan_starsolo_workflow``.
+    output_dir : required
+        As in ``plan_starsolo_workflow``.
+    chemistry : default None
+        As in ``plan_starsolo_workflow``.
+    strand : default 'Forward'
+        As in ``plan_starsolo_workflow``.
+    star : default 'STAR'
+        As in ``plan_starsolo_workflow``; must be on ``PATH`` when ``run=True``.
+    samtools : default 'samtools'
+        As in ``plan_starsolo_workflow``; must be on ``PATH`` when ``run=True`` (gzip FASTQ also
+        needs ``zcat``).
+    n_jobs : default None
+        As in ``plan_starsolo_workflow``.
+    memory_gb : default None
+        As in ``plan_starsolo_workflow``.
+    bam_sort_memory_gb : default None
+        As in ``plan_starsolo_workflow``.
+    total_memory_gb : default None
+        As in ``plan_starsolo_workflow``.
+    run : default False
+        Bool; ``True`` executes the plan.
+
+    Returns
+    -------
+    the plan ``dict``; after execution, ``tools`` holds resolved executable paths and each samtools
+    step records its ``returncode``.
+
+    Examples
+    --------
+    >>> from sctidy.starsolo_workflow import run_starsolo
+    >>> plan = run_starsolo('PBMC1', 'fastq/', 'star_index/', '3M-february-2018.txt', 'runs/', chemistry='10x_3prime_v3', memory_gb=64, run=True)
+    """
     if type(run) is not bool:
         raise ValueError('run must be bool')
     plan = plan_starsolo_workflow(
@@ -371,7 +461,32 @@ def _matrix(path, shape):
 
 @single_threaded
 def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False):
-    """Read Gene filtered counts and strictly ID-align filtered (else raw) splice layers."""
+    """Read Gene filtered counts and strictly ID-align filtered (else raw) splice layers.
+
+    Parameters
+    ----------
+    run_dir : required
+        STARsolo run directory containing ``Solo.out`` (and optionally ``Log.out`` and the BAM).
+    sample_id : required
+        Sample name (letters, digits, underscore, hyphen) used for obs names and the ``sample_id``
+        column.
+    output_h5ad : default None
+        Optional explicit H5AD save path; the parent directory must exist.
+    overwrite : default False
+        Bool; allow replacing an existing ``output_h5ad``.
+
+    Returns
+    -------
+    ``ScTidyObject`` with sparse ``X``/``layers['counts']`` (Gene counts) and ``spliced``,
+    ``unspliced``, ``ambiguous`` layers; provenance (paths, ``velocity_matrix_scope``, STAR version
+    and command from ``Log.out``, strand, extra cell/gene counts) is in
+    ``uns['sctidy']['fastq_workflow']``.
+
+    Examples
+    --------
+    >>> from sctidy.starsolo_workflow import read_starsolo_velocity
+    >>> obj = read_starsolo_velocity('runs/PBMC1', sample_id='PBMC1', output_h5ad='PBMC1_velocity.h5ad')
+    """
     from sctidy.sc_tidy_object import ScTidyObject
 
     if not isinstance(sample_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', sample_id):

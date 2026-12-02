@@ -119,6 +119,59 @@ def analyze_pyscenic_pseudotime_by_sample(auc, metadata, *, cell_type_column='ce
     Full-sample rho plus shared coverage does not prove local common-domain
     agreement. U-shaped dynamics may have rho zero. Samples are not assumed
     to be independent patients. No cell p-values, FDR or trajectory HC.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame`` (finite nonnegative or NA; unique string labels).
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with exactly the same barcodes as ``auc``.
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups.
+    state_column : default 'State'
+        Metadata column with trajectory State labels (nonmissing strings or finite numbers).
+    pseudotime_column : default 'Pseudotime'
+        Numeric metadata column with pseudotime (missing values are excluded per cell; infinite
+        values raise).
+    sample_column : default 'sample_id'
+        Metadata sample column.
+    level : default 'state'
+        ``'state'`` (one row per regulon x group x State) or ``'sample'`` (one row per regulon x
+        group x State x sample).
+    min_cells_for_association : default 20
+        Integer >= 3; minimum valid cells for a rho to be computed and for a sample to be adequate.
+    min_abs_rho : default 0.3
+        Value in ``(0, 1]``; any adequate sample with |rho| below it marks the row
+        ``weak_sample_effect``.
+    min_samples : default 2
+        Integer >= 2 minimum number of adequate samples for main eligibility.
+    min_pt_coverage : default 0.5
+        Value in ``(0, 1]``; minimum fraction of the group x State pseudotime span a sample must
+        cover.
+    n_coverage_bins : default 4
+        Integer >= 2 number of equal-width pseudotime bins used for coverage checks.
+    min_covered_bins : default 3
+        Positive integer (<= ``n_coverage_bins``) minimum occupied bins for an adequate sample.
+    min_shared_pt_coverage : default 0.5
+        Value in ``(0, 1]``; minimum span fraction shared by all adequate samples.
+    min_shared_bins : default 3
+        Positive integer (<= ``n_coverage_bins``) minimum bins occupied by all adequate samples
+        within the shared span.
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported.
+
+    Returns
+    -------
+    ``pandas.DataFrame``. For ``level='state'``: ``regulon``, ``cell_group``, ``State``,
+    cell/sample counts, reference pseudotime range, ``pt_rho_pooled``, ``pt_shared_span_fraction``,
+    ``pt_shared_bins``, ``pt_support_level``, ``pt_main_eligible``, ``pt_reason``. For
+    ``level='sample'``: per-sample counts, ranges, ``pt_span_fraction``, ``pt_covered_bins``,
+    ``pt_rho``, ``pt_coverage_adequate``, ``pt_reason``. ``attrs`` records the settings.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_sample
+    >>> pt_by_sample = analyze_pyscenic_pseudotime_by_sample(auc_matrix, cell_metadata, level='state', min_samples=2)
     """
     _selector(level, 'level', ('state', 'sample'))
     for name, v, lower in [('min_cells_for_association', min_cells_for_association, 3), ('min_samples', min_samples, 2), ('n_coverage_bins', n_coverage_bins, 2), ('min_covered_bins', min_covered_bins, 1), ('min_shared_bins', min_shared_bins, 1)]:
@@ -220,6 +273,49 @@ def summarize_pyscenic_pseudotime(auc, metadata, *, cell_type_column='celltype',
 
     Equal-count merges an undersized tail into the preceding bin; n_bins is
     validated but unused. Curves are not independent association replicates.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame``.
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with exactly the same barcodes as ``auc``.
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups.
+    state_column : default 'State'
+        Metadata column with State labels.
+    pseudotime_column : default 'Pseudotime'
+        Numeric metadata pseudotime column.
+    sample_column : default 'sample_id'
+        Metadata sample column.
+    level : default 'sample'
+        ``'sample'`` (curves per sample) or ``'group'`` (one curve per group x State).
+    binning : default 'equal_width'
+        ``'equal_width'`` (``n_bins`` equal-width bins) or ``'equal_count'`` (consecutive chunks of
+        ``min_cells_per_bin`` cells ordered by pseudotime; an undersized tail is merged into the
+        preceding bin).
+    n_bins : default 4
+        Positive integer number of equal-width bins; validated but unused with ``'equal_count'``.
+    min_cells_per_bin : default 20
+        Positive integer; minimum valid cells for a bin (or a sample within a bin) mean to be
+        reported, and chunk size for ``'equal_count'``.
+    group_weighting : default 'sample_balanced'
+        For ``level='group'``: ``'sample_balanced'`` averages per-sample bin means equally;
+        ``'pooled'`` averages all cells in the bin.
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``regulon``, ``cell_group``, ``State``, ``sample_id`` (sample level),
+    ``pt_bin``, ``pt_bin_min``, ``pt_bin_max``, ``pt_n_cells_total``, ``pt_n_cells_valid``,
+    ``pt_mean``, ``mean_auc`` and, at group level, ``pt_n_samples_participating``. ``attrs``
+    records the settings.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_pseudotime import summarize_pyscenic_pseudotime
+    >>> pt_curves = summarize_pyscenic_pseudotime(auc_matrix, cell_metadata, level='group', n_bins=4)
     """
     _selector(level, 'level', ('sample', 'group'))
     _selector(binning, 'binning', ('equal_width', 'equal_count'))
@@ -434,14 +530,64 @@ def _bounded(value, name, upper=np.inf):
 
 @single_threaded
 def analyze_pyscenic_pseudotime_by_cell(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', min_cells_for_association=20, min_cells_per_bin=20, min_pt_range=0.0, min_abs_rho=0.3, fdr_cutoff=0.05, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact'):
-    '''R-parity cell-level regulon AUC ~ pseudotime analysis.
+    """R-parity cell-level regulon AUC ~ pseudotime analysis.
 
     Spearman p-values use raw cells (never binned means) and one BH pass over all
     tested regulon x cell_group x State rows. Cells are not biological replicates,
     so p-values and FDR are exploratory. Adaptive bins and trajectory HC are for
     visualization only. Returns a dict: association_df, sample_curve_df,
     trajectory_profile_df, trajectory_modules, diagnostics, settings.
-    '''
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame``.
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with exactly the same barcodes as ``auc``.
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups.
+    state_column : default 'State'
+        Metadata column with State labels.
+    pseudotime_column : default 'Pseudotime'
+        Numeric metadata pseudotime column; at least one finite value required.
+    sample_column : default 'sample_id'
+        Metadata sample column (used for sample counts, support level and per-sample curves).
+    min_cells_for_association : default 20
+        Positive integer minimum valid cells for a Spearman test.
+    min_cells_per_bin : default 20
+        Positive integer number of cells per adaptive bin (cells ordered by pseudotime, then
+        barcode).
+    min_pt_range : default 0.0
+        Nonnegative finite minimum pseudotime range for a test and for ``pt_dynamic``.
+    min_abs_rho : default 0.3
+        Value in ``[0, 1]``; ``pt_dynamic`` requires |rho| at or above it.
+    fdr_cutoff : default 0.05
+        Value in ``[0, 1]``; ``pt_dynamic`` requires FDR at or below it.
+    row_cluster_k : default None
+        Positive integer number of trajectory modules per group x State (capped at the number of
+        regulons); ``None`` uses ``min(3, n)``.
+    row_distance_method : default 'euclidean'
+        ``'euclidean'``, ``'maximum'`` or ``'manhattan'``.
+    row_hclust_method : default 'complete'
+        ``'complete'``, ``'average'``, ``'single'``, ``'mcquitty'`` or ``'ward'`` (R ``ward.D2``).
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported.
+
+    Returns
+    -------
+    ``dict`` with keys ``association_df`` (per group x State x regulon: counts, pseudotime range,
+    ``pt_rho``, ``pt_p_value``, ``pt_fdr``, ``pt_support_level``, ``pt_dynamic``,
+    ``pt_exclusion_reason``, ``pt_module``, ``pt_row_order``), ``sample_curve_df`` (per-sample
+    adaptive-bin means), ``trajectory_profile_df`` (pooled bin means of dynamic regulons),
+    ``trajectory_modules`` (``pt_module``, ``pt_row_order``, ``pt_hc_eligible`` per dynamic
+    regulon), ``diagnostics`` and ``settings`` (dicts).
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_cell
+    >>> pseudotime_res = analyze_pyscenic_pseudotime_by_cell(auc_matrix, cell_metadata, min_abs_rho=0.3, fdr_cutoff=0.05)
+    >>> associations = pseudotime_res['association_df']
+    """
     for name, v in [('min_cells_for_association', min_cells_for_association), ('min_cells_per_bin', min_cells_per_bin)]:
         _positive_int(v, name)
     _bounded(min_pt_range, 'min_pt_range')

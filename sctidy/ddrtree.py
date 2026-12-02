@@ -157,6 +157,15 @@ def ddrtree(x, *, dimensions=2, n_centers=None, max_iter=20, sigma=1e-3,
     max_memory_bytes : positive int, default 1073741824 (1 GiB)
         Conservative dense-buffer estimate checked before sparse densification
         or float copying. Raise explicitly to allow larger fits; not an RSS cap.
+    dimensions : default 2
+        Number of reduced dimensions d (integer between 1 and the smaller matrix axis).
+    max_iter : default 20
+        Maximum number of completed joint updates (integer >= 1). Reaching it returns
+        ``converged=False``.
+    tol : default 0.001
+        Positive relative objective-change tolerance, ``abs(delta)/max(1, abs(previous)) < tol``.
+    random_seed : default 42
+        Integer seed (0 to 2**32-1) for the k-means++ initialisation of centers when K < N.
 
     Returns
     -------
@@ -165,6 +174,11 @@ def ddrtree(x, *, dimensions=2, n_centers=None, max_iter=20, sigma=1e-3,
         stree (K x K CSR squared edge lengths), adjacency (binary CSR, retains
         zero-length edges), objective_vals (initial plus each completed update),
         converged, n_iter and parameters. No pseudotime or State is inferred.
+
+    Examples
+    --------
+    >>> from sctidy.ddrtree import ddrtree
+    >>> ddrtree_result = ddrtree(expression_matrix, dimensions=2, random_seed=42)
     """
     # Inspect shape before float copies, sparse densification or quadratic buffers.
     raw = x if sparse.issparse(x) else np.asarray(x)

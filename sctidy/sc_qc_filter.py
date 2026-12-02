@@ -207,6 +207,59 @@ def filter_qc(data, *, method='mad', thresholds=None, qc_columns=None,
 
     See docs/FILTER_QC.md for audit schema, missing policy and the dependency on
     AnnData's private _inplace_subset_obs for native inplace identity preservation.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+    method : default 'mad'
+        ``'mad'`` (per-batch MAD outlier bounds) or ``'fixed'`` (explicit inclusive thresholds).
+    thresholds : default None
+        Required for ``'fixed'``: nonempty dict ``{metric: (lower, upper)}`` with finite real
+        bounds, ``None`` for an open side, at least one bound, and ``lower <= upper``. Must be
+        ``None`` for ``'mad'``.
+    qc_columns : default None
+        For ``'mad'``: unique obs metric columns to evaluate (real numeric, no inf). ``None`` uses
+        ``nFeature_<assay>``, ``nCount_<assay>`` and ``pct_mt``. Must be ``None`` for ``'fixed'``
+        (metrics come from ``thresholds``).
+    batch_column : default None
+        Obs column defining batches for per-batch bounds; values must be nonmissing and all strings
+        or all numbers. ``None`` treats all cells as one batch.
+    n_mads : default 4
+        Finite positive real: number of scaled MADs from the median.
+    directions : default None
+        For ``'mad'``: ``'both'``, ``'lower'`` or ``'higher'``, given as one string for all metrics
+        or as a dict covering exactly the selected metrics. ``None`` uses ``'both'`` for
+        ``nCount_*``/``nFeature_*`` and ``'higher'`` otherwise. Must be ``None`` for ``'fixed'``.
+    log_columns : default None
+        For ``'mad'``: subset of the selected metrics evaluated on the ``log10(x + 1)`` scale
+        (values must be > -1). ``None`` uses the ``nCount_*``/``nFeature_*`` metrics among them; an
+        empty sequence disables log scaling. Must be ``None`` for ``'fixed'``.
+    min_cells : default 3
+        Integer >= 1 (MAD only): minimum non-missing values per batch and metric; fewer raises an
+        error.
+    missing : default 'drop'
+        Missing metric values: ``'drop'`` removes the cell, ``'keep'`` keeps it (unless it is an
+        outlier on another metric), ``'error'`` raises.
+    overwrite : default False
+        Python bool. Must be ``True`` when a ``qc_filter`` record already exists.
+    inplace : default False
+        Python bool. ``True`` subsets the input (a wrapper's internal ``adata`` is replaced by the
+        subset; a native AnnData is subset in place) and returns it. Not allowed with
+        ``return_type='report'``.
+    return_type : default 'object'
+        ``'object'`` (filtered data), ``'report'`` (audit dict only; read-only) or ``'both'``.
+
+    Returns
+    -------
+    For ``'object'``, the filtered ``AnnData``/``ScTidyObject``. For ``'report'``, a ``dict`` with
+    keys ``config``, ``thresholds``, ``cells`` and ``summary``. For ``'both'``, a ``dict`` with
+    keys ``object`` and ``report``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_filter import filter_qc
+    >>> adata = filter_qc(adata, method='fixed', thresholds={'nFeature_RNA': (200, None), 'pct_mt': (None, 20)})
     """
     return _filter_qc(data, method=method, thresholds=thresholds, qc_columns=qc_columns,
                       batch_column=batch_column, nmads=n_mads, directions=directions,
@@ -481,6 +534,37 @@ def preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id
     side is unused), lower_n/upper_n outlier counts, missing count and the
     evaluation-scale bounds. A batch without any valid value gives NaN/NA, as
     R prints NA. No file is written; nothing is printed.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` with the metrics in ``obs``.
+    qc_columns : default _R_QC_COLUMNS
+        Sequence of unique obs metric columns; default ``('nFeature_RNA', 'nCount_RNA',
+        'pct_mt')``. Names that collide with qc_table columns (``cell_id``, ``is_outlier``,
+        ``outlier_*``, ``missing_*``) are rejected.
+    batch_column : default 'sample_id'
+        Obs column defining batches, or ``None`` for one batch (``all_cells``).
+    n_mads : default 4
+        Finite positive number of scaled MADs.
+    directions : default _R_DIRECTIONS
+        Per-metric ``'both'``/``'lower'``/``'higher'``; length 1 (or a string) is recycled,
+        otherwise length must equal ``qc_columns``. Default ``('both', 'both', 'higher')``.
+    log_columns : default _R_LOG_COLUMNS
+        Subset of ``qc_columns`` evaluated on ``log10(x + 1)``; default ``('nFeature_RNA',
+        'nCount_RNA')``. Duplicates are rejected.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with one row per metric x batch and columns ``metric``, ``direction``,
+    ``scale``, ``batch``, ``min``, ``median``, ``mean``, ``max``, ``lower``, ``lower_n``,
+    ``upper``, ``upper_n``, ``missing``, ``eval_lower``, ``eval_upper`` (bounds shown on the raw
+    scale in ``lower``/``upper``, on the evaluation scale in ``eval_*``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_filter import preview_seurat_qc
+    >>> qc_preview = preview_seurat_qc(adata, batch_column='sample', n_mads=4)
     """
     _positive_real(n_mads, 'n_mads')
     a = _r_native(data)
@@ -532,6 +616,44 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
     the R Seurat subset does. Returns ``{'obj_filtered', 'qc_table',
     'outlier_cells'}`` (return_table=True) or the filtered object. The object
     carries the filter_qc audit in ``uns['sctidy']['qc_filter']``.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` with the metrics in ``obs``.
+    qc_columns : default _R_QC_COLUMNS
+        Obs metric columns; default ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``. Same collision
+        rules as ``preview_seurat_qc``.
+    batch_column : default None
+        Obs column defining batches, or ``None`` for one batch.
+    n_mads : default 4
+        Finite positive number of scaled MADs.
+    directions : default _R_DIRECTIONS
+        Per-metric ``'both'``/``'lower'``/``'higher'``; length 1 is recycled. Default ``('both',
+        'both', 'higher')``.
+    log_columns : default _R_LOG_COLUMNS
+        Subset of ``qc_columns`` evaluated on ``log10(x + 1)``; default ``('nFeature_RNA',
+        'nCount_RNA')``.
+    return_table : default True
+        Python bool. ``True`` returns the dict with the qc_table; ``False`` returns only the
+        filtered object.
+    overwrite : default False
+        Must be ``True`` when a ``qc_filter`` record already exists.
+    inplace : default False
+        When ``True``, the input is filtered in place (checked first on a read-only report so an
+        all-removed result leaves it untouched).
+
+    Returns
+    -------
+    With ``return_table=True``, a ``dict`` with keys ``obj_filtered`` (filtered object),
+    ``qc_table`` (DataFrame: ``cell_id``, the QC and batch columns, ``outlier_<metric>`` (outlier
+    or missing), ``missing_<metric>``, ``is_outlier``) and ``outlier_cells`` (list of cell IDs).
+    Otherwise the filtered object.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_filter import filter_seurat_qc
+    >>> qc_result = filter_seurat_qc(adata, batch_column='sample', n_mads=4)
     """
     if type(return_table) is not bool:
         raise TypeError('return_table must be Python bool')
@@ -573,6 +695,47 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
     (``verbose``) and file outputs (output_directory/prefix/save_plot/
     save_table/plot size) are not part of this API: use preview_seurat_qc and
     save explicitly.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` with at least one cell and the metrics in ``obs``.
+    sample_name : default 'sample'
+        Non-empty string stored as ``sample_name`` and as ``sample_id`` in the summary table.
+    qc_columns : default _R_QC_COLUMNS
+        Obs metric columns; default ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``.
+    batch_column : default 'sample_id'
+        Obs column defining batches; ``None`` for one batch (then ``batch_summary_table`` is
+        ``None``).
+    n_mads : default 4
+        Finite positive number of scaled MADs.
+    directions : default _R_DIRECTIONS
+        Per-metric ``'both'``/``'lower'``/``'higher'``; length 1 is recycled. Default ``('both',
+        'both', 'higher')``.
+    log_columns : default _R_LOG_COLUMNS
+        Subset of ``qc_columns`` evaluated on ``log10(x + 1)``; default ``('nFeature_RNA',
+        'nCount_RNA')``.
+    scatter_x : default 'nCount_RNA'
+        Obs metric for the x axis of the before/after scatter plot.
+    scatter_y : default 'nFeature_RNA'
+        Obs metric for the y axis of the scatter plot.
+    facet_column : default None
+        Optional categorical obs column used as an additional facet in all three plots.
+    overwrite : default False
+        Forwarded to ``filter_seurat_qc``; must be ``True`` when a ``qc_filter`` record already
+        exists.
+
+    Returns
+    -------
+    ``dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
+    ``directions``, ``log_cols``), ``obj_filtered``, ``qc_table``, ``outlier_cells``,
+    ``summary_table``, ``metric_summary_table``, ``batch_summary_table`` (``None`` without
+    ``batch_column``) and ``plots`` (dict with plotnine ``scatter``, ``violin``, ``density``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_filter import run_seurat_qc_report
+    >>> qc_report = run_seurat_qc_report(adata, sample_name='pbmc', batch_column='sample')
     """
     from sctidy.sc_qc_plotting import prepare_seurat_qc_plots, plot_seurat_qc_scatter, plot_seurat_qc_metrics
     if not isinstance(sample_name, str) or not sample_name:

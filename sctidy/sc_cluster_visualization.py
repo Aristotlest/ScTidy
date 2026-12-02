@@ -18,6 +18,16 @@ __all__ = ['ClusterTransitions', 'summarize_cluster_transitions']
 
 
 class ClusterTransitions(NamedTuple):
+    """``NamedTuple`` returned by ``summarize_cluster_transitions`` (manifest entry: kind
+    ``NamedTuple``, fields ``nodes: pd.DataFrame``, ``edges: pd.DataFrame``).
+
+    - Standard ``NamedTuple`` access: ``.nodes``, ``.edges``, tuple unpacking.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cluster_visualization import ClusterTransitions
+    >>> transitions = ClusterTransitions(nodes=nodes, edges=edges)
+    """
     nodes: pd.DataFrame
     edges: pd.DataFrame
 
@@ -76,6 +86,29 @@ def summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reductio
     Leiden route; pass e.g. ``'seurat_louvain_res_'`` for ``find_snn_clusters``.
     Raw cluster labels retain their identity (including numeric versus string labels).
     Node IDs are local integers; source/target IDs refer to nodes.node_id.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` with at least one cell.
+    prefix : default 'scanpy_leiden_res_'
+        Prefix of the clustering columns; e.g. ``'seurat_louvain_res_'`` for ``find_snn_clusters``
+        output. Columns without a resolution token are ignored.
+    reduction : default 'umap'
+        Embedding in ``obsm`` (resolved like other ScTidy reductions) used for node positions.
+    dims : default (0, 1)
+        Two distinct zero-based embedding dimensions; values must be finite.
+
+    Returns
+    -------
+    ``ClusterTransitions`` with ``nodes`` (``node_id``, ``column``, ``resolution``, ``cluster``,
+    ``label``, ``n_cells``, ``x``, ``y``) and ``edges`` (``source``, ``target``, ``n_shared``,
+    ``outgoing_proportion``, ``incoming_proportion``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_cluster_visualization import summarize_cluster_transitions
+    >>> transitions = summarize_cluster_transitions(adata, prefix='seurat_louvain_res_', reduction='umap')
     """
     a, xy, columns = _input(data, prefix, reduction, dims)
     nodes, partitions = [], []

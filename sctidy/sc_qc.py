@@ -116,6 +116,31 @@ def calculate_qc(data, *, source, overwrite=False, inplace=False):
 
     Percentages use 0–100. Partial annotations give confirmed-member lower
     bounds plus unknown-count percentages; zero-total percentages are NaN.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory; not backed). The return type matches the input.
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Must hold finite nonnegative
+        integers; a source registered as non-counts is rejected, and an unregistered (unknown
+        provenance) source triggers a ``UserWarning``. ``raw`` may have its own feature axis and
+        its own flag columns.
+    overwrite : default False
+        Python bool. Must be ``True`` when any output column or an existing ``uns['sctidy']['qc']``
+        record is present.
+    inplace : default False
+        Python bool. ``False`` returns an independent copy; ``True`` writes into the input and
+        returns it (views are rejected).
+
+    Returns
+    -------
+    Same type as ``data`` (``AnnData`` or ``ScTidyObject``) with the QC columns and record added.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc import calculate_qc
+    >>> adata = calculate_qc(adata, source='layer:counts')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
@@ -194,6 +219,30 @@ def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
     no feature is removed. Zero-total features are valid zeros (not NA). The source
     feature axis must exactly match the main var axis, so a differently indexed
     raw axis is rejected instead of being silently mislabelled.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Its feature axis must exactly match
+        the main ``var`` axis (a differently indexed ``raw`` is rejected). Non-counts registrations
+        are rejected; unknown provenance warns.
+    overwrite : default False
+        Python bool. Must be ``True`` when any output column or an existing ``gene_qc`` record is
+        present.
+    inplace : default False
+        Python bool. ``False`` returns an independent copy; ``True`` writes into the input and
+        returns it (views are rejected).
+
+    Returns
+    -------
+    Same type as ``data`` with the four ``gene_qc_*`` var columns and record added.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc import calculate_gene_qc
+    >>> adata = calculate_gene_qc(adata, source='layer:counts')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
@@ -268,7 +317,30 @@ def _copy_qc_metadata(value):
 @single_threaded
 @single_cell_only
 def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
-    """Compose cell- and gene-level QC without changing counts or filtering."""
+    """Compose cell- and gene-level QC without changing counts or filtering.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory; not bulk).
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``; must satisfy the requirements of
+        both ``calculate_qc`` and ``calculate_gene_qc`` (feature axis identical to main ``var``).
+    overwrite : default False
+        Python bool. Must be ``True`` if either the cell-level or gene-level outputs already exist.
+    inplace : default False
+        Python bool. ``True`` writes the obs/var columns and both records into the input and
+        returns it.
+
+    Returns
+    -------
+    Same type as ``data`` with both cell-level and gene-level QC outputs.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc import calculate_qc_metrics
+    >>> adata = calculate_qc_metrics(adata, source='layer:counts')
+    """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
@@ -346,6 +418,50 @@ def preview_qc(data, *, method='mad', thresholds=None, qc_columns=None,
 
     Reads explicit obs metrics only; no expression source or scale is inferred.
     Small/all-missing batches retain FilterQC's explicit min_cells error policy.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` with QC metrics already in ``obs``.
+    method : default 'mad'
+        ``'mad'`` (per-batch median absolute deviation bounds) or ``'fixed'`` (explicit
+        thresholds).
+    thresholds : default None
+        For ``method='fixed'``: nonempty dict ``{metric: (lower, upper)}`` with finite bounds or
+        ``None`` for an open side (at least one bound). Must be ``None`` for ``'mad'``.
+    qc_columns : default None
+        For ``'mad'``: obs metric columns to evaluate. ``None`` uses ``nFeature_<assay>``,
+        ``nCount_<assay>`` and ``pct_mt``. Must be ``None`` for ``'fixed'``.
+    batch_column : default None
+        Obs column whose values define batches for per-batch MAD bounds (nonmissing strings or
+        numbers of one kind). ``None`` treats all cells as one batch.
+    n_mads : default 4
+        Finite positive number of scaled MADs (MAD x 1.4826) from the median.
+    directions : default None
+        For ``'mad'``: one of ``'both'``, ``'lower'``, ``'higher'``, either as a single string or
+        as a dict covering exactly the selected metrics. ``None`` uses ``'both'`` for count metrics
+        and ``'higher'`` for others.
+    log_columns : default None
+        For ``'mad'``: subset of metrics evaluated on the ``log10(x + 1)`` scale. ``None`` uses the
+        count metrics among the selected ones.
+    min_cells : default 3
+        Integer >= 1: minimum number of non-missing values per batch and metric for MAD bounds;
+        fewer raises an error.
+    missing : default 'drop'
+        Handling of missing metric values: ``'drop'`` (cell is removed), ``'keep'`` (cell kept
+        unless it is an outlier on another metric) or ``'error'`` (raise).
+
+    Returns
+    -------
+    ``dict`` report with keys ``config`` (settings and counts before/kept/removed), ``thresholds``
+    (DataFrame of per-batch, per-metric bounds on the evaluation and raw scales), ``cells``
+    (per-cell DataFrame with metric values, lower/upper/missing flags, ``keep``, ``is_outlier``,
+    ``has_missing``, ``reasons``) and ``summary`` (per-batch before/kept/removed counts).
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc import preview_qc
+    >>> qc_preview = preview_qc(adata, method='mad', batch_column='sample', n_mads=4)
     """
     from sctidy.sc_qc_filter import filter_qc
     return filter_qc(data, method=method, thresholds=thresholds, qc_columns=qc_columns,
@@ -367,6 +483,42 @@ def add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
     ``species`` is 'human' (``^MT-``, ``^HB[^P]``, ``^RP[SL]``; default) or
     'mouse' (``^mt-``, ``^Hb[^p]``, ``^Rp[sl]``). When omitted, mouse-like
     feature names emit a UserWarning; the species is never switched.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``. The return type matches the input.
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite nonnegative integer
+        values.
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``; selects the gene-name patterns. When omitted, human is used and
+        a ``UserWarning`` is emitted if feature names look mouse-like (the species is never
+        switched automatically).
+    mitochondrial_column : default 'pct_mt'
+        Obs column for the mitochondrial percentage. Output column names must be unique and cannot
+        be ``obs_id``.
+    hemoglobin_column : default 'pct_hb'
+        Obs column for the haemoglobin percentage.
+    ribosomal_column : default 'pct_rb'
+        Obs column for the ribosomal percentage.
+    preserve_existing_mitochondrial : default False
+        Python bool. When ``True`` and ``mitochondrial_column`` already exists, that column is kept
+        and only the other two are computed (the existing values must already be percentages).
+    overwrite : default True
+        Python bool. When ``False``, an error is raised if any column that would be written already
+        exists. Output columns can never replace the active identity column.
+    inplace : default False
+        Python bool. ``True`` replaces the input's ``obs`` and returns the input.
+
+    Returns
+    -------
+    Same type as ``data`` with the percentage columns added to ``obs``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc import add_seurat_qc_metrics
+    >>> adata = add_seurat_qc_metrics(adata, source='layer:counts', species='human')
     """
     import re
     from sctidy.sc_annotation_transfer import _native, _candidate

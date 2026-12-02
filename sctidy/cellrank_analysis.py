@@ -37,6 +37,42 @@ def run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_sour
     """Compute deterministic correlation VelocityKernel; seed is not Monte Carlo.
 
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` with velocity results.
+    expression_source : default 'layer:Ms'
+        ``'layer:<key>'`` with nonnegative finite expression moments aligned to the object.
+    velocity_source : default 'layer:velocity'
+        ``'layer:<key>'`` with finite velocities aligned to the object.
+    neighbors_key : default 'neighbors'
+        ``uns`` key of neighbors metadata whose ``connectivities_key``/``distances_key`` resolve to
+        existing ``obsp`` graphs.
+    backward : default False
+        Bool; compute the backward kernel.
+    n_jobs : default 1
+        Only ``1`` is supported in this release.
+    random_seed : default 42
+        Integer in [0, 2**32 - 1] used only to scope RNG state; the kernel has no Monte Carlo
+        sampling.
+    transition_key : default 'cellrank_transition'
+        ``obsp`` key for the transition matrix; nonblank, no slash, must differ from the input
+        graph keys.
+    overwrite : default False
+        Bool; allow replacing an existing transition output and record.
+    inplace : default False
+        Must be ``False``; ``True`` raises an error (copy-only).
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obsp[transition_key]`` (CSR) and a record in
+    ``uns['sctidy']['analyses']['cellrank_transition']``.
+
+    Examples
+    --------
+    >>> from sctidy.cellrank_analysis import run_cellrank_transition
+    >>> transition_adata = run_cellrank_transition(velocity_adata, expression_source='layer:Ms', velocity_source='layer:velocity')
     """
     a = _model_input(data, overwrite, inplace)
     n_jobs = require_single_thread(n_jobs, 'n_jobs')
@@ -113,6 +149,33 @@ def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transit
 
     No automatic terminal inference, fitting, plotting, saving or graph repair.
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` with a transition matrix.
+    terminal_states : required
+        Nonempty dict of state name (nonblank, no slash) -> nonempty sequence of barcodes; sets
+        must be unique and disjoint.
+    transition_key : default 'cellrank_transition'
+        ``obsp`` key of a row-stochastic transition matrix.
+    n_jobs : default 1
+        Only ``1`` is supported in this release.
+    overwrite : default False
+        Bool; allow replacing an existing fate output and record.
+    inplace : default False
+        Must be ``False``; ``True`` raises an error (copy-only).
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obsm['cellrank_fate_probabilities']`` (DataFrame, cells x
+    terminal states in input order) and a record in ``uns['sctidy']['analyses']['cellrank_fate']``
+    (including the terminal-state barcode table).
+
+    Examples
+    --------
+    >>> from sctidy.cellrank_analysis import run_cellrank_fate
+    >>> fate_adata = run_cellrank_fate(transition_adata, terminal_states={'Erythroid': erythroid_barcodes, 'Myeloid': myeloid_barcodes})
     """
     a = _model_input(data, overwrite, inplace)
     n_jobs = require_single_thread(n_jobs, 'n_jobs')
@@ -222,6 +285,21 @@ def plot_cellrank_result(data):
     terminal state in fate-column order. Both figures are 10 x 8 inches with
     constrained layout; resize with ``fig.set_size_inches(w, h)`` before display
     or saving (no size parameters).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with ``run_cellrank_fate`` output and a finite two-column
+        ``obsm['X_umap']``.
+
+    Returns
+    -------
+    dict with ``terminal_states`` and ``fate_probabilities`` (Matplotlib Figures).
+
+    Examples
+    --------
+    >>> from sctidy.cellrank_analysis import plot_cellrank_result
+    >>> fig = plot_cellrank_result(fate_adata)
     """
     from sctidy.velocity_analysis import _plot_adata
     a = _plot_adata(data)

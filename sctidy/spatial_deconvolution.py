@@ -102,6 +102,87 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
     (sigma estimation, per-spot and restricted fits, scores); bulk fit, platform
     normalisation, UMI totals and filters use untruncated counts. fit records
     count_cap and truncated_entries/truncated_spots/truncated_genes.
+
+    Parameters
+    ----------
+    reference : required
+        Single-cell reference AnnData or ``ScTidyObject``.
+    spatial : required
+        Spatial AnnData or ``ScTidyObject``.
+    cell_type_column : required
+        Reference ``obs`` column of complete nonempty string labels; at least two types are
+        required.
+    reference_source : required
+        Reference count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; finite nonnegative integer
+        counts.
+    spatial_source : required
+        Spatial count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; finite nonnegative integer
+        counts.
+    coordinate_key : required
+        Spatial ``obsm`` key of finite numeric n x 2 coordinates for the selected library.
+    library_column : required
+        Spatial ``obs`` column identifying libraries; must have no missing values.
+    library : required
+        Nonmissing scalar selecting one library; libraries are never pooled.
+    units : required
+        Nonblank string describing coordinate units; recorded in ``fit``, no conversion is done.
+    mode : default 'full'
+        ``'full'`` (unnormalized weights over all types), ``'doublet'`` (best pair with
+        singlet/doublet classification) or ``'multi'`` (greedy multi-type selection);
+        restricted-mode weights sum to one.
+    genes : default None
+        Optional exact gene IDs present in both sources; ``None`` uses all common genes in
+        reference order.
+    gene_cutoff : default 0.000125
+        Nonnegative minimum profile expression for a gene to be a bulk marker of a type.
+    fc_cutoff : default 0.5
+        Nonnegative minimum log fold change versus the mean of other types for bulk markers.
+    gene_cutoff_reg : default 0.0002
+        Nonnegative minimum profile expression for regression markers.
+    fc_cutoff_reg : default 0.75
+        Nonnegative minimum log fold change for regression markers.
+    random_seed : default 0
+        Integer in 0..2**31-1 replaying R ``set.seed(random_seed)`` for reference downsampling and
+        sigma-estimation sampling.
+    max_dense_bytes : default 800_000_000
+        Positive integer bound in bytes (8 per float64 element) on each densified block (genes x
+        types, types^2, spots x markers); exceeding it raises. Does not change results.
+    max_multi_types : default 4
+        Positive integer maximum number of types selected per spot in ``'multi'`` mode.
+    confidence_threshold : default 5.0
+        Positive finite score margin used for confidence assessment in restricted modes.
+    doublet_threshold : default 20.0
+        Positive finite score penalty/improvement threshold for doublet classification and for
+        adding types in ``'multi'`` mode.
+    cell_type_classes : default None
+        Doublet mode only: complete mapping of every reference type to a nonempty string class;
+        affects classification only. ``None`` uses identity classes.
+    return_type : default 'rctd'
+        ``'rctd'`` returns the result dict; ``'spatial'`` returns an annotated copy of ``spatial``;
+        ``'both'`` returns a dict with both.
+    metadata_prefix : default 'RCTD_'
+        Nonblank prefix for written ``obs`` columns (``<prefix>weight_<type>``,
+        ``<prefix>cell_type``, ``<prefix>max_weight``).
+    overwrite : default True
+        Bool; ``False`` rejects existing output columns before fitting; ``True`` replaces them.
+    inplace : default False
+        Bool; ``True`` writes the ``obs`` columns into ``spatial`` (requires ``return_type``
+        ``'spatial'`` or ``'both'``; views rejected).
+
+    Returns
+    -------
+    with ``return_type='rctd'``, dict with ``weights`` (spots x types DataFrame), ``diagnostics``
+    (per-spot ``status``, ``converged``, ``max_weight``, ``dominant_type``, plus mode-specific
+    columns), ``profiles`` (platform-corrected marker profiles), ``platform`` (per-gene factor
+    Series) and ``fit`` (sigma, convergence, sampling and parameter metadata). ``'spatial'``
+    returns the annotated AnnData/``ScTidyObject``; ``'both'`` returns dict ``{'rctd': ...,
+    'spatial': ...}``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_deconvolution import run_rctd
+    >>> rctd_res = run_rctd(reference, spatial, cell_type_column='celltype', reference_source='layer:counts', spatial_source='layer:counts', coordinate_key='spatial', library_column='library_id', library='slice1', units='pixel', mode='full')
+    >>> weights = rctd_res['weights']
     """
     if return_type not in ('rctd', 'spatial', 'both'):
         raise ValueError("return_type must be 'rctd', 'spatial', or 'both'")

@@ -124,6 +124,20 @@ def set_history_recording(enabled):
 
     While disabled nothing is written to objects or to the session log.
     Returns the previous setting.
+
+    Parameters
+    ----------
+    enabled : required
+        Bool; ``True`` enables, ``False`` disables recording.
+
+    Returns
+    -------
+    ``bool``, the previous setting.
+
+    Examples
+    --------
+    >>> from sctidy.history import set_history_recording
+    >>> previous = set_history_recording(False)
     """
     global _enabled
     if not isinstance(enabled, bool):
@@ -546,19 +560,56 @@ def get_history(data):
     explicit non-default parameters), ``defaults`` (dict of effective default
     values), ``versions`` (dict of package versions) and ``timestamp``
     (UTC ISO 8601). ``data`` is not modified.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``.
+
+    Returns
+    -------
+    ``pandas.DataFrame``, one row per step, with columns ``step``, ``function`` (called name, e.g.
+    a facade method), ``module``, ``input``, ``output`` (decoded summary), ``params`` (dict of
+    explicit non-default parameters), ``defaults`` (dict of effective default values), ``versions``
+    (dict of package versions) and ``timestamp`` (UTC ISO 8601).
+
+    Examples
+    --------
+    >>> from sctidy.history import get_history
+    >>> history = get_history(obj)
     """
     return _frame(_stored_entries(_require_adata(data)))
 
 
 def session_history():
-    """Return the bounded in-memory log of recorded top-level calls of this process."""
+    """Return the bounded in-memory log of recorded top-level calls of this process.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with the columns of ``get_history``.
+
+    Examples
+    --------
+    >>> from sctidy.history import session_history
+    >>> log = session_history()
+    """
     with _lock:
         rows = list(_session)
     return _frame(rows)
 
 
 def clear_session_history():
-    """Empty the in-memory session log; object histories are unaffected."""
+    """Empty the in-memory session log; object histories are unaffected.
+
+    Returns
+    -------
+    ``None``.
+
+    Examples
+    --------
+    >>> from sctidy.history import clear_session_history
+    >>> clear_session_history()
+    """
     global _session_counter
     with _lock:
         _session.clear()
@@ -572,6 +623,23 @@ def methods_text(data=None, *, session=False):
     ``session=True`` (with ``data=None``) describes the session log instead.
     The text depends only on the recorded steps (functions, parameters and
     versions), never on timestamps.
+
+    Parameters
+    ----------
+    data : default None
+        ``AnnData`` or ``ScTidyObject`` whose stored history is described; required unless
+        ``session=True``.
+    session : default False
+        Bool; ``True`` (with ``data=None``) describes the session log instead.
+
+    Returns
+    -------
+    ``str`` Methods text.
+
+    Examples
+    --------
+    >>> from sctidy.history import methods_text
+    >>> text = methods_text(obj)
     """
     if not isinstance(session, bool):
         raise TypeError('session must be bool')

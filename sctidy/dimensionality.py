@@ -344,6 +344,38 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
     layer is densified over the selected features (scanpy's dense PCA, bitwise
     as for the former dense scaled layer); other sparse sources use scanpy's
     sparse PCA as before.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    source : required
+        Input matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'`` (raw must share the main var axis).
+    n_comps : default 30
+        Positive integer number of components; must be ``< min(n_obs, n_selected_features)``.
+    mask_var : default None
+        Name of a nonmissing bool var column selecting features (at least 2); ``None`` uses all
+        features.
+    key_added : default 'pca'
+        Output name: scores in ``obsm['X_<key_added>']``, loadings in ``varm['PCs']`` (or
+        ``varm[key_added]`` when not ``'pca'``), metadata in ``uns[key_added]``. Nonblank, no
+        whitespace, not reserved.
+    random_seed : default 0
+        Integer seed in [0, 2**32-1].
+    overwrite : default False
+        Allow replacing existing outputs of this family.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with PCA scores, loadings and ``uns[key_added]`` (variance, variance
+    ratio, params); the operation is also recorded under ``uns['sctidy']['dimensionality']``.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import run_pca
+    >>> adata = run_pca(adata, source='layer:scaled', n_comps=30, mask_var='highly_variable')
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -415,7 +447,39 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
 @single_cell_only
 def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
                     key_added='neighbors', random_seed=0, overwrite=False, inplace=False):
-    """Euclidean UMAP kNN graph from an explicit reduction ('pca' reads obsm['X_pca']), never from X."""
+    """Euclidean UMAP kNN graph from an explicit reduction ('pca' reads obsm['X_pca']), never from X.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    reduction : required
+        Lowercase reduction name resolved to an obsm key (e.g. ``'pca'`` reads ``obsm['X_pca']``);
+        storage keys such as ``'X_pca'`` are rejected.
+    n_neighbors : default 15
+        Integer in [2, n_obs-1].
+    n_pcs : default None
+        Number of leading embedding dimensions to use (at most the embedding width); ``None`` uses
+        all.
+    key_added : default 'neighbors'
+        Graph family name: ``uns[key_added]`` plus ``obsp['distances']``/``obsp['connectivities']``
+        (prefixed ``<key_added>_`` when not ``'neighbors'``).
+    random_seed : default 0
+        Integer seed in [0, 2**32-1].
+    overwrite : default False
+        Allow replacing an existing graph family.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with the distances and connectivities graphs and neighbors metadata.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import build_neighbors
+    >>> adata = build_neighbors(adata, reduction='pca', n_neighbors=15, n_pcs=30)
+    """
     _bool(inplace, 'inplace')
     copy = not inplace
     seed = _start(data, 'build_neighbors', key_added, random_seed, overwrite, copy)
@@ -471,7 +535,39 @@ def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
 @single_cell_only
 def run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
              n_components=2, random_seed=0, overwrite=False, inplace=False):
-    """Exploratory UMAP only; fixed random initialization and 200 epochs."""
+    """Exploratory UMAP only; fixed random initialization and 200 epochs.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    neighbors_key : required
+        Existing neighbors graph key (e.g. from ``build_neighbors``).
+    key_added : default 'umap'
+        Writes ``obsm['X_<key_added>']`` and ``uns[key_added]``; must not overwrite the graph's
+        source representation.
+    min_dist : default 0.5
+        Finite nonnegative real; must be ``<= spread``.
+    spread : default 1.0
+        Positive real.
+    n_components : default 2
+        Positive integer, at most ``n_obs - 2``.
+    random_seed : default 0
+        Integer seed in [0, 2**32-1].
+    overwrite : default False
+        Allow replacing existing outputs.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with the UMAP embedding and metadata.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import run_umap
+    >>> adata = run_umap(adata, neighbors_key='neighbors', min_dist=0.3)
+    """
     _bool(inplace, 'inplace')
     copy = not inplace
     seed = _start(data, 'run_umap', key_added, random_seed, overwrite, copy)
@@ -520,6 +616,36 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
     an optional ``cluster_prefix`` is prepended (``'sub'`` ->
     ``sub_scanpy_leiden_res_0_4``).
     The graph is never rebuilt and no resolution is renamed or silently reused.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    neighbors_key : required
+        Existing neighbors graph key.
+    resolutions : required
+        Nonempty sequence of unique, finite, positive numbers.
+    cluster_method : default 'leiden'
+        ``'leiden'`` or ``'louvain'``.
+    cluster_prefix : default None
+        Optional nonblank prefix without whitespace prepended to each column name (``'sub'`` gives
+        ``sub_scanpy_leiden_res_0_4``).
+    random_seed : default 0
+        Integer seed in [0, 2**32-1], shared by all resolutions.
+    overwrite : default False
+        Allow replacing existing cluster columns.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with one categorical obs column per resolution; the run is recorded
+    under ``uns['sctidy']['dimensionality']['leiden_multiresolution']``.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import cluster_leiden_multiresolution
+    >>> adata = cluster_leiden_multiresolution(adata, neighbors_key='neighbors', resolutions=[0.4, 0.8, 1.2])
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -606,6 +732,34 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     (obsm key the graph was built on, None if unknown), resolution and seed.
     Leiden is the default of the ScTidy scanpy route; Seurat ``FindClusters``
     defaults to Louvain (see ``sc_snn_clustering.find_snn_clusters``).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    neighbors_key : required
+        Existing neighbors graph key.
+    key_added : default None
+        Output obs column; ``None`` gives ``scanpy_leiden_res_<r>`` (resolution 1.0 gives
+        ``scanpy_leiden_res_1_0``).
+    resolution : default 1.0
+        Positive real.
+    random_seed : default 0
+        Integer seed in [0, 2**32-1].
+    overwrite : default False
+        Allow replacing an existing column.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with a categorical cluster column, ``uns[key_added]['params']`` and a
+    record in ``uns['sctidy']['cluster_columns']``.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import cluster_leiden
+    >>> adata = cluster_leiden(adata, neighbors_key='neighbors', resolution=0.8)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -648,6 +802,33 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     ``key_added=None`` names the column ``scanpy_louvain_res_<r>``; an
     explicit ``key_added`` is used verbatim. Records mirror :func:`cluster_leiden`
     (algorithm 'louvain', implementation 'igraph community_multilevel').
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    neighbors_key : required
+        Existing neighbors graph key.
+    key_added : default None
+        Output obs column; ``None`` gives ``scanpy_louvain_res_<r>``.
+    resolution : default 1.0
+        Positive real.
+    random_seed : default 0
+        Integer seed in [0, 2**32-1].
+    overwrite : default False
+        Allow replacing an existing column.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with a categorical cluster column and its records, as for
+    ``cluster_leiden``.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import cluster_louvain
+    >>> adata = cluster_louvain(adata, neighbors_key='neighbors', resolution=0.8)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -723,6 +904,14 @@ def run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine
     random_seed : int
         Seurat ``seed.use``.  Only the ARPACK start vector for very large data
         (> 3000 cells) depends on it; smaller data use an exact dense solver.
+    data : required
+        AnnData or ScTidyObject.
+    key_added : default 'diffmap'
+        Writes ``obsm['X_<key_added>']`` and ``uns[key_added]``.
+    overwrite : default False
+        Allow replacing existing outputs.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
 
     Returns
     -------
@@ -733,6 +922,11 @@ def run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine
     normalised so each component's largest-magnitude entry is positive (R signs
     are arbitrary).  Duplicate cells are rejected: destiny silently drops
     duplicated rows, which misaligns Seurat's cell names.
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import run_diffusion_map
+    >>> adata = run_diffusion_map(adata, source='layer:scaled', mask_var='highly_variable', n_comps=20)
     """
     from sctidy._destiny_diffmap import METRICS, diffusion_map
     _bool(inplace, 'inplace')

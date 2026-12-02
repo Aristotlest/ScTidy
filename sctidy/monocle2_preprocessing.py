@@ -59,7 +59,23 @@ def _moments(x):
 
 @single_threaded
 def calculate_monocle2_n_centers(n_cells):
-    """Monocle2 auto_param_selection: all cells below 100, cal_ncenter otherwise."""
+    """Monocle2 auto_param_selection: all cells below 100, cal_ncenter otherwise.
+
+    Parameters
+    ----------
+    n_cells : required
+        Integer number of cells (>= 2). Below 100 the function returns ``n_cells``; otherwise
+        ``round(200*log(n)/(log(n)+log(100)))``.
+
+    Returns
+    -------
+    int, the number of principal points.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_preprocessing import calculate_monocle2_n_centers
+    >>> n_centers = calculate_monocle2_n_centers(5000)
+    """
     n = _integer(n_cells, 'n_cells', 2)
     return n if n < 100 else int(np.rint(200*np.log(n)/(np.log(n)+np.log(100))))
 
@@ -150,6 +166,31 @@ def select_monocle2_hvgs(feature_stats, *, mean_expression_cutoff=0.1,
 
     Optional relaxation halves both thresholds once, as in the user's R wrapper.
     Return selected IDs and effective thresholds; never selects genes in runner.
+
+    Parameters
+    ----------
+    feature_stats : required
+        DataFrame indexed by unique gene IDs with columns ``mean_expression``,
+        ``dispersion_empirical`` and ``dispersion_fit`` (for example
+        ``prepare_monocle2(...)['feature_stats']``).
+    mean_expression_cutoff : default 0.1
+        Minimum ``mean_expression`` (finite, >= 0).
+    dispersion_threshold_multiplier : default 1.0
+        Multiplier applied to ``dispersion_fit``; genes need ``dispersion_empirical >= multiplier *
+        dispersion_fit`` (finite, >= 0).
+    relax_if_fewer_than : default None
+        Optional integer >= 1. If fewer genes than this are selected, both thresholds are halved
+        once and selection is repeated.
+
+    Returns
+    -------
+    dict with ``genes`` (selected IDs), ``mean_expression_cutoff`` and
+    ``dispersion_threshold_multiplier`` (effective thresholds), ``relaxed`` (bool) and ``method``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_preprocessing import select_monocle2_hvgs
+    >>> hvgs = select_monocle2_hvgs(prepared['feature_stats'], mean_expression_cutoff=0.1)
     """
     mean_cut = _number(mean_expression_cutoff, 'mean_expression_cutoff')
     mult = _number(dispersion_threshold_multiplier, 'dispersion_threshold_multiplier')
@@ -195,6 +236,61 @@ def prepare_monocle2(counts, metadata, *, ordering_genes, gene_ids=None, cell_id
     while detection/log input retain original values. Zero libraries are errors.
     A failed parametric fit is explicit (NA fit, status unavailable), not a fake
     trend; explicit ordering genes can still be transformed without that trend.
+
+    Parameters
+    ----------
+    counts : required
+        Raw counts: genes x cells DataFrame (IDs from index/columns) or SciPy sparse matrix with
+        explicit ``gene_ids``/``cell_ids``. Finite and non-negative; zero-library cells raise.
+    metadata : required
+        Cell metadata DataFrame indexed by barcodes that exactly match the count columns; reordered
+        to count order and copied.
+    ordering_genes : required
+        Required keyword. Gene IDs used for the expression transform (absent or filtered genes
+        raise). ``None`` returns statistics only, without the transformed matrix. Output keeps
+        expression-row order, not list order.
+    gene_ids : default None
+        Gene IDs for sparse ``counts``; must not be given with a DataFrame.
+    cell_ids : default None
+        Cell IDs for sparse ``counts``; must not be given with a DataFrame.
+    min_expression : default 0.1
+        Detection threshold; a gene is detected in a cell when ``count > min_expression``.
+    min_cells : default 10
+        Genes detected in fewer than this many cells are removed.
+    lower_detection_limit : default 0.5
+        Detection threshold on rounded counts used only to decide dispersion-fit eligibility.
+    dispersion_min_cells : default 1
+        A gene is eligible for dispersion fitting when its rounded-count detection count is
+        strictly greater than this value.
+    remove_outliers : default True
+        If true, genes with Cook's distance above ``4/n_eligible`` are removed and the dispersion
+        trend is refitted.
+    count_mode : default 'integer'
+        ``'integer'`` requires integer counts; ``'rounded_reference'`` accepts non-integer counts,
+        rounding (ties to even) for size factors and dispersion while detection and log input use
+        original values.
+    relative_expression : default True
+        If true, divide counts by size factors before the log transform.
+    pseudo_expression : default 1.0
+        Pseudocount added before ``log2``. Rows that become non-finite are dropped and recorded.
+    scaling : default True
+        If true, centre each gene and divide by its sample SD (ddof=1). Zero-variance (and
+        non-finite) rows are dropped regardless of ``scaling``.
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the dense transformed matrix estimate; exceeded budgets
+        raise.
+
+    Returns
+    -------
+    dict. With ``ordering_genes=None``: ``counts``, ``gene_ids``, ``cell_ids``, ``metadata``,
+    ``feature_stats``, ``size_factors``, ``dispersion_fit``. Otherwise additionally ``expression``
+    (genes x cells DataFrame), ``cell_detection``, ``ordering_genes``,
+    ``requested_ordering_genes``, ``dropped_ordering_genes``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_preprocessing import prepare_monocle2
+    >>> prepared = prepare_monocle2(counts_df, metadata, ordering_genes=ordering_genes)
     """
     selected = pd.Index([], dtype=object) if ordering_genes is None else _ids(ordering_genes, 'ordering_genes')
     if ordering_genes is not None and len(selected) == 0:

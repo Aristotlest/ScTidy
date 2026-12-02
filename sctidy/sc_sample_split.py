@@ -43,6 +43,28 @@ def split_by_sample(data, *, sample_column, missing='error', keep_metadata_colum
     Backed input is rejected; views produce memory copies. Inherited embeddings
     retain full-parent context; graphs and uns results require reassessment.
     No normalization, integration reversal, analysis, registry writes or IO.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` (views produce copies; empty input rejected).
+    sample_column : required
+        Existing ``obs`` column of sample labels (nonblank strings or finite non-bool numbers;
+        numeric types are kept distinct).
+    missing : default 'error'
+        Missing-label policy; only ``'error'`` is supported.
+    keep_metadata_columns : default None
+        Optional sequence of ``obs`` columns to keep in each child (plus ``sample_column``; must
+        include the active identity column if set). ``None`` keeps all columns.
+
+    Returns
+    -------
+    list of AnnData or ``ScTidyObject`` children (same type as input), one per sample.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_split import split_by_sample
+    >>> per_sample = split_by_sample(adata, sample_column='sample')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     wrapped = isinstance(data, ScTidyObject)
@@ -138,6 +160,20 @@ def rename_cells_to_barcode(data):
     Matches ``(?:^|_)([ACGT]+-[0-9]+)$`` (CC_2_AAACGAATCGGCTCTT-1 ->
     AAACGAATCGGCTCTT-1). Unmatched names or duplicated extracted barcodes
     raise; no cells are removed. Returns a renamed copy (never mutates).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with unique nonempty string cell names.
+
+    Returns
+    -------
+    renamed copy of the input (same type).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_split import rename_cells_to_barcode
+    >>> renamed = rename_cells_to_barcode(adata)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     a = data.adata if isinstance(data, ScTidyObject) else data
@@ -165,6 +201,26 @@ def remove_cell_prefix(data, *, prefix=None, identity_column='sample_id'):
     With ``prefix=None`` each cell drops ``^<its identity label>_+``; otherwise
     every cell drops ``^<prefix>_*``. Labels are matched literally. Duplicated
     results raise. Returns a renamed copy (never mutates).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with unique nonempty string cell names.
+    prefix : default None
+        Prefix removed from every cell as ``^<prefix>_*``. ``None`` removes, per cell, its own
+        ``identity_column`` label followed by one or more underscores (``^<label>_+``).
+    identity_column : default 'sample_id'
+        Existing ``obs`` column whose labels are used when ``prefix=None`` (must name an existing
+        column in either case).
+
+    Returns
+    -------
+    renamed copy of the input (same type).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_split import remove_cell_prefix
+    >>> renamed = remove_cell_prefix(adata, identity_column='sample')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     a = data.adata if isinstance(data, ScTidyObject) else data
@@ -211,6 +267,48 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     return_qc_report=True returns ``{'objects': {...}, 'qc_reports': {...}}``
     (reports None without run_qc), else the children dict.
     Inherited embeddings and graphs keep full-parent context.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        Count source for the QC percentages: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+    identity_column : default 'sample_id'
+        Existing ``obs`` column whose labels (R ``as.character``) define the split.
+    species : default DEFAULT_SPECIES
+        ``'human'`` (``^MT-``, ``^HB[^P]``, ``^RP[SL]``) or ``'mouse'`` (``^mt-``, ``^Hb[^p]``,
+        ``^Rp[sl]``); when omitted, defaults to human and warns if features look mouse-like.
+    keep_metadata_columns : default None
+        Optional sequence of extra ``obs`` columns kept after the crop (e.g. ``sample``,
+        ``pct_hb``, ``pct_rb``); must include the active identity column if set.
+    preserve_existing_mitochondrial : default False
+        Bool; ``True`` keeps an existing ``pct_mt`` column instead of recomputing it.
+    run_qc : default False
+        Bool; ``True`` applies ``sc_qc_filter.filter_qc`` MAD filtering to each sample before the
+        crop; a sample left empty raises.
+    qc_columns : default _R_QC_COLUMNS
+        Nonempty unique sequence of ``obs`` metrics filtered when ``run_qc=True``; default
+        ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``.
+    n_mads : default 4
+        Number of MADs for the QC bounds (used when ``run_qc=True``).
+    directions : default ('both', 'both', 'higher')
+        Per-metric outlier direction (``'both'``, ``'lower'`` or ``'higher'``), length 1 (recycled)
+        or ``len(qc_columns)``.
+    log_columns : default ('nFeature_RNA', 'nCount_RNA')
+        Metrics transformed with log10(x + 1) before MAD bounds.
+    return_qc_report : default False
+        Bool; ``True`` returns both objects and per-sample QC reports.
+
+    Returns
+    -------
+    dict ``{sample_label: child}``; with ``return_qc_report=True``, dict with ``objects`` (that
+    dict) and ``qc_reports`` (per-sample reports, or ``None`` without ``run_qc``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_split import split_by_ident
+    >>> per_sample = split_by_ident(adata, source='layer:counts', identity_column='sample', species='human', run_qc=True)
     """
     from sctidy.sc_qc import add_seurat_qc_metrics
     from sctidy.sc_qc_filter import filter_qc

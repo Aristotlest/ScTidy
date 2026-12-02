@@ -395,6 +395,11 @@ def add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100
     -------
     AnnData or ScTidyObject with score columns in ``obs``; the drawn control
     features are recorded in ``uns['sctidy']['module_score']['add_module_score']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cell_cycle import add_module_score
+    >>> adata = add_module_score(adata, source='layer:lognorm', features={'t_cell_score': ['CD3E', 'CD3D', 'CD2', 'CD247']})
     """
     if type(overwrite) is not bool:
         raise TypeError('overwrite must be Python bool')
@@ -429,6 +434,44 @@ def score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m
     emit a UserWarning. ``n_ctrl=None`` uses Seurat's
     ``min(length(s.features), length(g2m.features))`` over the lists as passed.
     Other parameters are as in :func:`add_module_score`.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``. The return type matches the input.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` (log-normalised data, as Seurat ``slot='data'``).
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``. The default gene lists are human symbols and require
+        ``'human'``; for mouse pass both gene lists. When omitted with the default lists,
+        mouse-like feature names emit a warning.
+    s_genes : default None
+        S-phase gene IDs; ``None`` uses ``CC_GENES_2019['s_genes']`` (Seurat
+        ``cc.genes.updated.2019``).
+    g2m_genes : default None
+        G2/M-phase gene IDs; ``None`` uses ``CC_GENES_2019['g2m_genes']``.
+    n_ctrl : default None
+        Integer >= 1 control genes per module gene; ``None`` uses ``min(len(s_genes),
+        len(g2m_genes))`` as in Seurat.
+    n_bins : default 24
+        Integer >= 2: number of mean-expression bins.
+    random_seed : default 1
+        R ``set.seed`` value (signed 32-bit integer).
+    split_column : default None
+        Optional obs column for per-group scoring (Seurat v5 split layers).
+    overwrite : default False
+        Python bool. Must be ``True`` if ``S_Score``, ``G2M_Score`` or ``Phase`` exists.
+    inplace : default False
+        Python bool. ``True`` writes into the input and returns it.
+
+    Returns
+    -------
+    Same type as ``data`` with ``S_Score``, ``G2M_Score`` and ``Phase`` in ``obs``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cell_cycle import score_cell_cycle
+    >>> adata = score_cell_cycle(adata, source='layer:lognorm', species='human')
     """
     if type(overwrite) is not bool:
         raise TypeError('overwrite must be Python bool')

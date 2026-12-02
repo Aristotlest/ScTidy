@@ -18,6 +18,37 @@ def prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_n
     q NA -> display q=1; q=0 -> float64 smallest NORMAL positive number,
     matching R double.xmin. significant/color_group are existing results,
     not recomputed from the display thresholds. Positive FC retains group1/group2.
+
+    Parameters
+    ----------
+    differential_result : required
+        DataFrame with unique columns including ``gene``, ``log2_fc`` (finite), ``fdr`` (in [0, 1]
+        or NA), ``color_group``, ``significant`` (boolean), e.g. from ``compare_monocle2_states``
+        or ``identify_monocle2_branch_genes``.
+    group_1_name : required
+        Group 1 name; ``color_group`` values must be ``'<group_1_name> (sig)'``, ``'<group_2_name>
+        (sig)'`` or ``'Not significant'``.
+    group_2_name : required
+        Group 2 name (different non-empty string).
+    highlighted_genes : default None
+        Optional sequence of ``(gene, colour)`` pairs (valid matplotlib colours, unique genes)
+        drawn as bold coloured labels.
+    fold_change_cutoff : default 1.5
+        Fold change (>= 1) used for label selection.
+    adjusted_p_value_cutoff : default 0.01
+        Value in (0, 1]; drawn as the horizontal reference line.
+    facet_column : default None
+        Optional column of non-missing, non-blank labels; adds ``facet_value`` for ``facet_wrap``.
+
+    Returns
+    -------
+    DataFrame (copy of the input with the added columns); group names, thresholds, palette,
+    highlights and facet column in ``.attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_volcano_plotting import prepare_monocle2_branch_volcano
+    >>> volcano_table = prepare_monocle2_branch_volcano(state_de, 'State_1', 'State_2', highlighted_genes=['GATA1', 'MPO'])
     """
     if not isinstance(differential_result,pd.DataFrame) or not differential_result.columns.is_unique:
         raise TypeError('differential_result must be a DataFrame with unique columns')
@@ -63,7 +94,22 @@ def prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_n
 
 @single_threaded
 def plot_monocle2_branch_volcano(table):
-    """Native plotnine with adjustText label repulsion, not R ggrepel identity."""
+    """Native plotnine with adjustText label repulsion, not R ggrepel identity.
+
+    Parameters
+    ----------
+    table : required
+        Result of ``prepare_monocle2_branch_volcano`` (uses its ``.attrs``).
+
+    Returns
+    -------
+    plotnine ``ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_volcano_plotting import plot_monocle2_branch_volcano
+    >>> fig = plot_monocle2_branch_volcano(volcano_table)
+    """
     from plotnine import ggplot,aes,geom_point,scale_color_manual,labs,theme_bw,geom_vline,geom_hline,geom_text,facet_wrap
     # Fail on a missing backend rather than silently dropping label avoidance.
     import adjustText

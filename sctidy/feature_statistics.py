@@ -11,6 +11,28 @@ def feature_cv(data, *, source, feature_ids=None, max_values=1000000):
 
     source uses single_cell.get_expression's X/layer:<key>/raw semantics.
     NaNs are omitted; implicit sparse zeros are valid observations.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ScTidyObject.
+    source : required
+        ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` (raw feature axis).
+    feature_ids : default None
+        Nonempty unique feature IDs of the source; ``None`` selects all.
+    max_values : default 1000000
+        Nonnegative integer; raises if ``n_obs * n_selected_features`` exceeds it.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``feature_id``, ``n_obs``, ``n_valid``, ``mean``, ``sd``,
+    ``cv`` and ``status`` (``'ok'``, ``'negative_mean'``, ``'zero_mean'``,
+    ``'insufficient_observations'`` or ``'all_missing'``).
+
+    Examples
+    --------
+    >>> from sctidy.feature_statistics import feature_cv
+    >>> table = feature_cv(adata, source='layer:lognorm', feature_ids=['CD3E', 'MS4A1', 'LYZ'])
     """
     import anndata as ad
     from sctidy.sc_tidy_object import ScTidyObject

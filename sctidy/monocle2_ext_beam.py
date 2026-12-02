@@ -56,6 +56,55 @@ def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_f
     failed-fit counts), ``details`` (per-branch-point BEAM details:
     predictions, models, design), ``parameters`` and ``diagnostics``.
     Results do not depend on ``n_jobs``.
+
+    Parameters
+    ----------
+    trajectory : required
+        ``order_monocle2_cells`` / ``run_monocle2_trajectory`` result.
+    counts : default None
+        Raw counts passed to ``build_monocle2_branch_dataset``; ``None`` uses the trajectory
+        preprocessing counts.
+    dispersion_function : required
+        Required keyword. Callable mapping raw rounded mean to dispersion alpha; passed to
+        ``run_monocle2_branch_test``.
+    branch_points : default None
+        List of unique principal branch node IDs; ``None`` uses every node in
+        ``trajectory_graph['principal_branch_nodes']``, in that order.
+    size_factors : default None
+        Passed to ``build_monocle2_branch_dataset``.
+    gene_ids : default None
+        Passed to ``build_monocle2_branch_dataset``.
+    cell_ids : default None
+        Passed to ``build_monocle2_branch_dataset``.
+    progenitor_method : default 'duplicate'
+        Passed to ``build_monocle2_branch_dataset`` (``'duplicate'`` or ``'sequential_split'``).
+    stretch : default True
+        Passed to ``build_monocle2_branch_dataset``.
+    count_mode : default 'integer'
+        Passed to ``build_monocle2_branch_dataset``.
+    df : default 3
+        Passed to ``run_monocle2_branch_test``.
+    grid_points : default 80
+        Passed to ``run_monocle2_branch_test``.
+    max_iter : default 100
+        Passed to ``run_monocle2_branch_test``.
+    tol : default 1e-09
+        Passed to ``run_monocle2_branch_test``.
+    n_jobs : default 1
+        Integer from 1 to the visible CPU count; values > 1 run branch points in joblib loky
+        processes with one BLAS/OpenMP thread each.
+
+    Returns
+    -------
+    dict with ``statistics`` (long table: ``branch_point``, ``ordinal``, ``gene_id``, all
+    ``run_monocle2_branch_test`` columns, ``fdr_all_branch_points``), ``branch_points`` (status,
+    reason, labels, cell/gene/failed-fit counts), ``details`` (per-branch-point BEAM details),
+    ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_ext_beam import run_monocle2_beam_all_branch_points
+    >>> beam_by_branch = run_monocle2_beam_all_branch_points(trajectory, dispersion_function=dispersion_function)
     """
     check_trajectory(trajectory)
     if not callable(dispersion_function):

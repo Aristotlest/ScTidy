@@ -493,6 +493,11 @@ def plot_annotated_heatmap(adata, *, features, sort_by, source, annotation_colum
     R's ``...`` passthrough to ``ComplexHeatmap::Heatmap`` is not supported.
     The figure reproduces the ComplexHeatmap colours and order, not its exact
     grid layout (legend placement, annotation borders and sizes differ).
+
+    Examples
+    --------
+    >>> from sctidy.sc_annotated_heatmap import plot_annotated_heatmap
+    >>> fig = plot_annotated_heatmap(adata, features=['CD3E', 'MS4A1', 'LYZ', 'NKG7'], sort_by='celltype', source='layer:lognorm', annotation_columns=['celltype', 'condition'], limits=(0, 1.5, 3))
     """
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection

@@ -32,6 +32,27 @@ def compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.
     diagonals cannot pass q<0.5: their upper-tail p >=0.5. Full K*K hypotheses
     still count in Holm, including diagonals, both triangles and absent edges.
     Storage O(cells + graph edges + observed cluster pairs), not K*K.
+
+    Parameters
+    ----------
+    graph : required
+        igraph ``Graph`` over cells (one vertex per cell).
+    membership : required
+        One nonmissing cluster label per vertex.
+    adjusted_p_value_cutoff : default 0.05
+        Threshold on the Holm-adjusted link p-value (R ``p.adjust`` default, monocle3
+        ``qval_thresh``); must be in [0, 0.5).
+
+    Returns
+    -------
+    dict with ``partitions`` (1-based partition per vertex), ``cluster_levels``, ``links``
+    (DataFrame: source, target, observed, p_value, adjusted_p_value (Holm), centered_weight,
+    significant), ``total_intercluster_links``, ``holm_hypotheses``, ``q_value_cutoff``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_clustering import compute_monocle3_partitions
+    >>> partitions = compute_monocle3_partitions(cell_graph, cluster_labels)
     """
     if not np.isscalar(adjusted_p_value_cutoff) or not np.isfinite(adjusted_p_value_cutoff) or not 0 <= adjusted_p_value_cutoff < .5:
         raise ValueError('adjusted_p_value_cutoff must be in [0, 0.5)')
@@ -107,6 +128,51 @@ def cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden',
     Louvain uses Jaccard only when weight=True. Existing isolated worker preserves
     caller igraph/Python RNG state; fixed random_seed also applies to multiple trials.
     resolution with Louvain is rejected, never silently changes algorithm.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    reduction : required
+        Lowercase reduction name of the embedding to cluster (e.g. ``'monocle3_umap'``).
+    k : default 20
+        Number of nearest neighbors; must be smaller than the number of cells.
+    cluster_method : default 'leiden'
+        ``'leiden'`` (unweighted CPM, unit node sizes) or ``'louvain'``.
+    n_iter : default 2
+        Leiden: number of iterations (``n_iterations``); Louvain: number of trials, keeping the
+        highest-modularity result (integer >= 1).
+    resolution : default None
+        Leiden CPM resolution (positive); ``None`` uses 0.0001. Must be ``None`` for Louvain.
+    partition_adjusted_p_value_cutoff : default 0.05
+        Holm-adjusted p-value threshold for partition links; in [0, 0.5).
+    weight : default False
+        Louvain only: use Jaccard edge weights. Leiden is always unweighted.
+    metric : default 'euclidean'
+        Neighbor metric: ``'euclidean'`` or ``'cosine'`` (cosine requires nonzero vectors).
+    random_seed : default 42
+        Seed for the community-detection worker.
+    cluster_column : default 'monocle3_clusters'
+        ``obs`` column for cluster labels (categorical, 1-based strings).
+    partition_column : default 'monocle3_partitions'
+        ``obs`` column for partition labels.
+    result_key : default 'monocle3_clustering'
+        ``uns`` key for neighbors, edges, weights, membership, partition statistics, diagnostics
+        and parameters.
+    max_memory_bytes : default 1024 ** 3
+        Upper bound on estimated graph storage; exceeding it raises ``MemoryError``.
+    inplace : default False
+        If ``True``, write into ``data`` and return it; otherwise write into a copy.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obs[cluster_column]``, ``obs[partition_column]`` and
+    ``uns[result_key]`` added.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_clustering import cluster_monocle3_cells
+    >>> clustered = cluster_monocle3_cells(adata, reduction='monocle3_umap', k=20, random_seed=42)
     """
     a = _prepare(data, inplace)
     _collision(a, obs=[cluster_column, partition_column], uns=[result_key])

@@ -134,6 +134,60 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
     max - min of the fitted log2-CPM trend, or of the trend difference to the
     reference, over the observed unit pseudotime range; NaN for filtered
     genes), ``units``, ``design``, ``parameters`` and ``diagnostics``.
+
+    Parameters
+    ----------
+    trajectory : required
+        ``order_monocle2_cells`` / ``run_monocle2_trajectory`` result, or a barcode-indexed
+        pseudotime Series.
+    counts : required
+        Raw integer counts, genes x cells: DataFrame, or sparse matrix with
+        ``gene_ids``/``cell_ids``; only trajectory cells are used.
+    metadata : required
+        Cell metadata indexed by barcode containing ``sample_column`` (and ``condition_column``).
+    sample_column : required
+        Required keyword. Metadata column of the biological sample (replicate unit).
+    condition_column : default None
+        Optional sample-level condition column (constant within each sample; >= 2 levels, each with
+        >= 2 retained samples).
+    states : default None
+        Optional list of State labels restricting the trajectory (e.g. one lineage); requires a
+        trajectory result.
+    gene_ids : default None
+        Gene IDs for sparse counts.
+    cell_ids : default None
+        Cell IDs for sparse counts.
+    n_bins : default 5
+        Number of global pseudotime quantile bins (integer >= 2).
+    min_cells_per_unit : default 10
+        Units with fewer cells are excluded (integer >= 1).
+    min_units_per_sample : default 2
+        Samples with fewer retained units are excluded (integer >= 2).
+    spline_df : default 3
+        Natural-spline degrees of freedom (integer >= 1; 1 gives a linear term).
+    min_count : default 10
+        ``filterByExpr`` minimum count (scaled to CPM by the median library size).
+    min_total_count : default 15
+        ``filterByExpr`` minimum total count per gene.
+    large_n : default 10
+        ``filterByExpr`` group size above which the required support is relaxed.
+    min_prop : default 0.7
+        ``filterByExpr`` proportion used for the relaxation (in (0, 1]).
+    max_n_samples : default 40
+        ``filterByExpr`` cap on required sample support (positive integer, or ``numpy.inf`` to
+        disable).
+
+    Returns
+    -------
+    dict with ``statistics`` (``gene_id``, ``passed_filter``, ``ave_expr``, ``f_statistic``,
+    ``p_value``, ``fdr``, and ``trend_range_log2`` or ``trend_difference_range_log2_<level>``),
+    ``units`` (per unit: ``sample_id``, ``bin``, cells, mean pseudotime, inclusion reason, library
+    size, norm factor), ``design``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_ext_sample import run_monocle2_sample_pseudotime_test
+    >>> sample_test = run_monocle2_sample_pseudotime_test(trajectory, counts_df, metadata, sample_column='sample', n_bins=5)
     """
     if not isinstance(metadata, pd.DataFrame) or not metadata.columns.is_unique:
         raise ValueError('metadata must be a DataFrame with unique columns')

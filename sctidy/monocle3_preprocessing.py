@@ -91,6 +91,49 @@ def preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50,
     PCA always centers; scaling controls unit sample SD only. n_dims must be
     strictly below both effective dimensions; no silent dimension truncation.
     X, counts, original PCA and all unrelated metadata/results remain intact.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    counts_layer : required
+        Name of an existing layer holding raw integer counts; required.
+    method : default 'PCA'
+        Reduction method: ``'PCA'`` or ``'LSI'``.
+    n_dims : default 50
+        Number of components; must be smaller than both the number of cells and the number of
+        retained genes (no silent truncation).
+    normalization_method : default 'log'
+        ``'log'`` (log2(count/SF+1)), ``'size_only'`` (count/SF) or ``'none'``.
+    use_genes : default None
+        Optional feature IDs to restrict the reduction to; all must exist in ``var_names``. Genes
+        with zero total after normalization are always dropped.
+    scaling : default True
+        PCA only: scale genes to unit sample SD before the SVD (PCA always centers). Ignored for
+        LSI.
+    random_seed : default 2016
+        Seed passed to the sparse SVD solver.
+    output_key : default None
+        ``obsm`` key for the coordinates; ``None`` uses ``'X_monocle3_pca'`` or
+        ``'X_monocle3_lsi'``.
+    size_factor_column : default 'monocle3_size_factor'
+        ``obs`` column that receives the size factors.
+    result_key : default 'monocle3_preprocessing'
+        ``uns`` key for the fitted model (loadings, singular values, center/scale, explained
+        variance, retained feature IDs, parameters).
+    inplace : default False
+        If ``True``, write into ``data`` and return it; otherwise write into a copy. Views cannot
+        be modified in place.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject`` when given one) with ``obs[size_factor_column]``,
+    ``obsm[output_key]`` and ``uns[result_key]`` added.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_preprocessing import preprocess_monocle3_cds
+    >>> preprocessed = preprocess_monocle3_cds(adata, counts_layer='counts', method='PCA', n_dims=50)
     """
     a = _prepare(data, inplace)
     if not isinstance(counts_layer, str) or counts_layer not in a.layers:
@@ -156,6 +199,39 @@ def reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap',
     """Explicit deterministic umap-learn reduction, not R uwot coordinate parity.
 
     Single-thread seeded execution; no global RNG reset or automatic alignment.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    reduction : required
+        Lowercase reduction name of the input embedding (e.g. ``'monocle3_pca'`` for
+        ``obsm['X_monocle3_pca']``); storage keys such as ``'X_pca'`` are rejected.
+    output_key : default 'X_monocle3_umap'
+        ``obsm`` key for the UMAP coordinates.
+    result_key : default 'monocle3_umap'
+        ``uns`` key recording the embedding key, seed and UMAP parameters.
+    n_neighbors : default 15
+        UMAP neighbor count; integer >= 2 and smaller than the number of cells.
+    min_dist : default 0.1
+        UMAP ``min_dist``, in [0, 1].
+    metric : default 'cosine'
+        Distance metric passed to umap-learn.
+    n_dims : default 2
+        Number of output dimensions.
+    random_seed : default 2016
+        UMAP ``random_state`` and ``transform_seed``.
+    inplace : default False
+        If ``True``, write into ``data`` and return it; otherwise write into a copy.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obsm[output_key]`` and ``uns[result_key]`` added.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_preprocessing import reduce_monocle3_dimension
+    >>> reduced = reduce_monocle3_dimension(preprocessed, reduction='monocle3_pca', n_neighbors=15)
     """
     a = _prepare(data, inplace)
     _collision(a, obsm=[output_key], uns=[result_key])

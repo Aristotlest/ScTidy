@@ -45,6 +45,47 @@ def run_pyscenic_aucell(expression, regulons, *, expression_scale,
     array estimate in MiB before copies/imports, not a hard RSS bound; None
     preserves behavior without OOM protection. Backend extras are unbounded.
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    expression : required
+        Dense cells x genes ``pandas.DataFrame`` with real NumPy numeric dtypes and unique nonblank
+        string cell and gene IDs. Sparse, extension, boolean, object and complex dtypes are
+        rejected.
+    regulons : required
+        Final-membership ``pandas.DataFrame`` with exactly the columns ``regulon``, ``tf``,
+        ``target``, ``weight``; one TF per regulon, unique (regulon, target) pairs, finite
+        nonnegative weights with a positive total per regulon.
+    expression_scale : required
+        Required declaration of the expression scale: ``'counts'`` or ``'normalized'``. It is not a
+        transformation request; ``'counts'`` requires integer values.
+    auc_threshold : default 0.05
+        Recovery-rank fraction in ``(0, 1]`` used for the AUC rank cutoff (not an activity
+        threshold); the cutoff must be valid for the number of genes.
+    noweights : default False
+        Strict bool passed to the native AUCell; ``True`` ignores the membership weights in scoring
+        (weights are still validated).
+    normalize : default False
+        Strict bool; ``True`` applies the native per-regulon maximum normalisation. Non-finite
+        results (e.g. an all-zero regulon) raise an error.
+    random_seed : default 42
+        Non-boolean integer in the uint32 range, forwarded to the backend for reproducible tie
+        shuffling.
+    n_jobs : default 1
+        Only ``1`` is supported in this version.
+    memory_budget_mb : default None
+        Optional positive budget in MiB checked against a conservative estimate of known dense
+        workspaces before copies; not a hard RSS limit. ``None`` skips the check.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` of float64 AUC scores (cells x regulons, input cell order and first-seen
+    regulon order). ``attrs`` holds ``parameters`` and per-regulon target ``coverage``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_inference import run_pyscenic_aucell
+    >>> auc_matrix = run_pyscenic_aucell(expression, regulons, expression_scale='counts', auc_threshold=0.05)
     """
     _expression_preflight(expression, 'auc', memory_budget_mb,
                          regulons=len(regulons) if isinstance(regulons, pd.DataFrame) else 0)
@@ -185,6 +226,39 @@ def run_pyscenic_grn(expression, *, tf_names, expression_scale,
     dense arrays in MiB before copies, not a hard RSS bound. None provides no
     OOM protection. Python/NumPy process-global RNG states are restored around
     training, including errors: NOT thread-concurrent safe. No files are saved.
+
+    Parameters
+    ----------
+    expression : required
+        Dense cells x genes ``pandas.DataFrame`` (at least 2 cells and 2 genes) with real numeric
+        dtypes, finite nonnegative values and unique nonblank string IDs.
+    tf_names : required
+        Non-string iterable of unique nonblank string TF IDs, matched exactly to expression gene
+        IDs; at least one must match.
+    expression_scale : required
+        Required declaration: ``'counts'`` (integer values required) or ``'normalized'``. No
+        transformation is applied.
+    method : default 'grnboost2'
+        ``'grnboost2'`` (GradientBoostingRegressor with arboreto early stopping) or ``'genie3'``
+        (RandomForestRegressor).
+    random_seed : default 42
+        Non-boolean uint32 integer used as ``random_state`` for every target regression.
+    n_jobs : default 1
+        Only ``1`` is supported in this version.
+    memory_budget_mb : default None
+        Optional positive MiB budget checked against an estimate of known dense arrays before
+        copies; not a hard RSS limit. ``None`` skips the check.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``TF``, ``target``, ``importance`` (unique edges, no
+    self-edges), sorted by descending importance then TF and target. May be empty. ``attrs`` holds
+    ``parameters``, ``tf_counts`` and backend ``versions``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_inference import run_pyscenic_grn
+    >>> adjacency = run_pyscenic_grn(expression, tf_names=tf_names, expression_scale='counts', method='grnboost2')
     """
     _expression_preflight(expression, 'grn', memory_budget_mb)
     if not isinstance(expression, pd.DataFrame):

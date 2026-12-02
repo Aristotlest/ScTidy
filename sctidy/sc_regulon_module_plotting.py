@@ -64,6 +64,44 @@ def prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None,
     method)`` over the drawn regulon x drawn-group mean_auc_z matrix (rows in
     drawn order), never raw cells, clipped values, or new z-scores; drawn
     groups follow ``hclust$order`` and undrawn groups keep their order after.
+
+    Parameters
+    ----------
+    module_result : required
+        ``pandas.DataFrame`` from ``analyze_pyscenic_modules`` (requires ``regulon``,
+        ``cell_group``, ``mean_auc``, ``mean_auc_z``, ``rss``, ``delta_auc``, ``module``,
+        ``row_order``, ``hc_tree_eligible``; unique regulon x group keys).
+    regulon_names : default None
+        Optional sequence of unique regulon names to draw; names that are not tree-eligible warn
+        and are excluded, none eligible raises. ``None`` draws all eligible regulons.
+    group_order : default None
+        Optional sequence of group labels placed first; absent labels warn. Ignored (with a
+        warning) when ``cluster_columns=True``.
+    cluster_number : default None
+        Optional existing module number; only regulons of that module are drawn.
+    cluster_columns : default False
+        Bool; ``True`` orders the drawn groups by R ``hclust(dist(t(m)))`` on the drawn regulon x
+        group ``mean_auc_z`` matrix (requires finite values).
+    column_distance_method : default 'euclidean'
+        R ``dist`` method for column clustering: ``'euclidean'``, ``'maximum'``, ``'manhattan'``,
+        ``'canberra'``, ``'binary'`` or ``'minkowski'``.
+    column_hclust_method : default 'complete'
+        Linkage (R ``hclust`` port): ``'ward_d'`` (R ``ward.D``), ``'ward'`` (R ``ward.D2``),
+        ``'single'``, ``'complete'``, ``'average'``, ``'mcquitty'``, ``'median'`` or
+        ``'centroid'``.
+    max_plot_entries : default 2000000
+        Positive integer upper bound on drawn tiles; exceeding it raises.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` (copy of ``module_result``) with an added boolean ``selected`` column and
+    ordered categorical ``cell_group``. ``attrs`` adds ``module_plot_group_order``,
+    ``module_plot_regulon_order`` and ``cluster_columns``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_module_plotting import prepare_pyscenic_modules_heatmap
+    >>> module_table = prepare_pyscenic_modules_heatmap(module_result, cluster_columns=True)
     """
     required = {'regulon','cell_group','mean_auc','mean_auc_z','rss','delta_auc',
                 'module','row_order','hc_tree_eligible'}
@@ -177,6 +215,32 @@ def plot_pyscenic_modules(table, *, show_row_names=False, legend_limits=(-2,2),
     with R's Lab ``pal_gradient_n`` (``values = c(0, .5, 1)`` for 3 colours),
     squished to ``legend_limits``. ``color_palette`` is ``'coolwarm'``, an
     exact ``grDevices::hcl.pals()`` name (11 ``hcl.colors``) or >= 2 R colours.
+
+    Parameters
+    ----------
+    table : required
+        ``pandas.DataFrame`` returned by ``prepare_pyscenic_modules_heatmap``.
+    show_row_names : default False
+        Bool; show regulon names on the y axis.
+    legend_limits : default (-2, 2)
+        ``None`` or an increasing pair of finite numbers for the colour scale (values outside are
+        squished).
+    color_palette : default 'coolwarm'
+        ``'coolwarm'``, an exact R ``grDevices::hcl.pals()`` name (11 colours), or a sequence of at
+        least two R colours.
+    row_name_size : default 8
+        Nonnegative font size of row names.
+    group_label_size : default 8
+        Nonnegative font size of group labels on the x axis.
+
+    Returns
+    -------
+    ``plotnine.ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_module_plotting import plot_pyscenic_modules
+    >>> fig = plot_pyscenic_modules(module_table, show_row_names=True)
     """
     if not isinstance(table, pd.DataFrame) or not {'selected','mean_auc_z','regulon','cell_group'} <= set(table):
         raise ValueError('use prepare_pyscenic_modules_heatmap first')

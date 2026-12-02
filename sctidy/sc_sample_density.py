@@ -55,6 +55,11 @@ def normalize_chi_squared(counts):
     The input is never modified.  R would fail with an uninformative
     ``missing value where TRUE/FALSE needed`` for NA input; Python rejects
     non-finite values explicitly.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import normalize_chi_squared
+    >>> residuals = normalize_chi_squared(landmark_counts)
     """
     labels = None
     if isinstance(counts, pd.DataFrame):
@@ -427,6 +432,11 @@ def sketch_data(adata, *, source, n_cells=5000, method='LeverageScore', features
     Leverage scores for layers with fewer than 7500 cells use the exact SVD
     where R uses ``irlba`` (agreement to about 1e-6 relative, see the doc);
     larger layers use CountSketch + QR + JL with R's random streams.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import sketch_data
+    >>> sketch = sketch_data(adata, source='layer:lognorm', n_cells=2000, method='LeverageScore', features=hvg_list)
     """
     _adata(adata)
     method = _method(method)
@@ -503,11 +513,20 @@ def sketch_data_by_group(adata, *, source, groupby=None, n_cells=1000, method='U
     features, layer_column, random_seed, source
         As :func:`sketch_data`.
     min_cells_per_group : int
+    adata : required
+        Native AnnData.
+    groupby : default None
+        ``obs`` column (string, categorical or integer; not bool) defining groups.
 
     Returns
     -------
     dict with ``cells`` (selected obs names in ``adata`` order) and
     ``leverage_score`` (Series over all cells).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import sketch_data_by_group
+    >>> training = sketch_data_by_group(adata, source='layer:lognorm', groupby='sample', n_cells=500, method='Uniform')
     """
     _adata(adata)
     method = _method(method)
@@ -602,6 +621,8 @@ def quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, to
         In (0, 1]; at least one of ``top_prop`` / ``cor_cutoff`` is required.
     min_pct : float
     min_cells : int
+    adata : required
+        Native AnnData.
 
     Returns
     -------
@@ -610,6 +631,11 @@ def quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, to
         ``features_by_group``: ``{group: list or None}`` (None = skipped, R
         ``unlist = FALSE``); ``correlations``: ``{group: DataFrame}``
         (responses x genes passing ``min_pct``; NaN where R reports NA).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import quick_cor_test
+    >>> cor_res = quick_cor_test(adata, source='layer:lognorm', response='condition', groupby='celltype', top_prop=0.01)
     """
     _adata(adata)
     if not isinstance(response, str):
@@ -743,6 +769,8 @@ def run_pls(adata, *, source, response, features=None, n_comps=20, method='plsr'
     method : {'plsr'}
         ``'cppls'`` (``Y.add``) and ``'spls'`` (``eta``) are not ported and
         raise ``NotImplementedError``.
+    adata : required
+        Native AnnData.
 
     Returns
     -------
@@ -765,6 +793,11 @@ def run_pls(adata, *, source, response, features=None, n_comps=20, method='plsr'
     together relative to pls (R2/RMSEP and fitted values are unaffected).  The
     kernel PLS solver is a clean-room implementation (sctidy._kernel_pls, Dayal
     & MacGregor 1997, algorithm 1) checked against pls 2.9.0 as a black box.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import run_pls
+    >>> pls_res = run_pls(adata, source='layer:scaled', response='condition', n_comps=10)
     """
     from sctidy._kernel_pls import kernel_pls, pls_r2_rmsep
     from sctidy._scslide_core import _row_var
@@ -856,6 +889,11 @@ def project_cell_embeddings(query, reference, *, query_source, reference_source,
     -------
     pandas.DataFrame
         query cells x components, columns named as ``loadings``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import project_cell_embeddings
+    >>> embedding = project_cell_embeddings(adata, training_adata, query_source='layer:lognorm', reference_source='layer:lognorm', loadings=pls_res['projection'])
     """
     _adata(query)
     _adata(reference)
@@ -910,6 +948,8 @@ def find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True)
         Neighbours per cell (> 2).  Like ``FindNeighbors``, if there are fewer
         landmarks than ``k_nn`` it becomes ``n_landmarks - 1`` with a warning.
     l2_norm : bool
+    adata : required
+        Native AnnData.
 
     Returns
     -------
@@ -917,6 +957,11 @@ def find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True)
         ``indices`` (n_obs x k, 0-based positions in ``landmarks``),
         ``distances``, ``cells`` (obs names, the query), ``landmarks`` (landmark
         obs names in adata order).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import find_sm_nn
+    >>> neighbors = find_sm_nn(adata, reduction='pca', landmarks=landmark_sketch, k_nn=20)
     """
     from sctidy._scslide_core import _knn, _l2norm
     _adata(adata)
@@ -968,6 +1013,8 @@ def find_mm_nn(adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=20
     fix_wnn_weights : sequence of float or None
         One preset weight per modality (R ``fix.wnn.weights``); None computes
         WNN weights.
+    adata : required
+        Native AnnData.
 
     Returns
     -------
@@ -976,6 +1023,11 @@ def find_mm_nn(adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=20
         positions; distance is ``sqrt(clip((1 - joint_affinity) / 2, 0, 1))``),
         ``cells``, ``landmarks``, and per-modality DataFrames ``weights``,
         ``sigma`` and ``nearest_dist`` (cells x ``reductions``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import find_mm_nn
+    >>> neighbors = find_mm_nn(adata, reductions=['pca', 'pls'], landmarks=landmark_sketch, k_nn=20, fix_wnn_weights=[0.5, 0.5])
     """
     from sctidy._scslide_core import _modality_weights, _multimodal_nn
     _adata(adata)
@@ -1089,6 +1141,11 @@ def generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_m
         ``CreateSeuratObject`` would further turn ``_`` into ``-``);
         ``var['landmark']``: landmark cell names; ``uns['sample_object']``:
         parameters.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import generate_sample_object
+    >>> sample_obj = generate_sample_object(adata, neighbors=neighbors, groupby='sample', k_nn=5)
     """
     _adata(adata)
     idx, nn_cells, lms = _neighbor_result(neighbors)
@@ -1215,6 +1272,8 @@ def prepare_sample_object(adata, *, source, response, variable_features, modalit
     training_cells, landmark_cells : sequence of str or None
         Precomputed cell sets that replace the corresponding sketch (e.g. to
         reuse R's sketch); landmarks must be a subset of the training cells.
+    adata : required
+        Native AnnData.
 
     Returns
     -------
@@ -1224,6 +1283,12 @@ def prepare_sample_object(adata, *, source, response, variable_features, modalit
         ``embedding`` (cells x components: projected PLS, or PLS scores when
         not sketching) and ``neighbors`` (:func:`find_mm_nn` /
         :func:`find_sm_nn` result, input to :func:`generate_sample_object`).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_density import prepare_sample_object
+    >>> prep = prepare_sample_object(adata, source='layer:lognorm', response='condition', variable_features=hvg_list, groupby_sketch='sample')
+    >>> neighbors = prep['neighbors']
     """
     from sctidy._scslide_core import _scale_rows
     _adata(adata)

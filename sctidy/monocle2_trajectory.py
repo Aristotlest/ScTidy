@@ -242,6 +242,110 @@ def run_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
     fallback backend or file writing. The
     memory budget applies separately to each stage (estimate, not RSS limit).
     The returned preprocessing counts stay sparse when supplied sparse.
+
+    Parameters
+    ----------
+    counts : required
+        Raw counts: genes x cells DataFrame, or SciPy sparse matrix with explicit
+        ``gene_ids``/``cell_ids``. Passed to ``prepare_monocle2``.
+    metadata : required
+        Cell metadata DataFrame indexed by barcodes that exactly match the count columns.
+    ordering_genes : default None
+        Explicit ordering-gene IDs (skips differential testing). ``None`` selects genes
+        automatically with ``select_monocle2_ordering_genes``.
+    gene_ids : default None
+        Gene IDs for sparse ``counts``; not allowed with a DataFrame.
+    cell_ids : default None
+        Cell IDs for sparse ``counts``; not allowed with a DataFrame.
+    min_expression : default 0.1
+        Detection threshold (``count > min_expression``) for gene filtering; see
+        ``prepare_monocle2``.
+    min_cells : default 10
+        Genes detected in fewer cells are removed.
+    lower_detection_limit : default 0.5
+        Rounded-count detection threshold used for dispersion-fit eligibility.
+    dispersion_min_cells : default 1
+        A gene is eligible for dispersion fitting when its rounded-count detection count exceeds
+        this value.
+    remove_outliers : default True
+        If true, Cook's-distance outlier genes are removed and the dispersion trend refitted.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'`` (accepts non-integer counts, rounded for size
+        factors and dispersion). Also passed to the automatic DE step.
+    relative_expression : default True
+        If true, divide by size factors before transformation (and in the automatic DE response).
+    pseudo_expression : default 1.0
+        Pseudocount added before the log transform.
+    scaling : default True
+        If true, centre and scale each ordering gene (sample SD).
+    dimensions : default 2
+        Number of DDRTree reduced dimensions (integer from 1 to the smaller expression-matrix
+        axis).
+    n_principal_points : default None
+        Number of DDRTree principal points (integer from 2 to the number of cells); ``None`` uses
+        ``calculate_monocle2_n_centers(n_cells)``.
+    max_iter : default 20
+        Maximum DDRTree iterations.
+    sigma : default 0.001
+        DDRTree entropy (soft-assignment bandwidth) scale.
+    lambda_value : default None
+        DDRTree tree-length penalty; ``None`` uses the DDRTree default (``5 * N``).
+    gamma : default 10.0
+        DDRTree soft-clustering weight.
+    tol : default 0.001
+        DDRTree relative objective-change tolerance.
+    random_seed : default 42
+        Integer seed for DDRTree center initialisation.
+    root_cell : default None
+        Barcode used as the cell-tree root; see ``order_monocle2_cells``.
+    root_state : default None
+        Positive integer State from the initial ordering used to choose the root; mutually
+        exclusive with ``root_cell``.
+    reverse : default False
+        If true, use the other end of the principal-graph diameter as root (automatic root only).
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget applied to each stage's memory estimate (preprocessing,
+        DDRTree, ordering); exceeded budgets raise ``ValueError`` (``MemoryError`` from the
+        ``prepare_monocle2_expression`` step used when ``normalization_method != 'log'`` or
+        ``residual_formula`` is set).
+    cell_type_column : default 'celltype'
+        Metadata column of categorical groups for automatic DE; also used for
+        ``summary['n_cell_types']`` when present.
+    mean_expression_cutoff : default 0.1
+        Automatic selection: minimum mean expression for highly variable genes.
+    dispersion_threshold_multiplier : default 1.0
+        Automatic selection: genes need empirical dispersion >= multiplier x fitted trend.
+    max_variable_genes_for_de_test : default 2000
+        Automatic selection: maximum number of HVGs (highest empirical dispersion) passed to the DE
+        test.
+    adjusted_p_value_cutoff : default 0.05
+        Automatic selection: genes with BH q below this value are selected.
+    normalization_method : default 'log'
+        Expression transform. ``'log'`` with no ``residual_formula`` keeps the ``prepare_monocle2``
+        log path; other values (``'none'``, ``'VST'``, ``'vstExprs'``) route through
+        ``prepare_monocle2_expression``.
+    residual_formula : default None
+        Optional metadata formula whose effects are regressed out via
+        ``prepare_monocle2_expression`` before DDRTree.
+    asympt_disp : default None
+        VST dispersion-trend intercept; ``None`` takes ``asymptDisp`` from the fitted dispersion
+        trend when available.
+    extra_pois : default None
+        VST dispersion-trend slope; ``None`` takes ``extraPois`` from the fitted dispersion trend
+        when available.
+
+    Returns
+    -------
+    dict with all keys of ``order_monocle2_cells``, plus ``feature_stats``, ``size_factors``,
+    ``ordering_genes``, ``dispersion_fit``, ``preprocessing`` (the ``prepare_monocle2`` result),
+    ``ddrtree`` (the fit), ``ordering_selection``, ``differential_test`` and
+    ``highly_variable_genes`` (the last three ``None`` when ``ordering_genes`` is given) and
+    ``summary`` (``n_cells``, ``n_genes``, ``n_cell_types``, ``n_ordering_genes``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_trajectory import run_monocle2_trajectory
+    >>> trajectory = run_monocle2_trajectory(counts_df, metadata, ordering_genes=ordering_genes, root_state='1')
     """
     from sctidy.monocle2_preprocessing import prepare_monocle2, calculate_monocle2_n_centers
     from sctidy.ddrtree import ddrtree, _memory_estimate, _integer
@@ -342,6 +446,42 @@ def order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None,
     State reproduces principal-DFS nearest-vertex mapping from orderCells;
     cell_tree_State exposes the separate projected-cell DFS partition.
     See docs/MONOCLE2_PYTHON_CORE.md for intentional root/tie/zero-edge policies.
+
+    Parameters
+    ----------
+    ddrtree_result : required
+        Mapping with ``Z`` (dimensions x cells), ``Y`` (dimensions x principal points) and
+        ``edges`` (K-1 x 2 zero-based tree edges), e.g. a ``ddrtree`` result.
+    metadata : required
+        DataFrame indexed by unique barcodes exactly matching ``cell_ids`` (any order); original
+        columns that collide with generated ones are renamed to ``metadata:<name>``.
+    cell_ids : default None
+        Barcodes in ``Z`` column order; required here or as ``ddrtree_result['cell_ids']`` (both
+        must agree if given).
+    root_cell : default None
+        Existing barcode used as the exact cell-tree root (pseudotime 0); its nearest principal
+        point roots the principal graph. Cannot be combined with ``root_state``.
+    root_state : default None
+        Positive integer State from this call's initial (default) ordering used to choose the root,
+        as in Monocle 2 ``select_root_cell``.
+    reverse : default False
+        Boolean; if true, use the other endpoint of the principal-graph diameter. Only allowed with
+        automatic root selection.
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the ordering memory estimate; exceeded budgets raise
+        ``ValueError``.
+
+    Returns
+    -------
+    dict with ``cells`` (metadata plus ``cell_id``, coordinates, ``pseudotime``, ``State``,
+    ``initial_State``, ``cell_tree_State``, ``branch``, ``projection_error``, ``parent``,
+    ``geometric_pseudotime``), ``nodes``, ``edges``, ``projections``, ``cell_tree``, ``branches``,
+    ``lineage_membership``, ``trajectory_graph``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_trajectory import order_monocle2_cells
+    >>> ordered = order_monocle2_cells(ddrtree_result, metadata, cell_ids=cell_ids)
     """
     if not isinstance(ddrtree_result, Mapping) or not {'Z', 'Y', 'edges'} <= ddrtree_result.keys():
         raise ValueError("ddrtree_result requires Z, Y and edges")

@@ -46,6 +46,53 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
     axis (e.g. 'gene_label') used as display text: rows gain an ordered
     categorical 'feature_label' (missing/blank text falls back to the ID;
     duplicate labels get an ' [ID]' suffix). 'feature' always keeps the IDs.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with non-negative expression on the declared
+        ``input_scale``.
+    cell_type_column : required
+        ``obs`` column with group labels; string groups are ordered by C-locale sort, categorical
+        groups by category order.
+    features : default None
+        Sequence of feature IDs, or a mapping panel name -> feature IDs (named panels); duplicates
+        are removed as R ``unique()``.
+    additional_features : default None
+        Extra feature IDs; with named panels they form a final panel named ``''``.
+    group_order : default None
+        Groups to keep, in order; other groups (and cells with missing labels) are dropped with a
+        warning before aggregation. Without it, missing labels are rejected.
+    input_scale : default 'log1p'
+        ``'log1p'`` or ``'linear'``.
+    scale : default True
+        Bool; standardise ``log1p(avg_exp)`` per gene across groups. Skipped with a warning when
+        only one group/combination is retained.
+    scale_min : default 0
+        Lower clip of the scaled colour value; must be below ``scale_max``.
+    scale_max : default 2.5
+        Upper clip of the scaled colour value.
+    sort_by_percent : default True
+        Bool; order features (within panels) by decreasing maximum ``pct_exp``.
+    facet_column : default None
+        Optional categorical ``obs`` column with non-missing labels; summaries are computed per
+        observed group x facet combination (column ``plot_facet``).
+    feature_label : default None
+        Optional column on the source feature axis used as display text (``feature_label`` column;
+        blank falls back to the ID, duplicates get an `` [ID]`` suffix).
+
+    Returns
+    -------
+    ``DataFrame`` with ``group``, ``feature``, ``n_cells``, ``n_valid``, ``n_missing``,
+    ``avg_exp``, ``pct_exp``, ``avg_exp_log1p``, ``avg_exp_scaled``, plus ``plot_facet``,
+    ``feature_label``, ``feature_panel`` when applicable; settings in ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_dotplot import prepare_seurat_dotplot
+    >>> table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
     """
     from sctidy.sc_tidy_object import ScTidyObject
     data = data.adata if isinstance(data, ScTidyObject) else data
@@ -199,6 +246,31 @@ def plot_seurat_dotplot(table, *, point_size=10, legend_position='right',
     interpolation over the observed avg_exp_scaled range, NA in grey50 with the
     missing numeric summaries retained in the table. Legend titles are Seurat's
     'Percent Expressed' / 'Average Expression'.
+
+    Parameters
+    ----------
+    table : required
+        Non-empty result of ``prepare_seurat_dotplot``.
+    point_size : default 10
+        Positive maximum dot radius (``scale_radius(range = c(0, point_size))``).
+    legend_position : default 'right'
+        ``'left'``, ``'right'``, ``'top'``, ``'bottom'`` or ``'none'``.
+    x_axis_text_angle : default 45
+        Rotation of x-axis feature labels in degrees.
+    title : default None
+        Optional plot title string.
+    color_values : default ('#D3D3D3', '#0000FF')
+        At least two valid colours for the gradient (low to high).
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+    >>> table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
+    >>> fig = plot_seurat_dotplot(table, point_size=8)
     """
     required = {'group','feature','avg_exp_scaled','pct_exp'}
     if not isinstance(table,pd.DataFrame) or not required <= set(table) or table.empty:

@@ -42,6 +42,31 @@ def prepare_monocle_trajectory(coordinates, metadata, *, nodes=None, edges=None,
 
     ``root_nodes`` (Monocle3 ``root_pr_nodes``) are node IDs; plot_cells labels
     them and excludes them from branch/leaf labels.
+
+    Parameters
+    ----------
+    coordinates : required
+        Barcode-indexed DataFrame with finite ``x``/``y`` columns.
+    metadata : required
+        Barcode-indexed cell metadata DataFrame with unique columns.
+    nodes : default None
+        Node-ID-indexed DataFrame with finite ``x``/``y`` (principal points); supply together with
+        ``edges``.
+    edges : default None
+        DataFrame with ``source``/``target`` node IDs; supply together with ``nodes``.
+    root_nodes : default None
+        Sequence of node IDs (Monocle 3 ``root_pr_nodes``); requires ``nodes``/``edges``. Labelled
+        by ``plot_cells`` and excluded from branch/leaf labels.
+
+    Returns
+    -------
+    dict with ``cells`` (metadata plus ``cell_id``, ``x``, ``y``), ``nodes`` (copy or ``None``),
+    ``segments`` (edges with ``x``, ``y``, ``xend``, ``yend``) and ``root_nodes`` (list).
+
+    Examples
+    --------
+    >>> from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory
+    >>> prepared_plot = prepare_monocle_trajectory(coordinates_df, metadata, nodes=nodes_df, edges=edges_df)
     """
     def xy(table, name):
         if not isinstance(table, pd.DataFrame) or not table.columns.is_unique or not {'x', 'y'} <= set(table):
@@ -211,6 +236,36 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
     stacked panels keep one colour per cell type across panels (R trains each
     panel's colour scale on its single level, so every panel shows the first
     colour). point_order is ignored with facets, as in R.
+
+    Parameters
+    ----------
+    prepared : required
+        Result of ``prepare_monocle_trajectory`` with nodes and edges.
+    color_column : required
+        Cell column used for colour.
+    color_order : default None
+        Level order; makes the column discrete (unlisted values become NA).
+    color_values : default None
+        Colours as a sequence (by level position, at least one per level) or a dict keyed by level;
+        R grey names are accepted. Not allowed for numeric colour.
+    facet_column : default None
+        Cell column for row facets (ignored, with a warning, in stacked celltype mode).
+    facet_order : default None
+        Facet level order; in stacked celltype mode, the panel order.
+    point_order : default None
+        Drawing order of colour groups; must list each observed group exactly once. Ignored with
+        facets.
+    facet_by_color_column : default True
+        With ``color_column='celltype'``, draw one stacked panel per cell type.
+
+    Returns
+    -------
+    plotnine ggplot, or a vertically stacked plot composition in stacked celltype mode.
+
+    Examples
+    --------
+    >>> from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory
+    >>> fig = plot_monocle2_trajectory(prepared_plot, 'State')
     """
     from plotnine import aes, geom_point, coord_cartesian, labs, theme_bw, theme, element_blank, element_text
     from sctidy._plotnine_compat import free_facet_grid, stacked_plots
@@ -329,6 +384,53 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
     (most frequent colour per cluster); without it labels sit at colour-group
     medians, as plot_cells does when clusters are absent. Labels are plain
     text at the ggrepel anchor positions (repulsion is a draw-time layout).
+
+    Parameters
+    ----------
+    prepared : required
+        Result of ``prepare_monocle_trajectory``.
+    color_column : default 'celltype'
+        Cell column used for colour (``'pseudotime'`` is continuous).
+    facet_column : default None
+        Cell column for wrapped facets (warns and is ignored if missing).
+    facet_n_columns : default 2
+        Number of facet columns (positive integer).
+    color_order : default None
+        Discrete level order (default: sorted values).
+    color_values : default None
+        Colours as a sequence (matched to ``color_order`` positionally) or a dict keyed by level.
+    reduction_method : default 'UMAP'
+        Name used for axis labels (``<lowercase name>_1``, ``_2``).
+    point_size : default 0.8
+        Cell point size (positive).
+    show_trajectory_graph : default None
+        Draw the principal graph; ``None`` draws it only without facets (and only if nodes exist);
+        ``True`` requires saved nodes/edges.
+    trajectory_graph_color : default 'grey40'
+        Graph segment colour.
+    trajectory_graph_segment_size : default 0.8
+        Graph line width (positive).
+    label_cell_groups : default False
+        Label colour groups (per cluster if ``cluster_column`` is given, else at group medians).
+    label_leaves : default False
+        Label leaf nodes.
+    label_branch_points : default False
+        Label branch nodes.
+    label_principal_points : default False
+        Label branch, leaf and root nodes by node ID instead of the separate labels.
+    graph_label_size : default 2
+        Graph label size in ggplot mm units (positive).
+    cluster_column : default None
+        Cell column of Monocle 3 clusters used by ``label_cell_groups``.
+
+    Returns
+    -------
+    plotnine ggplot.
+
+    Examples
+    --------
+    >>> from sctidy.monocle_trajectory_plotting import plot_monocle3_trajectory
+    >>> fig = plot_monocle3_trajectory(prepared_plot, 'celltype', label_branch_points=True)
     """
     from plotnine import (ggplot, aes, geom_point, geom_segment, geom_text, labs, theme_bw, theme,
                           element_text, element_rect, scale_color_manual)
@@ -445,7 +547,30 @@ def plot_monocle_trajectory(prepared, *, method='monocle2', color_column='cellty
     """R plot_monocle_trajectory: ``method`` is R's ``engine`` (a prepared
     table carries no CellDataSet class, so there is no "auto"); other
     arguments go to the selected plot function. R's monocle3-only
-    ``facet_n_columns``/``reduction_method`` are not accepted for Monocle2."""
+    ``facet_n_columns``/``reduction_method`` are not accepted for Monocle2.
+
+    Parameters
+    ----------
+    prepared : required
+        Result of ``prepare_monocle_trajectory``.
+    method : default 'monocle2'
+        ``'monocle2'`` (``plot_monocle2_trajectory``) or ``'monocle3'``
+        (``plot_monocle3_trajectory``).
+    color_column : default 'celltype'
+        Cell column used for colour.
+    **kwargs
+        Passed to the selected plot function (Monocle 3-only arguments are not accepted for Monocle
+        2).
+
+    Returns
+    -------
+    the selected function's plot.
+
+    Examples
+    --------
+    >>> from sctidy.monocle_trajectory_plotting import plot_monocle_trajectory
+    >>> fig = plot_monocle_trajectory(prepared_plot, method='monocle2', color_column='State')
+    """
     if method == 'monocle2':
         return plot_monocle2_trajectory(prepared, color_column, **kwargs)
     if method == 'monocle3':

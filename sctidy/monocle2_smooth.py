@@ -38,6 +38,23 @@ class NaturalSplineBasis:
     the two constraints supplies the natural null space (VGAM coordinates).
     Public prediction rejects extrapolation rather than silently extending.
     Repeated interior knots / knots touching boundaries are not supported.
+
+    Parameters
+    ----------
+    x : required
+        Finite real 1-D training values (e.g. pseudotime).
+    df : default 3
+        Degrees of freedom (integer >= 1); sets ``df - 1`` interior knots and the number of basis
+        columns.
+
+    Returns
+    -------
+    a ``NaturalSplineBasis`` instance.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_smooth import NaturalSplineBasis
+    >>> basis = NaturalSplineBasis(pseudotime, df=3)
     """
 
     def __init__(self, x, df=3):
@@ -58,12 +75,41 @@ class NaturalSplineBasis:
         self.transform_matrix = qr(constraints.T, mode='full')[0][:, 2:]
 
     def transform(self, x):
+        """Evaluates the frozen basis at new values; values outside the training range raise.
+
+        Parameters
+        ----------
+        x : required
+            Finite real 1-D values inside the training range.
+
+        Returns
+        -------
+        basis matrix (``len(x)`` x ``df``) as a float ndarray.
+
+        Examples
+        --------
+        >>> from sctidy.monocle2_smooth import NaturalSplineBasis
+        >>> basis = NaturalSplineBasis(pseudotime, df=3)
+        >>> basis_matrix = basis.transform(pseudotime_grid)
+        """
         x = _real_vector(x, 'prediction pseudotime')
         if np.any(x < self.boundary[0]) or np.any(x > self.boundary[1]):
             raise ValueError('predictions must stay inside the training range')
         return self._bs(x)[:, 1:] @ self.transform_matrix
 
     def parameters(self):
+        """The frozen basis parameters.
+
+        Returns
+        -------
+        dict with ``df``, ``knots``, ``boundary`` and the QR ``transform`` matrix.
+
+        Examples
+        --------
+        >>> from sctidy.monocle2_smooth import NaturalSplineBasis
+        >>> basis = NaturalSplineBasis(pseudotime, df=3)
+        >>> basis_parameters = basis.parameters()
+        """
         return dict(df=self.df, knots=self.knots.copy(), boundary=self.boundary.copy(),
                     transform=self.transform_matrix.copy())
 
@@ -98,6 +144,30 @@ def fit_monocle2_fixed_size_nb_glm(design, response, size, *, max_iter=100, tol=
     freedom required. All-zero responses have a boundary supremum, not finite
     coefficients; return failure rather than asserting finite MLE convergence.
     Diagnostics distinguish line-search / information / iteration failures.
+
+    Parameters
+    ----------
+    design : required
+        Finite real design matrix (cells x columns), aligned with ``response``.
+    response : required
+        Non-negative integer response vector.
+    size : required
+        Positive NB size; ``numpy.inf`` explicitly requests the Poisson limit.
+    max_iter : default 100
+        Maximum Newton iterations (integer >= 1).
+    tol : default 1e-09
+        Positive tolerance for the score norm (scaled by ``1 + mean(y)``); the linear-scale Newton
+        step must also be below ``sqrt(tol)``.
+
+    Returns
+    -------
+    dict with ``converged``, ``reason``, ``rank``, ``iterations``, ``coefficients``, ``fitted``,
+    ``loglik`` and ``score_norm``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_smooth import fit_monocle2_fixed_size_nb_glm
+    >>> glm_fit = fit_monocle2_fixed_size_nb_glm(design_matrix, gene_counts, 2.5)
     """
     X = np.asarray(design)
     y = _real_vector(response, 'response')
@@ -229,6 +299,56 @@ def run_monocle2_design_test(counts, metadata, *, condition_column,
     No formula evaluation, offset, random effect, imputation or cell removal.
     Invalid structural designs raise; gene fit/boundary failures retain NA.
     This is a cell-level model, not biological-replicate inference.
+
+    Parameters
+    ----------
+    counts : required
+        Raw genes x cells counts: DataFrame, or sparse matrix with ``gene_ids``/``cell_ids``.
+    metadata : required
+        Cell metadata DataFrame with barcodes exactly matching the counts.
+    condition_column : required
+        Required keyword. Categorical condition column (strings or explicit categorical, >= 2
+        observed levels).
+    size_factors : required
+        Required keyword. Positive barcode-indexed Series.
+    dispersion_function : required
+        Required keyword. Callable mapping ``mean(round(raw))`` to dispersion alpha.
+    test : default 'condition'
+        ``'condition'`` or ``'interaction'``.
+    batch_column : default None
+        Optional categorical batch column (>= 2 observed levels) added as nuisance.
+    numeric_covariates : default ()
+        Tuple/list of non-categorical numeric metadata columns (no NA) added as nuisance.
+    pseudotime_column : default 'Pseudotime'
+        Pseudotime column; used only for ``'interaction'``.
+    df : default 3
+        Spline degrees of freedom for ``'interaction'`` (integer >= 1).
+    gene_ids : default None
+        Gene IDs for sparse counts.
+    cell_ids : default None
+        Cell IDs for sparse counts.
+    relative_expression : default True
+        If true, response is ``round(raw/size_factor)``; otherwise ``round(raw)``.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'``.
+    max_iter : default 100
+        Maximum Newton iterations per fit.
+    tol : default 1e-09
+        Positive convergence tolerance.
+    max_memory_bytes : default 512 * 1024 ** 2
+        Positive integer byte budget for the incremental design/fit memory estimate; exceeded
+        budgets raise ``MemoryError``.
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` with ``mean``, ``raw_rounded_mean``, ``dispersion``, ``size``,
+    ``LR``, ``df``, ``p_value``, ``fdr``, ``reason``, full/reduced convergence, log-likelihood and
+    iteration columns; ``attrs['design']`` and ``attrs['provenance']`` describe the models.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_smooth import run_monocle2_design_test
+    >>> design_test = run_monocle2_design_test(counts_df, metadata, condition_column='condition', size_factors=size_factors, dispersion_function=dispersion_function, test='condition')
     """
     if test not in ('condition', 'interaction'):
         raise ValueError('test must be condition or interaction')
@@ -587,6 +707,48 @@ def fit_monocle2_gene_trends(counts, metadata, *, size_factors, dispersion_funct
     unavailable hint yields NA; raw-rounded mean zero uses source default size=Inf.
     Return all-gene statistics, long NB predictions/observations, fits and design.
     No arbitrary formula, Gaussian smooth, confidence interval, or BEAM support.
+
+    Parameters
+    ----------
+    counts : required
+        Raw genes x cells counts: DataFrame, or sparse matrix with ``gene_ids``/``cell_ids`` (at
+        least two cells).
+    metadata : required
+        Cell metadata DataFrame with barcodes exactly matching the counts.
+    size_factors : required
+        Required keyword. Positive barcode-indexed Series.
+    dispersion_function : required
+        Required keyword. Callable mapping raw rounded mean to dispersion alpha (> 0).
+    gene_ids : default None
+        Gene IDs for sparse counts.
+    cell_ids : default None
+        Cell IDs for sparse counts.
+    pseudotime_column : default 'Pseudotime'
+        Metadata column of finite pseudotime values.
+    relative_expression : default True
+        If true, response is ``round(raw/size_factor)``; otherwise ``round(raw)``.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'`` (non-integer counts accepted).
+    df : default 3
+        Natural-spline degrees of freedom (integer >= 1).
+    grid_points : default 80
+        Number of evenly spaced pseudotime points (integer >= 2) for the fitted-mean predictions.
+    max_iter : default 100
+        Maximum Newton iterations per fit.
+    tol : default 1e-09
+        Positive convergence tolerance.
+
+    Returns
+    -------
+    dict with ``statistics`` (all genes: means, dispersion, size, ``LR``, ``df``, ``p_value``,
+    ``fdr``, ``reason``, convergence and log-likelihoods), ``predictions`` (long ``pseudotime``,
+    ``group``, ``gene_id``, ``fitted_mean``), ``observations``, ``models``, ``basis``, ``design``,
+    ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_smooth import fit_monocle2_gene_trends
+    >>> gene_trends = fit_monocle2_gene_trends(counts_df, metadata, size_factors=size_factors, dispersion_function=dispersion_function, pseudotime_column='Pseudotime')
     """
     return _run(counts, metadata, size_factors=size_factors, dispersion_function=dispersion_function,
                 gene_ids=gene_ids, cell_ids=cell_ids, pseudotime_column=pseudotime_column,
@@ -609,6 +771,49 @@ def compare_monocle2_smooth_groups(counts, metadata, *, groupby,
     Full/reduced ranks and nesting are checked; rank/coverage/fit failures stay NA.
     Labels are strings or explicit pandas categorical, not numerical slopes.
     This is not branch construction or BEAM. Other input rules match trend API.
+
+    Parameters
+    ----------
+    counts : required
+        Raw genes x cells counts: DataFrame, or sparse matrix with ``gene_ids``/``cell_ids``.
+    metadata : required
+        Cell metadata DataFrame with barcodes exactly matching the counts.
+    groupby : required
+        Required keyword. Group column (non-empty strings or explicit categorical, no NA).
+    size_factors : required
+        Required keyword. Positive barcode-indexed Series.
+    dispersion_function : required
+        Required keyword. Callable mapping raw rounded mean to dispersion alpha.
+    test : default 'overall'
+        ``'overall'`` or ``'interaction'``.
+    gene_ids : default None
+        Gene IDs for sparse counts.
+    cell_ids : default None
+        Cell IDs for sparse counts.
+    pseudotime_column : default 'Pseudotime'
+        Metadata column of finite pseudotime values.
+    relative_expression : default True
+        If true, response is ``round(raw/size_factor)``; otherwise ``round(raw)``.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'``.
+    df : default 3
+        Natural-spline degrees of freedom (integer >= 1).
+    grid_points : default 80
+        Number of evenly spaced prediction points (integer >= 2) per group.
+    max_iter : default 100
+        Maximum Newton iterations per fit.
+    tol : default 1e-09
+        Positive convergence tolerance.
+
+    Returns
+    -------
+    dict with the same keys as ``fit_monocle2_gene_trends`` (``statistics``, ``predictions``,
+    ``observations``, ``models``, ``basis``, ``design``, ``parameters``, ``diagnostics``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_smooth import compare_monocle2_smooth_groups
+    >>> smooth_comparison = compare_monocle2_smooth_groups(counts_df, metadata, groupby='condition', size_factors=size_factors, dispersion_function=dispersion_function, pseudotime_column='Pseudotime')
     """
     if test not in ('overall', 'interaction'):
         raise ValueError('test must be overall or interaction')

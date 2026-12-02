@@ -86,7 +86,23 @@ def _prompt_stripper(transform):
 
 
 def enable_pipeline(shell=None):
-    """Enable >>> compilation on one InteractiveShell; importing never enables it."""
+    """Enable >>> compilation on one InteractiveShell; importing never enables it.
+
+    Parameters
+    ----------
+    shell : default None
+        IPython ``InteractiveShell``; ``None`` uses ``IPython.get_ipython()``. Raises
+        ``RuntimeError`` if no active shell is available.
+
+    Returns
+    -------
+    ``None``.
+
+    Examples
+    --------
+    >>> from sctidy.pipeline_interactive import enable_pipeline
+    >>> enable_pipeline()
+    """
     if shell is None:
         try:
             from IPython import get_ipython
@@ -166,7 +182,22 @@ def enable_pipeline(shell=None):
 
 
 def disable_pipeline(shell=None):
-    """Remove this adapter only where the shell still owns its wrappers."""
+    """Remove this adapter only where the shell still owns its wrappers.
+
+    Parameters
+    ----------
+    shell : default None
+        IPython ``InteractiveShell``; ``None`` uses ``IPython.get_ipython()``.
+
+    Returns
+    -------
+    ``None``.
+
+    Examples
+    --------
+    >>> from sctidy.pipeline_interactive import disable_pipeline
+    >>> disable_pipeline()
+    """
     if shell is None:
         try:
             from IPython import get_ipython
@@ -201,7 +232,22 @@ def disable_pipeline(shell=None):
 
 
 def pipeline_enabled(shell=None):
-    """Check owned parser/check hooks and guards, not arbitrary hook behavior."""
+    """Check owned parser/check hooks and guards, not arbitrary hook behavior.
+
+    Parameters
+    ----------
+    shell : default None
+        IPython ``InteractiveShell``; ``None`` uses ``IPython.get_ipython()``.
+
+    Returns
+    -------
+    ``bool``.
+
+    Examples
+    --------
+    >>> from sctidy.pipeline_interactive import pipeline_enabled
+    >>> enabled = pipeline_enabled()
+    """
     if shell is None:
         try:
             from IPython import get_ipython

@@ -188,6 +188,35 @@ def build_gene_annotation_db(source_path, db_path, *, species, source_version, o
     accession list, one per line) and ``uniprot_version`` (e.g. ``'2026_04'``)
     are given together to add UNIPROT rows: reviewed accessions only, linked
     through their GeneID column to GeneIDs present in the OrgDb.
+
+    Parameters
+    ----------
+    source_path : required
+        Local OrgDb SQLite file (opened read-only; URLs rejected).
+    db_path : required
+        Output SQLite path; must differ from the source and its parent must exist.
+    species : required
+        ``'human'`` or ``'mouse'``.
+    source_version : required
+        Non-blank caller declaration of the source version, stored in the metadata.
+    overwrite : default False
+        Bool; allow replacing an existing ``db_path``.
+    uniprot_path : default None
+        Local UniProt ``idmapping_selected.tab`` (plain or gzip) for this species; given together
+        with the next two.
+    uniprot_reviewed_path : default None
+        Local list of reviewed (Swiss-Prot) accessions, one per line; only these are kept.
+    uniprot_version : default None
+        Non-blank UniProt release declaration (e.g. ``'2026_04'``), stored in the metadata.
+
+    Returns
+    -------
+    ``None`` (the database is written to ``db_path``).
+
+    Examples
+    --------
+    >>> from sctidy.gene_annotation_db import build_gene_annotation_db
+    >>> build_gene_annotation_db('org.Hs.eg.sqlite', 'hsa.sqlite', species='human', source_version='org.Hs.eg.db 3.20.0')
     """
     species = kegg_code(species)
     if not isinstance(source_version, str) or not source_version.strip():
@@ -382,6 +411,42 @@ def convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='a
     aggregation and preserves expression values, layers, order and assay-linked
     state; that renamer is :func:`convert_gene_ids_to_symbol`. This low-level
     query does no renaming.
+
+    Parameters
+    ----------
+    ids : required
+        Sequence (list, tuple, ``Index``, ``Series`` or 1-D array) of non-blank string IDs.
+    db_path : default None
+        Annotation SQLite built by ``build_gene_annotation_db``; ``None`` searches the default
+        locations for ``hsa.sqlite`` / ``mmu.sqlite``.
+    species : default DEFAULT_SPECIES
+        Species of the input IDs, ``'human'`` (default) or ``'mouse'``; an omitted species with
+        mouse-like IDs warns but is not switched.
+    from_type : default 'auto'
+        ``'auto'`` (SYMBOL first, then ENSEMBL/ENTREZID by pattern), ``'ENSEMBL'``, ``'ENTREZID'``
+        or ``'SYMBOL'``.
+    strip_ensembl_version : default False
+        Bool; ``True`` looks up ENSEMBL IDs without their ``.N`` version suffix.
+    target_species : default None
+        ``'human'`` or ``'mouse'``, different from ``species``, to map to orthologs; ``None``
+        returns same-species symbols.
+    orthology_db_path : default None
+        MGI homology SQLite built by ``build_gene_homology_db`` (requires ``target_species``);
+        ``None`` searches for ``mgi_homology.sqlite``.
+
+    Returns
+    -------
+    without ``target_species``, a ``pandas.DataFrame`` indexed by ``feature_id`` with column
+    ``gene_symbol`` and provenance in ``attrs``. With ``target_species``, a ``DataFrame`` with
+    columns ``gene_symbol`` (target symbol), ``source_gene_symbol``, ``source_species``,
+    ``target_species``, ``source_gene_id``, ``target_gene_id``, ``source_entrez_id``,
+    ``target_entrez_id``, ``source_mgi_id``, ``target_mgi_id``, ``mgi_class_key``,
+    ``mapping_status`` and ``relationship_cardinality``.
+
+    Examples
+    --------
+    >>> from sctidy.gene_annotation_db import convert_gene_ids
+    >>> symbols = convert_gene_ids(['ENSG00000198851', 'ENSG00000156738'], species='human', from_type='ENSEMBL')
     """
     listed = (not isinstance(ids, (str, bytes)) and
               (isinstance(ids, (Sequence, pd.Index, pd.Series)) or hasattr(ids, 'tolist')))
@@ -431,6 +496,33 @@ def map_gene_ids(ids, *, from_type, to_type, species=DEFAULT_SPECIES, db_path=No
     target keeps one row with ``to_id`` missing and a single UserWarning
     reports the count. Provenance (snapshot path, OrgDb and UniProt versions)
     is in ``attrs``.
+
+    Parameters
+    ----------
+    ids : required
+        Sequence (list, tuple, ``Index``, ``Series`` or 1-D array) of non-blank string IDs.
+    from_type : required
+        Input ID type: ``'SYMBOL'``, ``'ENSEMBL'``, ``'ENTREZID'`` or ``'UNIPROT'``.
+    to_type : required
+        Output ID type, one of the same four and different from ``from_type``.
+    species : default DEFAULT_SPECIES
+        ``'human'`` (default) or ``'mouse'``; an omitted species with mouse-like IDs warns but is
+        not switched.
+    db_path : default None
+        Annotation SQLite built by ``build_gene_annotation_db`` (UNIPROT directions need the
+        ``uniprot_*`` build arguments); ``None`` searches the default locations.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``from_id`` and ``to_id`` in input order (input duplicates
+    kept); one row per target for one-to-many mappings. Unmapped IDs keep one row with missing
+    ``to_id``, and a single ``UserWarning`` reports their count. Provenance (database path,
+    species, OrgDb and UniProt versions) is in ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.gene_annotation_db import map_gene_ids
+    >>> mapping = map_gene_ids(['CD3E', 'MS4A1'], from_type='SYMBOL', to_type='ENTREZID', species='human')
     """
     for name, value in (('from_type', from_type), ('to_type', to_type)):
         if not isinstance(value, str) or value not in _XREF_TYPES:
@@ -763,6 +855,40 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
     to AnnData input (existing uns feature references raise unless
     ``reference_policy='preserve'``); ``gene_column`` only to DataFrames.
     See docs/GENE_ID_RENAMING.md.
+
+    Parameters
+    ----------
+    data : required
+        ``pandas.DataFrame`` (features in rows), ``AnnData`` or ``ScTidyObject`` (in memory).
+    species : default DEFAULT_SPECIES
+        Species of the input IDs, ``'human'`` (default) or ``'mouse'``; an omitted species with
+        mouse-like IDs warns but is not switched.
+    gene_column : default None
+        DataFrame only: column name or zero-based position holding the IDs; ``None`` uses the
+        index.
+    from_type : default 'auto'
+        ``'auto'``, ``'ENSEMBL'``, ``'ENTREZID'`` or ``'SYMBOL'``.
+    ambiguous : default 'keep'
+        One-to-many mappings: ``'keep'`` (keep the original ID) or ``'error'`` (raise).
+    db_path : default None
+        Annotation SQLite path; ``None`` searches the default locations.
+    inplace : default False
+        AnnData/ScTidyObject only; bool, ``True`` edits and returns the input.
+    reference_policy : default 'error'
+        AnnData/ScTidyObject only: ``'error'`` raises if ``uns`` contains references to IDs that
+        would change; ``'preserve'`` keeps them unchanged (recorded, not migrated).
+
+    Returns
+    -------
+    for a DataFrame, ``dict`` with keys ``bulk_data`` (renamed copy) and ``mapping`` (per-ID table
+    with ``original_id``, ``lookup_id``, ``from_type``, ``symbol``, ``output_id``, ``status``,
+    ``duplicate_symbol``); for AnnData/ScTidyObject, the same type with renamed ``var_names``,
+    ``var['original_id']`` and ``uns['gene_id_renaming']``.
+
+    Examples
+    --------
+    >>> from sctidy.gene_annotation_db import convert_gene_ids_to_symbol
+    >>> converted = convert_gene_ids_to_symbol(adata, species='human', from_type='ENSEMBL')
     """
     import anndata as ad
     from sctidy.sc_tidy_object import ScTidyObject
@@ -796,7 +922,35 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
 @single_threaded
 def build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *,
                            manifest_path, overwrite=False):
-    """Atomically build the offline MGI index from local reports and verified metadata."""
+    """Atomically build the offline MGI index from local reports and verified metadata.
+
+    Parameters
+    ----------
+    homology_path : required
+        Local ``HOM_MouseHumanSequence.rpt``.
+    crossrefs_path : required
+        Local ``HGNC_AllianceHomology.rpt``.
+    phenotype_path : required
+        Local ``HMD_HumanPhenotype.rpt``.
+    db_path : required
+        Output SQLite path; must not be one of the inputs and its parent must exist.
+    manifest_path : required
+        JSON list with exactly one record per report file (``file``, ``url``, ``sha256``,
+        ``bytes``, ``status`` 200, ``last_modified``, ``downloaded_at``).
+    overwrite : default False
+        Bool; allow replacing an existing ``db_path``.
+
+    Returns
+    -------
+    ``dict`` of table row counts (``genes``, ``classes``, ``members``, ``crossrefs``,
+    ``phenotypes``).
+
+    Examples
+    --------
+    >>> from sctidy.gene_annotation_db import build_gene_homology_db
+    >>> row_counts = build_gene_homology_db('HOM_MouseHumanSequence.rpt', 'HGNC_AllianceHomology.rpt', 'HMD_HumanPhenotype.rpt',
+    ...                                     'mgi_homology.sqlite', manifest_path='mgi_manifest.json')
+    """
     from sctidy._mgi_homology import _build
     return _build(homology_path, crossrefs_path, phenotype_path, db_path,
                   manifest_path=manifest_path, overwrite=overwrite)

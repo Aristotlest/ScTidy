@@ -149,6 +149,73 @@ def run_fastmnn(data, *, batch_column, source=None, reduction=None, features=Non
     Copy by default; ``inplace=True`` writes into and returns the input; existing
     outputs need ``overwrite=True``; nothing is saved. ``restrict``, ``BPPARAM``
     and approximate ``BSPARAM``/``BNPARAM`` (Annoy, HNSW, Vptree) are not ported.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned); obs_names must be unique.
+    batch_column : required
+        Existing obs column (R ``batch``); every batch needs at least two cells.
+    source : default None
+        Log-expression matrix (``'X'``, ``'raw'`` or ``'layer:<key>'``, R ``logcounts``), never
+        counts. Give exactly one of ``source`` and ``reduction``.
+    reduction : default None
+        Existing embedding name (e.g. ``'pca'``) corrected directly with ``reducedMNN``.
+    features : default None
+        Unique ordered genes (at least two) present in ``source`` (R ``subset.row``); ``None`` uses
+        bool ``var['highly_variable']``. Source mode only.
+    k : default 20
+        Positive integer number of nearest neighbours for MNN pairs (R ``k``).
+    prop_k : default None
+        ``None`` or a proportion in (0, 1] of each batch's size used to choose k (R ``prop.k``).
+    cos_norm : default True
+        Bool; cosine-normalise expression before PCA (R ``cos.norm``). Source mode only.
+    n_dist : default 3
+        Positive real; tricube bandwidth multiplier on the distance to neighbour ``ceiling(k/2)``
+        (R ``n_dist``).
+    n_comps : default 50
+        Positive integer number of PCs (R ``d``). Source mode only.
+    weights : default None
+        ``None`` (equal), ``False`` (cell counts), a mapping/Series batch label -> weight, or a
+        nested list tree of labels (R ``weights``). Source mode only.
+    merge_order : default None
+        Batch labels giving the merge order; nested lists form a tree. Cannot be combined with
+        ``auto_merge``.
+    auto_merge : default False
+        Bool; merge the batch pair with most MNN pairs first (R ``auto.merge``).
+    min_batch_skip : default 0
+        Nonnegative real; merges whose batch-effect magnitude is below it are skipped. ``None``
+        disables the check (R ``NA``).
+    correct_all : default False
+        Bool; also fill rotation rows for genes not in ``features`` (R ``correct.all``). Source
+        mode only.
+    get_variance : default False
+        Bool; record PCA variance explained and total (R ``get.variance``). Source mode only.
+    nn_method : default 'kmknn'
+        ``'kmknn'`` or ``'exhaustive'`` (R ``BNPARAM``); they differ only among exactly tied
+        neighbour distances.
+    key_added : default 'X_fastmnn'
+        Output obsm key; nonblank, no whitespace or slash, and different from the corrected
+        reduction.
+    overwrite : default False
+        Allow replacing existing outputs.
+    inplace : default False
+        Modify and return ``data`` instead of an independent copy.
+    max_dense_bytes : default 4294967296
+        Positive integer memory budget checked before dense matrices are materialised (source
+        mode).
+
+    Returns
+    -------
+    Object of the input type with the corrected embedding in ``obsm[key_added]``, the rotation in
+    ``varm[key_added + '_rotation']`` (source mode; stored in the record for ``source='raw'``), and
+    a record under ``uns['sctidy']['integration']['run_fastmnn'][key_added]`` (parameters, batch
+    and merge order, MNN pairs, lost variance).
+
+    Examples
+    --------
+    >>> from sctidy.sc_fastmnn import run_fastmnn
+    >>> adata = run_fastmnn(adata, batch_column='sample', source='layer:lognorm', k=20, n_comps=50)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     wrapped = isinstance(data, ScTidyObject)

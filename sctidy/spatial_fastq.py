@@ -122,6 +122,50 @@ def plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, sli
     ``n_jobs``/``memory_gb``/``total_memory_gb`` follow ``resolve_fastq_resources``
     (as for Cell Ranger) and become ``--localcores``/``--localmem``; the
     ``resources`` policy is recorded in the plan.
+
+    Parameters
+    ----------
+    sample_id : required
+        Sample name (ASCII letters, digits, underscore, hyphen); used for ``--id`` and ``--sample``
+        and must not be a prefix of another sample in the same FASTQ directory.
+    fastq_dir : required
+        Existing FASTQ directory.
+    output_dir : required
+        Output root; must not already exist. The run directory is ``<output_dir>/<sample_id>``.
+    transcriptome : required
+        Existing Space Ranger reference directory (``--transcriptome``).
+    slide : required
+        Slide serial (``--slide``); letters, digits, underscore, hyphen.
+    area : required
+        Capture area (``--area``); letters, digits, underscore, hyphen.
+    image : required
+        Existing microscope image (``--image``); ``.tif``, ``.tiff``, ``.jpg`` or ``.jpeg``.
+    spaceranger : default 'spaceranger'
+        Space Ranger executable name or path.
+    n_jobs : default None
+        ``--localcores``; resolved with ``resolve_fastq_resources``. Explicit values must be
+        positive integers.
+    memory_gb : default None
+        ``--localmem`` (GiB); resolved with ``resolve_fastq_resources`` (explicit value selects
+        manual mode).
+    total_memory_gb : default None
+        Physical RAM override for auto resource mode.
+    slidefile : default None
+        Optional existing local slide design file (``--slidefile``, GPR/VLF); when omitted, Space
+        Ranger's own slide-design retrieval applies.
+
+    Returns
+    -------
+    ``dict`` plan with keys ``backend`` (``'spaceranger'``), ``assay`` (``'visium_fresh_frozen'``),
+    ``sample_id``, ``fastq_dir``, ``transcriptome``, ``slide``, ``area``, ``image``, ``probe_set``
+    (``None``), ``n_jobs``, ``memory_gb``, ``resources``, ``create_bam``, ``slidefile``,
+    ``cytaimage``, ``output_dir``, ``run_dir``, ``outs_dir``, ``bam``, ``tools`` and ``steps`` (one
+    ``spaceranger_count`` argv step).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import plan_visium_workflow
+    >>> plan = plan_visium_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='V19L01-041', area='C1', image='tissue_HE.tif')
     """
     return _space_plan(sample_id, fastq_dir, output_dir, assay='visium_fresh_frozen', transcriptome=transcriptome,
                        slide=slide, area=area, image=image, spaceranger=spaceranger, n_jobs=n_jobs,
@@ -132,7 +176,52 @@ def plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, sli
 def plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set,
                             cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None,
                             total_memory_gb=None, slidefile=None):
-    """Plan Visium HD probe-based count; resources as in ``plan_visium_workflow``."""
+    """Plan Visium HD probe-based count; resources as in ``plan_visium_workflow``.
+
+    Parameters
+    ----------
+    sample_id : required
+        As in ``plan_visium_workflow``.
+    fastq_dir : required
+        As in ``plan_visium_workflow``.
+    output_dir : required
+        As in ``plan_visium_workflow``.
+    transcriptome : required
+        As in ``plan_visium_workflow``.
+    slide : required
+        As in ``plan_visium_workflow``.
+    area : required
+        As in ``plan_visium_workflow``.
+    image : required
+        As in ``plan_visium_workflow``.
+    probe_set : required
+        Required existing probe-set file (``--probe-set``).
+    cytaimage : required
+        Required existing CytAssist image (``--cytaimage``); ``.tif`` or ``.tiff``.
+    bin_size : required
+        Square-bin size in micrometers read after the run: ``2``, ``8`` or ``16``.
+    spaceranger : default 'spaceranger'
+        As in ``plan_visium_workflow``.
+    n_jobs : default None
+        As in ``plan_visium_workflow``.
+    memory_gb : default None
+        As in ``plan_visium_workflow``.
+    total_memory_gb : default None
+        As in ``plan_visium_workflow``.
+    slidefile : default None
+        As in ``plan_visium_workflow``.
+
+    Returns
+    -------
+    ``dict`` plan with the keys of ``plan_visium_workflow`` (``assay='visium_hd_probe'``,
+    ``probe_set`` and ``cytaimage`` set) plus ``bin_size``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import plan_visium_hd_workflow
+    >>> plan = plan_visium_hd_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='H1-YD7CDZK', area='A1', image='tissue_HE.tif',
+    ...                                probe_set='Visium_Human_Transcriptome_Probe_Set_v2.0.csv', cytaimage='cytassist.tif', bin_size=8)
+    """
     if isinstance(bin_size, bool) or bin_size not in (2, 8, 16): raise ValueError('bin_size must be 2, 8 or 16')
     p = _space_plan(sample_id, fastq_dir, output_dir, assay='visium_hd_probe', transcriptome=transcriptome,
                     slide=slide, area=area, image=image, probe_set=probe_set, spaceranger=spaceranger,
@@ -201,12 +290,61 @@ def _run_space(plan, *, hd=False, run=False, matrix_file=None, positions_file=No
 
 @single_threaded
 def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
-    """Explicit in-memory import after raw processing; no H5AD save."""
+    """Explicit in-memory import after raw processing; no H5AD save.
+
+    Parameters
+    ----------
+    outs_dir : required
+        Space Ranger ``outs`` directory.
+    sample_id : required
+        Sample name passed to ``read_visium``.
+    matrix_file : required
+        Matrix to read, passed to ``read_visium`` (``None`` auto-selects only when exactly one
+        filtered H5/MTX exists).
+    **kwargs
+        Forwarded to ``read_visium`` (``library_id``, ``tissue_only``, ``positions_file``,
+        ``load_images``, ``image_resolution``).
+
+    Returns
+    -------
+    ``anndata.AnnData`` as returned by ``read_visium``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import import_visium_result
+    >>> adata = import_visium_result('spaceranger_runs/S1/outs', sample_id='S1', matrix_file='filtered_feature_bc_matrix.h5')
+    """
     return read_visium(outs_dir, sample_id=sample_id, matrix_file=matrix_file, **kwargs)
 
 
 @single_threaded
 def import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs):
+    """Explicit in-memory import of one Visium HD square-bin output via ``read_visium_hd``; nothing is
+    saved.
+
+    Parameters
+    ----------
+    outs_dir : required
+        Space Ranger ``outs``, ``binned_outputs`` or ``square_<NNN>um`` directory.
+    sample_id : required
+        Sample name passed to ``read_visium_hd``.
+    bin_size : required
+        Bin size in micrometers (``2``, ``8`` or ``16``), passed to ``read_visium_hd``.
+    matrix_file : required
+        Matrix to read, passed to ``read_visium_hd``.
+    **kwargs
+        Forwarded to ``read_visium_hd`` (``library_id``, ``tissue_only``, ``positions_file``,
+        ``load_images``, ``image_resolution``).
+
+    Returns
+    -------
+    ``anndata.AnnData`` as returned by ``read_visium_hd``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import import_visium_hd_result
+    >>> adata = import_visium_hd_result('spaceranger_runs/S1/outs', sample_id='S1', bin_size=8, matrix_file='filtered_feature_bc_matrix.h5')
+    """
     return read_visium_hd(outs_dir, sample_id=sample_id, bin_size=bin_size, matrix_file=matrix_file, **kwargs)
 
 
@@ -229,6 +367,33 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
     assay; it is never inferred. The plan is rebuilt canonically before running,
     and native output is validated through the matching reader (read_visium or
     read_visium_hd with the plan's bin_size). ``run=False`` returns the plan.
+
+    Parameters
+    ----------
+    plan : required
+        Plan ``dict`` from ``plan_visium_workflow`` / ``plan_visium_hd_workflow``.
+    platform : required
+        Required; ``'visium'`` or ``'visium_hd'``, must match the plan's assay (never inferred).
+    run : default False
+        Bool; ``False`` returns the plan unchanged.
+    matrix_file : default None
+        Matrix file passed to the validating reader.
+    positions_file : default None
+        Positions file passed to the validating reader.
+    load_images : default True
+        Passed to the validating reader (``load_images``).
+
+    Returns
+    -------
+    with ``run=False``, the input plan; with ``run=True``, a copy of the plan with
+    ``steps[0]['returncode']``, ``log``, ``log_redaction``, ``verified_output`` (``n_obs``,
+    ``n_vars``) and ``status='validated'``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import plan_visium_workflow, execute_visium_workflow
+    >>> plan = plan_visium_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='V19L01-041', area='C1', image='tissue_HE.tif')
+    >>> plan = execute_visium_workflow(plan, platform='visium', run=True)
     """
     if platform not in _VISIUM_PLATFORMS:
         raise ValueError(f"platform must be 'visium' or 'visium_hd'; got {platform!r}")
@@ -238,10 +403,67 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
 
 @single_threaded
 def run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs):
+    """``plan_visium_workflow`` followed by the execution step of ``execute_visium_workflow``
+    (platform ``'visium'``).
+
+    Parameters
+    ----------
+    *args
+        Positional arguments forwarded to ``plan_visium_workflow``.
+    run : default False
+        Bool; ``False`` returns the plan only.
+    matrix_file : default None
+        As in ``execute_visium_workflow``.
+    positions_file : default None
+        As in ``execute_visium_workflow``.
+    load_images : default True
+        As in ``execute_visium_workflow``.
+    **kwargs
+        Keyword arguments forwarded to ``plan_visium_workflow``.
+
+    Returns
+    -------
+    the plan ``dict``, or the validated plan copy when ``run=True`` (see
+    ``execute_visium_workflow``).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import run_visium_workflow
+    >>> plan = run_visium_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='V19L01-041', area='C1', image='tissue_HE.tif', run=True)
+    """
     return _run_space(plan_visium_workflow(*args, **kwargs), run=run, matrix_file=matrix_file, positions_file=positions_file, load_images=load_images)
 
 @single_threaded
 def run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs):
+    """``plan_visium_hd_workflow`` followed by the execution step of ``execute_visium_workflow``
+    (platform ``'visium_hd'``).
+
+    Parameters
+    ----------
+    *args
+        Positional arguments forwarded to ``plan_visium_hd_workflow``.
+    run : default False
+        Bool; ``False`` returns the plan only.
+    matrix_file : default None
+        As in ``execute_visium_workflow``.
+    positions_file : default None
+        As in ``execute_visium_workflow``.
+    load_images : default True
+        As in ``execute_visium_workflow``.
+    **kwargs
+        Keyword arguments forwarded to ``plan_visium_hd_workflow``.
+
+    Returns
+    -------
+    the plan ``dict``, or the validated plan copy when ``run=True`` (see
+    ``execute_visium_workflow``).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import run_visium_hd_workflow
+    >>> plan = run_visium_hd_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='H1-YD7CDZK', area='A1', image='tissue_HE.tif',
+    ...                                probe_set='Visium_Human_Transcriptome_Probe_Set_v2.0.csv', cytaimage='cytassist.tif', bin_size=8, run=True)
+    """
     return _run_space(plan_visium_hd_workflow(*args, **kwargs), hd=True, run=run, matrix_file=matrix_file, positions_file=positions_file, load_images=load_images)
 
 
@@ -362,6 +584,76 @@ def plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, f
     cell segmentation cannot run, so ``skip_cellbin`` must stay True.
     ``read_matrix`` selects ``<chip_sn>.tissue.gef`` (default) or
     ``<chip_sn>.raw.gef``, read at ``bin_size`` by ``read_stereoseq``.
+
+    Parameters
+    ----------
+    sample_id : required
+        ``--id`` and run folder ``<output_dir>/<sample_id>``; letters, digits, underscore, hyphen;
+        not ``'fastqs'`` or ``'logs'``.
+    output_dir : required
+        Output root (``--output``); must not already exist.
+    saw : required
+        SAW executable name or path; resolved on ``PATH`` at execution.
+    chip_sn : required
+        Chip serial (``--sn``); must equal the chip-mask filename stem.
+    chip_mask : required
+        Existing chip mask ``.h5`` file (``<chip_sn>.barcodeToPos.h5``).
+    fastq_r1 : required
+        Non-empty list/tuple of existing R1 files named ``<stem>_1.fq.gz`` or ``<stem>_R1.fq.gz``.
+    fastq_r2 : required
+        List/tuple of R2 files of the same length, paired with ``fastq_r1`` by stem
+        (``<stem>_2.fq.gz`` or ``<stem>_R2.fq.gz``); basenames must be distinct.
+    kit_version : required
+        ``--kit-version`` string, e.g. ``'Stereo-seq T FF V1.2'``.
+    sequencing_type : required
+        ``--sequencing-type`` string, e.g. ``'PE100_50+100'``.
+    organism : required
+        ``--organism`` token (letters, digits, ``_``, ``.``, ``-``).
+    tissue : required
+        ``--tissue`` token (letters, digits, ``_``, ``.``, ``-``).
+    reference : required
+        SAW ``makeRef`` folder containing ``STAR/Genome`` (``--reference``).
+    n_jobs : default None
+        ``--threads-num``; resolved like ``n_jobs`` in ``resolve_fastq_resources``.
+    memory_gb : default None
+        ``--memory`` (Snakemake ``mem_gb`` pool, not an RSS limit); must resolve to at least 70
+        (``SAW_MIN_MEMORY_GB``), so an explicit value is needed.
+    total_memory_gb : default None
+        Physical RAM override for auto resource mode.
+    rrna_remove : default False
+        Bool; adds ``--rRNA-remove``.
+    uniquely_mapped_only : default False
+        Bool; adds ``--uniquely-mapped-only``.
+    no_bam : default False
+        Bool; ``True`` adds ``--no-bam`` (explicit opt-out of keeping the annotated BAM).
+    image : default None
+        Optional existing ``.tif``/``.tiff`` image (``--image``).
+    skip_cellbin : default True
+        Bool; adds ``--skip-cellbin``. Must stay ``True`` when ``image`` is ``None``.
+    create_gem : default False
+        Bool; adds ``--create-gem``; the GEM is then checked against the GEF at execution.
+    read_matrix : default 'tissue'
+        GEF read after the run: ``'tissue'`` (``<chip_sn>.tissue.gef``) or ``'raw'``
+        (``<chip_sn>.raw.gef``).
+    bin_size : default 1
+        Positive integer bin size (lattice steps) used by ``read_stereoseq`` at validation.
+
+    Returns
+    -------
+    ``dict`` plan with keys ``backend`` (``'saw_8.3_count'``), ``sample_id``, ``output_dir``,
+    ``chip_sn``, ``chip_mask``, ``fastq_r1``, ``fastq_r2``, ``fastq_stage_dir``,
+    ``staged_fastq_r1``, ``staged_fastq_r2``, ``kit_version``, ``sequencing_type``, ``organism``,
+    ``tissue``, ``reference``, ``n_jobs``, ``memory_gb``, ``resources``, ``rrna_remove``,
+    ``uniquely_mapped_only``, ``no_bam``, ``create_bam``, ``image``, ``skip_cellbin``,
+    ``create_gem``, ``read_matrix``, ``bin_size``, ``tools``, ``run_dir``, ``outs_dir``,
+    ``native_gef``, ``gem_path``, ``bam_dir``, ``saw_config`` and ``steps``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import plan_stereoseq_workflow
+    >>> plan = plan_stereoseq_workflow('S1', 'saw_runs/', saw='saw', chip_sn='C04042E3', chip_mask='C04042E3.barcodeToPos.h5',
+    ...     fastq_r1=['lane1_1.fq.gz'], fastq_r2=['lane1_2.fq.gz'], kit_version='Stereo-seq T FF V1.2',
+    ...     sequencing_type='PE100_50+100', organism='Mouse', tissue='Brain', reference='saw_reference/mouse', memory_gb=128)
     """
     _id(sample_id, 'sample_id')
     if sample_id in ('fastqs', 'logs'): raise ValueError('sample_id must not be "fastqs" or "logs" (reserved folders)')
@@ -481,6 +773,29 @@ def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
     ``verified_output`` (n_obs, n_vars, total_counts) and ``status='validated'``
     are recorded. ``return_result=True`` adds the AnnData under ``result``.
     Native outputs and logs are retained on failure.
+
+    Parameters
+    ----------
+    plan : required
+        Plan ``dict`` from ``plan_stereoseq_workflow``.
+    run : default False
+        Bool; ``False`` returns the plan unchanged.
+    return_result : default False
+        Bool; ``True`` adds the validated ``AnnData`` under the ``result`` key.
+
+    Returns
+    -------
+    with ``run=False``, the input plan; with ``run=True``, a copy with ``log``, ``saw_version``,
+    ``steps[0]['returncode']``, ``log_redaction``, ``verified_output`` (``n_obs``, ``n_vars``,
+    ``total_counts``), ``status='validated'`` and, if requested, ``result``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import plan_stereoseq_workflow, execute_stereoseq_workflow
+    >>> plan = plan_stereoseq_workflow('S1', 'saw_runs/', saw='saw', chip_sn='C04042E3', chip_mask='C04042E3.barcodeToPos.h5',
+    ...     fastq_r1=['lane1_1.fq.gz'], fastq_r2=['lane1_2.fq.gz'], kit_version='Stereo-seq T FF V1.2',
+    ...     sequencing_type='PE100_50+100', organism='Mouse', tissue='Brain', reference='saw_reference/mouse', memory_gb=128)
+    >>> result = execute_stereoseq_workflow(plan, run=True, return_result=True)
     """
     if type(return_result) is not bool: raise ValueError('return_result must be bool')
     if type(run) is not bool: raise ValueError('run must be bool')
@@ -558,7 +873,30 @@ def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
 
 @single_threaded
 def run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs):
-    """``plan_stereoseq_workflow`` followed by ``execute_stereoseq_workflow``."""
+    """``plan_stereoseq_workflow`` followed by ``execute_stereoseq_workflow``.
+
+    Parameters
+    ----------
+    *args
+        Positional arguments forwarded to ``plan_stereoseq_workflow``.
+    run : default False
+        As in ``execute_stereoseq_workflow``.
+    return_result : default False
+        As in ``execute_stereoseq_workflow``.
+    **kwargs
+        Keyword arguments forwarded to ``plan_stereoseq_workflow``.
+
+    Returns
+    -------
+    as ``execute_stereoseq_workflow``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import run_stereoseq_workflow
+    >>> result = run_stereoseq_workflow('S1', 'saw_runs/', saw='saw', chip_sn='C04042E3', chip_mask='C04042E3.barcodeToPos.h5',
+    ...     fastq_r1=['lane1_1.fq.gz'], fastq_r2=['lane1_2.fq.gz'], kit_version='Stereo-seq T FF V1.2',
+    ...     sequencing_type='PE100_50+100', organism='Mouse', tissue='Brain', reference='saw_reference/mouse', memory_gb=128, run=True, return_result=True)
+    """
     return execute_stereoseq_workflow(plan_stereoseq_workflow(*args, **kwargs), run=run, return_result=return_result)
 
 
@@ -568,5 +906,26 @@ def import_stereoseq_result(path, *, sample_id, bin_size, **kwargs):
 
     The path is never inferred from a SAW output folder; ``kwargs`` are passed
     to ``read_stereoseq``.
+
+    Parameters
+    ----------
+    path : required
+        GEF or GEM[.gz] file path.
+    sample_id : required
+        Sample name passed to ``read_stereoseq``.
+    bin_size : required
+        Positive integer bin size in lattice steps.
+    **kwargs
+        Forwarded to ``read_stereoseq`` (``library_id``, ``lattice_pitch``, ``lattice_pitch_unit``,
+        ``origin``, ``y_direction``).
+
+    Returns
+    -------
+    ``anndata.AnnData`` as returned by ``read_stereoseq``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_fastq import import_stereoseq_result
+    >>> adata = import_stereoseq_result('C04042E3.tissue.gef', sample_id='S1', bin_size=50)
     """
     return read_stereoseq(path, sample_id=sample_id, bin_size=bin_size, **kwargs)

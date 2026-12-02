@@ -133,6 +133,26 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
 
     No display hooks, scientific imports, mutation, saving, or iterator consumption.
     Unknown objects receive only a type summary; third-party coverage is finite.
+
+    Parameters
+    ----------
+    obj : required
+        Object to summarise.
+    max_items : default 5
+        Positive integer: maximum values/items previewed per column or container.
+    max_columns : default 20
+        Positive integer: maximum columns or mapping keys listed.
+    width : default 100
+        Integer >= 40: maximum characters per printed line.
+
+    Returns
+    -------
+    ``None`` (output is printed).
+
+    Examples
+    --------
+    >>> from sctidy.object_display import glimpse
+    >>> glimpse(obj, max_items=3)
     """
     for name, value in (('max_items', max_items), ('max_columns', max_columns), ('width', width)):
         if type(value) is not int:
@@ -229,6 +249,26 @@ def peek(obj, *, n=10, max_columns=20, width=100):
     Display only: no mutation, saving or display hooks. A Series is shown as one column.
     Type tags: <chr> text, <int> integer, <dbl> float, <lgl> boolean, <fct>/<ord>
     categorical, <dttm> datetime, <drtn> timedelta, <cpl> complex, <obj> mixed objects.
+
+    Parameters
+    ----------
+    obj : required
+        pandas DataFrame or Series.
+    n : default 10
+        Positive integer: number of leading rows shown.
+    max_columns : default 20
+        Positive integer: maximum columns shown (fewer if they do not fit in ``width``).
+    width : default 100
+        Integer >= 40: maximum characters per printed line.
+
+    Returns
+    -------
+    ``None`` (output is printed).
+
+    Examples
+    --------
+    >>> from sctidy.object_display import peek
+    >>> peek(df, n=5)
     """
     for name, value in (('n', n), ('max_columns', max_columns), ('width', width)):
         if type(value) is not int:

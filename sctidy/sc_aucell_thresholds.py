@@ -549,6 +549,12 @@ def explore_aucell_thresholds(auc, *, random_seed=1, threshold_p_value=0.01, sma
         threshold, n_cells`` (AUCell ``aucThr$thresholds``; ``n_cells`` counts
         AUC > threshold). Apply with ``binarize_pyscenic_activity(auc,
         result['selected']['threshold'], missing_threshold='na')``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_aucell_thresholds import explore_aucell_thresholds
+    >>> threshold_res = explore_aucell_thresholds(auc_matrix, random_seed=1)
+    >>> thresholds = threshold_res['selected']['threshold']
     """
     if not isinstance(auc, pd.DataFrame):
         raise TypeError('auc must be a cells x regulons DataFrame')

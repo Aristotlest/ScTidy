@@ -61,6 +61,31 @@ def score_emt_signed_z(expression, signature, *, expression_scale, memory_budget
     Signature columns: gene/sign (-1 or +1). Missing genes are excluded; constant
     genes have NA contributions. Cohort-dependent scores are not EMT causal evidence.
     memory_budget_mb is a preflight estimate in MiB, not a hard RSS limit.
+
+    Parameters
+    ----------
+    expression : required
+        Genes x samples ``DataFrame`` (at least two samples) of finite non-negative real values
+        with unique non-empty string IDs.
+    signature : required
+        ``DataFrame`` with unique ``gene`` IDs and a ``sign`` column containing -1 or +1.
+    expression_scale : required
+        Must be ``'linear_nonnegative'``.
+    memory_budget_mb : default 512
+        Finite positive preflight budget in MiB for estimated working arrays; exceeding it raises
+        ``MemoryError`` (not a hard RSS limit).
+
+    Returns
+    -------
+    ``dict`` with ``'statistics'`` (``observation``, ``score``, ``n_effective``, ``status``,
+    ``n_positive``, ``positive_contribution``, ``n_negative``, ``negative_contribution``),
+    ``'support'`` (``gene``, ``sign``, ``present``, ``status``), ``'contributions'`` (measured
+    genes x samples) and ``'parameters'``.
+
+    Examples
+    --------
+    >>> from sctidy.emt_scoring import score_emt_signed_z
+    >>> emt = score_emt_signed_z(bulk_expression, emt_signature, expression_scale='linear_nonnegative')
     """
     if expression_scale != "linear_nonnegative":
         raise ValueError("Signed-z requires expression_scale='linear_nonnegative'")
@@ -116,6 +141,37 @@ def score_emt_ks(expression, signature, *, observation_unit, expression_scale, k
     Signature columns: gene/class (Epi or Mes). No transform is performed.
     Warnings are recorded and re-emitted; SciPy does not expose its successful
     algorithm. This is not claimed to be pointwise equivalent to R.
+
+    Parameters
+    ----------
+    expression : required
+        Genes x observations ``DataFrame`` of finite non-negative real values with unique non-empty
+        string IDs.
+    signature : required
+        ``DataFrame`` with unique ``gene`` IDs and a ``class`` column containing ``'Epi'`` or
+        ``'Mes'``; each class needs at least one measured gene.
+    observation_unit : required
+        Declared unit of the columns: ``'sample'`` or ``'cell'`` (recorded in parameters).
+    expression_scale : required
+        Declared scale: ``'linear_nonnegative'`` or ``'log_nonnegative'``; no transform is
+        performed.
+    ks_method : required
+        Passed to ``ks_2samp`` as ``method``: ``'exact'``, ``'asymp'`` or ``'auto'``.
+    memory_budget_mb : default 512
+        Finite positive preflight budget in MiB; exceeding it raises ``MemoryError``.
+
+    Returns
+    -------
+    ``dict`` with ``'statistics'`` (per observation: ``score``, ``branch``, ``D_two``,
+    ``two_sided_p_value``, ``D_mes_epi_greater``, ``mes_epi_greater_p_value``,
+    ``D_epi_mes_greater``, ``epi_mes_greater_p_value``, ``n_epi``, ``n_mes``, ``mean_epi``,
+    ``mean_mes``, ``ties``, ``scipy_warnings``), ``'support'`` (``gene``, ``class``, ``present``,
+    ``status``) and ``'parameters'``.
+
+    Examples
+    --------
+    >>> from sctidy.emt_scoring import score_emt_ks
+    >>> emt = score_emt_ks(bulk_expression, emt_signature, observation_unit='sample', expression_scale='linear_nonnegative', ks_method='auto')
     """
     if observation_unit not in ("sample", "cell"):
         raise ValueError("observation_unit must be sample/cell")

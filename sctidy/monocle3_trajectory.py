@@ -43,6 +43,33 @@ def fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100,
     binary minimum spanning tree updated during every iteration. This is
     reversed graph embedding, not a one-shot MST or DDRTree.
     The final evaluated objective, assignments, centers and tree are aligned.
+
+    Parameters
+    ----------
+    embedding : required
+        Finite real matrix with cells as rows and dimensions as columns.
+    initial_centers : required
+        Finite real matrix of initial principal-node centers (rows) with the same number of columns
+        as ``embedding``.
+    max_iter : default 100
+        Maximum number of iterations; positive integer.
+    tolerance : default 1e-05
+        Positive convergence tolerance on the objective.
+    gamma : default 0.5
+        Positive regularization weight of the soft-assignment term.
+    sigma : default 0.01
+        Positive bandwidth of the soft assignment of cells to centers.
+
+    Returns
+    -------
+    dict with ``centers`` (fitted node coordinates), ``adjacency`` (tree adjacency matrix),
+    ``membership`` (soft cell-to-node assignment matrix), ``objective``, and ``diagnostics``
+    (``converged``, ``iterations``, ``stop_reason`` = ``'tolerance'`` or ``'max_iter'``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_trajectory import fit_monocle3_simpleppt
+    >>> ppt_fit = fit_monocle3_simpleppt(umap_coordinates, initial_centers, max_iter=100)
     """
     x = _matrix(embedding, 'embedding'); c = _matrix(initial_centers, 'initial_centers')
     if x.shape[1] != c.shape[1]:
@@ -222,6 +249,29 @@ def map_seurat_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
     coordinates. Other reductions survive subsetting. Inplace requires
     complete cell coverage so this result writer cannot silently change the
     input's cell axis.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` (backed AnnData is rejected).
+    umap_coordinates_file : required
+        Path to a CSV with columns ``cell_id``, ``UMAP_1``, ``UMAP_2``; at least one ID must match
+        ``obs_names``.
+    overwrite : default True
+        Bool; if ``False`` and ``obsm['X_umap']`` already exists, raise an error.
+    inplace : default False
+        Bool; if ``True``, write ``obsm['X_umap']`` into ``data`` and return it. Requires every
+        cell to be present in the CSV and a non-view input.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject`` when given one) subset to the shared cells with ``obsm['X_umap']``
+    set; with ``inplace=True``, the input object.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_trajectory import map_seurat_umap_to_monocle3
+    >>> mapped = map_seurat_umap_to_monocle3(adata, 'seurat_umap.csv')
     """
     from sctidy.sc_annotation_transfer import _candidate
     from sctidy.sc_tidy_object import ScTidyObject
@@ -310,6 +360,70 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     retains upstream corrected chain closure, Euclidean weights and
     per-partition minimum-positive-length offset (not exact arc-length
     pseudotime). Not an R CellDataSet wrapper or numerical oracle.
+
+    Parameters
+    ----------
+    data : required
+        Barcode-indexed embedding DataFrame (returns the graph dict), or AnnData/``ScTidyObject``
+        (graph stored in ``uns['monocle3_graph']``).
+    reduction : default None
+        Required for object input: lowercase reduction name (e.g. ``'umap'``, ``'monocle3_umap'``;
+        storage ``obsm['X_<reduction>']``). Must be ``None`` for DataFrame input.
+    partitions : default None
+        Partition label per cell (Series aligned to the cells or a sequence), or an ``obs`` column
+        name for object input; ``None`` means a single partition. Missing labels are rejected.
+    clusters : default None
+        Cluster label per cell, same forms as ``partitions``; used to set the default number of
+        centers. ``None`` means one cluster.
+    n_centers : default None
+        Positive integer number of principal nodes per partition (capped at the partition size).
+        ``None`` uses ``round(n_clusters_in_partition * 15 * log10(n))``, bounded to [1, n - 1].
+    random_seed : default 2016
+        Nonnegative integer seed for k-means initialization.
+    max_iter : default 100
+        Maximum SimplePPT iterations per partition.
+    tolerance : default 1e-05
+        SimplePPT convergence tolerance.
+    gamma : default 0.5
+        SimplePPT regularization weight.
+    sigma : default 0.01
+        SimplePPT bandwidth.
+    close_loop : default True
+        Bool; add loop edges between tips that pass both the Holm-adjusted link test and the
+        geometric criteria. Only principal nodes with cells enter the link test; membership is the
+        final principal node and neighbors are exact (documented deviations from R).
+    prune_graph : default True
+        Bool; prune short branches of the principal graph.
+    minimal_branch_len : default 10
+        Positive integer minimal branch length kept when pruning.
+    euclidean_distance_ratio : default 1.0
+        Positive geometric threshold (Euclidean) for loop closure.
+    geodesic_distance_ratio : default 1 / 3
+        Positive geometric threshold (geodesic) for loop closure.
+    adjusted_p_value_cutoff : default 0.05
+        Threshold on the Holm-adjusted cluster-link p-values used for loop closure (R
+        ``connect_tips``/``compute_partitions``, where it is fixed at 0.05); in (0, 1].
+    nn_k : default 25
+        Positive integer neighbor count used for node density and loop closure.
+    orthogonal_proj_tip : default False
+        Bool; passed to the cell projection for cells at graph tips.
+    inplace : default False
+        Object input only: if ``True``, edit and return the input; otherwise work on a copy.
+    overwrite : default False
+        Object input only: if ``True``, replace an existing ``uns['monocle3_graph']``; otherwise an
+        existing key raises an error.
+
+    Returns
+    -------
+    for DataFrame input, a dict with ``embedding``, ``partitions``, ``clusters``,
+    ``partition_codes``, ``node_partition_codes``, ``nodes``, ``edges``, ``projection``,
+    ``closest_node``, ``augmented_edges``, ``diagnostics``, ``parameters``, ``schema_version``; for
+    object input, AnnData/``ScTidyObject`` with that dict in ``uns['monocle3_graph']``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_trajectory import learn_monocle3_graph
+    >>> graph_adata = learn_monocle3_graph(adata, reduction='monocle3_umap', partitions='monocle3_partitions', clusters='monocle3_clusters')
     """
     options = dict(partitions=partitions, clusters=clusters, n_centers=n_centers, seed=random_seed,
                    max_iter=max_iter, tolerance=tolerance, gamma=gamma, sigma=sigma,
@@ -360,6 +474,33 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
     selects its nearest observed cell, so an explicitly supplied root cell is
     not necessarily the zero-PT cell. Unrooted partitions have Inf, never zero.
     Root-nearest search is constrained to the root's partition.
+
+    Parameters
+    ----------
+    data : required
+        Graph dict from ``learn_monocle3_graph``, or AnnData/``ScTidyObject`` holding
+        ``uns['monocle3_graph']`` for the same cells.
+    root_cells : default None
+        Nonempty unique sequence of cell IDs used as roots. Exactly one of ``root_cells`` and
+        ``root_pr_nodes`` is required.
+    root_pr_nodes : default None
+        Nonempty unique sequence of principal-node names (e.g. ``'Y_1'``) used as roots.
+    inplace : default False
+        Object input only: if ``True``, edit and return the input; otherwise work on a copy.
+    overwrite : default False
+        Object input only: if ``True``, replace existing
+        ``obs['monocle3_pseudotime']``/``uns['monocle3_ordering']``.
+
+    Returns
+    -------
+    for dict input, a dict with ``pseudotime`` (DataFrame), ``root_pr_nodes``,
+    ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
+    ``obs['monocle3_pseudotime']`` and that dict in ``uns['monocle3_ordering']``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_trajectory import order_monocle3_cells
+    >>> ordered_adata = order_monocle3_cells(graph_adata, root_pr_nodes=['Y_1'])
     """
     if not isinstance(inplace, bool): raise TypeError('inplace must be bool')
     if not isinstance(overwrite, bool): raise TypeError('overwrite must be bool')
@@ -390,6 +531,24 @@ def plot_monocle3_graph(graph, ordering=None):
     ``graph`` is the learn_monocle3_graph dict (or ``uns['monocle3_graph']``);
     ``ordering`` the order_monocle3_cells dict. For the R ``plot_cells``
     parity plot use ``monocle_trajectory_plotting.plot_monocle3_trajectory``.
+
+    Parameters
+    ----------
+    graph : required
+        Graph dict from ``learn_monocle3_graph`` (or ``uns['monocle3_graph']``); needs at least two
+        dimensions.
+    ordering : default None
+        Optional dict from ``order_monocle3_cells``; if given, points are colored by pseudotime
+        (non-finite values shown as missing).
+
+    Returns
+    -------
+    plotnine ``ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_trajectory import plot_monocle3_graph
+    >>> fig = plot_monocle3_graph(graph, ordering=ordering)
     """
     from plotnine import ggplot, aes, geom_point, geom_segment, theme_bw
     if graph['embedding'].shape[1] < 2: raise ValueError('plot requires two dimensions')

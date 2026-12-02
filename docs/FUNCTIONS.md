@@ -48,6 +48,13 @@ Returns a JSON-serialisable resource policy for one FASTQ sample. Auto mode (no 
 
 **Returns:** `dict` with keys `mode` (`'auto'`/`'manual'`), `total_memory_gb`, `reserved_memory_gb`, `available_memory_gb`, `memory_gb`, `n_jobs`, `available_cpus`, `max_concurrent_samples` (1), `bam_sort_memory_gb`, `create_bam` (always `True`; fixed metadata), `reference_index_bytes`, `runtime_workspace_gb` (2.0), `policy` (`'single-sample-v1'`), `tier` and `reason`.
 
+**Example:**
+
+```python
+from sctidy.fastq_resources import resolve_fastq_resources
+resources = resolve_fastq_resources(memory_gb=64, n_jobs=16)
+```
+
 ### `sctidy.fastq_workflow`
 
 Single-sample 10x Gene Expression FASTQ orchestration: Cell Ranger `count` for gene counts, STARsolo for counts plus spliced/unspliced/ambiguous layers, and a unified entry that dispatches to the single-cell and spatial vendor workflows. With the default `run=False` every function only returns a plan (no writes, no subprocesses, no tool-availability check).
@@ -72,6 +79,14 @@ Unified FASTQ entry point that delegates to the existing vendor workflow for an 
 
 **Returns:** `dict` with keys `platform`, `status` (`'planned'`, `'validated'` or `'raw_only'`), `workflow` (the plan or executed plan, without data), `outputs` (paths such as `output_dir`, `run_dir`, `outs_dir`, `matrix_path`, `bam`, `native_gef`), `logs`, `validation`, `reader_options` and `result` (`ScTidyObject` only when `run=True` and `return_result=True`, else `None`).
 
+**Example:**
+
+```python
+from sctidy.fastq_workflow import run_omics_workflow
+result = run_omics_workflow(platform='single_cell', sample_id='PBMC1', output_dir='runs/',
+                            fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A')
+```
+
 #### `plan_cellranger_workflow`
 
 ```python
@@ -95,6 +110,13 @@ Plans a Cell Ranger `count` run (gene-expression counts only, BAM always request
 
 **Returns:** `dict` plan with keys including `resources`, `max_concurrent_samples`, `create_bam`, `sample_id`, `fastq_dir`, `transcriptome`, `include_introns`, `chemistry`, `n_jobs`, `memory_gb`, `output_dir`, `run_dir`, `matrix_dir`, `matrix_h5`, `matrix_path`, `bam`, `steps` (argv and cwd) and `tools`.
 
+**Example:**
+
+```python
+from sctidy.fastq_workflow import plan_cellranger_workflow
+plan = plan_cellranger_workflow('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', n_jobs=16, memory_gb=64)
+```
+
 #### `execute_cellranger_workflow`
 
 ```python
@@ -109,6 +131,14 @@ Executes a Cell Ranger plan after rebuilding it canonically from its inputs; a p
 | `run` | `False` | Bool; `True` launches Cell Ranger. |
 
 **Returns:** the input plan (`run=False`) or the canonical plan updated with execution fields (resolved tool path, `matrix_path`, `log_redaction`).
+
+**Example:**
+
+```python
+from sctidy.fastq_workflow import plan_cellranger_workflow, execute_cellranger_workflow
+plan = plan_cellranger_workflow('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', memory_gb=64)
+plan = execute_cellranger_workflow(plan, run=True)
+```
 
 #### `fastq_to_h5ad`
 
@@ -130,6 +160,14 @@ Thin wrapper of `fastq_to_object` that requires an explicit `output_h5ad` and re
 | `**kwargs` | — | Forwarded to `fastq_to_object`. |
 
 **Returns:** the plan when `run=False`; otherwise `AnnData`, or for `backend='both'` a `dict` `{'cellranger': AnnData, 'starsolo': AnnData}`.
+
+**Example:**
+
+```python
+from sctidy.fastq_workflow import fastq_to_h5ad
+adata = fastq_to_h5ad('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/',
+                      output_h5ad='PBMC1.h5ad', backend='cellranger', run=True)
+```
 
 #### `run_cellranger_workflow`
 
@@ -154,6 +192,13 @@ Plans, or with `run=True` runs, Cell Ranger `count` only; native H5, MTX and BAM
 | `run` | `False` | Bool; `True` launches Cell Ranger and checks that the BAM and a filtered H5 or complete MTX exist. |
 
 **Returns:** `dict` plan (same keys as `plan_cellranger_workflow`); after `run=True`, `matrix_path` points to the produced H5 (else MTX directory), `tools` holds the resolved executable and `log_redaction` lists the redacted log lines per file.
+
+**Example:**
+
+```python
+from sctidy.fastq_workflow import run_cellranger_workflow
+plan = run_cellranger_workflow('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', memory_gb=64, run=True)
+```
 
 #### `fastq_to_object`
 
@@ -188,6 +233,13 @@ Plans, or with `run=True` sequentially executes, explicit 10x counting backends 
 
 **Returns:** with `run=False`, the plan `dict` (for `'both'`, `{'cellranger': plan, 'starsolo': plan}`); with `run=True`, a `ScTidyObject` (for `'both'`, `{'cellranger': ScTidyObject, 'starsolo': ScTidyObject}`). Provenance (paths, argv, BAM, tools, resources) is stored in `adata.uns['sctidy']['fastq_workflow']`.
 
+**Example:**
+
+```python
+from sctidy.fastq_workflow import fastq_to_object
+obj = fastq_to_object('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', backend='cellranger', run=True)
+```
+
 ### `sctidy.starsolo_workflow`
 
 Explicit 10x 3' STARsolo planning and execution (Gene + Velocyto features, coordinate-sorted BAM with samtools verification) and import of existing STARsolo outputs as sparse count and splice layers.
@@ -218,6 +270,13 @@ Validates explicit inputs and returns a STAR command plan (`--soloType CB_UMI_Si
 
 **Returns:** `dict` plan with keys including `create_bam`, `resources`, `max_concurrent_samples`, `backend`, `sample_id`, `fastq_dir`, `genome_dir`, `whitelist`, `chemistry`, `strand`, `n_jobs`, `memory_gb`, `bam_sort_memory_gb`, `index_threads`, `index_file_bytes`, `output_dir`, `run_dir`, `bam`, `bai`, `tools`, `gzip` and `steps`.
 
+**Example:**
+
+```python
+from sctidy.starsolo_workflow import plan_starsolo_workflow
+plan = plan_starsolo_workflow('PBMC1', 'fastq/', 'star_index/', '3M-february-2018.txt', 'runs/', chemistry='10x_3prime_v3', memory_gb=64)
+```
+
 #### `run_starsolo`
 
 ```python
@@ -245,6 +304,13 @@ Builds the plan of `plan_starsolo_workflow`; with `run=True` it runs STAR, then 
 
 **Returns:** the plan `dict`; after execution, `tools` holds resolved executable paths and each samtools step records its `returncode`.
 
+**Example:**
+
+```python
+from sctidy.starsolo_workflow import run_starsolo
+plan = run_starsolo('PBMC1', 'fastq/', 'star_index/', '3M-february-2018.txt', 'runs/', chemistry='10x_3prime_v3', memory_gb=64, run=True)
+```
+
 #### `read_starsolo_velocity`
 
 ```python
@@ -262,6 +328,12 @@ Reads an existing STARsolo run without running tools: `Solo.out/Gene/filtered` c
 
 **Returns:** `ScTidyObject` with sparse `X`/`layers['counts']` (Gene counts) and `spliced`, `unspliced`, `ambiguous` layers; provenance (paths, `velocity_matrix_scope`, STAR version and command from `Log.out`, strand, extra cell/gene counts) is in `uns['sctidy']['fastq_workflow']`.
 
+**Example:**
+
+```python
+from sctidy.starsolo_workflow import read_starsolo_velocity
+obj = read_starsolo_velocity('runs/PBMC1', sample_id='PBMC1', output_h5ad='PBMC1_velocity.h5ad')
+```
 
 ### `sctidy.spatial_fastq`
 
@@ -292,6 +364,13 @@ Validates explicit inputs and returns a one-step `spaceranger count` plan (with 
 
 **Returns:** `dict` plan with keys `backend` (`'spaceranger'`), `assay` (`'visium_fresh_frozen'`), `sample_id`, `fastq_dir`, `transcriptome`, `slide`, `area`, `image`, `probe_set` (`None`), `n_jobs`, `memory_gb`, `resources`, `create_bam`, `slidefile`, `cytaimage`, `output_dir`, `run_dir`, `outs_dir`, `bam`, `tools` and `steps` (one `spaceranger_count` argv step).
 
+**Example:**
+
+```python
+from sctidy.spatial_fastq import plan_visium_workflow
+plan = plan_visium_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='V19L01-041', area='C1', image='tissue_HE.tif')
+```
+
 #### `plan_visium_hd_workflow`
 
 ```python
@@ -320,6 +399,14 @@ As `plan_visium_workflow`, for the Visium HD probe-based assay; adds `--probe-se
 
 **Returns:** `dict` plan with the keys of `plan_visium_workflow` (`assay='visium_hd_probe'`, `probe_set` and `cytaimage` set) plus `bin_size`.
 
+**Example:**
+
+```python
+from sctidy.spatial_fastq import plan_visium_hd_workflow
+plan = plan_visium_hd_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='H1-YD7CDZK', area='A1', image='tissue_HE.tif',
+                               probe_set='Visium_Human_Transcriptome_Probe_Set_v2.0.csv', cytaimage='cytassist.tif', bin_size=8)
+```
+
 #### `import_visium_result`
 
 ```python
@@ -336,6 +423,13 @@ Explicit in-memory import of an existing Space Ranger `outs` directory via `read
 | `**kwargs` | — | Forwarded to `read_visium` (`library_id`, `tissue_only`, `positions_file`, `load_images`, `image_resolution`). |
 
 **Returns:** `anndata.AnnData` as returned by `read_visium`.
+
+**Example:**
+
+```python
+from sctidy.spatial_fastq import import_visium_result
+adata = import_visium_result('spaceranger_runs/S1/outs', sample_id='S1', matrix_file='filtered_feature_bc_matrix.h5')
+```
 
 #### `import_visium_hd_result`
 
@@ -354,6 +448,13 @@ Explicit in-memory import of one Visium HD square-bin output via `read_visium_hd
 | `**kwargs` | — | Forwarded to `read_visium_hd` (`library_id`, `tissue_only`, `positions_file`, `load_images`, `image_resolution`). |
 
 **Returns:** `anndata.AnnData` as returned by `read_visium_hd`.
+
+**Example:**
+
+```python
+from sctidy.spatial_fastq import import_visium_hd_result
+adata = import_visium_hd_result('spaceranger_runs/S1/outs', sample_id='S1', bin_size=8, matrix_file='filtered_feature_bc_matrix.h5')
+```
 
 #### `execute_visium_workflow`
 
@@ -374,6 +475,14 @@ Executes a plan from `plan_visium_workflow` or `plan_visium_hd_workflow`. With `
 
 **Returns:** with `run=False`, the input plan; with `run=True`, a copy of the plan with `steps[0]['returncode']`, `log`, `log_redaction`, `verified_output` (`n_obs`, `n_vars`) and `status='validated'`.
 
+**Example:**
+
+```python
+from sctidy.spatial_fastq import plan_visium_workflow, execute_visium_workflow
+plan = plan_visium_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='V19L01-041', area='C1', image='tissue_HE.tif')
+plan = execute_visium_workflow(plan, platform='visium', run=True)
+```
+
 #### `run_visium_workflow`
 
 ```python
@@ -393,6 +502,13 @@ run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, loa
 
 **Returns:** the plan `dict`, or the validated plan copy when `run=True` (see `execute_visium_workflow`).
 
+**Example:**
+
+```python
+from sctidy.spatial_fastq import run_visium_workflow
+plan = run_visium_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='V19L01-041', area='C1', image='tissue_HE.tif', run=True)
+```
+
 #### `run_visium_hd_workflow`
 
 ```python
@@ -411,6 +527,14 @@ run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, 
 | `**kwargs` | — | Keyword arguments forwarded to `plan_visium_hd_workflow`. |
 
 **Returns:** the plan `dict`, or the validated plan copy when `run=True` (see `execute_visium_workflow`).
+
+**Example:**
+
+```python
+from sctidy.spatial_fastq import run_visium_hd_workflow
+plan = run_visium_hd_workflow('S1', 'fastq/', 'spaceranger_runs/', transcriptome='refdata-gex-GRCh38-2020-A', slide='H1-YD7CDZK', area='A1', image='tissue_HE.tif',
+                               probe_set='Visium_Human_Transcriptome_Probe_Set_v2.0.csv', cytaimage='cytassist.tif', bin_size=8, run=True)
+```
 
 #### `plan_stereoseq_workflow`
 
@@ -448,6 +572,15 @@ Plans one SAW 8.3 `saw count --omics=transcriptomics` run from explicit inputs; 
 
 **Returns:** `dict` plan with keys `backend` (`'saw_8.3_count'`), `sample_id`, `output_dir`, `chip_sn`, `chip_mask`, `fastq_r1`, `fastq_r2`, `fastq_stage_dir`, `staged_fastq_r1`, `staged_fastq_r2`, `kit_version`, `sequencing_type`, `organism`, `tissue`, `reference`, `n_jobs`, `memory_gb`, `resources`, `rrna_remove`, `uniquely_mapped_only`, `no_bam`, `create_bam`, `image`, `skip_cellbin`, `create_gem`, `read_matrix`, `bin_size`, `tools`, `run_dir`, `outs_dir`, `native_gef`, `gem_path`, `bam_dir`, `saw_config` and `steps`.
 
+**Example:**
+
+```python
+from sctidy.spatial_fastq import plan_stereoseq_workflow
+plan = plan_stereoseq_workflow('S1', 'saw_runs/', saw='saw', chip_sn='C04042E3', chip_mask='C04042E3.barcodeToPos.h5',
+    fastq_r1=['lane1_1.fq.gz'], fastq_r2=['lane1_2.fq.gz'], kit_version='Stereo-seq T FF V1.2',
+    sequencing_type='PE100_50+100', organism='Mouse', tissue='Brain', reference='saw_reference/mouse', memory_gb=128)
+```
+
 #### `execute_stereoseq_workflow`
 
 ```python
@@ -463,6 +596,16 @@ Executes a `plan_stereoseq_workflow` plan. With `run=True` the plan is rebuilt c
 | `return_result` | `False` | Bool; `True` adds the validated `AnnData` under the `result` key. |
 
 **Returns:** with `run=False`, the input plan; with `run=True`, a copy with `log`, `saw_version`, `steps[0]['returncode']`, `log_redaction`, `verified_output` (`n_obs`, `n_vars`, `total_counts`), `status='validated'` and, if requested, `result`.
+
+**Example:**
+
+```python
+from sctidy.spatial_fastq import plan_stereoseq_workflow, execute_stereoseq_workflow
+plan = plan_stereoseq_workflow('S1', 'saw_runs/', saw='saw', chip_sn='C04042E3', chip_mask='C04042E3.barcodeToPos.h5',
+    fastq_r1=['lane1_1.fq.gz'], fastq_r2=['lane1_2.fq.gz'], kit_version='Stereo-seq T FF V1.2',
+    sequencing_type='PE100_50+100', organism='Mouse', tissue='Brain', reference='saw_reference/mouse', memory_gb=128)
+result = execute_stereoseq_workflow(plan, run=True, return_result=True)
+```
 
 #### `run_stereoseq_workflow`
 
@@ -481,6 +624,15 @@ run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs)
 
 **Returns:** as `execute_stereoseq_workflow`.
 
+**Example:**
+
+```python
+from sctidy.spatial_fastq import run_stereoseq_workflow
+result = run_stereoseq_workflow('S1', 'saw_runs/', saw='saw', chip_sn='C04042E3', chip_mask='C04042E3.barcodeToPos.h5',
+    fastq_r1=['lane1_1.fq.gz'], fastq_r2=['lane1_2.fq.gz'], kit_version='Stereo-seq T FF V1.2',
+    sequencing_type='PE100_50+100', organism='Mouse', tissue='Brain', reference='saw_reference/mouse', memory_gb=128, run=True, return_result=True)
+```
+
 #### `import_stereoseq_result`
 
 ```python
@@ -497,6 +649,13 @@ Reads an explicitly named SAW square-bin GEF or molecule GEM file with `read_ste
 | `**kwargs` | — | Forwarded to `read_stereoseq` (`library_id`, `lattice_pitch`, `lattice_pitch_unit`, `origin`, `y_direction`). |
 
 **Returns:** `anndata.AnnData` as returned by `read_stereoseq`.
+
+**Example:**
+
+```python
+from sctidy.spatial_fastq import import_stereoseq_result
+adata = import_stereoseq_result('C04042E3.tissue.gef', sample_id='S1', bin_size=50)
+```
 
 ### `sctidy.spatial_io`
 
@@ -523,6 +682,13 @@ Reads one Space Ranger `outs` directory: the 10x matrix (validated as counts) is
 
 **Returns:** `anndata.AnnData` with sparse raw counts in `X` and `layers['counts']`, obs columns from the positions table plus `original_barcode`, `sample_id`, `library_id`, `platform` (`'visium'`), `observation_unit` (`'spot'`), `obsm['spatial']`, `uns['spatial'][library_id]` (coordinate metadata, images, scalefactors) and import provenance in `uns['sctidy']['import']`.
 
+**Example:**
+
+```python
+from sctidy.spatial_io import read_visium
+adata = read_visium('spaceranger_runs/S1/outs', sample_id='S1', tissue_only=True, load_images=True)
+```
+
 #### `read_visium_hd`
 
 ```python
@@ -545,6 +711,13 @@ Reads exactly one Visium HD square-bin directory (`square_002um`, `square_008um`
 
 **Returns:** `anndata.AnnData` with the layout of `read_visium`, with `platform='visium_hd'`, `observation_unit='square_bin'` and `bin_size` (micrometer) in the coordinate metadata.
 
+**Example:**
+
+```python
+from sctidy.spatial_io import read_visium_hd
+adata = read_visium_hd('spaceranger_runs/S1/outs', sample_id='S1', bin_size=8)
+```
+
 #### `read_stereoseq`
 
 ```python
@@ -565,6 +738,13 @@ Aggregates a SAW 8 square-bin GEF (`geneExp/bin1` is read and re-binned) or a bi
 | `y_direction` | `'unknown'` | `'unknown'`, `'up'` or `'down'`, recorded in the metadata. |
 
 **Returns:** `anndata.AnnData` with sparse integer counts in `X` and `layers['counts']`, obs columns `bin_x`, `bin_y`, `original_barcode`, `sample_id`, `library_id`, `platform` (`'stereoseq'`), `observation_unit` (`'square_bin'`), var sorted by gene ID with optional `gene_name`, `obsm['spatial']` (bin lower edges, bin index x `bin_size`), coordinate metadata (offsets, units, and `physical_bin_size` when a pitch is declared) in `uns['spatial'][library_id]`, and provenance in `uns['sctidy']['import']`.
+
+**Example:**
+
+```python
+from sctidy.spatial_io import read_stereoseq
+adata = read_stereoseq('C04042E3.tissue.gef', sample_id='S1', bin_size=50, lattice_pitch=500, lattice_pitch_unit='nm')
+```
 
 ### `sctidy.object_io`
 
@@ -595,6 +775,13 @@ Reads trusted Seurat collections (RDS/RData) sequentially into a dictionary of i
 
 **Returns:** `dict` mapping output key -> `ScTidyObject`; each object records its batch selection in `uns['sctidy']['import']['batch_selection']`.
 
+**Example:**
+
+```python
+from sctidy.object_io import read_sc_objects
+objects = read_sc_objects({'ctrl': 'ctrl.rds', 'treated': 'treated.rds'}, data_layer='data')
+```
+
 #### `create_sc_object`
 
 ```python
@@ -614,6 +801,13 @@ Creates a `ScTidyObject` from an observations-by-features matrix. For single-cel
 | `value_type` | `None` | Bulk only (must stay `None` for single cell): `'counts'`, `'tpm'`, `'fpkm'`, `'protein'` or `'log_expression'`. |
 
 **Returns:** `ScTidyObject`. Bulk objects record `data_type` and `value_type` in `uns['sctidy']`; bulk counts are also stored in `layers['counts']`.
+
+**Example:**
+
+```python
+from sctidy.object_io import create_sc_object
+obj = create_sc_object(counts_df, obs=cell_metadata)
+```
 
 #### `read_sc_object`
 
@@ -653,6 +847,13 @@ Reads one single-cell, spatial or bulk input into one `ScTidyObject`. Options th
 
 **Returns:** `ScTidyObject`.
 
+**Example:**
+
+```python
+from sctidy.object_io import read_sc_object
+obj = read_sc_object('pbmc_filtered.h5ad', format='h5ad')
+```
+
 ### `sctidy.sc_input`
 
 Read-only, issue-only checks of an explicitly selected raw-count source before single-cell QC.
@@ -676,6 +877,13 @@ Checks obs/feature IDs and column names, the source registry in `uns['sctidy']`,
 | `cell_calling` | `'unknown'` | Declared upstream cell calling: `'unknown'` (info row), `'filtered'` or `'raw_droplets'` (warning row). |
 
 **Returns:** `pandas.DataFrame` with columns `severity` (`'error'`, `'warning'` or `'info'`), `check`, `message` and `n_affected` (nullable integer). An empty table means no issues in the checks performed, not downstream readiness.
+
+**Example:**
+
+```python
+from sctidy.sc_input import check_sc_input
+issues = check_sc_input(obj, source='layer:counts', sample_column='sample', species='human', cell_calling='filtered')
+```
 
 ### `sctidy.r_object_bridge`
 
@@ -721,6 +929,995 @@ Analysis aliases (each delegates to the named function):
 - Velocity and fate: `PrepareVelocityInput`, `RunVelocity`, `PlotRnaVelocity`, `PlotVelocityResult` (`velocity_analysis`), `RunCellRankTransition`, `RunCellRankFate`, `PlotCellRankResult` (`cellrank_analysis`).
 - Cell-cell communication: `RunNicheNet` (`run_nichenet`).
 
+**Example:**
+
+```python
+from sctidy.sc_tidy_object import ScTidyObject
+obj = ScTidyObject(adata, validate='strict')
+```
+
+##### `ScTidyObject.filter`
+
+Delegates to `sctidy.verbs.filter`.
+
+**Example:**
+
+```python
+obj = obj.filter("pct_mt < 5", "nCount_RNA > 500")
+```
+
+##### `ScTidyObject.arrange`
+
+Delegates to `sctidy.verbs.arrange`.
+
+**Example:**
+
+```python
+obj = obj.arrange('sample', 'nCount_RNA')
+```
+
+##### `ScTidyObject.select`
+
+Delegates to `sctidy.verbs.select`.
+
+**Example:**
+
+```python
+obj = obj.select('sample', 'celltype', 'pct_mt')
+```
+
+##### `ScTidyObject.select_features`
+
+Delegates to `sctidy.verbs.select_features`.
+
+**Example:**
+
+```python
+obj = obj.select_features('highly_variable')
+```
+
+##### `ScTidyObject.mutate`
+
+Delegates to `sctidy.verbs.mutate`.
+
+**Example:**
+
+```python
+obj = obj.mutate(high_mt='pct_mt > 10')
+```
+
+##### `ScTidyObject.subset`
+
+Delegates to `sctidy.verbs.subset`.
+
+**Example:**
+
+```python
+obj = obj.subset(cells="celltype == 'T cell'", features=['CD3E', 'CD3D', 'CD8A'])
+```
+
+##### `ScTidyObject.fetch`
+
+Delegates to `sctidy.verbs.fetch`.
+
+**Example:**
+
+```python
+df = obj.fetch('celltype', 'CD3E', 'MS4A1', layer='lognorm')
+```
+
+##### `ScTidyObject.count`
+
+Delegates to `sctidy.verbs.count`.
+
+**Example:**
+
+```python
+counts = obj.count('sample', 'celltype', prop=True)
+```
+
+##### `ScTidyObject.group_by`
+
+Delegates to `sctidy.verbs.group_by`.
+
+**Example:**
+
+```python
+grouped = obj.group_by('sample')
+```
+
+##### `ScTidyObject.summarise`
+
+Delegates to `sctidy.verbs.summarise`.
+
+**Example:**
+
+```python
+summary = obj.summarise(by='celltype', mean_pct_mt=('pct_mt', 'mean'))
+```
+
+##### `ScTidyObject.slice_head`
+
+Delegates to `sctidy.verbs.slice_head`.
+
+**Example:**
+
+```python
+obj = obj.slice_head(n=100, by='celltype', order_by='nCount_RNA')
+```
+
+##### `ScTidyObject.slice_sample`
+
+Delegates to `sctidy.verbs.slice_sample`.
+
+**Example:**
+
+```python
+obj = obj.slice_sample(n=500, by='sample', random_seed=1)
+```
+
+##### `ScTidyObject.distinct`
+
+Delegates to `sctidy.verbs.distinct`.
+
+**Example:**
+
+```python
+obj = obj.distinct('sample', 'celltype')
+```
+
+##### `ScTidyObject.rename`
+
+Delegates to `sctidy.verbs.rename`.
+
+**Example:**
+
+```python
+obj = obj.rename({'celltype': 'cell_type'})
+```
+
+##### `ScTidyObject.separate`
+
+Delegates to `sctidy.verbs.separate`.
+
+**Example:**
+
+```python
+obj = obj.separate('sample', ['donor', 'timepoint'], sep='_')
+```
+
+##### `ScTidyObject.unite`
+
+Delegates to `sctidy.verbs.unite`.
+
+**Example:**
+
+```python
+obj = obj.unite('sample_celltype', 'sample', 'celltype', remove=False)
+```
+
+##### `ScTidyObject.join`
+
+Delegates to `sctidy.verbs.join`.
+
+**Example:**
+
+```python
+obj = obj.join(sample_info, by='sample')
+```
+
+##### `ScTidyObject.validate`
+
+Checks the AnnData and the `uns['sctidy']` registry.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `strict` | `False` | Bool; `True` also checks that the schema version is `'1.0'` and that every registered source, reduction and default exists with valid dimensions. |
+
+**Returns:** dict `{'cells', 'features', 'registered'}`.
+
+**Example:**
+
+```python
+report = obj.validate(strict=True)
+```
+
+##### `ScTidyObject.expression`
+
+Expression matrix from a registered source (see `get_expression`); sparse storage is kept.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | `None` | `'X'`, `'raw'` or `'layer:<name>'`; `None` uses the registered default source (an error if none is registered). |
+| `obs_ids` | `None` | Cell IDs to select, in the requested order; `None` keeps all cells. |
+| `feature_ids` | `None` | Feature IDs to select, in the requested order; `None` keeps all features. |
+| `copy` | `True` | Bool; return a copy instead of a view of the stored matrix. |
+
+**Returns:** the selected expression matrix with its axes (as `get_expression`).
+
+**Example:**
+
+```python
+mat = obj.expression(source='layer:counts', feature_ids=['CD3E', 'MS4A1'])
+```
+
+##### `ScTidyObject.embedding`
+
+A registered reduction or `obsm` key as a table aligned to cell IDs (see `get_embedding`).
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `name` | `None` | Registered reduction name (e.g. `'umap'`) or an `obsm` key starting with `X_`; `None` uses the registered default reduction. |
+
+**Returns:** DataFrame of embedding coordinates indexed by cell.
+
+**Example:**
+
+```python
+umap = obj.embedding('umap')
+```
+
+##### `ScTidyObject.PreprocessCDS`
+
+Delegates to `sctidy.monocle3_preprocessing.preprocess_monocle3_cds`.
+
+**Example:**
+
+```python
+obj = obj.PreprocessCDS(counts_layer='counts', method='PCA', n_dims=50)
+```
+
+##### `ScTidyObject.AlignCDS`
+
+Delegates to `sctidy.monocle3_alignment.align_monocle3_cds`.
+
+**Example:**
+
+```python
+obj = obj.AlignCDS(reduction='monocle3_pca', alignment_group='sample')
+```
+
+##### `ScTidyObject.ReduceDimension`
+
+Delegates to `sctidy.monocle3_preprocessing.reduce_monocle3_dimension`.
+
+**Example:**
+
+```python
+obj = obj.ReduceDimension(reduction='monocle3_aligned')
+```
+
+##### `ScTidyObject.ClusterCells`
+
+Delegates to `sctidy.monocle3_clustering.cluster_monocle3_cells`.
+
+**Example:**
+
+```python
+obj = obj.ClusterCells(reduction='monocle3_umap', k=20)
+```
+
+##### `ScTidyObject.LearnMonocle3Graph`
+
+Delegates to `sctidy.monocle3_trajectory.learn_monocle3_graph`.
+
+**Example:**
+
+```python
+obj = obj.LearnMonocle3Graph(reduction='monocle3_umap', partitions='monocle3_partitions', clusters='monocle3_clusters')
+```
+
+##### `ScTidyObject.OrderMonocle3Cells`
+
+Delegates to `sctidy.monocle3_trajectory.order_monocle3_cells`.
+
+**Example:**
+
+```python
+obj = obj.OrderMonocle3Cells(root_pr_nodes=['Y_1'])
+```
+
+##### `ScTidyObject.results`
+
+Deep copy of a recorded result in `uns['sctidy']['analyses']`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `kind` | — | Analysis kind recorded under `uns['sctidy']['analyses']`. |
+| `name` | `None` | Result name within that kind; `None` returns the whole kind. |
+
+**Returns:** deep copy of the recorded result.
+
+**Example:**
+
+```python
+velocity_record = obj.results('velocity')
+```
+
+##### `ScTidyObject.SetIdents`
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `column` | — | Existing categorical (or string) obs column to register as the active identity. |
+| `levels` | `None` | Sequence of unique, nonempty string categories giving the level order; `None` keeps existing categorical levels. |
+| `ordered` | `None` | Bool or `None`; whether the categorical is ordered (`None` keeps the current setting). |
+| `inplace` | `False` | Modify this object instead of returning a copy. |
+
+**Returns:** `ScTidyObject` with the identity registered (`self` when `inplace=True`).
+
+**Example:**
+
+```python
+obj = obj.SetIdents('celltype')
+```
+
+##### `ScTidyObject.SetDefaultSource`
+
+Registers the default expression source used by `expression()` and by methods called without `source`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | `'X'`, `'raw'` or `'layer:<name>'`; the matrix must exist. |
+| `inplace` | `False` | Modify this object instead of returning a copy. |
+
+**Returns:** `ScTidyObject` with the default registered (`self` when `inplace=True`).
+
+**Example:**
+
+```python
+obj = obj.SetDefaultSource('layer:lognorm')
+```
+
+##### `ScTidyObject.SummarizeCelltypeStateExpression`
+
+Delegates to `sctidy.sc_expression_comparison.summarize_celltype_state_expression`.
+
+**Example:**
+
+```python
+comparison = obj.SummarizeCelltypeStateExpression(source='layer:counts', group_1=('T cell', 'stim'), group_2=('T cell', 'ctrl'), cell_type_column='celltype', state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1)
+```
+
+##### `ScTidyObject.SummarizeStateExpression`
+
+Delegates to `sctidy.sc_expression_comparison.summarize_state_expression`.
+
+**Example:**
+
+```python
+comparison = obj.SummarizeStateExpression(source='layer:counts', state_values=('stim', 'ctrl'), state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1)
+```
+
+##### `ScTidyObject.SummarizeClusterTransitions`
+
+Delegates to `sctidy.sc_cluster_visualization.summarize_cluster_transitions`.
+
+**Example:**
+
+```python
+transitions = obj.SummarizeClusterTransitions(prefix='seurat_louvain_res_', reduction='umap')
+```
+
+##### `ScTidyObject.PlotSeuratClustreeOverlay`
+
+Runs `prepare_clustree_overlay` on this object and draws it with `plot_seurat_clustree_overlay`.
+
+Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `**plot_options` | — | Forwarded to `plot_seurat_clustree_overlay`. |
+
+**Returns:** the clustree overlay plot (as `plot_seurat_clustree_overlay`).
+
+**Example:**
+
+```python
+plot = obj.PlotSeuratClustreeOverlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
+```
+
+##### `ScTidyObject.TransferCellLabels`
+
+Delegates to `sctidy.sc_annotation_transfer.transfer_cell_labels`.
+
+**Example:**
+
+```python
+obj = obj.TransferCellLabels(ref, columns=['celltype'], unmatched='keep', source_only='ignore')
+```
+
+##### `ScTidyObject.PredictCellLabels`
+
+Delegates to `sctidy.sc_label_prediction.predict_cell_labels`.
+
+**Example:**
+
+```python
+predictions = obj.PredictCellLabels(ref, label_column='celltype', reference_source='layer:lognorm', query_source='layer:lognorm', same_scale=True, scale_description='log1p of counts per 10,000')
+```
+
+##### `ScTidyObject.FindTransferAnchors`
+
+Delegates to `sctidy.sc_anchor_transfer.find_transfer_anchors`.
+
+**Example:**
+
+```python
+anchors = obj.FindTransferAnchors(ref, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', reduction='pcaproject', n_pcs=30)
+```
+
+##### `ScTidyObject.ApplyCellLabelPrediction`
+
+Delegates to `sctidy.sc_label_prediction.apply_cell_label_prediction`.
+
+**Example:**
+
+```python
+obj = obj.ApplyCellLabelPrediction(predictions)
+```
+
+##### `ScTidyObject.SplitBySample`
+
+Delegates to `sctidy.sc_sample_split.split_by_sample`.
+
+**Example:**
+
+```python
+children = obj.SplitBySample(sample_column='sample')
+```
+
+##### `ScTidyObject.SplitByIdent`
+
+Delegates to `sctidy.sc_sample_split.split_by_ident`.
+
+**Example:**
+
+```python
+per_sample = obj.SplitByIdent(source='layer:counts', identity_column='sample', species='human')
+```
+
+##### `ScTidyObject.RenameCellsToBarcode`
+
+Delegates to `sctidy.sc_sample_split.rename_cells_to_barcode`.
+
+**Example:**
+
+```python
+obj = obj.RenameCellsToBarcode()
+```
+
+##### `ScTidyObject.RemoveCellPrefix`
+
+Delegates to `sctidy.sc_sample_split.remove_cell_prefix`.
+
+**Example:**
+
+```python
+obj = obj.RemoveCellPrefix(identity_column='sample')
+```
+
+##### `ScTidyObject.RunSubclusterWorkflow`
+
+Delegates to `sctidy.sc_subcluster.run_subcluster_workflow`.
+
+**Example:**
+
+```python
+sub = obj.RunSubclusterWorkflow(mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
+```
+
+##### `ScTidyObject.RunClustering`
+
+Delegates to `sctidy.sc_clustering.run_clustering`.
+
+**Example:**
+
+```python
+obj = obj.RunClustering(reduction='pca_harmony', resolutions=[0.2, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
+```
+
+##### `ScTidyObject.RunHarmony`
+
+Delegates to `sctidy.sc_integration.run_harmony`.
+
+**Example:**
+
+```python
+obj = obj.RunHarmony(batch_column='sample', reduction='pca')
+```
+
+##### `ScTidyObject.IntegrateLayers`
+
+Delegates to `sctidy.sc_seurat_integration.run_seurat_integration`.
+
+**Example:**
+
+```python
+obj = obj.IntegrateLayers(source='layer:lognorm', batch_column='sample', method='rpca', dims=30)
+```
+
+##### `ScTidyObject.SCTransform`
+
+Delegates to `sctidy.sc_sctransform.run_sctransform`.
+
+**Example:**
+
+```python
+obj = obj.SCTransform(source='layer:counts', variable_features_n=3000)
+```
+
+##### `ScTidyObject.PrepareVelocityInput`
+
+Delegates to `sctidy.velocity_analysis.prepare_velocity_input`.
+
+**Example:**
+
+```python
+obj = obj.PrepareVelocityInput(velocity_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced', cell_policy='intersection')
+```
+
+##### `ScTidyObject.RunVelocity`
+
+Delegates to `sctidy.velocity_analysis.run_velocity`.
+
+**Example:**
+
+```python
+obj = obj.RunVelocity(counts_source='layer:counts', n_top_genes=2000)
+```
+
+##### `ScTidyObject.PlotRnaVelocity`
+
+Delegates to `sctidy.velocity_analysis.plot_rna_velocity`.
+
+**Example:**
+
+```python
+ax = obj.PlotRnaVelocity(color='celltype', plot='stream')
+```
+
+##### `ScTidyObject.PlotVelocityResult`
+
+Delegates to `sctidy.velocity_analysis.plot_velocity_result`.
+
+**Example:**
+
+```python
+figs = obj.PlotVelocityResult(method='scvelo', annotation_column='celltype')
+```
+
+##### `ScTidyObject.RunCellRankTransition`
+
+Delegates to `sctidy.cellrank_analysis.run_cellrank_transition`.
+
+**Example:**
+
+```python
+obj = obj.RunCellRankTransition()
+```
+
+##### `ScTidyObject.RunCellRankFate`
+
+Delegates to `sctidy.cellrank_analysis.run_cellrank_fate`.
+
+**Example:**
+
+```python
+plasma_cells = obj.meta.index[obj.meta['celltype'] == 'Plasma cell'].tolist()
+obj = obj.RunCellRankFate(terminal_states={'Plasma': plasma_cells})
+```
+
+##### `ScTidyObject.PlotCellRankResult`
+
+Delegates to `sctidy.cellrank_analysis.plot_cellrank_result`.
+
+**Example:**
+
+```python
+figs = obj.PlotCellRankResult()
+```
+
+##### `ScTidyObject.AnnotateScFeatures`
+
+Delegates to `sctidy.sc_features.annotate_sc_features`.
+
+**Example:**
+
+```python
+obj = obj.AnnotateScFeatures(species='human', from_type='SYMBOL')
+```
+
+##### `ScTidyObject.CalculateQC`
+
+Delegates to `sctidy.sc_qc.calculate_qc`.
+
+**Example:**
+
+```python
+obj = obj.CalculateQC(source='layer:counts')
+```
+
+##### `ScTidyObject.CalculateGeneQC`
+
+Delegates to `sctidy.sc_qc.calculate_gene_qc`.
+
+**Example:**
+
+```python
+obj = obj.CalculateGeneQC(source='layer:counts')
+```
+
+##### `ScTidyObject.CalculateQCMetrics`
+
+Delegates to `sctidy.sc_qc.calculate_qc_metrics`.
+
+**Example:**
+
+```python
+obj = obj.CalculateQCMetrics(source='layer:counts')
+```
+
+##### `ScTidyObject.PreviewQC`
+
+Delegates to `sctidy.sc_qc.preview_qc`.
+
+**Example:**
+
+```python
+qc_report = obj.PreviewQC(method='mad', batch_column='sample', n_mads=4)
+```
+
+##### `ScTidyObject.FilterQC`
+
+Delegates to `sctidy.sc_qc_filter.filter_qc`.
+
+**Example:**
+
+```python
+obj = obj.FilterQC(method='fixed', thresholds={'nCount_RNA': (500, None), 'pct_mt': (None, 20)})
+```
+
+##### `ScTidyObject.CallDropletCells`
+
+Delegates to `sctidy.sc_cell_calling.call_droplet_cells`.
+
+**Example:**
+
+```python
+droplets = obj.CallDropletCells(raw_droplets=True, source='layer:counts', library_column='sample', lower=100)
+```
+
+##### `ScTidyObject.RunScrublet`
+
+Delegates to `sctidy.sc_doublets.run_scrublet`.
+
+**Example:**
+
+```python
+obj = obj.RunScrublet(source='layer:counts', library_column='sample', expected_doublet_rate=0.08)
+```
+
+##### `ScTidyObject.RunScDblFinder`
+
+Delegates to `sctidy.sc_doublets.run_scdblfinder`.
+
+**Example:**
+
+```python
+obj = obj.RunScDblFinder(source='layer:counts', library_column='sample', expected_doublet_rate=0.08)
+```
+
+##### `ScTidyObject.RemoveDoublets`
+
+Delegates to `sctidy.sc_doublets.remove_doublets`.
+
+**Example:**
+
+```python
+obj = obj.RemoveDoublets(method='scrublet', unassessed='keep')
+```
+
+##### `ScTidyObject.FlagSCQC`
+
+Delegates to `sctidy.sc_qc_flags.flag_sc_qc`.
+
+**Example:**
+
+```python
+obj = obj.FlagSCQC(method='mad', batch_column='sample')
+```
+
+##### `ScTidyObject.FilterFlaggedCells`
+
+Delegates to `sctidy.sc_qc_flags.filter_flagged_cells`.
+
+**Example:**
+
+```python
+obj = obj.FilterFlaggedCells(sample_column='sample')
+```
+
+##### `ScTidyObject.SummarizeCellRetention`
+
+Delegates to `sctidy.sc_qc_flags.summarize_cell_retention`.
+
+**Example:**
+
+```python
+retention = obj.SummarizeCellRetention(sample_column='sample')
+```
+
+##### `ScTidyObject.AnnotateCellsManual`
+
+Delegates to `sctidy.sc_annotation.annotate_cells_manual`.
+
+**Example:**
+
+```python
+obj = obj.AnnotateCellsManual(groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual')
+```
+
+##### `ScTidyObject.SummarizeCelltypeQC`
+
+Delegates to `sctidy.sc_annotation.summarize_celltype_qc`.
+
+**Example:**
+
+```python
+qc_table = obj.SummarizeCelltypeQC(sample_column='sample', cell_type_column='celltype')
+```
+
+##### `ScTidyObject.CheckScInput`
+
+Delegates to `sctidy.sc_input.check_sc_input`.
+
+**Example:**
+
+```python
+issues = obj.CheckScInput(source='layer:counts', sample_column='sample', species='human', cell_calling='filtered')
+```
+
+##### `ScTidyObject.DownsampleCells`
+
+Delegates to `sctidy.sc_trajectory_input.downsample_cells`.
+
+**Example:**
+
+```python
+obj = obj.DownsampleCells(groupby='celltype', target_cells=5000)
+```
+
+##### `ScTidyObject.BuildTrajectoryInput`
+
+Delegates to `sctidy.sc_trajectory_input.build_trajectory_input`.
+
+**Example:**
+
+```python
+obj = obj.BuildTrajectoryInput(source='layer:counts', groupby='celltype')
+```
+
+##### `ScTidyObject.PrepareTrajectoryInput`
+
+Delegates to `sctidy.sc_trajectory_input.prepare_trajectory_input`.
+
+**Example:**
+
+```python
+obj = obj.PrepareTrajectoryInput(source='layer:counts', groupby='celltype', target_cells=3000, balance_samples=True, sample_column='sample')
+```
+
+##### `ScTidyObject.RunPAGA`
+
+Delegates to `sctidy.sc_trajectory.run_paga`.
+
+**Example:**
+
+```python
+obj = obj.RunPAGA(groupby='celltype', neighbors_key='neighbors')
+```
+
+##### `ScTidyObject.RunDPT`
+
+Delegates to `sctidy.sc_trajectory.run_dpt`.
+
+**Example:**
+
+```python
+obj = obj.RunDPT(root_cell='AAACCTGAGAAACCAT-1', neighbors_key='neighbors')
+```
+
+##### `ScTidyObject.SelectPseudotimeCompositionBins`
+
+Delegates to `sctidy.sc_pseudotime_composition.select_pseudotime_composition_bins`.
+
+**Example:**
+
+```python
+bins = obj.SelectPseudotimeCompositionBins(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype', sample_column='sample')
+```
+
+##### `ScTidyObject.ComparePseudotimeCompositionBinSensitivity`
+
+Delegates to `sctidy.sc_pseudotime_composition.compare_pseudotime_composition_bin_sensitivity`.
+
+**Example:**
+
+```python
+sensitivity = obj.ComparePseudotimeCompositionBinSensitivity(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype', min_cells_values=(10, 20, 30))
+```
+
+##### `ScTidyObject.ApplyPseudotimeCompositionBins`
+
+Delegates to `sctidy.sc_pseudotime_composition.apply_pseudotime_composition_bins`.
+
+**Example:**
+
+```python
+bins = obj.SelectPseudotimeCompositionBins(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype')
+applied = obj.ApplyPseudotimeCompositionBins(binning=bins['binning'], pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype')
+```
+
+##### `ScTidyObject.CalculateGeneScoreCorrelation`
+
+Delegates to `sctidy.gene_score_correlation.calculate_gene_score_correlation`.
+
+**Example:**
+
+```python
+corr = obj.CalculateGeneScoreCorrelation(['CD3E', 'CD3D', 'CD2'], ['GZMB', 'PRF1', 'NKG7'], score_names=('t_cell', 'cytotoxic'), source='layer:lognorm', groupby='celltype')
+```
+
+##### `ScTidyObject.History`
+
+Delegates to `sctidy.history.get_history`.
+
+**Example:**
+
+```python
+history = obj.History()
+```
+
+##### `ScTidyObject.MethodsText`
+
+Delegates to `sctidy.history.methods_text`.
+
+**Example:**
+
+```python
+methods = obj.MethodsText()
+```
+
+##### `ScTidyObject.NormalizeData`
+
+Delegates to `sctidy.scanpy_workflow.normalize_log1p`.
+
+**Example:**
+
+```python
+obj = obj.NormalizeData(source='layer:counts', target_sum=1e4, layer='lognorm')
+```
+
+##### `ScTidyObject.MarkLowExpression`
+
+Delegates to `sctidy.scanpy_workflow.mark_low_expression`.
+
+**Example:**
+
+```python
+obj = obj.MarkLowExpression(source='layer:counts', min_cells=3)
+```
+
+##### `ScTidyObject.FindVariableFeatures`
+
+Delegates to `sctidy.scanpy_workflow.select_highly_variable`.
+
+**Example:**
+
+```python
+obj = obj.FindVariableFeatures(source='layer:lognorm', flavor='seurat', n_top_genes=2000)
+```
+
+##### `ScTidyObject.ScaleData`
+
+Delegates to `sctidy.scanpy_workflow.scale_data`.
+
+**Example:**
+
+```python
+obj = obj.ScaleData(source='layer:lognorm', mask_var='highly_variable', max_value=10, allow_dense=True)
+```
+
+##### `ScTidyObject.AddModuleScore`
+
+Delegates to `sctidy.sc_cell_cycle.add_module_score`.
+
+**Example:**
+
+```python
+obj = obj.AddModuleScore(source='layer:lognorm', features={'t_cell_score': ['CD3E', 'CD3D', 'CD2']})
+```
+
+##### `ScTidyObject.FindNeighborsSNN`
+
+Delegates to `sctidy.sc_snn_clustering.build_snn_graph`.
+
+**Example:**
+
+```python
+obj = obj.FindNeighborsSNN(reduction='pca', n_dims=30, k_param=20)
+```
+
+##### `ScTidyObject.FindClustersSNN`
+
+Delegates to `sctidy.sc_snn_clustering.find_snn_clusters`.
+
+**Example:**
+
+```python
+obj = obj.FindClustersSNN(graph_key='snn', resolutions=[0.5, 0.8])
+```
+
+##### `ScTidyObject.CellCycleScoring`
+
+Delegates to `sctidy.sc_cell_cycle.score_cell_cycle`.
+
+**Example:**
+
+```python
+obj = obj.CellCycleScoring(source='layer:lognorm', species='human')
+```
+
+##### `ScTidyObject.RunPCA`
+
+Delegates to `sctidy.dimensionality.run_pca`.
+
+**Example:**
+
+```python
+obj = obj.RunPCA(source='layer:scaled', n_comps=50, mask_var='highly_variable')
+```
+
+##### `ScTidyObject.FindNeighbors`
+
+Delegates to `sctidy.dimensionality.build_neighbors`.
+
+**Example:**
+
+```python
+obj = obj.FindNeighbors(reduction='pca', n_neighbors=15, n_pcs=30)
+```
+
+##### `ScTidyObject.RunUMAP`
+
+Delegates to `sctidy.dimensionality.run_umap`.
+
+**Example:**
+
+```python
+obj = obj.RunUMAP(neighbors_key='neighbors', min_dist=0.3)
+```
+
+##### `ScTidyObject.FindAllMarkers`
+
+Delegates to `sctidy.sc_markers.find_all_markers`.
+
+**Example:**
+
+```python
+markers = obj.FindAllMarkers(source='layer:lognorm', groupby='celltype', method='seurat', only_pos=True)
+```
+
+##### `ScTidyObject.RunNicheNet`
+
+Delegates to `sctidy.sc_nichenet.run_nichenet`.
+
+**Example:**
+
+```python
+nichenet = obj.RunNicheNet(source='layer:lognorm', groupby='celltype', receiver='T cell', condition_column='condition', condition_oi='stim', condition_reference='ctrl', species='human', cache_dir='nichenet_cache')
+```
+
 ### `sctidy.verbs`
 
 dplyr/Seurat-style tidy verbs on cell metadata as thin pandas/AnnData wrappers; with `pandas.DataFrame` input they are also the ScTidy DataFrame toolkit. Function forms take the data as the first positional argument so they compose with the `>>>` pipeline; `ScTidyObject` exposes the same verbs as methods. Expression strings are evaluated with `DataFrame.eval` (python engine) and `@name` resolves in the caller's scope. Results are new objects/tables unless `inplace=True` (ScTidyObject only). Importing `filter` unqualified shadows Python's builtin `filter`.
@@ -742,6 +1939,29 @@ Lazy column selector resolved against a table's column names; normally created w
 Methods:
 - `resolve(columns)`: matched column names in pattern order, then table order, de-duplicated.
 
+**Example:**
+
+```python
+from sctidy.verbs import Selector
+selector = Selector('starts_with', ('pct_',))
+```
+
+##### `Selector.resolve`
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `columns` | — | Column names of a table (any iterable of strings). |
+
+**Returns:** list of matched column names in pattern order, then table order, de-duplicated.
+
+**Example:**
+
+```python
+from sctidy.verbs import col_contains
+selector = col_contains('pct')
+columns = selector.resolve(df.columns)
+```
+
 #### `col_contains`
 
 ```python
@@ -756,6 +1976,13 @@ Selects columns whose names contain any of the literal substrings (dplyr `contai
 | `ignore_case` | `True` | Bool; case-insensitive matching. |
 
 **Returns:** `Selector`.
+
+**Example:**
+
+```python
+from sctidy.verbs import col_contains, select
+meta = select(obj, 'sample', col_contains('pct'))
+```
 
 #### `col_starts_with`
 
@@ -772,6 +1999,13 @@ Selects columns whose names start with any of the prefixes (dplyr `starts_with`)
 
 **Returns:** `Selector`.
 
+**Example:**
+
+```python
+from sctidy.verbs import col_starts_with, select
+meta = select(obj, 'sample', col_starts_with('pct_'))
+```
+
 #### `col_ends_with`
 
 ```python
@@ -786,6 +2020,13 @@ Selects columns whose names end with any of the suffixes (dplyr `ends_with`).
 | `ignore_case` | `True` | Bool; case-insensitive matching. |
 
 **Returns:** `Selector`.
+
+**Example:**
+
+```python
+from sctidy.verbs import col_ends_with, select
+meta = select(obj, col_ends_with('_RNA'))
+```
 
 #### `col_matches`
 
@@ -802,6 +2043,13 @@ Selects columns whose names any regular expression matches (`re.search`; dplyr `
 
 **Returns:** `Selector`.
 
+**Example:**
+
+```python
+from sctidy.verbs import col_matches, select
+meta = select(obj, col_matches(r'^pct_(mt|rb)$'))
+```
+
 #### `everything`
 
 ```python
@@ -811,6 +2059,13 @@ everything()
 Selects all columns in table order (dplyr `everything`).
 
 No parameters.
+
+**Example:**
+
+```python
+from sctidy.verbs import everything, select
+meta = select(df, everything(), drop='sample')
+```
 
 #### `row_contains`
 
@@ -828,6 +2083,13 @@ Per row: whether the values of `x` contain any of the literal substrings; the `c
 
 **Returns:** deferred col expression giving a nullable boolean Series; NA where `x` is missing (dropped by `filter`, also under `~`).
 
+**Example:**
+
+```python
+from sctidy.verbs import col, row_contains, filter
+obj = filter(obj, row_contains(col.celltype, 'T cell'))
+```
+
 #### `row_starts_with`
 
 ```python
@@ -844,6 +2106,13 @@ Per row: whether the values of `x` start with any of the prefixes; the `col_star
 
 **Returns:** deferred col expression giving a nullable boolean Series; NA where `x` is missing (dropped by `filter`, also under `~`).
 
+**Example:**
+
+```python
+from sctidy.verbs import col, row_starts_with, filter
+obj = filter(obj, row_starts_with(col.celltype, 'CD4'))
+```
+
 #### `row_ends_with`
 
 ```python
@@ -859,6 +2128,13 @@ Per row: whether the values of `x` end with any of the suffixes; the `col_ends_w
 | `ignore_case` | `True` | Bool; case-insensitive matching (as `col_ends_with`). |
 
 **Returns:** deferred col expression giving a nullable boolean Series; NA where `x` is missing (dropped by `filter`, also under `~`).
+
+**Example:**
+
+```python
+from sctidy.verbs import col, row_ends_with, filter
+obj = filter(obj, row_ends_with(col.celltype, 'T cell'))
+```
 
 #### `row_matches`
 
@@ -877,6 +2153,13 @@ Per row: whether the values of `x` are matched by any regular expression (`re.se
 **Returns:** deferred col expression giving a nullable boolean Series; NA where `x` is missing (dropped by `filter`, also under `~`).
 
 **Returns:** `Selector`.
+
+**Example:**
+
+```python
+from sctidy.verbs import col, row_matches, filter
+obj = filter(obj, row_matches(col.celltype, r'^CD[48] T'))
+```
 
 #### `col`
 
@@ -907,6 +2190,61 @@ Properties `groups` (grouping columns) and `data` (copy of the frame). Methods:
 - `count(*, prop=False, sort=False, name='n')`: cells per group.
 - `ungroup()`: copy of the underlying frame.
 
+**Example:**
+
+```python
+from sctidy.verbs import GroupedFrame
+grouped = GroupedFrame(df, ['sample', 'celltype'], drop_unused=False)
+```
+
+##### `GroupedFrame.summarise`
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `**aggregations` | — | Output column = `(column, function)` pair, callable on the group frame, or expression string (as `summarise`). |
+
+**Returns:** DataFrame with one row per group.
+
+**Example:**
+
+```python
+from sctidy.verbs import group_by
+grouped = group_by(df, 'sample')
+table = grouped.summarise(median_mt=('pct_mt', 'median'), mean_counts=('nCount_RNA', 'mean'))
+```
+
+##### `GroupedFrame.count`
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `prop` | `False` | Bool; add a `prop` column, the proportion within all-but-last grouping columns. |
+| `sort` | `False` | Bool; sort by decreasing count. |
+| `name` | `'n'` | Name of the count column. |
+
+**Returns:** DataFrame of counts per group.
+
+**Example:**
+
+```python
+from sctidy.verbs import group_by
+grouped = group_by(df, 'sample', 'celltype')
+table = grouped.count(prop=True)
+```
+
+##### `GroupedFrame.ungroup`
+
+Drops the grouping.
+
+**Returns:** copy of the underlying DataFrame.
+
+**Example:**
+
+```python
+from sctidy.verbs import group_by
+grouped = group_by(df, 'sample')
+table = grouped.ungroup()
+```
+
 #### `filter`
 
 ```python
@@ -923,6 +2261,13 @@ Keeps cells (rows) satisfying all conditions; a missing (NA) condition value dro
 | `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
 
 **Returns:** filtered `ScTidyObject` (expression and metadata subset), or a detached `DataFrame` for DataFrame input. Raises if no cell is kept (object input only; DataFrame input may return an empty table).
+
+**Example:**
+
+```python
+from sctidy.verbs import filter
+obj = filter(obj, 'pct_mt < 20', "celltype != 'Doublet'", drop_levels=True)
+```
 
 #### `arrange`
 
@@ -941,6 +2286,13 @@ Reorders cells (rows) by metadata keys, like dplyr `arrange`. The sort is stable
 
 **Returns:** reordered `ScTidyObject`, or a detached `DataFrame` for DataFrame input.
 
+**Example:**
+
+```python
+from sctidy.verbs import arrange, desc
+obj = arrange(obj, 'sample', desc('nCount_RNA'))
+```
+
 #### `desc`
 
 ```python
@@ -949,7 +2301,18 @@ desc(key, /)
 
 Marks an `arrange` key (column name or `col` expression) as descending; missing values still follow `na_position` (last by default).
 
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `key` | — | Column name or `col` expression to sort in descending order; `desc(desc(...))` is not supported. |
+
 **Returns:** descending sort key.
+
+**Example:**
+
+```python
+from sctidy.verbs import arrange, desc
+table = arrange(df, 'sample', desc('nCount_RNA'))
+```
 
 #### `select`
 
@@ -968,6 +2331,13 @@ Keeps chosen cell metadata (obs) columns. Selecting away the registered identity
 
 **Returns:** `ScTidyObject` with the selected obs columns (expression matrices are shared, metadata copied), or a `DataFrame` for DataFrame input.
 
+**Example:**
+
+```python
+from sctidy.verbs import select
+obj = select(obj, 'sample', 'celltype', 'pct_mt')
+```
+
 #### `select_features`
 
 ```python
@@ -985,6 +2355,13 @@ Keeps chosen feature (var) metadata columns.
 
 **Returns:** `ScTidyObject` with the selected var columns.
 
+**Example:**
+
+```python
+from sctidy.verbs import select_features
+obj = select_features(obj, 'gene_ids', 'highly_variable')
+```
+
 #### `mutate`
 
 ```python
@@ -1001,6 +2378,13 @@ Adds or replaces cell metadata columns, evaluated sequentially (later columns ca
 | `**columns` | — | `name=value`, where value is an expression string, a `col` expression or value function (`case_when`, `recode`, `coalesce`, `str_c`, `n`), a callable taking the frame, a scalar, an aligned Series or an array of length n_cells. |
 
 **Returns:** `ScTidyObject` with updated obs, or a new `DataFrame` for DataFrame input.
+
+**Example:**
+
+```python
+from sctidy.verbs import mutate
+obj = mutate(obj, high_mt='pct_mt > 20')
+```
 
 #### `subset`
 
@@ -1020,6 +2404,13 @@ Seurat-style subset by cells and/or features.
 
 **Returns:** subset `ScTidyObject`. Raises if nothing is selected.
 
+**Example:**
+
+```python
+from sctidy.verbs import subset
+obj = subset(obj, cells="celltype == 'B cell'", features=['CD3E', 'MS4A1', 'CD79A'])
+```
+
 #### `fetch`
 
 ```python
@@ -1037,6 +2428,13 @@ Seurat `FetchData`: returns metadata columns, feature expression values and embe
 | `max_values` | `1000000` | Maximum n_cells x n_features values densified for feature columns; larger requests raise. |
 
 **Returns:** `pandas.DataFrame` indexed by cell, one column per requested variable in request order.
+
+**Example:**
+
+```python
+from sctidy.verbs import fetch
+table = fetch(obj, 'celltype', 'CD3E', 'MS4A1', layer='lognorm')
+```
 
 #### `count`
 
@@ -1057,6 +2455,13 @@ Counts cells per combination of metadata columns (dplyr `count`); missing values
 
 **Returns:** `pandas.DataFrame` with the grouping columns, the count column and optionally `prop`.
 
+**Example:**
+
+```python
+from sctidy.verbs import count
+table = count(obj, 'sample', 'celltype', prop=True)
+```
+
 #### `group_by`
 
 ```python
@@ -1072,6 +2477,13 @@ Creates a grouped metadata view for `summarise`/`count`.
 | `drop_unused` | `True` | Bool; as in `count`. |
 
 **Returns:** `GroupedFrame`.
+
+**Example:**
+
+```python
+from sctidy.verbs import group_by
+grouped = group_by(obj, 'sample', 'celltype')
+```
 
 #### `summarise`
 
@@ -1089,6 +2501,13 @@ Summarises metadata into one row, or one row per group for a `GroupedFrame` or `
 
 **Returns:** `pandas.DataFrame` with the grouping columns (if any) and one column per aggregation.
 
+**Example:**
+
+```python
+from sctidy.verbs import summarise
+table = summarise(obj, by='sample', median_mt=('pct_mt', 'median'), mean_counts=('nCount_RNA', 'mean'))
+```
+
 #### `case_when`
 
 ```python
@@ -1103,6 +2522,13 @@ Value of the first true `(condition, value)` case per row (dplyr `case_when`); f
 | `default` | `None` | Value where no case applies (NA when `None`); e.g. `col.x` keeps `x`. |
 
 **Returns:** deferred column expression.
+
+**Example:**
+
+```python
+from sctidy.verbs import case_when, mutate
+obj = mutate(obj, mt_status=case_when(('pct_mt > 20', 'high'), ('pct_mt > 10', 'mid'), default='low'))
+```
 
 #### `recode`
 
@@ -1121,6 +2547,13 @@ Replaces column values by `mapping` (dplyr `replace_values` / `recode_values`). 
 
 **Returns:** deferred column expression.
 
+**Example:**
+
+```python
+from sctidy.verbs import col, mutate, recode
+obj = mutate(obj, lineage=recode(col.celltype, {'CD4 T cell': 'T cell', 'CD8 T cell': 'T cell'}))
+```
+
 #### `coalesce`
 
 ```python
@@ -1134,6 +2567,13 @@ First non-missing value per row (dplyr `coalesce`). Categorical only if an input
 | `*values` | — | `col` expressions, scalars or vectors (at least one). |
 
 **Returns:** deferred column expression.
+
+**Example:**
+
+```python
+from sctidy.verbs import coalesce, col, mutate
+obj = mutate(obj, label=coalesce(col.celltype, 'unknown'))
+```
 
 #### `str_c`
 
@@ -1150,6 +2590,13 @@ Joins values row-wise into strings (stringr `str_c`); any missing part gives NA.
 
 **Returns:** deferred column expression (object strings).
 
+**Example:**
+
+```python
+from sctidy.verbs import col, mutate, str_c
+obj = mutate(obj, sample_celltype=str_c(col.sample, col.celltype, sep='_'))
+```
+
 #### `n`
 
 ```python
@@ -1159,6 +2606,13 @@ n()
 Number of rows: per group with `by`/`group_by`, otherwise of the table (dplyr `n`).
 
 **Returns:** deferred column expression.
+
+**Example:**
+
+```python
+from sctidy.verbs import n, summarise
+table = summarise(obj, by='celltype', n_cells=n())
+```
 
 #### `slice_head`
 
@@ -1178,6 +2632,13 @@ First `n` (or `prop`) rows per group after `order_by`; covers dplyr `slice_head`
 | `inplace` | `False` | Bool; `True` (ScTidyObject only) rebinds the wrapper and returns it. |
 
 **Returns:** `ScTidyObject` (raises if no cell is kept) or `DataFrame`.
+
+**Example:**
+
+```python
+from sctidy.verbs import desc, slice_head
+top = slice_head(obj, 100, by='celltype', order_by=desc('nCount_RNA'))
+```
 
 #### `slice_sample`
 
@@ -1199,6 +2660,13 @@ Random `n` (or `prop`) rows per group with `numpy.random.default_rng(random_seed
 
 **Returns:** `ScTidyObject` (cell order kept) or `DataFrame`.
 
+**Example:**
+
+```python
+from sctidy.verbs import slice_sample
+obj = slice_sample(obj, 500, by='celltype', random_seed=1)
+```
+
 #### `distinct`
 
 ```python
@@ -1216,6 +2684,13 @@ Rows whose `columns` are not repeated; all columns are kept (dplyr `distinct(.ke
 
 **Returns:** `ScTidyObject` or `DataFrame`.
 
+**Example:**
+
+```python
+from sctidy.verbs import distinct
+table = distinct(df, 'sample', 'celltype')
+```
+
 #### `rename`
 
 ```python
@@ -1231,6 +2706,13 @@ Renames columns; unknown old names raise `KeyError`, duplicate results raise `Va
 | `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
 
 **Returns:** `ScTidyObject` or `DataFrame`.
+
+**Example:**
+
+```python
+from sctidy.verbs import rename
+obj = rename(obj, {'seurat_louvain_res_0_5': 'cluster'})
+```
 
 #### `join`
 
@@ -1251,6 +2733,13 @@ Joins table `y` onto `data` by key columns. Missing keys never match; key types 
 | `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
 
 **Returns:** `ScTidyObject` with added obs columns (cells unchanged) or `DataFrame`.
+
+**Example:**
+
+```python
+from sctidy.verbs import join
+obj = join(obj, sample_info, by='sample')
+```
 
 #### `separate`
 
@@ -1273,6 +2762,13 @@ Splits the text column `column` at the literal `sep` into the columns `into` (ti
 
 **Returns:** `ScTidyObject` or `DataFrame`.
 
+**Example:**
+
+```python
+from sctidy.verbs import separate
+obj = separate(obj, 'sample', ['patient', 'timepoint'], sep='_', remove=False)
+```
+
 #### `unite`
 
 ```python
@@ -1293,6 +2789,13 @@ Joins `columns` into the text column `column` with `sep`. A missing value gives 
 
 **Returns:** `ScTidyObject` or `DataFrame`.
 
+**Example:**
+
+```python
+from sctidy.verbs import unite
+obj = unite(obj, 'sample_celltype', 'sample', 'celltype', remove=False)
+```
+
 #### `bind_rows`
 
 ```python
@@ -1308,6 +2811,13 @@ Stacks DataFrames. Columns are the union in order of first appearance; missing c
 | `ignore_index` | `False` | Bool; `True` gives a new `RangeIndex` instead of keeping (unique) row labels. |
 
 **Returns:** `DataFrame`.
+
+**Example:**
+
+```python
+from sctidy.verbs import bind_rows
+table = bind_rows({'ctrl': ctrl_df, 'treated': treated_df}, id_column='condition')
+```
 
 #### `pivot_longer`
 
@@ -1328,6 +2838,13 @@ Turns `columns` into rows (row-major, as tidyr). `names_to` is categorical with 
 
 **Returns:** `DataFrame`.
 
+**Example:**
+
+```python
+from sctidy.verbs import pivot_longer
+long_table = pivot_longer(expr_table, 'CD3E', 'MS4A1', names_to='gene', values_to='expression', index_to='cell')
+```
+
 #### `pivot_wider`
 
 ```python
@@ -1347,6 +2864,13 @@ Spreads `values_from` into one column per value of `names_from`; one row per `id
 
 **Returns:** `DataFrame` with a `RangeIndex`.
 
+**Example:**
+
+```python
+from sctidy.verbs import pivot_wider
+wide_table = pivot_wider(long_table, 'gene', 'expression', id_columns=['cell'])
+```
+
 ### `sctidy.column_names`
 
 Canonical ScTidy names for imported metadata columns, applied by the `object_io` readers when `rename_columns=True`: `'.'` -> `'_'` with fixed QC names (`percent.mt` -> `pct_mt`, `percent.rb`/`percent.ribo` -> `pct_rb`, `percent.hb` -> `pct_hb`), Seurat `{graph}_snn_res.{r}` -> `seurat_louvain_res_{r}`, scanpy `leiden`/`louvain` -> `scanpy_{algorithm}_res_{r}`, scanpy cell QC (`total_counts` -> `nCount_{assay}`, checked against counts when available), cell-cycle and Scrublet columns. Analysis functions do not accept the old names as aliases.
@@ -1360,6 +2884,14 @@ class ColumnsRenamedWarning(UserWarning)
 `UserWarning` subclass emitted once per read or `standardize_column_names` call when metadata columns were renamed (canonical names, or only `'.'` -> `'_'` with `rename_columns=False`). It defines no constructor of its own.
 
 No parameters.
+
+**Example:**
+
+```python
+import warnings
+from sctidy.column_names import ColumnsRenamedWarning
+warnings.simplefilter('ignore', ColumnsRenamedWarning)
+```
 
 #### `standardize_column_names`
 
@@ -1375,6 +2907,13 @@ Returns a copy of the input with obs/var (or DataFrame) columns renamed by the r
 | `default_assay` | `None` | Non-empty Seurat default assay name used when several `{assay}_snn_res.*` graphs are present (its graph keeps the standard name, others are prefixed); `None` uses `uns['sctidy']['import']['default_assay']`, and if unknown every graph keeps its prefix. Ignored for DataFrame input. |
 
 **Returns:** renamed copy of the same type. The mapping and per-column status (`renamed`, `verified`, `unverified`, `inferred`, `merged`) are recorded in `uns['sctidy']['import']['renamed_columns']`, or in `attrs['renamed_columns']` for a DataFrame.
+
+**Example:**
+
+```python
+from sctidy.column_names import standardize_column_names
+adata = standardize_column_names(adata, default_assay='RNA')
+```
 
 ### `sctidy.object_display`
 
@@ -1397,6 +2936,13 @@ Prints a bounded summary of an object to the current stdout: AnnData (shape, bac
 
 **Returns:** `None` (output is printed).
 
+**Example:**
+
+```python
+from sctidy.object_display import glimpse
+glimpse(obj, max_items=3)
+```
+
 #### `peek`
 
 ```python
@@ -1413,6 +2959,13 @@ Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column
 | `width` | `100` | Integer >= 40: maximum characters per printed line. |
 
 **Returns:** `None` (output is printed).
+
+**Example:**
+
+```python
+from sctidy.object_display import peek
+peek(df, n=5)
+```
 
 ### `sctidy.history`
 
@@ -1432,6 +2985,13 @@ Enables (the default state) or disables history recording for the current proces
 
 **Returns:** `bool`, the previous setting.
 
+**Example:**
+
+```python
+from sctidy.history import set_history_recording
+previous = set_history_recording(False)
+```
+
 #### `get_history`
 
 ```python
@@ -1446,6 +3006,13 @@ Returns the analysis history stored in an object; `data` is not modified.
 
 **Returns:** `pandas.DataFrame`, one row per step, with columns `step`, `function` (called name, e.g. a facade method), `module`, `input`, `output` (decoded summary), `params` (dict of explicit non-default parameters), `defaults` (dict of effective default values), `versions` (dict of package versions) and `timestamp` (UTC ISO 8601).
 
+**Example:**
+
+```python
+from sctidy.history import get_history
+history = get_history(obj)
+```
+
 #### `session_history`
 
 ```python
@@ -1458,6 +3025,13 @@ No parameters.
 
 **Returns:** `pandas.DataFrame` with the columns of `get_history`.
 
+**Example:**
+
+```python
+from sctidy.history import session_history
+log = session_history()
+```
+
 #### `clear_session_history`
 
 ```python
@@ -1469,6 +3043,13 @@ Empties the in-memory session log; histories stored in objects are unaffected.
 No parameters.
 
 **Returns:** `None`.
+
+**Example:**
+
+```python
+from sctidy.history import clear_session_history
+clear_session_history()
+```
 
 #### `methods_text`
 
@@ -1484,6 +3065,13 @@ Composes an English Methods paragraph block with a References section from recor
 | `session` | `False` | Bool; `True` (with `data=None`) describes the session log instead. |
 
 **Returns:** `str` Methods text.
+
+**Example:**
+
+```python
+from sctidy.history import methods_text
+text = methods_text(obj)
+```
 
 ### `sctidy.pipeline`
 
@@ -1504,6 +3092,13 @@ Compiles Python source containing `>>>` pipelines into a code object without exe
 
 **Returns:** `types.CodeType` compiled in `'exec'` mode.
 
+**Example:**
+
+```python
+from sctidy.pipeline import compile_pipeline
+code = compile_pipeline(open('analysis.pyp').read(), filename='analysis.pyp')
+```
+
 #### `exec_pipeline`
 
 ```python
@@ -1520,6 +3115,13 @@ Compiles with `compile_pipeline` and executes trusted source in a namespace; the
 
 **Returns:** the namespace `dict` after execution.
 
+**Example:**
+
+```python
+from sctidy.pipeline import exec_pipeline
+namespace = exec_pipeline(open('analysis.pyp').read(), {'obj': obj}, filename='analysis.pyp')
+```
+
 #### `main`
 
 ```python
@@ -1531,6 +3133,13 @@ Command-line entry point: `python pipeline.py SCRIPT.pyp [arguments ...]` runs t
 No parameters.
 
 **Returns:** `int` exit status: `0` on success, `2` for missing arguments or an unreadable script.
+
+**Example:**
+
+```python
+from sctidy.pipeline import main
+status = main()
+```
 
 ### `sctidy.pipeline_interactive`
 
@@ -1550,6 +3159,13 @@ Installs `>>>` compilation on one IPython shell by wrapping its AST parser, its 
 
 **Returns:** `None`.
 
+**Example:**
+
+```python
+from sctidy.pipeline_interactive import enable_pipeline
+enable_pipeline()
+```
+
 #### `disable_pipeline`
 
 ```python
@@ -1564,6 +3180,13 @@ Deactivates the adapter and restores the original hooks only where the shell sti
 
 **Returns:** `None`.
 
+**Example:**
+
+```python
+from sctidy.pipeline_interactive import disable_pipeline
+disable_pipeline()
+```
+
 #### `pipeline_enabled`
 
 ```python
@@ -1577,6 +3200,13 @@ Checks whether this adapter's parser/check hooks and prompt guards are still ins
 | `shell` | `None` | IPython `InteractiveShell`; `None` uses `IPython.get_ipython()`. |
 
 **Returns:** `bool`.
+
+**Example:**
+
+```python
+from sctidy.pipeline_interactive import pipeline_enabled
+enabled = pipeline_enabled()
+```
 
 ### `sctidy.gene_annotation_db`
 
@@ -1603,6 +3233,13 @@ Builds an independent indexed snapshot (ENTREZID, ENSEMBL and SYMBOL -> symbol m
 
 **Returns:** `None` (the database is written to `db_path`).
 
+**Example:**
+
+```python
+from sctidy.gene_annotation_db import build_gene_annotation_db
+build_gene_annotation_db('org.Hs.eg.sqlite', 'hsa.sqlite', species='human', source_version='org.Hs.eg.db 3.20.0')
+```
+
 #### `map_gene_ids`
 
 ```python
@@ -1620,6 +3257,13 @@ Maps gene IDs between `'SYMBOL'`, `'ENSEMBL'`, `'ENTREZID'` and `'UNIPROT'` (lik
 | `db_path` | `None` | Annotation SQLite built by `build_gene_annotation_db` (UNIPROT directions need the `uniprot_*` build arguments); `None` searches the default locations. |
 
 **Returns:** `pandas.DataFrame` with columns `from_id` and `to_id` in input order (input duplicates kept); one row per target for one-to-many mappings. Unmapped IDs keep one row with missing `to_id`, and a single `UserWarning` reports their count. Provenance (database path, species, OrgDb and UniProt versions) is in `attrs`.
+
+**Example:**
+
+```python
+from sctidy.gene_annotation_db import map_gene_ids
+mapping = map_gene_ids(['CD3E', 'MS4A1'], from_type='SYMBOL', to_type='ENTREZID', species='human')
+```
 
 #### `convert_gene_ids`
 
@@ -1640,6 +3284,13 @@ Queries the offline ID-to-symbol table for a sequence of IDs; it does not rename
 | `orthology_db_path` | `None` | MGI homology SQLite built by `build_gene_homology_db` (requires `target_species`); `None` searches for `mgi_homology.sqlite`. |
 
 **Returns:** without `target_species`, a `pandas.DataFrame` indexed by `feature_id` with column `gene_symbol` and provenance in `attrs`. With `target_species`, a `DataFrame` with columns `gene_symbol` (target symbol), `source_gene_symbol`, `source_species`, `target_species`, `source_gene_id`, `target_gene_id`, `source_entrez_id`, `target_entrez_id`, `source_mgi_id`, `target_mgi_id`, `mgi_class_key`, `mapping_status` and `relationship_cardinality`.
+
+**Example:**
+
+```python
+from sctidy.gene_annotation_db import convert_gene_ids
+symbols = convert_gene_ids(['ENSG00000198851', 'ENSG00000156738'], species='human', from_type='ENSEMBL')
+```
 
 #### `convert_gene_ids_to_symbol`
 
@@ -1662,6 +3313,13 @@ Renames feature IDs to gene symbols offline (R `convert_gene_ids_to_symbol`), fo
 
 **Returns:** for a DataFrame, `dict` with keys `bulk_data` (renamed copy) and `mapping` (per-ID table with `original_id`, `lookup_id`, `from_type`, `symbol`, `output_id`, `status`, `duplicate_symbol`); for AnnData/ScTidyObject, the same type with renamed `var_names`, `var['original_id']` and `uns['gene_id_renaming']`.
 
+**Example:**
+
+```python
+from sctidy.gene_annotation_db import convert_gene_ids_to_symbol
+converted = convert_gene_ids_to_symbol(adata, species='human', from_type='ENSEMBL')
+```
+
 #### `build_gene_homology_db`
 
 ```python
@@ -1680,6 +3338,14 @@ Atomically builds the offline human-mouse MGI homology SQLite index from local M
 | `overwrite` | `False` | Bool; allow replacing an existing `db_path`. |
 
 **Returns:** `dict` of table row counts (`genes`, `classes`, `members`, `crossrefs`, `phenotypes`).
+
+**Example:**
+
+```python
+from sctidy.gene_annotation_db import build_gene_homology_db
+row_counts = build_gene_homology_db('HOM_MouseHumanSequence.rpt', 'HGNC_AllianceHomology.rpt', 'HMD_HumanPhenotype.rpt',
+                                    'mgi_homology.sqlite', manifest_path='mgi_manifest.json')
+```
 
 ## Quality control, normalisation, integration and clustering
 
@@ -1704,6 +3370,13 @@ Writes eight per-cell obs columns: `nCount_<assay>`, `nFeature_<assay>`, `pct_mt
 
 **Returns:** Same type as `data` (`AnnData` or `ScTidyObject`) with the QC columns and record added.
 
+**Example:**
+
+```python
+from sctidy.sc_qc import calculate_qc
+adata = calculate_qc(adata, source='layer:counts')
+```
+
 #### `calculate_gene_qc`
 
 ```python
@@ -1721,6 +3394,13 @@ Writes per-feature detection and count summaries to `var` without filtering feat
 
 **Returns:** Same type as `data` with the four `gene_qc_*` var columns and record added.
 
+**Example:**
+
+```python
+from sctidy.sc_qc import calculate_gene_qc
+adata = calculate_gene_qc(adata, source='layer:counts')
+```
+
 #### `calculate_qc_metrics`
 
 ```python
@@ -1737,6 +3417,13 @@ Runs `calculate_qc` and `calculate_gene_qc` on an isolated candidate and commits
 | `inplace` | `False` | Python bool. `True` writes the obs/var columns and both records into the input and returns it. |
 
 **Returns:** Same type as `data` with both cell-level and gene-level QC outputs.
+
+**Example:**
+
+```python
+from sctidy.sc_qc import calculate_qc_metrics
+adata = calculate_qc_metrics(adata, source='layer:counts')
+```
 
 #### `preview_qc`
 
@@ -1761,6 +3448,13 @@ Read-only preview that runs exactly the `filter_qc` decision engine with `return
 
 **Returns:** `dict` report with keys `config` (settings and counts before/kept/removed), `thresholds` (DataFrame of per-batch, per-metric bounds on the evaluation and raw scales), `cells` (per-cell DataFrame with metric values, lower/upper/missing flags, `keep`, `is_outlier`, `has_missing`, `reasons`) and `summary` (per-batch before/kept/removed counts).
 
+**Example:**
+
+```python
+from sctidy.sc_qc import preview_qc
+qc_preview = preview_qc(adata, method='mad', batch_column='sample', n_mads=4)
+```
+
 #### `add_seurat_qc_metrics`
 
 ```python
@@ -1782,6 +3476,13 @@ Computes mitochondrial, haemoglobin and ribosomal percentages (0-100) from case-
 | `inplace` | `False` | Python bool. `True` replaces the input's `obs` and returns the input. |
 
 **Returns:** Same type as `data` with the percentage columns added to `obs`.
+
+**Example:**
+
+```python
+from sctidy.sc_qc import add_seurat_qc_metrics
+adata = add_seurat_qc_metrics(adata, source='layer:counts', species='human')
+```
 
 ### `sctidy.sc_qc_filter`
 
@@ -1813,6 +3514,13 @@ Removes cells whose obs QC metrics fall outside fixed inclusive bounds or outsid
 
 **Returns:** For `'object'`, the filtered `AnnData`/`ScTidyObject`. For `'report'`, a `dict` with keys `config`, `thresholds`, `cells` and `summary`. For `'both'`, a `dict` with keys `object` and `report`.
 
+**Example:**
+
+```python
+from sctidy.sc_qc_filter import filter_qc
+adata = filter_qc(adata, method='fixed', thresholds={'nFeature_RNA': (200, None), 'pct_mt': (None, 20)})
+```
+
 #### `preview_seurat_qc`
 
 ```python
@@ -1831,6 +3539,13 @@ Returns the R `preview_seurat_qc` summary as a table instead of printed text; re
 | `log_columns` | `_R_LOG_COLUMNS` | Subset of `qc_columns` evaluated on `log10(x + 1)`; default `('nFeature_RNA', 'nCount_RNA')`. Duplicates are rejected. |
 
 **Returns:** `pandas.DataFrame` with one row per metric x batch and columns `metric`, `direction`, `scale`, `batch`, `min`, `median`, `mean`, `max`, `lower`, `lower_n`, `upper`, `upper_n`, `missing`, `eval_lower`, `eval_upper` (bounds shown on the raw scale in `lower`/`upper`, on the evaluation scale in `eval_*`).
+
+**Example:**
+
+```python
+from sctidy.sc_qc_filter import preview_seurat_qc
+qc_preview = preview_seurat_qc(adata, batch_column='sample', n_mads=4)
+```
 
 #### `filter_seurat_qc`
 
@@ -1853,6 +3568,13 @@ Port of R `filter_seurat_qc`: per-batch scuttle MAD filtering on existing obs me
 | `inplace` | `False` | When `True`, the input is filtered in place (checked first on a read-only report so an all-removed result leaves it untouched). |
 
 **Returns:** With `return_table=True`, a `dict` with keys `obj_filtered` (filtered object), `qc_table` (DataFrame: `cell_id`, the QC and batch columns, `outlier_<metric>` (outlier or missing), `missing_<metric>`, `is_outlier`) and `outlier_cells` (list of cell IDs). Otherwise the filtered object.
+
+**Example:**
+
+```python
+from sctidy.sc_qc_filter import filter_seurat_qc
+qc_result = filter_seurat_qc(adata, batch_column='sample', n_mads=4)
+```
 
 #### `run_seurat_qc_report`
 
@@ -1877,6 +3599,13 @@ Returns the list produced by R `run_seurat_qc_report` as one dict: it runs `filt
 | `overwrite` | `False` | Forwarded to `filter_seurat_qc`; must be `True` when a `qc_filter` record already exists. |
 
 **Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`), `obj_filtered`, `qc_table`, `outlier_cells`, `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots` (dict with plotnine `scatter`, `violin`, `density`).
+
+**Example:**
+
+```python
+from sctidy.sc_qc_filter import run_seurat_qc_report
+qc_report = run_seurat_qc_report(adata, sample_name='pbmc', batch_column='sample')
+```
 
 ### `sctidy.sc_qc_flags`
 
@@ -1908,6 +3637,13 @@ Marks each cell's QC status from existing obs metrics without subsetting. For ea
 
 **Returns:** Same type as `data` with the flag columns in `obs` and `uns['sctidy']['qc_flags']` (keys `config`, `thresholds`, `summary`).
 
+**Example:**
+
+```python
+from sctidy.sc_qc_flags import flag_sc_qc
+adata = flag_sc_qc(adata, method='mad', batch_column='sample', missing='flag')
+```
+
 #### `filter_flagged_cells`
 
 ```python
@@ -1928,6 +3664,13 @@ Subsets cells using only the explicitly named boolean flag columns; review-only 
 
 **Returns:** Same type as `data`, subset to the kept cells, with the audit (keys `config`, `summary`, `reasons`, `cells`) in `uns['sctidy']['qc_flag_filter']`.
 
+**Example:**
+
+```python
+from sctidy.sc_qc_flags import filter_flagged_cells
+adata = filter_flagged_cells(adata, exclude_review=False, sample_column='sample')
+```
+
 #### `summarize_cell_retention`
 
 ```python
@@ -1942,6 +3685,13 @@ Counts each cell once across the current object and the recorded `qc_filter`, `q
 | `sample_column` | `None` | Existing obs column providing sample labels (also read from recorded audits when present; conflicting labels are reported). `None` assigns all cells to `all_cells`; removed cells without a recorded label get `unknown`. |
 
 **Returns:** `dict` with keys `cells` (per-cell DataFrame: `sample_id`, `current`, `qc_status`, `doublet_status`, `removed_by`), `summary` (counts by sample and status), `stages` (counted universe, retained and removal-reason counts), `chain_verified` (bool), `reconciles` (bool) and `conflicts` (DataFrame of `cell_id`, `issue`, `detail`).
+
+**Example:**
+
+```python
+from sctidy.sc_qc_flags import summarize_cell_retention
+table = summarize_cell_retention(adata, sample_column='sample')
+```
 
 ### `sctidy.sc_qc_plotting`
 
@@ -1962,6 +3712,13 @@ Copies the metadata, adds a `cell_id` column from the index and an `is_outlier` 
 
 **Returns:** `pandas.DataFrame` copy of `metadata` with `cell_id` (first column) and `is_outlier` added.
 
+**Example:**
+
+```python
+from sctidy.sc_qc_plotting import prepare_seurat_qc_plots
+qc_plot_table = prepare_seurat_qc_plots(adata.obs, qc_table=qc_result['qc_table'])
+```
+
 #### `plot_seurat_qc_scatter`
 
 ```python
@@ -1980,6 +3737,13 @@ Before/after filtering scatter plot coloured by outlier flag: the "Before filter
 | `facet_column` | `None` | Optional categorical column; panels become facet rows x stage columns. |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.sc_qc_plotting import plot_seurat_qc_scatter
+fig = plot_seurat_qc_scatter(qc_plot_table, x='nCount_RNA', y='nFeature_RNA')
+```
 
 #### `plot_seurat_qc_metrics`
 
@@ -2002,6 +3766,14 @@ Violin or density plot of QC metrics grouped by the saved outlier flag; values a
 | `facet_column` | `None` | Optional categorical column; replaces the panel layout with a facet over [metric (density only), batch, facet] with free scales. |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.sc_qc_plotting import plot_seurat_qc_metrics
+fig = plot_seurat_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
+```
+
 ### `sctidy.sc_cell_calling`
 
 Native Python emptyDrops-based testing of unfiltered droplets under a multinomial ambient null, run independently per capture library; derived from the DropletUtils/edgeR algorithms but not a full DropletUtils replacement. It identifies non-empty droplets, not verified viable cells, and never modifies or filters the input.
@@ -2030,6 +3802,13 @@ For each capture library, pools droplets with `Total <= lower` into an ambient p
 
 **Returns:** `dict` of DataFrames: `statistics` (per droplet: `library`, `Total`, `Tested`, `Retained`, `log_prob`, `p_value`, `Limited`, `fdr`; the last three are upstream EmptyDrops `LogProb`/`PValue`/`FDR` renamed), `ambient` (per library and feature: `pooled_counts`, `active`, `probability`), `support` (per-library counts) and `parameters` (per-library settings and derived seed).
 
+**Example:**
+
+```python
+from sctidy.sc_cell_calling import call_droplet_cells
+droplet_calls = call_droplet_cells(raw_adata, raw_droplets=True, source='layer:counts', library_column='sample', lower=100)
+```
+
 #### `select_droplet_cells`
 
 ```python
@@ -2044,6 +3823,13 @@ Builds a boolean mask from the result of `call_droplet_cells`; it does not filte
 | `fdr_cutoff` | `0.001` | Finite threshold strictly between 0 and 1; droplets with `fdr <= fdr_cutoff` are selected. |
 
 **Returns:** `pandas.Series` of bool named `is_cell`, indexed like the droplets.
+
+**Example:**
+
+```python
+from sctidy.sc_cell_calling import select_droplet_cells
+is_cell = select_droplet_cells(droplet_calls, fdr_cutoff=0.001)
+```
 
 ### `sctidy.sc_ambient_rna`
 
@@ -2069,6 +3855,13 @@ Estimates the ambient expression profile of each capture from the unfiltered dro
 
 **Returns:** `dict` with keys `profile` (DataFrame genes x captures), `counters` (per-capture `n_droplets`, `total_counts`, `n_excluded_called`), `raw_membership` (per-barcode `capture` and `fingerprint`) and `params`.
 
+**Example:**
+
+```python
+from sctidy.sc_ambient_rna import estimate_ambient_profile
+ambient_profile = estimate_ambient_profile(raw_adata, source='layer:counts', capture_column='sample', raw_unfiltered=True, called_cells=adata.obs_names)
+```
+
 #### `estimate_ambient_contamination`
 
 ```python
@@ -2088,6 +3881,13 @@ Manual (known-negative genes) estimate of the contamination fraction per capture
 | `counts_source` | `False` | Bool. Declares an unregistered source as raw UMI counts. |
 
 **Returns:** `dict` with keys `estimates` (DataFrame per capture: `rho`, `observed`, `expected`, `status`, `supported`), `cell_mask` (copy), `params` and `profile` (copy).
+
+**Example:**
+
+```python
+from sctidy.sc_ambient_rna import estimate_ambient_contamination
+contamination = estimate_ambient_contamination(adata, profile=ambient_profile, negative_gene_sets={'hb': ['HBB', 'HBA1', 'HBA2']}, cell_mask=hb_negative_mask, source='layer:counts', capture_column='sample')
+```
 
 #### `auto_estimate_ambient_contamination`
 
@@ -2122,6 +3922,13 @@ Automatic per-capture estimate from cluster marker genes: markers have high tf-i
 
 **Returns:** `dict` with keys `estimates` (DataFrame per capture: `rho`, `rho_low`, `rho_high`, `status`, `supported`, `n_markers`, `n_evidence`, `low_support`), `markers` (candidate marker table), `evidence` (per marker x cluster table), `params` and `profile` (copy).
 
+**Example:**
+
+```python
+from sctidy.sc_ambient_rna import auto_estimate_ambient_contamination
+contamination = auto_estimate_ambient_contamination(adata, profile=ambient_profile, source='layer:counts', capture_column='sample', cluster_column='seurat_louvain_res_0_5')
+```
+
 #### `correct_ambient_counts`
 
 ```python
@@ -2144,6 +3951,13 @@ Subtracts `rho * N` ambient counts per cell (or per cluster) from the counts, ca
 | `max_dense_bytes` | `64 * 2 ** 20` | Positive integer limit on dense temporaries; exceeding it raises `MemoryError`. |
 
 **Returns:** `dict` with keys `corrected_counts` (`scipy.sparse` CSR float matrix, cells x genes in input order), `obs` (copy of the cell metadata), `diagnostics` (per cell: `rho`, `target_removed`, `unrounded_removed`, `actual_removed`, `target_minus_actual`), `capture_diagnostics` (per capture, including `unallocated`), `profile` (copy) and `params`.
+
+**Example:**
+
+```python
+from sctidy.sc_ambient_rna import correct_ambient_counts
+adata = correct_ambient_counts(adata, profile=ambient_profile, contamination=contamination, source='layer:counts', capture_column='sample', cluster_column='seurat_louvain_res_0_5')
+```
 
 ### `sctidy.sc_doublets`
 
@@ -2174,6 +3988,13 @@ Runs Scrublet separately for each capture library and writes `obs['scrublet_scor
 
 **Returns:** Same type as `data` with the Scrublet score/class columns and audit record.
 
+**Example:**
+
+```python
+from sctidy.sc_doublets import run_scrublet
+adata = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
+```
+
 #### `run_scdblfinder`
 
 ```python
@@ -2201,6 +4022,13 @@ Scores each capture library with a pure-Python port of scDblFinder 1.28.0 (artif
 
 **Returns:** Same type as `data` with the scDblFinder score/class columns and audit record.
 
+**Example:**
+
+```python
+from sctidy.sc_doublets import run_scdblfinder
+adata = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
+```
+
 #### `remove_doublets`
 
 ```python
@@ -2217,6 +4045,13 @@ Removes the cells called `doublet` by one backend's own recorded scoring, after 
 | `inplace` | `False` | Bool. `True` subsets the input (a wrapper's internal `adata` is replaced) and returns it. |
 
 **Returns:** Same type as `data` without the removed cells.
+
+**Example:**
+
+```python
+from sctidy.sc_doublets import remove_doublets
+adata = remove_doublets(adata, method='scrublet', unassessed='keep')
+```
 
 ### `sctidy.sc_cell_cycle`
 
@@ -2245,6 +4080,13 @@ For each module, the pool genes are binned by mean expression; each module gene 
 
 **Returns:** Same type as `data` with one score column per module in `obs`.
 
+**Example:**
+
+```python
+from sctidy.sc_cell_cycle import add_module_score
+adata = add_module_score(adata, source='layer:lognorm', features={'t_cell_score': ['CD3E', 'CD3D', 'CD2', 'CD247']})
+```
+
 #### `score_cell_cycle`
 
 ```python
@@ -2269,6 +4111,13 @@ Computes `S_Score` and `G2M_Score` with the module-score procedure and assigns `
 
 **Returns:** Same type as `data` with `S_Score`, `G2M_Score` and `Phase` in `obs`.
 
+**Example:**
+
+```python
+from sctidy.sc_cell_cycle import score_cell_cycle
+adata = score_cell_cycle(adata, source='layer:lognorm', species='human')
+```
+
 ### `sctidy.scanpy_workflow`
 
 Explicit adapters around Scanpy QC, normalisation, low-expression marking, scaling and highly variable gene selection. Each function takes an explicit `source`, writes to new obs/var columns or a separate layer, never subsets features and records its latest configuration in `uns['sctidy']['scanpy_workflow']`. `AnnData` and `ScTidyObject` are both accepted; the result has the input type.
@@ -2292,6 +4141,13 @@ Runs `scanpy.pp.calculate_qc_metrics` (with `log1p=False`) on a counts source an
 
 **Returns:** Same type as `data` with `qc:` columns in `obs` (and `var` unless `source='raw'`).
 
+**Example:**
+
+```python
+from sctidy.scanpy_workflow import calculate_scanpy_qc
+adata = calculate_scanpy_qc(adata, source='layer:counts', qc_vars=['qc_mt'], percent_top=[50, 100])
+```
+
 #### `normalize_log1p`
 
 ```python
@@ -2313,6 +4169,13 @@ Library-size normalisation followed by natural `log1p`, written as a float CSR l
 
 **Returns:** Same type as `data` with the normalised layer (and `X` when `set_x=True`).
 
+**Example:**
+
+```python
+from sctidy.scanpy_workflow import normalize_log1p
+adata = normalize_log1p(adata, source='layer:counts', target_sum=10000.0, layer='lognorm')
+```
+
 #### `mark_low_expression`
 
 ```python
@@ -2332,6 +4195,13 @@ Adds a boolean `var` column marking features detected (`count > min_counts`) in 
 | `inplace` | `False` | Bool. `True` writes into the input. |
 
 **Returns:** Same type as `data` with the boolean `var[key_added]` column.
+
+**Example:**
+
+```python
+from sctidy.scanpy_workflow import mark_low_expression
+adata = mark_low_expression(adata, source='layer:counts', min_cells=3)
+```
 
 #### `scale_data`
 
@@ -2358,6 +4228,13 @@ Per-feature scaling into a separate layer; the source is unchanged. Without `mas
 
 **Returns:** Same type as `data` with the scaled layer.
 
+**Example:**
+
+```python
+from sctidy.scanpy_workflow import scale_data
+adata = scale_data(adata, source='layer:lognorm', mask_var='highly_variable', max_value=10, allow_dense=True)
+```
+
 #### `select_highly_variable`
 
 ```python
@@ -2380,6 +4257,13 @@ Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_gene
 | `inplace` | `False` | Bool. `True` writes into the input. |
 
 **Returns:** Same type as `data` with HVG columns in `var`.
+
+**Example:**
+
+```python
+from sctidy.scanpy_workflow import select_highly_variable
+adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
+```
 
 ### `sctidy.sc_sctransform`
 
@@ -2420,6 +4304,12 @@ Fits the regularised negative-binomial v2 model on a step-1 sample of cells and 
 
 **Returns:** Same type as `data` with the SCT layers, `obsm['<key>_scale_data']`, `var` columns and record.
 
+**Example:**
+
+```python
+from sctidy.sc_sctransform import run_sctransform
+adata = run_sctransform(adata, source='layer:counts', variable_features_n=3000)
+```
 
 ### `sctidy.spatial_sct`
 
@@ -2467,6 +4357,13 @@ sctransform 0.4.3 glmGamPoi entry with a free log10-depth slope and explicit reg
 
 **Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
+**Example:**
+
+```python
+from sctidy.spatial_sct import sctransform_glmgampoi
+adata = sctransform_glmgampoi(adata, source='layer:counts', library_column='sample', predictors=[], covariates=['pct_mt'], random_seed=1448145)
+```
+
 #### `sctransform_v2`
 
 ```python
@@ -2509,6 +4406,13 @@ Native sctransform vst v2 0.4.3 with fixed-offset CR NB fitting and fitting subs
 
 **Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
+**Example:**
+
+```python
+from sctidy.spatial_sct import sctransform_v2
+adata = sctransform_v2(adata, source='layer:counts', library_column='sample', covariates=[], random_seed=1448145)
+```
+
 #### `sctransform_glmgampoi_offset`
 
 ```python
@@ -2550,6 +4454,13 @@ sctransform 0.4.3 glmGamPoi_offset entry: `log(mu) = intercept + log(depth)` (sl
 
 **Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
+**Example:**
+
+```python
+from sctidy.spatial_sct import sctransform_glmgampoi_offset
+adata = sctransform_glmgampoi_offset(adata, source='layer:counts', library_column='sample', covariates=[], random_seed=1448145)
+```
+
 #### `sctransform_nb_offset`
 
 ```python
@@ -2569,6 +4480,13 @@ sctransform 0.4.3 nb_offset-compatible SCT; fits all eligible genes and cells wi
 
 **Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
+**Example:**
+
+```python
+from sctidy.spatial_sct import sctransform_nb_offset
+adata = sctransform_nb_offset(adata, source='layer:counts', library_column='sample', covariates=[], random_seed=1448145)
+```
+
 #### `sctransform_nb`
 
 ```python
@@ -2587,6 +4505,13 @@ sctransform 0.4.3 `nb` method: MASS-style free log10-depth slope and theta, regu
 | `min_cells` | `5` | Positive integer; genes must be detected in at least this many cells to be fitted. |
 
 **Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+
+**Example:**
+
+```python
+from sctidy.spatial_sct import sctransform_nb
+adata = sctransform_nb(adata, source='layer:counts', library_column='sample', covariates=['pct_mt'], random_seed=1448145)
+```
 
 #### `sctransform_nb_theta_given`
 
@@ -2631,6 +4556,13 @@ sctransform 0.4.3 `nb_theta_given`: NB mean fitting with user-supplied per-gene 
 
 **Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
+**Example:**
+
+```python
+from sctidy.spatial_sct import sctransform_nb_theta_given
+adata = sctransform_nb_theta_given(adata, source='layer:counts', library_column='sample', predictors=[], covariates=[], random_seed=1448145, theta_given=gene_theta)
+```
+
 ### `sctidy.dimensionality`
 
 Scanpy-backed PCA, kNN graph, UMAP and graph clustering, plus a native port of Seurat `RunDiffusionMap`. All functions accept AnnData or ScTidyObject (same type returned), require `overwrite=True` to replace existing outputs, and return a copy unless `inplace=True`.
@@ -2656,6 +4588,13 @@ Centred arpack PCA (Scanpy `pp.pca`) on an explicit source matrix. Only `mask_va
 
 **Returns:** Object of the input type with PCA scores, loadings and `uns[key_added]` (variance, variance ratio, params); the operation is also recorded under `uns['sctidy']['dimensionality']`.
 
+**Example:**
+
+```python
+from sctidy.dimensionality import run_pca
+adata = run_pca(adata, source='layer:scaled', n_comps=30, mask_var='highly_variable')
+```
+
 #### `build_neighbors`
 
 ```python
@@ -2676,6 +4615,13 @@ Euclidean UMAP-method kNN graph (Scanpy `pp.neighbors`) built from an explicit r
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
 **Returns:** Object of the input type with the distances and connectivities graphs and neighbors metadata.
+
+**Example:**
+
+```python
+from sctidy.dimensionality import build_neighbors
+adata = build_neighbors(adata, reduction='pca', n_neighbors=15, n_pcs=30)
+```
 
 #### `run_umap`
 
@@ -2699,6 +4645,13 @@ Exploratory UMAP (Scanpy `tl.umap`) on an existing neighbors graph, with random 
 
 **Returns:** Object of the input type with the UMAP embedding and metadata.
 
+**Example:**
+
+```python
+from sctidy.dimensionality import run_umap
+adata = run_umap(adata, neighbors_key='neighbors', min_dist=0.3)
+```
+
 #### `cluster_leiden_multiresolution`
 
 ```python
@@ -2720,6 +4673,13 @@ Runs `cluster_leiden` (or `cluster_louvain`) at several explicit resolutions on 
 
 **Returns:** Object of the input type with one categorical obs column per resolution; the run is recorded under `uns['sctidy']['dimensionality']['leiden_multiresolution']`.
 
+**Example:**
+
+```python
+from sctidy.dimensionality import cluster_leiden_multiresolution
+adata = cluster_leiden_multiresolution(adata, neighbors_key='neighbors', resolutions=[0.4, 0.8, 1.2])
+```
+
 #### `cluster_leiden`
 
 ```python
@@ -2740,6 +4700,13 @@ Weighted, undirected igraph Leiden partition (Scanpy `tl.leiden`, `flavor='igrap
 
 **Returns:** Object of the input type with a categorical cluster column, `uns[key_added]['params']` and a record in `uns['sctidy']['cluster_columns']`.
 
+**Example:**
+
+```python
+from sctidy.dimensionality import cluster_leiden
+adata = cluster_leiden(adata, neighbors_key='neighbors', resolution=0.8)
+```
+
 #### `cluster_louvain`
 
 ```python
@@ -2759,6 +4726,13 @@ Weighted, undirected igraph multilevel Louvain (`Graph.community_multilevel`) on
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
 **Returns:** Object of the input type with a categorical cluster column and its records, as for `cluster_leiden`.
+
+**Example:**
+
+```python
+from sctidy.dimensionality import cluster_louvain
+adata = cluster_louvain(adata, neighbors_key='neighbors', resolution=0.8)
+```
 
 #### `run_diffusion_map`
 
@@ -2783,6 +4757,13 @@ Native port of Seurat 6.0.1 `RunDiffusionMap` (destiny 3.28.0 `DiffusionMap`, lo
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
 **Returns:** Object of the input type with `obsm['X_<key_added>']` (cells x n_comps) and `uns[key_added]` holding `stdev` (raw eigenvalues), `sigma`, `features` and `params`.
+
+**Example:**
+
+```python
+from sctidy.dimensionality import run_diffusion_map
+adata = run_diffusion_map(adata, source='layer:scaled', mask_var='highly_variable', n_comps=20)
+```
 
 ### `sctidy.sc_integration`
 
@@ -2816,6 +4797,13 @@ Corrects an existing obsm embedding with Harmony, using vendored harmonypy 0.0.1
 | `inplace` | `False` | Modify and return `data` instead of an independent copy. |
 
 **Returns:** Object of the input type with the corrected embedding in `obsm[key_added]` and the configuration (including convergence status) in `uns['sctidy']['integration']['run_harmony']`.
+
+**Example:**
+
+```python
+from sctidy.sc_integration import run_harmony
+adata = run_harmony(adata, batch_column='sample', reduction='pca', key_added='X_pca_harmony')
+```
 
 ### `sctidy.sc_seurat_integration`
 
@@ -2859,6 +4847,13 @@ Seurat 6.0.1 `IntegrateLayers(method = CCAIntegration | RPCAIntegration)`: integ
 
 **Returns:** Object of the input type with the integrated embedding in `obsm[key_added]` (width of the used `dims_to_integrate`) and a record under `uns['sctidy']['integration']['run_seurat_integration'][key_added]` (method id, effective parameters, batch order and sizes, sample tree, anchor counts).
 
+**Example:**
+
+```python
+from sctidy.sc_seurat_integration import run_seurat_integration
+adata = run_seurat_integration(adata, source='layer:lognorm', batch_column='sample', method='rpca', dims=30)
+```
+
 ### `sctidy.sc_fastmnn`
 
 Native port of batchelor 1.30.0 mutual-nearest-neighbour batch correction.
@@ -2897,6 +4892,13 @@ batchelor 1.30.0 `fastMNN(x, batch)` on log-expression (`source`), or `reducedMN
 
 **Returns:** Object of the input type with the corrected embedding in `obsm[key_added]`, the rotation in `varm[key_added + '_rotation']` (source mode; stored in the record for `source='raw'`), and a record under `uns['sctidy']['integration']['run_fastmnn'][key_added]` (parameters, batch and merge order, MNN pairs, lost variance).
 
+**Example:**
+
+```python
+from sctidy.sc_fastmnn import run_fastmnn
+adata = run_fastmnn(adata, batch_column='sample', source='layer:lognorm', k=20, n_comps=50)
+```
+
 ### `sctidy.sc_snn_clustering`
 
 Seurat-compatible SNN graph (`FindNeighbors`), Louvain/SLM clustering (`FindClusters`, algorithms 1-3) and `RunUMAP` defaults. All functions accept AnnData or ScTidyObject, return the same type (a copy unless `inplace=True`), and record calls under `uns['sctidy']['snn_clustering']`.
@@ -2922,6 +4924,13 @@ Seurat `FindNeighbors` on an embedding: exact Euclidean kNN (self included), sha
 
 **Returns:** Object of the input type with both graphs and a record in `uns['sctidy']['snn_clustering']['build_snn_graph']`.
 
+**Example:**
+
+```python
+from sctidy.sc_snn_clustering import build_snn_graph
+adata = build_snn_graph(adata, reduction='pca', n_dims=30, k_param=20)
+```
+
 #### `find_snn_clusters`
 
 ```python
@@ -2946,6 +4955,13 @@ Exact port of Seurat's `FindClusters` modularity optimiser followed by `GroupSin
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
 **Returns:** Object of the input type with categorical label columns (levels in numeric order), a call record in `uns['sctidy']['snn_clustering']['find_snn_clusters']` and per-column records in `uns['sctidy']['cluster_columns']`.
+
+**Example:**
+
+```python
+from sctidy.sc_snn_clustering import find_snn_clusters
+adata = find_snn_clusters(adata, graph_key='snn', resolutions=[0.5, 0.8], algorithm=1)
+```
 
 #### `run_seurat_umap`
 
@@ -2980,6 +4996,13 @@ Seurat 5.4.0 `RunUMAP` arguments and defaults (uwot method, spectral init) compu
 
 **Returns:** Object of the input type with the UMAP embedding and a record in `uns['sctidy']['snn_clustering']['run_seurat_umap']`.
 
+**Example:**
+
+```python
+from sctidy.sc_snn_clustering import run_seurat_umap
+adata = run_seurat_umap(adata, reduction='pca', dims=30)
+```
+
 ### `sctidy.sc_clustering`
 
 One-call Scanpy clustering workflow from an explicit representation.
@@ -3013,6 +5036,13 @@ Builds one neighbours graph (`build_neighbors`), runs Leiden or Louvain at every
 
 **Returns:** Object of the input type with the graph, one categorical label column per resolution, the UMAP embedding, optional identity column, and the latest configuration in `uns['sctidy']['clustering']`.
 
+**Example:**
+
+```python
+from sctidy.sc_clustering import run_clustering
+adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
+```
+
 ### `sctidy.sc_subcluster`
 
 Subclustering of selected groups. Both routes return an independent object containing only the selected cells; the parent is never modified. The run is recorded in `uns['sctidy']['subcluster']` of the child.
@@ -3036,6 +5066,13 @@ Direct route: runs Leiden at each resolution on the exact induced subgraph of an
 | `random_seed` | `42` | Integer seed in [0, 2**32-1]. |
 
 **Returns:** Child object of the input type with one categorical label column per resolution and the subcluster record.
+
+**Example:**
+
+```python
+from sctidy.sc_subcluster import find_subclusters
+adata = find_subclusters(adata, groupby='celltype', groups=['T cell'], neighbors_key='neighbors', resolutions=[0.3, 0.5])
+```
 
 #### `rerun_subclustering`
 
@@ -3070,6 +5107,13 @@ Rerun route: reprocesses the selected cells' counts through log-normalisation, H
 
 **Returns:** Child object of the input type with fresh local layers, HVG columns, PCA (and Harmony), graph, label columns, UMAP and the subcluster record.
 
+**Example:**
+
+```python
+from sctidy.sc_subcluster import rerun_subclustering
+adata = rerun_subclustering(adata, groupby='celltype', groups=['T cell'], counts_source='layer:counts', resolutions=[0.3, 0.5], n_top_genes=2000, n_comps=30, n_neighbors=15)
+```
+
 #### `run_subcluster_workflow`
 
 ```python
@@ -3090,6 +5134,13 @@ Dispatcher for the two routes. Invalid or irrelevant route keywords raise `TypeE
 
 **Returns:** The child object returned by the selected route.
 
+**Example:**
+
+```python
+from sctidy.sc_subcluster import run_subcluster_workflow
+adata = run_subcluster_workflow(adata, mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
+```
+
 ### `sctidy.single_cell`
 
 Explicit, ID-aligned access to and editing of native AnnData. Functions validate unique nonempty string obs/var IDs and never infer biological meaning.
@@ -3108,6 +5159,13 @@ NamedTuple returned by `get_expression`: the selected matrix together with its r
 | `obs_ids` | — | `pd.Index` of the selected obs IDs (rows). |
 | `feature_ids` | — | `pd.Index` of the selected feature IDs (columns). |
 
+**Example:**
+
+```python
+from sctidy.single_cell import Expression
+expression = Expression(matrix=adata.layers['lognorm'], obs_ids=adata.obs_names, feature_ids=adata.var_names)
+```
+
 #### `get_metadata`
 
 ```python
@@ -3122,6 +5180,13 @@ Returns cell metadata as a detached DataFrame with an `obs_id` first column and 
 | `columns` | `None` | Unique existing obs column names; `None` returns all. |
 
 **Returns:** `pandas.DataFrame` with `obs_id` plus the requested columns.
+
+**Example:**
+
+```python
+from sctidy.single_cell import get_metadata
+table = get_metadata(adata, columns=['sample', 'celltype'])
+```
 
 #### `get_features`
 
@@ -3138,6 +5203,13 @@ Returns feature metadata as a detached DataFrame with a `feature_id` first colum
 
 **Returns:** `pandas.DataFrame` with `feature_id` plus the requested columns.
 
+**Example:**
+
+```python
+from sctidy.single_cell import get_features
+table = get_features(adata, columns=['highly_variable'])
+```
+
 #### `get_embedding`
 
 ```python
@@ -3152,6 +5224,13 @@ Returns an obsm embedding as a table aligned to obs IDs. ndarray columns are nam
 | `key` | — | Exact existing obsm key (e.g. `'X_umap'`) holding a 2-D ndarray or DataFrame. |
 
 **Returns:** `pandas.DataFrame` with `obs_id` followed by the embedding columns.
+
+**Example:**
+
+```python
+from sctidy.single_cell import get_embedding
+table = get_embedding(adata, 'X_umap')
+```
 
 #### `get_expression`
 
@@ -3171,6 +5250,13 @@ Returns a selected expression matrix with its axes; sparse storage is kept (neve
 | `copy` | `True` | Copy the selected matrix. |
 
 **Returns:** `Expression(matrix, obs_ids, feature_ids)` NamedTuple.
+
+**Example:**
+
+```python
+from sctidy.single_cell import get_expression
+expression = get_expression(adata, source='layer:lognorm', feature_ids=['CD3E', 'MS4A1', 'LYZ'], order='request')
+```
 
 #### `fetch_data`
 
@@ -3192,6 +5278,13 @@ Combines explicitly requested metadata, expression and embedding columns into on
 
 **Returns:** `pandas.DataFrame` with `obs_id` followed by the requested columns.
 
+**Example:**
+
+```python
+from sctidy.single_cell import fetch_data
+table = fetch_data(adata, obs_columns=['celltype'], feature_ids=['CD3E', 'MS4A1'], source='layer:lognorm', embeddings=['X_umap'])
+```
+
 #### `subset`
 
 ```python
@@ -3207,6 +5300,13 @@ Returns an independent AnnData restricted to the given IDs, keeping complete cat
 | `feature_ids` | `None` | Nonempty unique existing var IDs; `None` keeps all (original order). |
 
 **Returns:** New `AnnData`.
+
+**Example:**
+
+```python
+from sctidy.single_cell import subset
+t_cells = subset(adata, obs_ids=adata.obs_names[adata.obs['celltype'] == 'T cell'])
+```
 
 #### `set_metadata`
 
@@ -3228,6 +5328,13 @@ Joins a table into `obs` by ID after validating every column, then commits one n
 
 **Returns:** `AnnData` with updated `obs` (a copy unless `inplace=True`).
 
+**Example:**
+
+```python
+from sctidy.single_cell import set_metadata
+adata = set_metadata(adata, annotation_table, columns=['cell_label'], id_column='obs_id')
+```
+
 #### `map_annotations`
 
 ```python
@@ -3248,6 +5355,13 @@ Maps group labels (e.g. cluster IDs) to annotations through a dict and writes th
 
 **Returns:** `AnnData` with the annotation column (a copy unless `inplace=True`).
 
+**Example:**
+
+```python
+from sctidy.single_cell import map_annotations
+adata = map_annotations(adata, groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual', unmapped='na')
+```
+
 #### `transfer_annotations`
 
 ```python
@@ -3265,6 +5379,13 @@ Copies obs columns from a child (e.g. a subset) back to the parent by cell ID; p
 | `inplace` | `False` | Modify `parent` instead of returning a copy. |
 
 **Returns:** Parent `AnnData` with the transferred columns (a copy unless `inplace=True`).
+
+**Example:**
+
+```python
+from sctidy.single_cell import transfer_annotations
+adata = transfer_annotations(adata, t_cells, columns=['subcluster_scanpy_leiden_res_0_5'])
+```
 
 ### `sctidy.sc_features`
 
@@ -3290,6 +5411,13 @@ Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal a
 
 **Returns:** Object of the input type with var columns `gene_symbol` (categorical, NA when unmapped or ambiguous), `gene_label`, and float flags `qc_mt`, `qc_ribo`, `qc_hb` (NaN when no symbol), plus a record in `uns['sctidy']['feature_annotation']`.
 
+**Example:**
+
+```python
+from sctidy.sc_features import annotate_sc_features
+adata = annotate_sc_features(adata, species='human', from_type='SYMBOL')
+```
+
 ### `sctidy.feature_statistics`
 
 Bounded descriptive statistics over explicitly selected features.
@@ -3310,6 +5438,13 @@ Computes the signed sample coefficient of variation (sd with ddof=1 divided by m
 | `max_values` | `1000000` | Nonnegative integer; raises if `n_obs * n_selected_features` exceeds it. |
 
 **Returns:** `pandas.DataFrame` with columns `feature_id`, `n_obs`, `n_valid`, `mean`, `sd`, `cv` and `status` (`'ok'`, `'negative_mean'`, `'zero_mean'`, `'insufficient_observations'` or `'all_missing'`).
+
+**Example:**
+
+```python
+from sctidy.feature_statistics import feature_cv
+table = feature_cv(adata, source='layer:lognorm', feature_ids=['CD3E', 'MS4A1', 'LYZ'])
+```
 
 ## Markers, annotation, scoring and visualisation
 
@@ -3356,6 +5491,13 @@ One-vs-rest markers for every identity of `groupby`. `method='seurat'` ports Seu
 
 **Returns:** `pandas.DataFrame` with `p_value, avg_log2_fc, pct_1, pct_2, adjusted_p_value, cluster, gene_id` (`adjusted_p_value` is Bonferroni for Seurat, BH for Scanpy); the Scanpy method adds `score, pct_difference, marker_score, n_cells_group, n_cells_out_group`; optional sample-support and `gene_symbol` columns; `attrs['method']` records the method.
 
+**Example:**
+
+```python
+from sctidy.sc_markers import find_all_markers
+markers = find_all_markers(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', only_pos=True)
+```
+
 #### `find_conserved_markers`
 
 ```python
@@ -3387,6 +5529,13 @@ Markers of `group` conserved across the levels of `grouping_column`; ports Seura
 
 **Returns:** `pandas.DataFrame` with `gene_id`, per tested level `L` the columns `L_p_value, L_avg_log2_fc, L_pct_1, L_pct_2, L_adjusted_p_value`, and, when at least two levels were tested, `max_p_value` and `minimump_p_value` (rows ordered by it); `attrs` record tested and skipped levels.
 
+**Example:**
+
+```python
+from sctidy.sc_markers import find_conserved_markers
+conserved = find_conserved_markers(adata, source='layer:lognorm', groupby='celltype', group='T cells', grouping_column='condition', only_pos=True)
+```
+
 #### `filter_all_markers`
 
 ```python
@@ -3410,6 +5559,13 @@ Post-filters a `find_all_markers(method='seurat')` table as the `find_all_cluste
 
 **Returns:** new `pandas.DataFrame` with the retained rows plus `marker_score`; extra input columns are carried along.
 
+**Example:**
+
+```python
+from sctidy.sc_markers import filter_all_markers
+filtered = filter_all_markers(markers, adjusted_p_value_cutoff=0.05, top_n=10)
+```
+
 #### `score_markers`
 
 ```python
@@ -3426,6 +5582,13 @@ Ports scran `scoreMarkers` (scran 1.34, default options) on a log-normalised sou
 | `features` | `None` | Restrict to these source feature IDs (scran `subset.row`; ranks are computed within it). |
 
 **Returns:** `dict` `{group: DataFrame}` indexed by `gene_id`, with scran columns in scran order; scran `self.average`/`logFC.cohen`/`AUC`/`logFC.detected` are written `self_average`/`log_fc_cohen`/`auc`/`log_fc_detected` (e.g. `mean_log_fc_cohen`, `rank_auc`).
+
+**Example:**
+
+```python
+from sctidy.sc_markers import score_markers
+marker_scores = score_markers(adata, source='layer:lognorm', groupby='celltype')
+```
 
 #### `summarize_marker_consistency`
 
@@ -3446,6 +5609,12 @@ Describes, per sample, whether each marker's detection rate is higher in its clu
 
 **Returns:** `dict` with `'detail'` (per cluster, gene and sample: `n_target`, `n_background`, `eligible`, `pct_difference`) and `'summary'` (per cluster and gene: `eligible_samples`, `positive_samples`, `negative_samples`, `neutral_samples`, `direction_consistency`, `sample_coverage`).
 
+**Example:**
+
+```python
+from sctidy.sc_markers import summarize_marker_consistency
+consistency = summarize_marker_consistency(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', sample_column='sample', markers=markers)
+```
 
 ### `sctidy.marker_similarity`
 
@@ -3469,6 +5638,13 @@ Compares every query group with every reference group after restricting both tab
 | `top_n` | `10` | Positive integer; number of top markers per group (by `abs(pct_1 - pct_2)`, stable order) used for `top_match`, which is divided by this fixed value. |
 
 **Returns:** `dict` with `'statistics'` (one row per query-reference pair: sizes, `intersection`, `union`, `top_intersection`, `spearman`, reasons, raw and 3-decimal `jaccard`/`weighted`/`top_match`, and `composite_score`, sorted by composite within each query group), `'support'` (per input row: side, position, inclusion flag and exclusion reason), `'parameters'` (thresholds and formula notes) and `'diagnostics'` (`group_counts`, `pairs`, estimated working MiB and budgets).
+
+**Example:**
+
+```python
+from sctidy.marker_similarity import compare_marker_sets
+similarity = compare_marker_sets(markers, reference_markers, background=list(adata.var_names), top_n=10)
+```
 
 ### `sctidy.sc_annotation`
 
@@ -3494,6 +5670,13 @@ Maps R-style cluster labels to cell-type labels and writes only `annotation_colu
 
 **Returns:** Object of the input type (AnnData or `ScTidyObject`) with the annotation column added.
 
+**Example:**
+
+```python
+from sctidy.sc_annotation import annotate_seurat_clusters
+adata = annotate_seurat_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
+```
+
 #### `annotate_cells_manual`
 
 ```python
@@ -3516,6 +5699,13 @@ Assigns user-declared labels to groups of an existing `obs` column and records t
 
 **Returns:** Object of the input type with the label column and the `manual_annotation` record (mapping table with `group`, `label`, `evidence`, `uncertain`, `n_cells`).
 
+**Example:**
+
+```python
+from sctidy.sc_annotation import annotate_cells_manual
+adata = annotate_cells_manual(adata, groupby='seurat_louvain_res_0_5', mapping={'0': 'T cells', '1': 'B cells'}, column='celltype_manual', evidence={'0': 'CD3E high', '1': 'MS4A1 high'})
+```
+
 #### `summarize_celltype_qc`
 
 ```python
@@ -3536,6 +5726,13 @@ Counts QC-flagged, review, QC-missing, doublet and unassessed cells per observed
 | `missing` | `'error'` | Missing sample or cell-type labels: `'error'` or `'exclude'`. |
 
 **Returns:** `DataFrame` with `sample_id`, `cell_type`, `n_cells` and count/percent columns `n_qc_fail`, `pct_qc_fail`, `n_qc_review`, `pct_qc_review`, `n_qc_missing`, `pct_qc_missing`, `n_doublet`, `pct_doublet`, `n_unassessed`, `pct_unassessed` (percent on 0-100).
+
+**Example:**
+
+```python
+from sctidy.sc_annotation import summarize_celltype_qc
+qc_summary = summarize_celltype_qc(adata, sample_column='sample', cell_type_column='celltype')
+```
 
 ### `sctidy.sc_annotation_transfer`
 
@@ -3563,6 +5760,13 @@ Copies the selected `source.obs` columns onto `data.obs` for cells whose barcode
 | `fallback_column` | `None` | Existing target `obs` column whose values are kept for unmatched cells; must be given together with `output_column`. |
 
 **Returns:** Object of `data`'s type with the transferred `obs` columns.
+
+**Example:**
+
+```python
+from sctidy.sc_annotation_transfer import transfer_cell_labels
+adata = transfer_cell_labels(adata, annotated_adata, columns=['celltype'], source_only='ignore')
+```
 
 ### `sctidy.sc_anchor_transfer`
 
@@ -3596,6 +5800,13 @@ Finds reciprocal reference-query anchors with full PCA/CCA and exact Euclidean n
 | `max_dense_bytes` | `268435456` | Preflight budget for estimated dense working arrays; exceeding it raises before materialization (not an RSS guarantee). |
 
 **Returns:** `dict` with `'anchors'` (DataFrame `reference_cell`, `query_cell`, `score`, `shared_neighbors`), `'reference_embedding'`, `'query_embedding'`, `'loadings'`, `'weight_embeddings'` (query embeddings available for weighting), `'feature_statistics'`, `'reciprocal'` (only for `rpca`) and `'provenance'`.
+
+**Example:**
+
+```python
+from sctidy.sc_anchor_transfer import find_transfer_anchors
+anchor_set = find_transfer_anchors(ref, adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', n_pcs=30)
+```
 
 #### `run_seurat_label_transfer`
 
@@ -3633,6 +5844,13 @@ Runs `find_transfer_anchors` then `transfer_anchor_labels` and writes prefixed p
 
 **Returns:** Query object of the input type (`'query'`), the prediction `DataFrame` (`'predictions'`), or `dict` `{'query', 'predictions'}` (`'both'`).
 
+**Example:**
+
+```python
+from sctidy.sc_anchor_transfer import run_seurat_label_transfer
+adata = run_seurat_label_transfer(ref, 'celltype', adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', min_prediction_score=0.5)
+```
+
 #### `transfer_anchor_labels`
 
 ```python
@@ -3652,6 +5870,13 @@ Computes Seurat `TransferData` anchor weights and per-class scores for categoric
 | `max_dense_bytes` | `268435456` | Preflight budget for dense working arrays. |
 
 **Returns:** `dict` with `'predictions'` (`predicted_label`, `prediction_score`), `'class_scores'` (cells x classes), `'weights'` (sparse anchors x query cells), `'anchor_index'` and `'provenance'`.
+
+**Example:**
+
+```python
+from sctidy.sc_anchor_transfer import transfer_anchor_labels
+transfer = transfer_anchor_labels(anchor_set, ref.obs['celltype'], k_weight=50)
+```
 
 ### `sctidy.sc_label_prediction`
 
@@ -3684,6 +5909,13 @@ Fits a full-SVD PCA on the reference, projects the query, and assigns each query
 
 **Returns:** `DataFrame` indexed by query `obs_id` with `winning_label`, `predicted_label`, `vote_support`, `vote_margin`, `assigned`; provenance in `attrs['sctidy_label_prediction']`.
 
+**Example:**
+
+```python
+from sctidy.sc_label_prediction import predict_cell_labels
+predictions = predict_cell_labels(ref, adata, label_column='celltype', reference_source='layer:lognorm', query_source='layer:lognorm', same_scale=True, scale_description='log1p of counts per 10,000', min_support=0.6)
+```
+
 #### `apply_cell_label_prediction`
 
 ```python
@@ -3701,6 +5933,13 @@ Validates a `predict_cell_labels` table (schema, IDs, provenance and threshold c
 | `inplace` | `False` | Bool; commit the new `obs` to `data` and return it (views rejected). |
 
 **Returns:** Object of `data`'s type with the prefixed prediction columns.
+
+**Example:**
+
+```python
+from sctidy.sc_label_prediction import apply_cell_label_prediction
+adata = apply_cell_label_prediction(adata, predictions, prefix='label_prediction_')
+```
 
 #### `fit_reference_mapping`
 
@@ -3723,6 +5962,13 @@ Fits a centred, unscaled full-SVD PCA on the declared reference genes and return
 
 **Returns:** `dict` model with `kind`, `genes`, `mean`, `components`, `explained_variance`, `reference_embedding`, `reference_labels`, `label_codes`, `classes`, `obs` and `params`.
 
+**Example:**
+
+```python
+from sctidy.sc_label_prediction import fit_reference_mapping
+reference_model = fit_reference_mapping(ref, label_column='celltype', source='layer:lognorm', genes=list(ref.var_names[ref.var['highly_variable']]), expression_scale='log_normalized', n_components=20)
+```
+
 #### `map_query_labels`
 
 ```python
@@ -3744,6 +5990,13 @@ Projects the query onto a fitted reference model without refitting and assigns l
 | `max_dense_bytes` | `268435456` | Conservative working-array budget. |
 
 **Returns:** `dict` with `'predictions'` (`candidate_label`, `predicted_label`, `accepted`, `support`, `margin`, `nearest_distance`, `reason`), `'query_embedding'`, `'obs'`, `'genes'` and `'params'`.
+
+**Example:**
+
+```python
+from sctidy.sc_label_prediction import map_query_labels
+mapping = map_query_labels(adata, reference_model=reference_model, source='layer:lognorm', expression_scale='log_normalized', k=15, min_support=0.6)
+```
 
 ### `sctidy.sc_singler`
 
@@ -3781,6 +6034,13 @@ Annotates query cells (or query groups) with one labelled reference as `SingleR(
 
 **Returns:** Query object of the input type (`'query'`); a `DataFrame` (rows = cells, or groups with `groupby`) with `labels`, `pruned_labels` (if `prune`), `delta_next` and `scores.<label>` (`'predictions'`); or `dict` `{'query', 'predictions'}` (`'both'`).
 
+**Example:**
+
+```python
+from sctidy.sc_singler import run_singler
+adata = run_singler(adata, ref, label_column='celltype', source='layer:lognorm', reference_source='layer:lognorm', groupby='seurat_louvain_res_0_5')
+```
+
 ### `sctidy.reference_mapping_validation`
 
 Donor-disjoint empirical validation of the frozen reference mapper in `sc_label_prediction` (`fit_reference_mapping` / `map_query_labels`): threshold selection on calibration donors, assessment on evaluation donors, and summary tables. No normalization, probability calibration or persistence.
@@ -3800,6 +6060,13 @@ Applies a feasible empirical rule to a mapping prediction table, recomputing `ac
 
 **Returns:** `DataFrame` copy of `predictions` with updated `accepted`, `reason` (`'accepted'`, `'vote_tie'`, `'low_support'`, `'max_distance'`) and `predicted_label`.
 
+**Example:**
+
+```python
+from sctidy.reference_mapping_validation import apply_reference_mapping_rule
+accepted = apply_reference_mapping_rule(predictions, rule=evaluation['rule'])
+```
+
 #### `summarize_reference_mapping`
 
 ```python
@@ -3813,6 +6080,13 @@ Summarises per donor and per truth class the coverage, selective accuracy and em
 | `predictions` | — | Prediction table with the mapping columns plus complete `donor`, `truth`, and bool `is_unknown` and `unseen_in_training` (as produced by `evaluate_reference_mapping`). |
 
 **Returns:** `dict` with `'per_donor'`, `'per_class'`, `'confusion'` (counts by donor, truth, candidate label and acceptance) and `'macro_donor'` (metric, value, number of donors with a defined value).
+
+**Example:**
+
+```python
+from sctidy.reference_mapping_validation import summarize_reference_mapping
+summary = summarize_reference_mapping(evaluation['predictions'])
+```
 
 #### `evaluate_reference_mapping`
 
@@ -3843,6 +6117,13 @@ Fits one reference model on the training donors, maps each calibration and evalu
 | `batch_size` | `256` | Query cells projected per batch. |
 
 **Returns:** `dict` with `'predictions'` (evaluation table), `'calibration_predictions'`, `'rule'`, `'threshold_family'`, `'folds'`, `'shifts'`, `'per_donor'`, `'per_class'`, `'confusion'`, `'macro_donor'` (empty if no rule is feasible) and `'params'`.
+
+**Example:**
+
+```python
+from sctidy.reference_mapping_validation import evaluate_reference_mapping
+evaluation = evaluate_reference_mapping(adata, donor_column='sample', label_column='celltype', genes=list(adata.var_names[adata.var['highly_variable']]), source='layer:lognorm', expression_scale='log_normalized', n_components=20, k=15, random_seed=0, max_dense_bytes=2**28, train_donors=['D1', 'D2', 'D3'], calibration_donors=['D4'], evaluation_donors=['D5', 'D6'], thresholds=[{'min_support': None, 'max_distance': None}, {'min_support': 0.6, 'max_distance': None}], max_empirical_error=0.05)
+```
 
 ### `sctidy.sc_cnv`
 
@@ -3877,6 +6158,13 @@ Infers CNV profiles by smoothing expression (expected log-normalised) along the 
 
 **Returns:** Object of the input type with the CNV outputs.
 
+**Example:**
+
+```python
+from sctidy.sc_cnv import run_infercnv
+adata = run_infercnv(adata, source='layer:lognorm', reference_column='celltype', reference_categories=['T cells', 'B cells'])
+```
+
 #### `score_cnv`
 
 ```python
@@ -3895,6 +6183,13 @@ Per-group CNV score (mean absolute CNV value of each group, infercnvpy `cnv_scor
 | `inplace` | `False` | Bool; modify and return the input. |
 
 **Returns:** Object of the input type with `obs[key_added]`.
+
+**Example:**
+
+```python
+from sctidy.sc_cnv import score_cnv
+adata = score_cnv(adata, groupby='seurat_louvain_res_0_5')
+```
 
 #### `score_ithgex`
 
@@ -3915,6 +6210,13 @@ Expression heterogeneity ITHGEX per group (infercnvpy `ithgex`; Wu et al. 2021):
 
 **Returns:** Object of the input type with `obs[key_added]` (float64).
 
+**Example:**
+
+```python
+from sctidy.sc_cnv import score_ithgex
+adata = score_ithgex(adata, groupby='sample', source='layer:lognorm')
+```
+
 #### `score_ithcna`
 
 ```python
@@ -3933,6 +6235,13 @@ CNV heterogeneity ITHCNA per group (infercnvpy `ithcna`; Wu et al. 2021): interq
 | `inplace` | `False` | Bool; modify and return the input. |
 
 **Returns:** Object of the input type with `obs[key_added]` (float64).
+
+**Example:**
+
+```python
+from sctidy.sc_cnv import score_ithcna
+adata = score_ithcna(adata, groupby='sample')
+```
 
 ### `sctidy.ucell_scoring`
 
@@ -3965,6 +6274,13 @@ Adds one `obs` score column `<module><suffix>` per signature from an explicitly 
 
 **Returns:** Object of the input type with the score columns in `obs`.
 
+**Example:**
+
+```python
+from sctidy.ucell_scoring import add_ucell_score
+adata = add_ucell_score(adata, signatures={'Tcell': ['CD3E', 'CD3D', 'CD2'], 'Bcell': ['MS4A1', 'CD79A', 'CD19']}, source='layer:counts')
+```
+
 #### `score_ucell_bulk`
 
 ```python
@@ -3994,6 +6310,13 @@ Scores a complete genes x samples bulk table by delegating to `add_ucell_score`;
 
 **Returns:** `dict` with `'sample_scores'` (`sample_id`, score columns, plus `groupby` with metadata), `'module_scores'` (`module` x samples), `'group_scores'` (`module` x groups, or `None` without metadata) and `'ranks'` when `store_ranks=True`.
 
+**Example:**
+
+```python
+from sctidy.ucell_scoring import score_ucell_bulk
+ucell = score_ucell_bulk(bulk_expression, signatures={'Tcell': ['CD3E', 'CD3D', 'CD2']}, sample_metadata=sample_metadata, groupby='condition')
+```
+
 ### `sctidy.emt_scoring`
 
 EMT expression-pattern scores from a caller-supplied signature on a genes x observations table: a cross-sample signed z-score and a per-observation Kolmogorov-Smirnov score. No built-in signature, no write-back, no saving.
@@ -4015,6 +6338,13 @@ Transforms measured signature genes with `log2(x+1)`, standardises each gene acr
 
 **Returns:** `dict` with `'statistics'` (`observation`, `score`, `n_effective`, `status`, `n_positive`, `positive_contribution`, `n_negative`, `negative_contribution`), `'support'` (`gene`, `sign`, `present`, `status`), `'contributions'` (measured genes x samples) and `'parameters'`.
 
+**Example:**
+
+```python
+from sctidy.emt_scoring import score_emt_signed_z
+emt = score_emt_signed_z(bulk_expression, emt_signature, expression_scale='linear_nonnegative')
+```
+
 #### `score_emt_ks`
 
 ```python
@@ -4033,6 +6363,13 @@ For each observation, compares the expression distributions of measured Epi and 
 | `memory_budget_mb` | `512` | Finite positive preflight budget in MiB; exceeding it raises `MemoryError`. |
 
 **Returns:** `dict` with `'statistics'` (per observation: `score`, `branch`, `D_two`, `two_sided_p_value`, `D_mes_epi_greater`, `mes_epi_greater_p_value`, `D_epi_mes_greater`, `epi_mes_greater_p_value`, `n_epi`, `n_mes`, `mean_epi`, `mean_mes`, `ties`, `scipy_warnings`), `'support'` (`gene`, `class`, `present`, `status`) and `'parameters'`.
+
+**Example:**
+
+```python
+from sctidy.emt_scoring import score_emt_ks
+emt = score_emt_ks(bulk_expression, emt_signature, observation_unit='sample', expression_scale='linear_nonnegative', ks_method='auto')
+```
 
 ### `sctidy.gene_score_correlation`
 
@@ -4057,6 +6394,13 @@ Correlates two existing score columns overall or within groups, keeping all cell
 
 **Returns:** `dict` with `'cell_scores'` (copy of the input), `'correlation'` (per group: `n_cells`, `correlation`, `r_squared`, `p_value`, `reason`), `'sample_scores'` and `'sample_correlation'` (`None` without `sample_column`) and `'parameters'`.
 
+**Example:**
+
+```python
+from sctidy.gene_score_correlation import correlate_gene_scores
+correlation = correlate_gene_scores(cell_scores, score_names=('Tcell_UCell', 'Bcell_UCell'), groupby='celltype')
+```
+
 #### `calculate_gene_score_correlation`
 
 ```python
@@ -4080,6 +6424,13 @@ Scores two unsigned gene sets once with `add_ucell_score` (`missing_genes='skip'
 
 **Returns:** `dict` as from `correlate_gene_scores`, plus `'gene_sets'` (`requested`, `used`, `missing`, `overlap`); `'parameters'` also records source and ranks.
 
+**Example:**
+
+```python
+from sctidy.gene_score_correlation import calculate_gene_score_correlation
+correlation = calculate_gene_score_correlation(adata, ['CD3E', 'CD3D', 'CD2'], ['MS4A1', 'CD79A', 'CD19'], source='layer:lognorm', groupby='celltype', sample_column='sample')
+```
+
 ### `sctidy.gene_score_correlation_plotting`
 
 plotnine rendering of a precomputed two-score correlation result; statistics are read from the result, not recomputed, and nothing is saved.
@@ -4099,6 +6450,13 @@ Draws grey points, a red linear trend line for groups with a defined correlation
 | `plot_n_columns` | `None` | Positive integer number of facet columns, or `None` for the plotnine default. |
 
 **Returns:** plotnine `ggplot`, or `None` if the requested summary table is empty.
+
+**Example:**
+
+```python
+from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
+fig = plot_gene_score_correlation(correlation, plot_n_columns=3)
+```
 
 ### `sctidy.sc_dotplot`
 
@@ -4130,6 +6488,13 @@ Computes per group (and facet) and feature: `avg_exp` (mean of `expm1(x)` for lo
 
 **Returns:** `DataFrame` with `group`, `feature`, `n_cells`, `n_valid`, `n_missing`, `avg_exp`, `pct_exp`, `avg_exp_log1p`, `avg_exp_scaled`, plus `plot_facet`, `feature_label`, `feature_panel` when applicable; settings in `attrs`.
 
+**Example:**
+
+```python
+from sctidy.sc_dotplot import prepare_seurat_dotplot
+table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
+```
+
 #### `plot_seurat_dotplot`
 
 ```python
@@ -4148,6 +6513,14 @@ Plots a prepared table with Seurat `DotPlot` scales: dot radius from `pct_exp` o
 | `color_values` | `('#D3D3D3', '#0000FF')` | At least two valid colours for the gradient (low to high). |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
+fig = plot_seurat_dotplot(table, point_size=8)
+```
 
 ### `sctidy.sc_embedding_plotting`
 
@@ -4176,6 +6549,13 @@ Builds the plotting data for one categorical `obs` column or one continuous feat
 
 **Returns:** `dict` with `'df'`, `'counts'`, `'medians'`, `'continuous'`, `'color_name'`, `'reduction'`, `'split_by'`, `'dim_names'`, `'n_invalid'` (and `'facet_column'`); for several features `{'feature_panels': {name: dict}}`.
 
+**Example:**
+
+```python
+from sctidy.sc_embedding_plotting import prepare_seurat_umap
+prepared = prepare_seurat_umap(adata, cell_type_column='celltype', split_by='condition')
+```
+
 #### `plot_seurat_umap`
 
 ```python
@@ -4201,6 +6581,14 @@ Plots prepared coordinates with the R wrapper's layers and scales: ggplot hue pa
 | `plot_n_columns` | `None` | Positive integer panels per row for multi-feature input (default `min(4, n_features)`). |
 
 **Returns:** plotnine `ggplot`, or a plotnine composition of titled panels for multi-feature input.
+
+**Example:**
+
+```python
+from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_seurat_umap
+prepared = prepare_seurat_umap(adata, features='CD3E', source='layer:lognorm')
+fig = plot_seurat_umap(prepared, point_size=0.3)
+```
 
 ### `sctidy.expression_violin`
 
@@ -4238,6 +6626,13 @@ Aligns a genes x samples table with sample metadata, keeps samples in the compar
 
 **Returns:** `dict` with `'stats'`, `'df'` (long sample table), `'sample_metadata'`, `'palette'`, `'log_transform'`, `'point_size'`, `'plot_n_columns'`, `'random_seed'`, plus `'facet_column'` and `'facet_n_columns'` when faceted.
 
+**Example:**
+
+```python
+from sctidy.expression_violin import prepare_bulk_violin
+prepared = prepare_bulk_violin(bulk_expression, sample_metadata, ['CD3E', 'MS4A1'], [('tumor', 'normal')], groupby='condition')
+```
+
 #### `plot_bulk_violin`
 
 ```python
@@ -4251,6 +6646,14 @@ Renders a `prepare_bulk_violin` result (violin, boxplot, jittered points, compar
 | `prepared` | — | Dict returned by `prepare_bulk_violin`. |
 
 **Returns:** plotnine plot object.
+
+**Example:**
+
+```python
+from sctidy.expression_violin import prepare_bulk_violin, plot_bulk_violin
+prepared = prepare_bulk_violin(bulk_expression, sample_metadata, ['CD3E', 'MS4A1'], [('tumor', 'normal')], groupby='condition')
+fig = plot_bulk_violin(prepared)
+```
 
 #### `prepare_seurat_violin`
 
@@ -4271,6 +6674,13 @@ Builds a long cell x feature table with the original `obs` metadata (prefixed `o
 
 **Returns:** `DataFrame` with `obs:*` columns, `cell_id`, `feature`, `group`, `value`, `selected` (and `facet_value`); settings in `attrs`.
 
+**Example:**
+
+```python
+from sctidy.expression_violin import prepare_seurat_violin
+table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+```
+
 #### `compare_seurat_violin_groups`
 
 ```python
@@ -4285,6 +6695,14 @@ Optional cell-level Wilcoxon rank-sum tests per feature and comparison (R 4.6 `w
 | `comparisons` | — | Non-empty list of unique unordered two-group pairs; groups must be observed for each feature. |
 
 **Returns:** `DataFrame` with `feature`, `group1`, `group2`, `p_value`, `fdr`, `label` (faceted: also `facet_value`, counts, medians and `testability`). `fdr` is R's `p_fdr` (BH, `p.adjust(method = "fdr")`); the plot label text keeps R's `"p_fdr = ..."`.
+
+**Example:**
+
+```python
+from sctidy.expression_violin import prepare_seurat_violin, compare_seurat_violin_groups
+table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+stats = compare_seurat_violin_groups(table, comparisons=[('T cells', 'B cells')])
+```
 
 #### `plot_seurat_violin`
 
@@ -4306,6 +6724,14 @@ Plots one violin per feature as R `seurat_violin_impl` (width-scaled violin for 
 | `facet_n_columns` | `None` | Positive integer facet panels per row for faceted tables. |
 
 **Returns:** plotnine plot or composition of per-feature plots.
+
+**Example:**
+
+```python
+from sctidy.expression_violin import prepare_seurat_violin, plot_seurat_violin
+table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+fig = plot_seurat_violin(table, plot_n_columns=2)
+```
 
 #### `plot_expression_violin`
 
@@ -4340,6 +6766,13 @@ Public wrapper matching R `plot_expression_violin`: dispatches AnnData/`ScTidyOb
 
 **Returns:** `dict` with `'plot'`, `'stats'`, `'df'`, plus `'sample_metadata'` for bulk input.
 
+**Example:**
+
+```python
+from sctidy.expression_violin import plot_expression_violin
+violin = plot_expression_violin(adata, ['CD3E', 'MS4A1'], groupby='celltype', comparisons=[('T cells', 'B cells')], source='layer:lognorm')
+```
+
 ### `sctidy.sc_expression_comparison`
 
 Read-only descriptive comparisons of mean linear expression between two cell groups (pooled and per sample), with log2 fold change. No hypothesis tests, inferred normalization or plotting; features keep the source order.
@@ -4370,6 +6803,13 @@ Compares two explicit (cell type, state) intersections: per-feature group means 
 
 **Returns:** `dict` with `'statistics'` (`feature_id`, `mean_group_1`, `mean_group_2`, `log2_fc`, `effect_status`), `'sample_statistics'`, `'group_info'`, `'diagnostics'` and `'parameters'` (all DataFrames).
 
+**Example:**
+
+```python
+from sctidy.sc_expression_comparison import summarize_celltype_state_expression
+comparison = summarize_celltype_state_expression(adata, source='layer:counts', group_1=('T cells', 'tumor'), group_2=('T cells', 'normal'), cell_type_column='celltype', state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1.0)
+```
+
 #### `summarize_state_expression`
 
 ```python
@@ -4394,6 +6834,13 @@ Same comparison as `summarize_celltype_state_expression`, using all cells in two
 
 **Returns:** `dict` with `'statistics'`, `'sample_statistics'`, `'group_info'`, `'diagnostics'` and `'parameters'`.
 
+**Example:**
+
+```python
+from sctidy.sc_expression_comparison import summarize_state_expression
+comparison = summarize_state_expression(adata, source='layer:counts', state_values=('tumor', 'normal'), state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1.0)
+```
+
 ### `sctidy.sc_cluster_visualization`
 
 Read-only summary of transitions between adjacent clustering resolutions on an explicit embedding (nodes and same-cell edges). Edges are partition intersections, not lineage or pseudotime; the plotted overlay lives in `sc_clustree_plotting`.
@@ -4413,6 +6860,13 @@ ClusterTransitions(nodes, edges)
 
 - Standard `NamedTuple` access: `.nodes`, `.edges`, tuple unpacking.
 
+**Example:**
+
+```python
+from sctidy.sc_cluster_visualization import ClusterTransitions
+transitions = ClusterTransitions(nodes=nodes, edges=edges)
+```
+
 #### `summarize_cluster_transitions`
 
 ```python
@@ -4429,6 +6883,13 @@ Finds `obs` columns `<prefix><r>` whose suffix is a ScTidy resolution token (e.g
 | `dims` | `(0, 1)` | Two distinct zero-based embedding dimensions; values must be finite. |
 
 **Returns:** `ClusterTransitions` with `nodes` (`node_id`, `column`, `resolution`, `cluster`, `label`, `n_cells`, `x`, `y`) and `edges` (`source`, `target`, `n_shared`, `outgoing_proportion`, `incoming_proportion`).
+
+**Example:**
+
+```python
+from sctidy.sc_cluster_visualization import summarize_cluster_transitions
+transitions = summarize_cluster_transitions(adata, prefix='seurat_louvain_res_', reduction='umap')
+```
 
 ### `sctidy.sc_clustree_plotting`
 
@@ -4451,6 +6912,13 @@ Builds the clustree node and edge tables: one node per cluster and resolution (m
 | `library_column` | `None` | Optional `obs` column checked to contain exactly one non-missing library; `None` means the caller asserts a single library. |
 
 **Returns:** `dict` with `'cells'`, `'nodes'`, `'edges'`, `'resolutions'`, `'reduction'`, `'components'` and `'library_column'`.
+
+**Example:**
+
+```python
+from sctidy.sc_clustree_plotting import prepare_clustree_overlay
+prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_', reduction='umap')
+```
 
 #### `plot_seurat_clustree_overlay`
 
@@ -4475,6 +6943,14 @@ Draws grey background cells, then per resolution (highest first) the nodes (fill
 | `stretch` | `True` | Bool; `True` uses free aspect (`coord_cartesian`), `False` equal aspect (`coord_equal`); node coordinates are unchanged. |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_seurat_clustree_overlay
+prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_')
+fig = plot_seurat_clustree_overlay(prepared, prop_filter=0.1)
+```
 
 ### `sctidy.sc_annotated_heatmap`
 
@@ -4505,6 +6981,13 @@ Orders cells by `sort_by` (R `order`), colours the body with a LAB `colorRamp2(l
 
 **Returns:** matplotlib `Figure` (body on the axes labelled `'heatmap_body'`, annotation bars on `'annotation:<column>'`).
 
+**Example:**
+
+```python
+from sctidy.sc_annotated_heatmap import plot_annotated_heatmap
+fig = plot_annotated_heatmap(adata, features=['CD3E', 'MS4A1', 'LYZ', 'NKG7'], sort_by='celltype', source='layer:lognorm', annotation_columns=['celltype', 'condition'], limits=(0, 1.5, 3))
+```
+
 ### `sctidy.sc_composition_plotting`
 
 Cell-composition percentage plot from explicit cell metadata, a Python port of `r_scripts/plot_seurat_cell_type_percentage.R` (`plot_seurat_cell_type_percentage`); nothing is saved.
@@ -4528,6 +7011,13 @@ Counts cells per group and cell type, completes missing combinations with zero (
 
 **Returns:** `dict` with `'table'`, `'group_levels'` and `'cell_type_levels'` (plus `'facet_column'` and `'facet_levels'` when faceted).
 
+**Example:**
+
+```python
+from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
+prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+```
+
 #### `plot_seurat_cell_type_percentage`
 
 ```python
@@ -4547,6 +7037,14 @@ Draws stacked percentage bars with black outlines, optional boundary segments jo
 | `title` | `None` | Optional plot title string. |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_seurat_cell_type_percentage
+prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+fig = plot_seurat_cell_type_percentage(prepared, show_value=False)
+```
 
 ### `sctidy.visualization`
 
@@ -4572,6 +7070,13 @@ Builds a group x feature table with cell counts, valid and missing value counts,
 
 **Returns:** `pandas.DataFrame` with columns `group`, `feature`, `n_cells`, `n_valid`, `n_missing`, `mean`, `pct_expressing` (`group` and `feature` are ordered categoricals, the other columns numeric; `attrs` record `source` and `expression_threshold`).
 
+**Example:**
+
+```python
+from sctidy.visualization import summarize_expression
+summary = summarize_expression(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+```
+
 #### `plot_embedding`
 
 ```python
@@ -4593,6 +7098,13 @@ Scatter-plots two explicit embedding components, optionally coloured by an `obs`
 | `ax` | `None` | Optional Matplotlib `Axes` to draw on; otherwise a new figure is created. |
 
 **Returns:** Matplotlib `Axes`.
+
+**Example:**
+
+```python
+from sctidy.visualization import plot_embedding
+ax = plot_embedding(adata, reduction='umap', color='celltype')
+```
 
 #### `plot_feature`
 
@@ -4618,6 +7130,13 @@ Colours embedding points by one exact feature from an explicit source, with valu
 
 **Returns:** Matplotlib `Axes`.
 
+**Example:**
+
+```python
+from sctidy.visualization import plot_feature
+ax = plot_feature(adata, reduction='umap', source='layer:lognorm', feature='CD3E')
+```
+
 #### `plot_expression_summary`
 
 ```python
@@ -4633,6 +7152,14 @@ Plots one feature from an existing `summarize_expression` table as points (y = m
 | `groupby` | `None` | Optional string used only as the x-axis label (default `'Group'`). |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.visualization import summarize_expression, plot_expression_summary
+summary = summarize_expression(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+fig = plot_expression_summary(summary, feature='CD3E', groupby='celltype')
+```
 
 #### `plot_composition`
 
@@ -4652,6 +7179,13 @@ Plots an existing `summarize_composition` table as stacked proportions per sampl
 | `legend_position` | `'right'` | One of `'right'`, `'left'`, `'top'`, `'bottom'`, `'none'`. |
 
 **Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+from sctidy.visualization import plot_composition
+fig = plot_composition(composition, title='Cell-type composition')
+```
 
 ## Monocle 2 trajectories
 
@@ -4683,6 +7217,13 @@ Fits the DDRTree objective (reconstruction, tree-length and soft-assignment entr
 
 **Returns:** dict with `W` (D x d), `Z` (d x N), `Y` (d x K), `R` (N x K soft assignments), `edges` (K-1 x 2 zero-based), `stree` (K x K CSR squared edge lengths), `adjacency` (binary CSR), `objective_vals` (initial plus each update), `converged`, `n_iter`, `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.ddrtree import ddrtree
+ddrtree_result = ddrtree(expression_matrix, dimensions=2, random_seed=42)
+```
+
 ### `sctidy.monocle2_preprocessing`
 
 Independent implementation of Monocle 2 negative-binomial preprocessing (size factors, dispersion trend, ordering-gene transform), referencing monocle-release `utils.R`, `expr_models.R`, `methods-CellDataSet.R` and `order_cells.R`.
@@ -4701,6 +7242,13 @@ Returns the default number of DDRTree principal points for a given cell count, f
 
 **Returns:** int, the number of principal points.
 
+**Example:**
+
+```python
+from sctidy.monocle2_preprocessing import calculate_monocle2_n_centers
+n_centers = calculate_monocle2_n_centers(5000)
+```
+
 #### `select_monocle2_hvgs`
 
 ```python
@@ -4717,6 +7265,13 @@ Selects genes whose mean normalised expression is at least `mean_expression_cuto
 | `relax_if_fewer_than` | `None` | Optional integer >= 1. If fewer genes than this are selected, both thresholds are halved once and selection is repeated. |
 
 **Returns:** dict with `genes` (selected IDs), `mean_expression_cutoff` and `dispersion_threshold_multiplier` (effective thresholds), `relaxed` (bool) and `method`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_preprocessing import select_monocle2_hvgs
+hvgs = select_monocle2_hvgs(prepared['feature_stats'], mean_expression_cutoff=0.1)
+```
 
 #### `prepare_monocle2`
 
@@ -4746,6 +7301,13 @@ Validates and filters raw counts, computes Monocle 2 size factors, NB moments an
 
 **Returns:** dict. With `ordering_genes=None`: `counts`, `gene_ids`, `cell_ids`, `metadata`, `feature_stats`, `size_factors`, `dispersion_fit`. Otherwise additionally `expression` (genes x cells DataFrame), `cell_detection`, `ordering_genes`, `requested_ordering_genes`, `dropped_ordering_genes`, `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_preprocessing import prepare_monocle2
+prepared = prepare_monocle2(counts_df, metadata, ordering_genes=ordering_genes)
+```
+
 ### `sctidy.monocle2_reduction`
 
 Monocle 2 expression transforms (log, none, `vstExprs` VST), optional covariate residualisation, and representation-only reductions (ICA, tSNE, auxiliary PCA), following installed Monocle `normalize_expr_data`/`vstExprs`/`reduceDimension`. These reductions produce no principal graph.
@@ -4772,6 +7334,13 @@ Applies the Monocle 2 `vstExprs` variance-stabilising formula to a genes x cells
 | `max_memory_bytes` | `1024 ** 3` | Positive integer byte budget for the working-memory estimate; exceeded budgets raise `MemoryError`. |
 
 **Returns:** pandas DataFrame (genes x cells) of VST values, with transform metadata in `.attrs['transform']`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_reduction import variance_stabilize_monocle2_expression
+vst_expression = variance_stabilize_monocle2_expression(counts_df, asympt_disp=0.5, extra_pois=1.2, size_factors=size_factors)
+```
 
 #### `prepare_monocle2_expression`
 
@@ -4800,6 +7369,13 @@ Normalises counts with given size factors, removes non-finite and zero-variance 
 | `max_memory_bytes` | `1024 ** 3` | Positive integer byte budget for the working-memory estimate; exceeded budgets raise `MemoryError`. |
 
 **Returns:** dict with `expression` (genes x cells DataFrame), `metadata`, `gene_ids`, `cell_ids`, `selected_genes`, `dropped_genes` (with reasons), `design`, `coefficients`, `size_factors`, `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_reduction import prepare_monocle2_expression
+prepared_expression = prepare_monocle2_expression(counts_df, metadata, size_factors=size_factors, normalization_method='log')
+```
 
 #### `reduce_monocle2_dimension`
 
@@ -4830,6 +7406,13 @@ Computes an ICA, tSNE or auxiliary PCA representation of a `prepare_monocle2_exp
 
 **Returns:** dict with `method`, `metadata`, `gene_ids`, `cell_ids`, `principal_graph` (`None`), `embedding` (cells x components) and `diagnostics`; ICA adds `S`, `W`, `K`, `A`, `reconstruction_mixing`, `helper_scores`, `center`, `gene_scale`; PCA/tSNE add `pca_scores`, `pca_loadings`, `explained_variance`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_reduction import reduce_monocle2_dimension
+ica_reduction = reduce_monocle2_dimension(prepared_expression, method='ICA', n_components=2)
+```
+
 ### `sctidy.monocle2_ica_ordering`
 
 Bounded translation of the Monocle 2 ICA cell-ordering path (`order_cells.R` PQ-tree helpers): a complete-distance MST on ICA coordinates, a PQ tree and a cell-ordering tree. It is not a principal graph.
@@ -4857,6 +7440,12 @@ Orders cells along an ICA embedding by building an MST over all cells, a PQ tree
 
 **Returns:** dict with `method` (`'ICA_PQ'`), `embedding`, `metadata`, `ordering` (`original_id`, `State`, `Pseudotime`, `parent`), `root_cell`, `mst`, `mst_edges`, `cell_ordering_tree`, `cell_ordering_edges`, `pq_nodes`, `pq_root`, `selected_q_nodes`, `branch_orderings`, `lineages`, `principal_graph` (`None`), `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_ica_ordering import order_monocle2_ica_cells
+ica_ordering = order_monocle2_ica_cells(ica_reduction, root_cell='AAACCTGAGCATCATC-1')
+```
 
 ### `sctidy.monocle2_trajectory`
 
@@ -4910,6 +7499,13 @@ Runs `prepare_monocle2`, optional automatic ordering-gene selection (`select_mon
 
 **Returns:** dict with all keys of `order_monocle2_cells`, plus `feature_stats`, `size_factors`, `ordering_genes`, `dispersion_fit`, `preprocessing` (the `prepare_monocle2` result), `ddrtree` (the fit), `ordering_selection`, `differential_test` and `highly_variable_genes` (the last three `None` when `ordering_genes` is given) and `summary` (`n_cells`, `n_genes`, `n_cell_types`, `n_ordering_genes`).
 
+**Example:**
+
+```python
+from sctidy.monocle2_trajectory import run_monocle2_trajectory
+trajectory = run_monocle2_trajectory(counts_df, metadata, ordering_genes=ordering_genes, root_state='1')
+```
+
 #### `order_monocle2_cells`
 
 ```python
@@ -4929,6 +7525,13 @@ Orders cells on a fitted DDRTree tree: projects cells onto the principal tree, b
 | `max_memory_bytes` | `1024 ** 3` | Positive integer byte budget for the ordering memory estimate; exceeded budgets raise `ValueError`. |
 
 **Returns:** dict with `cells` (metadata plus `cell_id`, coordinates, `pseudotime`, `State`, `initial_State`, `cell_tree_State`, `branch`, `projection_error`, `parent`, `geometric_pseudotime`), `nodes`, `edges`, `projections`, `cell_tree`, `branches`, `lineage_membership`, `trajectory_graph`, `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_trajectory import order_monocle2_cells
+ordered = order_monocle2_cells(ddrtree_result, metadata, cell_ids=cell_ids)
+```
 
 ### `sctidy.monocle2_clustering`
 
@@ -4953,6 +7556,13 @@ Builds a reusable undirected k-nearest-neighbour multigraph (python-igraph) on a
 | `max_memory_bytes` | `1024 ** 3` | Positive integer byte budget for the graph memory estimate; exceeded budgets raise `MemoryError`. |
 
 **Returns:** dict with `cells` (aligned metadata copy), `graph` (igraph Graph), `edges` (`from`, `to`, `weight`), `embedding`, `neighbors`, `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_clustering import prepare_monocle2_knn_graph
+knn_graph = prepare_monocle2_knn_graph(embedding_df, metadata, k=20)
+```
 
 #### `cluster_monocle2_cells`
 
@@ -4983,6 +7593,13 @@ Assigns a categorical `Cluster` column (1-based). Leiden (unweighted CPM, unit n
 | `graph_result` | `None` | Earlier `prepare_monocle2_knn_graph` result; its cached neighbours are revalidated and links rebuilt instead of rerunning the search. |
 
 **Returns:** dict as from `prepare_monocle2_knn_graph` with `cells['Cluster']` added and partition details (`objective`, `quality`, `modularity`) in `diagnostics`; for `'DDRTree'`, dict with `cells`, `graph` (`None`), `edges` (empty), `embedding`, `principal_result`, `preprocessing`, `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_clustering import cluster_monocle2_cells
+clusters = cluster_monocle2_cells(embedding_df, metadata, method='leiden', k=20, resolution=0.1)
+```
 
 ### `sctidy.monocle2_models`
 
@@ -5017,6 +7634,13 @@ Fits one model per gene on a shared design built from `metadata`. For NB familie
 
 **Returns:** dict with `models` (per-gene fit dicts), `coefficients` (genes x design columns), `statistics` (`converged`, `reason`, `loglik`, `n_parameters`, `size`, `sigma`), `design` (`matrix`, `info`, `rank`), `metadata` and `parameters`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_models import fit_monocle2_models
+model_fit = fit_monocle2_models(counts_df, metadata, '~ ns(Pseudotime, df=3)', dispersion_function=dispersion_function, size_factors=size_factors)
+```
+
 #### `predict_monocle2_models`
 
 ```python
@@ -5033,6 +7657,13 @@ Predicts every gene of a `fit_monocle2_models` result on new metadata using the 
 | `max_dense_bytes` | `None` | Positive integer byte budget for the prediction output; `None` uses the fit's `max_dense_bytes`. |
 
 **Returns:** pandas DataFrame, genes (original order) x newdata samples.
+
+**Example:**
+
+```python
+from sctidy.monocle2_models import predict_monocle2_models
+predictions = predict_monocle2_models(model_fit, response_type='response')
+```
 
 #### `run_monocle2_model_tests`
 
@@ -5053,6 +7684,13 @@ Per-gene nested maximum-likelihood ratio test between a full and a reduced formu
 | `**kwargs` | — | Forwarded to both `fit_monocle2_models` calls (e.g. `family`, `size`, `size_factors`, `gene_ids`, `cell_ids`). |
 
 **Returns:** DataFrame indexed by `gene_id` with `statistic`, `df`, `p_value`, `fdr`, `reason`, `full_loglik`, `reduced_loglik`, `full_n_parameters`, `reduced_n_parameters`; with `return_detail=True`, dict with `statistics`, `full` and `reduced`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_models import run_monocle2_model_tests
+model_tests = run_monocle2_model_tests(counts_df, metadata, '~ ns(Pseudotime, df=3)', '~ 1', dispersion_function=dispersion_function, size_factors=size_factors)
+```
 
 ### `sctidy.monocle2_differential`
 
@@ -5079,6 +7717,13 @@ Tests every gene for differences between categorical groups with a closed-form f
 | `count_mode` | `'integer'` | `'integer'` (counts must be integers) or `'rounded_reference'` (non-integer counts accepted). |
 
 **Returns:** DataFrame indexed by `gene_id` with `LR`, `df`, `p_value`, `fdr`, `mean`, `raw_rounded_mean`, `dispersion`, `size`, `reason`; model notes in `.attrs`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_differential import run_monocle2_differential_gene_test
+de_table = run_monocle2_differential_gene_test(counts_df, metadata, cell_type_column='celltype', size_factors=size_factors, dispersion_function=dispersion_function)
+```
 
 #### `compare_monocle2_groups`
 
@@ -5110,6 +7755,13 @@ Compares two (cell type, State) groups, following R `compare_monocle2_groups`: s
 
 **Returns:** dict with `differential_result` (all genes: `gene`, `status`, `family`, `p_value`, `fdr`, test diagnostics, `mean_<group>` columns, `log2_fc`, `significant`, `preferred_group`, `color_group`), `significant_genes` (sorted by `fdr`, then descending `abs(log2_fc)`), `group_info`, `subset_cell_ids`, `comparison` and `parameters`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_differential import compare_monocle2_groups
+group_de = compare_monocle2_groups(counts_df, metadata, group_1=('T cell', '1'), group_2=('T cell', '2'), size_factors=size_factors, dispersion_function=dispersion_function)
+```
+
 #### `compare_monocle2_states`
 
 ```python
@@ -5140,6 +7792,13 @@ Compares two States with the same NB categorical test as `compare_monocle2_group
 
 **Returns:** DataFrame indexed by `gene_id` with `gene`, `mean_group1`, `mean_group2`, `log2_fc`, `fdr`, `preferred_group`, `significant`, `color_group`; comparison details in `.attrs`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_differential import compare_monocle2_states
+state_de = compare_monocle2_states(counts_df, metadata, state_values=['1', '2'], size_factors=size_factors, dispersion_function=dispersion_function)
+```
+
 #### `add_monocle2_custom_group`
 
 ```python
@@ -5159,6 +7818,13 @@ Maps States to custom group labels and writes them to one `obs` column via `set_
 | `inplace` | `False` | Python bool; if true, modify `data` and return it. |
 
 **Returns:** the updated object of the same kind (AnnData, `ScTidyObject`, or trajectory dict with updated `cds`).
+
+**Example:**
+
+```python
+from sctidy.monocle2_differential import add_monocle2_custom_group
+grouped = add_monocle2_custom_group(adata, {'1': 'early', '2': 'fate_a', '3': 'fate_b'}, output_column='custom_group')
+```
 
 #### `select_monocle2_ordering_genes`
 
@@ -5180,6 +7846,13 @@ Automatic ordering-gene selection as in the R wrapper: HVGs by `select_monocle2_
 | `count_mode` | `'integer'` | Passed to the DE test. |
 
 **Returns:** dict with `ordering_genes`, `highly_variable_genes`, `de_genes`, `differential_test`, `feature_stats`, `hvg_selection`, `selection_policy` and `parameters`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_differential import select_monocle2_ordering_genes
+ordering_genes = select_monocle2_ordering_genes(prepared, cell_type_column='celltype')
+```
 
 ### `sctidy.monocle2_beam`
 
@@ -5209,6 +7882,13 @@ Selects a binary branch point of a native Monocle 2 trajectory, assigns cells to
 
 **Returns:** dict with `counts` (CSR, genes x branch cells), `metadata` (adds `original_cell_id`, `beam_pseudotime`, `Branch`, `beam_weight`), `gene_ids`, `cell_ids`, `size_factors`, `original_cell_mapping`, `topology`, `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_beam import build_monocle2_branch_dataset
+branch_dataset = build_monocle2_branch_dataset(trajectory, branch_point=1, branch_labels=['Cell fate 1', 'Cell fate 2'])
+```
+
 #### `run_monocle2_branch_test`
 
 ```python
@@ -5227,6 +7907,13 @@ BEAM test (R `BEAM` counterpart): for every gene compares `~sm.ns(PT, df)*Branch
 | `tol` | `1e-09` | Positive convergence tolerance. |
 
 **Returns:** DataFrame indexed by `gene_id` (all genes) with `mean`, `raw_rounded_mean`, `dispersion`, `size`, `LR`, `df`, `p_value`, `fdr`, `reason`, convergence and log-likelihood columns; `attrs['beam_details']` holds `predictions`, `observations`, `models`, `basis`, `design`, `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_beam import run_monocle2_branch_test
+beam_result = run_monocle2_branch_test(branch_dataset, dispersion_function=dispersion_function)
+```
 
 #### `identify_monocle2_branch_genes`
 
@@ -5257,6 +7944,13 @@ Port of R `identify_monocle2_branch_genes`: BH `fdr` from the duplicate-progenit
 
 **Returns:** DataFrame indexed by gene with `gene`, `mean_group1`, `mean_group2`, `log2_fc`, `fdr`, `preferred_group`, `significant`, `color_group`; provenance, `failed_genes` and `failure_reasons` in `.attrs`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_beam import identify_monocle2_branch_genes
+branch_genes = identify_monocle2_branch_genes(trajectory, state_values=['2', '3'], dispersion_function=dispersion_function, branch_point=1)
+```
+
 ### `sctidy.monocle2_branch_metrics`
 
 Descriptive branch metrics from fitted BEAM curves (area between curves, instantaneous log ratios, bifurcation time), independently rewritten from monocle-release `BEAM.R` (`calABCs`, `calILRs`, `detectBifurcationPoint`). These are not significance tests; known source indexing/NA defects are not reproduced.
@@ -5280,6 +7974,13 @@ Computes, per gene, the signed trapezoid integral of branch A minus branch B fit
 
 **Returns:** DataFrame indexed by `gene_id` with `signed_abc`, `signed_abc_unrounded`, `absolute_abc`, `signed_abc_pt_units`, `branch_a`, `branch_b`; diagnostics in `.attrs['diagnostics']`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_branch_metrics import calculate_monocle2_abcs
+abcs = calculate_monocle2_abcs(beam_result, n_grid_points=5000)
+```
+
 #### `calculate_monocle2_ilrs`
 
 ```python
@@ -5302,6 +8003,13 @@ Computes instantaneous log ratios `log2((A+1)/(B+1))` of the two branch curves o
 
 **Returns:** dict with `raw_ilr`, `clipped_ilr`, `branch_a`, `branch_b`, `raw_divergence`, `normalized_divergence`, `normalized_ilr` (genes x grid DataFrames) and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_branch_metrics import calculate_monocle2_ilrs
+ilrs = calculate_monocle2_ilrs(beam_result, limit=3.0)
+```
+
 #### `detect_monocle2_bifurcation_points`
 
 ```python
@@ -5319,6 +8027,13 @@ Finds, per gene, the first maximum of `abs(ILR)` and the last zero crossing (`x[
 | `ancestor_anchor` | `None` | Optional pseudotime; only grid columns >= this value are searched. |
 
 **Returns:** DataFrame indexed by `gene_id` with `pseudotime`, `direction`, `peak_time`, `cross_time`, `signed_source_index`, `tied_peak`, `reason`; diagnostics in `.attrs['diagnostics']`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_branch_metrics import detect_monocle2_bifurcation_points
+bifurcation_points = detect_monocle2_bifurcation_points(ilrs, threshold=0.1)
+```
 
 ### `sctidy.monocle2_smooth`
 
@@ -5344,6 +8059,45 @@ Main public methods:
 
 **Returns:** a `NaturalSplineBasis` instance.
 
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import NaturalSplineBasis
+basis = NaturalSplineBasis(pseudotime, df=3)
+```
+
+##### `NaturalSplineBasis.transform`
+
+Evaluates the frozen basis at new values; values outside the training range raise.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `x` | — | Finite real 1-D values inside the training range. |
+
+**Returns:** basis matrix (`len(x)` x `df`) as a float ndarray.
+
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import NaturalSplineBasis
+basis = NaturalSplineBasis(pseudotime, df=3)
+basis_matrix = basis.transform(pseudotime_grid)
+```
+
+##### `NaturalSplineBasis.parameters`
+
+The frozen basis parameters.
+
+**Returns:** dict with `df`, `knots`, `boundary` and the QR `transform` matrix.
+
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import NaturalSplineBasis
+basis = NaturalSplineBasis(pseudotime, df=3)
+basis_parameters = basis.parameters()
+```
+
 #### `fit_monocle2_fixed_size_nb_glm`
 
 ```python
@@ -5361,6 +8115,13 @@ Fits an unpenalised log-link NB GLM with one fixed size by Newton steps with bac
 | `tol` | `1e-09` | Positive tolerance for the score norm (scaled by `1 + mean(y)`); the linear-scale Newton step must also be below `sqrt(tol)`. |
 
 **Returns:** dict with `converged`, `reason`, `rank`, `iterations`, `coefficients`, `fitted`, `loglik` and `score_norm`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import fit_monocle2_fixed_size_nb_glm
+glm_fit = fit_monocle2_fixed_size_nb_glm(design_matrix, gene_counts, 2.5)
+```
 
 #### `run_monocle2_design_test`
 
@@ -5380,7 +8141,7 @@ Bounded fixed-size NB nested LRT per gene. `'condition'` compares `[1, nuisance,
 | `test` | `'condition'` | `'condition'` or `'interaction'`. |
 | `batch_column` | `None` | Optional categorical batch column (>= 2 observed levels) added as nuisance. |
 | `numeric_covariates` | `()` | Tuple/list of non-categorical numeric metadata columns (no NA) added as nuisance. |
-| `pseudotime_column` | `'pseudotime'` | Pseudotime column; used only for `'interaction'`. |
+| `pseudotime_column` | `'Pseudotime'` | Pseudotime column; used only for `'interaction'`. |
 | `df` | `3` | Spline degrees of freedom for `'interaction'` (integer >= 1). |
 | `gene_ids` | `None` | Gene IDs for sparse counts. |
 | `cell_ids` | `None` | Cell IDs for sparse counts. |
@@ -5391,6 +8152,13 @@ Bounded fixed-size NB nested LRT per gene. `'condition'` compares `[1, nuisance,
 | `max_memory_bytes` | `512 * 1024 ** 2` | Positive integer byte budget for the incremental design/fit memory estimate; exceeded budgets raise `MemoryError`. |
 
 **Returns:** DataFrame indexed by `gene_id` with `mean`, `raw_rounded_mean`, `dispersion`, `size`, `LR`, `df`, `p_value`, `fdr`, `reason`, full/reduced convergence, log-likelihood and iteration columns; `attrs['design']` and `attrs['provenance']` describe the models.
+
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import run_monocle2_design_test
+design_test = run_monocle2_design_test(counts_df, metadata, condition_column='condition', size_factors=size_factors, dispersion_function=dispersion_function, test='condition')
+```
 
 #### `fit_monocle2_gene_trends`
 
@@ -5408,7 +8176,7 @@ Tests each gene's pseudotime trend, `~sm.ns(PT, df)` against `~1`, with a fixed 
 | `dispersion_function` | — | Required keyword. Callable mapping raw rounded mean to dispersion alpha (> 0). |
 | `gene_ids` | `None` | Gene IDs for sparse counts. |
 | `cell_ids` | `None` | Cell IDs for sparse counts. |
-| `pseudotime_column` | `'pseudotime'` | Metadata column of finite pseudotime values. |
+| `pseudotime_column` | `'Pseudotime'` | Metadata column of finite pseudotime values. |
 | `relative_expression` | `True` | If true, response is `round(raw/size_factor)`; otherwise `round(raw)`. |
 | `count_mode` | `'integer'` | `'integer'` or `'rounded_reference'` (non-integer counts accepted). |
 | `df` | `3` | Natural-spline degrees of freedom (integer >= 1). |
@@ -5417,6 +8185,13 @@ Tests each gene's pseudotime trend, `~sm.ns(PT, df)` against `~1`, with a fixed 
 | `tol` | `1e-09` | Positive convergence tolerance. |
 
 **Returns:** dict with `statistics` (all genes: means, dispersion, size, `LR`, `df`, `p_value`, `fdr`, `reason`, convergence and log-likelihoods), `predictions` (long `pseudotime`, `group`, `gene_id`, `fitted_mean`), `observations`, `models`, `basis`, `design`, `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import fit_monocle2_gene_trends
+gene_trends = fit_monocle2_gene_trends(counts_df, metadata, size_factors=size_factors, dispersion_function=dispersion_function, pseudotime_column='Pseudotime')
+```
 
 #### `compare_monocle2_smooth_groups`
 
@@ -5436,7 +8211,7 @@ Compares smooth pseudotime curves between groups: full model `~sm.ns(PT, df)*gro
 | `test` | `'overall'` | `'overall'` or `'interaction'`. |
 | `gene_ids` | `None` | Gene IDs for sparse counts. |
 | `cell_ids` | `None` | Cell IDs for sparse counts. |
-| `pseudotime_column` | `'pseudotime'` | Metadata column of finite pseudotime values. |
+| `pseudotime_column` | `'Pseudotime'` | Metadata column of finite pseudotime values. |
 | `relative_expression` | `True` | If true, response is `round(raw/size_factor)`; otherwise `round(raw)`. |
 | `count_mode` | `'integer'` | `'integer'` or `'rounded_reference'`. |
 | `df` | `3` | Natural-spline degrees of freedom (integer >= 1). |
@@ -5445,6 +8220,13 @@ Compares smooth pseudotime curves between groups: full model `~sm.ns(PT, df)*gro
 | `tol` | `1e-09` | Positive convergence tolerance. |
 
 **Returns:** dict with the same keys as `fit_monocle2_gene_trends` (`statistics`, `predictions`, `observations`, `models`, `basis`, `design`, `parameters`, `diagnostics`).
+
+**Example:**
+
+```python
+from sctidy.monocle2_smooth import compare_monocle2_smooth_groups
+smooth_comparison = compare_monocle2_smooth_groups(counts_df, metadata, groupby='condition', size_factors=size_factors, dispersion_function=dispersion_function, pseudotime_column='Pseudotime')
+```
 
 ### `sctidy.monocle2_heatmap`
 
@@ -5482,6 +8264,13 @@ Predicts each requested gene's fixed-size NB trend on a pseudotime grid (fitting
 
 **Returns:** dict with `matrix` (scaled, row-ordered), `smoothed_matrix`, `transformed_matrix`, `long_data`, `gene_modules`, `row_order`, `column_metadata`, `linkage`, `row_distance` and `diagnostics` (including per-gene `row_diagnostics`).
 
+**Example:**
+
+```python
+from sctidy.monocle2_heatmap import prepare_monocle2_pseudotime_heatmap
+heatmap_data = prepare_monocle2_pseudotime_heatmap(counts_df, metadata, genes=['CD34', 'GATA1', 'MPO'], size_factors=size_factors, dispersion_function=dispersion_function)
+```
+
 #### `prepare_monocle2_branched_heatmap`
 
 ```python
@@ -5510,6 +8299,13 @@ Builds the Monocle 2 branched heatmap layout from BEAM curves: branch A reversed
 
 **Returns:** dict with the same keys as `prepare_monocle2_pseudotime_heatmap`; `column_metadata` holds `pseudotime`, `branch` and `region`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_heatmap import prepare_monocle2_branched_heatmap
+branched_heatmap = prepare_monocle2_branched_heatmap(beam_result, genes=['CD34', 'GATA1', 'MPO'], n_clusters=3)
+```
+
 #### `plot_monocle2_heatmap`
 
 ```python
@@ -5524,6 +8320,13 @@ Draws a prepared heatmap with plotnine `geom_tile` (blue-white-red gradient arou
 | `show_gene_names` | `True` | Boolean; if true, label rows with gene symbols. |
 
 **Returns:** plotnine `ggplot` object.
+
+**Example:**
+
+```python
+from sctidy.monocle2_heatmap import plot_monocle2_heatmap
+fig = plot_monocle2_heatmap(heatmap_data, show_gene_names=True)
+```
 
 ### `sctidy.monocle2_plotting`
 
@@ -5566,6 +8369,13 @@ Plots expression of selected genes (one panel per gene, sorted by name) against 
 
 **Returns:** plotnine `ggplot` object (plot data in `.data`).
 
+**Example:**
+
+```python
+from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+fig = plot_monocle2_gene_trends(expression_df, cell_metadata, feature_metadata, ['GATA1', 'MPO'], ['1', '2', '3'], trend_mode='overall')
+```
+
 ### `sctidy.monocle2_volcano_plotting`
 
 Volcano plots of existing Monocle 2 branch/group comparison tables (R `plot_monocle2_branch_volcano`); statistics are displayed, never refitted.
@@ -5590,6 +8400,13 @@ Copies a comparison table and adds display-only columns: `plot_fdr` (NA -> 1, 0 
 
 **Returns:** DataFrame (copy of the input with the added columns); group names, thresholds, palette, highlights and facet column in `.attrs`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_volcano_plotting import prepare_monocle2_branch_volcano
+volcano_table = prepare_monocle2_branch_volcano(state_de, 'State_1', 'State_2', highlighted_genes=['GATA1', 'MPO'])
+```
+
 #### `plot_monocle2_branch_volcano`
 
 ```python
@@ -5603,6 +8420,13 @@ Draws the volcano plot (`log2_fc` vs `-log10 q`) with plotnine, coloured by `col
 | `table` | — | Result of `prepare_monocle2_branch_volcano` (uses its `.attrs`). |
 
 **Returns:** plotnine `ggplot` object.
+
+**Example:**
+
+```python
+from sctidy.monocle2_volcano_plotting import plot_monocle2_branch_volcano
+fig = plot_monocle2_branch_volcano(volcano_table)
+```
 
 ### `sctidy.monocle2_ext_anndata`
 
@@ -5625,6 +8449,13 @@ Writes `obs['<key>_pseudotime']`, `obs['<key>_State']` and `obs['<key>_branch']`
 | `inplace` | `False` | Boolean; if true, modify and return `data`. |
 
 **Returns:** AnnData or `ScTidyObject` (same kind as `data`) with the new keys.
+
+**Example:**
+
+```python
+from sctidy.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
+adata_traj = add_monocle2_trajectory_to_anndata(adata, trajectory, key_added='monocle2')
+```
 
 ### `sctidy.monocle2_ext_beam`
 
@@ -5658,6 +8489,13 @@ Calls `build_monocle2_branch_dataset` and `run_monocle2_branch_test` for each br
 
 **Returns:** dict with `statistics` (long table: `branch_point`, `ordinal`, `gene_id`, all `run_monocle2_branch_test` columns, `fdr_all_branch_points`), `branch_points` (status, reason, labels, cell/gene/failed-fit counts), `details` (per-branch-point BEAM details), `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_ext_beam import run_monocle2_beam_all_branch_points
+beam_by_branch = run_monocle2_beam_all_branch_points(trajectory, dispersion_function=dispersion_function)
+```
+
 ### `sctidy.monocle2_ext_qc`
 
 ScTidy extension (not Monocle 2 behaviour, not validated against an R oracle): a diagnostic report for an existing Monocle 2 DDRTree trajectory with explicit, user-adjustable thresholds. Flags are warnings about the run; nothing is filtered or refitted.
@@ -5684,6 +8522,13 @@ Collects DDRTree convergence, topology counts, State sizes, projection-error out
 | `min_stability_same_topology` | `0.8` | Fraction in (0, 1]; flag when the fraction of resamples with the same number of branch points is lower. |
 
 **Returns:** dict with `checks` (indexed by check: `value`, `threshold`, `flagged`, `note`), `cells` (per-cell diagnostics), `gene_tests` (summary table), `flags` (names of flagged checks), `parameters` and `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.monocle2_ext_qc import diagnose_monocle2_trajectory
+diagnostics = diagnose_monocle2_trajectory(trajectory, n_neighbors=15)
+```
 
 ### `sctidy.monocle2_ext_sample`
 
@@ -5719,6 +8564,13 @@ Bins trajectory cells on global pseudotime quantiles, sums raw counts per (sampl
 
 **Returns:** dict with `statistics` (`gene_id`, `passed_filter`, `ave_expr`, `f_statistic`, `p_value`, `fdr`, and `trend_range_log2` or `trend_difference_range_log2_<level>`), `units` (per unit: `sample_id`, `bin`, cells, mean pseudotime, inclusion reason, library size, norm factor), `design`, `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_ext_sample import run_monocle2_sample_pseudotime_test
+sample_test = run_monocle2_sample_pseudotime_test(trajectory, counts_df, metadata, sample_column='sample', n_bins=5)
+```
+
 ### `sctidy.monocle2_ext_stability`
 
 ScTidy extension (not Monocle 2 behaviour, not validated against an R oracle): resampling stability of a Monocle 2 DDRTree trajectory. Each resample re-runs the unchanged `run_monocle2_trajectory` pipeline on a random cell subset (optionally a random subset of reference ordering genes) and compares pseudotime, State and topology with the reference; the reference is not changed.
@@ -5751,6 +8603,13 @@ Draws `round(cell_fraction * n_cells)` reference cells without replacement per r
 
 **Returns:** dict with `cells` (per-cell inclusion count, pseudotime quantiles/IQR/SD, State agreement and flags), `runs` (per-run status, Spearman/Kendall vs reference, State ARI and agreement, branch-point count, convergence), `pseudotime_samples` (cells x runs, NaN where not drawn or failed), `summary`, `parameters` and `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle2_ext_stability import assess_monocle2_trajectory_stability
+stability = assess_monocle2_trajectory_stability(counts_df, metadata, trajectory, n_resamples=20, random_seed=0)
+```
+
 ### `sctidy.monocle_trajectory_plotting`
 
 Displays exported Monocle 2/Monocle 3 cell coordinates and principal graphs as plotnine figures; it never infers a graph. The plot functions reproduce, layer by layer, the ggplot objects of `r_scripts/run_monocle_trajectory.R` (monocle `plot_cell_trajectory` for Monocle 2, monocle3 `plot_cells` for Monocle 3), checked by an R oracle test.
@@ -5773,6 +8632,13 @@ Validates and aligns cell coordinates, metadata and an optional principal graph 
 
 **Returns:** dict with `cells` (metadata plus `cell_id`, `x`, `y`), `nodes` (copy or `None`), `segments` (edges with `x`, `y`, `xend`, `yend`) and `root_nodes` (list).
 
+**Example:**
+
+```python
+from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory
+prepared_plot = prepare_monocle_trajectory(coordinates_df, metadata, nodes=nodes_df, edges=edges_df)
+```
+
 #### `plot_monocle2_trajectory`
 
 ```python
@@ -5793,6 +8659,13 @@ Python counterpart of R `plot_monocle2_trajectory` on prepared DDRTree coordinat
 | `facet_by_color_column` | `True` | With `color_column='celltype'`, draw one stacked panel per cell type. |
 
 **Returns:** plotnine ggplot, or a vertically stacked plot composition in stacked celltype mode.
+
+**Example:**
+
+```python
+from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory
+fig = plot_monocle2_trajectory(prepared_plot, 'State')
+```
 
 #### `plot_monocle3_trajectory`
 
@@ -5824,6 +8697,13 @@ Python counterpart of R `plot_monocle3_trajectory` (monocle3 `plot_cells`). `col
 
 **Returns:** plotnine ggplot.
 
+**Example:**
+
+```python
+from sctidy.monocle_trajectory_plotting import plot_monocle3_trajectory
+fig = plot_monocle3_trajectory(prepared_plot, 'celltype', label_branch_points=True)
+```
+
 #### `plot_monocle_trajectory`
 
 ```python
@@ -5840,6 +8720,13 @@ Dispatcher mirroring R `plot_monocle_trajectory`: `method` corresponds to R `eng
 | `**kwargs` | — | Passed to the selected plot function (Monocle 3-only arguments are not accepted for Monocle 2). |
 
 **Returns:** the selected function's plot.
+
+**Example:**
+
+```python
+from sctidy.monocle_trajectory_plotting import plot_monocle_trajectory
+fig = plot_monocle_trajectory(prepared_plot, method='monocle2', color_column='State')
+```
 
 ## Monocle 3, other trajectories and RNA velocity
 
@@ -5872,6 +8759,13 @@ Computes geometric-mean-scaled library size factors from a raw counts layer, nor
 
 **Returns:** AnnData (or `ScTidyObject` when given one) with `obs[size_factor_column]`, `obsm[output_key]` and `uns[result_key]` added.
 
+**Example:**
+
+```python
+from sctidy.monocle3_preprocessing import preprocess_monocle3_cds
+preprocessed = preprocess_monocle3_cds(adata, counts_layer='counts', method='PCA', n_dims=50)
+```
+
 #### `reduce_monocle3_dimension`
 
 ```python
@@ -5894,6 +8788,13 @@ Runs a seeded, single-threaded umap-learn UMAP (random initialization) on an exi
 | `inplace` | `False` | If `True`, write into `data` and return it; otherwise write into a copy. |
 
 **Returns:** AnnData (or `ScTidyObject`) with `obsm[output_key]` and `uns[result_key]` added.
+
+**Example:**
+
+```python
+from sctidy.monocle3_preprocessing import reduce_monocle3_dimension
+reduced = reduce_monocle3_dimension(preprocessed, reduction='monocle3_pca', n_neighbors=15)
+```
 
 ### `sctidy.monocle3_alignment`
 
@@ -5921,6 +8822,13 @@ Optionally subtracts the non-intercept OLS effects of a formula from the embeddi
 
 **Returns:** AnnData (or `ScTidyObject`) with `obsm[output_key]` and `uns[result_key]` (keys `embedding_key`, `output_key`, `alignment_group`, `residual`, `mnn`, `backend`, `schema_version`).
 
+**Example:**
+
+```python
+from sctidy.monocle3_alignment import align_monocle3_cds
+aligned = align_monocle3_cds(adata, reduction='monocle3_pca', alignment_group='sample')
+```
+
 ### `sctidy.monocle3_clustering`
 
 Monocle3 `cluster_cells`: exact kNN Jaccard graph, Leiden (unweighted CPM) or Louvain community detection, and statistical partitions from inter-cluster link enrichment.
@@ -5940,6 +8848,13 @@ Groups clusters into partitions following Monocle3 `compute_partitions`: counts 
 | `adjusted_p_value_cutoff` | `0.05` | Threshold on the Holm-adjusted link p-value (R `p.adjust` default, monocle3 `qval_thresh`); must be in [0, 0.5). |
 
 **Returns:** dict with `partitions` (1-based partition per vertex), `cluster_levels`, `links` (DataFrame: source, target, observed, p_value, adjusted_p_value (Holm), centered_weight, significant), `total_intercluster_links`, `holm_hypotheses`, `q_value_cutoff`.
+
+**Example:**
+
+```python
+from sctidy.monocle3_clustering import compute_monocle3_partitions
+partitions = compute_monocle3_partitions(cell_graph, cluster_labels)
+```
 
 #### `cluster_monocle3_cells`
 
@@ -5969,6 +8884,13 @@ Builds an exact kNN graph (self excluded, ties broken by distance then row ID) o
 
 **Returns:** AnnData (or `ScTidyObject`) with `obs[cluster_column]`, `obs[partition_column]` and `uns[result_key]` added.
 
+**Example:**
+
+```python
+from sctidy.monocle3_clustering import cluster_monocle3_cells
+clustered = cluster_monocle3_cells(adata, reduction='monocle3_umap', k=20, random_seed=42)
+```
+
 ### `sctidy.monocle3_trajectory`
 
 Native Monocle3 SimplePPT principal-graph learning on an explicitly supplied embedding, cell ordering by multi-source shortest paths, Seurat UMAP import and a minimal graph plot (modified source provenance in `licenses/monocle3`; no monocle3-python dependency). It is not an automatic preprocessing/clustering workflow.
@@ -5992,6 +8914,13 @@ Fits one SimplePPT reversed graph embedding: the objective is `sum_ij W_ij ||C_i
 
 **Returns:** dict with `centers` (fitted node coordinates), `adjacency` (tree adjacency matrix), `membership` (soft cell-to-node assignment matrix), `objective`, and `diagnostics` (`converged`, `iterations`, `stop_reason` = `'tolerance'` or `'max_iter'`).
 
+**Example:**
+
+```python
+from sctidy.monocle3_trajectory import fit_monocle3_simpleppt
+ppt_fit = fit_monocle3_simpleppt(umap_coordinates, initial_centers, max_iter=100)
+```
+
 #### `map_seurat_umap_to_monocle3`
 
 ```python
@@ -6008,6 +8937,13 @@ Ports R `map_seurat_umap_to_monocle3`: reads a CSV of Seurat UMAP coordinates, w
 | `inplace` | `False` | Bool; if `True`, write `obsm['X_umap']` into `data` and return it. Requires every cell to be present in the CSV and a non-view input. |
 
 **Returns:** AnnData (or `ScTidyObject` when given one) subset to the shared cells with `obsm['X_umap']` set; with `inplace=True`, the input object.
+
+**Example:**
+
+```python
+from sctidy.monocle3_trajectory import map_seurat_umap_to_monocle3
+mapped = map_seurat_umap_to_monocle3(adata, 'seurat_umap.csv')
+```
 
 #### `learn_monocle3_graph`
 
@@ -6042,6 +8978,13 @@ Learns one SimplePPT principal graph per partition (k-means medoid initializatio
 
 **Returns:** for DataFrame input, a dict with `embedding`, `partitions`, `clusters`, `partition_codes`, `node_partition_codes`, `nodes`, `edges`, `projection`, `closest_node`, `augmented_edges`, `diagnostics`, `parameters`, `schema_version`; for object input, AnnData/`ScTidyObject` with that dict in `uns['monocle3_graph']`.
 
+**Example:**
+
+```python
+from sctidy.monocle3_trajectory import learn_monocle3_graph
+graph_adata = learn_monocle3_graph(adata, reduction='monocle3_umap', partitions='monocle3_partitions', clusters='monocle3_clusters')
+```
+
 #### `order_monocle3_cells`
 
 ```python
@@ -6060,6 +9003,13 @@ Computes pseudotime as the multi-source shortest-path distance on the learned gr
 
 **Returns:** for dict input, a dict with `pseudotime` (DataFrame), `root_pr_nodes`, `root_nearest_cells`; for object input, AnnData/`ScTidyObject` with `obs['monocle3_pseudotime']` and that dict in `uns['monocle3_ordering']`.
 
+**Example:**
+
+```python
+from sctidy.monocle3_trajectory import order_monocle3_cells
+ordered_adata = order_monocle3_cells(graph_adata, root_pr_nodes=['Y_1'])
+```
+
 #### `plot_monocle3_graph`
 
 ```python
@@ -6074,6 +9024,13 @@ Draws cells and principal-graph edges on the first two embedding dimensions with
 | `ordering` | `None` | Optional dict from `order_monocle3_cells`; if given, points are colored by pseudotime (non-finite values shown as missing). |
 
 **Returns:** plotnine `ggplot` object.
+
+**Example:**
+
+```python
+from sctidy.monocle3_trajectory import plot_monocle3_graph
+fig = plot_monocle3_graph(graph, ordering=ordering)
+```
 
 ### `sctidy.monocle3_models`
 
@@ -6103,6 +9060,13 @@ Fits one model per gene on raw counts (counts are not divided by size factors; t
 
 **Returns:** dict with keys `table` (per-gene status/reason plus var metadata), `models`, `responses`, `design`, `design_info`, `metadata`, `offset`, `cell_ids`, `feature_metadata`, `family`, `formula`, `nb_size`, `use_size_factors`, `counts_layer`, `schema_version`, `inflation_design`, `inflation_design_info`, `inflation_formula`, `fit_diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.monocle3_models import fit_monocle3_models
+full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', counts_layer='counts', expression_family='quasipoisson')
+```
+
 #### `get_monocle3_coefficient_table`
 
 ```python
@@ -6116,6 +9080,13 @@ Builds per-gene, per-coefficient Wald tests from a `fit_monocle3_models` result:
 | `result` | — | Dict returned by `fit_monocle3_models`. |
 
 **Returns:** DataFrame with `gene_id`, `component` (`count`/`inflation`/`dispersion`), `term`, `estimate`, `std_error`, `statistic`, `p_value`, `status`, `test`, `df`, `fdr`.
+
+**Example:**
+
+```python
+from sctidy.monocle3_models import get_monocle3_coefficient_table
+coefficients = get_monocle3_coefficient_table(full_fit)
+```
 
 #### `evaluate_monocle3_fits`
 
@@ -6131,6 +9102,13 @@ Reports per-gene fit diagnostics. Quasipoisson log likelihood and AIC stay NA; m
 
 **Returns:** DataFrame with `gene_id`, `status`, `log_likelihood`, `AIC`, `deviance`, `pearson_chi2`, `df_residual`, `dispersion`, `n_parameters`, `alpha`, `nb_size`.
 
+**Example:**
+
+```python
+from sctidy.monocle3_models import evaluate_monocle3_fits
+fit_evaluation = evaluate_monocle3_fits(full_fit)
+```
+
 #### `compare_monocle3_models`
 
 ```python
@@ -6145,6 +9123,13 @@ Compares nested fits gene by gene: F test for quasipoisson and Gaussian, chi-squ
 | `reduced` | — | `fit_monocle3_models` result for the nested reduced model. |
 
 **Returns:** DataFrame with `gene_id`, `status`, `reason`, `statistic`, `df`, `p_value`, `test` (`'F'` or `'LRT'`), `n_parameters_full`, `n_parameters_reduced`, `fdr`.
+
+**Example:**
+
+```python
+from sctidy.monocle3_models import compare_monocle3_models
+lrt_table = compare_monocle3_models(full_fit, reduced_fit)
+```
 
 #### `predict_monocle3_models`
 
@@ -6162,6 +9147,13 @@ Predicts from the frozen Patsy design (categorical levels and spline knots kept)
 | `response_type` | `'response'` | `'response'` (marginal mean), `'link'` (count linear predictor), `'count'` (conditional count mean), `'zero'` (total zero probability) or `'inflation'` (structural-zero probability); the last two need a zero-inflated family. |
 
 **Returns:** DataFrame of predictions, cells (rows) by genes (columns).
+
+**Example:**
+
+```python
+from sctidy.monocle3_models import predict_monocle3_models
+predicted = predict_monocle3_models(full_fit, response_type='response')
+```
 
 ### `sctidy.monocle3_graph_test`
 
@@ -6184,6 +9176,13 @@ Builds a row-standardized directed exact Euclidean kNN weight matrix (self exclu
 
 **Returns:** SciPy CSR sparse matrix (cells x cells) of row-standardized weights.
 
+**Example:**
+
+```python
+from sctidy.monocle3_graph_test import compute_monocle3_graph_weights
+graph_weights = compute_monocle3_graph_weights(adata, reduction='monocle3_umap', k=25)
+```
+
 #### `compute_monocle3_spatial_statistic`
 
 ```python
@@ -6200,6 +9199,13 @@ Computes Moran's I or Geary's C for one vector with randomisation moments (`zero
 | `alternative` | `'greater'` | `'greater'`, `'less'` or `'two-sided'`. For Geary's C the statistic sign is reversed so `'greater'` tests positive autocorrelation. |
 
 **Returns:** dict with `status`, `reason`, `estimate`, `statistic`, `p_value`, and on evaluable input also `n_effective`, `n_total`, `S0`, `variance`.
+
+**Example:**
+
+```python
+from sctidy.monocle3_graph_test import compute_monocle3_spatial_statistic
+morans_i = compute_monocle3_spatial_statistic(gene_values, graph_weights, method='Moran_I')
+```
 
 #### `run_monocle3_graph_test`
 
@@ -6222,6 +9228,13 @@ Runs `compute_monocle3_spatial_statistic` gene by gene on weights from `compute_
 | `expression_transform` | `'log10'` | `'log10'` (`log10(count/SF + 0.1)`; negative values give NA) or `'identity'` (raw layer values). |
 
 **Returns:** gene-indexed DataFrame with `status`, `reason`, `morans_I` or `geary_C`, `morans_test_statistic` or `geary_test_statistic`, `p_value`, `fdr`, moment columns, plus non-colliding `var` metadata; test settings in `attrs`.
+
+**Example:**
+
+```python
+from sctidy.monocle3_graph_test import run_monocle3_graph_test
+graph_test = run_monocle3_graph_test(adata, counts_layer='counts', reduction='monocle3_umap', neighbor_graph='principal_graph')
+```
 
 ### `sctidy.monocle3_gene_modules`
 
@@ -6252,6 +9265,13 @@ Takes the retained preprocessing loadings scaled by `sqrt(explained_variance)` (
 
 **Returns:** DataFrame indexed by gene with `id`, `module`, `supermodule`, `dim_1`, `dim_2`; seed, algorithm and parameters in `attrs`.
 
+**Example:**
+
+```python
+from sctidy.monocle3_gene_modules import find_monocle3_gene_modules
+modules = find_monocle3_gene_modules(adata, resolution=0.01)
+```
+
 #### `aggregate_monocle3_gene_expression`
 
 ```python
@@ -6277,6 +9297,13 @@ Aggregates normalized expression into a gene-group by cell-group matrix with spa
 | `max_dense_bytes` | `256 * 1024 ** 2` | Upper bound on the dense output size; exceeding it raises `MemoryError`. |
 
 **Returns:** dict with `expression` (scaled or unscaled DataFrame, gene groups x cell groups), `unscaled`, `gene_support` (`n_genes` per gene group), `cell_support` (`n_cells` per cell group), `parameters`.
+
+**Example:**
+
+```python
+from sctidy.monocle3_gene_modules import aggregate_monocle3_gene_expression
+module_scores = aggregate_monocle3_gene_expression(adata, gene_modules, cell_groups, counts_layer='counts')
+```
 
 ### `sctidy.sc_slingshot`
 
@@ -6305,6 +9332,13 @@ Connects cluster centres by a minimum spanning tree on covariance-scaled distanc
 
 **Returns:** AnnData (or `ScTidyObject`) with `obsm[f'{key_added}_pseudotime']` and `obsm[f'{key_added}_weights']` (cells x lineages), `obs[f'{key_added}_unified_pseudotime']`, and `uns[key_added]` with `lineage_names`, `lineages`, `curves`, `curve_order`, `mst_edges`, `branch_clusters`, `cluster_order`, parameters, `storage` and `backend`.
 
+**Example:**
+
+```python
+from sctidy.sc_slingshot import run_slingshot
+slingshot_adata = run_slingshot(adata, groupby='celltype', reduction='umap', start_cluster='HSC')
+```
+
 ### `sctidy.sc_trajectory`
 
 Scanpy PAGA topology and diffusion pseudotime (DPT) adapters on an explicit existing neighbors graph. They do not normalize, build neighbors, select features or plot; PAGA is not directional cell fate and DPT is not evidence of time or causality. See `docs/TRAJECTORY.md`.
@@ -6327,6 +9361,13 @@ Runs Scanpy `tl.paga` (model `v1.2`, no RNA velocity) on an isolated copy of the
 
 **Returns:** AnnData (or `ScTidyObject`) with `uns[key_added]` containing `connectivities` (CSR), optional `connectivities_tree`, `category_order`, `params`, `sctidy_kind`; the call is recorded under `uns['sctidy']['trajectory']['run_paga']`.
 
+**Example:**
+
+```python
+from sctidy.sc_trajectory import run_paga
+paga_adata = run_paga(adata, groupby='celltype', neighbors_key='neighbors')
+```
+
 #### `run_dpt`
 
 ```python
@@ -6347,6 +9388,13 @@ Runs Scanpy `tl.diffmap` and `tl.dpt` (no branchings) from an explicit root cell
 | `inplace` | `False` | Bool; commit into the input and return it, otherwise return a new object. |
 
 **Returns:** AnnData (or `ScTidyObject`) with `obs[f'{key_added}_pseudotime']`, `obs[f'{key_added}_component']` (graph component labels), `obsm[f'X_{key_added}']` (diffusion coordinates) and `uns[key_added]` (`diffmap_evals`, `root_cell`, `root_index`, `neighbors_key`, `params`, cell counts, `sctidy_kind`).
+
+**Example:**
+
+```python
+from sctidy.sc_trajectory import run_dpt
+dpt_adata = run_dpt(adata, root_cell='AAACCTGAGCATCATC-1', neighbors_key='neighbors')
+```
 
 ### `sctidy.sc_trajectory_input`
 
@@ -6373,6 +9421,13 @@ Deterministically samples cells stratified by group: a global target with propor
 
 **Returns:** AnnData (or `ScTidyObject`) subset to the sampled cells, with `uns['sctidy']['sampling']` (mode, grouping, options, seed, input/output counts, per-sample quota when balanced).
 
+**Example:**
+
+```python
+from sctidy.sc_trajectory_input import downsample_cells
+downsampled = downsample_cells(adata, groupby='celltype', target_cells=5000, random_seed=42)
+```
+
 #### `build_trajectory_input`
 
 ```python
@@ -6390,6 +9445,13 @@ Validates an explicit same-axis count source (finite, nonnegative, integer-value
 | `min_mean_counts` | `0.1` | Nonnegative finite value; when positive, keep only genes whose mean count across cells is strictly greater. |
 
 **Returns:** AnnData (or `ScTidyObject`) subset to the kept genes, with the filter settings in `uns['sctidy']['trajectory_input']`. Raises an error if no gene passes.
+
+**Example:**
+
+```python
+from sctidy.sc_trajectory_input import build_trajectory_input
+trajectory_input = build_trajectory_input(adata, source='layer:counts', groupby='celltype')
+```
 
 #### `prepare_trajectory_input`
 
@@ -6414,6 +9476,13 @@ Validates counts, optionally samples cells with `downsample_cells`, then filters
 | `rng` | `'numpy'` | Forwarded to `downsample_cells`: `'numpy'` or `'r'`. |
 
 **Returns:** AnnData (or `ScTidyObject`) with sampled cells and filtered genes, and `uns['sctidy']['sampling']` and `uns['sctidy']['trajectory_input']` records.
+
+**Example:**
+
+```python
+from sctidy.sc_trajectory_input import prepare_trajectory_input
+trajectory_input = prepare_trajectory_input(adata, source='layer:counts', groupby='celltype', target_cells=5000)
+```
 
 ### `sctidy.trajectory_differential_expression`
 
@@ -6444,6 +9513,13 @@ Filters features with Seurat's internal `filterByExpr` copy, fits per feature th
 | `complete_results` | `False` | Bool; `True` returns all `beta_*` coefficients and test details. |
 
 **Returns:** DataFrame indexed by feature ID, sorted by `p_value` (stable, NaN last). Default columns `gene_id`, `beta_trajectory` (R `beta_Traj`), `p_value`, `fdr`, `avg_log2_fc`, `pct_1`, `pct_2`; with `complete_results=True` also every `beta_*` column, `name`, `f_statistic`, `df1`, `df2`, `log2_fold_change` (glmGamPoi `lfc`, coefficient contrast / log 2). `p_value` is R's raw `p_Traj` (QL F test) and `fdr` its Benjamini-Hochberg adjustment (R `adj_pval`); the R names stay inside the glmGamPoi port and the R-oracle comparison.
+
+**Example:**
+
+```python
+from sctidy.trajectory_differential_expression import run_trajectory_de
+trajectory_de = run_trajectory_de(adata, trajectory_column='Pseudotime', counts_source='layer:counts', data_source='layer:lognorm')
+```
 
 ### `sctidy.trajectory_sample_statistics`
 
@@ -6482,6 +9558,13 @@ Fits per feature `Y = intercept + spline(PT) + numeric + categorical (+ branch +
 
 **Returns:** dict with `statistics` (per feature and term: status, reason, cell/donor/sample counts, ranks, df, `f_statistic`, `p_value`, leverage, `fdr` (BH within each term)), `coefficients`, `design`, `contrasts`, `donor_support`, `covariance`, `feature_cells`, `metadata`, `parameters`. Terms are `trend`, and with branches `branch_interaction` and `branch_trend:<level>`.
 
+**Example:**
+
+```python
+from sctidy.trajectory_sample_statistics import trajectory_sample_statistics
+sample_stats = trajectory_sample_statistics(adata, source='layer:lognorm', response_scale='continuous_expression', pseudotime_column='Pseudotime', donor_column='donor', sample_column='sample', features=['GATA1', 'MPO'])
+```
+
 ### `sctidy.timecourse_analysis`
 
 Fuzzy c-means clustering of genes over ordered timepoints (Mfuzz-style) through a vendored scikit-fuzzy 0.5.0 `cmeans`; no differential inference. See `docs/TIMECOURSE.md`.
@@ -6506,6 +9589,13 @@ Drops constant genes, standardizes each retained gene across timepoints (sample 
 | `memory_budget_mb` | `512` | Positive budget in MiB for a conservative array-size estimate checked before dense conversion (not an RSS limit); exceeding it raises `MemoryError`. |
 
 **Returns:** dict with `expression` (retained genes, original scale), `standardized`, `membership` (genes x clusters, 1-based labels), `clusters` (`cluster`, `membership`, `is_core` per gene), `centers`, `core_genes`, `excluded_features` (constant genes), `diagnostics` (m and its source, standard FPC, seed, iterations, convergence status, objective history, backend, budget and axis details).
+
+**Example:**
+
+```python
+from sctidy.timecourse_analysis import run_mfuzz
+mfuzz_result = run_mfuzz(timecourse_df, n_clusters=6, min_membership=0.6)
+```
 
 ### `sctidy.sc_pseudotime_composition`
 
@@ -6533,6 +9623,13 @@ Evaluates every (seed bin count, minimum support) combination, then selects by s
 
 **Returns:** dict with `cell_groups` (all input rows with metadata and `composition_bin`, `composition_group_id`, `composition_group_label`, `composition_region_type`, `composition_pt_min`, `composition_pt_max`), `bin_table`, `composition_table`, `boundary_table`, `assignments`, `sample_support`, `candidate_table`, `binning` (replayable specification or `None`), `selection`, `configuration`, `diagnostics`.
 
+**Example:**
+
+```python
+from sctidy.sc_pseudotime_composition import select_pseudotime_composition_bins
+bin_selection = select_pseudotime_composition_bins(adata, pseudotime_column='Pseudotime', groupby='celltype', sample_column='sample')
+```
+
 #### `compare_pseudotime_composition_bin_sensitivity`
 
 ```python
@@ -6555,6 +9652,13 @@ Mirrors R `compare_monocle2_composition_bin_sensitivity`: runs `select_pseudotim
 
 **Returns:** dict with `resolution_summary` (candidate table), `breakpoint_table` (bin table, empty without a recommendation), `type_location_summary` (composition table, likewise), `selector_result` (full selector dict), `status`, `recommendation_available`, `diagnostics`, `interpretation`.
 
+**Example:**
+
+```python
+from sctidy.sc_pseudotime_composition import compare_pseudotime_composition_bin_sensitivity
+bin_sensitivity = compare_pseudotime_composition_bin_sensitivity(adata, pseudotime_column='Pseudotime', groupby='celltype')
+```
+
 #### `apply_pseudotime_composition_bins`
 
 ```python
@@ -6573,6 +9677,13 @@ Replays a stored `binning` specification after validating its version, source ce
 | `group_order` | `None` | Group order; `None` uses the stored order. The resulting level order must equal the stored one. |
 
 **Returns:** dict with `cell_groups`, `bin_table`, `composition_table`, `boundary_table`, `assignments`, `sample_support`, `binning`, `diagnostics`.
+
+**Example:**
+
+```python
+from sctidy.sc_pseudotime_composition import apply_pseudotime_composition_bins
+binned = apply_pseudotime_composition_bins(adata, binning=bin_selection['binning'], pseudotime_column='Pseudotime', groupby='celltype')
+```
 
 ### `sctidy.pseudotime_composition_plotting`
 
@@ -6608,6 +9719,13 @@ With `binning=None` runs `select_pseudotime_composition_bins` and applies its re
 
 **Returns:** dict with `combined_plot` (stacked trajectory and composition plots), `trajectory_plot`, `composition_plot`, `composition_table` (R's 14 columns), `boundary_table` (core columns plus non-empty `marker_*`/`draw_group` columns), `cell_groups` (`cell_id`, `composition_bin`, `composition_group_label`, then metadata).
 
+**Example:**
+
+```python
+from sctidy.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
+fig = plot_monocle2_pseudotime_composition_breakpoints(prepared_plot, color_column='celltype', pseudotime_column='Pseudotime')
+```
+
 ### `sctidy.velocity_analysis`
 
 RNA velocity on native AnnData: alignment of spliced/unspliced counts, a CPU scVelo stochastic model on a detached copy, sequential batch runs, and scVelo plots. Nothing is saved unless explicitly requested (`run_velocity_batch` with `output_h5ad`). Single-cell input only. See `docs/VELOCITY_ANALYSIS.md`.
@@ -6637,6 +9755,13 @@ Fits scVelo stochastic velocity on a detached copy built from raw counts: `filte
 
 **Returns:** AnnData (or `ScTidyObject`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, and a record in `uns['sctidy']['analyses']['velocity']`.
 
+**Example:**
+
+```python
+from sctidy.velocity_analysis import run_velocity
+velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts')
+```
+
 #### `prepare_velocity_input`
 
 ```python
@@ -6662,6 +9787,13 @@ Aligns spliced/unspliced counts from a donor object to the target cells and feat
 
 **Returns:** AnnData (or `ScTidyObject` when `data` is one) with aligned cells/features, counts in X, `spliced`/`unspliced` layers, and a record (alignment counts, cell/feature support, barcode mapping, inherited-status table) in `uns['sctidy']['analyses']['prepare_velocity_input']`.
 
+**Example:**
+
+```python
+from sctidy.velocity_analysis import prepare_velocity_input
+velocity_input = prepare_velocity_input(adata, loom_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced')
+```
+
 #### `plot_rna_velocity`
 
 ```python
@@ -6681,6 +9813,13 @@ Draws scVelo velocity plots on a detached copy (8 x 8 inch figures); never shows
 
 **Returns:** Matplotlib Axes for a single colour name, or dict colour -> Axes for a list/tuple.
 
+**Example:**
+
+```python
+from sctidy.velocity_analysis import plot_rna_velocity
+figures = plot_rna_velocity(velocity_adata, color='celltype', plot='stream')
+```
+
 #### `plot_velocity_result`
 
 ```python
@@ -6699,6 +9838,13 @@ Draws method-specific UMAP panels plus an annotation stream plot for an in-memor
 | `time_cmap` | `'coolwarm'` | Matplotlib colormap name or `Colormap` for the continuous panels. |
 
 **Returns:** dict with `embedding` (Matplotlib Figure, 10 x 8 inches) and `stream` (Axes, 8 x 8 inches).
+
+**Example:**
+
+```python
+from sctidy.velocity_analysis import plot_velocity_result
+figures = plot_velocity_result(velocity_adata, method='scvelo', annotation_column='celltype')
+```
 
 #### `run_velocity_batch`
 
@@ -6725,6 +9871,13 @@ Validates every dataset first, then runs `run_velocity` on each sequentially (no
 | `output_h5ad` | `None` | Optional dict of dataset ID -> new `.h5ad` path (existing directory, file must not exist, distinct paths); results are written atomically. `None` writes nothing. |
 
 **Returns:** dict of dataset ID -> result (AnnData or `ScTidyObject`, matching each input), in input order.
+
+**Example:**
+
+```python
+from sctidy.velocity_analysis import run_velocity_batch
+velocity_results = run_velocity_batch({'donor1': adata_donor1, 'donor2': adata_donor2}, annotation_column='celltype')
+```
 
 ### `sctidy.cellrank_analysis`
 
@@ -6753,6 +9906,13 @@ Computes a CellRank `VelocityKernel` transition matrix (`model='deterministic'`,
 
 **Returns:** AnnData (or `ScTidyObject`) with `obsp[transition_key]` (CSR) and a record in `uns['sctidy']['analyses']['cellrank_transition']`.
 
+**Example:**
+
+```python
+from sctidy.cellrank_analysis import run_cellrank_transition
+transition_adata = run_cellrank_transition(velocity_adata, expression_source='layer:Ms', velocity_source='layer:velocity')
+```
+
 #### `run_cellrank_fate`
 
 ```python
@@ -6772,6 +9932,13 @@ Sets user-supplied terminal states on a GPCCA estimator over the precomputed tra
 
 **Returns:** AnnData (or `ScTidyObject`) with `obsm['cellrank_fate_probabilities']` (DataFrame, cells x terminal states in input order) and a record in `uns['sctidy']['analyses']['cellrank_fate']` (including the terminal-state barcode table).
 
+**Example:**
+
+```python
+from sctidy.cellrank_analysis import run_cellrank_fate
+fate_adata = run_cellrank_fate(transition_adata, terminal_states={'Erythroid': erythroid_barcodes, 'Myeloid': myeloid_barcodes})
+```
+
 #### `plot_cellrank_result`
 
 ```python
@@ -6785,6 +9952,13 @@ Plots terminal-state memberships (1 for supplied terminal barcodes, 0 elsewhere)
 | `data` | — | AnnData or `ScTidyObject` with `run_cellrank_fate` output and a finite two-column `obsm['X_umap']`. |
 
 **Returns:** dict with `terminal_states` and `fate_probabilities` (Matplotlib Figures).
+
+**Example:**
+
+```python
+from sctidy.cellrank_analysis import plot_cellrank_result
+fig = plot_cellrank_result(fate_adata)
+```
 
 ## Gene regulatory networks and cell-cell communication
 
@@ -6806,6 +9980,13 @@ Creates a new, empty SQLite registry with the fixed `resources` schema. The file
 
 **Returns:** `pathlib.Path`, the absolute path of the created database.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_resources import create_resource_db
+db_path = create_resource_db('scenic_resources.sqlite')
+```
+
 #### `register_resources`
 
 ```python
@@ -6820,6 +10001,13 @@ Validates each metadata record, reads and SHA256-hashes the actual file bytes, t
 | `resources` | — | Nonempty list or tuple of metadata dictionaries. Required keys: `species` (`'human'` or `'mouse'`), `assembly` (`'hg38'` for human, `'mm10'` for mouse), `resource_kind` (`'ranking'`, `'motif_annotations'` or `'tf'`), `path`, `version`; `window` is required for `'ranking'`. Optional keys: `source_url` (HTTP(S) URL without credentials), `source_date` (`YYYY-MM-DD`), `expected_sha256` (lowercase 64-character hex; the computed hash must match). Unknown keys are rejected. Rankings must be `.feather` files with a Feather V2 header and footer; empty, missing, `.part` files and filenames naming a conflicting assembly are rejected. |
 
 **Returns:** `None`.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_resources import register_resources
+register_resources('scenic_resources.sqlite', [{'species': 'human', 'assembly': 'hg38', 'resource_kind': 'tf', 'path': 'allTFs_hg38.txt', 'version': '1.0'}])
+```
 
 #### `query_resources`
 
@@ -6840,6 +10028,13 @@ Reads registry rows (sorted by species, assembly, kind, window, version, path) a
 
 **Returns:** `pandas.DataFrame` with columns `species`, `assembly`, `resource_kind`, `path`, `window`, `version`, `source_url`, `source_date`, `sha256`, `file_size`, `license_status` (always `'unverified'`), `hash_checked_at` (registration-time check), plus nullable-boolean `available` (always True; a failed availability/size check raises instead) and `hash_verified` (True only when `verify_hash=True`, otherwise NA). Empty selections keep the same columns.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_resources import query_resources
+rankings = query_resources('scenic_resources.sqlite', species='human', resource_kind='ranking')
+```
+
 ### `sctidy.sc_regulon_io`
 
 Validation of in-memory cells x regulons AUC tables and application of explicit per-regulon thresholds. It has no file readers and does not estimate thresholds.
@@ -6859,6 +10054,13 @@ Binarises regulon activity with a strict `AUC > threshold` comparison per regulo
 | `missing_threshold` | `'error'` | Handling of NA thresholds: `'error'` raises; `'na'` returns NA for that regulon. |
 
 **Returns:** `pandas.DataFrame` (cells x regulons, same index and columns as `auc`) of nullable `Int8` values: 1 if AUC exceeds the threshold, 0 otherwise, NA where the AUC or threshold is missing.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_io import binarize_pyscenic_activity
+binary_activity = binarize_pyscenic_activity(auc_matrix, thresholds, missing_threshold='na')
+```
 
 ### `sctidy.sc_regulon_inference`
 
@@ -6886,6 +10088,13 @@ Scores each regulon in each cell with the ported pySCENIC AUCell (seeded tie shu
 
 **Returns:** `pandas.DataFrame` of float64 AUC scores (cells x regulons, input cell order and first-seen regulon order). `attrs` holds `parameters` and per-regulon target `coverage`.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_inference import run_pyscenic_aucell
+auc_matrix = run_pyscenic_aucell(expression, regulons, expression_scale='counts', auc_threshold=0.05)
+```
+
 #### `run_pyscenic_grn`
 
 ```python
@@ -6905,6 +10114,13 @@ Infers TF -> target importance edges with the ported arboreto GRNBoost2 or GENIE
 | `memory_budget_mb` | `None` | Optional positive MiB budget checked against an estimate of known dense arrays before copies; not a hard RSS limit. `None` skips the check. |
 
 **Returns:** `pandas.DataFrame` with columns `TF`, `target`, `importance` (unique edges, no self-edges), sorted by descending importance then TF and target. May be empty. `attrs` holds `parameters`, `tf_counts` and backend `versions`.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_inference import run_pyscenic_grn
+adjacency = run_pyscenic_grn(expression, tf_names=tf_names, expression_scale='counts', method='grnboost2')
+```
 
 ### `sctidy.sc_regulon_cistarget`
 
@@ -6943,6 +10159,13 @@ Builds TF co-expression modules from a GRN adjacency table (native `modules_from
 
 **Returns:** `pandas.DataFrame` with a (`TF`, `MotifID`) MultiIndex and the eight `('Enrichment', field)` columns `AUC`, `NES`, `MotifSimilarityQvalue`, `OrthologousIdentity`, `Annotation`, `Context`, `TargetGenes`, `RankAtMax`. Empty (same schema) when there are no edges, modules or enriched motifs.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_cistarget import run_pyscenic_cistarget
+motif_enrichment = run_pyscenic_cistarget(expression, adjacency, ranking_paths=['hg38_10kbp_up_10kbp_down.genes_vs_motifs.rankings.feather'], motif_annotations_path='motifs-v10nr_clust-nr.hgnc-m0.001-o0.0.tbl', expression_scale='counts')
+```
+
 #### `finalize_pyscenic_regulons`
 
 ```python
@@ -6956,6 +10179,13 @@ Converts a motif-enrichment table into final regulon membership using the native
 | `motif_enrichment` | — | Native-typed motif-enrichment `pandas.DataFrame` as returned by `run_pyscenic_cistarget` (exact TF/MotifID index and eight Enrichment fields, validated). |
 
 **Returns:** `pandas.DataFrame` with columns `regulon`, `tf`, `target`, `weight` (float64), one TF per regulon and unique (regulon, target) pairs; directly usable as `regulons` in `run_pyscenic_aucell`. Empty with the same columns when the input is empty.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_cistarget import finalize_pyscenic_regulons
+regulons = finalize_pyscenic_regulons(motif_enrichment)
+```
 
 ### `sctidy.sc_aucell_thresholds`
 
@@ -6978,6 +10208,14 @@ Computes AUCell candidate thresholds per regulon (normal-fit outlier, histogram 
 | `dens_adjust` | `2.0` | AUCell `densAdjust`; positive bandwidth adjustment for the kernel density estimate. |
 
 **Returns:** `dict` with keys `selected` (`pandas.DataFrame` indexed by regulon in input order with columns `threshold`, `method`, `comment`) and `candidates` (long `pandas.DataFrame` with columns `regulon`, `method`, `threshold`, `n_cells`, where `n_cells` counts cells with AUC > threshold). Both carry the parameters in `attrs`.
+
+**Example:**
+
+```python
+from sctidy.sc_aucell_thresholds import explore_aucell_thresholds
+threshold_res = explore_aucell_thresholds(auc_matrix, random_seed=1)
+thresholds = threshold_res['selected']['threshold']
+```
 
 ### `sctidy.sc_regulon_specificity`
 
@@ -7003,6 +10241,13 @@ Summarises AUC per cell group (or per group x sample). By default group means ar
 
 **Returns:** `pandas.DataFrame`. For `level='group'`: `regulon`, `cell_group`, `mean_auc`, `n_cells_total`, `n_cells_valid`, `n_cells_participating`, `n_samples_participating`, `n_comparable_samples`, `paired_consistency`, `comparable_rest_groups_min`, `comparable_rest_groups_max`. For `level='sample'`: `regulon`, `cell_group`, `sample_id`, `n_cells_total`, `n_cells_valid`, `valid_fraction`, `sample_group_eligible`, `mean_auc`. `attrs` records the mean mode, sample column and minimum cell count.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
+sample_summary = summarize_pyscenic_auc(auc_matrix, cell_metadata, level='sample')
+```
+
 #### `analyze_pyscenic_modules`
 
 ```python
@@ -7026,6 +10271,13 @@ Extends the group summary with rest-group effects, cell-weighted RSS (1 minus th
 
 **Returns:** `pandas.DataFrame` with the group-summary columns plus `rest_mean_auc`, `n_rest_groups`, `delta_auc`, `nearest_group_gap`, `rss`, `rss_reason`, `rss_n_cells_valid`, `rss_target_n_cells_valid`, `rss_target_coverage`, `rss_n_samples_valid`, `rss_target_n_samples_valid`, `mean_auc_z`, `hc_tree_eligible`, `hc_tree_reason`, `module`, `row_order`, `hc_main_eligible`, `rss_rank`. `attrs` records the settings.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
+module_result = analyze_pyscenic_modules(auc_matrix, cell_metadata, cell_type_column='celltype', sample_column='sample_id')
+```
+
 #### `select_pyscenic_candidates`
 
 ```python
@@ -7045,6 +10297,13 @@ Ports R `select_pyscenic_candidates`: keeps every row of an `analyze_pyscenic_mo
 | `group_specificity` | `'above_rest'` | `'above_rest'` (no gap rule), `'highest'` (`nearest_group_gap >= 0`) or `'unique_highest'` (`nearest_group_gap > 0`). |
 
 **Returns:** `pandas.DataFrame` (all input rows) with added `candidate_exploratory` (bool), `candidate_main` (bool; additionally requires main HC eligibility and at least two participating and comparable samples), `candidate_rank` (nullable Int64 rank within cell group by `rss`, `delta_auc`, regulon; NA for non-candidates) and recomputed `rss_rank`. `attrs['candidate_selection']` holds the settings.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_specificity import select_pyscenic_candidates
+candidates = select_pyscenic_candidates(module_result, min_delta_auc=0.01, group_specificity='highest')
+```
 
 ### `sctidy.sc_regulon_conditions`
 
@@ -7073,6 +10332,13 @@ Computes per regulon x cell group x design sample mean AUC (NA ignored per regul
 
 **Returns:** `dict` with keys `sample_df` (per regulon x group x design sample counts, `cond_qualified` and `cond_mean_auc`), `response_df` (per regulon x group condition means, `cond_reference_treatment_delta`, `cond_comparison_treatment_delta`, `cond_response_difference`, comparability flags, `hc_module`, `hc_tree_eligible`), `module_summary` (per module x group x contrast counts, mean/median delta and sign fractions; empty without `module_table`), `diagnostics` (dict of counts, levels, sample coverage and notes) and `settings` (dict of the parameters used).
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_conditions import analyze_pyscenic_conditions
+condition_res = analyze_pyscenic_conditions(auc_matrix, cell_metadata, sample_design=sample_design, genotype_levels=['WT', 'KO'], treatment_levels=['vehicle', 'IFN'])
+```
+
 ### `sctidy.sc_regulon_evidence`
 
 Combines hierarchical-clustering (HC) candidate evidence and pseudotime evidence on the same regulon x cell group row into evidence tiers. Python port of R `integrate_pyscenic_evidence`; same-row co-occurrence is prioritisation, not independent validation.
@@ -7095,6 +10361,14 @@ Flags HC evidence (tree-eligible, optionally candidate and module-assigned, `nea
 | `pseudotime_require_dynamic` | `True` | Strict bool; `True` requires any State to be `pt_dynamic`; `False` accepts any defined `pt_max_abs_rho`. |
 
 **Returns:** `dict` with keys `integrated_df` (all input rows plus `hc_selection_rank`, `hc_evidence`, `pt_max_abs_rho`, `pt_min_fdr`, `pt_any_dynamic`, `pseudotime_evidence`, `evidence_count`, `evidence_tier`, `evidence_sources`), `tier1_regulons` and `tier2_regulons` (rows of each tier ordered by `hc_selection_rank`, NA last, then regulon) and `settings` (dict).
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_evidence import integrate_pyscenic_evidence
+evidence = integrate_pyscenic_evidence(candidates, pseudotime_res)
+tier1 = evidence['tier1_regulons']
+```
 
 ### `sctidy.sc_regulon_elastic_net`
 
@@ -7129,6 +10403,13 @@ For each cell group, fits repeated one-vs-rest elastic-net models on every nonco
 
 **Returns:** `dict` with keys `df` (per regulon x group: counts, `enet_coef`, `enet_selection_frequency`, `enet_n_nonzero`, `enet_selected`, `enet_direction`, `enet_constant`, `enet_reason`), `candidates` (selected rows), `regulon_names` (list of selected regulons), `repeat_coefficients`, `cv_summary`, `cv_path`, `fold_assignments`, `diagnostics` (DataFrames) and `settings` (dict).
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_elastic_net import select_pyscenic_elastic_net
+enet_res = select_pyscenic_elastic_net(auc_matrix, cell_metadata, cell_type_column='celltype', sample_column='sample_id', n_repeats=5)
+```
+
 ### `sctidy.sc_regulon_annotation`
 
 Bounded reader for local pySCENIC regulon CSV exports into an occurrence-preserving edge table, per-regulon over-representation analysis (ORA) against explicit local gene sets, and a port of the R GO/KEGG regulon annotation helper (clusterProfiler `enrichGO`/`enrichKEGG`).
@@ -7153,6 +10434,13 @@ Reads an explicit local UTF-8 (BOM accepted) CSV into one row per target occurre
 
 **Returns:** `pandas.DataFrame` with columns `regulon`, `tf`, `target`, `weight` (float64; NaN when a flat file has no importance column), `context` (sorted tuple of strings), `motif_id` (str or `None`), `source_row` and `target_position` (1-based int64). Header-only files give a typed empty table.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_annotation import read_pyscenic_regulons
+regulon_edges = read_pyscenic_regulons('regulons.csv', format='ctx')
+```
+
 #### `annotate_pyscenic_regulons`
 
 ```python
@@ -7172,6 +10460,13 @@ Runs an independent one-sided hypergeometric ORA (via `overrepresentation.enrich
 | `max_gene_set_size` | `500` | Positive integer maximum term size; must be >= `min_gene_set_size`. |
 
 **Returns:** `pandas.DataFrame` with columns `regulon`, `n_target_edges`, `n_targets`, `n_terms_tested`, `eligibility_reason` (`'below_min_target_genes'`, `'no_size_eligible_terms'` or missing), `term_id`, `overlap`, `query_size`, `gene_set_size`, `background_size`, `p_value`, `fdr`, `genes`.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons
+regulon_ora = annotate_pyscenic_regulons(regulon_edges, gene_sets=gene_sets, background=adata.var_names, min_target_genes=5)
+```
 
 #### `annotate_pyscenic_regulons_go_kegg`
 
@@ -7195,6 +10490,13 @@ Python port of R `annotate_pyscenic_regulons()` with clusterProfiler 4.22.0 sema
 | `apply_cutoffs` | `False` | Strict bool. `False` reproduces R, which keeps top terms regardless of the cutoffs; `True` filters terms by the p/q cutoffs first. |
 
 **Returns:** `dict` with keys `regulon_annotation` (`pandas.DataFrame` with `regulon`, `enrichment_type`, `term_id`, `term_description`, `gene_ratio`, `bg_ratio`, `p_value`, `adjusted_p_value`, `genes`), `regulon_summary` (`pandas.DataFrame` with `regulon`, `n_targets` and one `top_<type>` column per enrichment type) and `full_results` (dict `type -> regulon -> full clusterProfiler-style table` with the `run_overrepresentation_analysis` public column names).
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons_go_kegg
+annotation = annotate_pyscenic_regulons_go_kegg(regulon_edges, species='human', enrichment_type=('GO_BP', 'KEGG'), top_n_terms=3)
+```
 
 ### `sctidy.sc_regulon_pseudotime`
 
@@ -7229,6 +10531,13 @@ Computes per-sample Spearman rho of AUC on pseudotime and pseudotime coverage wi
 
 **Returns:** `pandas.DataFrame`. For `level='state'`: `regulon`, `cell_group`, `State`, cell/sample counts, reference pseudotime range, `pt_rho_pooled`, `pt_shared_span_fraction`, `pt_shared_bins`, `pt_support_level`, `pt_main_eligible`, `pt_reason`. For `level='sample'`: per-sample counts, ranges, `pt_span_fraction`, `pt_covered_bins`, `pt_rho`, `pt_coverage_adequate`, `pt_reason`. `attrs` records the settings.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_sample
+pt_by_sample = analyze_pyscenic_pseudotime_by_sample(auc_matrix, cell_metadata, level='state', min_samples=2)
+```
+
 #### `summarize_pyscenic_pseudotime`
 
 ```python
@@ -7253,6 +10562,13 @@ Returns observed mean pseudotime and mean AUC per pseudotime bin for each regulo
 | `cell_policy` | `'exact'` | Only `'exact'` is supported. |
 
 **Returns:** `pandas.DataFrame` with `regulon`, `cell_group`, `State`, `sample_id` (sample level), `pt_bin`, `pt_bin_min`, `pt_bin_max`, `pt_n_cells_total`, `pt_n_cells_valid`, `pt_mean`, `mean_auc` and, at group level, `pt_n_samples_participating`. `attrs` records the settings.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_pseudotime import summarize_pyscenic_pseudotime
+pt_curves = summarize_pyscenic_pseudotime(auc_matrix, cell_metadata, level='group', n_bins=4)
+```
 
 #### `analyze_pyscenic_pseudotime_by_cell`
 
@@ -7282,6 +10598,14 @@ R-parity port of `analyze_pyscenic_pseudotime.R`: cell-level Spearman tests of A
 
 **Returns:** `dict` with keys `association_df` (per group x State x regulon: counts, pseudotime range, `pt_rho`, `pt_p_value`, `pt_fdr`, `pt_support_level`, `pt_dynamic`, `pt_exclusion_reason`, `pt_module`, `pt_row_order`), `sample_curve_df` (per-sample adaptive-bin means), `trajectory_profile_df` (pooled bin means of dynamic regulons), `trajectory_modules` (`pt_module`, `pt_row_order`, `pt_hc_eligible` per dynamic regulon), `diagnostics` and `settings` (dicts).
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_pseudotime import analyze_pyscenic_pseudotime_by_cell
+pseudotime_res = analyze_pyscenic_pseudotime_by_cell(auc_matrix, cell_metadata, min_abs_rho=0.3, fdr_cutoff=0.05)
+associations = pseudotime_res['association_df']
+```
+
 ### `sctidy.sc_regulon_plotting`
 
 Plotting of precomputed sample-level regulon AUC summaries (plotnine); no inference, tests or file output.
@@ -7308,6 +10632,13 @@ Plot half of R `plot_pyscenic_sample_diagnostics`: draws one point per sample me
 | `facet_column` | `None` | Optional `sample_summary` column holding a stratum label; it joins the row key, the mean-line grouping and the facets. |
 
 **Returns:** `plotnine.ggplot` object.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_plotting import plot_pyscenic_sample_diagnostics
+fig = plot_pyscenic_sample_diagnostics(sample_summary, regulon_names=['STAT1(+)', 'IRF7(+)'], sample_metadata=sample_table, condition_columns='condition')
+```
 
 ### `sctidy.sc_regulon_auc_plotting`
 
@@ -7340,6 +10671,13 @@ Matches AUC to annotated cells, orders cells by group (input order within groups
 
 **Returns:** long `pandas.DataFrame` with columns `cell_id`, `regulon`, `auc_raw`, `auc_score`, `cell_group`, `cluster` (row cluster, nullable Int64), `row_order`, `selected` and optionally `facet_value`. `attrs` records `cell_order`, `regulon_order`, `group_order`, `scale_rows`, `cluster_rows`.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_auc_plotting import prepare_pyscenic_auc
+prepared = prepare_pyscenic_auc(auc_matrix, adata, cell_type_column='celltype', top_n=50)
+```
+
 #### `plot_pyscenic_auc`
 
 ```python
@@ -7358,6 +10696,13 @@ Draws the `selected` rows of a `prepare_pyscenic_auc` table as a `geom_raster` h
 | `group_label_size` | `8` | Nonnegative font size of the group strip labels. |
 
 **Returns:** `plotnine.ggplot` object.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_auc_plotting import plot_pyscenic_auc
+fig = plot_pyscenic_auc(prepared, show_row_names=True)
+```
 
 ### `sctidy.sc_regulon_group_plotting`
 
@@ -7383,6 +10728,13 @@ Matches overlapping barcodes in metadata order and builds one long table per req
 
 **Returns:** `dict` with keys `df` (long `pandas.DataFrame` with `obs:`-prefixed metadata, `cell_id`, `cell_group`, `regulon_name`, `auc`, `selected` and optionally `facet_value`) and `diagnostics` (`pandas.DataFrame` with `regulon_name`, `n_cells`, `n_valid`, `n_plotted`, `value_range`, `central_range`, `narrow`, `threshold`).
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_group_plotting import prepare_pyscenic_auc_by_group
+prepared = prepare_pyscenic_auc_by_group(auc_matrix, cell_metadata, 'celltype', ['STAT1(+)', 'IRF7(+)'], thresholds=thresholds)
+```
+
 #### `plot_pyscenic_auc_by_group`
 
 ```python
@@ -7397,6 +10749,13 @@ Draws one plotnine boxplot of AUC by cell group per regulon, with a dashed red l
 | `warning_label` | `'Narrow activity distribution'` | String annotation shown on plots (or facets) flagged as narrow. |
 
 **Returns:** `dict` mapping regulon name -> `plotnine.ggplot`.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_group_plotting import plot_pyscenic_auc_by_group
+plots = plot_pyscenic_auc_by_group(prepared)
+```
 
 ### `sctidy.sc_regulon_module_plotting`
 
@@ -7423,6 +10782,13 @@ Marks which rows of the module analysis are drawn (tree-eligible regulons, optio
 
 **Returns:** `pandas.DataFrame` (copy of `module_result`) with an added boolean `selected` column and ordered categorical `cell_group`. `attrs` adds `module_plot_group_order`, `module_plot_regulon_order` and `cluster_columns`.
 
+**Example:**
+
+```python
+from sctidy.sc_regulon_module_plotting import prepare_pyscenic_modules_heatmap
+module_table = prepare_pyscenic_modules_heatmap(module_result, cluster_columns=True)
+```
+
 #### `plot_pyscenic_modules`
 
 ```python
@@ -7441,6 +10807,13 @@ Draws the selected rows as a `geom_tile` heatmap of `mean_auc_z` (regulons x gro
 | `group_label_size` | `8` | Nonnegative font size of group labels on the x axis. |
 
 **Returns:** `plotnine.ggplot` object.
+
+**Example:**
+
+```python
+from sctidy.sc_regulon_module_plotting import plot_pyscenic_modules
+fig = plot_pyscenic_modules(module_table, show_row_names=True)
+```
 
 ### `sctidy.sc_regulon_heatmap`
 
@@ -7467,6 +10840,13 @@ Fetches the three published `.rds` files of one species from Zenodo (or takes th
 
 **Returns:** `dict` manifest with keys `format`, `format_version`, `species`, `doi`, `zenodo_record`, `license`, `source`, `source_files`, `converted_file`, `converted_sha256`, `converted_at`, `sctidy_version`, `shapes`, `citation`.
 
+**Example:**
+
+```python
+from sctidy.nichenet_prior import download_nichenet_prior
+manifest = download_nichenet_prior(species='human', cache_dir='nichenet_cache')
+```
+
 #### `load_nichenet_prior`
 
 ```python
@@ -7481,6 +10861,13 @@ Loads a converted prior after checking that the HDF5 file matches the SHA-256 in
 | `cache_dir` | `None` | Directory holding the conversion; `None` uses `$SCTIDY_NICHENET_DIR` or `~/.cache/sctidy/nichenet`. |
 
 **Returns:** `dict` with keys `ligand_target_matrix` (`pandas.DataFrame`, genes x ligands), `lr_network` (`pandas.DataFrame` with `from`, `to`, `database`, `source`), `weighted_networks` (dict with `lr_sig` and `gr` DataFrames of `from`, `to`, `weight`) and `manifest` (dict).
+
+**Example:**
+
+```python
+from sctidy.nichenet_prior import load_nichenet_prior
+prior = load_nichenet_prior(species='human', cache_dir='nichenet_cache')
+```
 
 ### `sctidy.sc_nichenet`
 
@@ -7503,6 +10890,13 @@ Port of nichenetr `predict_ligand_activities(single = TRUE)`: for each ligand, u
 
 **Returns:** `pandas.DataFrame` with columns `test_ligand`, `auroc`, `aupr`, `aupr_corrected` (`aupr - n_target / n_genes`), `pearson` (NaN when constant), in `potential_ligands` order (unsorted).
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import predict_ligand_activities
+ligand_activities = predict_ligand_activities(receiver_gene_set, background_expressed_genes=background_genes, ligand_target_matrix=prior['ligand_target_matrix'], potential_ligands=['IFNG', 'TNF', 'IL1B'])
+```
+
 #### `get_weighted_ligand_target_links`
 
 ```python
@@ -7520,6 +10914,13 @@ nichenetr `get_weighted_ligand_target_links`: keeps genes whose potential for `l
 
 **Returns:** `pandas.DataFrame` with columns `ligand`, `target`, `weight`.
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import get_weighted_ligand_target_links
+links = get_weighted_ligand_target_links('IFNG', gene_set=receiver_gene_set, ligand_target_matrix=prior['ligand_target_matrix'], n=250)
+```
+
 #### `prepare_ligand_target_visualization`
 
 ```python
@@ -7535,6 +10936,13 @@ Builds the targets x ligands potential matrix for plotting: scores below the `cu
 | `cutoff` | `0.25` | Quantile in `[0, 1]` of the link weights below which scores are zeroed. |
 
 **Returns:** `pandas.DataFrame` (targets x ligands) of regulatory potentials in clustered order.
+
+**Example:**
+
+```python
+from sctidy.sc_nichenet import prepare_ligand_target_visualization
+target_matrix = prepare_ligand_target_visualization(ligand_target_df, ligand_target_matrix=prior['ligand_target_matrix'], cutoff=0.33)
+```
 
 #### `get_weighted_ligand_receptor_links`
 
@@ -7553,6 +10961,13 @@ nichenetr `get_weighted_ligand_receptor_links`: returns the `lr_sig` rows (in th
 
 **Returns:** `pandas.DataFrame` with columns `from`, `to`, `weight`.
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import get_weighted_ligand_receptor_links
+lr_links = get_weighted_ligand_receptor_links(['IFNG', 'TNF'], expressed_receptors=expressed_receptors, lr_network=prior['lr_network'], weighted_networks_lr_sig=prior['weighted_networks']['lr_sig'])
+```
+
 #### `get_expressed_genes`
 
 ```python
@@ -7570,6 +10985,13 @@ nichenetr `get_expressed_genes`: genes with value > 0 in at least `pct` of the c
 | `pct` | `0.1` | Minimum detection fraction in `[0, 1]`. |
 
 **Returns:** `list` of gene names in source order.
+
+**Example:**
+
+```python
+from sctidy.sc_nichenet import get_expressed_genes
+receiver_genes = get_expressed_genes(adata, source='layer:lognorm', groupby='celltype', cell_type='Monocyte', pct=0.1)
+```
 
 #### `run_nichenet`
 
@@ -7602,6 +11024,14 @@ Port of nichenetr `nichenet_seuratobj_aggregate`: expressed genes per cell type,
 
 **Returns:** `dict` with keys `ligand_activities`, `top_ligands`, `top_targets`, `top_receptors`, `ligand_target_matrix`, `ligand_target_df`, `ligand_activity_matrix`, `ligand_receptor_matrix`, `ligand_receptor_df`, `ligand_lfc_matrix`, `sender_de`, `receiver_de`, `geneset_oi`, `background_expressed_genes`, `expressed_ligands`, `expressed_receptors`, `potential_ligands`, `parameters`, `provenance`.
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import run_nichenet
+nichenet_res = run_nichenet(adata, source='layer:lognorm', groupby='celltype', receiver='Monocyte', condition_column='condition', condition_oi='treated', condition_reference='control', prior=prior)
+top_ligands = nichenet_res['top_ligands']
+```
+
 #### `process_table_to_ic`
 
 ```python
@@ -7619,6 +11049,13 @@ nichenetr `process_table_to_ic`: joins sender ligand rows and receiver receptor 
 | `receivers_oi` | `None` | Optional receiver cell types; same rules as `senders_oi`. |
 
 **Returns:** `pandas.DataFrame` of ligand-receptor interactions (with `sender`/`receiver` for cell-type tables) and their expression or log-fold-change scores (`ligand_receptor_prod` or `ligand_receptor_avg_log2_fc`, nichenetr `ligand_receptor_lfc_avg`).
+
+**Example:**
+
+```python
+from sctidy.sc_nichenet import process_table_to_ic
+lr_expression = process_table_to_ic(avg_expression_table, table_type='expression', lr_network=prior['lr_network'])
+```
 
 #### `generate_info_tables`
 
@@ -7643,6 +11080,13 @@ nichenetr `generate_info_tables`: within `condition_oi` cells, Seurat `FindAllMa
 
 **Returns:** `dict` with keys `sender_receiver_de`, `sender_receiver_info` and `lr_condition_de` (`None` for `'one_condition'`), each a `pandas.DataFrame` from `process_table_to_ic`.
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import generate_info_tables
+info = generate_info_tables(adata, source='layer:lognorm', groupby='celltype', senders_oi=['T cell', 'NK cell'], receivers_oi='Monocyte', lr_network_filtered=lr_network_filtered, condition_column='condition', condition_oi='treated', condition_reference='control')
+```
+
 #### `generate_prioritization_tables`
 
 ```python
@@ -7662,6 +11106,13 @@ Port of nichenetr `generate_prioritization_tables` (NicheNet v2): rank- or quant
 
 **Returns:** `pandas.DataFrame` of sender-ligand-receptor-receiver rows with the joined criteria, `prioritization_score` and `prioritization_rank`, sorted by descending score.
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import generate_prioritization_tables
+prioritized = generate_prioritization_tables(info['sender_receiver_info'], sender_receiver_de=info['sender_receiver_de'], ligand_activities=ligand_activities, lr_condition_de=info['lr_condition_de'])
+```
+
 #### `plot_nichenet_ligand_target_heatmap`
 
 ```python
@@ -7680,6 +11131,13 @@ nichenetr `make_heatmap_ggplot`-style plotnine heatmap of a prepared ligands x t
 
 **Returns:** `plotnine.ggplot` object.
 
+**Example:**
+
+```python
+from sctidy.sc_nichenet import plot_nichenet_ligand_target_heatmap
+fig = plot_nichenet_ligand_target_heatmap(nichenet_res, color='purple')
+```
+
 ### `sctidy.sc_cellchat`
 
 Native, source-traced CellChat core whose equations follow CellChat 2.2.0 (commit 623f48f, GPL-3). It scores ligand-receptor communication probabilities between cell groups with label-permutation p-values and returns tables only; nothing is saved or written into the AnnData.
@@ -7697,6 +11155,13 @@ Validates a CellChat-style ligand-receptor resource table and returns a normaliz
 | `resource` | — | `pandas.DataFrame` with unique columns. Optional columns are `ligand_subunits`, `receptor_subunits`, `agonist`, `antagonist`, `co_A_receptor` and `co_I_receptor`; each holds pipe-delimited strings or sequences of actual gene IDs, and an empty value means none. |
 
 **Returns:** `pandas.DataFrame`, a normalized copy of `resource` in which the optional component columns are lists of gene IDs.
+
+**Example:**
+
+```python
+from sctidy.sc_cellchat import validate_resource
+resource = validate_resource(lr_resource)
+```
 
 #### `infer_cellchat_communication`
 
@@ -7731,6 +11196,13 @@ Computes CellChat communication probabilities for every source-target group pair
 - `group_sizes`: `group` and `n_cells`.
 - `provenance`: a dict of run metadata.
 
+**Example:**
+
+```python
+from sctidy.sc_cellchat import infer_cellchat_communication
+cellchat_res = infer_cellchat_communication(adata, source='layer:lognorm', groupby='celltype', species='human', resource=lr_resource, n_boot=100)
+```
+
 #### `infer_cellchat_native`
 
 ```python
@@ -7750,6 +11222,13 @@ Runs `infer_cellchat_communication` on a native CellChatDB selection from `selec
 
 **Returns:** `dict` with the same keys as `infer_cellchat_communication` (`interactions`, `pathways`, `network`, `group_sizes`, `provenance`). Extra provenance entries describe the native selection.
 
+**Example:**
+
+```python
+from sctidy.sc_cellchat import infer_cellchat_native
+cellchat_res = infer_cellchat_native(adata, selection=cellchat_selection, source='layer:lognorm', groupby='celltype', species='human', n_boot=100)
+```
+
 #### `summarize_cellchat_pathways`
 
 ```python
@@ -7764,6 +11243,13 @@ Returns the pathway-level table of a CellChat result.
 
 **Returns:** `pandas.DataFrame`, a deep copy of `result["pathways"]` (`source`, `target`, `pathway_name`, `prob`).
 
+**Example:**
+
+```python
+from sctidy.sc_cellchat import summarize_cellchat_pathways
+pathways = summarize_cellchat_pathways(cellchat_res)
+```
+
 #### `summarize_cellchat_network`
 
 ```python
@@ -7777,6 +11263,13 @@ Returns the aggregated group-to-group network of a CellChat result.
 | `result` | — | Result dict from `infer_cellchat_communication` or `infer_cellchat_native`. |
 
 **Returns:** `pandas.DataFrame`, a deep copy of `result["network"]` (`source`, `target`, `count`, `weight`).
+
+**Example:**
+
+```python
+from sctidy.sc_cellchat import summarize_cellchat_network
+network = summarize_cellchat_network(cellchat_res)
+```
 
 ### `sctidy.sc_cellphonedb`
 
@@ -7812,6 +11305,13 @@ Runs the CellPhoneDB cell-label permutation test against an explicit local datab
 - `gene_coverage`
 - `provenance`
 
+**Example:**
+
+```python
+from sctidy.sc_cellphonedb import run_cellphonedb_statistical
+cpdb_res = run_cellphonedb_statistical(adata, source='layer:lognorm', groupby='celltype', counts_data='hgnc_symbol', database_zip='cellphonedb.zip', n_permutations=1000)
+```
+
 #### `tidy_cellphonedb_interactions`
 
 ```python
@@ -7833,6 +11333,13 @@ The input is not modified.
 
 **Returns:** new `pandas.DataFrame` that keeps the id columns and adds `cell_pair` and `means`. Rows are in melt order, grouped by cell pair, with a fresh `RangeIndex`.
 
+**Example:**
+
+```python
+from sctidy.sc_cellphonedb import tidy_cellphonedb_interactions
+interactions = tidy_cellphonedb_interactions(cpdb_res['significant_means'])
+```
+
 #### `plot_cellphonedb_interactions`
 
 ```python
@@ -7848,6 +11355,13 @@ Port of the py_scripts helper `plot_cpdb_interactions`. It draws horizontal bars
 | `ax` | `None` | Existing `matplotlib.axes.Axes` to draw on. With `None`, a new figure is created. |
 
 **Returns:** `matplotlib.axes.Axes` containing the bar chart.
+
+**Example:**
+
+```python
+from sctidy.sc_cellphonedb import plot_cellphonedb_interactions
+ax = plot_cellphonedb_interactions(interactions, top_n=20)
+```
 
 ## Spatial analysis, sample-level statistics, differential expression and gene sets
 
@@ -7877,6 +11391,13 @@ Builds a binary, symmetric, off-diagonal CSR connectivity graph and a matching E
 
 **Returns:** AnnData or `ScTidyObject` (same type as input) with the two `obsp` graphs and `uns[key_added]` metadata (`connectivities_key`, `distances_key`, `coordinate_key`, `library_column`, `units`, `method` `'knn'`/`'radius'`, `parameter`, `tie_policy`, `coordinate_conversion`).
 
+**Example:**
+
+```python
+from sctidy.spatial_analysis import build_spatial_neighbors
+spatial_nn = build_spatial_neighbors(spatial, coordinate_key='spatial', library_column='library_id', key_added='spatial_knn', units='pixel', k=6)
+```
+
 #### `spatial_autocorrelation`
 
 ```python
@@ -7897,6 +11418,13 @@ Computes global Moran's I per library and feature on a binary symmetric graph, e
 
 **Returns:** DataFrame with one row per library x feature and columns `library`, `feature_id`, `n_obs` (non-isolated observations), `S0` (sum of weights), `morans_I`, `p_value`, `fdr`. Undefined tests (n < 3, no edges or constant values) are NaN.
 
+**Example:**
+
+```python
+from sctidy.spatial_analysis import spatial_autocorrelation
+morans = spatial_autocorrelation(spatial_nn, source='layer:lognorm', graph_key='spatial_knn_connectivities', library_column='library_id', features=['IFIT1', 'ISG15'], n_permutations=199, random_seed=0)
+```
+
 #### `summarize_spatial_neighborhoods`
 
 ```python
@@ -7913,6 +11441,13 @@ Counts, for every observation, how many graph neighbours carry each label of `an
 | `annotation_column` | — | `obs` column with neighbour labels. |
 
 **Returns:** dict with `neighborhoods` (long DataFrame with `obs_id`, `neighbor_group`, `neighbor_count`, `n_neighbors`, `n_labeled_neighbors`, `proportion`) and `obs` (detached copy of the input `obs`).
+
+**Example:**
+
+```python
+from sctidy.spatial_analysis import summarize_spatial_neighborhoods
+nbhd = summarize_spatial_neighborhoods(spatial_nn, graph_key='spatial_knn_connectivities', library_column='library_id', annotation_column='celltype')
+```
 
 ### `sctidy.spatial_variable_features`
 
@@ -7941,6 +11476,13 @@ Computes the mark variogram value at `r_metric` for each requested feature withi
 
 **Returns:** DataFrame in requested feature order with columns `feature_id`, `library`, `n_obs`, `r_metric`, `r_requested`, `r_used`, `status` (`'ok'`, `'constant'`, `'nonfinite'`, `'numeric_overflow'`, `'insufficient_density'`), `rank` (nullable Int64) and `spatially_variable` (nullable boolean); method metadata is stored in `attrs`. Undefined rows keep NA metric, rank and flag.
 
+**Example:**
+
+```python
+from sctidy.spatial_variable_features import find_spatially_variable_features
+svf = find_spatially_variable_features(spatial, source='layer:lognorm', features=['IFIT1', 'ISG15', 'MX1'], coordinate_key='spatial', library_column='library_id', library='slice1', units='pixel', r_metric=100.0)
+```
+
 ### `sctidy.spatial_neighborhood_statistics`
 
 Per-library conditional random-labeling tests of unordered cell-type edge counts on a spatial graph, and patient-level inference on those library effects.
@@ -7968,6 +11510,13 @@ For each library, counts graph edges between each unordered label pair and compa
 
 **Returns:** DataFrame with one row per library x pair: `library`, `type_a`, `type_b`, `observed_count`, `n_graph_edges`, `usable_edge_total` (edges with both endpoints labelled), `null_mean`, `null_sd`, `effect` (observed minus null mean), `edge_fraction_residual`, `z`, `enrichment_p_value`, `depletion_p_value`, `status` (`'ok'`, `'absent_type'`, `'no_usable_edges'`, `'zero_null_sd'`), `enrichment_fdr`, `depletion_fdr`; analysis metadata in `attrs['analysis']`.
 
+**Example:**
+
+```python
+from sctidy.spatial_neighborhood_statistics import spatial_neighborhood_enrichment
+nhood_enrichment = spatial_neighborhood_enrichment(spatial_nn, graph_key='spatial_knn_connectivities', library_column='library_id', annotation_column='celltype', n_permutations=1000, random_seed=0)
+```
+
 #### `compare_spatial_neighborhoods`
 
 ```python
@@ -7992,6 +11541,13 @@ Averages per-library `edge_fraction_residual` values with equal weight within ea
 | `alpha` | `0.05` | Real in (0, 1) used for the confidence interval level. |
 
 **Returns:** dict with `library_effects` (library statistics merged with metadata roles), `patient_effects` (`patient`, `condition`, `type_a`, `type_b`, `effect`, `n_libraries`, `status`) and `inference` (`type_a`, `type_b`, `coefficient`, `standard_error`, `ci_low`, `ci_high`, `p_value`, `n_patients`, `n_model_observations`, `residual_df`, `status`, `fdr`).
+
+**Example:**
+
+```python
+from sctidy.spatial_neighborhood_statistics import compare_spatial_neighborhoods
+nhood_cmp = compare_spatial_neighborhoods(nhood_enrichment, libraries=library_table, patient_column='patient', sample_column='sample', condition_column='condition', reference='control', contrast='treated', design='independent')
+```
 
 ### `sctidy.spatial_niche`
 
@@ -8022,6 +11578,13 @@ For each cell, counts the labels of its `n_neighbors` nearest cells in physical 
 
 **Returns:** AnnData or `ScTidyObject` (same type as input) with categorical `obs[key_added]` (`'1'`..`str(n_niches)`), int64 neighbourhood counts and float64 scaled counts in `obsm`, and `uns[key_added]` holding labels, k-means centers, `withinss`, `size`, `tot_withinss`, `totss`, `betweenss`, `iter`, `ifault` and the parameters.
 
+**Example:**
+
+```python
+from sctidy.spatial_niche import build_niche_assay
+spatial_niches = build_niche_assay(spatial, coordinate_key='spatial', groupby='celltype', library_column='library_id', n_niches=4)
+```
+
 ### `sctidy.spatial_banksy`
 
 BANKSY neighbourhood-augmented spatial feature construction through a vendored pybanksy 1.3.5 backend (feature construction only; PCA, neighbours and clustering are done with the existing ScTidy functions).
@@ -8045,6 +11608,13 @@ Runs upstream `initialize_banksy` and `generate_banksy_matrix` on the selected e
 | `max_m` | `1` | Integer >= 0, maximum AGF order; `0` gives only own and neighbour-mean blocks, `1` adds the first-order AGF block. |
 
 **Returns:** new AnnData or `ScTidyObject` (same type as input) with dense float64 `X` of shape cells x ((max_m + 2) * n_features), `var_names` `<feature>` and `<feature>_nbr_<m>`, `var` columns `feature`, `is_nbr`, `k`, a copy of `obs`, the coordinates in `obsm[coordinate_key]` and parameters in `uns['banksy']`.
+
+**Example:**
+
+```python
+from sctidy.spatial_banksy import build_banksy_matrix
+banksy = build_banksy_matrix(spatial, source='layer:lognorm', coordinate_key='spatial', lambda_value=0.2, n_neighbors=15)
+```
 
 ### `sctidy.spatial_deconvolution`
 
@@ -8088,6 +11658,14 @@ Builds per-type reference profiles from reference cells with at least 100 UMI (e
 
 **Returns:** with `return_type='rctd'`, dict with `weights` (spots x types DataFrame), `diagnostics` (per-spot `status`, `converged`, `max_weight`, `dominant_type`, plus mode-specific columns), `profiles` (platform-corrected marker profiles), `platform` (per-gene factor Series) and `fit` (sigma, convergence, sampling and parameter metadata). `'spatial'` returns the annotated AnnData/`ScTidyObject`; `'both'` returns dict `{'rctd': ..., 'spatial': ...}`.
 
+**Example:**
+
+```python
+from sctidy.spatial_deconvolution import run_rctd
+rctd_res = run_rctd(reference, spatial, cell_type_column='celltype', reference_source='layer:counts', spatial_source='layer:counts', coordinate_key='spatial', library_column='library_id', library='slice1', units='pixel', mode='full')
+weights = rctd_res['weights']
+```
+
 ### `sctidy.sc_spatial_plotting`
 
 Read-only spatial scatter plots with plotnine: a preparation step builds plotting tables and a drawing step renders them. Plot-data parity target is `r_scripts/plot_seurat_spatial.R` (Seurat 6.0.1 `SpatialDimPlot`/`SpatialFeaturePlot` for Visium images, otherwise a metadata-coordinate fallback); caller-registered images are Python extensions.
@@ -8119,6 +11697,13 @@ Builds detached per-panel plotting tables (coordinates, colour values, split lab
 
 **Returns:** dict with `panels` (per colour name: `df` table, `continuous`, `color_name`, `factor_levels`), `metadata` (detached copy of `obs`), `split_by`, `source`, `coordinate_key`, `coordinate_columns`, `order`, `seed`, `max_cell_count`, plus `facet_column`, `library_column`/`image_mapping` or Visium entries when used.
 
+**Example:**
+
+```python
+from sctidy.sc_spatial_plotting import prepare_seurat_spatial
+prepared = prepare_seurat_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
+```
+
 #### `plot_seurat_spatial`
 
 ```python
@@ -8142,6 +11727,13 @@ Draws a prepared result as a plotnine plot following R `plot_seurat_spatial` (po
 | `image_extent` | `None` | `(xmin, xmax, ymin, ymax)` extent of `image`. |
 
 **Returns:** plotnine `ggplot` for a single plot, or a plotnine composition wrapping several plots.
+
+**Example:**
+
+```python
+from sctidy.sc_spatial_plotting import plot_seurat_spatial
+fig = plot_seurat_spatial(prepared, y_direction='down', point_size=1)
+```
 
 ### `sctidy.sample_analysis`
 
@@ -8168,6 +11760,13 @@ Returns a complete sample x selected-group table of cell counts and proportions.
 
 **Returns:** DataFrame with one row per sample x group: sample columns (`sample_id` plus any covariates), `group`, `n_cells`, `n_total`, `n_labeled`, `n_missing`, `denominator_n`, `proportion`.
 
+**Example:**
+
+```python
+from sctidy.sample_analysis import summarize_composition
+composition = summarize_composition(adata, sample_column='sample', groupby='celltype', denominator='all')
+```
+
 #### `aggregate_pseudobulk`
 
 ```python
@@ -8188,6 +11787,13 @@ Sums raw counts of the cells in each sample x group into a pseudobulk AnnData wi
 | `missing` | `'error'` | `'error'` rejects missing group labels; `'drop'` ignores those cells. |
 
 **Returns:** AnnData with one observation per included sample x group (IDs `pb000001`, ...), `obs` with sample covariates, `group` and support counts, source `var`, and `uns['sctidy']['pseudobulk']` recording parameters and the full `support` table (including excluded combinations).
+
+**Example:**
+
+```python
+from sctidy.sample_analysis import aggregate_pseudobulk
+pseudobulk = aggregate_pseudobulk(adata, sample_column='sample', groupby='celltype', source='layer:counts', samples=sample_table, min_cells=10)
+```
 
 #### `check_sample_design`
 
@@ -8210,6 +11816,13 @@ Builds an intercept + reference-coded condition + requested covariates (+ option
 
 **Returns:** dict with `condition_summary` (`condition`, `n_samples`, `n_biological_units`), `design_matrix` (DataFrame indexed by sample ID), `diagnostics` (`issue`, `severity`, `message`) and `design_info` (`n_samples`, `n_units`, `n_columns`, `rank`, `residual_df`, `full_rank`, `reference`).
 
+**Example:**
+
+```python
+from sctidy.sample_analysis import check_sample_design
+design_check = check_sample_design(sample_table, condition='condition', biological_unit='donor', reference='control')
+```
+
 ### `sctidy.sc_sample_split`
 
 Splitting an object into independent per-sample objects and R-style cell renaming helpers. Inherited integrated embeddings and graphs are kept with full-parent context and are never reversed.
@@ -8231,6 +11844,13 @@ Returns one independent child object per sample label, in first-observed order, 
 
 **Returns:** list of AnnData or `ScTidyObject` children (same type as input), one per sample.
 
+**Example:**
+
+```python
+from sctidy.sc_sample_split import split_by_sample
+per_sample = split_by_sample(adata, sample_column='sample')
+```
+
 #### `rename_cells_to_barcode`
 
 ```python
@@ -8244,6 +11864,13 @@ Ports R `rename_seurat_cells_to_barcode`: renames each cell to the terminal barc
 | `data` | — | AnnData or `ScTidyObject` with unique nonempty string cell names. |
 
 **Returns:** renamed copy of the input (same type).
+
+**Example:**
+
+```python
+from sctidy.sc_sample_split import rename_cells_to_barcode
+renamed = rename_cells_to_barcode(adata)
+```
 
 #### `remove_cell_prefix`
 
@@ -8260,6 +11887,13 @@ Ports R `remove_seurat_cell_prefix`: strips a sample prefix from cell names, mat
 | `identity_column` | `'sample_id'` | Existing `obs` column whose labels are used when `prefix=None` (must name an existing column in either case). |
 
 **Returns:** renamed copy of the input (same type).
+
+**Example:**
+
+```python
+from sctidy.sc_sample_split import remove_cell_prefix
+renamed = remove_cell_prefix(adata, identity_column='sample')
+```
 
 #### `split_by_ident`
 
@@ -8286,6 +11920,13 @@ Ports R `split_seurat_by_ident`: for each label of `identity_column` (first-appe
 
 **Returns:** dict `{sample_label: child}`; with `return_qc_report=True`, dict with `objects` (that dict) and `qc_reports` (per-sample reports, or `None` without `run_qc`).
 
+**Example:**
+
+```python
+from sctidy.sc_sample_split import split_by_ident
+per_sample = split_by_ident(adata, source='layer:counts', identity_column='sample', species='human', run_qc=True)
+```
+
 ### `sctidy.sc_sample_density`
 
 Native ports of the Seurat 6.0.1 scSLIDE sample-level workflow (chi-squared normalization, sketching, correlation screening, PLS, embedding projection, landmark neighbours and sample-object construction). Every function reads its inputs and returns a new object; nothing is written to the input or to disk.
@@ -8303,6 +11944,13 @@ Ports Seurat `NormalizeChiSquared.default`: computes Pearson residuals `(ct - E)
 | `counts` | — | Landmark (rows) x sample (columns) raw counts as DataFrame, NumPy array or SciPy sparse matrix; finite nonnegative whole numbers. |
 
 **Returns:** dense float64 residuals; a DataFrame with the input index and columns for DataFrame input, otherwise a NumPy array.
+
+**Example:**
+
+```python
+from sctidy.sc_sample_density import normalize_chi_squared
+residuals = normalize_chi_squared(landmark_counts)
+```
 
 #### `sketch_data`
 
@@ -8323,6 +11971,13 @@ Ports Seurat `SketchData`: for each layer, keeps all cells if fewer than `n_cell
 | `random_seed` | `123` | Non-negative integer R seed. |
 
 **Returns:** dict with `cells` (selected obs names in `adata` order) and `leverage_score` (Series over all cells; 1.0 for `'Uniform'`).
+
+**Example:**
+
+```python
+from sctidy.sc_sample_density import sketch_data
+sketch = sketch_data(adata, source='layer:lognorm', n_cells=2000, method='LeverageScore', features=hvg_list)
+```
 
 #### `sketch_data_by_group`
 
@@ -8346,6 +12001,13 @@ Ports Seurat `SketchDataByGroup`: within each group (first-appearance order) and
 
 **Returns:** dict with `cells` (selected obs names in `adata` order) and `leverage_score` (Series over all cells).
 
+**Example:**
+
+```python
+from sctidy.sc_sample_density import sketch_data_by_group
+training = sketch_data_by_group(adata, source='layer:lognorm', groupby='sample', n_cells=500, method='Uniform')
+```
+
 #### `quick_cor_test`
 
 ```python
@@ -8367,6 +12029,13 @@ Ports Seurat `QuickCorTest`: within each group with at least `min_cells` cells, 
 
 **Returns:** dict with `features` (union of selected genes over groups, in group order), `features_by_group` (`{group: list or None}`, `None` for skipped groups) and `correlations` (`{group: DataFrame}` of responses x genes passing `min_pct`).
 
+**Example:**
+
+```python
+from sctidy.sc_sample_density import quick_cor_test
+cor_res = quick_cor_test(adata, source='layer:lognorm', response='condition', groupby='celltype', top_prop=0.01)
+```
+
 #### `run_pls`
 
 ```python
@@ -8385,6 +12054,13 @@ Ports Seurat `RunPLS` with `pls.function = "plsr"`: fits kernel PLS (X and Y cen
 | `method` | `'plsr'` | Only `'plsr'` is supported; `'cppls'` and `'spls'` raise `NotImplementedError`. |
 
 **Returns:** dict with `scores` (cells x `pls_k`), `projection` (features x `pls_k`, Seurat feature loadings), `loadings` (PLS X loadings), `stdev`, `x_total_var`, `R2` and `RMSEP` (responses x models), `response` (coded Y DataFrame) and `features` (features used).
+
+**Example:**
+
+```python
+from sctidy.sc_sample_density import run_pls
+pls_res = run_pls(adata, source='layer:scaled', response='condition', n_comps=10)
+```
 
 #### `project_cell_embeddings`
 
@@ -8405,6 +12081,13 @@ Ports Seurat `ProjectCellEmbeddings` (LogNormalize path, `scale = TRUE`): centre
 
 **Returns:** DataFrame of query cells x components, columns named as `loadings`.
 
+**Example:**
+
+```python
+from sctidy.sc_sample_density import project_cell_embeddings
+embedding = project_cell_embeddings(adata, training_adata, query_source='layer:lognorm', reference_source='layer:lognorm', loadings=pls_res['projection'])
+```
+
 #### `find_sm_nn`
 
 ```python
@@ -8423,6 +12106,13 @@ Ports Seurat `FindsmNN`: exact Euclidean kNN from every cell to the landmark cel
 | `l2_norm` | `True` | Bool; L2-normalize embedding rows before the search. |
 
 **Returns:** dict with `indices` (n_obs x k, 0-based landmark positions), `distances`, `cells` (all obs names) and `landmarks` (landmark obs names in `adata` order).
+
+**Example:**
+
+```python
+from sctidy.sc_sample_density import find_sm_nn
+neighbors = find_sm_nn(adata, reduction='pca', landmarks=landmark_sketch, k_nn=20)
+```
 
 #### `find_mm_nn`
 
@@ -8445,6 +12135,13 @@ Ports Seurat `FindmmNN`: computes weighted-nearest-neighbour modality weights on
 
 **Returns:** dict with `indices` and `distances` (n_obs x k; 0-based landmark positions), `cells`, `landmarks`, and DataFrames `weights`, `sigma` and `nearest_dist` (cells x reductions).
 
+**Example:**
+
+```python
+from sctidy.sc_sample_density import find_mm_nn
+neighbors = find_mm_nn(adata, reductions=['pca', 'pls'], landmarks=landmark_sketch, k_nn=20, fix_wnn_weights=[0.5, 0.5])
+```
+
 #### `generate_sample_object`
 
 ```python
@@ -8466,6 +12163,13 @@ Ports Seurat `GenerateSampleObject`: every non-landmark cell adds one count to e
 | `cells` | `None` | Optional obs names restricting the counting cells (R `cells.use`). |
 
 **Returns:** AnnData of samples x landmarks with normalized `X`, raw counts in `layers['counts']`, sample labels as `obs_names` (`_` replaced by `-`), `var_names` `<label>_LM<i>`, `var['landmark']` and parameters in `uns['sample_object']`.
+
+**Example:**
+
+```python
+from sctidy.sc_sample_density import generate_sample_object
+sample_obj = generate_sample_object(adata, neighbors=neighbors, groupby='sample', k_nn=5)
+```
 
 #### `prepare_sample_object`
 
@@ -8502,6 +12206,14 @@ Ports Seurat `PrepareSampleObject` end to end: training sketch, optional `quick_
 
 **Returns:** dict with `training_cells`, `features` (PLS gene set), `cor_test_features`, `landmarks`, `pls` (`run_pls` result), `embedding` (cells x components) and `neighbors` (`find_mm_nn`/`find_sm_nn` result, input to `generate_sample_object`).
 
+**Example:**
+
+```python
+from sctidy.sc_sample_density import prepare_sample_object
+prep = prepare_sample_object(adata, source='layer:lognorm', response='condition', variable_features=hvg_list, groupby_sketch='sample')
+neighbors = prep['neighbors']
+```
+
 ### `sctidy.sample_differential_abundance`
 
 Sample-level differential abundance by OLS regression of arcsin-square-root cell-type proportions (not the full propeller method).
@@ -8534,6 +12246,13 @@ Computes per-sample group proportions with `summarize_composition`, then for eac
 
 **Returns:** DataFrame with one row per group: `group`, `reference`, `contrast`, `mean_proportion_reference`, `mean_proportion_contrast`, `raw_proportion_difference`, `coefficient`, `standard_error`, `ci_low`, `ci_high`, `p_value`, `fdr`, `status` (`'ok'`, `'constant_proportion'`, `'zero_residual_variance'`, `'unestimable_uncertainty'`), `n_samples`, `n_biological_units`, `residual_df`; design and exclusion metadata in `attrs['analysis']`.
 
+**Example:**
+
+```python
+from sctidy.sample_differential_abundance import run_sample_differential_abundance
+da_table = run_sample_differential_abundance(adata, sample_column='sample', groupby='celltype', samples=sample_table, condition='condition', biological_unit='donor', reference='control', contrast='treated')
+```
+
 ### `sctidy.sc_milo`
 
 Milo neighbourhood differential abundance through a vendored pertpy 1.4.0 `Milo` backend (neighbourhood construction, DA testing with PyDESeq2, an edgeR 5.0.0 port or a negative binomial mixed model, and neighbourhood annotation).
@@ -8559,6 +12278,13 @@ Defines Milo neighbourhoods on an existing kNN graph (pertpy `make_nhoods`): sam
 
 **Returns:** AnnData or `ScTidyObject` (same type) with `obsm[key_added]` (CSR cells x neighbourhoods membership), bool `obs['<key_added>_index_cell']` and `obs['<key_added>_sampled_cell']`, float `obs['<key_added>_kth_distance']` (NaN for non-index cells) and parameters in `uns[key_added]`.
 
+**Example:**
+
+```python
+from sctidy.sc_milo import build_milo_nhoods
+adata_nh = build_milo_nhoods(adata, neighbors_key='neighbors', reduction='pca', prop=0.1)
+```
+
 #### `run_milo_da`
 
 ```python
@@ -8581,6 +12307,14 @@ Counts cells of each sample per neighbourhood and tests differential abundance (
 
 **Returns:** dict with `results` (DataFrame per neighbourhood, index `'0'`, `'1'`, ...: `index_cell`, `kth_distance`, `log_fc` (log2), `log_cpm`, `p_value`, `fdr` (BH; fixed-effect solvers only), `spatial_fdr`; `f_statistic` for `'edger'`; `se`, `t_value`, `<column>_variance`, `dispersion`, `log_likelihood`, `converged` for the mixed model) and `counts` (AnnData of samples x neighbourhoods cell counts with sample covariates in `obs`).
 
+**Example:**
+
+```python
+from sctidy.sc_milo import run_milo_da
+milo_res = run_milo_da(adata_nh, sample_column='sample', design='~ condition')
+nhood_results = milo_res['results']
+```
+
 #### `annotate_milo_nhoods`
 
 ```python
@@ -8597,6 +12331,13 @@ Assigns each neighbourhood its most frequent cell label (pertpy `annotate_nhoods
 
 **Returns:** dict with `annotation` (DataFrame indexed by neighbourhood with `annotation` and `annotation_fraction`) and `fractions` (neighbourhoods x labels fractions).
 
+**Example:**
+
+```python
+from sctidy.sc_milo import annotate_milo_nhoods
+nhood_annot = annotate_milo_nhoods(adata_nh, groupby='celltype')
+```
+
 #### `annotate_milo_nhoods_continuous`
 
 ```python
@@ -8612,6 +12353,13 @@ Computes the mean of a numeric cell covariate per neighbourhood (pertpy `annotat
 | `nhoods_key` | `'nhoods'` | `key_added` used in `build_milo_nhoods`. |
 
 **Returns:** DataFrame indexed by neighbourhood (`'0'`, `'1'`, ...) with column `mean`.
+
+**Example:**
+
+```python
+from sctidy.sc_milo import annotate_milo_nhoods_continuous
+nhood_pseudotime = annotate_milo_nhoods_continuous(adata_nh, value_column='pseudotime')
+```
 
 ### `sctidy.pseudobulk_design`
 
@@ -8639,6 +12387,14 @@ Builds an intercept + categorical (treatment-coded against explicit references) 
 | `groupby` | `'group'` | Column of group labels; must hold exactly one group. |
 
 **Returns:** dict with `design_matrix` (float DataFrame indexed by sample ID with safe column names `intercept`, `c<i>_<j>`, `n<i>`, `i<i>_<j>_<k>`) and `column_mapping` (DataFrame mapping each column to `kind`, `term`, `level`, `reference`, `left`, `right`).
+
+**Example:**
+
+```python
+from sctidy.pseudobulk_design import build_pseudobulk_design
+design_res = build_pseudobulk_design(sample_table, condition='condition', biological_unit='donor', design_mode='independent', categorical_references={'condition': 'control'})
+design = design_res['design_matrix']
+```
 
 #### `run_pseudobulk_design_de`
 
@@ -8668,6 +12424,13 @@ Tests one named contrast of an explicit design matrix on pseudobulk counts of on
 | `robust` | `False` | Bool; robust QL prior, only valid with `method='edger_qlf'`. |
 
 **Returns:** DataFrame with one row per source feature: `feature_id`, `base_mean`, `log2_fold_change`, `lfc_se`, `stat`, `p_value`, `fdr`, `passed_filter` (plus `log_cpm` for `'edger_qlf'`, where `stat` is the QL F and `lfc_se` is NaN); filtered features have NaN statistics. Design, contrast and backend metadata are in `attrs`.
+
+**Example:**
+
+```python
+from sctidy.pseudobulk_design import run_pseudobulk_design_de
+de_table = run_pseudobulk_design_de(pseudobulk, source='X', group='T cell', condition='condition', biological_unit='donor', design_mode='independent', design=design, contrast=contrast_weights)
+```
 
 ### `sctidy.differential_expression`
 
@@ -8704,6 +12467,13 @@ Builds the design internally (condition plus optional covariates, or subject + c
 
 **Returns:** DataFrame with one row per source feature: `feature_id`, `base_mean`, `log2_fold_change`, `lfc_se`, `stat`, `p_value`, `fdr`, `passed_filter` (plus `log_cpm` for `'edger_qlf'`); filtered features have NaN statistics. Design and backend metadata are in `attrs`.
 
+**Example:**
+
+```python
+from sctidy.differential_expression import run_pseudobulk_de
+de_table = run_pseudobulk_de(pseudobulk, source='X', group='T cell', condition='condition', biological_unit='donor', reference='control', contrast='treated', method='deseq2')
+```
+
 ### `sctidy.bulk_limma`
 
 Bulk limma models: raw-count TMM/voom with group contrasts, continuous-expression group models, and caller-specified design matrices, with volcano plots per contrast.
@@ -8723,6 +12493,13 @@ Ports `r_scripts/as_expression_matrix.R`: converts an expression DataFrame with 
 | `log_transform` | `False` | Bool; `True` applies log2(x + 1) and requires nonnegative values. |
 
 **Returns:** DataFrame of genes (string index) x samples.
+
+**Example:**
+
+```python
+from sctidy.bulk_limma import as_expression_matrix
+expr_matrix = as_expression_matrix(expression_table, gene_column='gene_id', log_transform=True)
+```
 
 #### `run_bulk_limma`
 
@@ -8759,6 +12536,13 @@ Raw-count limma: filters genes on original libraries, computes TMM factors, runs
 
 **Returns:** dict with `df` (per-contrast tables with `gene_id`, `passed_filter`, `log_fc`, `ave_expr`, `t`, `p_value`, `fdr`, `log_odds`, `fold_change`, `regulation`), `plot` (per-contrast plotnine volcano), `fit`, `weighted_fit`, `voom`, `design`, `contrasts`, `sample_metadata`, `libraries`, `filter`, `normalization` and `fdr_scope`.
 
+**Example:**
+
+```python
+from sctidy.bulk_limma import run_bulk_limma
+limma_res = run_bulk_limma(bulk_counts, sample_table, ['treated - control'], condition='condition', biological_unit='donor')
+```
+
 #### `run_bulk_limma_expression`
 
 ```python
@@ -8784,6 +12568,13 @@ Fits a group-means limma model on continuous genes x samples expression (optiona
 
 **Returns:** dict as returned by `run_bulk_limma_design` (`df`, `plot`, `fit`, `coefficients`, `design`, `contrasts`, `df_residual`, `provenance`) plus `sample_metadata`.
 
+**Example:**
+
+```python
+from sctidy.bulk_limma import run_bulk_limma_expression
+limma_res = run_bulk_limma_expression(tpm_table, sample_table, ['treated - control'], sample_column='sample_id', groupby='condition')
+```
+
 #### `run_bulk_limma_design`
 
 ```python
@@ -8805,6 +12596,13 @@ Fits an unweighted limma linear model with a caller-supplied design and named co
 | `label_log2_fc_down` | `None` | As in `run_bulk_limma`. |
 
 **Returns:** dict with `df` (per-comparison tables: `gene_id`, `log_fc`, `ave_expr`, `t`, `p_value`, `fdr`, `log_odds`, `fold_change`, `regulation`), `plot` (volcanoes), `fit`, `coefficients`, `design`, `contrasts`, `df_residual` and `provenance`.
+
+**Example:**
+
+```python
+from sctidy.bulk_limma import run_bulk_limma_design
+limma_res = run_bulk_limma_design(log_expression, design, contrasts, p_value_column='fdr')
+```
 
 ### `sctidy.overrepresentation`
 
@@ -8829,6 +12627,13 @@ Returns a copy of an enrichment table with a new column mapping ENTREZIDs to gen
 
 `run_overrepresentation_analysis` applies it by default (its output already has `gene_symbols`); call it directly for other tables whose column is known to hold ENTREZIDs.
 
+**Example:**
+
+```python
+from sctidy.overrepresentation import add_enrichment_gene_symbols
+ora_with_symbols = add_enrichment_gene_symbols(ora_table, species='human', gene_id_column='genes')
+```
+
 #### `enrich_gene_sets`
 
 ```python
@@ -8846,6 +12651,13 @@ One-sided hypergeometric over-representation test of a query gene list against l
 | `max_gene_set_size` | `500` | Integer >= `min_gene_set_size`, maximum in-background gene-set size (inclusive). |
 
 **Returns:** DataFrame with `term_id`, `overlap`, `query_size`, `gene_set_size`, `background_size`, `p_value`, `fdr`, `genes` (tuple of matched query genes).
+
+**Example:**
+
+```python
+from sctidy.overrepresentation import enrich_gene_sets
+ora_res = enrich_gene_sets(['IFIT1', 'ISG15', 'MX1', 'OAS1'], gene_sets=gene_sets, background=adata.var_names, min_gene_set_size=5)
+```
 
 #### `run_overrepresentation_analysis`
 
@@ -8878,6 +12690,13 @@ For each cluster of a marker table (first-occurrence order), selects markers wit
 
 **Returns:** DataFrame with `term_id`, `term_description`, `gene_ratio`, `bg_ratio`, `rich_factor`, `fold_enrichment`, `odds_ratio`, `z_score`, `p_value`, `adjusted_p_value`, `q_value`, `genes`, `gene_symbols`, `overlap`, `gene_set_size`, `query_size`, `background_size`, `cluster` (clusterProfiler `ID`, `Description`, `GeneRatio`, `BgRatio`, `geneID`, `Count`, `SetSize`, `DESize`, `UniverseSize`, renamed at the public boundary; `gene_symbols` is a ScTidy addition holding the `add_enrichment_gene_symbols` labels of `genes`); KEGG prepends `category`, `subcategory` (live KEGG BRITE br08901 labels), GO with `ontology='ALL'` prepends `ontology`. Empty results keep the same columns.
 
+**Example:**
+
+```python
+from sctidy.overrepresentation import run_overrepresentation_analysis
+kegg_res = run_overrepresentation_analysis(marker_table, pathway_database='kegg', species='human', top_n=200)
+```
+
 ### `sctidy.fgsea_gsea`
 fgsea-compatible preranked GSEA: a port of `fgsea::fgseaMultilevel` (fgsea 1.40) and of `clusterProfiler::GSEA` (clusterProfiler 4.22, enrichit 0.2.7 multilevel engine), each reproducing R results for the same seed. The two functions do not share random streams.
 
@@ -8903,6 +12722,13 @@ Runs `fgsea::fgseaMultilevel` as if called after `set.seed(random_seed)`: simple
 | `random_seed` | `1` | Integer used as R `set.seed` before the call. |
 
 **Returns:** DataFrame with columns `term_id`, `p_value`, `fdr` (BH), `log2err`, `es`, `nes`, `gene_set_size` and `leading_edge_genes` (list of gene IDs), ordered by term ID (fgsea `pathway`, `size`, `leadingEdge`, renamed at the public boundary). Raises `ValueError` if `abs(stats)**gsea_param` sums to zero.
+
+**Example:**
+
+```python
+from sctidy.fgsea_gsea import fgsea_multilevel
+fgsea_res = fgsea_multilevel(ranks, gene_sets, min_gene_set_size=15, max_gene_set_size=500)
+```
 
 #### `run_fgsea_gsea`
 
@@ -8932,6 +12758,13 @@ Runs clusterProfiler 4.22 `GSEA()` (enrichit 0.2.7 `gsea_gson`, multilevel metho
 
 **Returns:** DataFrame indexed by `term_id` with the `gseaResult` columns `term_id`, `term_description`, `gene_set_size` (clusterProfiler `ID`, `Description`, `setSize`), `enrichment_score`, `nes`, `p_value`, `adjusted_p_value` (by `p_adjust_method`), `q_value`, `rank`, `leading_edge`, `core_enrichment` and `log2err`, ordered by decreasing `|NES|` (by p-value when every NES is NA). An empty table is returned where R returns NULL. Raises `ValueError` when no ranked gene occurs in `gene_sets` or all statistics are zero.
 
+**Example:**
+
+```python
+from sctidy.fgsea_gsea import run_fgsea_gsea
+gsea_res = run_fgsea_gsea(ranks, gene_sets=gene_sets, term_names=term_names, p_value_cutoff=None)
+```
+
 ### `sctidy.preranked_gsea`
 Local preranked GSEA using GSEApy's permutation kernel (`gseapy.gsea.Prerank`, gene-set permutation method). This is a different method from the fgsea-based functions in `sctidy.fgsea_gsea`.
 
@@ -8956,6 +12789,13 @@ Sorts the ranking decreasingly (stable; warns on ties), keeps gene sets whose ov
 
 **Returns:** GSEApy's native result table (`res2d`), as a copied DataFrame.
 
+**Example:**
+
+```python
+from sctidy.preranked_gsea import run_preranked_gsea
+gsea_res = run_preranked_gsea(ranks, gene_sets=gene_sets, n_permutations=1000, random_seed=42)
+```
+
 ### `sctidy.gsea_plotting`
 Ranked GSEA display in three panels, built from explicit running-score curve data and exact gene IDs, following `enrichplot::gseaplot2` as called by the R wrapper `plot_preranked_gsea_gene`.
 
@@ -8977,6 +12817,13 @@ Computes the running enrichment score of one gene set over the full ranking with
 | `result_format` | `'gseapy'` | `'gseapy'` (columns `Term`, `ES`, `NES`, `NOM p-val`, `FDR q-val`) or `'clusterprofiler'` (`run_fgsea_gsea` columns `term_id`, `enrichment_score`, `nes`, `p_value`, `adjusted_p_value`, plus `term_description` if present). |
 
 **Returns:** DataFrame with `gene_id`, `rank`, `rank_metric`, `running_es` and `is_hit` over the full ranking. `attrs` holds `gene_set_id`, `weight`, `es`, `backend` and `nperm=0`. When `gsea_result` is given, `attrs` also holds `nes`, `p_value`, `fdr`, optionally `description`, and `statistics_source`.
+
+**Example:**
+
+```python
+from sctidy.gsea_plotting import prepare_preranked_gsea_curve
+curve = prepare_preranked_gsea_curve(ranks, gene_sets=gene_sets, gene_set_id='HALLMARK_INTERFERON_ALPHA_RESPONSE', gsea_result=gsea_res, result_format='clusterprofiler')
+```
 
 #### `plot_preranked_gsea_gene`
 
@@ -9007,6 +12854,13 @@ NES, FDR and p are read from `curve.attrs`; without any statistics the label is 
 - `gsea_statistics`
 - `gsea_stat_label`
 
+**Example:**
+
+```python
+from sctidy.gsea_plotting import plot_preranked_gsea_gene
+fig = plot_preranked_gsea_gene(curve, gene_set_id='HALLMARK_INTERFERON_ALPHA_RESPONSE', gene_symbol='ISG15', show_pvalue=True)
+```
+
 ### `sctidy.gsva_analysis`
 Local GSVA through GSEApy's native `gseapy.gsva.GSVA` implementation, plus limma-based comparisons of sample-level pathway scores between groups or conditions.
 
@@ -9034,6 +12888,13 @@ Runs GSVA (not ssGSEA) on a genes-by-samples DataFrame with exact, case-sensitiv
 
 **Returns:** copy of GSEApy's native long result table (`res2d`, columns `Name`, `Term`, `ES`).
 
+**Example:**
+
+```python
+from sctidy.gsva_analysis import run_gsva
+gsva_long = run_gsva(log_expression, gene_sets='h.all.v2024.1.Hs.symbols.gmt', kcdf='Gaussian')
+```
+
 #### `compare_gsva_groups`
 
 ```python
@@ -9058,6 +12919,13 @@ Port of R `compare_gsva_scores` in `run_gsva.R`. It fits all groups in one limma
 - `design`
 - `contrasts`
 - `sample_metadata`
+
+**Example:**
+
+```python
+from sctidy.gsva_analysis import compare_gsva_groups
+gsva_cmp = compare_gsva_groups(gsva_scores, sample_table, ['treated - control'], groupby='condition')
+```
 
 #### `compare_score_conditions`
 
@@ -9084,3 +12952,10 @@ Compares signed, continuous pathways-by-samples scores between two conditions wi
 - `support`: `n_reference`, `n_contrast`, `n_pairs` and `eligible`.
 - `design`: the full design matrix.
 - `parameters`: the run settings, including the limma prior and the BH family size.
+
+**Example:**
+
+```python
+from sctidy.gsva_analysis import compare_score_conditions
+score_cmp = compare_score_conditions(pathway_scores, sample_metadata=sample_table, condition='condition', biological_unit='donor', reference='control', contrast='treated', design='independent')
+```

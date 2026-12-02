@@ -68,6 +68,25 @@ def apply_reference_mapping_rule(predictions, *, rule):
     This is a table operation, not a metadata writer. The rule's ``parameters``
     can also be passed as **kwargs to the existing map_query_labels API.
     Ties always reject; support/distance thresholds are inclusive.
+
+    Parameters
+    ----------
+    predictions : required
+        ``map_query_labels``-style prediction DataFrame (``candidate_label``, ``predicted_label``,
+        ``accepted``, ``support``, ``margin``, ``nearest_distance``, ``reason``).
+    rule : required
+        Rule dict from ``evaluate_reference_mapping`` with ``status='ok'`` and ``parameters``
+        containing exactly ``min_support`` and ``max_distance``.
+
+    Returns
+    -------
+    ``DataFrame`` copy of ``predictions`` with updated ``accepted``, ``reason`` (``'accepted'``,
+    ``'vote_tie'``, ``'low_support'``, ``'max_distance'``) and ``predicted_label``.
+
+    Examples
+    --------
+    >>> from sctidy.reference_mapping_validation import apply_reference_mapping_rule
+    >>> accepted = apply_reference_mapping_rule(predictions, rule=evaluation['rule'])
     """
     if not isinstance(rule, dict) or rule.get('status') != 'ok':
         raise ValueError('calibration rule unavailable; cannot apply an infeasible rule')
@@ -118,6 +137,23 @@ def summarize_reference_mapping(predictions):
 
     Unknown truth is never counted correct even if its candidate compares equal.
     NA ratios mean zero denominator, never fabricated zero accuracy.
+
+    Parameters
+    ----------
+    predictions : required
+        Prediction table with the mapping columns plus complete ``donor``, ``truth``, and bool
+        ``is_unknown`` and ``unseen_in_training`` (as produced by ``evaluate_reference_mapping``).
+
+    Returns
+    -------
+    ``dict`` with ``'per_donor'``, ``'per_class'``, ``'confusion'`` (counts by donor, truth,
+    candidate label and acceptance) and ``'macro_donor'`` (metric, value, number of donors with a
+    defined value).
+
+    Examples
+    --------
+    >>> from sctidy.reference_mapping_validation import summarize_reference_mapping
+    >>> summary = summarize_reference_mapping(evaluation['predictions'])
     """
     _scores(predictions)
     for key in ('donor', 'truth', 'is_unknown', 'unseen_in_training'):
@@ -184,6 +220,57 @@ def evaluate_reference_mapping(data, *, donor_column, label_column, genes, sourc
     Optional leave-one-type-out removes withheld_label from training ONLY and
     marks that exact truth label unknown in calibration/evaluation. Other labels
     absent from training are separately flagged unseen, not silently made unknown.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` containing all donors.
+    donor_column : required
+        ``obs`` column with donor IDs (no NA).
+    label_column : required
+        ``obs`` column with truth labels (no NA); distinct from ``donor_column``.
+    genes : required
+        Non-empty gene IDs used for the reference PCA.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative values.
+    expression_scale : required
+        Must be ``'log_normalized'``.
+    n_components : required
+        Number of PCA components (at most ``min(n_train - 1, n_genes)``).
+    k : required
+        Number of voting neighbours.
+    random_seed : required
+        Integer in [0, 2**32 - 1] passed to the PCA fit.
+    max_dense_bytes : required
+        Working-array budget checked before slicing for the fit and every query donor.
+    train_donors : required
+        Donors used to fit the reference.
+    calibration_donors : required
+        Donors used to select the threshold rule.
+    evaluation_donors : required
+        Donors assessed with the selected rule; each is one fold. The three partitions must be
+        disjoint and cover all observed donors exactly.
+    thresholds : required
+        Non-empty ordered list of dicts with exactly ``min_support`` (None or [0, 1]) and
+        ``max_distance`` (None or non-negative).
+    max_empirical_error : required
+        Required maximum pooled calibration error in [0, 1].
+    withheld_label : default None
+        Optional label removed from training only and marked unknown in calibration and evaluation
+        (leave-one-type-out); must occur in all three partitions.
+    batch_size : default 256
+        Query cells projected per batch.
+
+    Returns
+    -------
+    ``dict`` with ``'predictions'`` (evaluation table), ``'calibration_predictions'``, ``'rule'``,
+    ``'threshold_family'``, ``'folds'``, ``'shifts'``, ``'per_donor'``, ``'per_class'``,
+    ``'confusion'``, ``'macro_donor'`` (empty if no rule is feasible) and ``'params'``.
+
+    Examples
+    --------
+    >>> from sctidy.reference_mapping_validation import evaluate_reference_mapping
+    >>> evaluation = evaluate_reference_mapping(adata, donor_column='sample', label_column='celltype', genes=list(adata.var_names[adata.var['highly_variable']]), source='layer:lognorm', expression_scale='log_normalized', n_components=20, k=15, random_seed=0, max_dense_bytes=2**28, train_donors=['D1', 'D2', 'D3'], calibration_donors=['D4'], evaluation_donors=['D5', 'D6'], thresholds=[{'min_support': None, 'max_distance': None}, {'min_support': 0.6, 'max_distance': None}], max_empirical_error=0.05)
     """
     a = data.adata if isinstance(data, ScTidyObject) else data
     _validate(a)

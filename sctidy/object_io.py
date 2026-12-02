@@ -79,6 +79,49 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
     ``rename_columns=True`` (default) renames metadata columns to ScTidy names
     as in ``read_sc_object``, with one ColumnsRenamedWarning for the whole read;
     ``rename_columns=False`` applies only ``'.'`` -> ``'_'`` as there.
+
+    Parameters
+    ----------
+    paths : required
+        A single path (keys are internal object names; a single-object RDS uses the file stem), a
+        mapping alias -> path, or a sequence of paths (aliases are unique file stems). Multi-file
+        keys are ``alias::object`` (single-object files use ``alias``). Names containing ``::`` are
+        rejected.
+    object_names : default None
+        Exact output keys to import, in the requested order; ``None`` imports all.
+    assay : default None
+        Seurat assay to read; ``None`` uses the object's default assay.
+    counts_layer : default 'counts'
+        Required Seurat layer holding raw counts.
+    data_layer : default None
+        Optional Seurat layer imported as normalized data.
+    scale_layer : default None
+        Optional Seurat layer imported as scaled data.
+    x : default 'counts'
+        Which imported layer becomes ``X``: ``'counts'``, ``'data'`` or ``'scale'`` (the latter two
+        need the matching layer argument).
+    reductions : default True
+        Bool; import Seurat embeddings (a missing ``'umap'`` reduction warns).
+    feature_policy : default 'strict'
+        Handling of split count layers: ``'strict'`` or ``'union'``.
+    rscript : default None
+        Rscript path; ``None`` searches ``$SCTIDY_RSCRIPT``, ``$R_HOME/bin/Rscript``, an Rscript
+        next to the running Python, then ``PATH``.
+    timeout : default 120
+        Positive finite timeout in seconds for each R call.
+    rename_columns : default True
+        Bool; rename metadata columns to ScTidy names as in ``read_sc_object`` (one
+        ``ColumnsRenamedWarning`` for the whole read); ``False`` applies only ``'.'`` -> ``'_'``.
+
+    Returns
+    -------
+    ``dict`` mapping output key -> ``ScTidyObject``; each object records its batch selection in
+    ``uns['sctidy']['import']['batch_selection']``.
+
+    Examples
+    --------
+    >>> from sctidy.object_io import read_sc_objects
+    >>> objects = read_sc_objects({'ctrl': 'ctrl.rds', 'treated': 'treated.rds'}, data_layer='data')
     """
     from collections.abc import Mapping, Sequence
     from sctidy.r_object_bridge import _seurat_batch_catalog, _read_r_adata
@@ -203,6 +246,38 @@ def create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=No
     samples-by-genes matrix whose scale ``value_type`` is required (counts,
     tpm, fpkm, protein, log_expression; see ``read_sc_object``); duplicate
     sample/gene IDs raise and ``uns['sctidy']`` records data_type/value_type.
+
+    Parameters
+    ----------
+    counts : required
+        Observations x features ``pandas.DataFrame``, 2-D ``numpy.ndarray`` or SciPy sparse matrix.
+    obs : default None
+        Optional obs metadata ``DataFrame`` whose index matches the observation IDs exactly
+        (reordered to the matrix order).
+    var : default None
+        Optional var metadata ``DataFrame`` whose index matches the feature IDs exactly.
+    obs_ids : default None
+        Unique non-empty string observation IDs; required for array/sparse input, and must equal
+        the DataFrame index order if given with a DataFrame.
+    feature_ids : default None
+        Unique non-empty string feature IDs; required for array/sparse input, and must equal the
+        DataFrame column order if given with a DataFrame.
+    data_type : default 'single_cell'
+        ``'single_cell'`` or ``'bulk'`` (samples x genes matrix; ``value_type`` required, IDs
+        required for array/sparse input).
+    value_type : default None
+        Bulk only (must stay ``None`` for single cell): ``'counts'``, ``'tpm'``, ``'fpkm'``,
+        ``'protein'`` or ``'log_expression'``.
+
+    Returns
+    -------
+    ``ScTidyObject``. Bulk objects record ``data_type`` and ``value_type`` in ``uns['sctidy']``;
+    bulk counts are also stored in ``layers['counts']``.
+
+    Examples
+    --------
+    >>> from sctidy.object_io import create_sc_object
+    >>> obj = create_sc_object(counts_df, obs=cell_metadata)
     """
     if data_type not in ('single_cell', 'bulk'):
         raise ValueError("create_sc_object data_type must be 'single_cell' or 'bulk'")
@@ -489,6 +564,88 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         -> ``percent_mt``, ``RNA_snn_res.0.5`` -> ``RNA_snn_res_0_5``), with no
         fixed QC, cluster, scanpy QC, cell-cycle or Scrublet renames; collisions
         raise, and the warning and uns record are the same.
+
+    Parameters
+    ----------
+    path : required
+        Input file or directory.
+    data_type : default 'single_cell'
+        ``'single_cell'``, ``'auto'``, ``'visium'``, ``'visium_hd'``, ``'stereoseq'`` or
+        ``'bulk'``. ``'auto'`` uses platform directory signatures and file extensions
+        (Visium/Visium HD directories, ``.gef``/``.gem[.gz]``, ``.h5ad``), never expression values.
+    format : default 'auto'
+        Single-cell format: ``'auto'``, ``'h5ad'``, ``'10x'``, ``'mtx'``, ``'csv'``, ``'tsv'``,
+        ``'rds'``, ``'rdata'`` or ``'rda'``; for bulk ``'auto'``, ``'csv'`` or ``'tsv'``; must stay
+        ``'auto'`` for spatial data types.
+    object_name : default None
+        Object to read from an RData/rda file (required when it holds several objects); R inputs
+        only.
+    assay : default None
+        Seurat/SingleCellExperiment assay; R inputs only.
+    source_kind : default None
+        Declared kind of ``X``: ``'counts'`` (validated as finite non-negative integers) or
+        ``'unknown'``; not accepted for Seurat objects.
+    rscript : default None
+        Rscript path for R inputs; ``None`` searches ``$SCTIDY_RSCRIPT``, ``$R_HOME/bin/Rscript``,
+        an Rscript next to Python, then ``PATH``.
+    timeout : default None
+        R call timeout in seconds (R inputs only); ``None`` means 120.
+    matrix_file : default None
+        Explicit matrix inside a directory: MTX file (needs ``feature_file``, ``barcode_file``,
+        ``orientation``), named CSV/TSV matrix, or for spatial types the matrix passed to the
+        platform reader.
+    feature_file : default None
+        Feature table for an explicit MTX.
+    barcode_file : default None
+        Barcode table for an explicit MTX.
+    metadata_file : default None
+        CSV/TSV cell metadata for MTX/delimited inputs; IDs must match the matrix cell IDs exactly.
+    orientation : default None
+        Matrix orientation: ``'features_by_cells'`` or ``'cells_by_features'`` (delimited matrices,
+        explicit MTX, R matrices); for bulk ``'genes_by_samples'`` (default) or
+        ``'samples_by_genes'``.
+    metadata_id_column : default 'obs_id'
+        Cell ID column in ``metadata_file``.
+    counts_layer : default None
+        Seurat counts layer; ``None`` means ``'counts'``. Seurat only.
+    data_layer : default None
+        Seurat normalized-data layer. Seurat only.
+    scale_layer : default None
+        Seurat scaled-data layer. Seurat only.
+    x : default None
+        Seurat layer placed in ``X``: ``'counts'``, ``'data'`` or ``'scale'``; ``None`` means
+        ``'counts'``.
+    reductions : default None
+        Bool; import Seurat embeddings; ``None`` means ``True``.
+    feature_policy : default None
+        Seurat split-count feature handling: ``'strict'`` or ``'union'``; ``None`` means
+        ``'strict'``.
+    value_type : default None
+        Required for ``data_type='bulk'``: ``'counts'``, ``'tpm'``, ``'fpkm'``, ``'protein'`` or
+        ``'log_expression'``.
+    samples : default None
+        Bulk sample metadata: ``DataFrame`` indexed by sample ID or CSV/TSV path whose first column
+        is the sample ID; must list exactly the matrix samples.
+    gene_column : default None
+        Bulk ``genes_by_samples`` tables only: gene ID column; other text columns become ``var``
+        annotations.
+    rename_columns : default True
+        Bool; ``True`` renames obs/var columns to ScTidy names via ``standardize_column_names``
+        (Seurat/scanpy QC, cluster, cell-cycle and Scrublet names) with one
+        ``ColumnsRenamedWarning`` and a record in ``uns['sctidy']['import']['renamed_columns']``;
+        ``False`` only replaces ``'.'`` with ``'_'``.
+    **platform_options
+        Forwarded to ``read_visium``, ``read_visium_hd`` or ``read_stereoseq`` for spatial data
+        types (e.g. ``sample_id``, ``bin_size``, ``library_id``); rejected for other data types.
+
+    Returns
+    -------
+    ``ScTidyObject``.
+
+    Examples
+    --------
+    >>> from sctidy.object_io import read_sc_object
+    >>> obj = read_sc_object('pbmc_filtered.h5ad', format='h5ad')
     """
     if data_type not in DATA_TYPES:
         raise ValueError(f'data_type must be one of {DATA_TYPES}, got {data_type!r}')

@@ -82,3 +82,50 @@ def test_functions_doc_signatures_match_source(current):
         if documented != _arguments(f'def {name}({signature}): pass'):
             wrong.append(f'{module}.{name}: source has ({signature})')
     assert not wrong, 'FUNCTIONS.md signatures differ from the source:\n' + '\n'.join(wrong)
+
+
+def test_every_public_definition_has_one_valid_example():
+    """One ``**Example:**`` per entry: it imports and calls the target with real parameter names."""
+    from scripts import docstring_sync
+    problems = docstring_sync.check_examples()
+    assert not problems, 'FUNCTIONS.md examples:\n' + '\n'.join(problems)
+
+
+def test_parameter_table_defaults_match_source():
+    """Every parameter row's Default column equals the signature default (or ``—`` if required)."""
+    from scripts import docstring_sync as ds
+    entries = ds.parse_functions_md()
+    wrong = []
+    for key, module, path in ds.public_definitions():
+        node = ds._find(ast.parse((ds.PACKAGE / f'{module}.py').read_text()), path)
+        if isinstance(node, ast.ClassDef):
+            node = ds._class_init(node)
+            if node is None:
+                continue
+        a = node.args
+        pos = a.posonlyargs + a.args
+        defaults = [None] * (len(pos) - len(a.defaults)) + list(a.defaults)
+        for arg, default in list(zip(pos, defaults)) + list(zip(a.kwonlyargs, a.kw_defaults)):
+            row = entries[key]['params'].get(arg.arg)
+            if row is None:                    # self/cls, or inherited from the delegate entry
+                continue
+            text = row[0].strip().strip('`').strip()
+            if default is None:
+                ok = text in ('—', '-', '')
+            else:
+                try:
+                    ok = ast.unparse(ast.parse(text, mode='eval')) == ast.unparse(default)
+                except SyntaxError:
+                    ok = False
+            if not ok:
+                wrong.append(f'{key}.{arg.arg}: table {row[0]!r}, source '
+                             f'{"required" if default is None else ast.unparse(default)}')
+    assert not wrong, 'FUNCTIONS.md defaults differ from the source:\n' + '\n'.join(wrong)
+
+
+def test_source_docstrings_in_sync_with_functions_doc():
+    """Source docstrings are generated from FUNCTIONS.md (``scripts/docstring_sync.py --write``)."""
+    from scripts import docstring_sync
+    changed = docstring_sync.run(write=False)
+    assert not changed, ('run `python scripts/docstring_sync.py --write`; out of sync:\n'
+                         + '\n'.join(changed))

@@ -23,6 +23,58 @@ def run_sample_differential_abundance(adata, *, sample_column, groupby, samples,
     Empty denominators are recorded in attrs; incomplete pairs always raise.
     Returns one DataFrame; attrs hold only lightweight design/exclusion metadata.
     See docs/SAMPLE_DIFFERENTIAL_ABUNDANCE.md for scientific limits.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData of cells.
+    sample_column : required
+        ``obs`` column of sample IDs.
+    groupby : required
+        ``obs`` column of group labels (e.g. cell types).
+    samples : required
+        Sample-level DataFrame with a ``sample_id`` column and the condition, unit, pair and
+        covariate columns; reserved output column names are rejected.
+    condition : required
+        Column of nonempty string conditions; observed values must be exactly ``reference`` and
+        ``contrast``.
+    biological_unit : required
+        Column of biological unit (subject) IDs; without ``pair_column``, units must not repeat and
+        each condition needs at least 2.
+    reference : required
+        Reference condition label.
+    contrast : required
+        Contrast condition label (distinct from ``reference``).
+    pair_column : default None
+        Optional column declaring pairs (same partition as ``biological_unit``); each pair must
+        have exactly one sample per condition (at least 2 pairs) and enters as a fixed effect.
+    categorical_covariates : default None
+        List of string covariate columns, treatment-coded with sorted first level as baseline.
+    numeric_covariates : default None
+        List of finite real numeric covariate columns.
+    groups : default None
+        Optional list of groups to test; ``None`` uses all.
+    denominator : default 'all'
+        ``'all'`` or ``'labeled'`` proportion denominator, as in ``summarize_composition``.
+    missing : default 'error'
+        ``'error'`` or ``'drop'`` handling of missing group labels, as in
+        ``summarize_composition``.
+    alpha : default 0.05
+        Real in (0, 1) for the confidence interval level.
+
+    Returns
+    -------
+    DataFrame with one row per group: ``group``, ``reference``, ``contrast``,
+    ``mean_proportion_reference``, ``mean_proportion_contrast``, ``raw_proportion_difference``,
+    ``coefficient``, ``standard_error``, ``ci_low``, ``ci_high``, ``p_value``, ``fdr``, ``status``
+    (``'ok'``, ``'constant_proportion'``, ``'zero_residual_variance'``,
+    ``'unestimable_uncertainty'``), ``n_samples``, ``n_biological_units``, ``residual_df``; design
+    and exclusion metadata in ``attrs['analysis']``.
+
+    Examples
+    --------
+    >>> from sctidy.sample_differential_abundance import run_sample_differential_abundance
+    >>> da_table = run_sample_differential_abundance(adata, sample_column='sample', groupby='celltype', samples=sample_table, condition='condition', biological_unit='donor', reference='control', contrast='treated')
     """
     frame = _input_table(samples).reset_index(drop=True)
     _columns(frame)

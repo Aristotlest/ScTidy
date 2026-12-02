@@ -81,6 +81,36 @@ def annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', str
 
     Return the same type; expression, IDs and raw annotation remain untouched.
     All ordinary validation and candidate construction precede inplace commit.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ScTidyObject (same type returned).
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``; when omitted, defaults to human and warns if features look
+        mouse-like.
+    from_type : default 'auto'
+        Input ID type: ``'auto'``, ``'ENSEMBL'``, ``'ENTREZID'`` or ``'SYMBOL'``.
+    strip_ensembl_version : default False
+        Bool; strip Ensembl version suffixes before lookup.
+    qc_feature_sets : default None
+        Optional dict with keys among ``'mt'``, ``'ribo'``, ``'hb'``, each a sequence of existing
+        feature IDs that replaces the symbol rule for that flag.
+    overwrite : default False
+        Allow replacing existing annotation columns and record.
+    inplace : default False
+        Modify and return ``data`` instead of a copy.
+
+    Returns
+    -------
+    Object of the input type with var columns ``gene_symbol`` (categorical, NA when unmapped or
+    ambiguous), ``gene_label``, and float flags ``qc_mt``, ``qc_ribo``, ``qc_hb`` (NaN when no
+    symbol), plus a record in ``uns['sctidy']['feature_annotation']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_features import annotate_sc_features
+    >>> adata = annotate_sc_features(adata, species='human', from_type='SYMBOL')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace), ('strip_ensembl_version', strip_ensembl_version)):

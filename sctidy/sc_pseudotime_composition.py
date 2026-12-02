@@ -281,6 +281,46 @@ def select_pseudotime_composition_bins(data, *, pseudotime_column, groupby,
     Explicit seed grids are not clipped by max_bins. Each initial bin must meet
     support before optimization with support 1. See the linked resource limits.
     Unexpected evaluation errors propagate rather than becoming missing results.
+
+    Parameters
+    ----------
+    data : required
+        Barcode-indexed metadata DataFrame, AnnData (``obs``) or ``ScTidyObject`` (``meta``); not
+        modified.
+    pseudotime_column : required
+        Real numeric (non-boolean) metadata column of pseudotime.
+    groupby : required
+        String or categorical metadata column of group labels (e.g. cell types).
+    sample_column : default None
+        Optional metadata column of sample labels used only for the descriptive ``sample_support``
+        table; missing labels do not exclude cells.
+    bin_candidates : default None
+        Grid of positive integer seed bin counts (sorted, deduplicated, not clipped by
+        ``max_bins``). ``None`` uses 10 through ``min(40, max_bins)`` (1 through that bound when it
+        is below 10).
+    min_cells_candidates : default None
+        Grid of positive integer minimum cells per seed bin. ``None`` uses 10 through 40.
+    max_bins : default 40
+        Positive integer upper bound for the default seed grid.
+    auto_merge : default True
+        Bool; ``True`` merges seed bins by dynamic programming, ``False`` scores the unmerged seed
+        partition.
+    group_order : default None
+        Unique nonblank group labels placed first in the level order; remaining observed labels
+        follow lexically.
+
+    Returns
+    -------
+    dict with ``cell_groups`` (all input rows with metadata and ``composition_bin``,
+    ``composition_group_id``, ``composition_group_label``, ``composition_region_type``,
+    ``composition_pt_min``, ``composition_pt_max``), ``bin_table``, ``composition_table``,
+    ``boundary_table``, ``assignments``, ``sample_support``, ``candidate_table``, ``binning``
+    (replayable specification or ``None``), ``selection``, ``configuration``, ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_pseudotime_composition import select_pseudotime_composition_bins
+    >>> bin_selection = select_pseudotime_composition_bins(adata, pseudotime_column='Pseudotime', groupby='celltype', sample_column='sample')
     """
     maximum = _integer(max_bins, 'max_bins')
     if not isinstance(auto_merge, (bool, np.bool_)):
@@ -365,6 +405,39 @@ def compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, g
     (composition_table, likewise), selector_result (the full selector
     mapping), status, recommendation_available, diagnostics, interpretation.
     Tables keep the selector's Python column names.
+
+    Parameters
+    ----------
+    data : required
+        Barcode-indexed metadata DataFrame, AnnData or ``ScTidyObject``.
+    pseudotime_column : required
+        Numeric metadata column of pseudotime.
+    groupby : required
+        String or categorical metadata column of group labels.
+    sample_column : default None
+        Optional sample-label column (descriptive support only).
+    bin_candidates : default None
+        Seed bin count grid, as in ``select_pseudotime_composition_bins``.
+    min_cells_values : default (10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40)
+        Positive integer support values (a scalar is accepted) passed as ``min_cells_candidates``.
+    max_bins : default 40
+        Upper bound for the default seed grid.
+    auto_merge : default True
+        Bool; merge seed bins by dynamic programming.
+    group_order : default None
+        Labels placed first in the group level order.
+
+    Returns
+    -------
+    dict with ``resolution_summary`` (candidate table), ``breakpoint_table`` (bin table, empty
+    without a recommendation), ``type_location_summary`` (composition table, likewise),
+    ``selector_result`` (full selector dict), ``status``, ``recommendation_available``,
+    ``diagnostics``, ``interpretation``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_pseudotime_composition import compare_pseudotime_composition_bin_sensitivity
+    >>> bin_sensitivity = compare_pseudotime_composition_bin_sensitivity(adata, pseudotime_column='Pseudotime', groupby='celltype')
     """
     values = [min_cells_values] if np.isscalar(min_cells_values) else list(min_cells_values)
     if (not values or any(isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, float, np.integer, np.floating))
@@ -392,6 +465,32 @@ def apply_pseudotime_composition_bins(data, *, binning, pseudotime_column, group
 
     Reordering is allowed; source ID/PT/group changes (including excluded rows),
     inconsistent cuts, assignments, or initial support are rejected.
+
+    Parameters
+    ----------
+    data : required
+        Barcode-indexed metadata DataFrame, AnnData or ``ScTidyObject``.
+    binning : required
+        Specification dict from a selector result (``result['binning']``).
+    pseudotime_column : required
+        Metadata column of pseudotime (must match the stored source identity).
+    groupby : required
+        Metadata column of group labels (must match the stored source identity).
+    sample_column : default None
+        Optional sample-label column for the descriptive ``sample_support`` table.
+    group_order : default None
+        Group order; ``None`` uses the stored order. The resulting level order must equal the
+        stored one.
+
+    Returns
+    -------
+    dict with ``cell_groups``, ``bin_table``, ``composition_table``, ``boundary_table``,
+    ``assignments``, ``sample_support``, ``binning``, ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_pseudotime_composition import apply_pseudotime_composition_bins
+    >>> binned = apply_pseudotime_composition_bins(adata, binning=bin_selection['binning'], pseudotime_column='Pseudotime', groupby='celltype')
     """
     if not isinstance(binning, dict):
         raise ValueError('binning must be a specification mapping')

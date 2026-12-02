@@ -87,6 +87,52 @@ def build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None,
     alternates PT-sorted ancestors and additionally copies the minimum-PT ancestor
     into branch 2. Generated metadata collisions are renamed, never overwritten.
     Original pseudotime and State stay intact; beam_pseudotime is the model time.
+
+    Parameters
+    ----------
+    trajectory : required
+        ``order_monocle2_cells`` or ``run_monocle2_trajectory`` result (needs ``cells`` with
+        ``pseudotime`` and ``State``, ``nodes``, ``edges``, ``projections``, ``trajectory_graph``).
+    counts : default None
+        Raw genes x cells counts (DataFrame or sparse with IDs). ``None`` uses
+        ``trajectory['preprocessing']['counts']`` (filtered counts from the runner).
+    size_factors : default None
+        Positive barcode-indexed Series; ``None`` uses the trajectory's size factors.
+    gene_ids : default None
+        Gene IDs for sparse counts; defaults to the preprocessing IDs when counts come from the
+        trajectory.
+    cell_ids : default None
+        Cell IDs for sparse counts; defaults as for ``gene_ids``.
+    branch_point : default None
+        Branch node as a 1-based ordinal among branch nodes (see ``topology['branch_points']``) or
+        an explicit node ID such as ``'Y_3'``; ``None`` (with no ``branch_states``) means ordinal
+        1. The node must have exactly two downstream components.
+    branch_states : default None
+        Two States mapping to downstream terminal leaves; their common bifurcation is used.
+        Mutually exclusive with ``branch_point``.
+    branch_labels : default None
+        Two distinct non-empty strings naming the branches; ``None`` uses the child node IDs (or
+        the State values).
+    progenitor_method : default 'duplicate'
+        ``'duplicate'`` (copy every common-ancestor cell once per branch) or ``'sequential_split'``
+        (alternate pseudotime-sorted ancestors between branches and copy the minimum-pseudotime
+        ancestor into branch 2).
+    stretch : default True
+        Boolean; if true, rescale each branch's downstream pseudotime to the longer branch and then
+        to a maximum of 100.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'`` (non-integer counts accepted).
+
+    Returns
+    -------
+    dict with ``counts`` (CSR, genes x branch cells), ``metadata`` (adds ``original_cell_id``,
+    ``beam_pseudotime``, ``Branch``, ``beam_weight``), ``gene_ids``, ``cell_ids``,
+    ``size_factors``, ``original_cell_mapping``, ``topology``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_beam import build_monocle2_branch_dataset
+    >>> branch_dataset = build_monocle2_branch_dataset(trajectory, branch_point=1, branch_labels=['Cell fate 1', 'Cell fate 2'])
     """
     if not isinstance(trajectory, dict) or not {'cells', 'nodes', 'edges', 'projections', 'trajectory_graph'} <= trajectory.keys():
         raise ValueError('trajectory must be an existing native ordering/runner result')
@@ -259,6 +305,34 @@ def run_monocle2_branch_test(branch_dataset, *, dispersion_function, df=3,
     AND spline interaction, not interaction only. Hints are recomputed from each
     duplicated gene's mean(round(raw)); response=round(raw/size_factor). Failures
     remain NA with reason. BH precedes significance filtering. No files written.
+
+    Parameters
+    ----------
+    branch_dataset : required
+        Result of ``build_monocle2_branch_dataset``.
+    dispersion_function : required
+        Required keyword. Callable mapping ``mean(round(raw))`` to dispersion alpha (> 0).
+    df : default 3
+        Natural-spline degrees of freedom (integer >= 1).
+    grid_points : default 80
+        Number of evenly spaced pseudotime points (integer >= 2) per branch for the fitted-mean
+        predictions.
+    max_iter : default 100
+        Maximum Newton iterations per NB fit.
+    tol : default 1e-09
+        Positive convergence tolerance.
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` (all genes) with ``mean``, ``raw_rounded_mean``,
+    ``dispersion``, ``size``, ``LR``, ``df``, ``p_value``, ``fdr``, ``reason``, convergence and
+    log-likelihood columns; ``attrs['beam_details']`` holds ``predictions``, ``observations``,
+    ``models``, ``basis``, ``design``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_beam import run_monocle2_branch_test
+    >>> beam_result = run_monocle2_branch_test(branch_dataset, dispersion_function=dispersion_function)
     """
     d = branch_dataset
     result = compare_monocle2_smooth_groups(
@@ -295,6 +369,55 @@ def identify_monocle2_branch_genes(trajectory, counts=None, *, state_values,
     ``gene_detection_minimum_expression`` is validated only: R ``detectGenes``
     annotates, it does not subset. Failed fits get fdr = 1 as in R
     (``attrs['failed_genes']``/``failure_reasons``).
+
+    Parameters
+    ----------
+    trajectory : required
+        Native Monocle 2 trajectory result, as for ``build_monocle2_branch_dataset``.
+    counts : default None
+        Raw counts; ``None`` uses the trajectory preprocessing counts.
+    state_values : required
+        Required keyword. Two different State values whose cells define the means (R
+        ``as.character`` match).
+    dispersion_function : required
+        Required keyword. Callable mapping raw rounded mean to dispersion alpha.
+    size_factors : default None
+        Positive barcode-indexed Series; ``None`` uses the trajectory's size factors.
+    gene_ids : default None
+        Gene IDs for sparse counts.
+    cell_ids : default None
+        Cell IDs for sparse counts.
+    branch_point : default 1
+        Branch point for the BEAM test (ordinal or node ID, as in
+        ``build_monocle2_branch_dataset``).
+    fold_change_cutoff : default 1.5
+        Fold change (>= 1); significant genes need ``abs(log2_fc) > log2(threshold)``.
+    adjusted_p_value_cutoff : default 0.01
+        Significance cutoff in (0, 1].
+    pseudocount : default 0.1
+        Pseudocount added to both means in ``log2_fc``.
+    group_names : default None
+        Two different names for the State groups; ``None`` uses ``State_<s>``.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'``.
+    genes : default None
+        Gene IDs to test (absent dropped, duplicates removed, request order); BH covers exactly
+        these genes. ``None`` tests all genes.
+    state_column : default 'State'
+        Column of ``trajectory['cells']`` holding States for the means.
+    gene_detection_minimum_expression : default 0.2
+        Validated as a number only; it does not affect the result.
+
+    Returns
+    -------
+    DataFrame indexed by gene with ``gene``, ``mean_group1``, ``mean_group2``, ``log2_fc``,
+    ``fdr``, ``preferred_group``, ``significant``, ``color_group``; provenance, ``failed_genes``
+    and ``failure_reasons`` in ``.attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_beam import identify_monocle2_branch_genes
+    >>> branch_genes = identify_monocle2_branch_genes(trajectory, state_values=['2', '3'], dispersion_function=dispersion_function, branch_point=1)
     """
     from sctidy.monocle2_differential import (_classify, _group_names, _match_metadata_value,
                                        _r_character, _resolve_genes, _thresholds, _two_values)

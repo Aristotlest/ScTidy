@@ -38,6 +38,35 @@ def run_preranked_gsea(
     """Run local preranked GSEA and return GSEApy's native result table.
 
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    ranking : required
+        pandas Series of finite real scores indexed by unique, nonblank string gene IDs; at least
+        two genes and one nonzero score.
+    gene_sets : required
+        Mapping of term to gene IDs, or a local GMT file path.
+    min_gene_set_size : default 15
+        Positive integer minimum number of gene-set genes present in the ranking.
+    max_gene_set_size : default 500
+        Integer maximum number of gene-set genes present in the ranking (>= ``min_gene_set_size``).
+    n_permutations : default 1000
+        Positive integer number of GSEApy permutations.
+    weight : default 1.0
+        Finite nonnegative exponent applied to absolute ranking scores (GSEApy ``weight``).
+    random_seed : default 42
+        Integer in [0, 2**64 - 1] passed to GSEApy as ``seed``.
+    n_jobs : default 1
+        Only 1 is supported in this release.
+
+    Returns
+    -------
+    GSEApy's native result table (``res2d``), as a copied DataFrame.
+
+    Examples
+    --------
+    >>> from sctidy.preranked_gsea import run_preranked_gsea
+    >>> gsea_res = run_preranked_gsea(ranks, gene_sets=gene_sets, n_permutations=1000, random_seed=42)
     """
     if not isinstance(ranking, pd.Series):
         raise TypeError("ranking must be a pandas Series.")

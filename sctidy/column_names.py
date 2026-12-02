@@ -62,7 +62,14 @@ __all__ = ['standardize_column_names', 'ColumnsRenamedWarning']
 
 
 class ColumnsRenamedWarning(UserWarning):
-    """Metadata columns were renamed on read (canonical names, or '.' -> '_' only with False)."""
+    """Metadata columns were renamed on read (canonical names, or '.' -> '_' only with False).
+
+    Examples
+    --------
+    >>> import warnings
+    >>> from sctidy.column_names import ColumnsRenamedWarning
+    >>> warnings.simplefilter('ignore', ColumnsRenamedWarning)
+    """
 
 
 _FIXED = {'percent.mt': 'pct_mt', 'percent.rb': 'pct_rb', 'percent.ribo': 'pct_rb',
@@ -452,6 +459,29 @@ def standardize_column_names(data, *, default_assay=None):
     already exists raises ValueError naming both columns, except the QC pairs
     of the module docstring, which merge when their values agree and raise
     with the maximum absolute difference otherwise.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData``, ``ScTidyObject`` or ``pandas.DataFrame`` (DataFrame columns are treated like
+        obs).
+    default_assay : default None
+        Non-empty Seurat default assay name used when several ``{assay}_snn_res.*`` graphs are
+        present (its graph keeps the standard name, others are prefixed); ``None`` uses
+        ``uns['sctidy']['import']['default_assay']``, and if unknown every graph keeps its prefix.
+        Ignored for DataFrame input.
+
+    Returns
+    -------
+    renamed copy of the same type. The mapping and per-column status (``renamed``, ``verified``,
+    ``unverified``, ``inferred``, ``merged``) are recorded in
+    ``uns['sctidy']['import']['renamed_columns']``, or in ``attrs['renamed_columns']`` for a
+    DataFrame.
+
+    Examples
+    --------
+    >>> from sctidy.column_names import standardize_column_names
+    >>> adata = standardize_column_names(adata, default_assay='RNA')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     import anndata as ad

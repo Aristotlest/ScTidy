@@ -189,6 +189,11 @@ def run_infercnv(data, *, source='X', reference_column=None, reference_categorie
     AnnData or ScTidyObject
         Same type as input: an independent copy by default, the input when
         ``inplace=True``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cnv import run_infercnv
+    >>> adata = run_infercnv(adata, source='layer:lognorm', reference_column='celltype', reference_categories=['T cells', 'B cells'])
     """
     from sctidy._vendor import infercnvpy as backend
 
@@ -334,6 +339,30 @@ def score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrit
     :func:`run_infercnv` (resolved like other ScTidy reductions). Existing
     ``key_added`` columns require ``overwrite=True``. Returns the same type as
     the input (copy by default, the input when ``inplace=True``).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with a CNV matrix from ``run_infercnv``.
+    groupby : required
+        ``obs`` column with groups (no missing values; no default grouping).
+    reduction : default 'cnv'
+        Name of the CNV matrix ``obsm['X_<reduction>']``.
+    key_added : default 'cnv_score'
+        Lowercase snake_case output ``obs`` column; must differ from ``groupby``.
+    overwrite : default False
+        Bool; replace an existing ``key_added`` column.
+    inplace : default False
+        Bool; modify and return the input.
+
+    Returns
+    -------
+    Object of the input type with ``obs[key_added]``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cnv import score_cnv
+    >>> adata = score_cnv(adata, groupby='seurat_louvain_res_0_5')
     """
     from sctidy._vendor import infercnvpy as backend
 
@@ -355,6 +384,30 @@ def score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=Fal
     upstream. Groups with fewer than two cells get NaN (upstream skips them).
     Existing ``key_added`` columns require ``overwrite=True``. Returns the
     same type as the input (copy by default, the input when ``inplace=True``).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    groupby : required
+        ``obs`` column with groups (no missing values).
+    source : default 'X'
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite real values.
+    key_added : default 'ithgex'
+        Lowercase snake_case output ``obs`` column; must differ from ``groupby``.
+    overwrite : default False
+        Bool; replace an existing ``key_added`` column.
+    inplace : default False
+        Bool; modify and return the input.
+
+    Returns
+    -------
+    Object of the input type with ``obs[key_added]`` (float64).
+
+    Examples
+    --------
+    >>> from sctidy.sc_cnv import score_ithgex
+    >>> adata = score_ithgex(adata, groupby='sample', source='layer:lognorm')
     """
     from sctidy._vendor import infercnvpy as backend
 
@@ -380,6 +433,30 @@ def score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrit
     Groups with fewer than two cells get NaN (upstream skips them). Existing
     ``key_added`` columns require ``overwrite=True``. Returns the same type as
     the input (copy by default, the input when ``inplace=True``).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with a CNV matrix from ``run_infercnv``.
+    groupby : required
+        ``obs`` column with groups (no missing values).
+    reduction : default 'cnv'
+        Name of the CNV matrix ``obsm['X_<reduction>']``.
+    key_added : default 'ithcna'
+        Lowercase snake_case output ``obs`` column; must differ from ``groupby``.
+    overwrite : default False
+        Bool; replace an existing ``key_added`` column.
+    inplace : default False
+        Bool; modify and return the input.
+
+    Returns
+    -------
+    Object of the input type with ``obs[key_added]`` (float64).
+
+    Examples
+    --------
+    >>> from sctidy.sc_cnv import score_ithcna
+    >>> adata = score_ithcna(adata, groupby='sample')
     """
     from sctidy._vendor import infercnvpy as backend
 

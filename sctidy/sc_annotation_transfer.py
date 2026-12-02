@@ -51,6 +51,42 @@ def transfer_cell_labels(data, source, *, columns, overwrite=True,
     only data.obs, once all ordinary preparation has succeeded. Categorical
     reconciliation follows single_cell.transfer_annotations. See
     docs/ANNOTATION_TRANSFER.md for policy and ordinary-copy boundaries.
+
+    Parameters
+    ----------
+    data : required
+        Target in-memory AnnData or ``ScTidyObject`` (not backed, not empty).
+    source : required
+        In-memory AnnData or ``ScTidyObject`` providing the labels.
+    columns : required
+        Non-empty sequence of unique ``source.obs`` column names (not a single string; ``'obs_id'``
+        not allowed).
+    overwrite : default True
+        Bool; required to replace existing target columns of the same name.
+    unmatched : default 'keep'
+        Target cells without a source match: ``'keep'`` (retain existing values, NA in new columns)
+        or ``'error'``.
+    source_only : default 'error'
+        Source cells absent from the target: ``'error'`` or ``'ignore'``.
+    missing_labels : default 'error'
+        NA or empty-string labels in shared source cells: ``'error'`` or ``'propagate'``.
+    inplace : default False
+        Bool; commit the new ``obs`` to ``data`` and return it (views rejected).
+    output_column : default None
+        With ``fallback_column``, write the single selected source column under this new name;
+        unmatched cells take the fallback value.
+    fallback_column : default None
+        Existing target ``obs`` column whose values are kept for unmatched cells; must be given
+        together with ``output_column``.
+
+    Returns
+    -------
+    Object of ``data``'s type with the transferred ``obs`` columns.
+
+    Examples
+    --------
+    >>> from sctidy.sc_annotation_transfer import transfer_cell_labels
+    >>> adata = transfer_cell_labels(adata, annotated_adata, columns=['celltype'], source_only='ignore')
     """
     a, b = _native(data), _native(source)
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):

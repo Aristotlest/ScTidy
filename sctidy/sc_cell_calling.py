@@ -118,6 +118,53 @@ def call_droplet_cells(data, *, raw_droplets, source, library_column,
     `retain` must exceed `lower`; infinity disables retention (no automatic knee).
     High-total rows keep their Monte Carlo `p_value` but enter BH with zero.
     Testing is not selection: use select_droplet_cells explicitly for a mask.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory) containing all droplets of each capture, with
+        unique barcode IDs.
+    raw_droplets : required
+        Must be ``True``: declares that the input holds unfiltered droplet counts (this is not a
+        request to read ``AnnData.raw``).
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``; finite nonnegative integers,
+        per-droplet totals <= 2**31-1. A source registered as non-counts is rejected.
+    library_column : required
+        Obs column with complete nonblank string capture-library labels; each library is processed
+        independently.
+    lower : default 100
+        Integer >= 1. Droplets with ``Total <= lower`` form the ambient pool and are excluded from
+        testing and BH.
+    retain : default np.inf
+        Number greater than ``lower``; droplets with ``Total >= retain`` are treated as cells in BH
+        (p = 0). Infinity disables retention; there is no automatic knee detection.
+    null_model : default 'multinomial'
+        Only ``'multinomial'`` is supported.
+    n_iter : default 10000
+        Integer >= 1: number of Monte Carlo draws; the minimum p-value is ``1 / (n_iter + 1)``.
+    random_seed : default 42
+        Integer >= 0. Combined with a SHA-256 of each library label so each library's random stream
+        is independent of the others.
+    batch_size : default 256
+        Integer >= 1: Monte Carlo draws per batch (further capped at 1,000,000 draw elements).
+        Controls memory use.
+    test_ambient : default False
+        Python bool. ``True`` also tests positive droplets with ``Total <= lower`` for diagnostics;
+        they are excluded from BH.
+
+    Returns
+    -------
+    ``dict`` of DataFrames: ``statistics`` (per droplet: ``library``, ``Total``, ``Tested``,
+    ``Retained``, ``log_prob``, ``p_value``, ``Limited``, ``fdr``; the last three are upstream
+    EmptyDrops ``LogProb``/``PValue``/``FDR`` renamed), ``ambient`` (per library and feature:
+    ``pooled_counts``, ``active``, ``probability``), ``support`` (per-library counts) and
+    ``parameters`` (per-library settings and derived seed).
+
+    Examples
+    --------
+    >>> from sctidy.sc_cell_calling import call_droplet_cells
+    >>> droplet_calls = call_droplet_cells(raw_adata, raw_droplets=True, source='layer:counts', library_column='sample', lower=100)
     """
     if raw_droplets is not True:
         raise ValueError('raw_droplets=True is required: declare unfiltered raw droplet input')
@@ -222,6 +269,23 @@ def select_droplet_cells(result, *, fdr_cutoff=0.001):
 
     NA `fdr` means unassessed and selects False, not a measured p-value of zero.
     This is a non-empty-droplet decision, not proof of a viable single cell.
+
+    Parameters
+    ----------
+    result : required
+        Dict returned by ``call_droplet_cells`` (uses its ``statistics`` table).
+    fdr_cutoff : default 0.001
+        Finite threshold strictly between 0 and 1; droplets with ``fdr <= fdr_cutoff`` are
+        selected.
+
+    Returns
+    -------
+    ``pandas.Series`` of bool named ``is_cell``, indexed like the droplets.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cell_calling import select_droplet_cells
+    >>> is_cell = select_droplet_cells(droplet_calls, fdr_cutoff=0.001)
     """
     if (isinstance(fdr_cutoff, (bool, np.bool_)) or not isinstance(fdr_cutoff, numbers.Real)
             or not np.isfinite(fdr_cutoff) or not 0 < fdr_cutoff < 1):

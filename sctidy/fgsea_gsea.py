@@ -297,6 +297,11 @@ def fgsea_multilevel(stats, gene_sets, *, sample_size=101, min_gene_set_size=1, 
     ValueError
         If ``abs(stats) ** gsea_param`` sums to zero (fgsea 1.40 cannot scale
         such stats and stops with an error).
+
+    Examples
+    --------
+    >>> from sctidy.fgsea_gsea import fgsea_multilevel
+    >>> fgsea_res = fgsea_multilevel(ranks, gene_sets, min_gene_set_size=15, max_gene_set_size=500)
     """
     ids, values = _stats(stats)
     sets = _gene_sets(gene_sets)
@@ -577,6 +582,11 @@ def run_fgsea_gsea(ranking, *, gene_sets, term_names=None, exponent=1.0, min_gen
     ValueError
         No gene of ``ranking`` occurs in ``gene_sets`` (R returns NULL with a
         message), all statistics are zero, or an argument is out of range.
+
+    Examples
+    --------
+    >>> from sctidy.fgsea_gsea import run_fgsea_gsea
+    >>> gsea_res = run_fgsea_gsea(ranks, gene_sets=gene_sets, term_names=term_names, p_value_cutoff=None)
     """
     ids, values = _stats(ranking, 'ranking')
     sets = _gene_sets(gene_sets)

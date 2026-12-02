@@ -246,6 +246,11 @@ def run_trajectory_de(adata, *, trajectory_column, counts_source, data_source,
       to a second ``nlminb`` run can still differ; see the documentation.
     * Rare glmGamPoi fallbacks (BFGS ``optim`` when Fisher scoring does not
       converge, ``optimize`` in group-wise fits) are not ported and raise.
+
+    Examples
+    --------
+    >>> from sctidy.trajectory_differential_expression import run_trajectory_de
+    >>> trajectory_de = run_trajectory_de(adata, trajectory_column='Pseudotime', counts_source='layer:counts', data_source='layer:lognorm')
     """
     if not isinstance(adata, ad.AnnData):
         raise TypeError('adata must be an AnnData object')

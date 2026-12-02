@@ -168,6 +168,40 @@ def integrate_pyscenic_evidence(table, pseudotime=None, *, hc_min_gap=0, hc_requ
     each tier ordered by ``hc_selection_rank`` (NA last) then regulon, new
     RangeIndex) and ``settings``. Same-row co-occurrence is prioritization,
     not independent validation. Inputs are not modified; nothing is saved.
+
+    Parameters
+    ----------
+    table : required
+        ``select_pyscenic_candidates`` output (requires ``regulon``, ``cell_group``,
+        ``hc_tree_eligible``, ``mean_auc``, ``delta_auc``, ``rss``, ``module``, ``row_order``,
+        ``nearest_group_gap``, ``candidate_exploratory``; unique regulon x group keys).
+    pseudotime : default None
+        Optional ``analyze_pyscenic_pseudotime_by_cell`` result dict or its ``association_df``
+        (requires ``regulon``, ``cell_group`` or legacy ``celltype``, ``pt_rho``, ``pt_fdr``,
+        ``pt_dynamic``). ``None`` gives no pseudotime evidence.
+    hc_min_gap : default 0
+        Finite number; HC evidence requires ``nearest_group_gap > hc_min_gap`` (missing gaps fail).
+    hc_require_candidate : default True
+        Strict bool; ``True`` requires ``candidate_exploratory`` for HC evidence.
+    hc_require_module : default True
+        Strict bool; ``True`` requires a non-NA ``module`` for HC evidence.
+    pseudotime_require_dynamic : default True
+        Strict bool; ``True`` requires any State to be ``pt_dynamic``; ``False`` accepts any
+        defined ``pt_max_abs_rho``.
+
+    Returns
+    -------
+    ``dict`` with keys ``integrated_df`` (all input rows plus ``hc_selection_rank``,
+    ``hc_evidence``, ``pt_max_abs_rho``, ``pt_min_fdr``, ``pt_any_dynamic``,
+    ``pseudotime_evidence``, ``evidence_count``, ``evidence_tier``, ``evidence_sources``),
+    ``tier1_regulons`` and ``tier2_regulons`` (rows of each tier ordered by ``hc_selection_rank``,
+    NA last, then regulon) and ``settings`` (dict).
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_evidence import integrate_pyscenic_evidence
+    >>> evidence = integrate_pyscenic_evidence(candidates, pseudotime_res)
+    >>> tier1 = evidence['tier1_regulons']
     """
     if not isinstance(table, pd.DataFrame) or not table.columns.is_unique:
         raise TypeError('table must be a DataFrame with unique columns')

@@ -51,6 +51,48 @@ def spatial_neighborhood_enrichment(data, *, graph_key, library_column,
     BH family: all requested pairs, per library AND per tail, including undefined.
     Sorted observation IDs make seeded results invariant to observation reordering
     within a fixed software runtime. No global RNG or input mutation; no autosave.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with unique nonblank string observation IDs.
+    graph_key : required
+        ``obsp`` key of a sparse, finite, binary, symmetric graph with no cross-library edges; self
+        loops are ignored.
+    library_column : required
+        ``obs`` column identifying libraries; each library is tested separately.
+    annotation_column : required
+        ``obs`` column with labels (nonmissing strings or finite real numbers).
+    n_permutations : required
+        Integer >= 1, number of label shuffles.
+    random_seed : required
+        Non-negative integer seed.
+    exchangeability_strata : default None
+        Column name or list of ``obs`` columns (no missing values); labels are shuffled only within
+        each combination of these columns.
+    type_pairs : default None
+        Iterable of two-label pairs to test (unordered, no duplicates; absent labels allowed).
+        ``None`` tests all unordered pairs of observed labels, including self pairs.
+    missing : default 'fixed'
+        ``'fixed'`` keeps observations with missing labels at fixed positions (not shuffled, not
+        counted); ``'error'`` raises if any label is missing.
+    max_working_bytes : default 268435456
+        Positive integer budget for the estimated numeric workspace; a larger estimate raises
+        ``MemoryError`` before computation.
+
+    Returns
+    -------
+    DataFrame with one row per library x pair: ``library``, ``type_a``, ``type_b``,
+    ``observed_count``, ``n_graph_edges``, ``usable_edge_total`` (edges with both endpoints
+    labelled), ``null_mean``, ``null_sd``, ``effect`` (observed minus null mean),
+    ``edge_fraction_residual``, ``z``, ``enrichment_p_value``, ``depletion_p_value``, ``status``
+    (``'ok'``, ``'absent_type'``, ``'no_usable_edges'``, ``'zero_null_sd'``), ``enrichment_fdr``,
+    ``depletion_fdr``; analysis metadata in ``attrs['analysis']``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_neighborhood_statistics import spatial_neighborhood_enrichment
+    >>> nhood_enrichment = spatial_neighborhood_enrichment(spatial_nn, graph_key='spatial_knn_connectivities', library_column='library_id', annotation_column='celltype', n_permutations=1000, random_seed=0)
     """
     a = _native(data)
     b = _integer(n_permutations, 'n_permutations', 1)
@@ -199,6 +241,56 @@ def compare_spatial_neighborhoods(library_statistics, *, libraries, patient_colu
     enter as paired differences. Paired categorical covariates are unsupported.
     Undefined library effects are NOT dropped or converted to zero: they make that
     patient-condition and pair's inference undefined. No automatic subject removal.
+
+    Parameters
+    ----------
+    library_statistics : required
+        DataFrame as returned by ``spatial_neighborhood_enrichment`` (needs ``library``,
+        ``type_a``, ``type_b``, ``observed_count``, ``null_mean``, ``usable_edge_total``,
+        ``edge_fraction_residual``, ``status``); every pair must cover every library and residuals
+        are rechecked for consistency.
+    libraries : required
+        One-row-per-library DataFrame with a literal ``library`` column plus the patient, sample,
+        condition and covariate columns; its libraries must match ``library_statistics`` exactly.
+    patient_column : required
+        Column in ``libraries`` with patient IDs (nonblank strings).
+    sample_column : required
+        Column in ``libraries`` with sample IDs; a sample may not map to several patients or
+        conditions.
+    condition_column : required
+        Column in ``libraries`` with conditions; observed values must be exactly ``reference`` and
+        ``contrast``.
+    reference : required
+        Reference condition label (string).
+    contrast : required
+        Contrast condition label (string, distinct from ``reference``).
+    design : required
+        ``'independent'`` (each patient in one condition, at least 2 per condition) or ``'paired'``
+        (each patient in both conditions; one contrast-minus-reference difference per patient).
+    library_replicates : default 'error'
+        ``'error'`` rejects several libraries per patient x condition; ``'equal'`` averages them
+        with equal weight.
+    categorical_covariates : default None
+        Column name or list of categorical columns in ``libraries`` (constant within patient x
+        condition; treatment coding with sorted baseline). Not supported with ``design='paired'``.
+    numeric_covariates : default None
+        Column name or list of finite numeric columns in ``libraries``; entered as paired
+        differences when ``design='paired'``.
+    alpha : default 0.05
+        Real in (0, 1) used for the confidence interval level.
+
+    Returns
+    -------
+    dict with ``library_effects`` (library statistics merged with metadata roles),
+    ``patient_effects`` (``patient``, ``condition``, ``type_a``, ``type_b``, ``effect``,
+    ``n_libraries``, ``status``) and ``inference`` (``type_a``, ``type_b``, ``coefficient``,
+    ``standard_error``, ``ci_low``, ``ci_high``, ``p_value``, ``n_patients``,
+    ``n_model_observations``, ``residual_df``, ``status``, ``fdr``).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_neighborhood_statistics import compare_spatial_neighborhoods
+    >>> nhood_cmp = compare_spatial_neighborhoods(nhood_enrichment, libraries=library_table, patient_column='patient', sample_column='sample', condition_column='condition', reference='control', contrast='treated', design='independent')
     """
     if not isinstance(library_statistics, pd.DataFrame) or not isinstance(libraries, pd.DataFrame):
         raise TypeError('library_statistics and libraries must be DataFrames')

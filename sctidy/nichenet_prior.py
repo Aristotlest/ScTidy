@@ -215,6 +215,31 @@ def download_nichenet_prior(*, species='human', cache_dir=None, source_dir=None,
     Returns the manifest dict (also written as ``nichenet_v2_<species>.json``
     next to ``nichenet_v2_<species>.h5``). The data are CC-BY 4.0; cite
     Browaeys et al. 2020 (Nat Methods 17:159-162) and the Zenodo DOI.
+
+    Parameters
+    ----------
+    species : default 'human'
+        ``'human'`` or ``'mouse'``.
+    cache_dir : default None
+        Directory for the converted files (created if missing); ``None`` uses
+        ``$SCTIDY_NICHENET_DIR`` or ``~/.cache/sctidy/nichenet``.
+    source_dir : default None
+        Optional local directory containing the published ``.rds`` files; when given, nothing is
+        downloaded.
+    overwrite : default False
+        Strict bool; ``False`` returns the existing manifest if a conversion already exists,
+        ``True`` reconverts.
+
+    Returns
+    -------
+    ``dict`` manifest with keys ``format``, ``format_version``, ``species``, ``doi``,
+    ``zenodo_record``, ``license``, ``source``, ``source_files``, ``converted_file``,
+    ``converted_sha256``, ``converted_at``, ``sctidy_version``, ``shapes``, ``citation``.
+
+    Examples
+    --------
+    >>> from sctidy.nichenet_prior import download_nichenet_prior
+    >>> manifest = download_nichenet_prior(species='human', cache_dir='nichenet_cache')
     """
     species = check_species(species)
     if type(overwrite) is not bool:
@@ -293,6 +318,26 @@ def load_nichenet_prior(*, species='human', cache_dir=None):
     dict}``. The HDF5 file must match the SHA-256 in its manifest. When no
     conversion exists, the error explains how to run
     :func:`download_nichenet_prior`; nothing is downloaded implicitly.
+
+    Parameters
+    ----------
+    species : default 'human'
+        ``'human'`` or ``'mouse'``.
+    cache_dir : default None
+        Directory holding the conversion; ``None`` uses ``$SCTIDY_NICHENET_DIR`` or
+        ``~/.cache/sctidy/nichenet``.
+
+    Returns
+    -------
+    ``dict`` with keys ``ligand_target_matrix`` (``pandas.DataFrame``, genes x ligands),
+    ``lr_network`` (``pandas.DataFrame`` with ``from``, ``to``, ``database``, ``source``),
+    ``weighted_networks`` (dict with ``lr_sig`` and ``gr`` DataFrames of ``from``, ``to``,
+    ``weight``) and ``manifest`` (dict).
+
+    Examples
+    --------
+    >>> from sctidy.nichenet_prior import load_nichenet_prior
+    >>> prior = load_nichenet_prior(species='human', cache_dir='nichenet_cache')
     """
     species = check_species(species)
     directory = _cache_dir(cache_dir)

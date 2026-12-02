@@ -82,6 +82,21 @@ def create_resource_db(db_path):
     """Create an empty SQLite registry explicitly; never overwrite an existing path.
 
     Return the absolute database Path. Its parent directory must already exist.
+
+    Parameters
+    ----------
+    db_path : required
+        Explicit path (str or ``Path``) of the database file to create. ``~`` is expanded and the
+        path made absolute.
+
+    Returns
+    -------
+    ``pathlib.Path``, the absolute path of the created database.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_resources import create_resource_db
+    >>> db_path = create_resource_db('scenic_resources.sqlite')
     """
     path = _path(db_path, "db_path")
     # Exclusive creation prevents silently accepting an unrelated database.
@@ -183,6 +198,29 @@ def register_resources(db_path, resources):
     Identity is (species, assembly, resource_kind, window, version). Identical
     registrations are no-ops; changed bytes, path or provenance are conflicts.
     Return None. No caller-provided digest substitutes for reading actual bytes.
+
+    Parameters
+    ----------
+    db_path : required
+        Path of an existing registry created by ``create_resource_db`` (schema version is checked).
+    resources : required
+        Nonempty list or tuple of metadata dictionaries. Required keys: ``species`` (``'human'`` or
+        ``'mouse'``), ``assembly`` (``'hg38'`` for human, ``'mm10'`` for mouse), ``resource_kind``
+        (``'ranking'``, ``'motif_annotations'`` or ``'tf'``), ``path``, ``version``; ``window`` is
+        required for ``'ranking'``. Optional keys: ``source_url`` (HTTP(S) URL without
+        credentials), ``source_date`` (``YYYY-MM-DD``), ``expected_sha256`` (lowercase 64-character
+        hex; the computed hash must match). Unknown keys are rejected. Rankings must be
+        ``.feather`` files with a Feather V2 header and footer; empty, missing, ``.part`` files and
+        filenames naming a conflicting assembly are rejected.
+
+    Returns
+    -------
+    ``None``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_resources import register_resources
+    >>> register_resources('scenic_resources.sqlite', [{'species': 'human', 'assembly': 'hg38', 'resource_kind': 'tf', 'path': 'allTFs_hg38.txt', 'version': '1.0'}])
     """
     if not isinstance(resources, (list, tuple)) or not resources:
         raise ValueError("resources must be a nonempty list or tuple of metadata dictionaries")
@@ -214,6 +252,36 @@ def query_resources(db_path, *, species=None, assembly=None, resource_kind=None,
     hash_verified is nullable boolean NA, NOT True. Cached sha256/hash_checked_at
     describe registration-time bytes. Empty selections retain the same columns.
     limit=0 is valid. No resource replacement, download, or database writes occur.
+
+    Parameters
+    ----------
+    db_path : required
+        Path of an existing registry.
+    species : default None
+        Filter: ``'human'`` or ``'mouse'``; ``None`` for no filter.
+    assembly : default None
+        Filter: ``'hg38'`` or ``'mm10'``; must agree with ``species`` when both are given.
+    resource_kind : default None
+        Filter: ``'ranking'``, ``'motif_annotations'`` or ``'tf'``.
+    verify_hash : default False
+        Strict bool. ``True`` re-hashes each selected file and raises if the SHA256 differs from
+        the registered value.
+    limit : default None
+        Nonnegative integer maximum number of rows (``0`` is valid); ``None`` for all rows.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``species``, ``assembly``, ``resource_kind``, ``path``,
+    ``window``, ``version``, ``source_url``, ``source_date``, ``sha256``, ``file_size``,
+    ``license_status`` (always ``'unverified'``), ``hash_checked_at`` (registration-time check),
+    plus nullable-boolean ``available`` (always True; a failed availability/size check raises
+    instead) and ``hash_verified`` (True only when ``verify_hash=True``, otherwise NA). Empty
+    selections keep the same columns.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_resources import query_resources
+    >>> rankings = query_resources('scenic_resources.sqlite', species='human', resource_kind='ranking')
     """
     if type(verify_hash) is not bool:
         raise TypeError("verify_hash must be bool")

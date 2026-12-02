@@ -46,6 +46,45 @@ def run_gsva(
     ``n_jobs``: only 1 is supported in this release. Rows with constant
     values (including all-zero rows) are discarded with a warning before
     scoring and before gene-set size filtering, as R GSVA does.
+
+    Parameters
+    ----------
+    expression : required
+        Genes-by-samples DataFrame with nonblank string IDs, at least two genes and two samples,
+        and finite nonnegative values.
+    gene_sets : required
+        Mapping of term to gene IDs, or a local GMT file path. Size bounds apply after intersecting
+        with the expression genes; terms covering the whole background are excluded.
+    kcdf : default 'Gaussian'
+        ``'Gaussian'`` for continuous/log expression, or ``'Poisson'`` for nonnegative integer
+        counts.
+    weight : default 1.0
+        Finite nonnegative rank weight passed to the backend; it is bounded so that the rank-power
+        sums stay within float64 range.
+    mx_diff : default True
+        Bool passed to GSEApy GSVA ``mx_diff``.
+    abs_rnk : default False
+        Bool passed to GSEApy GSVA ``abs_rnk``.
+    min_gene_set_size : default 15
+        Positive integer minimum gene-set size after intersection.
+    max_gene_set_size : default 1000
+        Integer maximum gene-set size after intersection (>= ``min_gene_set_size``).
+    random_seed : default 42
+        Integer in [0, 2**64 - 1] passed to GSEApy as ``seed``.
+    n_jobs : default 1
+        Only 1 is supported in this release.
+    duplicate_genes : default 'error'
+        ``'error'`` rejects duplicate gene IDs; ``'first'`` keeps the first row per ID with a
+        warning, as R ``run_gsva.R`` does.
+
+    Returns
+    -------
+    copy of GSEApy's native long result table (``res2d``, columns ``Name``, ``Term``, ``ES``).
+
+    Examples
+    --------
+    >>> from sctidy.gsva_analysis import run_gsva
+    >>> gsva_long = run_gsva(log_expression, gene_sets='h.all.v2024.1.Hs.symbols.gmt', kcdf='Gaussian')
     """
     if not isinstance(expression, pd.DataFrame):
         raise TypeError("expression must be a pandas DataFrame.")
@@ -208,6 +247,40 @@ def compare_gsva_groups(
     and duplicated pathway IDs are rejected. R returns an empty plot list, so
     no plots are produced. Returns ``{'df': {comparison: DataFrame}, 'fit',
     'design', 'contrasts', 'sample_metadata'}``.
+
+    Parameters
+    ----------
+    gsva_scores : required
+        R-shaped DataFrame with one pathway column of unique nonblank IDs and finite numeric sample
+        columns.
+    sample_metadata : required
+        DataFrame that maps sample IDs to groups. Every score sample needs a row; extra rows are
+        ignored.
+    comparisons : required
+        Named contrasts in the bounded ``makeContrasts`` arithmetic of ``bulk_limma``: group names,
+        finite scalars, ``+ - * /`` and parentheses.
+    adjusted_p_value_cutoff : default 0.05
+        Value in (0, 1]; rows get ``regulation`` ``up``/``down`` (by the sign of ``log_fc``) when
+        ``fdr`` is below it, otherwise ``not_significant``.
+    sample_column : default 'sample_id'
+        Metadata column of sample IDs.
+    groupby : default 'groups_'
+        Metadata column of group labels; labels must be ASCII identifiers that are not Python
+        keywords.
+    pathway_column : default 0
+        Name or 0-based position of the pathway column in ``gsva_scores``.
+
+    Returns
+    -------
+    dict with these keys: - ``df``: a DataFrame per comparison, with ``log_fc``, ``ave_expr``,
+    ``t``, ``p_value``, ``fdr``, ``log_odds``, ``term_id`` (R ``Pathway``) and ``regulation``
+    (``up``/``down``/``not_significant``, as in ``bulk_limma``). - ``fit`` - ``design`` -
+    ``contrasts`` - ``sample_metadata``
+
+    Examples
+    --------
+    >>> from sctidy.gsva_analysis import compare_gsva_groups
+    >>> gsva_cmp = compare_gsva_groups(gsva_scores, sample_table, ['treated - control'], groupby='condition')
     """
     import keyword
     import re
@@ -312,6 +385,43 @@ def compare_score_conditions(
     is indexed by sample ID. Biological units must be independent, or complete
     subjects with one sample per condition for a paired fixed-subject design.
     No normalization, log transform, file output or axis inference is performed.
+
+    Parameters
+    ----------
+    scores : required
+        Pathways-by-samples DataFrame of real numeric scores with unique nonblank string IDs; NA is
+        allowed, infinite values are not.
+    sample_metadata : required
+        DataFrame indexed by sample ID; its index must match the columns of ``scores`` exactly.
+    condition : required
+        Metadata column holding exactly the two condition labels.
+    biological_unit : required
+        Metadata column of biological units; it must differ from ``condition``.
+    reference : required
+        Reference condition label.
+    contrast : required
+        Contrast condition label; distinct from ``reference``.
+    design : required
+        ``'independent'`` (unique units, ``1 + effect``) or ``'paired'`` (one sample per unit and
+        condition, ``1 + C(subject) + effect``).
+    descriptive : default False
+        Bool; when True, only group means and effects are reported without inference. When False,
+        at least two units per condition are required.
+    memory_budget_mb : default 512
+        Positive finite limit; raises ``MemoryError`` if the estimated working memory exceeds it.
+
+    Returns
+    -------
+    dict with these keys: - ``statistics``: per pathway, ``effect``, ``mean_reference``,
+    ``mean_contrast``, ``df_residual``, ``t``, ``p_value``, ``fdr`` and ``log_odds``. -
+    ``support``: ``n_reference``, ``n_contrast``, ``n_pairs`` and ``eligible``. - ``design``: the
+    full design matrix. - ``parameters``: the run settings, including the limma prior and the BH
+    family size.
+
+    Examples
+    --------
+    >>> from sctidy.gsva_analysis import compare_score_conditions
+    >>> score_cmp = compare_score_conditions(pathway_scores, sample_metadata=sample_table, condition='condition', biological_unit='donor', reference='control', contrast='treated', design='independent')
     """
     if not isinstance(scores, pd.DataFrame) or not isinstance(sample_metadata, pd.DataFrame):
         raise TypeError("scores and sample_metadata must be pandas DataFrames.")

@@ -135,6 +135,50 @@ def build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_n
     type; ``inplace=True`` writes into and returns the input. R k-means errors
     (empty cluster, fewer distinct rows than ``n_niches``) raise ``ValueError``;
     its warnings (non-convergence) are issued as ``UserWarning``.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    coordinate_key : required
+        ``obsm`` key of finite real (x, y) coordinates with exactly two columns.
+    groupby : required
+        ``obs`` column of cell labels without missing values; label order is category order of
+        present categories, or sorted strings.
+    library_column : default None
+        Optional ``obs`` column (no missing values) of tissue sections; neighbours are searched
+        within each library only, while scaling and k-means run once over all cells so niche labels
+        are shared.
+    n_neighbors : default 20
+        Positive integer number of neighbours including the cell itself; reduced to ``n - 1`` with
+        a warning when a library has fewer cells.
+    n_niches : default 4
+        Integer >= 2, number of k-means clusters.
+    n_start : default 30
+        Positive integer number of k-means random starts.
+    max_iter : default 10
+        Positive integer maximum k-means iterations.
+    random_seed : default 1
+        Integer used with R ``set.seed`` semantics for the k-means starts.
+    key_added : default 'niches'
+        Nonblank string; writes ``obs[key_added]``, ``obsm['<key_added>_counts']``,
+        ``obsm['<key_added>_scaled']`` and ``uns[key_added]``.
+    overwrite : default False
+        Bool; must be ``True`` to replace existing destinations.
+    inplace : default False
+        Bool; ``True`` writes into and returns the input (views rejected).
+
+    Returns
+    -------
+    AnnData or ``ScTidyObject`` (same type as input) with categorical ``obs[key_added]``
+    (``'1'``..``str(n_niches)``), int64 neighbourhood counts and float64 scaled counts in ``obsm``,
+    and ``uns[key_added]`` holding labels, k-means centers, ``withinss``, ``size``,
+    ``tot_withinss``, ``totss``, ``betweenss``, ``iter``, ``ifault`` and the parameters.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_niche import build_niche_assay
+    >>> spatial_niches = build_niche_assay(spatial, coordinate_key='spatial', groupby='celltype', library_column='library_id', n_niches=4)
     """
     a = _native(data)
     _bool(overwrite, 'overwrite')

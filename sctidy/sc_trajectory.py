@@ -86,7 +86,35 @@ def _commit(data, adata, wrapper, key, operation, config, native, outputs, inpla
 
 @single_threaded
 def run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False):
-    """Compute native undirected Scanpy PAGA connectivity among observed groups."""
+    """Compute native undirected Scanpy PAGA connectivity among observed groups.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    groupby : required
+        ``obs`` column of group labels (nonblank strings or finite numbers, no missing values); at
+        least two observed groups. Categories follow order of first appearance.
+    neighbors_key : required
+        ``uns`` key of an existing neighbors graph (its ``params.n_neighbors`` must be a positive
+        integer).
+    key_added : default 'trajectory_paga'
+        ``uns`` key for the result; nonblank, no slash/whitespace, not a reserved name (``pca``,
+        ``neighbors``, ``umap``, ``log1p``, ``hvg``, ``sctidy``).
+    inplace : default False
+        Bool; commit into the input and return it, otherwise return a new object.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``uns[key_added]`` containing ``connectivities`` (CSR),
+    optional ``connectivities_tree``, ``category_order``, ``params``, ``sctidy_kind``; the call is
+    recorded under ``uns['sctidy']['trajectory']['run_paga']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_trajectory import run_paga
+    >>> paga_adata = run_paga(adata, groupby='celltype', neighbors_key='neighbors')
+    """
     adata, wrapper = _data(data)
     _bool(inplace, 'inplace')
     _writable(adata, not inplace)
@@ -137,7 +165,40 @@ def run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inpla
 @single_threaded
 def run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
             random_seed=42, key_added='trajectory_dpt', inplace=False):
-    """Compute root-relative Scanpy diffusion pseudotime on an explicit graph."""
+    """Compute root-relative Scanpy diffusion pseudotime on an explicit graph.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    root_cell : required
+        Barcode in ``obs_names`` used as the root.
+    neighbors_key : required
+        ``uns`` key of an existing neighbors graph.
+    n_components : default 10
+        Number of diffusion components; integer >= 3 and smaller than the number of cells.
+    n_dcs : default 10
+        Number of diffusion components used by DPT; integer with 3 <= ``n_dcs`` <=
+        ``n_components``.
+    random_seed : default 42
+        Integer in uint32 range passed to ``diffmap`` as ``random_state``.
+    key_added : default 'trajectory_dpt'
+        Output namespace (same naming rules as in ``run_paga``).
+    inplace : default False
+        Bool; commit into the input and return it, otherwise return a new object.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obs[f'{key_added}_pseudotime']``,
+    ``obs[f'{key_added}_component']`` (graph component labels), ``obsm[f'X_{key_added}']``
+    (diffusion coordinates) and ``uns[key_added]`` (``diffmap_evals``, ``root_cell``,
+    ``root_index``, ``neighbors_key``, ``params``, cell counts, ``sctidy_kind``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_trajectory import run_dpt
+    >>> dpt_adata = run_dpt(adata, root_cell='AAACCTGAGCATCATC-1', neighbors_key='neighbors')
+    """
     adata, wrapper = _data(data)
     _bool(inplace, 'inplace')
     _writable(adata, not inplace)

@@ -189,6 +189,62 @@ def select_pyscenic_elastic_net(auc, metadata, *, cell_type_column='celltype',
     lambda.1se/lambda.min. Fewer than two nonconstant features is reported as
     insufficient_nonconstant_features, as in R. cs, max_iter and tol are
     sklearn-only and must stay at their defaults. R's default nfolds is 5.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame`` without missing values (unique string labels).
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with exactly the same barcodes as ``auc``; at least
+        two observed cell groups.
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups (one-vs-rest targets).
+    sample_column : default 'sample_id'
+        Metadata sample column used for grouped folds; required and must differ from
+        ``cell_type_column``.
+    alpha : default 0.5
+        Elastic-net mixing in ``(0, 1]`` (L1 ratio; ``0``/ridge is rejected).
+    n_folds : default 3
+        Integer >= 3 number of sample-grouped folds.
+    n_repeats : default 5
+        Positive integer number of CV repeats per group.
+    cs : default (0.01, 0.1, 1.0, 10.0)
+        Nonempty distinct positive values of the sklearn inverse penalty ``C`` to tune over
+        (``backend='sklearn'`` only; must stay at the default with ``'glmnet'``).
+    selection_rule : default '1se'
+        ``'min'`` (lowest mean CV deviance) or ``'1se'`` (strongest penalty within one standard
+        error of the minimum; ``lambda.1se`` with ``'glmnet'``).
+    min_selection_frequency : default 0.5
+        Value in ``[0, 1]``; a regulon is selected when its nonzero-coefficient frequency across
+        repeats is positive and at least this value.
+    random_seed : default 123
+        Integer in ``[0, 2**32)`` (below ``2**31`` for ``'glmnet'``); seeds fold assignment and
+        solver per repeat (R ``set.seed`` stream for ``'glmnet'``).
+    class_balance : default True
+        Strict bool; ``True`` uses class-balanced cell weights.
+    max_iter : default 5000
+        Positive integer solver iteration limit (``'sklearn'`` only).
+    tol : default 1e-05
+        Positive solver tolerance (``'sklearn'`` only).
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported.
+    backend : default 'sklearn'
+        ``'sklearn'`` (saga elastic-net ``LogisticRegression`` tuned over ``cs``, scaler fitted on
+        training folds) or ``'glmnet'`` (glmnet-compatible solver reproducing R ``cv.glmnet``
+        semantics and fold IDs).
+
+    Returns
+    -------
+    ``dict`` with keys ``df`` (per regulon x group: counts, ``enet_coef``,
+    ``enet_selection_frequency``, ``enet_n_nonzero``, ``enet_selected``, ``enet_direction``,
+    ``enet_constant``, ``enet_reason``), ``candidates`` (selected rows), ``regulon_names`` (list of
+    selected regulons), ``repeat_coefficients``, ``cv_summary``, ``cv_path``, ``fold_assignments``,
+    ``diagnostics`` (DataFrames) and ``settings`` (dict).
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_elastic_net import select_pyscenic_elastic_net
+    >>> enet_res = select_pyscenic_elastic_net(auc_matrix, cell_metadata, cell_type_column='celltype', sample_column='sample_id', n_repeats=5)
     """
     if not isinstance(backend, str) or backend not in ('sklearn', 'glmnet'):
         raise ValueError("backend must be 'sklearn' or 'glmnet'")

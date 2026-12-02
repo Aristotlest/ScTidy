@@ -121,6 +121,48 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     Seurat HVGs are selected on a logged temporary copy of normalized X. Output X
     is logged once after selection; splice layers are normalized, backups are counts.
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    data : required
+        In-memory single-cell AnnData or ``ScTidyObject`` with ``spliced``/``unspliced`` count
+        layers.
+    method : default 'scvelo'
+        Only ``'scvelo'`` (stochastic) is supported; other values raise ``NotImplementedError``.
+    n_jobs : default 1
+        Only ``1`` is supported in this release.
+    random_seed : default 42
+        Integer in [0, 2**32 - 1] for NumPy/Python RNG, PCA and neighbors.
+    min_shared_counts : default 20
+        Integer >= 0 passed to scVelo ``filter_and_normalize``.
+    n_top_genes : default 2000
+        Integer >= 2 number of Seurat-flavor HVGs (must not exceed genes left after filtering);
+        ``None`` skips HVG selection.
+    n_pcs : default 30
+        Number of principal components; must be smaller than retained cells and genes.
+    n_neighbors : default 30
+        Neighbor count (integer >= 2, smaller than the number of cells) for neighbors and moments.
+    dynamical : default False
+        Only ``False``; ``True`` raises ``NotImplementedError``.
+    counts_source : default 'layer:counts'
+        ``'X'`` or ``'layer:<key>'`` holding raw integer counts written (filtered, normalized,
+        log1p) to output X; cannot be a spliced/unspliced or model output layer.
+    overwrite : default False
+        Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces.
+    inplace : default False
+        Must be ``False``; ``True`` raises an error (copy-only).
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) restricted to the retained genes, with log1p X, layers ``Ms``,
+    ``Mu``, ``velocity``, ``variance_velocity``, normalized ``spliced``/``unspliced`` and raw
+    ``spliced_counts``/``unspliced_counts``, ``obsm['X_pca']``, neighbors graphs,
+    ``uns['velocity_graph']``, and a record in ``uns['sctidy']['analyses']['velocity']``.
+
+    Examples
+    --------
+    >>> from sctidy.velocity_analysis import run_velocity
+    >>> velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts')
     """
     a = _model_input(data, overwrite, inplace)
     if not isinstance(dynamical, (bool, np.bool_)):
@@ -356,6 +398,46 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     Target original order is authoritative; donor extras are allowed. Barcode maps
     are plain dicts from original donor IDs to target IDs; unmapped IDs are unchanged.
     Inherited graphs/results remain present but require scientific reassessment.
+
+    Parameters
+    ----------
+    data : required
+        Target AnnData or ``ScTidyObject``.
+    velocity_data : required
+        Donor AnnData or ``ScTidyObject`` holding the splice counts.
+    source : required
+        Target count matrix copied to X: ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported).
+    spliced_source : required
+        Donor spliced counts: ``'X'`` or ``'layer:<key>'``.
+    unspliced_source : required
+        Donor unspliced counts: ``'X'`` or ``'layer:<key>'``.
+    obs_ids : default None
+        Optional target cell IDs to keep; ``None`` uses all target cells.
+    feature_ids : default None
+        Optional target feature IDs to keep; ``None`` uses all target features.
+    barcode_map : default None
+        Plain dict mapping donor cell IDs to target cell IDs; unmapped donor IDs are used
+        unchanged.
+    cell_policy : default 'exact'
+        ``'exact'`` (every requested target cell must exist in the donor) or ``'intersection'``
+        (drop unmatched cells).
+    gene_policy : default 'exact'
+        ``'exact'`` or ``'intersection'``, as for cells.
+    overwrite : default False
+        Bool; allow replacing existing ``spliced``/``unspliced`` layers and the preparation record.
+    inplace : default False
+        Must be ``False``; ``True`` raises an error.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject`` when ``data`` is one) with aligned cells/features, counts in X,
+    ``spliced``/``unspliced`` layers, and a record (alignment counts, cell/feature support, barcode
+    mapping, inherited-status table) in ``uns['sctidy']['analyses']['prepare_velocity_input']``.
+
+    Examples
+    --------
+    >>> from sctidy.velocity_analysis import prepare_velocity_input
+    >>> velocity_input = prepare_velocity_input(adata, loom_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced')
     """
     from sctidy.single_cell import _validate, _ids, _columns, _select, subset
     from sctidy.sc_tidy_object import ScTidyObject
@@ -595,6 +677,31 @@ def plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.
     for a list/tuple of colors (one figure each). Callers manage/close figures.
     Each figure is drawn at 8 x 8 inches; resize it before display or saving
     with ``ax.figure.set_size_inches(w, h)`` (no size parameter).
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` with velocity results.
+    color : required
+        ``obs`` column name, or list/tuple of unique column names (one figure each).
+    plot : default 'stream'
+        ``'stream'``, ``'grid'``, ``'embedding'`` (scVelo arrows) or ``'umap'`` (plain Scanpy
+        embedding).
+    reduction : default 'umap'
+        Reduction name of the embedding (``obsm['X_<reduction>']``).
+    smooth : default 0.8
+        Nonnegative smoothing passed to scVelo stream/grid plots.
+    min_mass : default 1.0
+        Nonnegative minimum mass passed to scVelo stream/grid plots.
+
+    Returns
+    -------
+    Matplotlib Axes for a single colour name, or dict colour -> Axes for a list/tuple.
+
+    Examples
+    --------
+    >>> from sctidy.velocity_analysis import plot_rna_velocity
+    >>> figures = plot_rna_velocity(velocity_adata, color='celltype', plot='stream')
     """
     a = _plot_adata(data)
     if not isinstance(plot, str) or plot not in _VELOCITY_PLOTS:
@@ -630,6 +737,31 @@ def plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mas
     embedding figure is 10 x 8 inches and the stream figure 8 x 8 inches.
     Resize with ``embedding.set_size_inches(w, h)`` and
     ``stream.figure.set_size_inches(w, h)`` (no size parameters).
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` with velocity results.
+    method : required
+        ``'scvelo'`` or ``'velovi'`` (case-insensitive); ``'unitvelo'`` raises an error (backend
+        removed).
+    annotation_column : required
+        ``obs`` column used for the annotation panel and the stream plot colour.
+    smooth : default 0.8
+        Nonnegative smoothing passed to the stream plot.
+    min_mass : default 1.0
+        Nonnegative minimum mass passed to the stream plot.
+    time_cmap : default 'coolwarm'
+        Matplotlib colormap name or ``Colormap`` for the continuous panels.
+
+    Returns
+    -------
+    dict with ``embedding`` (Matplotlib Figure, 10 x 8 inches) and ``stream`` (Axes, 8 x 8 inches).
+
+    Examples
+    --------
+    >>> from sctidy.velocity_analysis import plot_velocity_result
+    >>> figures = plot_velocity_result(velocity_adata, method='scvelo', annotation_column='celltype')
     """
     from matplotlib import colormaps
     from matplotlib.colors import Colormap
@@ -714,6 +846,48 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
     (``overwrite`` only forwards run_velocity's field-overwrite switch). On
     failure the original exception is re-raised with the dataset ID noted;
     files already written for earlier datasets remain.
+
+    Parameters
+    ----------
+    datasets : required
+        Nonempty dict of nonblank dataset ID -> distinct AnnData/``ScTidyObject``, each with
+        ``spliced``/``unspliced`` layers.
+    method : default 'scvelo'
+        Forwarded to ``run_velocity``.
+    annotation_column : default None
+        Optional ``obs`` column that must exist with no missing or blank labels in every dataset
+        (validation only).
+    n_jobs : default 1
+        Only ``1`` is supported; forwarded to ``run_velocity``.
+    random_seed : default 42
+        Forwarded to ``run_velocity``.
+    min_shared_counts : default 20
+        Forwarded to ``run_velocity``.
+    n_top_genes : default 2000
+        Forwarded to ``run_velocity``.
+    n_pcs : default 30
+        Forwarded to ``run_velocity``.
+    n_neighbors : default 30
+        Forwarded to ``run_velocity``.
+    dynamical : default False
+        Forwarded to ``run_velocity`` (only ``False`` supported).
+    counts_source : default 'layer:counts'
+        Forwarded to ``run_velocity``.
+    overwrite : default False
+        Forwarded to ``run_velocity`` (field overwrite); existing files are never replaced.
+    output_h5ad : default None
+        Optional dict of dataset ID -> new ``.h5ad`` path (existing directory, file must not exist,
+        distinct paths); results are written atomically. ``None`` writes nothing.
+
+    Returns
+    -------
+    dict of dataset ID -> result (AnnData or ``ScTidyObject``, matching each input), in input
+    order.
+
+    Examples
+    --------
+    >>> from sctidy.velocity_analysis import run_velocity_batch
+    >>> velocity_results = run_velocity_batch({'donor1': adata_donor1, 'donor2': adata_donor2}, annotation_column='celltype')
     """
     from pathlib import Path
     from sctidy.sc_tidy_object import ScTidyObject

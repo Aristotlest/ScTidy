@@ -185,7 +185,24 @@ def _lex(source, filename):
 
 
 def compile_pipeline(source: str, filename='<pipeline>') -> types.CodeType:
-    """Compile trusted Python with >>>; do not execute it."""
+    """Compile trusted Python with >>>; do not execute it.
+
+    Parameters
+    ----------
+    source : required
+        Source code string.
+    filename : default '<pipeline>'
+        File name used in the code object and in ``SyntaxError`` messages.
+
+    Returns
+    -------
+    ``types.CodeType`` compiled in ``'exec'`` mode.
+
+    Examples
+    --------
+    >>> from sctidy.pipeline import compile_pipeline
+    >>> code = compile_pipeline(open('analysis.pyp').read(), filename='analysis.pyp')
+    """
     if not isinstance(source, str):
         raise TypeError('source must be str')
     rewritten, markers, names = _lex(source, filename)
@@ -218,7 +235,26 @@ def compile_pipeline(source: str, filename='<pipeline>') -> types.CodeType:
 
 
 def exec_pipeline(source, namespace=None, filename='<pipeline>'):
-    """Execute trusted source; preserve and return a supplied namespace dict."""
+    """Execute trusted source; preserve and return a supplied namespace dict.
+
+    Parameters
+    ----------
+    source : required
+        Source code string.
+    namespace : default None
+        Globals ``dict`` to execute in (preserved and returned); ``None`` creates a new empty dict.
+    filename : default '<pipeline>'
+        File name for tracebacks and error messages.
+
+    Returns
+    -------
+    the namespace ``dict`` after execution.
+
+    Examples
+    --------
+    >>> from sctidy.pipeline import exec_pipeline
+    >>> namespace = exec_pipeline(open('analysis.pyp').read(), {'obj': obj}, filename='analysis.pyp')
+    """
     if namespace is None:
         namespace = {}
     linecache.cache[filename] = (len(source), None, io.StringIO(source).readlines(), filename)
@@ -228,6 +264,21 @@ def exec_pipeline(source, namespace=None, filename='<pipeline>'):
 
 
 def main():
+    """Command-line entry point: ``python pipeline.py SCRIPT.pyp [arguments ...]`` runs the script as
+    ``__main__`` with ``exec_pipeline``, with ``sys.argv`` shifted to the script and its arguments
+    and ``sys.path[0]`` set to the script directory.
+
+    No parameters.
+
+    Returns
+    -------
+    ``int`` exit status: ``0`` on success, ``2`` for missing arguments or an unreadable script.
+
+    Examples
+    --------
+    >>> from sctidy.pipeline import main
+    >>> status = main()
+    """
     if len(sys.argv) < 2:
         print('Usage: python pipeline.py SCRIPT.pyp [arguments ...]', file=sys.stderr)
         return 2

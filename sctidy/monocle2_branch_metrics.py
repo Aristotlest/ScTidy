@@ -139,6 +139,36 @@ def calculate_monocle2_abcs(source, *, n_grid_points=5000, grid=None, mode='obse
     0..max(PT) with natural linear extrapolation and uses the R hardcoded total
     integration width 100 (equivalent to R on its uniform grid). The unrounded
     signed integral and PT-unit integral are retained. No automatic gene filter.
+
+    Parameters
+    ----------
+    source : required
+        ``run_monocle2_branch_test`` result (uses ``attrs['beam_details']``), the details dict, a
+        branch dataset (refitted with ``dispersion_function``), or a long prediction table with
+        ``gene_id``, ``group``, ``pseudotime``, ``fitted_mean`` (interpolated; ``'observed'``
+        only). Exactly two branches required.
+    n_grid_points : default 5000
+        Number of evenly spaced grid points (integer >= 2) when ``grid`` is ``None``.
+    grid : default None
+        Explicit strictly increasing finite pseudotime grid (at least two points) inside the
+        permitted range.
+    mode : default 'observed'
+        ``'observed'`` or ``'reference'`` (see above; requires fitted models).
+    branches : default None
+        Order of the two existing branch labels ``[A, B]``; ``None`` uses the fitted level order.
+    dispersion_function : default None
+        Needed only when ``source`` is a branch dataset, to run ``run_monocle2_branch_test``.
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` with ``signed_abc``, ``signed_abc_unrounded``,
+    ``absolute_abc``, ``signed_abc_pt_units``, ``branch_a``, ``branch_b``; diagnostics in
+    ``.attrs['diagnostics']``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_branch_metrics import calculate_monocle2_abcs
+    >>> abcs = calculate_monocle2_abcs(beam_result, n_grid_points=5000)
     """
     a, b, diag = _curves(source, num=n_grid_points, grid=grid, mode=mode, branches=branches,
                          dispersion_function=dispersion_function)
@@ -184,6 +214,39 @@ def calculate_monocle2_ilrs(source, *, n_grid_points=100, grid=None, limit=3.,
     row maximum of abs(log2((A+.1)/(B+.1))) for the *clipped* ILR numerator.
     Zero/allmissing denominators yield NA, never false zero. No VST support.
     after_bifurcation selects actual grid PT >= ancestor_anchor, not columns.
+
+    Parameters
+    ----------
+    source : required
+        Fitted BEAM source, as in ``calculate_monocle2_abcs``.
+    n_grid_points : default 100
+        Number of evenly spaced grid points (integer >= 2) when ``grid`` is ``None``.
+    grid : default None
+        Explicit strictly increasing finite pseudotime grid.
+    limit : default 3.0
+        Positive clipping limit for the clipped ILR.
+    mode : default 'observed'
+        ``'observed'`` or ``'reference'``, as in ``calculate_monocle2_abcs``.
+    branches : default None
+        Order of the two branch labels.
+    output_type : default 'all'
+        ``'all'`` or ``'after_bifurcation'`` (keep only grid times >= the ancestor anchor).
+    ancestor_anchor : default None
+        Pseudotime anchor for ``'after_bifurcation'``; ``None`` takes the maximum
+        ``beam_pseudotime`` of common-ancestor cells, which requires ``source`` to be a branch
+        dataset.
+    dispersion_function : default None
+        Needed only when ``source`` is a branch dataset.
+
+    Returns
+    -------
+    dict with ``raw_ilr``, ``clipped_ilr``, ``branch_a``, ``branch_b``, ``raw_divergence``,
+    ``normalized_divergence``, ``normalized_ilr`` (genes x grid DataFrames) and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_branch_metrics import calculate_monocle2_ilrs
+    >>> ilrs = calculate_monocle2_ilrs(beam_result, limit=3.0)
     """
     limit = _number(limit, 'limit')
     if limit <= 0:
@@ -223,6 +286,34 @@ def detect_monocle2_bifurcation_points(ilrs, *, threshold=.1, detect_all=True,
     prepeak crossing -> unavailable (source's vacuous-all case). Partial NA ->
     unavailable rather than guessing across missing intervals. R signed column
     indices are returned separately; time=0 is valid and never encodes direction.
+
+    Parameters
+    ----------
+    ilrs : required
+        Genes x pseudotime DataFrame (strictly increasing numeric columns) or a
+        ``calculate_monocle2_ilrs`` result (its ``clipped_ilr`` is used).
+    threshold : default 0.1
+        Non-negative threshold; with ``return_cross_point=False``, the first point from the
+        crossing to the peak with ``abs(ILR) > threshold`` is chosen.
+    detect_all : default True
+        Boolean; with ``return_cross_point=False``, if no point reaches the threshold, fall back to
+        the segment's maximum (reason ``below_threshold_peak_fallback``) instead of NA.
+    return_cross_point : default True
+        Boolean; if true, return the zero-crossing time itself; otherwise apply the threshold
+        search.
+    ancestor_anchor : default None
+        Optional pseudotime; only grid columns >= this value are searched.
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` with ``pseudotime``, ``direction``, ``peak_time``,
+    ``cross_time``, ``signed_source_index``, ``tied_peak``, ``reason``; diagnostics in
+    ``.attrs['diagnostics']``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_branch_metrics import detect_monocle2_bifurcation_points
+    >>> bifurcation_points = detect_monocle2_bifurcation_points(ilrs, threshold=0.1)
     """
     threshold = _number(threshold, 'threshold')
     detect_all = _flag(detect_all, 'detect_all')

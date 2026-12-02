@@ -212,6 +212,11 @@ def build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_s
         (randomly sampled candidates), float ``obs[f'{key_added}_kth_distance']``
         (largest kNN distance of each index cell, NaN for other cells; used by
         the spatial FDR) and the parameters in ``uns[key_added]``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_milo import build_milo_nhoods
+    >>> adata_nh = build_milo_nhoods(adata, neighbors_key='neighbors', reduction='pca', prop=0.1)
     """
     from sctidy._vendor.milo import Milo
     from sctidy.dimensionality import _graphs
@@ -385,6 +390,12 @@ def run_milo_da(data, *, sample_column, design, nhoods_key='nhoods', model_contr
         ``counts``: AnnData of samples x neighbourhoods cell counts with the
         sample covariates in ``obs`` and ``index_cell``/``kth_distance`` in
         ``var``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_milo import run_milo_da
+    >>> milo_res = run_milo_da(adata_nh, sample_column='sample', design='~ condition')
+    >>> nhood_results = milo_res['results']
     """
     from sctidy._vendor.milo import Milo
 
@@ -474,6 +485,11 @@ def annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods'):
         ``fractions``: DataFrame of neighbourhoods x labels with the fraction
         of each label (columns in ``pandas.get_dummies`` order, including
         unused categories).
+
+    Examples
+    --------
+    >>> from sctidy.sc_milo import annotate_milo_nhoods
+    >>> nhood_annot = annotate_milo_nhoods(adata_nh, groupby='celltype')
     """
     from sctidy._vendor.milo import Milo
     a, _ = _object(data)
@@ -509,6 +525,11 @@ def annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods'):
     DataFrame
         Indexed by neighbourhood ('0', '1', ...; the index of ``run_milo_da``
         results) with column ``mean`` (upstream ``nhood_<value_column>``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_milo import annotate_milo_nhoods_continuous
+    >>> nhood_pseudotime = annotate_milo_nhoods_continuous(adata_nh, value_column='pseudotime')
     """
     from sctidy._vendor.milo import Milo
     a, _ = _object(data)

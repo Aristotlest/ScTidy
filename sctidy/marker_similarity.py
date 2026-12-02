@@ -101,6 +101,39 @@ def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff
     strict; missing numeric rows are excluded, never zero-filled. All input groups
     survive filtering. Scores are descriptive, not automatic cell annotations.
     See docs/MARKER_SIMILARITY.md for formulas, budgets and numerical boundaries.
+
+    Parameters
+    ----------
+    query : required
+        DataFrame with unique columns ``cluster``, ``gene_id``, ``adjusted_p_value``, ``pct_1``,
+        ``pct_2``, ``avg_log2_fc`` (the ``find_all_markers(method='seurat')`` output columns, so
+        its table can be passed directly); duplicate cluster-gene_id keys are rejected.
+    reference : required
+        DataFrame with the same canonical columns as ``query``.
+    background : required
+        Non-empty sized collection of string gene IDs tested in both marker runs (not a single
+        string, dict or generator); exact matching, not verified by the function.
+    adjusted_p_value_cutoff : default 0.01
+        Real in [0, 1]; a row is kept only if ``adjusted_p_value`` is strictly below it.
+    min_fraction : default 0.25
+        Real in [0, 1]; a row is kept only if ``pct_1`` is strictly above it.
+    top_n : default 10
+        Positive integer; number of top markers per group (by ``abs(pct_1 - pct_2)``, stable order)
+        used for ``top_match``, which is divided by this fixed value.
+
+    Returns
+    -------
+    ``dict`` with ``'statistics'`` (one row per query-reference pair: sizes, ``intersection``,
+    ``union``, ``top_intersection``, ``spearman``, reasons, raw and 3-decimal
+    ``jaccard``/``weighted``/``top_match``, and ``composite_score``, sorted by composite within
+    each query group), ``'support'`` (per input row: side, position, inclusion flag and exclusion
+    reason), ``'parameters'`` (thresholds and formula notes) and ``'diagnostics'``
+    (``group_counts``, ``pairs``, estimated working MiB and budgets).
+
+    Examples
+    --------
+    >>> from sctidy.marker_similarity import compare_marker_sets
+    >>> similarity = compare_marker_sets(markers, reference_markers, background=list(adata.var_names), top_n=10)
     """
     cutoff = _real(adjusted_p_value_cutoff, 'adjusted_p_value_cutoff')
     fraction = _real(min_fraction, 'min_fraction')

@@ -114,6 +114,36 @@ def correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), grou
     grouping (R ``unique(c(groupby, facet_column))``): correlations and
     sample means are computed separately within each group x facet cell. The
     returned facet column is categorical with R factor levels.
+
+    Parameters
+    ----------
+    cell_scores : required
+        ``DataFrame`` with unique columns, a unique non-missing string ``cell_id`` column and both
+        score columns (real numeric).
+    score_names : default ('score1', 'score2')
+        Two distinct non-empty column names of the scores to correlate; must not collide with
+        reserved output names.
+    groupby : default None
+        Optional metadata column; correlations are computed within each group.
+    sample_column : default None
+        Optional metadata column with sample IDs; adds per-sample means and their correlation. Must
+        differ from ``groupby``.
+    correlation_method : default 'spearman'
+        ``'spearman'`` or ``'pearson'``; ``r_squared`` is always the squared Pearson correlation.
+    facet_column : default None
+        Optional categorical metadata column joined to the grouping (R ``unique(c(groupby,
+        facet_column))``); returned as categorical with R factor levels.
+
+    Returns
+    -------
+    ``dict`` with ``'cell_scores'`` (copy of the input), ``'correlation'`` (per group: ``n_cells``,
+    ``correlation``, ``r_squared``, ``p_value``, ``reason``), ``'sample_scores'`` and
+    ``'sample_correlation'`` (``None`` without ``sample_column``) and ``'parameters'``.
+
+    Examples
+    --------
+    >>> from sctidy.gene_score_correlation import correlate_gene_scores
+    >>> correlation = correlate_gene_scores(cell_scores, score_names=('Tcell_UCell', 'Bcell_UCell'), groupby='celltype')
     """
     names, groups = _options(cell_scores, score_names, groupby, sample_column, correlation_method)
     facet = None if facet_column is None else _facet(cell_scores, facet_column, names)
@@ -187,6 +217,41 @@ def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=
     selection, not a Seurat assay. Missing genes are excluded; overlap is reported
     and warned. No R runtime, new ranking algorithm or automatic plots/files.
     ``facet_column`` joins the correlation grouping (see correlate_gene_scores).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` (in memory); ``obs`` must not contain ``cell_id`` or the score
+        names.
+    gene_vec1 : required
+        Non-empty sequence of unsigned gene IDs for the first score (duplicates removed).
+    gene_vec2 : required
+        Non-empty sequence of unsigned gene IDs for the second score.
+    score_names : default ('score1', 'score2')
+        Names of the two score columns.
+    source : default 'X'
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` expression used for UCell (needs at least two
+        genes).
+    groupby : default None
+        Passed to ``correlate_gene_scores``.
+    sample_column : default None
+        Passed to ``correlate_gene_scores``.
+    correlation_method : default 'spearman'
+        ``'spearman'`` or ``'pearson'``.
+    max_rank : default 1500
+        Positive integer UCell maximum rank; capped at the number of source genes.
+    facet_column : default None
+        Passed to ``correlate_gene_scores``.
+
+    Returns
+    -------
+    ``dict`` as from ``correlate_gene_scores``, plus ``'gene_sets'`` (``requested``, ``used``,
+    ``missing``, ``overlap``); ``'parameters'`` also records source and ranks.
+
+    Examples
+    --------
+    >>> from sctidy.gene_score_correlation import calculate_gene_score_correlation
+    >>> correlation = calculate_gene_score_correlation(adata, ['CD3E', 'CD3D', 'CD2'], ['MS4A1', 'CD79A', 'CD19'], source='layer:lognorm', groupby='celltype', sample_column='sample')
     """
     import anndata as ad
     from sctidy.sc_tidy_object import ScTidyObject

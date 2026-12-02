@@ -54,6 +54,43 @@ def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None,
     MAD. Returns a dict with ``checks`` (check, value, threshold, flagged;
     NA = informational), ``cells`` (per-cell diagnostics), ``gene_tests``,
     ``flags`` (names of flagged checks), ``parameters`` and ``diagnostics``.
+
+    Parameters
+    ----------
+    trajectory : required
+        ``run_monocle2_trajectory`` result (or ordering-only ``order_monocle2_cells`` result).
+    stability : default None
+        Optional ``assess_monocle2_trajectory_stability`` result.
+    gene_tests : default None
+        Optional dict of named per-gene DataFrames with a ``status`` or ``p_value`` column
+        (``reason`` used when present), e.g. the trajectory's ``differential_test`` or a BEAM
+        table.
+    n_neighbors : default 15
+        Integer >= 1; neighbours per cell in the expression kNN graph (capped at n_cells - 1).
+    min_state_cells : default 10
+        Integer >= 1; the smallest State is flagged when below this size.
+    projection_error_mad_multiplier : default 3.0
+        Non-negative k in ``median + k x 1.4826 x MAD`` for high projection error.
+    min_neighbor_state_agreement : default 0.7
+        Fraction in (0, 1]; flag when mean neighbour State agreement is lower.
+    max_local_pseudotime_deviation : default 0.1
+        Non-negative; flag when median ``abs(pt - neighbour median pt) / pt range`` is higher.
+    min_stability_spearman : default 0.8
+        Non-negative; flag when the stability median Spearman correlation is lower.
+    min_stability_same_topology : default 0.8
+        Fraction in (0, 1]; flag when the fraction of resamples with the same number of branch
+        points is lower.
+
+    Returns
+    -------
+    dict with ``checks`` (indexed by check: ``value``, ``threshold``, ``flagged``, ``note``),
+    ``cells`` (per-cell diagnostics), ``gene_tests`` (summary table), ``flags`` (names of flagged
+    checks), ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_ext_qc import diagnose_monocle2_trajectory
+    >>> diagnostics = diagnose_monocle2_trajectory(trajectory, n_neighbors=15)
     """
     from sklearn.metrics import silhouette_score
     from sklearn.neighbors import NearestNeighbors

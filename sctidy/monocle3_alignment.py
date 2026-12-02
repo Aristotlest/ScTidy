@@ -64,6 +64,41 @@ def align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20,
     MNN uses k=alignment_k, ndist=3 and explicit or factor/sorted merge order.
     Restricted caller only, not the entire batchelor API. MNN correction can
     remove biology correlated with batch: assess design and lost_variance.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    reduction : required
+        Lowercase reduction name of the embedding to align (e.g. ``'monocle3_pca'``).
+    alignment_group : default None
+        ``obs`` column with batch labels for MNN; missing labels are rejected. ``None`` skips MNN.
+    alignment_k : default 20
+        Number of nearest neighbors used to find mutual pairs.
+    residual_model_formula_str : default None
+        One-sided Patsy formula (e.g. ``'~ Q("bg.300.loading") + qc'``) of ``obs`` covariates to
+        regress out; must include an intercept and have full column rank. ``None`` skips
+        regression.
+    batch_order : default None
+        Explicit batch merge order; requires ``alignment_group``. ``None`` uses categorical level
+        order, otherwise sorted labels.
+    output_key : default 'X_monocle3_aligned'
+        ``obsm`` key for the aligned coordinates.
+    result_key : default 'monocle3_alignment'
+        ``uns`` key for residual-fit and MNN merge diagnostics.
+    inplace : default False
+        If ``True``, write into ``data`` and return it; otherwise write into a copy.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obsm[output_key]`` and ``uns[result_key]`` (keys
+    ``embedding_key``, ``output_key``, ``alignment_group``, ``residual``, ``mnn``, ``backend``,
+    ``schema_version``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_alignment import align_monocle3_cds
+    >>> aligned = align_monocle3_cds(adata, reduction='monocle3_pca', alignment_group='sample')
     """
     a = _prepare(data, inplace)
     _collision(a, obsm=[output_key], uns=[result_key])

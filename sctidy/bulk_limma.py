@@ -66,6 +66,25 @@ def as_expression_matrix(expression_data, gene_column=0, log_transform=False):
     complex) and finite. ``log_transform=True`` applies log2(x + 1) and requires
     non-negative values. Gene and sample order are preserved; no data is saved.
     Returns a new DataFrame (index = gene IDs, columns = sample names).
+
+    Parameters
+    ----------
+    expression_data : required
+        DataFrame with at least one row, a gene ID column and at least one finite real numeric
+        sample column; column names must be unique nonempty strings.
+    gene_column : default 0
+        Column name or 0-based position of the gene IDs (strings or integers, unique, nonempty).
+    log_transform : default False
+        Bool; ``True`` applies log2(x + 1) and requires nonnegative values.
+
+    Returns
+    -------
+    DataFrame of genes (string index) x samples.
+
+    Examples
+    --------
+    >>> from sctidy.bulk_limma import as_expression_matrix
+    >>> expr_matrix = as_expression_matrix(expression_table, gene_column='gene_id', log_transform=True)
     """
     if (not isinstance(expression_data, pd.DataFrame) or expression_data.shape[0] == 0
             or expression_data.shape[1] < 2):
@@ -165,6 +184,74 @@ def run_bulk_limma(counts, samples=None, comparisons=None, *, condition,
     run_bulk_limma.R (retained genes only; optional labels via
     label_log2_fc_up/down). Returns one dict, without counts copies,
     mutation, saving or a full-chain R-parity claim. See docs/BULK_LIMMA.md.
+
+    Parameters
+    ----------
+    counts : required
+        Genes x samples DataFrame of finite nonnegative integer raw counts, or a bulk
+        ``ScTidyObject``/AnnData with ``value_type='counts'``.
+    samples : default None
+        Sample-indexed metadata DataFrame whose IDs match the count columns exactly; may be
+        ``None`` for a bulk object (its ``obs`` is used).
+    comparisons : default None
+        Required sequence of contrast expressions over group names, e.g. ``['B - A']`` or ``['(B +
+        C)/2 - A']`` (names, finite scalars, ``+``, ``-``, scalar ``*``, scalar ``/``,
+        parentheses).
+    condition : required
+        Metadata column of group labels; ASCII Python identifiers (not keywords), at least two
+        groups with at least 2 samples each.
+    biological_unit : required
+        Metadata column of unique nonempty string biological unit IDs.
+    tmm_reference_sample : default None
+        Sample ID used as TMM reference; ``None`` selects it automatically after filtering.
+    filter_method : default 'filter_by_expr'
+        ``'filter_by_expr'`` (edgeR 5.0 ``filterByExpr`` rule) or ``'cpm'`` (CPM >= ``min_cpm`` in
+        >= ``min_samples`` samples).
+    min_cpm : default None
+        Positive CPM threshold; only with ``filter_method='cpm'`` (required there).
+    min_samples : default None
+        Integer number of samples; only with ``filter_method='cpm'`` (required there).
+    min_count : default 10
+        ``filterByExpr`` minimum count, converted to a CPM cutoff using the median library size.
+    min_total_count : default 15
+        ``filterByExpr`` minimum total count per gene.
+    large_n : default 10
+        ``filterByExpr`` group size above which the required sample support is relaxed.
+    min_prop : default 0.7
+        ``filterByExpr`` proportion in [0, 1] applied to group size beyond ``large_n``.
+    max_n_samples : default 40
+        ``filterByExpr`` cap on required sample support.
+    trim_lfc : default 0.3
+        TMM log-ratio trim fraction in [0, 0.5).
+    trim_sum : default 0.05
+        TMM abundance trim fraction in [0, 0.5).
+    tmm_method : default 'TMM'
+        ``'TMM'`` or ``'TMMwsp'``.
+    log2_fc_cutoff : default np.log2(1.5)
+        Nonnegative absolute log2 fold change used for ``regulation`` labels and volcano lines.
+    p_value_cutoff : default 0.05
+        P-value threshold in (0, 1] for ``regulation`` labels.
+    p_value_column : default 'fdr'
+        ``'fdr'`` or ``'p_value'``, the column compared to ``p_value_cutoff``.
+    label_log2_fc_up : default None
+        Optional nonnegative threshold; significant genes with ``log_fc`` >= this are labelled on
+        the volcano.
+    label_log2_fc_down : default None
+        Optional nonnegative threshold; significant genes with ``log_fc`` <= -this are labelled on
+        the volcano.
+
+    Returns
+    -------
+    dict with ``df`` (per-contrast tables with ``gene_id``, ``passed_filter``, ``log_fc``,
+    ``ave_expr``, ``t``, ``p_value``, ``fdr``, ``log_odds``, ``fold_change``, ``regulation``),
+    ``plot`` (per-contrast plotnine volcano), ``fit``, ``weighted_fit``, ``voom``, ``design``,
+    ``contrasts``, ``sample_metadata``, ``libraries``, ``filter``, ``normalization`` and
+    ``fdr_scope``.
+
+    Examples
+    --------
+    >>> from sctidy.bulk_limma import run_bulk_limma
+    >>> limma_res = run_bulk_limma(bulk_counts, sample_table, ['treated - control'], condition='condition', biological_unit='donor')
     """
     import keyword
     import re
@@ -455,6 +542,48 @@ def run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons
     All genes stay in input order; log_odds (limma B) uses backend lods, or NA if unavailable.
     BH includes all genes per contrast, preserving NA. No expression copies in
     the return, automatic saves, random labels, ggrepel, or R-parity claim.
+
+    Parameters
+    ----------
+    expression_data : required
+        Genes x samples DataFrame, or a bulk ``ScTidyObject``/AnnData with a continuous
+        ``value_type`` (``tpm``, ``fpkm``, ``protein``, ``log_expression``); raw counts are
+        rejected.
+    sample_metadata : default None
+        Metadata DataFrame with sample-ID and group columns covering every expression sample; may
+        be ``None`` for a bulk object.
+    comparisons : default None
+        Required sequence of contrast expressions over group names (same grammar as
+        ``run_bulk_limma``).
+    gene_column : default None
+        Column name or 0-based position of gene IDs; ``None`` uses the index.
+    sample_column : default 'sample_id'
+        Metadata column of sample IDs.
+    groupby : default 'groups_'
+        Metadata column of group labels (ASCII Python identifiers, not keywords).
+    log_transform : default True
+        Bool; apply log2(x + 1) (nonnegative input required). Must be ``False`` for
+        ``log_expression`` objects.
+    log2_fc_cutoff : default np.log2(1.5)
+        As in ``run_bulk_limma``.
+    p_value_cutoff : default 0.05
+        As in ``run_bulk_limma``.
+    p_value_column : default 'fdr'
+        As in ``run_bulk_limma``.
+    label_log2_fc_up : default None
+        As in ``run_bulk_limma``.
+    label_log2_fc_down : default None
+        As in ``run_bulk_limma``.
+
+    Returns
+    -------
+    dict as returned by ``run_bulk_limma_design`` (``df``, ``plot``, ``fit``, ``coefficients``,
+    ``design``, ``contrasts``, ``df_residual``, ``provenance``) plus ``sample_metadata``.
+
+    Examples
+    --------
+    >>> from sctidy.bulk_limma import run_bulk_limma_expression
+    >>> limma_res = run_bulk_limma_expression(tpm_table, sample_table, ['treated - control'], sample_column='sample_id', groupby='condition')
     """
     import keyword
     import re
@@ -587,6 +716,41 @@ def run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=F
     all genes, preserving NA. Existing continuous-entry table/plot semantics apply.
     ``expression_data`` may be a bulk ScTidyObject/AnnData with a continuous
     value_type (genes x samples is taken from it; raw counts raise).
+
+    Parameters
+    ----------
+    expression_data : required
+        Labelled genes x samples DataFrame (finite real numeric), or a bulk object with a
+        continuous ``value_type``.
+    design : required
+        Samples x coefficients numeric DataFrame whose index matches the expression samples
+        exactly.
+    contrasts : required
+        Coefficients x comparisons numeric DataFrame whose index matches the design columns
+        exactly; each column nonzero.
+    log_transform : default False
+        Bool; apply log2(x + 1) (nonnegative input required).
+    log2_fc_cutoff : default np.log2(1.5)
+        As in ``run_bulk_limma``.
+    p_value_cutoff : default 0.05
+        As in ``run_bulk_limma``.
+    p_value_column : default 'fdr'
+        As in ``run_bulk_limma``.
+    label_log2_fc_up : default None
+        As in ``run_bulk_limma``.
+    label_log2_fc_down : default None
+        As in ``run_bulk_limma``.
+
+    Returns
+    -------
+    dict with ``df`` (per-comparison tables: ``gene_id``, ``log_fc``, ``ave_expr``, ``t``,
+    ``p_value``, ``fdr``, ``log_odds``, ``fold_change``, ``regulation``), ``plot`` (volcanoes),
+    ``fit``, ``coefficients``, ``design``, ``contrasts``, ``df_residual`` and ``provenance``.
+
+    Examples
+    --------
+    >>> from sctidy.bulk_limma import run_bulk_limma_design
+    >>> limma_res = run_bulk_limma_design(log_expression, design, contrasts, p_value_column='fdr')
     """
     if _value_type(expression_data) == 'log_expression' and log_transform:
         raise ValueError("value_type='log_expression' is already log scale; pass log_transform=False")

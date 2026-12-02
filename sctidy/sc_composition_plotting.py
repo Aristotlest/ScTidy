@@ -55,6 +55,33 @@ def prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type
     in that facet are completed. ``percentage`` is ``100 * n / sum(n)`` within
     group (or facet x group). Returns a dict with 'table', 'group_levels',
     'cell_type_levels' (and 'facet_column', 'facet_levels' when faceted).
+
+    Parameters
+    ----------
+    metadata : required
+        Cell metadata DataFrame with unique column names.
+    groupby : default 'sample_id'
+        Non-empty name of the grouping column (bars).
+    cell_type_column : default 'celltype'
+        Non-empty name of the cell-type column (stack categories).
+    group_order : default None
+        Optional non-empty unique string(s) moved to the front of the group levels (otherwise
+        first-appearance order); unobserved names are ignored.
+    cell_type_order : default None
+        Same as ``group_order``, for cell-type levels.
+    facet_column : default None
+        Optional existing column of non-missing, non-blank labels used as facets; levels follow
+        category order for categoricals, otherwise first appearance.
+
+    Returns
+    -------
+    ``dict`` with ``'table'``, ``'group_levels'`` and ``'cell_type_levels'`` (plus
+    ``'facet_column'`` and ``'facet_levels'`` when faceted).
+
+    Examples
+    --------
+    >>> from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
+    >>> prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
     """
     if not isinstance(metadata, pd.DataFrame) or not metadata.columns.is_unique:
         raise TypeError('metadata must be a DataFrame')
@@ -200,6 +227,36 @@ def plot_seurat_cell_type_percentage(prepared, *, color_values=None, show_value=
 
     Unlike R, a stack whose long-double cumulative sum ends a hair above 100
     is squished to 100 instead of being censored (R drops that bar segment).
+
+    Parameters
+    ----------
+    prepared : required
+        Dict returned by ``prepare_seurat_cell_type_percentage``.
+    color_values : default None
+        ``None`` (``scales::hue_pal()`` over all cell types), a dict overriding matching cell types
+        (unmatched names warn; no match raises), or a sequence with at least one colour per cell
+        type (the first ones are used). Colours must be valid matplotlib colours.
+    show_value : default True
+        Bool; draw percentage and count labels.
+    show_line : default True
+        Bool; draw boundary segments between adjacent bars (only when there is more than one
+        group).
+    bar_width : default 0.6
+        Finite bar width in (0, 1].
+    legend_position : default 'right'
+        One of ``'right'``, ``'left'``, ``'top'``, ``'bottom'``, ``'none'``.
+    title : default None
+        Optional plot title string.
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_seurat_cell_type_percentage
+    >>> prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+    >>> fig = plot_seurat_cell_type_percentage(prepared, show_value=False)
     """
     if not isinstance(prepared, dict) or not {'table', 'group_levels', 'cell_type_levels'} <= set(prepared):
         raise ValueError('invalid prepared percentage result')

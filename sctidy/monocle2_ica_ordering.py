@@ -56,6 +56,49 @@ def order_monocle2_ica_cells(embedding, metadata=None, *, n_paths=1,
     root_state requires a prior result and follows source candidate-diameter/PT
     selection. reverse fixes direction explicitly (source orderCells neglected
     forwarding reverse_main_path). Ties retain input order where possible.
+
+    Parameters
+    ----------
+    embedding : required
+        Cells x ICA-components DataFrame, or a ``reduce_monocle2_dimension`` result with
+        ``method='ICA'`` (other methods raise).
+    metadata : default None
+        Optional cell metadata matching the embedding barcodes; taken from the reduction result
+        when ``embedding`` is a dict.
+    n_paths : default 1
+        Number of Q branches (largest diameter first) used to form the ordering; must not exceed
+        the Q branches constructed.
+    root_cell : default None
+        Barcode used as root; the reconstructed cell tree is rerooted at it. Cannot be combined
+        with ``root_state``.
+    root_state : default None
+        State value from ``previous`` used to choose the root as in Monocle 2 (candidate diameter
+        and pseudotime). Requires ``previous``.
+    previous : default None
+        Earlier result dict of this function (needs ``ordering``), used with ``root_state``.
+    reverse : default False
+        If true, reverse the main-path direction; with an explicit root, start from the farthest
+        endpoint instead.
+    max_permutations : default 100000
+        Total budget of P-node permutations; exceeding it raises.
+    max_nodes : default 2000
+        Maximum number of cells accepted (at least 2).
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the working-memory estimate; exceeded budgets raise
+        ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``method`` (``'ICA_PQ'``), ``embedding``, ``metadata``, ``ordering``
+    (``original_id``, ``State``, ``Pseudotime``, ``parent``), ``root_cell``, ``mst``,
+    ``mst_edges``, ``cell_ordering_tree``, ``cell_ordering_edges``, ``pq_nodes``, ``pq_root``,
+    ``selected_q_nodes``, ``branch_orderings``, ``lineages``, ``principal_graph`` (``None``),
+    ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_ica_ordering import order_monocle2_ica_cells
+    >>> ica_ordering = order_monocle2_ica_cells(ica_reduction, root_cell='AAACCTGAGCATCATC-1')
     """
     if isinstance(embedding, dict):
         if embedding.get('method') != 'ICA':

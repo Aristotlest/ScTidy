@@ -209,6 +209,33 @@ def calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None,
     pct_mt/pct_rb/pct_hb, any other name to ``pct_<name>``); ``<assay>`` is
     ``Spatial`` for spatial objects, otherwise ``RNA``. ``qc:total_counts_<name>``,
     ``qc:pct_counts_in_top_<N>_genes`` and all feature metrics keep scanpy names.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (not bulk).
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite nonnegative integers.
+    qc_vars : default None
+        Names of boolean, nonmissing columns of the source ``var`` defining feature sets for
+        percentage metrics. No species or regex inference.
+    percent_top : default None
+        Sequence of unique positive integers (at most the number of features) for
+        ``pct_counts_in_top_<N>_genes``; ``None`` skips these metrics.
+    overwrite : default False
+        Bool. Required when any ``qc:`` column already exists in obs or var; the whole ``qc:``
+        namespace is then replaced.
+    inplace : default False
+        Bool. ``True`` writes into the input; ``False`` returns a copy.
+
+    Returns
+    -------
+    Same type as ``data`` with ``qc:`` columns in ``obs`` (and ``var`` unless ``source='raw'``).
+
+    Examples
+    --------
+    >>> from sctidy.scanpy_workflow import calculate_scanpy_qc
+    >>> adata = calculate_scanpy_qc(adata, source='layer:counts', qc_vars=['qc_mt'], percent_top=[50, 100])
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -301,6 +328,39 @@ def normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
 
     Counts never replaced. X replacement requires explicit set_x and a separate
     counts source. Zero libraries stay zero (warning + latest-config count).
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) with nonnegative integers; its
+        feature axis must exactly match the main ``var``.
+    target_sum : default 10000.0
+        Finite positive total per cell after scaling. Must be a whole number for
+        ``flavor='seurat'``.
+    layer : default 'lognorm'
+        Nonblank name of the output layer; cannot be the source layer.
+    set_x : default False
+        Bool. ``True`` also replaces ``X`` with the normalised values and sets ``uns['log1p']``;
+        not allowed with ``source='X'``.
+    flavor : default 'scanpy'
+        ``'scanpy'`` (``scanpy.pp.normalize_total`` + ``scanpy.pp.log1p``) or ``'seurat'``
+        (reproduces Seurat 6.0.1 ``NormalizeData(normalization.method='LogNormalize')``). The two
+        differ only in floating-point rounding.
+    overwrite : default False
+        Bool. Required if the target layer already exists.
+    inplace : default False
+        Bool. ``True`` writes into the input.
+
+    Returns
+    -------
+    Same type as ``data`` with the normalised layer (and ``X`` when ``set_x=True``).
+
+    Examples
+    --------
+    >>> from sctidy.scanpy_workflow import normalize_log1p
+    >>> adata = normalize_log1p(adata, source='layer:counts', target_sum=10000.0, layer='lognorm')
     """
     if flavor not in ('scanpy', 'seurat'):
         raise ValueError("flavor must be 'scanpy' or 'seurat'")
@@ -567,6 +627,33 @@ def mark_low_expression(data, *, source, min_cells=3, min_counts=0,
     Detection uses the explicit counts source and a strict ``count > min_counts``
     rule. This is a low-information marker, distinct from HVG selection, and does
     not remove features or alter the matrix.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Counts source with the same feature axis as main ``var``.
+    min_cells : default 3
+        Integer >= 1: features detected in fewer cells are marked ``True``.
+    min_counts : default 0
+        Integer >= 0: a cell counts as detecting a feature when its count is strictly greater than
+        this value.
+    key_added : default 'low_expression'
+        Nonblank name of the output ``var`` column.
+    overwrite : default False
+        Bool. Required if ``key_added`` already exists.
+    inplace : default False
+        Bool. ``True`` writes into the input.
+
+    Returns
+    -------
+    Same type as ``data`` with the boolean ``var[key_added]`` column.
+
+    Examples
+    --------
+    >>> from sctidy.scanpy_workflow import mark_low_expression
+    >>> adata = mark_low_expression(adata, source='layer:counts', min_cells=3)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -755,6 +842,49 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
     is, string/categorical columns treatment-coded; aliased columns dropped),
     centring, sd with n-1, constant features set to 0 and only the UPPER tail
     clipped at ``max_value`` (pass ``max_value=10`` for the Seurat default).
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Finite numeric source (``'X'``, ``'raw'`` or ``'layer:<key>'``) with the same feature axis
+        as main ``var``.
+    layer : default 'scaled'
+        Nonblank output layer name; cannot be the source layer.
+    zero_center : default True
+        Bool. Centre each feature to mean zero.
+    max_value : default None
+        Positive clipping value, or ``None`` for no clipping. ``'scanpy'`` clips both tails (only
+        the upper tail when ``zero_center=False``); ``'seurat'`` clips only the upper tail
+        (Seurat's default is 10).
+    mask_var : default None
+        Name of a nonmissing boolean ``var`` column selecting the features to scale; ``None``
+        scales all features.
+    allow_dense : default False
+        Bool. Must be ``True`` to densify a sparse source.
+    max_dense_bytes : default 1_000_000_000
+        Positive limit in bytes on the dense work array plus the output layer; exceeding it raises
+        an error.
+    flavor : default 'scanpy'
+        ``'scanpy'`` (``scanpy.pp.scale``) or ``'seurat'`` (mirrors Seurat ``ScaleData``: optional
+        regression, centring, sd with n-1, constant features set to 0, upper-tail clipping).
+    vars_to_regress : default None
+        Obs column name or list of unique names regressed out by OLS with intercept before scaling
+        (numeric columns as is, string/categorical treatment-coded). Requires ``flavor='seurat'``.
+    overwrite : default False
+        Bool. Required if the target layer already exists.
+    inplace : default False
+        Bool. ``True`` writes into the input.
+
+    Returns
+    -------
+    Same type as ``data`` with the scaled layer.
+
+    Examples
+    --------
+    >>> from sctidy.scanpy_workflow import scale_data
+    >>> adata = scale_data(adata, source='layer:lognorm', mask_var='highly_variable', max_value=10, allow_dense=True)
     """
     if flavor not in ('scanpy', 'seurat'):
         raise ValueError("flavor must be 'scanpy' or 'seurat'")
@@ -903,6 +1033,42 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     feature and ``highly_variable_rank`` is the 0-based consensus position
     (NaN when not selected); ``means``/``variances``/``variances_norm`` remain
     Scanpy's batch summaries.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Source with the same feature axis as main ``var``: natural-log1p normalised values for
+        ``'seurat'``, integer counts for ``'seurat_v3'``.
+    flavor : required
+        ``'seurat'`` (the caller declares the source is natural-log1p normalised) or
+        ``'seurat_v3'`` (counts; requires ``scikit-misc``). No automatic fallback.
+    n_top_genes : required
+        Integer in [1, n_vars]: number of genes to mark (ties may change the exact number).
+    batch_column : default None
+        Optional obs column of string batch labels for batch-aware selection.
+    n_bins : default 20
+        Integer >= 2, forwarded to Scanpy (number of mean-expression bins).
+    span : default 0.3
+        Real in (0, 1], forwarded to Scanpy (loess span for ``seurat_v3``).
+    batch_combine : default 'scanpy'
+        How per-batch selections are merged: ``'scanpy'`` (Scanpy's rule) or ``'seurat'`` (Seurat
+        5+/6 ``FindVariableFeatures`` on split layers with ``.GetConsensusFeatures``; requires
+        ``flavor='seurat_v3'`` and ``batch_column``).
+    overwrite : default False
+        Bool. Required when HVG columns or ``uns['hvg']`` already exist.
+    inplace : default False
+        Bool. ``True`` writes into the input.
+
+    Returns
+    -------
+    Same type as ``data`` with HVG columns in ``var``.
+
+    Examples
+    --------
+    >>> from sctidy.scanpy_workflow import select_highly_variable
+    >>> adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
     """
     if batch_combine not in ('scanpy', 'seurat'):
         raise ValueError("batch_combine must be 'scanpy' or 'seurat'")

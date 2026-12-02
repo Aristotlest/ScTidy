@@ -99,6 +99,60 @@ def prepare_pyscenic_auc(activity_result, data, *, cell_type_column,
     ``facet_column`` names one categorical obs column (validated over all obs,
     R factor levels); a barcode-aligned ``facet_value`` column is added and
     clustering/selection are unchanged.
+
+    Parameters
+    ----------
+    activity_result : required
+        AUC ``pandas.DataFrame`` (either orientation; exactly one axis must overlap the cell
+        barcodes) or a mapping with key ``auc_matrix`` or legacy ``auc_mtx``.
+    data : required
+        In-memory ``AnnData`` or ``ScTidyObject`` providing cell metadata in ``obs``.
+    cell_type_column : required
+        ``obs`` column with cell groups; matched cells with missing or empty labels are excluded
+        with a warning.
+    top_n : default None
+        Positive integer number of highest-SD regulons to keep when ``regulon_names`` is ``None``;
+        ``None`` keeps all.
+    regulon_names : default None
+        Optional sequence of regulons to show in this order; absent names warn, none found raises.
+    group_order : default None
+        Optional sequence of group labels placed first in this order; remaining groups follow.
+        Absent labels warn.
+    scale_rows : default True
+        Bool; ``True`` centres and scales each regulon row (sample SD over observed values).
+    cluster_rows : default True
+        Bool; ``True`` orders rows by hierarchical clustering and assigns row clusters.
+    row_cluster_k : default None
+        Integer number of row clusters in ``[1, n_regulons]``; ``None`` uses the number of cell
+        groups (raises if larger than the regulon count). Ignored when ``cluster_rows=False``.
+    cluster_number : default None
+        Optional row-cluster number in ``[1, k]``; only rows of that cluster are marked
+        ``selected`` for drawing. Requires ``cluster_rows=True``.
+    row_distance_method : default 'euclidean'
+        R ``dist`` method: ``'euclidean'``, ``'maximum'``, ``'manhattan'``, ``'canberra'``,
+        ``'binary'`` or ``'minkowski'``.
+    row_hclust_method : default 'complete'
+        Linkage (R ``hclust`` port): ``'ward_d'`` (R ``ward.D``), ``'ward'`` (R ``ward.D2``),
+        ``'single'``, ``'complete'``, ``'average'``, ``'mcquitty'``, ``'median'`` or
+        ``'centroid'``.
+    max_plot_entries : default 2000000
+        Positive integer upper bound on regulons x cells in the returned table; exceeding it
+        raises.
+    facet_column : default None
+        Optional categorical ``obs`` column; adds a barcode-aligned ``facet_value`` column used for
+        faceting (selection and clustering unchanged).
+
+    Returns
+    -------
+    long ``pandas.DataFrame`` with columns ``cell_id``, ``regulon``, ``auc_raw``, ``auc_score``,
+    ``cell_group``, ``cluster`` (row cluster, nullable Int64), ``row_order``, ``selected`` and
+    optionally ``facet_value``. ``attrs`` records ``cell_order``, ``regulon_order``,
+    ``group_order``, ``scale_rows``, ``cluster_rows``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_auc_plotting import prepare_pyscenic_auc
+    >>> prepared = prepare_pyscenic_auc(auc_matrix, adata, cell_type_column='celltype', top_n=50)
     """
     a = _native(data)
     if not isinstance(cell_type_column, str) or cell_type_column not in a.obs:
@@ -259,6 +313,32 @@ def plot_pyscenic_auc(prepared, *, legend_limits=(-2, 2), color_palette='coolwar
     ``values = c(0, .5, 1)`` for 3-colour palettes when ``scale_rows=True``.
     Drawn with ``geom_raster`` + ``facet_grid(cols = cell_group)``;
     facet_column draws facet_grid(cols = facet_value + cell_group) as in R.
+
+    Parameters
+    ----------
+    prepared : required
+        Long ``pandas.DataFrame`` returned by ``prepare_pyscenic_auc`` (with its ``attrs``).
+    legend_limits : default (-2, 2)
+        ``None`` or an increasing pair of finite numbers; colour scale limits (out-of-range values
+        are squished).
+    color_palette : default 'coolwarm'
+        ``'coolwarm'``, an exact R ``grDevices::hcl.pals()`` name (11 colours), or a sequence of at
+        least two R colours (names or hex; semi-transparent colours rejected).
+    show_row_names : default False
+        Bool; show regulon names on the y axis.
+    row_name_size : default 8
+        Nonnegative font size of row names.
+    group_label_size : default 8
+        Nonnegative font size of the group strip labels.
+
+    Returns
+    -------
+    ``plotnine.ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_auc_plotting import plot_pyscenic_auc
+    >>> fig = plot_pyscenic_auc(prepared, show_row_names=True)
     """
     palette_values = _palette_values(color_palette)
     if legend_limits is not None:

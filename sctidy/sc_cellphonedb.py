@@ -63,6 +63,53 @@ def run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIE
     densifies. Cell permutations are not biological-replicate inference.
     Unsafe metadata tokens are explicitly rejected, never silently coerced.
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    data : required
+        In-memory ``AnnData`` or ``ScTidyObject``. Backed AnnData is rejected.
+    source : required
+        Expression matrix: ``'X'``, ``'raw'`` or ``'layer:<key>'``. It must be registered in
+        ``uns['sctidy']['sources']`` with kind ``log1p_normalized``. Values must be real, finite,
+        nonnegative and not all zero.
+    groupby : required
+        ``obs`` column with the cell-group labels. Labels must be nonblank strings, and there must
+        be at least 2 groups.
+    species : default DEFAULT_SPECIES
+        Only ``'human'`` is supported; ``'mouse'`` raises. When omitted, human is assumed, with a
+        warning if the gene names look like mouse.
+    counts_data : required
+        Gene-ID type used for exact matching against the database ``gene_table``: ``'ensembl'``,
+        ``'gene_name'`` or ``'hgnc_symbol'``. Zero matches raise.
+    database_zip : required
+        Path to an existing local CellPhoneDB database ZIP. It is read only and never downloaded.
+    n_permutations : default 1000
+        Positive integer number of label permutations. With ``n_jobs=1`` it must be at least 51, to
+        keep the CellPhoneDB 5.0.1 contract.
+    threshold : default 0.1
+        Minimum fraction of cells in a group that must express each partner, in [0, 1].
+    p_value_cutoff : default 0.05
+        P-value cutoff in (0, 1] used to build ``significant_means``.
+    n_jobs : default 1
+        Only ``1`` is supported.
+    random_seed : default 42
+        Integer seed in [0, 2**32 - 1] used for the permutations. The global NumPy RNG state is
+        restored afterwards.
+    memory_budget_mb : default None
+        Optional positive budget in MiB. It is compared against a lower bound of ``cells × genes ×
+        max(itemsize, 4)`` for one dense matrix, and exceeding it raises ``MemoryError``. This is
+        not a peak-RSS limit. ``None`` means no check.
+
+    Returns
+    -------
+    ``dict`` with every native table returned by the backend, such as ``means``, ``pvalues``,
+    ``significant_means``, ``deconvoluted``, ``deconvoluted_percents`` and the two ``CellSign_*``
+    keys. It also contains four support tables:
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellphonedb import run_cellphonedb_statistical
+    >>> cpdb_res = run_cellphonedb_statistical(adata, source='layer:lognorm', groupby='celltype', counts_data='hgnc_symbol', database_zip='cellphonedb.zip', n_permutations=1000)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     a = data.adata if isinstance(data, ScTidyObject) else data
@@ -181,6 +228,24 @@ def tidy_cellphonedb_interactions(significant_means, *, separator='|'):
     restored as a column. Non-numeric, NaN (non-significant) and zero means
     are dropped; rows stay in melt order (cell-pair major). Returns a new
     DataFrame with a fresh RangeIndex; the input is not modified.
+
+    Parameters
+    ----------
+    significant_means : required
+        ``pandas.DataFrame``, the native wide ``significant_means`` table. It must contain or index
+        ``interacting_pair``, and it must not already have ``cell_pair`` or ``means`` columns.
+    separator : default '|'
+        Nonempty string that joins the two cell types in the pair column names.
+
+    Returns
+    -------
+    new ``pandas.DataFrame`` that keeps the id columns and adds ``cell_pair`` and ``means``. Rows
+    are in melt order, grouped by cell pair, with a fresh ``RangeIndex``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellphonedb import tidy_cellphonedb_interactions
+    >>> interactions = tidy_cellphonedb_interactions(cpdb_res['significant_means'])
     """
     if not isinstance(significant_means, pd.DataFrame):
         raise TypeError('significant_means must be a pandas DataFrame')
@@ -217,6 +282,25 @@ def plot_cellphonedb_interactions(interactions, *, top_n=20, ax=None):
     the largest is drawn on top. Draws on ``ax`` or a new figure; never shows
     or saves. Returns the Matplotlib Axes. The bar length is a descriptive mean
     expression, not a test statistic.
+
+    Parameters
+    ----------
+    interactions : required
+        Long table from ``tidy_cellphonedb_interactions``, with ``interacting_pair``, ``cell_pair``
+        and ``means`` columns. It must contain at least one numeric mean.
+    top_n : default 20
+        Positive integer number of interacting pairs to show.
+    ax : default None
+        Existing ``matplotlib.axes.Axes`` to draw on. With ``None``, a new figure is created.
+
+    Returns
+    -------
+    ``matplotlib.axes.Axes`` containing the bar chart.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellphonedb import plot_cellphonedb_interactions
+    >>> ax = plot_cellphonedb_interactions(interactions, top_n=20)
     """
     if not isinstance(interactions, pd.DataFrame):
         raise TypeError('interactions must be a pandas DataFrame')

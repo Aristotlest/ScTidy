@@ -209,6 +209,63 @@ def run_pseudobulk_de(adata, *, source, group, condition, biological_unit, refer
     the mean of counts scaled by TMM effective library sizes (relative to their
     geometric mean); an extra ``log_cpm`` column holds edgeR AveLogCPM.
     ``robust`` is only valid with ``method='edger_qlf'``.
+
+    Parameters
+    ----------
+    adata : required
+        In-memory pseudobulk AnnData (e.g. from ``aggregate_pseudobulk``).
+    source : required
+        Count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; nonnegative integer counts.
+    group : required
+        Group label selecting rows where ``obs[groupby] == group``.
+    condition : required
+        ``obs`` condition column; observed values must be exactly ``reference`` and ``contrast``.
+    biological_unit : required
+        ``obs`` biological unit column; unique per sample in ``'independent'`` mode, paired in
+        ``'subject_fixed_effect'`` mode.
+    reference : required
+        Reference condition label.
+    contrast : required
+        Contrast condition label; log2 fold change is contrast / reference.
+    design_mode : default 'independent'
+        ``'independent'`` (at least 2 units per condition) or ``'subject_fixed_effect'`` (complete
+        reference/contrast pairs per unit, at least 2 pairs, no extra covariates).
+    sample_column : default 'sample_id'
+        ``obs`` column of sample IDs.
+    groupby : default 'group'
+        ``obs`` column of group labels.
+    categorical_covariates : default None
+        List of string ``obs`` covariates (independent mode only).
+    numeric_covariates : default None
+        List of numeric ``obs`` covariates (independent mode only).
+    min_count : default 10
+        Positive integer; ``'deseq2'``: minimum count per sample for the filter; ``'edger_qlf'``:
+        ``filterByExpr`` ``min.count``.
+    min_samples : default 2
+        Positive integer; ``'deseq2'``: number of samples that must reach ``min_count``. Unused by
+        ``'edger_qlf'``.
+    alpha : default 0.05
+        Real in (0, 1); DESeq2 ``results(alpha)`` for independent filtering. Unused by
+        ``'edger_qlf'``.
+    max_values : default 1000000
+        Positive integer bound on selected matrix elements before densification.
+    method : default 'deseq2'
+        ``'deseq2'`` (native DESeq2 port; ``'pydeseq2'`` is a deprecated alias) or ``'edger_qlf'``
+        (native edgeR QL port).
+    robust : default False
+        Bool; robust QL prior, only valid with ``method='edger_qlf'``.
+
+    Returns
+    -------
+    DataFrame with one row per source feature: ``feature_id``, ``base_mean``, ``log2_fold_change``,
+    ``lfc_se``, ``stat``, ``p_value``, ``fdr``, ``passed_filter`` (plus ``log_cpm`` for
+    ``'edger_qlf'``); filtered features have NaN statistics. Design and backend metadata are in
+    ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.differential_expression import run_pseudobulk_de
+    >>> de_table = run_pseudobulk_de(pseudobulk, source='X', group='T cell', condition='condition', biological_unit='donor', reference='control', contrast='treated', method='deseq2')
     """
     _validate(adata)
     method = _method(method, robust)

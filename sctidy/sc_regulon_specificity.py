@@ -107,6 +107,43 @@ def summarize_pyscenic_auc(auc, metadata, *, cell_type_column='celltype', sample
     sample level includes the full observed group x observed sample x regulon
     grid, including absent combinations; its sample column is ``sample_id``
     (whatever ``sample_column`` is called). No metadata columns are modified/stored.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons ``pandas.DataFrame`` of finite nonnegative AUC values (NA allowed) with
+        unique nonblank string labels.
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with the same barcode set as ``auc``; AUC is reordered
+        to metadata order.
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups (nonblank string values); cannot be ``None``.
+    sample_column : default 'sample_id'
+        Metadata column with sample IDs; ``None`` requests cell-weighted group means without sample
+        support.
+    level : default 'group'
+        ``'group'`` (one row per regulon x group) or ``'sample'`` (full observed group x sample x
+        regulon grid, including absent combinations; requires ``sample_column``).
+    min_cells_per_sample_group : default 1
+        Positive integer minimum number of valid (non-NA) cells for a sample x group x regulon mean
+        to be computed.
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported (barcode sets must match exactly).
+
+    Returns
+    -------
+    ``pandas.DataFrame``. For ``level='group'``: ``regulon``, ``cell_group``, ``mean_auc``,
+    ``n_cells_total``, ``n_cells_valid``, ``n_cells_participating``, ``n_samples_participating``,
+    ``n_comparable_samples``, ``paired_consistency``, ``comparable_rest_groups_min``,
+    ``comparable_rest_groups_max``. For ``level='sample'``: ``regulon``, ``cell_group``,
+    ``sample_id``, ``n_cells_total``, ``n_cells_valid``, ``valid_fraction``,
+    ``sample_group_eligible``, ``mean_auc``. ``attrs`` records the mean mode, sample column and
+    minimum cell count.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
+    >>> sample_summary = summarize_pyscenic_auc(auc_matrix, cell_metadata, level='sample')
     """
     if not isinstance(level, str) or level not in ('group', 'sample'):
         raise ValueError('level must be group or sample')
@@ -130,6 +167,48 @@ def analyze_pyscenic_modules(auc, metadata, *, cell_type_column='celltype', samp
     row_distance_method / row_hclust_method accept every R stats::dist (minkowski
     with R's default p=2) and stats::hclust method ('ward' = R ward.D2, 'ward_d' = R ward.D); the tree is a port of R's
     dist/hclust/cutree (first-minimum ties, hcass2 order), not scipy linkage.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame`` (finite nonnegative or NA; unique string labels).
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with exactly the same barcodes as ``auc``.
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups.
+    sample_column : default 'sample_id'
+        Metadata sample column; ``None`` uses cell-weighted means (main HC eligibility then
+        unavailable).
+    min_cells_per_sample_group : default 1
+        Positive integer minimum valid cells per sample x group x regulon.
+    row_cluster_k : default None
+        Positive integer number of modules to cut the tree into; ``None`` uses the observed group
+        count (or 1 when only one regulon is eligible). Values above the eligible regulon count
+        raise.
+    row_distance_method : default 'euclidean'
+        R ``dist`` method: ``'euclidean'``, ``'maximum'``, ``'manhattan'``, ``'canberra'``,
+        ``'binary'`` or ``'minkowski'`` (p=2).
+    row_hclust_method : default 'complete'
+        Linkage (R ``hclust`` port): ``'ward_d'`` (R ``ward.D``), ``'single'``, ``'complete'``,
+        ``'average'``, ``'mcquitty'``, ``'median'``, ``'centroid'`` or ``'ward'`` (R ``ward.D2``).
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported.
+    leaf_order : default 'lexical'
+        ``'lexical'`` clusters regulons in sorted order (results invariant to AUC column order);
+        ``'input'`` clusters in AUC column order, reproducing R's leaf order and module numbering.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with the group-summary columns plus ``rest_mean_auc``, ``n_rest_groups``,
+    ``delta_auc``, ``nearest_group_gap``, ``rss``, ``rss_reason``, ``rss_n_cells_valid``,
+    ``rss_target_n_cells_valid``, ``rss_target_coverage``, ``rss_n_samples_valid``,
+    ``rss_target_n_samples_valid``, ``mean_auc_z``, ``hc_tree_eligible``, ``hc_tree_reason``,
+    ``module``, ``row_order``, ``hc_main_eligible``, ``rss_rank``. ``attrs`` records the settings.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
+    >>> module_result = analyze_pyscenic_modules(auc_matrix, cell_metadata, cell_type_column='celltype', sample_column='sample_id')
     """
     if not isinstance(leaf_order, str) or leaf_order not in ('lexical', 'input'):
         raise ValueError("leaf_order must be 'lexical' or 'input'")
@@ -240,6 +319,43 @@ def select_pyscenic_candidates(table, *, min_delta_auc=0, min_rss=None, min_cons
     Python extension (no R column): ``candidate_main`` additionally needs
     ``hc_main_eligible`` and at least two participating and comparable samples.
     ``attrs['candidate_selection']`` holds R's ``settings`` list.
+
+    Parameters
+    ----------
+    table : required
+        ``pandas.DataFrame`` from ``analyze_pyscenic_modules`` (must contain ``regulon``,
+        ``cell_group``, ``delta_auc``, ``rss``, ``paired_consistency``, ``n_comparable_samples``,
+        ``n_samples_participating``, ``nearest_group_gap``, ``hc_tree_eligible``,
+        ``hc_main_eligible``).
+    min_delta_auc : default 0
+        Finite real number; candidates require ``delta_auc > min_delta_auc`` (strict).
+    min_rss : default None
+        Optional value in ``[0, 1]``; candidates require ``rss >= min_rss``.
+    min_consistency : default None
+        Optional value in ``[0, 1]``; when given, candidates require ``paired_consistency >=
+        min_consistency`` and ``n_comparable_samples >= min_comparable_samples``. Raises if the
+        table has no sample information.
+    min_comparable_samples : default 2
+        Positive integer; only applied together with ``min_consistency``.
+    min_nearest_group_gap : default None
+        Optional finite real number; candidates require a non-NA ``nearest_group_gap >=
+        min_nearest_group_gap``.
+    group_specificity : default 'above_rest'
+        ``'above_rest'`` (no gap rule), ``'highest'`` (``nearest_group_gap >= 0``) or
+        ``'unique_highest'`` (``nearest_group_gap > 0``).
+
+    Returns
+    -------
+    ``pandas.DataFrame`` (all input rows) with added ``candidate_exploratory`` (bool),
+    ``candidate_main`` (bool; additionally requires main HC eligibility and at least two
+    participating and comparable samples), ``candidate_rank`` (nullable Int64 rank within cell
+    group by ``rss``, ``delta_auc``, regulon; NA for non-candidates) and recomputed ``rss_rank``.
+    ``attrs['candidate_selection']`` holds the settings.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_specificity import select_pyscenic_candidates
+    >>> candidates = select_pyscenic_candidates(module_result, min_delta_auc=0.01, group_specificity='highest')
     """
     if not isinstance(table, pd.DataFrame) or not table.columns.is_unique:
         raise TypeError('table must be a DataFrame with unique columns')

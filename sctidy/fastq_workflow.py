@@ -41,6 +41,42 @@ def run_omics_workflow(
     result is None unless run=True and return_result=True, when it is always
     a ScTidyObject. No H5AD is automatically saved. Native vendor outputs/logs
     are retained, including on failure; exceptions propagate, not partial success.
+
+    Parameters
+    ----------
+    platform : required
+        Required; one of ``'single_cell'``, ``'visium'``, ``'visium_hd'``, ``'stereoseq'``. The
+        assay is never inferred from FASTQ names.
+    sample_id : required
+        Sample identifier forwarded to the selected workflow.
+    output_dir : required
+        Output directory forwarded to the selected workflow.
+    run : default False
+        Bool. ``False`` returns the plan only; ``True`` launches the vendor tool. For
+        ``single_cell``, the Cell Ranger output is parsed to validate the counts.
+    return_result : default False
+        Bool. When ``True`` together with ``run=True``, the imported data are returned as a
+        ``ScTidyObject`` in ``result``.
+    reader_options : default None
+        Dict for Visium/Visium HD only, with keys limited to ``matrix_file``, ``positions_file``
+        and ``load_images`` (bool; set to ``False`` if absent). Rejected for other platforms.
+    **kwargs
+        Parameters of the selected workflow (``run_cellranger_workflow``, ``run_visium_workflow``,
+        ``run_visium_hd_workflow`` or ``run_stereoseq_workflow``).
+
+    Returns
+    -------
+    ``dict`` with keys ``platform``, ``status`` (``'planned'``, ``'validated'`` or ``'raw_only'``),
+    ``workflow`` (the plan or executed plan, without data), ``outputs`` (paths such as
+    ``output_dir``, ``run_dir``, ``outs_dir``, ``matrix_path``, ``bam``, ``native_gef``), ``logs``,
+    ``validation``, ``reader_options`` and ``result`` (``ScTidyObject`` only when ``run=True`` and
+    ``return_result=True``, else ``None``).
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import run_omics_workflow
+    >>> result = run_omics_workflow(platform='single_cell', sample_id='PBMC1', output_dir='runs/',
+    ...                             fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A')
     """
     platforms = ('single_cell', 'visium', 'visium_hd', 'stereoseq')
     if platform not in platforms:
@@ -298,6 +334,43 @@ def plan_cellranger_workflow(
 
     No splice counts are planned here; spliced/unspliced/ambiguous layers come
     from the STARsolo backend (fastq_to_object(..., backend='starsolo')).
+
+    Parameters
+    ----------
+    sample_id : required
+        Sample name; ASCII letters, digits, underscore and hyphen only. Must equal the FASTQ
+        filename prefix; passed as ``--id`` and ``--sample``.
+    fastq_dir : required
+        Existing directory containing the FASTQ files.
+    transcriptome : required
+        Existing Cell Ranger reference directory (``--transcriptome``). Sizes of ``star/Genome``,
+        ``SA``, ``SAindex`` enter the resource check.
+    output_dir : required
+        Directory in which the run directory ``<output_dir>/<sample_id>`` is planned.
+    cellranger : default 'cellranger'
+        Cell Ranger executable name or path.
+    n_jobs : default None
+        Cores (``--localcores``); resolved by ``resolve_fastq_resources``.
+    memory_gb : default None
+        Memory budget in GiB (``--localmem``); explicit value selects manual resource mode.
+    include_introns : default True
+        Bool passed as ``--include-introns true/false``.
+    chemistry : default 'auto'
+        Value passed verbatim as Cell Ranger ``--chemistry``.
+    total_memory_gb : default None
+        Physical RAM override for auto resource mode.
+
+    Returns
+    -------
+    ``dict`` plan with keys including ``resources``, ``max_concurrent_samples``, ``create_bam``,
+    ``sample_id``, ``fastq_dir``, ``transcriptome``, ``include_introns``, ``chemistry``,
+    ``n_jobs``, ``memory_gb``, ``output_dir``, ``run_dir``, ``matrix_dir``, ``matrix_h5``,
+    ``matrix_path``, ``bam``, ``steps`` (argv and cwd) and ``tools``.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import plan_cellranger_workflow
+    >>> plan = plan_cellranger_workflow('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', n_jobs=16, memory_gb=64)
     """
     resources = resolve_fastq_resources(
         memory_gb=memory_gb,
@@ -322,7 +395,26 @@ def plan_cellranger_workflow(
 
 @single_threaded
 def execute_cellranger_workflow(plan, *, run=False):
-    """Execute a canonical Cell Ranger count plan; run=False returns the plan unchanged."""
+    """Execute a canonical Cell Ranger count plan; run=False returns the plan unchanged.
+
+    Parameters
+    ----------
+    plan : required
+        Plan returned by ``plan_cellranger_workflow``.
+    run : default False
+        Bool; ``True`` launches Cell Ranger.
+
+    Returns
+    -------
+    the input plan (``run=False``) or the canonical plan updated with execution fields (resolved
+    tool path, ``matrix_path``, ``log_redaction``).
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import plan_cellranger_workflow, execute_cellranger_workflow
+    >>> plan = plan_cellranger_workflow('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', memory_gb=64)
+    >>> plan = execute_cellranger_workflow(plan, run=True)
+    """
     if type(run) is not bool:
         raise ValueError('run must be bool')
     if not run:
@@ -470,6 +562,37 @@ def fastq_to_h5ad(
 
     backend has the same explicit choices as fastq_to_object. 'both' needs an
     output_h5ad mapping and returns {'cellranger': AnnData, 'starsolo': AnnData}.
+
+    Parameters
+    ----------
+    sample_id : required
+        As in ``fastq_to_object``.
+    fastq_dir : required
+        As in ``fastq_to_object``.
+    transcriptome : required
+        As in ``fastq_to_object``.
+    output_dir : required
+        As in ``fastq_to_object``.
+    output_h5ad : required
+        Required save path (not ``None``); for ``backend='both'`` a mapping with exactly the keys
+        ``'cellranger'`` and ``'starsolo'``. Existing files are not overwritten.
+    backend : default None
+        Required; ``'cellranger'``, ``'starsolo'`` or ``'both'`` (``None`` raises ``ValueError``).
+    run : default False
+        Bool; ``False`` returns the plan.
+    **kwargs
+        Forwarded to ``fastq_to_object``.
+
+    Returns
+    -------
+    the plan when ``run=False``; otherwise ``AnnData``, or for ``backend='both'`` a ``dict``
+    ``{'cellranger': AnnData, 'starsolo': AnnData}``.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import fastq_to_h5ad
+    >>> adata = fastq_to_h5ad('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/',
+    ...                       output_h5ad='PBMC1.h5ad', backend='cellranger', run=True)
     """
     if output_h5ad is None:
         raise ValueError('output_h5ad is required for fastq_to_h5ad')
@@ -503,7 +626,46 @@ def run_cellranger_workflow(
     total_memory_gb=None,
     run=False,
 ):
-    """规划或仅运行 Cell Ranger count；保留原生 H5、MTX 与 BAM。"""
+    """规划或仅运行 Cell Ranger count；保留原生 H5、MTX 与 BAM。
+
+    Parameters
+    ----------
+    sample_id : required
+        As in ``plan_cellranger_workflow``.
+    fastq_dir : required
+        As in ``plan_cellranger_workflow``.
+    transcriptome : required
+        As in ``plan_cellranger_workflow``.
+    output_dir : required
+        As in ``plan_cellranger_workflow``; a ``logs/`` subdirectory receives
+        ``<sample_id>_cellranger_count.log``.
+    cellranger : default 'cellranger'
+        Cell Ranger executable name or path; must be on ``PATH`` when ``run=True``.
+    n_jobs : default None
+        As in ``plan_cellranger_workflow``.
+    memory_gb : default None
+        As in ``plan_cellranger_workflow``.
+    include_introns : default True
+        As in ``plan_cellranger_workflow``.
+    chemistry : default 'auto'
+        As in ``plan_cellranger_workflow``.
+    total_memory_gb : default None
+        As in ``plan_cellranger_workflow``.
+    run : default False
+        Bool; ``True`` launches Cell Ranger and checks that the BAM and a filtered H5 or complete
+        MTX exist.
+
+    Returns
+    -------
+    ``dict`` plan (same keys as ``plan_cellranger_workflow``); after ``run=True``, ``matrix_path``
+    points to the produced H5 (else MTX directory), ``tools`` holds the resolved executable and
+    ``log_redaction`` lists the redacted log lines per file.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import run_cellranger_workflow
+    >>> plan = run_cellranger_workflow('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', memory_gb=64, run=True)
+    """
     if type(run) is not bool:
         raise ValueError('run must be bool')
     plan = _plan_count(
@@ -597,6 +759,68 @@ def fastq_to_object(
     spliced/unspliced/ambiguous layers) or 'both' (independent objects keyed
     by backend). The None sentinel only exists to raise a ValueError listing
     the choices; it is not a usable default.
+
+    Parameters
+    ----------
+    sample_id : required
+        Sample name; ASCII letters, digits, underscore and hyphen; must equal the FASTQ filename
+        prefix.
+    fastq_dir : required
+        Directory with paired ``<sample_id>_S<n>_L<nnn>_R1/R2_<nnn>.fastq[.gz]`` files.
+    transcriptome : required
+        Cell Ranger reference directory; required for ``'cellranger'`` and ``'both'``, may be
+        ``None`` for ``'starsolo'``.
+    output_dir : required
+        Parent directory for the native run directory/directories.
+    backend : default None
+        Required; ``'cellranger'``, ``'starsolo'`` or ``'both'``. ``None`` or another value raises
+        ``ValueError`` (``'velocyto'`` was removed).
+    cellranger : default 'cellranger'
+        Cell Ranger executable name or path.
+    samtools : default 'samtools'
+        samtools executable used by STARsolo for BAM ``quickcheck``, ``index`` and ``idxstats``.
+    n_jobs : default None
+        Cores; resolved by ``resolve_fastq_resources``.
+    memory_gb : default None
+        Memory budget in GiB; explicit value selects manual resource mode.
+    include_introns : default True
+        Cell Ranger ``--include-introns`` value (not equivalent to spliced + unspliced).
+    chemistry : default 'auto'
+        Cell Ranger ``--chemistry`` value.
+    output_h5ad : default None
+        Optional explicit save path (parent must exist, never overwritten). For ``'both'``, a
+        mapping with exactly the keys ``'cellranger'`` and ``'starsolo'`` to distinct paths; must
+        not overlap a run directory.
+    run : default False
+        Bool; ``False`` returns the plan(s) only.
+    star : default 'STAR'
+        STAR executable name or path.
+    starsolo_genome_dir : default None
+        STAR genome index directory with ``Genome``, ``SA``, ``SAindex``, ``genomeParameters.txt``;
+        required for STARsolo and never inferred from ``transcriptome``.
+    starsolo_whitelist : default None
+        Uncompressed ``.txt`` cell-barcode whitelist; required for STARsolo.
+    starsolo_chemistry : default None
+        Required for STARsolo; ``'10x_3prime_v2'`` (UMI length 10) or ``'10x_3prime_v3'`` (UMI
+        length 12).
+    starsolo_strand : default 'Forward'
+        STARsolo ``--soloStrand``; ``'Forward'``, ``'Reverse'`` or ``'Unstranded'``.
+    bam_sort_memory_gb : default None
+        STARsolo BAM sorting memory (GiB); at most half of the budget.
+    total_memory_gb : default None
+        Physical RAM override for auto resource mode.
+
+    Returns
+    -------
+    with ``run=False``, the plan ``dict`` (for ``'both'``, ``{'cellranger': plan, 'starsolo':
+    plan}``); with ``run=True``, a ``ScTidyObject`` (for ``'both'``, ``{'cellranger': ScTidyObject,
+    'starsolo': ScTidyObject}``). Provenance (paths, argv, BAM, tools, resources) is stored in
+    ``adata.uns['sctidy']['fastq_workflow']``.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import fastq_to_object
+    >>> obj = fastq_to_object('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', backend='cellranger', run=True)
     """
     from collections.abc import Mapping
     from sctidy.starsolo_workflow import _preflight, _destination

@@ -65,6 +65,48 @@ def find_spatially_variable_features(data, *, source, features, coordinate_key,
     Constants/nonfinite marks remain rows with NA metrics and nullable flags.
     Sparse expression is densified one selected feature at a time, not globally.
     Pair support is quadratic in the worst case and guarded by max_pairs.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        Expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; must be real numeric in-memory
+        storage.
+    features : required
+        Nonempty list of unique exact feature IDs of the source; output keeps this order.
+    coordinate_key : required
+        ``obsm`` key of a finite real n x 2 coordinate matrix; selected points must be
+        noncoincident and span a positive-area bounding box.
+    library_column : required
+        ``obs`` column identifying libraries; must have no missing values.
+    library : required
+        Scalar value of ``library_column`` selecting the single library to analyse (at least three
+        observations).
+    units : required
+        Nonblank string describing coordinate units; recorded in ``attrs``, no conversion is done.
+    r_metric : default 5.0
+        Nonnegative real distance (in coordinate units) at which the variogram is read; the nearest
+        grid radius is used, clamped to the grid endpoints.
+    n_features : default 2000
+        Non-negative integer; at most this many valid top-ranked features are flagged
+        ``spatially_variable=True`` (not a significance threshold; ``0`` flags none).
+    max_pairs : default 2000000
+        Positive integer upper bound on ordered close coordinate pairs, checked before pair arrays
+        are allocated; exceeding it raises ``ValueError``.
+
+    Returns
+    -------
+    DataFrame in requested feature order with columns ``feature_id``, ``library``, ``n_obs``,
+    ``r_metric``, ``r_requested``, ``r_used``, ``status`` (``'ok'``, ``'constant'``,
+    ``'nonfinite'``, ``'numeric_overflow'``, ``'insufficient_density'``), ``rank`` (nullable Int64)
+    and ``spatially_variable`` (nullable boolean); method metadata is stored in ``attrs``.
+    Undefined rows keep NA metric, rank and flag.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_variable_features import find_spatially_variable_features
+    >>> svf = find_spatially_variable_features(spatial, source='layer:lognorm', features=['IFIT1', 'ISG15', 'MX1'], coordinate_key='spatial', library_column='library_id', library='slice1', units='pixel', r_metric=100.0)
     """
     a = _native(data)
     n_features = _positive_int(n_features, 'n_features', minimum=0)

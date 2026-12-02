@@ -74,6 +74,53 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     only when ``missing='flag'``. Fixed bounds are inclusive; MAD uses the same
     1.4826 consistency constant and explicit batch column as FilterQC. This
     function never calls a doublet method.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory) with the metrics in ``obs``. The return type
+        matches the input.
+    method : default 'mad'
+        ``'mad'`` or ``'fixed'``.
+    thresholds : default None
+        For ``'fixed'``: nonempty dict ``{metric: (lower, upper)}`` (finite bounds or ``None``, at
+        least one bound). Must be ``None`` for ``'mad'``.
+    qc_columns : default None
+        For ``'mad'``: obs metric columns. ``None`` uses ``nFeature_<assay>``, ``nCount_<assay>``
+        and ``pct_mt``. Must be ``None`` for ``'fixed'``.
+    batch_column : default None
+        Obs column defining batches for per-batch bounds; ``None`` uses one batch.
+    n_mads : default 4
+        Finite positive number of scaled MADs.
+    directions : default None
+        For ``'mad'``: ``'both'``, ``'lower'`` or ``'higher'`` as one string or a dict covering
+        exactly the metrics. ``None`` uses ``'both'`` for count metrics and ``'higher'`` otherwise.
+    log_columns : default None
+        For ``'mad'``: subset of metrics evaluated on ``log10(x + 1)``. ``None`` uses the count
+        metrics among them.
+    min_cells : default 3
+        Integer >= 1 (MAD only): minimum non-missing values per batch and metric; fewer raises.
+    missing : default 'error'
+        ``'error'`` (raise if any selected metric is missing) or ``'flag'`` (mark the value
+        ``missing`` and set ``qc_missing``).
+    review_metrics : default None
+        Subset of the selected metrics whose high outliers are review-only instead of failures.
+        ``None`` uses the ``nCount_*``/``nFeature_*`` metrics among them.
+    overwrite : default False
+        Python bool. Must be ``True`` when flag output columns or a ``qc_flags`` record already
+        exist (existing flag columns are then dropped first).
+    inplace : default False
+        Python bool. ``True`` writes into the input and returns it.
+
+    Returns
+    -------
+    Same type as ``data`` with the flag columns in ``obs`` and ``uns['sctidy']['qc_flags']`` (keys
+    ``config``, ``thresholds``, ``summary``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_flags import flag_sc_qc
+    >>> adata = flag_sc_qc(adata, method='mad', batch_column='sample', missing='flag')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
@@ -224,6 +271,36 @@ def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_revie
     metric was missing (``qc_missing``). Per-sample counts use the explicit
     ``sample_column`` or one ``all_cells`` aggregate; a sample/library
     equivalence is never assumed.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory).
+    flag_column : default 'qc_flag'
+        Existing nonmissing boolean obs column; ``True`` cells are removed.
+    review_column : default 'qc_review'
+        Existing nonmissing boolean obs column used only when ``exclude_review=True``.
+    exclude_review : default False
+        Python bool. ``True`` also removes cells flagged in ``review_column`` and, if present, in
+        ``qc_missing``.
+    sample_column : default None
+        Obs column used for per-sample counts in the audit; ``None`` gives one ``all_cells`` group.
+        Cannot be ``flag``, ``review``, ``keep`` or ``reasons``.
+    overwrite : default False
+        Python bool. Must be ``True`` when a ``qc_flag_filter`` record already exists.
+    inplace : default False
+        Python bool. ``True`` subsets the input (a wrapper's internal ``adata`` is replaced) and
+        returns it.
+
+    Returns
+    -------
+    Same type as ``data``, subset to the kept cells, with the audit (keys ``config``, ``summary``,
+    ``reasons``, ``cells``) in ``uns['sctidy']['qc_flag_filter']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_flags import filter_flagged_cells
+    >>> adata = filter_flagged_cells(adata, exclude_review=False, sample_column='sample')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace),
@@ -358,6 +435,27 @@ def summarize_cell_retention(data, *, sample_column=None):
     Returns a dict with per-cell rows, a reconciled summary, recorded stage
     provenance, chain verification and conflict rows. Missing stage history is
     reported as unknown; it is never inferred or back-filled.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory).
+    sample_column : default None
+        Existing obs column providing sample labels (also read from recorded audits when present;
+        conflicting labels are reported). ``None`` assigns all cells to ``all_cells``; removed
+        cells without a recorded label get ``unknown``.
+
+    Returns
+    -------
+    ``dict`` with keys ``cells`` (per-cell DataFrame: ``sample_id``, ``current``, ``qc_status``,
+    ``doublet_status``, ``removed_by``), ``summary`` (counts by sample and status), ``stages``
+    (counted universe, retained and removal-reason counts), ``chain_verified`` (bool),
+    ``reconciles`` (bool) and ``conflicts`` (DataFrame of ``cell_id``, ``issue``, ``detail``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_flags import summarize_cell_retention
+    >>> table = summarize_cell_retention(adata, sample_column='sample')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     wrapper = isinstance(data, ScTidyObject)

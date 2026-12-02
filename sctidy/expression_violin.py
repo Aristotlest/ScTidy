@@ -500,6 +500,64 @@ def prepare_bulk_violin(expression_data, sample_metadata, features, comparisons,
     the default palette is ``colorRampPalette(c("#4C78A8", "#E45756",
     "#59A14F"))`` over the comparison groups in comparison order (faceted:
     ``hcl.colors(n, "Dark 3")`` over the final group order).
+
+    Parameters
+    ----------
+    expression_data : required
+        Genes x samples ``DataFrame`` (with a gene ID column or gene index) or a 2-D numeric NumPy
+        array (requires ``row_names`` and ``sample_names``); no infinite values.
+    sample_metadata : required
+        ``DataFrame`` with unique columns including ``sample_column`` and ``groupby``; every
+        expression sample must have a row.
+    features : required
+        Unique non-empty feature IDs to plot.
+    comparisons : required
+        Non-empty list of unique unordered two-group pairs.
+    gene_column : default 0
+        Column name or zero-based position of gene IDs (R is 1-based); if that position holds a
+        numeric column, the index is used as gene IDs.
+    sample_column : default 'sample_id'
+        Metadata column with unique non-empty sample IDs.
+    groupby : default 'groups_'
+        Metadata column with non-missing group labels.
+    log_transform : default True
+        Bool; apply ``log2(x+1)`` (requires non-negative values; y title ``log2(TPM + 1)``);
+        ``False`` for already-log data (y title ``Expression``).
+    feature_aliases : default None
+        Mapping requested symbol -> actual row ID, used when the requested symbol is absent.
+    point_size : default 1.0
+        Non-negative jitter point size stored for plotting.
+    plot_n_columns : default 5
+        Positive integer number of feature panels per row.
+    p_value_label_offset : default 0.12
+        Non-negative relative offset of p-value labels above the data.
+    random_seed : default 42
+        Non-negative 32-bit integer seed for the plot jitter.
+    color_values : default None
+        Mapping group -> colour covering all groups, or one colour per group in final group order;
+        ``None`` uses the R default palette.
+    row_names : default None
+        Gene IDs for NumPy array input.
+    sample_names : default None
+        Sample IDs for NumPy array input.
+    group_order : default None
+        Groups to place first in this order; other comparison groups follow.
+    facet_column : default None
+        Optional categorical metadata column (non-missing labels) aligned by sample ID; tests run
+        per feature x facet x comparison.
+    facet_n_columns : default None
+        Positive integer number of facet panels per row.
+
+    Returns
+    -------
+    ``dict`` with ``'stats'``, ``'df'`` (long sample table), ``'sample_metadata'``, ``'palette'``,
+    ``'log_transform'``, ``'point_size'``, ``'plot_n_columns'``, ``'random_seed'``, plus
+    ``'facet_column'`` and ``'facet_n_columns'`` when faceted.
+
+    Examples
+    --------
+    >>> from sctidy.expression_violin import prepare_bulk_violin
+    >>> prepared = prepare_bulk_violin(bulk_expression, sample_metadata, ['CD3E', 'MS4A1'], [('tumor', 'normal')], groupby='condition')
     """
     requested = nonempty_strings(features, 'features', unique=True)
     nonempty_strings([sample_column, groupby], 'metadata column names', unique=True)
@@ -675,7 +733,23 @@ _BULK_PREPARED_KEYS = ('stats', 'df', 'sample_metadata', 'palette', 'log_transfo
 @single_threaded
 def plot_bulk_violin(prepared):
     """Render :func:`prepare_bulk_violin` output (tests, styling and facets are
-    decided there); returns the plot. No file I/O."""
+    decided there); returns the plot. No file I/O.
+
+    Parameters
+    ----------
+    prepared : required
+        Dict returned by ``prepare_bulk_violin``.
+
+    Returns
+    -------
+    plotnine plot object.
+
+    Examples
+    --------
+    >>> from sctidy.expression_violin import prepare_bulk_violin, plot_bulk_violin
+    >>> prepared = prepare_bulk_violin(bulk_expression, sample_metadata, ['CD3E', 'MS4A1'], [('tumor', 'normal')], groupby='condition')
+    >>> fig = plot_bulk_violin(prepared)
+    """
     if not isinstance(prepared, dict) or any(k not in prepared for k in _BULK_PREPARED_KEYS):
         raise TypeError('prepared must be the dict returned by prepare_bulk_violin(...)')
     return _plot_bulk(prepared) if prepared.get('facet_column') is None else _plot_bulk_faceted(prepared)
@@ -759,6 +833,33 @@ def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
     Numeric metadata features require source='obs'; genes require X/raw/layer.
     ``facet_column`` adds a categorical ``facet_value`` column (categorical obs
     categories intersected with observed labels, else first-appearance order).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` for genes, or ``'obs'`` for numeric metadata
+        features.
+    features : required
+        Feature IDs (or ``obs`` column names with ``source='obs'``); must differ from ``groupby``.
+    groupby : required
+        ``obs`` column with group labels (whitespace stripped; empty labels excluded). Groups are
+        sorted.
+    group_order : default None
+        Groups to place first in this order; others follow.
+    facet_column : default None
+        Optional categorical ``obs`` column (non-missing labels) added as ``facet_value``.
+
+    Returns
+    -------
+    ``DataFrame`` with ``obs:*`` columns, ``cell_id``, ``feature``, ``group``, ``value``,
+    ``selected`` (and ``facet_value``); settings in ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.expression_violin import prepare_seurat_violin
+    >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     if isinstance(data, ScTidyObject):
@@ -838,6 +939,26 @@ def compare_seurat_violin_groups(table, *, comparisons):
 
     Faceted tables (``attrs['facet_column']``) test feature x facet_value x
     comparison with testability states; BH n = features x facets x comparisons.
+
+    Parameters
+    ----------
+    table : required
+        Result of ``prepare_seurat_violin``.
+    comparisons : required
+        Non-empty list of unique unordered two-group pairs; groups must be observed for each
+        feature.
+
+    Returns
+    -------
+    ``DataFrame`` with ``feature``, ``group1``, ``group2``, ``p_value``, ``fdr``, ``label``
+    (faceted: also ``facet_value``, counts, medians and ``testability``). ``fdr`` is R's ``p_fdr``
+    (BH, ``p.adjust(method = "fdr")``); the plot label text keeps R's ``"p_fdr = ..."``.
+
+    Examples
+    --------
+    >>> from sctidy.expression_violin import prepare_seurat_violin, compare_seurat_violin_groups
+    >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> stats = compare_seurat_violin_groups(table, comparisons=[('T cells', 'B cells')])
     """
     pairs = _pairs(comparisons)
     if table.attrs.get('facet_column') is not None:
@@ -927,6 +1048,36 @@ def plot_seurat_violin(table, *, stats=None, point_size=.02, plot_n_columns=None
     Faceted tables draw one plot per feature with an inner
     ``facet_wrap(~facet_value, ncol=facet_n_columns, drop=False)`` and default
     ``hcl.colors(n, "Dark 3")`` fill over all groups.
+
+    Parameters
+    ----------
+    table : required
+        Result of ``prepare_seurat_violin``.
+    stats : default None
+        Optional result of ``compare_seurat_violin_groups`` used for brackets and labels.
+    point_size : default 0.02
+        Non-negative jitter point size.
+    plot_n_columns : default None
+        Positive integer plots per row (default ``min(n_features, 3)``).
+    p_value_label_offset : default 0.03
+        Non-negative label offset as a fraction of the y range.
+    random_seed : default 42
+        Non-negative 32-bit integer seed for the jitter.
+    color_values : default None
+        Mapping group -> colour or a colour sequence, resolved against the first feature's groups;
+        ``None`` uses the ggplot hue palette (faceted: ``hcl.colors(n, "Dark 3")``).
+    facet_n_columns : default None
+        Positive integer facet panels per row for faceted tables.
+
+    Returns
+    -------
+    plotnine plot or composition of per-feature plots.
+
+    Examples
+    --------
+    >>> from sctidy.expression_violin import prepare_seurat_violin, plot_seurat_violin
+    >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> fig = plot_seurat_violin(table, plot_n_columns=2)
     """
     point_size=_real(point_size,'point_size')
     offset=_real(p_value_label_offset,'p_value_label_offset')
@@ -1076,6 +1227,59 @@ def plot_expression_violin(data, features, groupby='groups_', comparisons=None, 
     inner facet wrap (``facet_n_columns`` panels per row, strip
     ``"<facet_column> = <level>"``), arranged ``plot_n_columns`` per row.
     ``facet_column=None`` keeps the non-faceted behavior unchanged.
+
+    Parameters
+    ----------
+    data : required
+        AnnData/``ScTidyObject`` (cells) or a bulk genes x samples ``DataFrame``/NumPy array.
+    features : required
+        Unique feature IDs.
+    groupby : default 'groups_'
+        Group column (``obs`` for cells, ``sample_metadata`` for bulk).
+    comparisons : default None
+        Unique unordered group pairs; required for bulk, optional for cells.
+    sample_metadata : default None
+        Bulk only: sample metadata ``DataFrame``; must be ``None`` for AnnData.
+    source : default None
+        Cells only: ``'X'``, ``'raw'``, ``'layer:<key>'`` or ``'obs'``; must be ``None`` for bulk.
+    group_order : default None
+        Groups to place first in this order.
+    plot_n_columns : default None
+        Plots per row; ``None`` gives at most 3 (cells), 5 (bulk) or ``min(n, 5)`` (faceted bulk).
+    point_size : default None
+        Jitter point size; ``None`` gives 0.02 (cells) or 1.0 (bulk).
+    p_value_label_offset : default None
+        Label offset; ``None`` gives 0.03 (cells) or 0.12 (bulk).
+    random_seed : default 42
+        Seed for the local plot jitter.
+    color_values : default None
+        Mapping group -> colour or a colour sequence in final group order; ``None`` keeps R
+        defaults.
+    gene_column : default 0
+        Bulk only: gene ID column name or zero-based position.
+    sample_column : default 'sample_id'
+        Bulk only: metadata sample ID column.
+    log_transform : default True
+        Bulk only: apply ``log2(x+1)``; ignored for cells.
+    feature_aliases : default None
+        Bulk only: mapping requested -> actual feature IDs.
+    row_names : default None
+        Bulk NumPy input only: gene IDs.
+    sample_names : default None
+        Bulk NumPy input only: sample IDs.
+    facet_column : default None
+        Optional categorical metadata column for faceted plots and per-facet tests.
+    facet_n_columns : default None
+        Positive integer facet panels per row.
+
+    Returns
+    -------
+    ``dict`` with ``'plot'``, ``'stats'``, ``'df'``, plus ``'sample_metadata'`` for bulk input.
+
+    Examples
+    --------
+    >>> from sctidy.expression_violin import plot_expression_violin
+    >>> violin = plot_expression_violin(adata, ['CD3E', 'MS4A1'], groupby='celltype', comparisons=[('T cells', 'B cells')], source='layer:lognorm')
     """
     from anndata import AnnData
     from sctidy.sc_tidy_object import ScTidyObject

@@ -137,6 +137,58 @@ def run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony
     1e-4 for harmonypy and 1e-2 for harmony_r). Technical batch selection and
     batch/condition confounding assessment remain the caller's responsibility.
     Existing graphs are retained, not recomputed or certified valid.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned). Backed objects and inplace views are
+        rejected.
+    batch_column : required
+        Existing obs column with at least two batches of finite numbers or nonempty strings (no
+        missing, bool or mixed values).
+    reduction : default 'pca'
+        Lowercase reduction name of the input embedding (e.g. ``'pca'`` reads ``obsm['X_pca']``).
+    key_added : default 'X_pca_harmony'
+        Exact output obsm key (no ``X_`` prefix added); nonblank, no whitespace or slash; must not
+        be the source or another protected representation.
+    random_seed : default 0
+        Integer seed in [0, 2**32-1] (``harmonypy``) or [0, 2**31-1] (``harmony_r``).
+    theta : default None
+        Scalar diversity penalty (0 or positive); ``None`` keeps the backend default.
+    lamb : default None
+        Scalar positive ridge penalty; ``None`` keeps the backend default (1 in harmonypy;
+        automatic lambda in ``harmony_r``).
+    sigma : default 0.1
+        Positive soft-clustering width.
+    n_clusters : default None
+        Number of clusters in [2, n_obs]; ``None`` uses ``min(round(n_obs/30), 100)`` and raises if
+        that is below 2.
+    max_iter_harmony : default 10
+        Positive integer maximum Harmony iterations.
+    max_iter_kmeans : default 20
+        Positive integer maximum clustering iterations per round.
+    epsilon_harmony : default None
+        Positive Harmony convergence tolerance; ``None`` gives 1e-4 (``harmonypy``) or 1e-2
+        (``harmony_r``).
+    epsilon_cluster : default 1e-05
+        Positive clustering convergence tolerance.
+    backend : default 'harmonypy'
+        ``'harmonypy'`` or ``'harmony_r'``.
+    overwrite : default False
+        Allow replacing an existing ``obsm[key_added]``.
+    inplace : default False
+        Modify and return ``data`` instead of an independent copy.
+
+    Returns
+    -------
+    Object of the input type with the corrected embedding in ``obsm[key_added]`` and the
+    configuration (including convergence status) in
+    ``uns['sctidy']['integration']['run_harmony']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_integration import run_harmony
+    >>> adata = run_harmony(adata, batch_column='sample', reduction='pca', key_added='X_pca_harmony')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     wrapped = isinstance(data, ScTidyObject)

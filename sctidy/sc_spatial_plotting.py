@@ -167,6 +167,62 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
     given, must select the same column) and orders Split by its levels.
     Otherwise Split levels are the categories of a categorical column or the
     code-point sorted labels of a string column (R ``facet_wrap`` order).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    coordinate_key : default None
+        ``obsm`` key whose first two columns are x then y. Exactly one of ``coordinate_key`` or
+        ``coordinate_columns`` is required. With ``visium``, must hold full-resolution pixel
+        coordinates (column, row).
+    coordinate_columns : default None
+        Two ``obs`` column names (x then y).
+    cell_type_column : default None
+        ``obs`` column for a categorical colour plot. Exactly one of ``cell_type_column`` or
+        ``features`` is required.
+    features : default None
+        Feature name or list of names for continuous colour plots; one panel per feature.
+    source : default None
+        Required with ``features``: ``'X'``, ``'raw'``, ``'layer:<key>'`` or ``'obs'`` (read
+        features as numeric ``obs`` columns). Must be ``None`` for categorical plots.
+    split_by : default None
+        Optional ``obs`` column whose values define facets (missing values kept in a final "NA"
+        facet); levels are categories, or sorted labels for strings.
+    max_cell_count : default 200000
+        Positive integer; when there are more observations, this many are sampled with the
+        R-compatible RNG. ``None`` disables sampling.
+    random_seed : default 42
+        Integer in 0..2147483647 for the sampling RNG.
+    order : default False
+        Bool stored in the result; when ``True``, drawing stably sorts points by feature value.
+        Rejected on the Visium path.
+    library_column : default None
+        ``obs`` column of library IDs; used together with ``image_mapping`` for multiple
+        libraries/images.
+    image_mapping : default None
+        Mapping ``{image_id: {'library', 'coordinate_unit', 'y_direction' ('up'/'down'), optional
+        'image', 'image_extent'}}`` covering every observed library; coordinates are never
+        transformed or combined.
+    facet_column : default None
+        Categorical ``obs`` column with nonmissing nonblank labels; sets ``split_by`` to this
+        column (a given ``split_by`` must match) and orders facets by its levels.
+    visium : default None
+        Dict ``{'library_id': key of uns['spatial'], 'image_scale': 'lowres' or 'hires',
+        'pt_size_factor': ...}`` selecting the native Seurat image path for one Visium library;
+        ``order`` and ``image_mapping`` are rejected there.
+
+    Returns
+    -------
+    dict with ``panels`` (per colour name: ``df`` table, ``continuous``, ``color_name``,
+    ``factor_levels``), ``metadata`` (detached copy of ``obs``), ``split_by``, ``source``,
+    ``coordinate_key``, ``coordinate_columns``, ``order``, ``seed``, ``max_cell_count``, plus
+    ``facet_column``, ``library_column``/``image_mapping`` or Visium entries when used.
+
+    Examples
+    --------
+    >>> from sctidy.sc_spatial_plotting import prepare_seurat_spatial
+    >>> prepared = prepare_seurat_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     if isinstance(data, ScTidyObject):
@@ -669,6 +725,46 @@ def plot_seurat_spatial(prepared, *, y_direction=None, point_size=1, point_alpha
     Mapped preparations use each image's direction/extent and require leaving
     y_direction/image/image_extent unset here. Each image has isolated axes;
     color scales are shared per feature across libraries and split facets.
+
+    Parameters
+    ----------
+    prepared : required
+        Dict returned by ``prepare_seurat_spatial``.
+    y_direction : default None
+        ``'up'`` (as R) or ``'down'`` (reverses y); required on the coordinate fallback path; must
+        be unset for Visium and image-mapped preparations.
+    point_size : default 1
+        Positive point size (drawn as ``point_size / 5``); must stay at default on the Visium path.
+    point_alpha : default 0.8
+        Point opacity in (0, 1]; must stay at default on the Visium path.
+    color_values : default None
+        Categorical colours: named (possibly partial) mapping or unnamed per-level list. Rejected
+        for feature plots.
+    expression_range : default None
+        Two finite increasing numbers used as continuous colour limits (values squished). Feature
+        plots only; on the native Visium image path rejected unless one plot is faceted.
+    expression_colors : default None
+        At least two colours for the continuous gradient instead of viridis. Feature plots only; on
+        the native Visium image path rejected unless one plot is faceted.
+    plot_n_columns : default None
+        Positive integer number of columns when several plots are wrapped; default ``min(4, n)``.
+    title : default None
+        String title for a single plot; rejected with several features (each is titled by its
+        feature).
+    image : default None
+        One caller-registered RGB/RGBA array drawn under every panel on the fallback path (Python
+        extension).
+    image_extent : default None
+        ``(xmin, xmax, ymin, ymax)`` extent of ``image``.
+
+    Returns
+    -------
+    plotnine ``ggplot`` for a single plot, or a plotnine composition wrapping several plots.
+
+    Examples
+    --------
+    >>> from sctidy.sc_spatial_plotting import plot_seurat_spatial
+    >>> fig = plot_seurat_spatial(prepared, y_direction='down', point_size=1)
     """
     if 'image_mapping' in prepared:
         return _plot_images(prepared, y_direction=y_direction, image=image,

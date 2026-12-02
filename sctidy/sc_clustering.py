@@ -68,6 +68,57 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     multilevel Louvain (``dimensionality.cluster_louvain``; not the vtraag
     ``louvain`` package, so labels may differ from scanpy's default flavor).
     An existing column with the same name raises unless ``overwrite=True``.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned).
+    reduction : default 'pca_harmony'
+        Reduction name of the input embedding; the default reads ``obsm['X_pca_harmony']`` and
+        raises if missing.
+    resolutions : default (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+        Nonempty sequence of unique positive resolutions.
+    n_pcs : default None
+        Number of leading embedding dimensions; ``None`` uses all.
+    neighbors_key : default 'neighbors'
+        Name of the neighbours graph family to write.
+    cluster_method : default 'leiden'
+        ``'leiden'`` (igraph Leiden) or ``'louvain'`` (igraph multilevel Louvain,
+        ``cluster_louvain``).
+    cluster_prefix : default None
+        Optional prefix prepended to label columns (``'harmony'`` gives
+        ``harmony_scanpy_leiden_res_0_8``).
+    umap_key : default 'umap'
+        UMAP output name (``obsm['X_<umap_key>']``, ``uns[umap_key]``).
+    n_neighbors : default 15
+        Integer in [2, n_obs-1].
+    min_dist : default 0.5
+        Finite real between 0 and ``spread``.
+    spread : default 1.0
+        Positive real.
+    random_seed : default 0
+        Integer seed in [0, 2**32-1] for graph, clustering and UMAP.
+    default_resolution : default None
+        Resolution (matching exactly one requested value) whose labels are copied to
+        ``identity_column`` and set as active identities; must be given together with
+        ``identity_column``.
+    identity_column : default None
+        New obs column for the selected labels; requires ``default_resolution``.
+    overwrite : default False
+        Allow replacing outputs owned by an earlier run.
+    inplace : default False
+        Modify and return ``data`` instead of an independent copy.
+
+    Returns
+    -------
+    Object of the input type with the graph, one categorical label column per resolution, the UMAP
+    embedding, optional identity column, and the latest configuration in
+    ``uns['sctidy']['clustering']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_clustering import run_clustering
+    >>> adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     wrapped = isinstance(data, ScTidyObject)

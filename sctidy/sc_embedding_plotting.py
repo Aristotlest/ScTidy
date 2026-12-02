@@ -37,6 +37,46 @@ def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
     With several features it is kept for every feature panel, so panels follow
     the facet levels (deliberate deviation: R's recursion drops facet_column
     and falls back to first appearance).
+
+    Parameters
+    ----------
+    adata : required
+        AnnData with the reduction in ``obsm``.
+    reduction : default 'umap'
+        Lowercase reduction name (``'umap'`` reads ``obsm['X_umap']``); the first two dimensions
+        are used.
+    cell_type_column : default None
+        Categorical ``obs`` column to colour by; exactly one of this and ``features`` is required.
+    features : default None
+        One feature name (continuous colouring) or a sequence of names, which returns one prepared
+        panel per feature.
+    source : default None
+        Required for gene features: ``'X'``, ``'raw'`` or ``'layer:<key>'``; ``'obs'`` reads a
+        numeric ``obs`` column.
+    split_by : default None
+        ``obs`` column defining facet panels; ``True`` means ``'sample_id'``. Split labels of
+        selected cells must be non-missing and non-empty.
+    split_levels : default None
+        Panels to keep and their order (requires ``split_by``); otherwise first appearance or
+        ``facet_column`` levels.
+    filter_unassigned : default False
+        Bool; exclude missing/empty categories instead of labelling them ``'unassigned'``.
+    order : default True
+        Bool; for continuous features, sort cells by value so higher values are drawn last.
+    facet_column : default None
+        Categorical ``obs`` column with non-missing labels; sets ``split_by`` to it (a given
+        ``split_by`` must match) and orders panels by its levels.
+
+    Returns
+    -------
+    ``dict`` with ``'df'``, ``'counts'``, ``'medians'``, ``'continuous'``, ``'color_name'``,
+    ``'reduction'``, ``'split_by'``, ``'dim_names'``, ``'n_invalid'`` (and ``'facet_column'``); for
+    several features ``{'feature_panels': {name: dict}}``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap
+    >>> prepared = prepare_seurat_umap(adata, cell_type_column='celltype', split_by='condition')
     """
     _start(adata)
     if facet_column is not None:
@@ -184,6 +224,47 @@ def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
     their y steps over each facet panel's own drawn <reduction>_2 range (deliberate
     deviation: R uses the whole-plot range for every panel).
     Multiple features: one titled panel per feature, plot_n_columns per row.
+
+    Parameters
+    ----------
+    prepared : required
+        Result of ``prepare_seurat_umap``.
+    point_size : default 0.5
+        Non-negative point size.
+    point_alpha : default 0.6
+        Point alpha in (0, 1].
+    color_values : default None
+        Categorical only: mapping category -> colour (partial; others use the default hue) or a
+        sequence with at least one colour per level.
+    expression_range : default None
+        Continuous only: finite increasing ``(low, high)`` colour limits; out-of-range values are
+        squished.
+    expression_colors : default None
+        Continuous only: at least two colours for the gradient (default viridis).
+    label_repel : default True
+        Bool; draw median group labels (categorical; skipped for ``reduction='spatial'``).
+    show_counts : default True
+        Bool; draw per-group count/percent labels (categorical).
+    count_position : default 25
+        Offset subtracted from the maximum x coordinate to place count labels.
+    axis_labels : default True
+        Bool; show axis titles from ``dim_names``.
+    facet_n_columns : default None
+        Positive integer columns for split panels (default ``min(4, n_panels)``).
+    legend_position : default 'top'
+        ``'top'``, ``'bottom'``, ``'left'``, ``'right'`` or ``'none'``.
+    plot_n_columns : default None
+        Positive integer panels per row for multi-feature input (default ``min(4, n_features)``).
+
+    Returns
+    -------
+    plotnine ``ggplot``, or a plotnine composition of titled panels for multi-feature input.
+
+    Examples
+    --------
+    >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_seurat_umap
+    >>> prepared = prepare_seurat_umap(adata, features='CD3E', source='layer:lognorm')
+    >>> fig = plot_seurat_umap(prepared, point_size=0.3)
     """
     if plot_n_columns is not None:
         from sctidy.sc_regulon_io import _positive_int

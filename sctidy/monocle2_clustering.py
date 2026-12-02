@@ -73,6 +73,37 @@ def prepare_monocle2_knn_graph(embedding, metadata=None, *, cell_ids=None,
     unlike unspecified RANN ties. Querying one row at a time bounds working
     distance memory: no all-pairs distance matrix, even for repeated points.
     Source zero-overlap weight is 1 (NOT mathematical Jaccard zero).
+
+    Parameters
+    ----------
+    embedding : required
+        Cells x dimensions DataFrame (index = barcodes), array with ``cell_ids``, or a dict with
+        ``embedding`` (and ``metadata`` or ``cells``). Values must be finite real numbers.
+    metadata : default None
+        Cell metadata DataFrame with barcodes exactly matching the embedding; taken from the dict
+        when ``embedding`` is a dict. Required otherwise.
+    cell_ids : default None
+        Barcodes for array input; not allowed with a DataFrame.
+    k : default 50
+        Number of neighbours per cell (integer >= 1 and <= n_cells - 2).
+    weight : default False
+        Boolean; if true use neighbour-overlap edge weights, otherwise all weights are 1.
+    neighbors : default None
+        Optional precomputed n x k integer array of zero-based neighbour row indices (unique per
+        row, excluding self); skips the neighbour search.
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the graph memory estimate; exceeded budgets raise
+        ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``cells`` (aligned metadata copy), ``graph`` (igraph Graph), ``edges`` (``from``,
+    ``to``, ``weight``), ``embedding``, ``neighbors``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_clustering import prepare_monocle2_knn_graph
+    >>> knn_graph = prepare_monocle2_knn_graph(embedding_df, metadata, k=20)
     """
     emb, meta = _embedding(embedding, metadata, cell_ids)
     n = len(emb)
@@ -161,6 +192,66 @@ def cluster_monocle2_cells(embedding=None, metadata=None, *, method='leiden',
     ncenter=n_clusters using existing preprocessing and DDRTree (not ordering).
     Leiden ignores graph weights, as the installed source does. quality is raw
     CPM Q, separately from true unweighted modularity; backend optima may differ.
+
+    Parameters
+    ----------
+    embedding : default None
+        Embedding for graph methods, as in ``prepare_monocle2_knn_graph``. Must be ``None`` for
+        ``'DDRTree'`` or when ``graph_result`` is given.
+    metadata : default None
+        Cell metadata DataFrame matching the cells; for ``'DDRTree'`` reuse defaults to
+        ``principal_result['cells']``.
+    method : default 'leiden'
+        One of ``'leiden'``, ``'louvain'``, ``'DDRTree'``.
+    cell_ids : default None
+        Barcodes for array ``embedding``.
+    k : default 50
+        Number of neighbours for the kNN graph; ignored when ``graph_result`` is given (its stored
+        ``k`` is used).
+    weight : default False
+        Boolean; overlap edge weights in the kNN graph (Leiden ignores graph weights); ignored when
+        ``graph_result`` is given (its stored ``weight`` is used).
+    louvain_iter : default 1
+        Integer >= 1. Louvain: number of runs, keeping the highest weighted modularity; Leiden:
+        number of iterations.
+    resolution : default 0.1
+        Finite real CPM resolution for Leiden.
+    random_seed : default 0
+        Integer >= 0 seeding the igraph RNG in the worker process; for ``'DDRTree'`` fits, the
+        DDRTree seed.
+    explicit_cluster : default False
+        Boolean; must be true to replace an existing ``Cluster`` metadata column.
+    principal_result : default None
+        ``'DDRTree'`` only: a DDRTree result or a trajectory dict containing ``ddrtree``, reused
+        without refitting (cannot be combined with ``counts``, ``ordering_genes``, ``n_clusters``,
+        ``ddrtree_options``).
+    counts : default None
+        ``'DDRTree'`` only: raw counts to preprocess with ``prepare_monocle2`` and fit with DDRTree
+        (2 dimensions, ``gamma=100``).
+    ordering_genes : default None
+        ``'DDRTree'`` fit only: ordering genes passed to ``prepare_monocle2``.
+    n_clusters : default None
+        ``'DDRTree'`` fit only: number of principal points (integer >= 2); ``None`` uses
+        ``calculate_monocle2_n_centers``.
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget forwarded to graph construction, preprocessing and DDRTree.
+    ddrtree_options : default None
+        ``'DDRTree'`` fit only: dict limited to ``max_iter``, ``sigma``, ``lambda_value``, ``tol``.
+    graph_result : default None
+        Earlier ``prepare_monocle2_knn_graph`` result; its cached neighbours are revalidated and
+        links rebuilt instead of rerunning the search.
+
+    Returns
+    -------
+    dict as from ``prepare_monocle2_knn_graph`` with ``cells['Cluster']`` added and partition
+    details (``objective``, ``quality``, ``modularity``) in ``diagnostics``; for ``'DDRTree'``,
+    dict with ``cells``, ``graph`` (``None``), ``edges`` (empty), ``embedding``,
+    ``principal_result``, ``preprocessing``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_clustering import cluster_monocle2_cells
+    >>> clusters = cluster_monocle2_cells(embedding_df, metadata, method='leiden', k=20, resolution=0.1)
     """
     if method not in ('leiden', 'louvain', 'DDRTree'):
         raise ValueError('method must be leiden, louvain, or DDRTree')

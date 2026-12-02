@@ -123,6 +123,32 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     suffixes are ignored. The default prefix matches ``find_snn_clusters``
     algorithm 1 (Seurat default); pass e.g. ``'scanpy_leiden_res_'`` for the
     scanpy route.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject``.
+    prefix : default 'seurat_louvain_res_'
+        Prefix of clustering columns ``<prefix><r>`` with a ScTidy resolution token (default
+        matches ``find_snn_clusters``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy route). At
+        least two are required.
+    reduction : default 'umap'
+        Embedding name (``'umap'`` reads ``obsm['X_umap']``).
+    components : default (0, 1)
+        Two zero-based embedding components used as x and y.
+    library_column : default None
+        Optional ``obs`` column checked to contain exactly one non-missing library; ``None`` means
+        the caller asserts a single library.
+
+    Returns
+    -------
+    ``dict`` with ``'cells'``, ``'nodes'``, ``'edges'``, ``'resolutions'``, ``'reduction'``,
+    ``'components'`` and ``'library_column'``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_clustree_plotting import prepare_clustree_overlay
+    >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_', reduction='umap')
     """
     a = _native(data)
     if not isinstance(prefix, str) or not prefix:
@@ -212,6 +238,42 @@ def plot_seurat_clustree_overlay(prepared, *, point_alpha=.5, point_size=1,
     only when ``incoming_proportion > prop_filter`` (strict, as clustree).
     Edges are transitions, not significance tests or pseudotime; stretch
     changes aspect only, never node coordinates.
+
+    Parameters
+    ----------
+    prepared : required
+        Dict returned by ``prepare_clustree_overlay``.
+    point_alpha : default 0.5
+        Background cell alpha in [0, 1].
+    point_size : default 1
+        Positive background cell size.
+    prop_filter : default 0.05
+        Value in [0, 1]; edges are drawn only when ``incoming_proportion`` is strictly greater.
+    label_nodes : default True
+        Bool; draw node-name labels (``r<resolution>C<cluster>``).
+    label_size : default 3
+        Positive label text size (ggplot2 mm units).
+    node_size_range : default (3, 9)
+        Positive increasing ``(min, max)`` node size range.
+    edge_width : default 0.5
+        Positive edge line width.
+    title : default 'Clustering resolution overlay'
+        Non-empty plot title.
+    base_size : default 12
+        Positive base font size of ``theme_classic``.
+    stretch : default True
+        Bool; ``True`` uses free aspect (``coord_cartesian``), ``False`` equal aspect
+        (``coord_equal``); node coordinates are unchanged.
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_seurat_clustree_overlay
+    >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_')
+    >>> fig = plot_seurat_clustree_overlay(prepared, prop_filter=0.1)
     """
     for name, value in [('label_nodes', label_nodes), ('stretch', stretch)]:
         if not isinstance(value, (bool, np.bool_)):

@@ -134,6 +134,51 @@ def fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_fam
     Formula offset() is deliberately unsupported: pass offset explicitly.
     Counts are NOT divided by SF before fitting. Metadata NA fails globally;
     invalid responses/nonconvergence fail per gene without shrinking the cohort.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    model_formula_str : required
+        One-sided Patsy formula of ``obs`` covariates (e.g. ``'~ x + C(group)'``); only column
+        names, ``C()``, ``Q()`` and ``ns(column, df=...)`` are allowed, no formula ``offset()``.
+        Must give a full-rank design with positive residual df.
+    counts_layer : required
+        Layer holding the response matrix (raw counts for count families).
+    expression_family : default 'quasipoisson'
+        One of ``'quasipoisson'``, ``'poisson'``, ``'gaussian'``, ``'binomial'`` (Bernoulli 0/1
+        only), ``'negbinomial'``, ``'zipoisson'``, ``'zinegbinomial'``; others raise
+        ``NotImplementedError``.
+    size_factor_column : default 'monocle3_size_factor'
+        ``obs`` column of positive finite size factors used for the ``log(SF)`` offset.
+    use_size_factors : default None
+        Bool; ``None`` means ``True``. ``False`` gives a zero baseline offset.
+    offset : default None
+        Optional barcode-indexed Series exactly matching the cells, added to the linear-predictor
+        offset (count component only).
+    nb_size : default None
+        ``'negbinomial'`` only: fixed positive NB2 size. ``None`` estimates NB2 ``alpha = 1/size``
+        by maximum likelihood.
+    inflation_formula_str : default '~ 1'
+        Zero-inflated families only: separate logit inflation design formula; must stay ``'~ 1'``
+        for other families.
+    max_iter : default 300
+        Positive integer maximum optimizer iterations.
+    tol : default 1e-08
+        Positive convergence tolerance.
+
+    Returns
+    -------
+    dict with keys ``table`` (per-gene status/reason plus var metadata), ``models``, ``responses``,
+    ``design``, ``design_info``, ``metadata``, ``offset``, ``cell_ids``, ``feature_metadata``,
+    ``family``, ``formula``, ``nb_size``, ``use_size_factors``, ``counts_layer``,
+    ``schema_version``, ``inflation_design``, ``inflation_design_info``, ``inflation_formula``,
+    ``fit_diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_models import fit_monocle3_models
+    >>> full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', counts_layer='counts', expression_family='quasipoisson')
     """
     families = ('quasipoisson', 'poisson', 'gaussian', 'binomial', 'negbinomial') + _ZI
     if expression_family not in families:
@@ -227,6 +272,21 @@ def get_monocle3_coefficient_table(result):
     """Wald z for fixed-dispersion families, t for Gaussian/quasipoisson.
 
     BH is across valid genes separately for each frozen-design coefficient.
+
+    Parameters
+    ----------
+    result : required
+        Dict returned by ``fit_monocle3_models``.
+
+    Returns
+    -------
+    DataFrame with ``gene_id``, ``component`` (``count``/``inflation``/``dispersion``), ``term``,
+    ``estimate``, ``std_error``, ``statistic``, ``p_value``, ``status``, ``test``, ``df``, ``fdr``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_models import get_monocle3_coefficient_table
+    >>> coefficients = get_monocle3_coefficient_table(full_fit)
     """
     rows = []
     for gene, mod in result['models'].items():
@@ -248,7 +308,23 @@ def get_monocle3_coefficient_table(result):
 
 @single_threaded
 def evaluate_monocle3_fits(result):
-    """Deviance/Pearson diagnostics; quasi AIC/log likelihood remain NA."""
+    """Deviance/Pearson diagnostics; quasi AIC/log likelihood remain NA.
+
+    Parameters
+    ----------
+    result : required
+        Dict returned by ``fit_monocle3_models``.
+
+    Returns
+    -------
+    DataFrame with ``gene_id``, ``status``, ``log_likelihood``, ``AIC``, ``deviance``,
+    ``pearson_chi2``, ``df_residual``, ``dispersion``, ``n_parameters``, ``alpha``, ``nb_size``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_models import evaluate_monocle3_fits
+    >>> fit_evaluation = evaluate_monocle3_fits(full_fit)
+    """
     rows = []
     for gene, mod in result['models'].items():
         row = dict(gene_id=gene, status='FAIL', log_likelihood=np.nan, AIC=np.nan,
@@ -278,6 +354,23 @@ def compare_monocle3_models(full, reduced):
 
     Interior Poisson, Bernoulli, NB2 and same-inflation ZIP/ZINB use LRT.
     No quasi LRT, cross-family boundary test or changing fixed NB size.
+
+    Parameters
+    ----------
+    full : required
+        ``fit_monocle3_models`` result for the full model.
+    reduced : required
+        ``fit_monocle3_models`` result for the nested reduced model.
+
+    Returns
+    -------
+    DataFrame with ``gene_id``, ``status``, ``reason``, ``statistic``, ``df``, ``p_value``,
+    ``test`` (``'F'`` or ``'LRT'``), ``n_parameters_full``, ``n_parameters_reduced``, ``fdr``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_models import compare_monocle3_models
+    >>> lrt_table = compare_monocle3_models(full_fit, reduced_fit)
     """
     if full['family'] != reduced['family'] or full['nb_size'] != reduced['nb_size']:
         raise ValueError('families and NB size must agree')
@@ -326,6 +419,30 @@ def predict_monocle3_models(result, newdata=None, *, offset=None, response_type=
     New data requires an explicit TOTAL linear predictor offset (including SF),
     even for zero offsets; training predictions reuse the stored total offset.
     Returns cells x genes, failed genes NA. No refitting or auto-saving.
+
+    Parameters
+    ----------
+    result : required
+        Dict returned by ``fit_monocle3_models``.
+    newdata : default None
+        Optional uniquely indexed DataFrame of covariates; ``None`` predicts for the training cells
+        with the stored total offset.
+    offset : default None
+        Required with ``newdata``: Series indexed like ``newdata`` giving the total
+        linear-predictor offset (including size factors). Must be ``None`` without ``newdata``.
+    response_type : default 'response'
+        ``'response'`` (marginal mean), ``'link'`` (count linear predictor), ``'count'``
+        (conditional count mean), ``'zero'`` (total zero probability) or ``'inflation'``
+        (structural-zero probability); the last two need a zero-inflated family.
+
+    Returns
+    -------
+    DataFrame of predictions, cells (rows) by genes (columns).
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_models import predict_monocle3_models
+    >>> predicted = predict_monocle3_models(full_fit, response_type='response')
     """
     if response_type not in ('response', 'link', 'count', 'zero', 'inflation'):
         raise ValueError('response_type must be response, link, count, zero or inflation')

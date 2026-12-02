@@ -192,6 +192,43 @@ def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_f
 
     Select H5 or MTX explicitly if both exist. Images are opt-in; coordinates
     remain full-resolution pixels, never silently rescaled to a thumbnail.
+
+    Parameters
+    ----------
+    path : required
+        Space Ranger ``outs`` directory.
+    sample_id : required
+        Non-empty string without ``:``; obs names become ``<sample_id>:<barcode>``.
+    library_id : default None
+        Key under ``uns['spatial']`` and value of the ``library_id`` column; ``None`` uses
+        ``sample_id``. Must not contain ``:``.
+    tissue_only : default False
+        Bool; ``True`` keeps only spots with ``in_tissue == 1``.
+    matrix_file : default None
+        Matrix H5 or MTX directory (relative paths are resolved under ``path``); required when
+        ``filtered_feature_bc_matrix.h5`` and ``filtered_feature_bc_matrix/`` are both present or
+        both absent.
+    positions_file : default None
+        Positions table (relative to ``path``); ``None`` uses exactly one of
+        ``spatial/tissue_positions.csv`` or ``spatial/tissue_positions_list.csv``.
+    load_images : default False
+        Bool; ``True`` loads the tissue PNG and ``scalefactors_json.json`` into
+        ``uns['spatial'][library_id]``.
+    image_resolution : default 'hires'
+        Image to load when ``load_images=True``: ``'hires'`` or ``'lowres'``.
+
+    Returns
+    -------
+    ``anndata.AnnData`` with sparse raw counts in ``X`` and ``layers['counts']``, obs columns from
+    the positions table plus ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
+    (``'visium'``), ``observation_unit`` (``'spot'``), ``obsm['spatial']``,
+    ``uns['spatial'][library_id]`` (coordinate metadata, images, scalefactors) and import
+    provenance in ``uns['sctidy']['import']``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_io import read_visium
+    >>> adata = read_visium('spaceranger_runs/S1/outs', sample_id='S1', tissue_only=True, load_images=True)
     """
     return _read_10x_spatial(path, sample_id=sample_id, library_id=library_id,
         platform='visium', bin_size=None, matrix_file=matrix_file, positions_file=positions_file,
@@ -205,6 +242,40 @@ def read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_on
 
     bin_size is in micrometers. CSV fallback requires positions_file explicitly.
     Bins are not cells. No automatic resolution selection or concatenation.
+
+    Parameters
+    ----------
+    path : required
+        A ``square_<NNN>um`` directory, or an ``outs`` / ``binned_outputs`` directory combined with
+        ``bin_size``.
+    sample_id : required
+        As in ``read_visium``.
+    bin_size : default None
+        Bin size in micrometers: ``2``, ``8`` or ``16``. Required unless ``path`` is a square
+        directory, in which case it must agree with it.
+    library_id : default None
+        As in ``read_visium``.
+    tissue_only : default False
+        As in ``read_visium``.
+    matrix_file : default None
+        As in ``read_visium``.
+    positions_file : default None
+        Positions file; ``None`` uses ``spatial/tissue_positions.parquet`` (requires ``pyarrow``).
+        A CSV fallback must be given explicitly.
+    load_images : default False
+        As in ``read_visium``.
+    image_resolution : default 'hires'
+        As in ``read_visium``.
+
+    Returns
+    -------
+    ``anndata.AnnData`` with the layout of ``read_visium``, with ``platform='visium_hd'``,
+    ``observation_unit='square_bin'`` and ``bin_size`` (micrometer) in the coordinate metadata.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_io import read_visium_hd
+    >>> adata = read_visium_hd('spaceranger_runs/S1/outs', sample_id='S1', bin_size=8)
     """
     root = Path(path)
     match = re.fullmatch(r'square_(002|008|016)um', root.name)
@@ -578,6 +649,40 @@ def read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=
     with optional ``gene_name``. A GEF and its geftools GEM export therefore
     yield identical X, obs/var names, gene_name and spatial coordinates.
     Physical pitch is never inferred; declare ``lattice_pitch`` explicitly.
+
+    Parameters
+    ----------
+    path : required
+        ``.gef``, ``.gem`` or ``.gem.gz`` file.
+    sample_id : required
+        Non-empty string without ``:``; obs names become ``<sample_id>:<bin_x>_<bin_y>``.
+    bin_size : required
+        Positive integer bin size in lattice steps.
+    library_id : default None
+        Key under ``uns['spatial']``; ``None`` uses ``sample_id``.
+    lattice_pitch : default None
+        Optional positive physical distance of one lattice step; must be given together with
+        ``lattice_pitch_unit``. Physical pitch is never inferred.
+    lattice_pitch_unit : default None
+        Non-empty unit string for ``lattice_pitch``.
+    origin : default 'unknown'
+        Non-empty description of the coordinate origin, recorded in the metadata.
+    y_direction : default 'unknown'
+        ``'unknown'``, ``'up'`` or ``'down'``, recorded in the metadata.
+
+    Returns
+    -------
+    ``anndata.AnnData`` with sparse integer counts in ``X`` and ``layers['counts']``, obs columns
+    ``bin_x``, ``bin_y``, ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
+    (``'stereoseq'``), ``observation_unit`` (``'square_bin'``), var sorted by gene ID with optional
+    ``gene_name``, ``obsm['spatial']`` (bin lower edges, bin index x ``bin_size``), coordinate
+    metadata (offsets, units, and ``physical_bin_size`` when a pitch is declared) in
+    ``uns['spatial'][library_id]``, and provenance in ``uns['sctidy']['import']``.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_io import read_stereoseq
+    >>> adata = read_stereoseq('C04042E3.tissue.gef', sample_id='S1', bin_size=50, lattice_pitch=500, lattice_pitch_unit='nm')
     """
     path = Path(path)
     lower = str(path).lower()

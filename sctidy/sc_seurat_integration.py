@@ -454,6 +454,80 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     ``inplace=True`` writes into and returns the input. An existing key needs
     ``overwrite=True``. Nothing is saved. A JSON/h5ad-safe record is written to
     ``uns['sctidy']['integration']['run_seurat_integration'][key_added]``.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned); obs_names must be unique.
+    source : required
+        Explicit nonnegative LogNormalize expression (Seurat ``data`` layer, e.g.
+        ``'layer:lognorm'``), never counts.
+    batch_column : required
+        Existing obs column whose values define the batches (Seurat layers from ``split``).
+    method : default 'cca'
+        ``'cca'`` (CCAIntegration) or ``'rpca'`` (RPCAIntegration).
+    reduction : default 'pca'
+        Lowercase reduction name of the embedding to integrate (Seurat ``orig.reduction``).
+    features : default None
+        Explicit unique ordered feature sequence present in ``source``; ``None`` uses bool
+        ``var['highly_variable']`` in var order.
+    dims : default 30
+        Positive integer; dimensions ``1:dims`` are used for anchor finding. Every batch needs more
+        than ``dims`` cells.
+    k_anchor : default 5
+        Positive integer (Seurat ``k.anchor``); ``max(k_anchor, k_score) + 1`` must not exceed the
+        smallest batch.
+    k_score : default 30
+        Positive integer (Seurat ``k.score``).
+    k_filter : default None
+        Positive integer (Seurat ``k.filter``) or ``None`` for disabled (Seurat ``NA``); must be
+        ``None`` for ``'rpca'``.
+    max_features : default 200
+        Positive integer (Seurat ``max.features``), used when filtering anchors.
+    l2_norm : default True
+        Bool (Seurat ``l2.norm``); L2-normalise the anchor space.
+    dims_to_integrate : default None
+        ``None`` (all embedding columns) or unique 1-based column indices; indices beyond the width
+        reset to all columns with a warning.
+    k_weight : default 100
+        Positive integer (Seurat ``k.weight``), at most the smallest batch size.
+    sd_weight : default 1.0
+        Positive real (Seurat ``sd.weight``).
+    reference : default None
+        ``None`` (all batches) or a sequence of existing batch labels; only pairs including a
+        reference batch are searched.
+    sample_tree : default None
+        Optional R merge matrix whose negative entries are 1-based batch positions; ``None`` builds
+        it from anchor similarity with R ``hclust``.
+    preserve_order : default False
+        Bool (Seurat ``preserve.order``); if False, merge pairs are swapped by size.
+    weight_reduction : default None
+        Only ``None`` (Seurat default) is implemented.
+    normalization_method : default 'LogNormalize'
+        Only ``'LogNormalize'`` is accepted; ``'SCT'`` raises.
+    nn_method : default 'exact'
+        Only ``'exact'`` is accepted (Annoy is not ported).
+    key_added : default None
+        Output obsm key; ``None`` gives ``X_integrated_cca`` or ``X_integrated_rpca``. Nonblank, no
+        whitespace or slash.
+    overwrite : default False
+        Allow replacing an existing ``obsm[key_added]``.
+    inplace : default False
+        Modify and return ``data`` instead of an independent copy.
+    max_dense_bytes : default 4294967296
+        Positive integer memory budget checked before dense matrices are materialised.
+
+    Returns
+    -------
+    Object of the input type with the integrated embedding in ``obsm[key_added]`` (width of the
+    used ``dims_to_integrate``) and a record under
+    ``uns['sctidy']['integration']['run_seurat_integration'][key_added]`` (method id, effective
+    parameters, batch order and sizes, sample tree, anchor counts).
+
+    Examples
+    --------
+    >>> from sctidy.sc_seurat_integration import run_seurat_integration
+    >>> adata = run_seurat_integration(adata, source='layer:lognorm', batch_column='sample', method='rpca', dims=30)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     wrapped = isinstance(data, ScTidyObject)

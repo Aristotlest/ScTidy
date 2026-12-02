@@ -18,6 +18,41 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
     memory_budget_mb is a conservative array estimate in MiB, not an RSS limit.
     The backend's process-global NumPy RNG is restored even on failure; calls
     must not race other threads using that RNG. No files or plots are created.
+
+    Parameters
+    ----------
+    expression : required
+        pandas DataFrame, genes (rows) x ordered timepoints (columns, at least two); real numeric
+        finite values, unique nonblank IDs.
+    n_clusters : required
+        Number of clusters; integer >= 2 and smaller than the number of retained nonconstant genes.
+    m : default None
+        Fuzzifier, finite and > 1. ``None`` estimates it with the Schwammle-Jensen formula from the
+        retained gene count and the number of timepoints.
+    min_membership : default 0.6
+        Threshold in [0, 1]; a gene is core when its maximum membership is strictly greater.
+    random_seed : default 123
+        Integer in [0, 2**32 - 1] passed to the backend.
+    error : default 1e-05
+        Positive stopping tolerance passed to ``cmeans``.
+    max_iter : default 1000
+        Maximum iterations; integer >= 1.
+    memory_budget_mb : default 512
+        Positive budget in MiB for a conservative array-size estimate checked before dense
+        conversion (not an RSS limit); exceeding it raises ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``expression`` (retained genes, original scale), ``standardized``, ``membership``
+    (genes x clusters, 1-based labels), ``clusters`` (``cluster``, ``membership``, ``is_core`` per
+    gene), ``centers``, ``core_genes``, ``excluded_features`` (constant genes), ``diagnostics`` (m
+    and its source, standard FPC, seed, iterations, convergence status, objective history, backend,
+    budget and axis details).
+
+    Examples
+    --------
+    >>> from sctidy.timecourse_analysis import run_mfuzz
+    >>> mfuzz_result = run_mfuzz(timecourse_df, n_clusters=6, min_membership=0.6)
     """
     def real(value, name, lower, upper=None, strict=False):
         if (isinstance(value, (bool, np.bool_)) or not isinstance(value, Real)

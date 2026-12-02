@@ -19,6 +19,14 @@ from sctidy._threads import single_threaded
 
 
 class Expression(NamedTuple):
+    """NamedTuple returned by ``get_expression``: the selected matrix together with its row and column
+    IDs.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import Expression
+    >>> expression = Expression(matrix=adata.layers['lognorm'], obs_ids=adata.obs_names, feature_ids=adata.var_names)
+    """
     matrix: Any
     obs_ids: pd.Index
     feature_ids: pd.Index
@@ -104,10 +112,48 @@ def _axis_table(adata, axis, columns):
 
 
 def get_metadata(adata, *, columns=None):
+    """Returns cell metadata as a detached DataFrame with an ``obs_id`` first column and a default
+    integer index.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData; ``obs`` must not contain a column named ``obs_id``.
+    columns : default None
+        Unique existing obs column names; ``None`` returns all.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``obs_id`` plus the requested columns.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import get_metadata
+    >>> table = get_metadata(adata, columns=['sample', 'celltype'])
+    """
     return _axis_table(adata, 'obs', columns)
 
 
 def get_features(adata, *, columns=None):
+    """Returns feature metadata as a detached DataFrame with a ``feature_id`` first column and a
+    default integer index.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData; ``var`` must not contain a column named ``feature_id``.
+    columns : default None
+        Unique existing var column names; ``None`` returns all.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``feature_id`` plus the requested columns.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import get_features
+    >>> table = get_features(adata, columns=['highly_variable'])
+    """
     return _axis_table(adata, 'var', columns)
 
 
@@ -131,6 +177,26 @@ def _embedding(adata, key):
 
 
 def get_embedding(adata, key):
+    """Returns an obsm embedding as a table aligned to obs IDs. ndarray columns are named ``<key>:1``,
+    ``<key>:2``, ...; DataFrame embeddings keep their column names and must be indexed by
+    obs_names.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData.
+    key : required
+        Exact existing obsm key (e.g. ``'X_umap'``) holding a 2-D ndarray or DataFrame.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``obs_id`` followed by the embedding columns.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import get_embedding
+    >>> table = get_embedding(adata, 'X_umap')
+    """
     _validate(adata)
     result = _embedding(adata, key)
     result.insert(0, 'obs_id', adata.obs_names.to_numpy(copy=True))
@@ -139,7 +205,32 @@ def get_embedding(adata, key):
 
 def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
                    order='original', copy=True):
-    """Return matrix + axes; never infer biological meaning or gene symbols."""
+    """Return matrix + axes; never infer biological meaning or gene symbols.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData.
+    source : required
+        ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` (uses the raw feature axis).
+    obs_ids : default None
+        Nonempty unique existing obs IDs; ``None`` selects all.
+    feature_ids : default None
+        Nonempty unique existing feature IDs of the source; ``None`` selects all.
+    order : default 'original'
+        ``'original'`` (stored axis order) or ``'request'`` (order of the given IDs).
+    copy : default True
+        Copy the selected matrix.
+
+    Returns
+    -------
+    ``Expression(matrix, obs_ids, feature_ids)`` NamedTuple.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import get_expression
+    >>> expression = get_expression(adata, source='layer:lognorm', feature_ids=['CD3E', 'MS4A1', 'LYZ'], order='request')
+    """
     _validate(adata)
     if adata.isbacked:
         raise ValueError('expression access requires explicit adata.to_memory() for backed data')
@@ -168,7 +259,35 @@ def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
 @single_threaded
 def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
                embeddings=None, max_values=1000000, format='pandas'):
-    """Combine explicitly requested columns; obs_columns=None selects no metadata."""
+    """Combine explicitly requested columns; obs_columns=None selects no metadata.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData.
+    obs_columns : default None
+        Obs columns to include as ``obs:<name>``; ``None`` includes no metadata.
+    feature_ids : default None
+        Nonempty unique feature IDs to include as ``gene:<id>``; requires ``source``.
+    source : default None
+        Expression source for ``feature_ids`` (``'X'``, ``'layer:<key>'`` or ``'raw'``).
+    embeddings : default None
+        Unique obsm keys whose columns are added.
+    max_values : default 1000000
+        Nonnegative integer; raises if ``n_obs * len(feature_ids)`` exceeds it, before
+        densification.
+    format : default 'pandas'
+        Only ``'pandas'`` is accepted.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``obs_id`` followed by the requested columns.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import fetch_data
+    >>> table = fetch_data(adata, obs_columns=['celltype'], feature_ids=['CD3E', 'MS4A1'], source='layer:lognorm', embeddings=['X_umap'])
+    """
     _validate(adata)
     if 'obs_id' in adata.obs.columns:
         raise ValueError('metadata collides with reserved obs_id')
@@ -209,6 +328,28 @@ def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
 
 @single_threaded
 def subset(adata, *, obs_ids=None, feature_ids=None):
+    """Returns an independent AnnData restricted to the given IDs, keeping complete categorical levels
+    and their colour palettes. Emits a warning that inherited representations, induced graphs and
+    uns results are retained, not recomputed; raw keeps its own feature axis.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData.
+    obs_ids : default None
+        Nonempty unique existing obs IDs; ``None`` keeps all (original order).
+    feature_ids : default None
+        Nonempty unique existing var IDs; ``None`` keeps all (original order).
+
+    Returns
+    -------
+    New ``AnnData``.
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import subset
+    >>> t_cells = subset(adata, obs_ids=adata.obs_names[adata.obs['celltype'] == 'T cell'])
+    """
     _validate(adata)
     oi = _select(adata.obs_names, obs_ids, 'obs_ids')
     fi = _select(adata.var_names, feature_ids, 'feature_ids')
@@ -301,7 +442,35 @@ def _updated_column(old, incoming, index):
 @single_threaded
 def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False,
                  allow_partial=False, inplace=False):
-    """Validate every column, then commit one new obs frame (ID-aligned, atomic)."""
+    """Validate every column, then commit one new obs frame (ID-aligned, atomic).
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData (backed objects rejected; views require ``inplace=False``).
+    table : required
+        ``pandas.DataFrame`` containing ``id_column`` with unique IDs that all exist in obs_names.
+    columns : default None
+        Table columns to write; ``None`` writes all except ``id_column``.
+    id_column : default 'obs_id'
+        Nonempty name of the ID column in ``table``; must not be an obs column.
+    overwrite : default False
+        Allow replacing existing obs columns.
+    allow_partial : default False
+        Allow a table covering only some cells; uncovered cells keep old values or get missing
+        values.
+    inplace : default False
+        Modify ``adata`` instead of returning a copy.
+
+    Returns
+    -------
+    ``AnnData`` with updated ``obs`` (a copy unless ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import set_metadata
+    >>> adata = set_metadata(adata, annotation_table, columns=['cell_label'], id_column='obs_id')
+    """
     if not isinstance(inplace, (bool, np.bool_)):
         raise TypeError('inplace must be bool')
     copy = not inplace
@@ -339,6 +508,37 @@ def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=Fa
 @single_threaded
 def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
                     unmapped='error', inplace=False):
+    """Maps group labels (e.g. cluster IDs) to annotations through a dict and writes them to a new obs
+    column via ``set_metadata``.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData.
+    groupby : required
+        Existing obs column whose values are looked up.
+    mapping : required
+        Mapping from group value to annotation; missing-value (NA) keys are not allowed (groups
+        absent from the mapping follow ``unmapped``).
+    column : required
+        Nonempty output obs column name other than ``obs_id``.
+    overwrite : default False
+        Allow replacing an existing column.
+    unmapped : default 'error'
+        Policy for unmapped or missing groups: ``'error'``, ``'na'`` (missing value) or ``'keep'``
+        (keep the original value; missing stays missing).
+    inplace : default False
+        Modify ``adata`` instead of returning a copy.
+
+    Returns
+    -------
+    ``AnnData`` with the annotation column (a copy unless ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import map_annotations
+    >>> adata = map_annotations(adata, groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual', unmapped='na')
+    """
     if not isinstance(inplace, (bool, np.bool_)):
         raise TypeError('inplace must be bool')
     copy = not inplace
@@ -367,6 +567,31 @@ def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
 
 @single_threaded
 def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False):
+    """Copies obs columns from a child (e.g. a subset) back to the parent by cell ID; parent cells
+    absent from the child are handled as in ``set_metadata(allow_partial=True)``.
+
+    Parameters
+    ----------
+    parent : required
+        Native AnnData receiving the columns.
+    child : required
+        Native AnnData whose obs IDs are a subset of the parent's.
+    columns : required
+        Unique existing child obs columns to transfer.
+    overwrite : default False
+        Allow replacing existing parent columns.
+    inplace : default False
+        Modify ``parent`` instead of returning a copy.
+
+    Returns
+    -------
+    Parent ``AnnData`` with the transferred columns (a copy unless ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.single_cell import transfer_annotations
+    >>> adata = transfer_annotations(adata, t_cells, columns=['subcluster_scanpy_leiden_res_0_5'])
+    """
     if not isinstance(inplace, (bool, np.bool_)):
         raise TypeError('inplace must be bool')
     copy = not inplace

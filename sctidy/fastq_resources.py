@@ -115,6 +115,38 @@ def resolve_fastq_resources(*, memory_gb=None, total_memory_gb=None, n_jobs=None
     (manual mode: 2) is capped at the CPUs available to this process
     (affinity mask, else CPU count; the tier value is kept if neither is
     known). Explicit n_jobs are used as given.
+
+    Parameters
+    ----------
+    memory_gb : default None
+        Explicit memory budget in GiB; selects manual mode. Must be >= 20, has no upper cap and is
+        rounded down for vendor integer-GB flags.
+    total_memory_gb : default None
+        Physical RAM (GiB) to use in auto mode instead of the detected value. Ignored in manual
+        mode.
+    n_jobs : default None
+        Number of cores (positive integer), used as given. When ``None``, the tier default (manual
+        mode: 2) capped at the CPUs available to the process (affinity mask, else CPU count).
+    bam_sort_memory_gb : default None
+        Memory (GiB) allocated to BAM sorting. When ``None``, ``min(4, memory_gb / 4)``; must be at
+        most half of ``memory_gb``.
+    reference_index_bytes : default 0
+        Non-negative integer size of the reference index files. When non-zero, index size + BAM
+        sort memory + 2 GiB workspace must stay below ``memory_gb`` (a lower-bound check, not an
+        RSS guarantee).
+
+    Returns
+    -------
+    ``dict`` with keys ``mode`` (``'auto'``/``'manual'``), ``total_memory_gb``,
+    ``reserved_memory_gb``, ``available_memory_gb``, ``memory_gb``, ``n_jobs``, ``available_cpus``,
+    ``max_concurrent_samples`` (1), ``bam_sort_memory_gb``, ``create_bam`` (always ``True``; fixed
+    metadata), ``reference_index_bytes``, ``runtime_workspace_gb`` (2.0), ``policy``
+    (``'single-sample-v1'``), ``tier`` and ``reason``.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_resources import resolve_fastq_resources
+    >>> resources = resolve_fastq_resources(memory_gb=64, n_jobs=16)
     """
     if isinstance(reference_index_bytes, bool) or not isinstance(reference_index_bytes, numbers.Integral) or reference_index_bytes < 0:
         raise ValueError('reference_index_bytes must be a nonnegative integer')

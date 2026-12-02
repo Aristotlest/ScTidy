@@ -80,6 +80,44 @@ def variance_stabilize_monocle2_expression(expression, *, asympt_disp, extra_poi
 
     The default rounds normalized counts, as vstExprs does. Normalization inside
     prepare_monocle2_expression instead defaults to round_vals=False.
+
+    Parameters
+    ----------
+    expression : required
+        Finite non-negative genes x cells DataFrame, or SciPy sparse matrix with
+        ``gene_ids``/``cell_ids``.
+    asympt_disp : required
+        Dispersion-trend intercept ``asymptDisp`` (strictly positive).
+    extra_pois : required
+        Dispersion-trend slope ``extraPois`` (>= 0).
+    size_factors : default None
+        Positive per-cell size factors aligned to cell IDs; required unless
+        ``expression_matrix=True``, and must be ``None`` when ``expression_matrix=True``.
+    expression_matrix : default False
+        If true, treat ``expression`` as already normalised (no size-factor division or rounding).
+    round_vals : default True
+        If true (and ``expression_matrix=False``), round normalised counts before the VST, as
+        ``vstExprs`` does.
+    genes : default None
+        Optional subset of gene IDs to transform; output keeps the original row order. ``None``
+        uses all genes.
+    gene_ids : default None
+        Gene IDs for sparse input; not allowed with a DataFrame.
+    cell_ids : default None
+        Cell IDs for sparse input; not allowed with a DataFrame.
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the working-memory estimate; exceeded budgets raise
+        ``MemoryError``.
+
+    Returns
+    -------
+    pandas DataFrame (genes x cells) of VST values, with transform metadata in
+    ``.attrs['transform']``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_reduction import variance_stabilize_monocle2_expression
+    >>> vst_expression = variance_stabilize_monocle2_expression(counts_df, asympt_disp=0.5, extra_pois=1.2, size_factors=size_factors)
     """
     x, gi, ci, _, estimate = _matrix(expression, gene_ids, cell_ids, genes, max_memory_bytes)
     direct = _flag(expression_matrix, 'expression_matrix')
@@ -109,6 +147,58 @@ def prepare_monocle2_expression(expression, metadata, *, size_factors=None,
     Accepts finite nonnegative real counts, including explicitly fractional values.
     No size-factor or dispersion fitting is performed. No-intercept formulas remove
     all design effects; an actual Intercept column is retained when present.
+
+    Parameters
+    ----------
+    expression : required
+        Finite non-negative genes x cells counts (fractional values allowed): DataFrame, or SciPy
+        sparse matrix with ``gene_ids``/``cell_ids``.
+    metadata : required
+        Cell metadata DataFrame with unique columns, indexed by barcodes that exactly match the
+        expression columns.
+    size_factors : default None
+        Positive per-cell size factors aligned to cell IDs; required (``None`` raises).
+    normalization_method : default 'log'
+        One of ``'log'`` (``log2(x/sf + pseudo_expression)``), ``'none'`` (``x/sf +
+        pseudo_expression``), ``'VST'`` or ``'vstExprs'`` (VST of ``x/sf``).
+    asympt_disp : default None
+        Dispersion-trend intercept; used (and required) by the VST methods.
+    extra_pois : default None
+        Dispersion-trend slope; used (and required) by the VST methods.
+    relative_expression : default True
+        For ``'log'`` only: if true divide by size factors before the log. ``'none'`` and VST
+        always divide by size factors.
+    pseudo_expression : default 1.0
+        Pseudocount; ``None`` uses 1 for ``'log'`` and 0 otherwise.
+    residual_formula : default None
+        Optional model formula on ``metadata`` columns; fitted effects other than an actual
+        ``Intercept`` column are removed by least squares. Rank-deficient designs or designs
+        without residual degrees of freedom raise.
+    scaling : default True
+        If true, centre each gene and divide by its sample SD (ddof=1); numerically constant
+        residual genes are dropped first.
+    round_vals : default False
+        For VST methods: if true, round ``x/sf`` before the VST.
+    genes : default None
+        Optional subset of gene IDs; output keeps original row order.
+    gene_ids : default None
+        Gene IDs for sparse input; not allowed with a DataFrame.
+    cell_ids : default None
+        Cell IDs for sparse input; not allowed with a DataFrame.
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the working-memory estimate; exceeded budgets raise
+        ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``expression`` (genes x cells DataFrame), ``metadata``, ``gene_ids``, ``cell_ids``,
+    ``selected_genes``, ``dropped_genes`` (with reasons), ``design``, ``coefficients``,
+    ``size_factors``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_reduction import prepare_monocle2_expression
+    >>> prepared_expression = prepare_monocle2_expression(counts_df, metadata, size_factors=size_factors, normalization_method='log')
     """
     x, gi, ci, original, estimate = _matrix(expression, gene_ids, cell_ids, genes, max_memory_bytes)
     if not isinstance(metadata, pd.DataFrame) or not metadata.columns.is_unique:
@@ -200,6 +290,55 @@ def reduce_monocle2_dimension(prepared, *, method='ICA', n_components=2,
     standardization, then sklearn FastICA(whiten=False). S follows the installed
     reduceDimension's uncentered FM projection; helper_scores uses centered data.
     PCA is an explicitly auxiliary representation, not an upstream reduction path.
+
+    Parameters
+    ----------
+    prepared : required
+        Result dict of ``prepare_monocle2_expression`` (needs ``expression`` and matching
+        ``metadata``).
+    method : default 'ICA'
+        One of ``'ICA'``, ``'tSNE'``, ``'PCA'`` (PCA is auxiliary, not an upstream reduction path).
+    n_components : default 2
+        Number of output components (tSNE at most 3).
+    random_seed : default 42
+        Integer seed passed to FastICA, PCA and tSNE.
+    n_dims : default 50
+        tSNE only: number of PCA components used as tSNE input, capped at ``min(shape)-1``.
+    algorithm : default 'parallel'
+        ICA only: ``'parallel'`` or ``'deflation'``.
+    fun : default 'logcosh'
+        ICA only: ``'logcosh'`` or ``'exp'``.
+    alpha : default 1.0
+        ICA only: ``logcosh`` alpha in [1, 2].
+    row_norm : default True
+        ICA only: if true, standardise genes by sample SD before whitening.
+    max_iter : default 200
+        Maximum iterations for FastICA or tSNE (tSNE requires >= 250).
+    tol : default 0.0001
+        ICA only: positive FastICA convergence tolerance.
+    perplexity : default 30.0
+        tSNE only: must satisfy ``0 < perplexity <= (n_cells-1)/3``.
+    tsne_init : default 'random'
+        tSNE only: ``'random'`` or ``'pca'``.
+    learning_rate : default 200.0
+        tSNE only: positive learning rate.
+    early_exaggeration : default 12.0
+        tSNE only: early exaggeration (>= 1).
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget for the working-memory estimate; exceeded budgets raise
+        ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``method``, ``metadata``, ``gene_ids``, ``cell_ids``, ``principal_graph`` (``None``),
+    ``embedding`` (cells x components) and ``diagnostics``; ICA adds ``S``, ``W``, ``K``, ``A``,
+    ``reconstruction_mixing``, ``helper_scores``, ``center``, ``gene_scale``; PCA/tSNE add
+    ``pca_scores``, ``pca_loadings``, ``explained_variance``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_reduction import reduce_monocle2_dimension
+    >>> ica_reduction = reduce_monocle2_dimension(prepared_expression, method='ICA', n_components=2)
     """
     if not isinstance(prepared, dict) or not isinstance(prepared.get('expression'), pd.DataFrame):
         raise ValueError('prepared must be a prepare_monocle2_expression result')

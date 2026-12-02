@@ -35,6 +35,44 @@ def build_spatial_neighbors(data, *, coordinate_key, library_column, key_added,
     radius includes its boundary. Coincident observations remain distinct with
     zero physical distance, explicitly stored on the connectivity support.
     Default returns a detached object of the input type; inplace returns input.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` (backed and empty objects are rejected).
+    coordinate_key : required
+        ``obsm`` key holding finite real coordinates with at least two columns.
+    library_column : required
+        ``obs`` column identifying libraries/sections; must exist and have no missing values.
+        Graphs are built separately per library.
+    key_added : required
+        Nonblank string; writes ``obsp['<key_added>_connectivities']``,
+        ``obsp['<key_added>_distances']`` and metadata in ``uns[key_added]``.
+    units : required
+        Nonblank string describing the coordinate units; recorded in metadata, no conversion is
+        done.
+    k : default None
+        Positive integer number of nearest neighbours (capped at library size minus one). Exactly
+        one of ``k`` or ``radius`` is required.
+    radius : default None
+        Positive real radius in coordinate units; the boundary is included. Exactly one of ``k`` or
+        ``radius`` is required.
+    overwrite : default False
+        Bool; must be ``True`` to replace an existing ``uns[key_added]`` or either ``obsp`` graph.
+    inplace : default False
+        Bool; ``True`` writes into the input (views rejected) and returns it.
+
+    Returns
+    -------
+    AnnData or ``ScTidyObject`` (same type as input) with the two ``obsp`` graphs and
+    ``uns[key_added]`` metadata (``connectivities_key``, ``distances_key``, ``coordinate_key``,
+    ``library_column``, ``units``, ``method`` ``'knn'``/``'radius'``, ``parameter``,
+    ``tie_policy``, ``coordinate_conversion``).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_analysis import build_spatial_neighbors
+    >>> spatial_nn = build_spatial_neighbors(spatial, coordinate_key='spatial', library_column='library_id', key_added='spatial_knn', units='pixel', k=6)
     """
     a = _native(data)
     _bool(overwrite, 'overwrite')
@@ -149,6 +187,37 @@ def spatial_autocorrelation(data, *, source, graph_key, library_column,
     Positive-autocorrelation right-tail permutations use the actual seeded RNG.
     BH uses the full requested feature family per library, including undefined
     tests in the family size. Feature IDs and request order are preserved.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject``.
+    source : required
+        Expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; must be real numeric in-memory
+        storage, and requested features must be finite.
+    graph_key : required
+        ``obsp`` key of a sparse, finite, binary (weights 1), symmetric graph with no cross-library
+        edges; self loops are ignored.
+    library_column : required
+        ``obs`` column identifying libraries; no missing values.
+    features : required
+        Nonempty list of exact source feature IDs; request order is preserved.
+    n_permutations : required
+        Non-negative integer number of permutations; ``0`` skips permutation p-values (``p_value``
+        is NaN).
+    random_seed : required
+        Non-negative integer seed for the permutation RNG.
+
+    Returns
+    -------
+    DataFrame with one row per library x feature and columns ``library``, ``feature_id``, ``n_obs``
+    (non-isolated observations), ``S0`` (sum of weights), ``morans_I``, ``p_value``, ``fdr``.
+    Undefined tests (n < 3, no edges or constant values) are NaN.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_analysis import spatial_autocorrelation
+    >>> morans = spatial_autocorrelation(spatial_nn, source='layer:lognorm', graph_key='spatial_knn_connectivities', library_column='library_id', features=['IFIT1', 'ISG15'], n_permutations=199, random_seed=0)
     """
     a = _native(data)
     b = _positive_int(n_permutations, 'n_permutations', minimum=0)
@@ -206,6 +275,29 @@ def summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotati
     Return named tables so the complete, detached original obs metadata is kept
     without colliding with reserved result-column names. Missing labels are not
     categories; a valid numeric zero is. Proportions divide by labeled neighbors.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject``.
+    graph_key : required
+        ``obsp`` key of a sparse binary symmetric graph without cross-library edges (self loops
+        ignored).
+    library_column : required
+        ``obs`` column identifying libraries; used to validate that no edge crosses libraries.
+    annotation_column : required
+        ``obs`` column with neighbour labels.
+
+    Returns
+    -------
+    dict with ``neighborhoods`` (long DataFrame with ``obs_id``, ``neighbor_group``,
+    ``neighbor_count``, ``n_neighbors``, ``n_labeled_neighbors``, ``proportion``) and ``obs``
+    (detached copy of the input ``obs``).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_analysis import summarize_spatial_neighborhoods
+    >>> nbhd = summarize_spatial_neighborhoods(spatial_nn, graph_key='spatial_knn_connectivities', library_column='library_id', annotation_column='celltype')
     """
     a = _native(data)
     w, _, _ = _graph(a, graph_key, library_column)

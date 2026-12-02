@@ -244,15 +244,50 @@ def summarize_celltype_state_expression(data, *, source, group_1, group_2,
         normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000):
     """Compare two explicit (cell type, State) intersections descriptively.
 
-    >>> import anndata as ad
-    >>> a = ad.AnnData(np.array([[2.], [4.]]), obs=pd.DataFrame(
-    ...     {'celltype': ['T', 'T'], 'State': [0, 1]}, index=['a', 'b']))
-    >>> r = summarize_celltype_state_expression(a, source='X', group_1=('T', 0),
-    ...     group_2=('T', 1), cell_type_column='celltype', state_column='State',
-    ...     sample_column=None, expression_scale='linear_nonnegative',
-    ...     normalization_method='none', size_factor_column=None, pseudocount=0.1)
-    >>> r['statistics']['mean_group_1'].tolist()
-    [2.0]
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative linear expression.
+    group_1 : required
+        Two values ``(cell_type, state)`` defining group 1 (strings, booleans or finite numbers;
+        typed matching).
+    group_2 : required
+        Two values ``(cell_type, state)`` defining group 2.
+    cell_type_column : required
+        ``obs`` column with cell-type labels.
+    state_column : required
+        ``obs`` column with state labels.
+    sample_column : required
+        ``obs`` column with sample IDs for per-sample means, or ``None`` (sample counts unknown).
+    expression_scale : required
+        Must be ``'linear_nonnegative'``.
+    normalization_method : required
+        ``'none'`` (requires ``size_factor_column=None``) or ``'size_factor'`` (divide each cell by
+        its size factor).
+    size_factor_column : required
+        ``obs`` column with positive finite size factors, or ``None`` with
+        ``normalization_method='none'``.
+    pseudocount : required
+        Finite non-negative value added to means before ``log2``; with 0, zero means give infinite
+        or undefined effects flagged in ``effect_status``.
+    feature_ids : default None
+        Unique feature IDs to include (kept in source order); ``None`` uses all source features.
+    max_values : default 1000000
+        Positive integer cap on output table values (5 per feature, plus 5 per feature per
+        sample-group); exceeding it raises.
+
+    Returns
+    -------
+    ``dict`` with ``'statistics'`` (``feature_id``, ``mean_group_1``, ``mean_group_2``,
+    ``log2_fc``, ``effect_status``), ``'sample_statistics'``, ``'group_info'``, ``'diagnostics'``
+    and ``'parameters'`` (all DataFrames).
+
+    Examples
+    --------
+    >>> from sctidy.sc_expression_comparison import summarize_celltype_state_expression
+    >>> comparison = summarize_celltype_state_expression(adata, source='layer:counts', group_1=('T cells', 'tumor'), group_2=('T cells', 'normal'), cell_type_column='celltype', state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1.0)
     """
     groups = [_pair(group_1, 'group_1'), _pair(group_2, 'group_2')]
     if cell_type_column is None or state_column is None:
@@ -275,6 +310,42 @@ def summarize_state_expression(data, *, source, state_values, state_column,
 
     Parameters/scale, weighting, resource bound and zero semantics are identical
     to summarize_celltype_state_expression. No detection filtering or inference.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative linear expression.
+    state_values : required
+        Two distinct state values: group 1 and group 2.
+    state_column : required
+        ``obs`` column with state labels.
+    sample_column : required
+        ``obs`` column with sample IDs, or ``None``.
+    expression_scale : required
+        Must be ``'linear_nonnegative'``.
+    normalization_method : required
+        ``'none'`` or ``'size_factor'``.
+    size_factor_column : required
+        ``obs`` column with positive size factors, or ``None`` with
+        ``normalization_method='none'``.
+    pseudocount : required
+        Finite non-negative value added to means before ``log2``.
+    feature_ids : default None
+        Unique feature IDs to include; ``None`` uses all source features.
+    max_values : default 1000000
+        Positive integer cap on output table values.
+
+    Returns
+    -------
+    ``dict`` with ``'statistics'``, ``'sample_statistics'``, ``'group_info'``, ``'diagnostics'``
+    and ``'parameters'``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_expression_comparison import summarize_state_expression
+    >>> comparison = summarize_state_expression(adata, source='layer:counts', state_values=('tumor', 'normal'), state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1.0)
     """
     states = _pair(state_values, 'state_values')
     if _key(states[0]) == _key(states[1]):

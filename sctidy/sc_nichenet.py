@@ -281,6 +281,29 @@ def predict_ligand_activities(gene_set, *, background_expressed_genes, ligand_ta
 
     Returns a DataFrame ``test_ligand, auroc, aupr, aupr_corrected, pearson``
     in ``potential_ligands`` order (not sorted, like nichenetr).
+
+    Parameters
+    ----------
+    gene_set : required
+        Gene or nonempty list of genes of interest (the positive response).
+    background_expressed_genes : required
+        List of background genes; must contain genes outside ``gene_set``.
+    ligand_target_matrix : required
+        Genes x ligands float ``pandas.DataFrame`` of regulatory potentials (unique names), e.g.
+        from ``load_nichenet_prior``.
+    potential_ligands : required
+        Ligand or nonempty list of ligands to score; all must be matrix columns.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``test_ligand``, ``auroc``, ``aupr``, ``aupr_corrected``
+    (``aupr - n_target / n_genes``), ``pearson`` (NaN when constant), in ``potential_ligands``
+    order (unsorted).
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import predict_ligand_activities
+    >>> ligand_activities = predict_ligand_activities(receiver_gene_set, background_expressed_genes=background_genes, ligand_target_matrix=prior['ligand_target_matrix'], potential_ligands=['IFNG', 'TNF', 'IL1B'])
     """
     gene_set = _strings(gene_set, 'gene_set')
     background = _strings(background_expressed_genes, 'background_expressed_genes',
@@ -324,6 +347,26 @@ def get_weighted_ligand_target_links(ligand, *, gene_set, ligand_target_matrix, 
     ``n``-th largest score (ties at the threshold are all kept); targets are
     matrix genes at or above it that are in ``gene_set``, in matrix row order.
     With no target a single row ``(ligand, NaN, NaN)`` is returned, as in R.
+
+    Parameters
+    ----------
+    ligand : required
+        Ligand name (string); must be a matrix column.
+    gene_set : required
+        Gene or list of genes of interest.
+    ligand_target_matrix : required
+        Genes x ligands float ``pandas.DataFrame`` of regulatory potentials.
+    n : default 250
+        Positive integer number of top-scoring targets considered.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``ligand``, ``target``, ``weight``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import get_weighted_ligand_target_links
+    >>> links = get_weighted_ligand_target_links('IFNG', gene_set=receiver_gene_set, ligand_target_matrix=prior['ligand_target_matrix'], n=250)
     """
     if not isinstance(ligand, str):
         raise TypeError('ligand must be a string')
@@ -397,6 +440,25 @@ def prepare_ligand_target_visualization(ligand_target_df, *, ligand_target_matri
     weights are zeroed; targets/ligands without any remaining link are
     dropped; rows and columns are ordered by ``hclust(dist(1 - cor), 'ward.D2')``
     with R's tie handling. Returns a DataFrame targets x ligands.
+
+    Parameters
+    ----------
+    ligand_target_df : required
+        ``pandas.DataFrame`` with columns ``ligand``, ``target``, ``weight`` and no missing links
+        (e.g. concatenated ``get_weighted_ligand_target_links`` results with NA rows dropped).
+    ligand_target_matrix : required
+        Genes x ligands float ``pandas.DataFrame`` of regulatory potentials.
+    cutoff : default 0.25
+        Quantile in ``[0, 1]`` of the link weights below which scores are zeroed.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` (targets x ligands) of regulatory potentials in clustered order.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import prepare_ligand_target_visualization
+    >>> target_matrix = prepare_ligand_target_visualization(ligand_target_df, ligand_target_matrix=prior['ligand_target_matrix'], cutoff=0.33)
     """
     if not isinstance(ligand_target_df, pd.DataFrame) or any(
             c not in ligand_target_df for c in ('ligand', 'target', 'weight')):
@@ -434,6 +496,27 @@ def get_weighted_ligand_receptor_links(best_upstream_ligands, *, expressed_recep
     nichenetr ``get_weighted_ligand_receptor_links``: ``lr_sig`` rows (in their
     order) whose pair is in ``lr_network`` and whose ligand is a top ligand
     and receptor an expressed receptor of such a ligand. Columns from, to, weight.
+
+    Parameters
+    ----------
+    best_upstream_ligands : required
+        Ligand or nonempty list of top ligands.
+    expressed_receptors : required
+        List of receptors expressed in the receiver (may be empty).
+    lr_network : required
+        Ligand-receptor ``pandas.DataFrame`` with columns ``from``, ``to``.
+    weighted_networks_lr_sig : required
+        Weighted ligand-signalling ``pandas.DataFrame`` with columns ``from``, ``to``, ``weight``
+        (prior ``weighted_networks['lr_sig']``).
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``from``, ``to``, ``weight``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import get_weighted_ligand_receptor_links
+    >>> lr_links = get_weighted_ligand_receptor_links(['IFNG', 'TNF'], expressed_receptors=expressed_receptors, lr_network=prior['lr_network'], weighted_networks_lr_sig=prior['weighted_networks']['lr_sig'])
     """
     ligands = set(_strings(best_upstream_ligands, 'best_upstream_ligands'))
     receptors = set(_strings(expressed_receptors, 'expressed_receptors', allow_empty=True))
@@ -505,6 +588,29 @@ def get_expressed_genes(data, *, source, groupby, cell_type, pct=0.10):
     nichenetr ``get_expressed_genes`` on the log1p-normalized ``source``;
     ``cell_type`` may be one label or a list (cells of all of them are pooled).
     Returns gene names in source order.
+
+    Parameters
+    ----------
+    data : required
+        In-memory single-cell ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Expression source (``'X'``, ``'raw'`` or ``'layer:<key>'``) registered as
+        ``kind='log1p_normalized'`` in ``uns['sctidy']['sources']``.
+    groupby : required
+        ``obs`` column with cell types (no missing labels).
+    cell_type : required
+        Cell type label or list of labels present in ``groupby``.
+    pct : default 0.1
+        Minimum detection fraction in ``[0, 1]``.
+
+    Returns
+    -------
+    ``list`` of gene names in source order.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import get_expressed_genes
+    >>> receiver_genes = get_expressed_genes(adata, source='layer:lognorm', groupby='celltype', cell_type='Monocyte', pct=0.1)
     """
     a = _adata(data, 'get_expressed_genes')
     pct = _fraction(pct, 'pct')
@@ -586,6 +692,64 @@ def run_nichenet(data, *, source, groupby, receiver, condition_column, condition
     (loaded from ``cache_dir`` when omitted). Plots are not produced here; see
     :func:`plot_nichenet_ligand_target_heatmap`. Returns one dict of tables and
     the inputs used; the input object is not modified.
+
+    Parameters
+    ----------
+    data : required
+        In-memory single-cell ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Expression source registered as ``kind='log1p_normalized'``.
+    groupby : required
+        ``obs`` column with cell types.
+    receiver : required
+        Receiver cell type label(s) present in ``groupby``.
+    condition_column : required
+        ``obs`` column with condition labels.
+    condition_oi : required
+        Condition label(s) of interest.
+    condition_reference : required
+        Reference condition label(s).
+    sender : default 'all'
+        ``'all'`` (every cell type), ``'undefined'`` (all genes and prior genes treated as
+        sender-expressed; no sender DE) or sender cell type label(s).
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``; when omitted, human is used with a warning for mouse-like gene
+        names. Selects the prior.
+    prior : default None
+        Dict from ``load_nichenet_prior``; ``None`` loads it from ``cache_dir``. Its manifest
+        species must match.
+    cache_dir : default None
+        Prior cache directory used when ``prior`` is ``None``.
+    expression_pct : default 0.1
+        Detection fraction in ``[0, 1]`` for expressed genes; also the receiver DE ``min.pct``.
+    log2_fc_cutoff : default 0.25
+        Finite log2 fold-change cutoff for the receiver gene set.
+    regulation : default 'DE'
+        Gene-set rule: ``'DE'`` (|avg_log2_fc| >= cutoff), ``'up'`` (avg_log2_fc >= cutoff) or
+        ``'down'`` (avg_log2_fc <= -cutoff).
+    filter_top_ligands : default True
+        Strict bool; ``True`` follows up only the top ``top_n_ligands`` (ties kept), ``False`` all
+        ligands.
+    top_n_ligands : default 30
+        Positive integer number of top ligands.
+    top_n_targets : default 200
+        Positive integer ``n`` passed to ``get_weighted_ligand_target_links``.
+    cutoff_visualization : default 0.33
+        Quantile in ``[0, 1]`` passed as ``cutoff`` to ``prepare_ligand_target_visualization``.
+
+    Returns
+    -------
+    ``dict`` with keys ``ligand_activities``, ``top_ligands``, ``top_targets``, ``top_receptors``,
+    ``ligand_target_matrix``, ``ligand_target_df``, ``ligand_activity_matrix``,
+    ``ligand_receptor_matrix``, ``ligand_receptor_df``, ``ligand_lfc_matrix``, ``sender_de``,
+    ``receiver_de``, ``geneset_oi``, ``background_expressed_genes``, ``expressed_ligands``,
+    ``expressed_receptors``, ``potential_ligands``, ``parameters``, ``provenance``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import run_nichenet
+    >>> nichenet_res = run_nichenet(adata, source='layer:lognorm', groupby='celltype', receiver='Monocyte', condition_column='condition', condition_oi='treated', condition_reference='control', prior=prior)
+    >>> top_ligands = nichenet_res['top_ligands']
     """
     a = _adata(data, 'run_nichenet')
     species = resolve_species(species, lambda: a.var_names, caller='run_nichenet')
@@ -841,6 +1005,39 @@ def process_table_to_ic(table, *, table_type='expression', lr_network, senders_o
     ``ligand_receptor_avg_log2_fc`` (adjusted p is the marker table's Bonferroni value).
     Rows are joined through ``lr_network``, scored (product of averages or mean of log fold changes),
     sorted descending (stable) and deduplicated.
+
+    Parameters
+    ----------
+    table : required
+        ``pandas.DataFrame``: for ``'expression'`` columns ``gene_id``, ``cluster_id``,
+        ``avg_expr``; for ``'celltype_DE'`` a FindAllMarkers table with ``gene_id``, one
+        ``cluster*`` column, ``avg_log2_fc``, ``p_value``, ``adjusted_p_value``, ``pct_1``; for
+        ``'group_DE'`` a FindMarkers table with ``gene_id``, ``avg_log2_fc``, ``p_value``,
+        ``adjusted_p_value``. Output renames nichenetr
+        ``p_val_ligand``/``p_adj_ligand``/``p_val_receptor``/``p_adj_receptor`` to
+        ``ligand_p_value``/``ligand_adjusted_p_value``/``receptor_p_value``/``receptor_adjusted_p_value``;
+        old input names ``p_val``/``p_val_adj`` raise a rename hint.
+    table_type : default 'expression'
+        ``'expression'``, ``'celltype_DE'`` or ``'group_DE'``.
+    lr_network : required
+        Ligand-receptor ``pandas.DataFrame`` with ``from``/``to`` or ``ligand``/``receptor``
+        columns.
+    senders_oi : default None
+        Optional sender cell types; filters senders for ``'celltype_DE'``, warns for
+        ``'expression'``, must be ``None`` for ``'group_DE'``.
+    receivers_oi : default None
+        Optional receiver cell types; same rules as ``senders_oi``.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` of ligand-receptor interactions (with ``sender``/``receiver`` for
+    cell-type tables) and their expression or log-fold-change scores (``ligand_receptor_prod`` or
+    ``ligand_receptor_avg_log2_fc``, nichenetr ``ligand_receptor_lfc_avg``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import process_table_to_ic
+    >>> lr_expression = process_table_to_ic(avg_expression_table, table_type='expression', lr_network=prior['lr_network'])
     """
     import warnings
     if table_type not in ('expression', 'celltype_DE', 'group_DE'):
@@ -924,6 +1121,41 @@ def generate_info_tables(data, *, source, groupby, senders_oi, receivers_oi, lr_
     then receptors of ``lr_network_filtered``. Returns
     ``{'sender_receiver_de', 'sender_receiver_info', 'lr_condition_de'}``
     (``lr_condition_de`` is None for 'one_condition').
+
+    Parameters
+    ----------
+    data : required
+        In-memory single-cell ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Expression source registered as ``kind='log1p_normalized'``.
+    groupby : required
+        ``obs`` column with cell types.
+    senders_oi : required
+        Sender cell type label(s) present in ``groupby``.
+    receivers_oi : required
+        Receiver cell type label(s) present in ``groupby``.
+    lr_network_filtered : required
+        Ligand-receptor ``pandas.DataFrame`` (``from``/``to`` or ``ligand``/``receptor``); all its
+        genes must exist in the source.
+    condition_column : default None
+        ``obs`` condition column; the three condition arguments must be all ``None`` or all given.
+    condition_oi : default None
+        Condition label(s) of interest.
+    condition_reference : default None
+        Reference condition label(s).
+    scenario : default 'case_control'
+        ``'case_control'`` (requires the condition arguments) or ``'one_condition'`` (no condition
+        DE).
+
+    Returns
+    -------
+    ``dict`` with keys ``sender_receiver_de``, ``sender_receiver_info`` and ``lr_condition_de``
+    (``None`` for ``'one_condition'``), each a ``pandas.DataFrame`` from ``process_table_to_ic``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import generate_info_tables
+    >>> info = generate_info_tables(adata, source='layer:lognorm', groupby='celltype', senders_oi=['T cell', 'NK cell'], receivers_oi='Monocyte', lr_network_filtered=lr_network_filtered, condition_column='condition', condition_oi='treated', condition_reference='control')
     """
     import warnings
     from sctidy.sc_markers import find_all_markers
@@ -1044,6 +1276,36 @@ def generate_prioritization_tables(sender_receiver_info, *, sender_receiver_de, 
     are all 1 ('case_control') or 0 for the two condition criteria
     ('one_condition'); a custom ``prioritizing_weights`` mapping with all seven
     names overrides ``scenario``. Tables with zero weight are not joined, as in R.
+
+    Parameters
+    ----------
+    sender_receiver_info : required
+        ``sender_receiver_info`` table from ``generate_info_tables``.
+    sender_receiver_de : required
+        ``sender_receiver_de`` table from ``generate_info_tables``.
+    ligand_activities : required
+        Ligand activity ``pandas.DataFrame`` with ``test_ligand``, ``aupr_corrected`` (and
+        optionally ``rank``, ``receiver``).
+    lr_condition_de : default None
+        ``lr_condition_de`` table; required for ``'case_control'`` default weights.
+    prioritizing_weights : default None
+        Optional mapping/Series with all seven weights ``de_ligand``, ``de_receptor``,
+        ``activity_scaled``, ``exprs_ligand``, ``exprs_receptor``,
+        ``ligand_condition_specificity``, ``receptor_condition_specificity``; overrides
+        ``scenario``.
+    scenario : default 'case_control'
+        Default weights when ``prioritizing_weights`` is ``None``: ``'case_control'`` (all 1) or
+        ``'one_condition'`` (condition weights 0).
+
+    Returns
+    -------
+    ``pandas.DataFrame`` of sender-ligand-receptor-receiver rows with the joined criteria,
+    ``prioritization_score`` and ``prioritization_rank``, sorted by descending score.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import generate_prioritization_tables
+    >>> prioritized = generate_prioritization_tables(info['sender_receiver_info'], sender_receiver_de=info['sender_receiver_de'], ligand_activities=ligand_activities, lr_condition_de=info['lr_condition_de'])
     """
     import warnings
     if prioritizing_weights is None:
@@ -1154,6 +1416,29 @@ def plot_nichenet_ligand_target_heatmap(result_or_tables, *, color='purple',
     a ligands x targets DataFrame; nothing is recomputed. Rows keep their
     order bottom-to-top and columns left-to-right, tiles have white borders
     and the fill runs from 'whitesmoke' to ``color``. Returns a ggplot object.
+
+    Parameters
+    ----------
+    result_or_tables : required
+        ``run_nichenet`` result dict (its ``ligand_target_matrix`` is used) or a nonempty ligands x
+        targets ``pandas.DataFrame``.
+    color : default 'purple'
+        High end colour of the fill gradient.
+    legend_title : default 'Regulatory potential'
+        Fill legend title.
+    x_label : default 'Predicted target genes'
+        x-axis label.
+    y_label : default 'Prioritized ligands'
+        y-axis label.
+
+    Returns
+    -------
+    ``plotnine.ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.sc_nichenet import plot_nichenet_ligand_target_heatmap
+    >>> fig = plot_nichenet_ligand_target_heatmap(nichenet_res, color='purple')
     """
     from plotnine import (aes, element_blank, element_text, geom_tile, ggplot, labs,
                           scale_fill_gradient, theme, theme_minimal)

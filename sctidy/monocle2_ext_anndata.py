@@ -36,6 +36,31 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
     Cells absent from the trajectory get NaN / missing. Existing keys are
     never overwritten (choose a fresh ``key_added``). ``inplace=False``
     returns a modified copy; True modifies and returns ``data``.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    trajectory : required
+        ``order_monocle2_cells`` / ``run_monocle2_trajectory`` result whose cell IDs are all in
+        ``obs_names`` and whose ``cells`` table has ``pseudotime``, ``State`` and coordinates
+        (``x``/``y``/``dim_*``).
+    key_added : default 'monocle2'
+        Non-blank key prefix without slash or whitespace; all derived keys must be new.
+    stability : default None
+        Optional ``assess_monocle2_trajectory_stability`` result; adds
+        ``obs['<key>_stability_flagged']`` and ``obs['<key>_pseudotime_iqr']``.
+    inplace : default False
+        Boolean; if true, modify and return ``data``.
+
+    Returns
+    -------
+    AnnData or ``ScTidyObject`` (same kind as ``data``) with the new keys.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
+    >>> adata_traj = add_monocle2_trajectory_to_anndata(adata, trajectory, key_added='monocle2')
     """
     adata, wrapper = _data(data)
     _bool(inplace, 'inplace')

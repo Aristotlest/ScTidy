@@ -175,6 +175,45 @@ def downsample_cells(data, *, groupby, target_cells=None, fraction=None,
     stream with sample.int, R factor level order (sorted labels or
     categorical categories), per-sample seeds random_seed + i, and R's
     fallback to global sampling when fewer than two samples are present.
+
+    Parameters
+    ----------
+    data : required
+        Nonempty AnnData or ``ScTidyObject``.
+    groupby : required
+        ``obs`` column of strata labels (nonblank strings or finite numbers, no missing or boolean
+        values).
+    target_cells : default None
+        Positive integer total target (or per-sample cap with ``balance_samples``). Exactly one of
+        ``target_cells`` and ``fraction`` is required. A target at or above the cell count keeps
+        all cells.
+    fraction : default None
+        Fraction in (0, 1] sampled within each group (``round(n * fraction)``, at least 1 per
+        group). Incompatible with ``balance_samples``.
+    balance_samples : default False
+        Bool; cap each sample at ``min(target_cells, smallest sample size)`` with group-stratified
+        allocation within each sample. Requires ``target_cells`` and ``sample_column``.
+    sample_column : default None
+        ``obs`` column of sample labels; required for ``balance_samples`` and otherwise only
+        validated.
+    random_seed : default 42
+        Integer seed in uint32 range.
+    rng : default 'numpy'
+        ``'numpy'`` (``numpy.random.default_rng``, first-appearance group order) or ``'r'``
+        (reproduces R ``downsample_seurat_cells`` from
+        ``r_scripts/build_trajectory_input_from_seurat.R``: R Mersenne-Twister ``sample.int``, R
+        factor-level order, per-sample seeds ``random_seed + i``, global fallback with a warning
+        when fewer than two samples are present).
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) subset to the sampled cells, with ``uns['sctidy']['sampling']``
+    (mode, grouping, options, seed, input/output counts, per-sample quota when balanced).
+
+    Examples
+    --------
+    >>> from sctidy.sc_trajectory_input import downsample_cells
+    >>> downsampled = downsample_cells(adata, groupby='celltype', target_cells=5000, random_seed=42)
     """
     adata, _ = _adata(data)
     if adata.n_obs == 0:
@@ -333,7 +372,33 @@ def _sampling_record(*, groupby, sample_column, mode, target_cells, fraction,
 
 @single_threaded
 def build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1):
-    """Filter an explicit same-axis integer count source and return a copy."""
+    """Filter an explicit same-axis integer count source and return a copy.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        Count matrix: ``'X'`` or ``'layer:<name>'``; ``'raw'`` is rejected. A source registered
+        with a kind other than ``counts`` is rejected.
+    groupby : required
+        ``obs`` column of group labels; validated (no missing/blank/boolean labels) and recorded.
+    min_cells_expressed : default 20
+        Nonnegative integer; keep genes with counts > 0 in at least this many cells.
+    min_mean_counts : default 0.1
+        Nonnegative finite value; when positive, keep only genes whose mean count across cells is
+        strictly greater.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) subset to the kept genes, with the filter settings in
+    ``uns['sctidy']['trajectory_input']``. Raises an error if no gene passes.
+
+    Examples
+    --------
+    >>> from sctidy.sc_trajectory_input import build_trajectory_input
+    >>> trajectory_input = build_trajectory_input(adata, source='layer:counts', groupby='celltype')
+    """
     adata, _ = _adata(data)
     _column(adata, groupby)
     if isinstance(min_cells_expressed, (bool, np.bool_)) or not isinstance(min_cells_expressed, (int, np.integer)) or min_cells_expressed < 0:
@@ -389,6 +454,41 @@ def prepare_trajectory_input(data, *, source, groupby, target_cells=None, fracti
     rng is forwarded to downsample_cells; rng='r' with the R defaults
     (random_seed=123, target_cells=6000) reproduces r_scripts
     build_trajectory_input_from_seurat cell selection and gene filtering.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    source : required
+        Count matrix: ``'X'`` or ``'layer:<name>'``.
+    groupby : required
+        ``obs`` column of group labels used for stratified sampling.
+    target_cells : default None
+        Forwarded to ``downsample_cells``.
+    fraction : default None
+        Forwarded to ``downsample_cells``.
+    balance_samples : default False
+        Forwarded to ``downsample_cells``; requires ``target_cells``.
+    sample_column : default None
+        Forwarded to ``downsample_cells``.
+    random_seed : default 42
+        Forwarded to ``downsample_cells``.
+    min_cells_expressed : default 20
+        Forwarded to ``build_trajectory_input``.
+    min_mean_counts : default 0.1
+        Forwarded to ``build_trajectory_input``.
+    rng : default 'numpy'
+        Forwarded to ``downsample_cells``: ``'numpy'`` or ``'r'``.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with sampled cells and filtered genes, and
+    ``uns['sctidy']['sampling']`` and ``uns['sctidy']['trajectory_input']`` records.
+
+    Examples
+    --------
+    >>> from sctidy.sc_trajectory_input import prepare_trajectory_input
+    >>> trajectory_input = prepare_trajectory_input(adata, source='layer:counts', groupby='celltype', target_cells=5000)
     """
     adata, _ = _adata(data)
     _validate_counts(_matrix(adata, source))

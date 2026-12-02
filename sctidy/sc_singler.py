@@ -131,6 +131,61 @@ def run_singler(data, reference, *, label_column, source, reference_source,
     unless ``inplace=True`` (query only); existing outputs need
     ``overwrite=True``. Nothing is saved. ``max_dense_bytes`` bounds the dense
     marker matrices before they are built.
+
+    Parameters
+    ----------
+    data : required
+        Query AnnData or ``ScTidyObject`` (in memory).
+    reference : required
+        Reference AnnData or ``ScTidyObject`` (in memory).
+    label_column : required
+        Reference ``obs`` column with labels; reference cells with missing labels are dropped, as
+        in R.
+    source : required
+        Query log-expression: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+    reference_source : required
+        Reference log-expression: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+    groupby : default None
+        Optional query ``obs`` column used as R ``clusters``: expression is summed per group, each
+        group is annotated once and cells receive their group's result.
+    de_method : default 'classic'
+        Only ``'classic'`` is ported; ``'wilcox'`` and ``'t'`` raise ``NotImplementedError``.
+    de_n : default None
+        Markers per label pair (non-negative integer); ``None`` uses ``round(500 *
+        (2/3)^log2(n_labels))``.
+    quantile : default 0.8
+        Real in [0, 1]; quantile of the per-reference-cell correlations used as each label's score.
+    fine_tune : default True
+        Bool; run SingleR fine-tuning.
+    tune_threshold : default 0.05
+        Finite real; labels within this distance of the top score stay in use during fine-tuning.
+    prune : default True
+        Bool; compute pruned labels (cells with outlying low delta set to NA).
+    aggr_ref : default False
+        Only ``False`` is supported; ``True`` raises ``NotImplementedError``.
+    features : default None
+        R ``restrict``; only ``None`` is supported in this release.
+    return_type : default 'query'
+        ``'query'``, ``'predictions'`` or ``'both'``.
+    key_added : default 'singler'
+        Non-blank key without whitespace or ``/`` used to name outputs.
+    overwrite : default False
+        Bool; required to replace existing outputs with the same key.
+    inplace : default False
+        Bool; write into ``data`` (not allowed with ``return_type='predictions'``).
+    max_dense_bytes : default 268435456
+        Positive integer bounding dense marker matrices before they are built.
+
+    Returns
+    -------
+    Query object of the input type (``'query'``); a ``DataFrame`` (rows = cells, or groups with
+    ``groupby``) with ``labels``, ``pruned_labels`` (if ``prune``), ``delta_next`` and
+    ``scores.<label>`` (``'predictions'``); or ``dict`` ``{'query', 'predictions'}`` (``'both'``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_singler import run_singler
+    >>> adata = run_singler(adata, ref, label_column='celltype', source='layer:lognorm', reference_source='layer:lognorm', groupby='seurat_louvain_res_0_5')
     """
     from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping as _record_mapping
     wrapped = isinstance(data, ScTidyObject)

@@ -172,6 +172,49 @@ def analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels
 
     Returns a dict keyed like the R list: ``sample_df``, ``response_df``,
     ``module_summary``, ``diagnostics``, ``settings``.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame`` (finite nonnegative or NA; unique string labels).
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame`` with exactly the same barcodes as ``auc``.
+    sample_design : required
+        ``pandas.DataFrame`` with exactly four rows and only the columns ``sample_id``,
+        ``genotype``, ``treatment``, containing one sample per genotype x treatment combination.
+        All metadata sample IDs must appear in it.
+    genotype_levels : required
+        Two explicit labels ``[reference, comparison]`` (not a string).
+    treatment_levels : required
+        Two explicit labels ``[baseline, target]`` (not a string).
+    cell_type_column : default 'celltype'
+        Metadata column with the cell groups; group order is the observed categorical levels, else
+        first appearance in AUC cell order.
+    sample_column : default 'sample_id'
+        Metadata sample column; must be given and differ from ``cell_type_column``.
+    min_cells_per_sample_group : default 1
+        Positive integer minimum observed cells for a sample x group x regulon mean.
+    module_table : default None
+        Optional ``analyze_pyscenic_modules`` result (columns ``regulon``, ``hc_module`` or
+        ``module``, ``hc_tree_eligible``); when given, module assignments are attached and a
+        per-module summary is computed.
+    cell_policy : default 'exact'
+        Only ``'exact'`` is supported.
+
+    Returns
+    -------
+    ``dict`` with keys ``sample_df`` (per regulon x group x design sample counts,
+    ``cond_qualified`` and ``cond_mean_auc``), ``response_df`` (per regulon x group condition
+    means, ``cond_reference_treatment_delta``, ``cond_comparison_treatment_delta``,
+    ``cond_response_difference``, comparability flags, ``hc_module``, ``hc_tree_eligible``),
+    ``module_summary`` (per module x group x contrast counts, mean/median delta and sign fractions;
+    empty without ``module_table``), ``diagnostics`` (dict of counts, levels, sample coverage and
+    notes) and ``settings`` (dict of the parameters used).
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_conditions import analyze_pyscenic_conditions
+    >>> condition_res = analyze_pyscenic_conditions(auc_matrix, cell_metadata, sample_design=sample_design, genotype_levels=['WT', 'KO'], treatment_levels=['vehicle', 'IFN'])
     """
     if sample_column is None or sample_column == cell_type_column:
         raise ValueError('sample_column must be explicit and differ from cell_type_column')

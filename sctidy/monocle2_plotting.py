@@ -47,6 +47,73 @@ def plot_monocle2_gene_trends(expression, cell_metadata, feature_metadata, gene_
     modified and nothing is saved. Boundary: plotnine has one colour scale, so
     the by_state curve colours are exact but R's second "<color_column>
     (curves)" legend (ggnewscale) is not drawn.
+
+    Parameters
+    ----------
+    expression : required
+        Feature x cell DataFrame of numeric, non-boolean values (R ``exprs(cds)``), unique row and
+        column IDs. Non-finite values are omitted.
+    cell_metadata : required
+        Cell table (R ``pData``) with ``cell_id_column``, ``pseudotime_column`` (numeric) and
+        ``state_column``.
+    feature_metadata : required
+        Feature table (R ``fData``) indexed by unique feature IDs, with ``gene_name_column``.
+    gene_ids : required
+        Non-empty gene short names to plot.
+    state_values : required
+        Non-missing State labels to include (compared as strings, deduplicated); each must have
+        cells with finite pseudotime.
+    color_column : default 'State'
+        Non-empty text used only in the State legend title.
+    trend_mode : default 'overall'
+        ``'overall'`` (one curve per gene panel) or ``'by_state'`` (one curve per State).
+    free_y_scale : default True
+        Boolean; if true, panels use free y scales.
+    point_size : default 1.2
+        Finite non-negative point size.
+    point_alpha : default 0.8
+        Point alpha in [0, 1].
+    smooth_method : default 'loess'
+        ``'loess'`` or ``'gam'``.
+    gam_k : default 10
+        Integer GAM basis dimension (negative -> 10, values below 3 raised to 3 with a warning,
+        values above 30 rejected). Each fitted group needs at least ``gam_k`` distinct pseudotimes
+        (8 for loess).
+    line_width : default 1.3
+        Finite non-negative curve width.
+    show_curve_outline : default True
+        Boolean; draw a white outline beneath curves.
+    show_point_legend : default True
+        Boolean; show the point colour legend.
+    point_colors : default None
+        State point colours: mapping State -> colour, or a sequence as long as ``state_values`` (R
+        colour names or hex). ``None`` uses ``hue_pal(c=100, l=60)`` with alpha 0.9.
+    line_colors : default None
+        State curve colours for ``'by_state'``, same forms; ``None`` uses ``hue_pal(c=150, l=45)``.
+    overall_curve_color : default 'red'
+        Colour of the overall curve (R colour name or hex).
+    cell_id_column : default 'cell_id'
+        Column of ``cell_metadata`` with unique, non-missing cell IDs matching expression columns.
+    pseudotime_column : default 'Pseudotime'
+        Column of ``cell_metadata`` with pseudotime.
+    state_column : default 'State'
+        Column of ``cell_metadata`` with States.
+    gene_name_column : default 'gene_short_name'
+        Column of ``feature_metadata`` with gene short names.
+    gam_weight_column : default None
+        Optional ``cell_metadata`` column of finite non-negative GAM weights; only with
+        ``smooth_method='gam'`` (Python extension).
+    facet_column : default None
+        Optional categorical ``cell_metadata`` column; panels become gene x facet value.
+
+    Returns
+    -------
+    plotnine ``ggplot`` object (plot data in ``.data``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_plotting import plot_monocle2_gene_trends
+    >>> fig = plot_monocle2_gene_trends(expression_df, cell_metadata, feature_metadata, ['GATA1', 'MPO'], ['1', '2', '3'], trend_mode='overall')
     """
     if not isinstance(color_column, str) or not color_column.strip():
         raise ValueError('color_column must be a nonempty legend label')

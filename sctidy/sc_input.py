@@ -109,6 +109,39 @@ def check_sc_input(data, *, source=None, sample_column=None, library_column=None
 
     Caller contract errors raise TypeError/ValueError; data problems are rows.
     An empty table means no issues in the checks performed, not downstream readiness.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject`` or in-memory ``AnnData``.
+    source : default None
+        Source to check: ``'X'``, ``'layer:<name>'`` or ``'raw'``; ``None`` uses the registered
+        default source (no counts discovery).
+    sample_column : default None
+        obs column holding sample identity; checked for missing/blank values. ``None`` adds an info
+        row.
+    library_column : default None
+        obs column holding library/capture identity; checked like ``sample_column``. ``None`` adds
+        an info row.
+    gene_symbol_column : default None
+        var column holding gene symbols; values must be non-blank strings. ``None`` adds an info
+        row.
+    species : default None
+        ``'human'``, ``'mouse'`` or ``None`` (info row; no species inference).
+    cell_calling : default 'unknown'
+        Declared upstream cell calling: ``'unknown'`` (info row), ``'filtered'`` or
+        ``'raw_droplets'`` (warning row).
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``severity`` (``'error'``, ``'warning'`` or ``'info'``),
+    ``check``, ``message`` and ``n_affected`` (nullable integer). An empty table means no issues in
+    the checks performed, not downstream readiness.
+
+    Examples
+    --------
+    >>> from sctidy.sc_input import check_sc_input
+    >>> issues = check_sc_input(obj, source='layer:counts', sample_column='sample', species='human', cell_calling='filtered')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in [('source', source), ('sample_column', sample_column),

@@ -124,6 +124,57 @@ def find_transfer_anchors(reference, query, *, features=None, reference_source,
     n_pcs is both the number of components and dims (1..npcs). Seurat has no 'jpca'.
     ``weight_embeddings`` holds the query embeddings TransferData may weight on:
     pcaproject -> pcaproject; rpca -> pcaproject, rpca_ref (Seurat rpca.ref); cca -> cca.
+
+    Parameters
+    ----------
+    reference : required
+        Reference AnnData or ``ScTidyObject`` (in memory).
+    query : required
+        Query AnnData or ``ScTidyObject`` (in memory).
+    features : default None
+        Ordered unique feature IDs present in both sources; ``None`` uses reference
+        ``var['highly_variable']`` (bool, no NA) intersected with both sources.
+    reference_source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'`` with non-negative LogNormalize values.
+    query_source : required
+        Same choices as ``reference_source``, in the same units.
+    normalization_method : default 'LogNormalize'
+        Only ``'LogNormalize'`` is implemented (SCT is not).
+    reduction : default 'pcaproject'
+        ``'pcaproject'``, ``'rpca'`` or ``'cca'``; ``'jpca'`` is rejected as in Seurat 6.0.1.
+    expression_scale : required
+        Must be ``'LogNormalize'`` (explicit declaration that data are pre-normalized).
+    n_pcs : default 30
+        Number of components; dims ``1..n_pcs`` are all used. Upper limit depends on cells,
+        features and ``reduction``.
+    k_anchor : default 5
+        Neighbours used to find reciprocal anchors.
+    k_score : default 30
+        Neighbours used for anchor scoring.
+    k_filter : default None
+        Neighbours for anchor filtering in unscaled expression space; ``None`` disables filtering
+        (Seurat ``k.filter=NA``).
+    l2_norm : default True
+        Bool; L2-normalise embeddings before the anchor search.
+    nn_method : default 'exact'
+        Only ``'exact'`` is implemented (no Annoy).
+    approx_pca : default False
+        Only ``False`` is implemented (full SVD).
+    max_dense_bytes : default 268435456
+        Preflight budget for estimated dense working arrays; exceeding it raises before
+        materialization (not an RSS guarantee).
+
+    Returns
+    -------
+    ``dict`` with ``'anchors'`` (DataFrame ``reference_cell``, ``query_cell``, ``score``,
+    ``shared_neighbors``), ``'reference_embedding'``, ``'query_embedding'``, ``'loadings'``,
+    ``'weight_embeddings'`` (query embeddings available for weighting), ``'feature_statistics'``,
+    ``'reciprocal'`` (only for ``rpca``) and ``'provenance'``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_anchor_transfer import find_transfer_anchors
+    >>> anchor_set = find_transfer_anchors(ref, adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', n_pcs=30)
     """
     if reduction == 'jpca':
         raise ValueError('Seurat 6.0.1 FindTransferAnchors rejects reduction=jpca: '
@@ -328,6 +379,68 @@ def run_seurat_label_transfer(reference, reference_label_column, query, *,
     as in R, cca requires weight_reduction='cca'. Thresholds
     are inclusive; raw predictions/scores survive rejection. Return a query copy,
     predictions DataFrame, or named dict for return_type='query'/'predictions'/'both'.
+
+    Parameters
+    ----------
+    reference : required
+        Reference AnnData or ``ScTidyObject`` with LogNormalize expression.
+    reference_label_column : required
+        Reference ``obs`` column with categorical labels (non-blank strings or integers).
+    query : required
+        Query AnnData or ``ScTidyObject`` with LogNormalize expression.
+    features : default None
+        As in ``find_transfer_anchors``.
+    reference_source : required
+        As in ``find_transfer_anchors``.
+    query_source : required
+        As in ``find_transfer_anchors``.
+    expression_scale : required
+        Must be ``'LogNormalize'``.
+    return_type : default 'query'
+        ``'query'`` (annotated query), ``'predictions'`` (table only) or ``'both'``.
+    metadata_prefix : default 'Transfer_'
+        Non-blank prefix for written ``obs`` columns.
+    overwrite : default True
+        Python bool; required to replace existing prefixed output columns.
+    min_prediction_score : default None
+        Optional threshold in [0, 1]; cells with max score below it are rejected.
+    min_score_margin : default None
+        Optional threshold in [0, 1]; cells whose top-two score difference is below it are
+        rejected.
+    rejection_label : default 'Unassigned'
+        Label for rejected cells; must be non-blank and not an existing class (used only when a
+        threshold is set).
+    inplace : default False
+        Python bool; write into ``query`` (not allowed with ``return_type='predictions'``).
+    n_pcs : default 30
+        Passed to ``find_transfer_anchors``.
+    k_anchor : default 5
+        Passed to ``find_transfer_anchors``.
+    k_score : default 30
+        Passed to ``find_transfer_anchors``.
+    k_filter : default 200
+        Passed to ``find_transfer_anchors`` (anchor filtering enabled by default here).
+    k_weight : default 50
+        Passed to ``transfer_anchor_labels``.
+    sd_weight : default 1.0
+        Passed to ``transfer_anchor_labels``.
+    max_dense_bytes : default 268435456
+        Passed to both steps as the dense working-array budget.
+    reduction : default 'pcaproject'
+        Passed to ``find_transfer_anchors``.
+    weight_reduction : default None
+        Passed to ``transfer_anchor_labels``; ``None`` means ``'pcaproject'`` (so
+        ``reduction='cca'`` requires ``weight_reduction='cca'``).
+
+    Returns
+    -------
+    Query object of the input type (``'query'``), the prediction ``DataFrame`` (``'predictions'``),
+    or ``dict`` ``{'query', 'predictions'}`` (``'both'``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_anchor_transfer import run_seurat_label_transfer
+    >>> adata = run_seurat_label_transfer(ref, 'celltype', adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', min_prediction_score=0.5)
     """
     from sctidy.sc_label_prediction import _mapping_threshold
     from sctidy.sc_annotation_transfer import _candidate
@@ -451,6 +564,37 @@ def transfer_anchor_labels(anchor_set, reference_labels, *, k_weight=50, sd_weig
     unsupported. Scores sum to one but are NOT calibrated probabilities.
     Weight reduction uses UNNORMALIZED query projected PCs by default, unlike
     the default L2-normalized anchor-search space. No metadata write or save.
+
+    Parameters
+    ----------
+    anchor_set : required
+        Result dict of ``find_transfer_anchors``.
+    reference_labels : required
+        ``Series`` indexed by reference cell IDs, covering exactly the reference cells, with at
+        least two classes.
+    k_weight : default 50
+        Number of anchors used to weight each query cell (at least 2, at most the number of unique
+        query anchor cells).
+    sd_weight : default 1.0
+        Finite positive bandwidth of the Gaussian weighting kernel.
+    weight_reduction : default 'pcaproject'
+        Query embedding used for weighting: ``'pcaproject'``, ``'cca'`` or ``'rpca_ref'`` (Seurat
+        ``rpca.ref``); must be present in the anchor set.
+    l2_norm : default False
+        Bool; L2-normalise the weighting embedding (not implemented with ``'rpca_ref'``).
+    max_dense_bytes : default 268435456
+        Preflight budget for dense working arrays.
+
+    Returns
+    -------
+    ``dict`` with ``'predictions'`` (``predicted_label``, ``prediction_score``), ``'class_scores'``
+    (cells x classes), ``'weights'`` (sparse anchors x query cells), ``'anchor_index'`` and
+    ``'provenance'``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_anchor_transfer import transfer_anchor_labels
+    >>> transfer = transfer_anchor_labels(anchor_set, ref.obs['celltype'], k_weight=50)
     """
     if not isinstance(weight_reduction, str) or weight_reduction in ('pca', 'lsi', 'lsiproject'):
         raise NotImplementedError('weight_reduction pca, lsi, lsiproject and custom/integrated embeddings are not implemented')

@@ -103,6 +103,51 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
     from library size. min_cells is wrapper eligibility, not gene filtering.
     Automatic threshold failure leaves finite scores and NA calls; no fallback.
     See docs/SCRUBLET.md for backend defaults and RNG compatibility limits.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+    source : required
+        Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Non-counts registrations
+        are rejected; unknown provenance warns.
+    library_column : required
+        Obs column with complete capture-library labels (all nonblank strings or all integer-like
+        numbers); each library is scored independently. Sample/donor is not assumed to be a
+        capture.
+    n_prin_comps : default 30
+        Integer >= 1: number of principal components passed to Scrublet.
+    n_neighbors : default None
+        Positive integer number of neighbours for the KNN graph, or ``None`` for Scrublet's default
+        ``round(0.5 * sqrt(n_cells))``.
+    sim_doublet_ratio : default 2.0
+        Positive finite number of simulated doublets relative to observed cells.
+    expected_doublet_rate : default 0.1
+        Expected doublet rate strictly between 0 and 1 (a fixed prior, not estimated from library
+        size), as a scalar or a mapping covering exactly the observed libraries.
+    threshold : default None
+        Score threshold in [0, 1] as a scalar or per-library mapping; ``None`` uses Scrublet's
+        automatic threshold.
+    min_cells : default 30
+        Integer >= 1: minimum number of nonzero cells for a library to be scored (eligibility, not
+        gene filtering).
+    random_seed : default 42
+        Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label. The
+        global NumPy random state is saved and restored.
+    overwrite : default False
+        Python bool. Must be ``True`` when Scrublet columns or the ``scrublet`` record already
+        exist.
+    inplace : default False
+        Python bool. ``True`` writes into the input and returns it.
+
+    Returns
+    -------
+    Same type as ``data`` with the Scrublet score/class columns and audit record.
+
+    Examples
+    --------
+    >>> from sctidy.sc_doublets import run_scrublet
+    >>> adata = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy._vendor import scrublet
@@ -256,6 +301,52 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
     rate is the 10x heuristic 0.008*n_library_cells/1000, and other chemistries
     require an explicit expected_doublet_rate. Removal is a separate API.
     ``n_jobs``: only 1 is supported in this release.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+    source : required
+        Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+    library_column : required
+        Obs column with complete capture-library labels (all strings or all integer-like).
+    expected_doublet_rate : default None
+        Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed
+        libraries. ``None`` uses the 10x heuristic ``0.008 * n_library_cells / 1000`` and warns;
+        other chemistries require an explicit rate.
+    cluster_column : default None
+        Optional obs column of cluster labels; enables the scDblFinder cluster-based doublet
+        simulation. ``None`` uses random-pair simulation.
+    n_features : default 1352
+        Integer >= 3: number of features selected for scoring (highest totals; per-cluster
+        interleaving in cluster mode).
+    n_components : default 20
+        Integer >= 2: number of principal components (capped by the data size).
+    n_artificial : default None
+        Integer >= 10: number of artificial doublets. ``None`` uses ``min(25000, max(1500, ceil(0.8
+        * n_cells), 10 * n_clusters**2))`` (the cluster term only with ``cluster_column``).
+    n_iter : default 3
+        Integer >= 1: number of classifier training iterations.
+    min_cells : default 30
+        Integer >= 10: minimum number of nonzero cells for a library to be scored.
+    random_seed : default 42
+        Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label (local
+        generators only).
+    n_jobs : default 1
+        Only ``1`` is supported in this release.
+    overwrite : default False
+        Python bool. Must be ``True`` when scDblFinder columns or record already exist.
+    inplace : default False
+        Python bool. ``True`` writes into the input and returns it.
+
+    Returns
+    -------
+    Same type as ``data`` with the scDblFinder score/class columns and audit record.
+
+    Examples
+    --------
+    >>> from sctidy.sc_doublets import run_scdblfinder
+    >>> adata = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from threadpoolctl import threadpool_limits
@@ -425,6 +516,29 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     'auto' uses the single record present; if both exist it raises, so the
     caller must name the backend. Scores and calls are re-verified against the
     stored scoring audit before any cell is dropped.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` previously scored by ``run_scrublet`` or
+        ``run_scdblfinder``.
+    method : default 'auto'
+        ``'scrublet'``, ``'scdblfinder'`` or ``'auto'`` (uses the single record present; raises if
+        both or neither exist).
+    unassessed : default 'keep'
+        Cells with NA class: ``'keep'``, ``'drop'`` or ``'error'`` (raise if any exist).
+    inplace : default False
+        Bool. ``True`` subsets the input (a wrapper's internal ``adata`` is replaced) and returns
+        it.
+
+    Returns
+    -------
+    Same type as ``data`` without the removed cells.
+
+    Examples
+    --------
+    >>> from sctidy.sc_doublets import remove_doublets
+    >>> adata = remove_doublets(adata, method='scrublet', unassessed='keep')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy.sc_qc_filter import _candidate

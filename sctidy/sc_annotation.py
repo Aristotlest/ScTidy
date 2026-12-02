@@ -61,6 +61,34 @@ def annotate_seurat_clusters(data, cluster_column, cluster_annotations, *,
 
     Missing values remain missing unless the reserved key is supplied. Numeric
     cluster IDs are matched as strings. Only annotation_column is written.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    cluster_column : required
+        Existing ``obs`` column with cluster IDs; it is never overwritten.
+    cluster_annotations : required
+        Non-empty mapping of non-empty string cluster IDs to non-empty string labels; may include
+        the key ``'unassigned'``.
+    annotation_column : default 'cell_type'
+        ``obs`` column to write; must differ from ``cluster_column``.
+    unmatched_value : default 'original'
+        Label for clusters absent from the mapping; ``'original'`` keeps the cluster ID, any other
+        non-empty string is used as the label.
+    overwrite : default True
+        Python bool; if False, an existing ``annotation_column`` raises an error.
+    inplace : default False
+        Python bool; write into the input and return it instead of a copy.
+
+    Returns
+    -------
+    Object of the input type (AnnData or ``ScTidyObject``) with the annotation column added.
+
+    Examples
+    --------
+    >>> from sctidy.sc_annotation import annotate_seurat_clusters
+    >>> adata = annotate_seurat_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
     """
     from sctidy.sc_annotation_transfer import _native
     from sctidy.sc_tidy_object import ScTidyObject
@@ -106,6 +134,41 @@ def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
     label, and ``'error'`` refuses. The source
     ``groupby`` column is never overwritten, so the original cluster label stays
     available. No marker-based automatic naming is performed.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject``; views are rejected for in-place writes.
+    groupby : required
+        Existing ``obs`` column with string group labels or NA (numeric labels are rejected).
+    mapping : required
+        Mapping of observed group labels to non-blank string labels; keys not present in
+        ``groupby`` are rejected.
+    column : required
+        Output ``obs`` column; must differ from ``groupby``, ``'obs_id'`` and the active identity
+        column.
+    evidence : default None
+        Optional evidence per group: a mapping group -> non-blank string, or a DataFrame with
+        unique ``group`` and ``evidence`` columns.
+    unmapped : default 'uncertain'
+        Handling of groups absent from ``mapping``: ``'uncertain'`` (use ``uncertain_label``),
+        ``'na'`` (write NA), ``'original'`` (keep the group label) or ``'error'``.
+    uncertain_label : default 'Uncertain'
+        Non-blank label used when ``unmapped='uncertain'``.
+    overwrite : default True
+        Python bool; required to replace an existing output column or annotation record.
+    inplace : default False
+        Python bool; write into the input and return it instead of a copy.
+
+    Returns
+    -------
+    Object of the input type with the label column and the ``manual_annotation`` record (mapping
+    table with ``group``, ``label``, ``evidence``, ``uncertain``, ``n_cells``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_annotation import annotate_cells_manual
+    >>> adata = annotate_cells_manual(adata, groupby='seurat_louvain_res_0_5', mapping={'0': 'T cells', '1': 'B cells'}, column='celltype_manual', evidence={'0': 'CD3E high', '1': 'MS4A1 high'})
     """
     from sctidy.sc_tidy_object import ScTidyObject
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
@@ -222,6 +285,38 @@ def summarize_celltype_qc(data, *, sample_column, cell_type_column,
 
     Unavailable QC or doublet columns produce nullable NA counts, not fabricated
     zeros. ``missing`` controls missing sample/cell-type labels only.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject``.
+    sample_column : required
+        ``obs`` column with sample labels.
+    cell_type_column : required
+        ``obs`` column with cell-type labels.
+    qc_flag_column : default 'qc_flag'
+        Optional non-missing bool ``obs`` column counted as QC failures (``n_qc_fail``).
+    qc_review_column : default 'qc_review'
+        Optional non-missing bool ``obs`` column counted as ``n_qc_review``.
+    qc_missing_column : default 'qc_missing'
+        Optional non-missing bool ``obs`` column counted as ``n_qc_missing``.
+    doublet_column : default 'scrublet_class'
+        Optional ``obs`` column with ``'singlet'``/``'doublet'``/NA; gives ``n_doublet`` and
+        ``n_unassessed`` (NA).
+    missing : default 'error'
+        Missing sample or cell-type labels: ``'error'`` or ``'exclude'``.
+
+    Returns
+    -------
+    ``DataFrame`` with ``sample_id``, ``cell_type``, ``n_cells`` and count/percent columns
+    ``n_qc_fail``, ``pct_qc_fail``, ``n_qc_review``, ``pct_qc_review``, ``n_qc_missing``,
+    ``pct_qc_missing``, ``n_doublet``, ``pct_doublet``, ``n_unassessed``, ``pct_unassessed``
+    (percent on 0-100).
+
+    Examples
+    --------
+    >>> from sctidy.sc_annotation import summarize_celltype_qc
+    >>> qc_summary = summarize_celltype_qc(adata, sample_column='sample', cell_type_column='celltype')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     if not isinstance(missing, str) or missing not in ('error', 'exclude'):

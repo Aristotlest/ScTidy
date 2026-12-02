@@ -141,6 +141,62 @@ def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
     Counts retain the frozen smooth NB response/hint semantics: round(raw/sf)
     when relative_expression=True, hint from raw-rounded mean; no offsets. Alternatively
     reuse a fit_monocle2_gene_trends result to avoid fitting any models again.
+
+    Parameters
+    ----------
+    source : required
+        Raw genes x cells counts (DataFrame, or sparse with ``gene_ids``/``cell_ids``), or an
+        ungrouped ``fit_monocle2_gene_trends`` result (no refitting).
+    metadata : default None
+        Cell metadata with the pseudotime column (``'Pseudotime'``) when ``source`` is counts; must
+        be ``None`` with a fitted result.
+    genes : required
+        Required keyword. Non-empty list of unique gene IDs, all present.
+    size_factors : default None
+        Positive barcode-indexed Series; required when fitting from counts.
+    dispersion_function : default None
+        Callable mapping raw rounded mean to dispersion alpha; required when fitting from counts.
+    gene_ids : default None
+        Gene IDs for sparse counts.
+    cell_ids : default None
+        Cell IDs for sparse counts.
+    n_grid_points : default 100
+        Number of evenly spaced grid points (integer >= 2) when ``grid`` is ``None``.
+    grid : default None
+        Explicit strictly increasing pseudotime grid within the observed range.
+    df : default 3
+        Natural-spline degrees of freedom when fitting from counts.
+    relative_expression : default True
+        When fitting: response ``round(raw/size_factor)`` if true, else ``round(raw)``.
+    count_mode : default 'integer'
+        When fitting: ``'integer'`` or ``'rounded_reference'``.
+    pseudocount : default 1.0
+        Positive value added before ``log10``.
+    scale_min : default -3.0
+        Lower clip for row z-scores (finite, < ``scale_max``).
+    scale_max : default 3.0
+        Upper clip for row z-scores.
+    cluster_rows : default True
+        Boolean; if true, cluster rows hierarchically on ``(1 - Pearson r)/2`` and cut into
+        modules.
+    n_clusters : default 6
+        Number of gene modules (integer >= 1, capped at the number of usable genes).
+    hclust_method : default 'ward'
+        One of ``'ward'`` (Ward, R ``ward.D2``), ``'complete'``, ``'average'``, ``'single'``.
+    symbols : default None
+        Optional gene-ID-indexed Series of display labels covering the genes; missing labels fall
+        back to the ID.
+
+    Returns
+    -------
+    dict with ``matrix`` (scaled, row-ordered), ``smoothed_matrix``, ``transformed_matrix``,
+    ``long_data``, ``gene_modules``, ``row_order``, ``column_metadata``, ``linkage``,
+    ``row_distance`` and ``diagnostics`` (including per-gene ``row_diagnostics``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_heatmap import prepare_monocle2_pseudotime_heatmap
+    >>> heatmap_data = prepare_monocle2_pseudotime_heatmap(counts_df, metadata, genes=['CD34', 'GATA1', 'MPO'], size_factors=size_factors, dispersion_function=dispersion_function)
     """
     genes = list(_ids(genes, 'genes'))
     if not genes:
@@ -197,6 +253,52 @@ def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None
     matrix; not averaged into an invented common curve. Region labels use true
     PT <= model-time ancestor anchor, correcting source floor/index assumptions.
     Dataset input subsets genes before fitting; BEAM details can be reused.
+
+    Parameters
+    ----------
+    source : required
+        ``run_monocle2_branch_test`` result or its details, a long prediction table, or a branch
+        dataset (genes are subset before fitting).
+    genes : required
+        Required keyword. Non-empty list of unique gene IDs, all present.
+    dispersion_function : default None
+        Needed only when ``source`` is a branch dataset.
+    n_grid_points : default 100
+        Number of grid points per branch (integer >= 2) when ``grid`` is ``None``.
+    grid : default None
+        Explicit strictly increasing pseudotime grid.
+    mode : default 'observed'
+        ``'observed'`` (common coverage) or ``'reference'`` (0 to maximum pseudotime with
+        extrapolation), as in ``calculate_monocle2_abcs``.
+    branches : default None
+        Order of the two branch labels ``[A, B]``.
+    ancestor_anchor : default None
+        Pseudotime boundary of the pre-branch region; ``None`` derives it from a branch dataset
+        ``source``.
+    pseudocount : default 1.0
+        Positive value added before ``log10``.
+    scale_min : default -3.0
+        Lower clip for row z-scores.
+    scale_max : default 3.0
+        Upper clip for row z-scores.
+    cluster_rows : default True
+        Boolean; cluster rows into modules.
+    n_clusters : default 6
+        Number of gene modules (integer >= 1).
+    hclust_method : default 'ward'
+        One of ``'ward'`` (Ward, R ``ward.D2``), ``'complete'``, ``'average'``, ``'single'``.
+    symbols : default None
+        Optional gene-ID-indexed Series of display labels.
+
+    Returns
+    -------
+    dict with the same keys as ``prepare_monocle2_pseudotime_heatmap``; ``column_metadata`` holds
+    ``pseudotime``, ``branch`` and ``region``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_heatmap import prepare_monocle2_branched_heatmap
+    >>> branched_heatmap = prepare_monocle2_branched_heatmap(beam_result, genes=['CD34', 'GATA1', 'MPO'], n_clusters=3)
     """
     genes = list(_ids(genes, 'genes'))
     if not genes:
@@ -231,7 +333,24 @@ def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None
 
 @single_threaded
 def plot_monocle2_heatmap(prepared, *, show_gene_names=True):
-    """Render prepared values with geom_tile, real branch/PT ticks and module gaps."""
+    """Render prepared values with geom_tile, real branch/PT ticks and module gaps.
+
+    Parameters
+    ----------
+    prepared : required
+        Result of ``prepare_monocle2_pseudotime_heatmap`` or ``prepare_monocle2_branched_heatmap``.
+    show_gene_names : default True
+        Boolean; if true, label rows with gene symbols.
+
+    Returns
+    -------
+    plotnine ``ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_heatmap import plot_monocle2_heatmap
+    >>> fig = plot_monocle2_heatmap(heatmap_data, show_gene_names=True)
+    """
     from plotnine import (ggplot, aes, geom_tile, geom_hline, geom_vline,
         scale_fill_gradient2, scale_x_continuous, scale_y_continuous,
         labs, theme_minimal, theme, element_text)

@@ -150,6 +150,11 @@ def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbo
         ``uns['banksy']`` the parameters. Pass the result to
         ``run_pca(..., source='X')`` and then the ScTidy neighbour/clustering
         functions.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_banksy import build_banksy_matrix
+    >>> banksy = build_banksy_matrix(spatial, source='layer:lognorm', coordinate_key='spatial', lambda_value=0.2, n_neighbors=15)
     """
     from sctidy._vendor import banksy as backend
     from sctidy.sc_tidy_object import ScTidyObject

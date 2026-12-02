@@ -97,6 +97,73 @@ def trajectory_sample_statistics(data, metadata=None, *, source, response_scale,
     rechecked (inf fails that feature). Zeros are valid. No formula evaluation,
     transforms, pseudotime averaging, mutation, implicit IO or prediction API.
     See docs/TRAJECTORY_SAMPLE_STATISTICS.md for exact tests and support rules.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData, ``ScTidyObject``, or cells x features DataFrame.
+    metadata : default None
+        Cell metadata DataFrame indexed by exactly the same cell IDs (reordered by ID); required
+        for DataFrame input. ``None`` uses ``obs``.
+    source : required
+        ``'X'``, ``'raw'`` (own feature axis) or ``'layer:<name>'`` for AnnData; ``'table'`` for
+        DataFrame input.
+    response_scale : required
+        Caller declaration: ``'continuous_expression'`` or ``'continuous_score'``; raw counts are
+        not supported or transformed.
+    pseudotime_column : required
+        Finite numeric metadata column of per-cell pseudotime.
+    donor_column : required
+        Metadata column of biological donor IDs (nonblank strings); the cluster unit for inference.
+    sample_column : required
+        Metadata column of sample IDs (nonblank strings); each sample must map to exactly one
+        donor.
+    features : default None
+        Exact feature IDs to test, in order; ``None`` uses all source features.
+    numeric_covariates : default ()
+        Finite numeric metadata columns added as additive terms.
+    categorical_covariates : default ()
+        String metadata columns added as treatment-coded terms (sorted levels, first is reference);
+        each level needs at least two donors.
+    branch_column : default None
+        Metadata column of branch labels; requires ``branches``. Adds branch main effects and
+        spline-by-branch interactions.
+    branches : default None
+        Ordered list of at least two branch labels (first is reference); cells in other branches
+        are excluded.
+    group_column : default None
+        Metadata column used to restrict the analysis to one group; must be given together with
+        ``group_value``.
+    group_value : default None
+        Value of ``group_column`` selecting the cells analysed.
+    spline_df : default 3
+        Degrees of freedom of the natural cubic spline basis (quantile knots, built once on the
+        selected cells); integer >= 1.
+    min_donors : default 6
+        Minimum number of donors (and of eligible donors per branch); integer >= 3.
+    min_cells : default 20
+        Minimum cells per feature after NA removal; integer >= 1.
+    min_cells_per_donor : default 5
+        Minimum cells per donor (per branch) for a donor to be eligible; the effective value is
+        ``max(min_cells_per_donor, spline_df + 2)``.
+    exploratory : default False
+        Bool; ``True`` returns descriptive coefficients (including single-donor fits) with all
+        p/q/SE/CI NA and no covariance.
+    max_dense_bytes : default 67108864
+        Upper bound on the estimated dense workspace; exceeding it raises ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``statistics`` (per feature and term: status, reason, cell/donor/sample counts,
+    ranks, df, ``f_statistic``, ``p_value``, leverage, ``fdr`` (BH within each term)),
+    ``coefficients``, ``design``, ``contrasts``, ``donor_support``, ``covariance``,
+    ``feature_cells``, ``metadata``, ``parameters``. Terms are ``trend``, and with branches
+    ``branch_interaction`` and ``branch_trend:<level>``.
+
+    Examples
+    --------
+    >>> from sctidy.trajectory_sample_statistics import trajectory_sample_statistics
+    >>> sample_stats = trajectory_sample_statistics(adata, source='layer:lognorm', response_scale='continuous_expression', pseudotime_column='Pseudotime', donor_column='donor', sample_column='sample', features=['GATA1', 'MPO'])
     """
     if response_scale not in ('continuous_expression', 'continuous_score'):
         raise ValueError('declare a suitable continuous scale; counts are not supported or transformed')

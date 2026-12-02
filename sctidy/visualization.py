@@ -148,6 +148,38 @@ def summarize_expression(adata, *, source, features, groupby, groups=None,
     zero support and NaN statistics. Negative thresholds are allowed: the percent
     is a threshold fraction, NOT a biological detection rate or marker test.
     Output categoricals are explicitly ordered by declared/requested order.
+
+    Parameters
+    ----------
+    adata : required
+        In-memory AnnData.
+    source : required
+        Explicit expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+    features : required
+        Non-empty sequence of unique feature IDs, matched exactly on the source feature axis.
+    groupby : required
+        Existing ``obs`` column of string or string-categorical labels.
+    groups : default None
+        Optional non-empty sequence of unique groups to report, in the given order; unknown groups
+        raise.
+    expression_threshold : default 0.0
+        Finite real threshold for ``pct_expressing`` (values strictly above it); negative values
+        are allowed.
+    missing_groups : default 'error'
+        ``'error'`` raises on cells with missing group labels; ``'exclude'`` drops them with a
+        warning.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``group``, ``feature``, ``n_cells``, ``n_valid``,
+    ``n_missing``, ``mean``, ``pct_expressing`` (``group`` and ``feature`` are ordered
+    categoricals, the other columns numeric; ``attrs`` record ``source`` and
+    ``expression_threshold``).
+
+    Examples
+    --------
+    >>> from sctidy.visualization import summarize_expression
+    >>> summary = summarize_expression(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
     """
     _start(adata)
     threshold = _real(expression_threshold, 'expression_threshold')
@@ -281,6 +313,37 @@ def plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=N
     Bool columns are discrete 'True'/'False'; categorical levels must be strings.
     Legends contain observed categories in declaration order, then unique NA label.
     Palette dicts must match observed labels exactly; uns palettes are never used.
+
+    Parameters
+    ----------
+    adata : required
+        In-memory AnnData.
+    reduction : required
+        Embedding name resolved in ``obsm`` (ndarray, sparse or index-aligned DataFrame).
+    color : default None
+        Optional existing ``obs`` column; ``None`` draws uniform points.
+    components : default (0, 1)
+        Two distinct zero-based integer components.
+    palette : default None
+        Dict whose keys exactly match the observed discrete labels; only for discrete ``color``
+        (default ``tab20``; ``uns`` palettes are never used).
+    na_color : default '#bdbdbd'
+        Valid Matplotlib colour for missing values.
+    point_size : default 8.0
+        Positive finite marker size.
+    alpha : default 0.8
+        Point alpha in [0, 1].
+    ax : default None
+        Optional Matplotlib ``Axes`` to draw on; otherwise a new figure is created.
+
+    Returns
+    -------
+    Matplotlib ``Axes``.
+
+    Examples
+    --------
+    >>> from sctidy.visualization import plot_embedding
+    >>> ax = plot_embedding(adata, reduction='umap', color='celltype')
     """
     _start(adata)
     coords = _coordinates(adata, reduction, components)
@@ -349,6 +412,41 @@ def plot_feature(adata, *, reduction, source, feature, components=(0, 1), cmap='
     No sorting/subsampling/log/scale/clipping. All-NaN plots omit the colorbar.
     feature_label optionally selects a display column on the source feature axis;
     missing/blank text falls back to the original ID. Matching always uses IDs.
+
+    Parameters
+    ----------
+    adata : required
+        In-memory AnnData.
+    reduction : required
+        Embedding name resolved in ``obsm``.
+    source : required
+        Explicit expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+    feature : required
+        Non-empty exact feature ID.
+    components : default (0, 1)
+        Two distinct zero-based integer components.
+    cmap : default 'viridis'
+        Matplotlib colormap name or ``Colormap``.
+    na_color : default '#bdbdbd'
+        Valid Matplotlib colour for missing values.
+    point_size : default 8.0
+        Positive finite marker size.
+    alpha : default 0.8
+        Point alpha in [0, 1].
+    ax : default None
+        Optional Matplotlib ``Axes`` to draw on.
+    feature_label : default None
+        Optional column on the source feature axis used for display text only; missing or blank
+        values fall back to the ID.
+
+    Returns
+    -------
+    Matplotlib ``Axes``.
+
+    Examples
+    --------
+    >>> from sctidy.visualization import plot_feature
+    >>> ax = plot_feature(adata, reduction='umap', source='layer:lognorm', feature='CD3E')
     """
     _start(adata)
     if not isinstance(feature, str) or not feature.strip():
@@ -374,6 +472,26 @@ def plot_expression_summary(summary, *, feature, groupby=None):
     """Plot one feature from an existing summarize_expression result.
 
     No expression matrix access or statistical calculation is performed here.
+
+    Parameters
+    ----------
+    summary : required
+        DataFrame with at least ``group``, ``feature``, ``mean`` and ``pct_expressing``, with
+        unique non-missing groups per feature.
+    feature : required
+        Feature present in ``summary``.
+    groupby : default None
+        Optional string used only as the x-axis label (default ``'Group'``).
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.visualization import summarize_expression, plot_expression_summary
+    >>> summary = summarize_expression(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> fig = plot_expression_summary(summary, feature='CD3E', groupby='celltype')
     """
     required = {'group', 'feature', 'mean', 'pct_expressing'}
     if not isinstance(summary, pd.DataFrame) or not required.issubset(summary.columns):
@@ -409,6 +527,31 @@ def plot_composition(summary, *, sample_order=None, group_order=None,
     their NaN proportions produce no artificial bar. Unlike the R wrapper that
     recalculates percentages from cells, a selected subset may therefore sum to
     less than one by design.
+
+    Parameters
+    ----------
+    summary : required
+        DataFrame with ``sample_id``, ``group`` (non-empty strings, unique pairs) and
+        ``proportion`` (real, NaN or in [0, 1]).
+    sample_order : default None
+        Optional order containing exactly all observed sample labels.
+    group_order : default None
+        Optional order containing exactly all observed group labels.
+    color_values : default None
+        Optional dict of valid colours keyed by exactly all group labels.
+    title : default None
+        Optional plot title.
+    legend_position : default 'right'
+        One of ``'right'``, ``'left'``, ``'top'``, ``'bottom'``, ``'none'``.
+
+    Returns
+    -------
+    plotnine ``ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.visualization import plot_composition
+    >>> fig = plot_composition(composition, title='Cell-type composition')
     """
     required = {'sample_id', 'group', 'proportion'}
     if not isinstance(summary, pd.DataFrame) or not required.issubset(summary.columns):

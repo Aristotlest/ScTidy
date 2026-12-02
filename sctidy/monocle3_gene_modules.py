@@ -25,6 +25,44 @@ def find_monocle3_gene_modules(data, *, preprocessing_key='monocle3_preprocessin
     Default returns a DataFrame (selected retained genes only). inplace=True
     additionally stores a detached table in uns; existing result is not replaced.
     Seed reaches UMAP, its transform RNG, and isolated Leiden worker.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with a ``preprocess_monocle3_cds`` result.
+    preprocessing_key : default 'monocle3_preprocessing'
+        ``uns`` key of the preprocessing model (loadings, explained variance, feature IDs).
+    k : default 20
+        Gene kNN size for Leiden; must be below the retained gene count.
+    umap_n_neighbors : default 15
+        UMAP neighbor count on genes; must be below the retained gene count.
+    umap_metric : default 'cosine'
+        UMAP distance metric.
+    umap_min_dist : default 0.1
+        UMAP ``min_dist``.
+    resolution : default None
+        Leiden CPM resolution; ``None`` uses the ``cluster_monocle3_cells`` default (0.0001).
+    leiden_iter : default 1
+        Number of Leiden iterations.
+    partition_adjusted_p_value_cutoff : default 0.05
+        Holm-adjusted p-value threshold for supermodule (partition) links.
+    random_seed : default 2016
+        Seed for UMAP, its transform and the Leiden worker.
+    inplace : default False
+        If ``True``, also store a detached copy of the table in ``data.uns[result_key]`` (existing
+        key raises an error).
+    result_key : default 'monocle3_gene_modules'
+        ``uns`` key used when ``inplace=True``.
+
+    Returns
+    -------
+    DataFrame indexed by gene with ``id``, ``module``, ``supermodule``, ``dim_1``, ``dim_2``; seed,
+    algorithm and parameters in ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_gene_modules import find_monocle3_gene_modules
+    >>> modules = find_monocle3_gene_modules(adata, resolution=0.01)
     """
     a = _prepare(data, inplace)
     model = a.uns[preprocessing_key]
@@ -76,6 +114,49 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts
     cell groups, clipped to the stated limits; constant rows become NA.
     Only final module x group result is densified under an explicit budget.
     Support reports gene/cell counts, not biological replicate counts.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    gene_groups : required
+        Unique gene-ID-indexed Series of group labels (no NA, all IDs in ``var_names``); may be a
+        subset of genes.
+    cell_groups : required
+        Unique cell-ID-indexed Series of group labels (no NA, all IDs in ``obs_names``); may be a
+        subset of cells.
+    counts_layer : required
+        Layer with finite nonnegative counts.
+    size_factor_column : default 'monocle3_size_factor'
+        ``obs`` column of positive size factors (unused for ``normalization_method='none'``).
+    normalization_method : default 'log'
+        ``'log'`` (``log2(count/SF + pseudocount)``), ``'size_only'`` (count/SF) or ``'none'``.
+    pseudocount : default 1.0
+        Positive pseudocount for ``'log'``; implicit zeros are included analytically.
+    gene_agg_fun : default 'sum'
+        Aggregation over genes in a group: ``'sum'`` or ``'mean'``.
+    cell_agg_fun : default 'mean'
+        Aggregation over cells in a group: ``'sum'`` or ``'mean'``.
+    scale_agg_values : default True
+        Bool; z-score each row across cell groups (sample SD) and clip; constant rows and
+        single-group inputs become NA.
+    min_agg_value : default -3.0
+        Lower clipping bound for scaled values.
+    max_agg_value : default 3.0
+        Upper clipping bound for scaled values (must be >= ``min_agg_value``).
+    max_dense_bytes : default 256 * 1024 ** 2
+        Upper bound on the dense output size; exceeding it raises ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``expression`` (scaled or unscaled DataFrame, gene groups x cell groups),
+    ``unscaled``, ``gene_support`` (``n_genes`` per gene group), ``cell_support`` (``n_cells`` per
+    cell group), ``parameters``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_gene_modules import aggregate_monocle3_gene_expression
+    >>> module_scores = aggregate_monocle3_gene_expression(adata, gene_modules, cell_groups, counts_layer='counts')
     """
     a = _prepare(data, False)
     if normalization_method not in ('log', 'size_only', 'none') or gene_agg_fun not in ('sum', 'mean') or cell_agg_fun not in ('sum', 'mean'):

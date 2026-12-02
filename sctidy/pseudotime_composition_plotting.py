@@ -115,6 +115,62 @@ def plot_monocle2_pseudotime_composition_breakpoints(
     options approximated by ``va='bottom'``. Legend labels are R's for
     names up to 18 characters (longer names keep the full name; R
     abbreviates them).
+
+    Parameters
+    ----------
+    prepared : required
+        Dict from ``prepare_monocle_trajectory`` (cells with ``cell_id``, ``x``, ``y`` and
+        metadata, plus principal graph).
+    color_column : default 'celltype'
+        Metadata column of group labels used for segmentation and point colour.
+    pseudotime_column : default 'Pseudotime'
+        Metadata column of pseudotime.
+    max_bins : default 40
+        Upper bound of the default seed grid for automatic selection.
+    color_order : default None
+        Group labels placed first in the level order (passed as ``group_order``).
+    color_values : default None
+        Manual colours: a sequence matched by position or a dict keyed by group label; ``None``
+        uses the R hue palette.
+    facet_column : default None
+        Optional metadata column to facet the trajectory plot.
+    point_order : default None
+        Drawing order of colour groups in the trajectory plot (each observed group exactly once);
+        ignored with facets.
+    facet_by_color_column : default False
+        Bool; with ``color_column='celltype'``, draw one stacked panel per cell type (incompatible
+        with ``mark_boundary_cells`` when boundaries exist).
+    mark_boundary_cells : default True
+        Bool; mark and label the boundary marker cells on both plots.
+    marker_merge_distance : default 0.03
+        Finite number >= 0; distance on range-normalized coordinates within which marker cells are
+        merged into one label.
+    state_column : default 'State'
+        Metadata column that must exist (R check of ``pData(cds)``).
+    binning : default None
+        Replayable specification from a selector result; cannot be combined with ``bin_candidates``
+        or ``min_cells_candidates``.
+    auto_merge : default True
+        Bool; merge seed bins by dynamic programming during automatic selection.
+    bin_candidates : default None
+        Seed bin count grid for automatic selection.
+    min_cells_candidates : default None
+        Minimum-support grid for automatic selection.
+    sample_column : default None
+        Optional metadata column of sample labels; validated and passed to the automatic selector
+        only (not to the replay), so it does not affect segmentation, plots or any returned table.
+
+    Returns
+    -------
+    dict with ``combined_plot`` (stacked trajectory and composition plots), ``trajectory_plot``,
+    ``composition_plot``, ``composition_table`` (R's 14 columns), ``boundary_table`` (core columns
+    plus non-empty ``marker_*``/``draw_group`` columns), ``cell_groups`` (``cell_id``,
+    ``composition_bin``, ``composition_group_label``, then metadata).
+
+    Examples
+    --------
+    >>> from sctidy.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
+    >>> fig = plot_monocle2_pseudotime_composition_breakpoints(prepared_plot, color_column='celltype', pseudotime_column='Pseudotime')
     """
     from plotnine import (ggplot, aes, geom_line, geom_point, geom_vline, geom_text, labs, theme_bw, theme,
                           element_text, scale_x_reverse, scale_y_continuous, coord_cartesian)

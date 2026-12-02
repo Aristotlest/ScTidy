@@ -135,6 +135,46 @@ def build_pseudobulk_design(samples, *, condition, biological_unit, design_mode,
     Pairwise interactions multiply all encoded columns of two declared terms;
     main effects are mandatory. No formulas, higher orders or subject interactions.
     The input must already be the one explicitly selected group, one row/sample.
+
+    Parameters
+    ----------
+    samples : required
+        DataFrame of one selected group, one row per sample.
+    condition : required
+        Column of string conditions (at least two, each with at least 2 biological units); must be
+        a key of ``categorical_references``.
+    biological_unit : required
+        Column of string biological unit IDs.
+    design_mode : required
+        ``'independent'`` (units must not repeat) or ``'subject_fixed_effect'`` (units repeated
+        across conditions, added as a fixed effect; at most one sample per unit x condition).
+    categorical_references : required
+        Mapping of each categorical term (including ``condition``) to an observed reference level;
+        other levels are coded in sorted order.
+    numeric_terms : default None
+        List of finite real numeric columns entered as is.
+    interactions : default None
+        List of two-term pairs of declared non-subject terms; all encoded columns of the two terms
+        are multiplied.
+    subject_reference : default None
+        Reference biological unit; required in ``'subject_fixed_effect'`` mode and rejected
+        otherwise.
+    sample_column : default 'sample_id'
+        Column of unique sample IDs used as the design index.
+    groupby : default 'group'
+        Column of group labels; must hold exactly one group.
+
+    Returns
+    -------
+    dict with ``design_matrix`` (float DataFrame indexed by sample ID with safe column names
+    ``intercept``, ``c<i>_<j>``, ``n<i>``, ``i<i>_<j>_<k>``) and ``column_mapping`` (DataFrame
+    mapping each column to ``kind``, ``term``, ``level``, ``reference``, ``left``, ``right``).
+
+    Examples
+    --------
+    >>> from sctidy.pseudobulk_design import build_pseudobulk_design
+    >>> design_res = build_pseudobulk_design(sample_table, condition='condition', biological_unit='donor', design_mode='independent', categorical_references={'condition': 'control'})
+    >>> design = design_res['design_matrix']
     """
     ids = _roles(samples, condition, biological_unit, sample_column, groupby, design_mode)
     if not isinstance(categorical_references, Mapping):
@@ -233,6 +273,60 @@ def run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit
     log2_fold_change is edgeR logFC (contrast dot coefficients / log 2, glmFit
     prior.count 0.125), stat the QL F, lfc_se NaN and an extra ``log_cpm``
     column holds AveLogCPM.
+
+    Parameters
+    ----------
+    adata : required
+        In-memory pseudobulk AnnData (e.g. from ``aggregate_pseudobulk``).
+    source : required
+        Count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; nonnegative integer counts.
+    group : required
+        Group label selecting rows where ``obs[groupby] == group``.
+    condition : required
+        ``obs`` condition column (at least two conditions, each with at least 2 units).
+    biological_unit : required
+        ``obs`` biological unit column.
+    design_mode : required
+        ``'independent'`` or ``'subject_fixed_effect'``; in the latter the subject indicators must
+        lie in the design column space and the contrast must not test them.
+    design : required
+        Full-rank numeric DataFrame indexed by exactly the selected sample IDs, containing an
+        intercept in its column space and with positive residual df (e.g. from
+        ``build_pseudobulk_design``).
+    contrast : required
+        Named Series or dict giving a weight for every design column (explicit zeros required);
+        must be nonzero and estimable.
+    sample_column : default 'sample_id'
+        ``obs`` column of sample IDs.
+    groupby : default 'group'
+        ``obs`` column of group labels.
+    min_count : default 10
+        Positive integer; ``'deseq2'``: minimum count per sample for the filter; ``'edger_qlf'``:
+        ``filterByExpr`` ``min.count``.
+    min_samples : default 2
+        Positive integer; ``'deseq2'``: number of samples that must reach ``min_count``. Unused by
+        ``'edger_qlf'``.
+    alpha : default 0.05
+        Real in (0, 1); DESeq2 independent-filtering target. Unused by ``'edger_qlf'``.
+    max_values : default 1000000
+        Positive integer bound on selected matrix elements before densification.
+    method : default 'deseq2'
+        ``'deseq2'`` (native DESeq2 1.54.0 Wald port; ``'pydeseq2'`` is a deprecated alias) or
+        ``'edger_qlf'`` (native edgeR 5.0.0 QL F-test).
+    robust : default False
+        Bool; robust QL prior, only valid with ``method='edger_qlf'``.
+
+    Returns
+    -------
+    DataFrame with one row per source feature: ``feature_id``, ``base_mean``, ``log2_fold_change``,
+    ``lfc_se``, ``stat``, ``p_value``, ``fdr``, ``passed_filter`` (plus ``log_cpm`` for
+    ``'edger_qlf'``, where ``stat`` is the QL F and ``lfc_se`` is NaN); filtered features have NaN
+    statistics. Design, contrast and backend metadata are in ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.pseudobulk_design import run_pseudobulk_design_de
+    >>> de_table = run_pseudobulk_design_de(pseudobulk, source='X', group='T cell', condition='condition', biological_unit='donor', design_mode='independent', design=design, contrast=contrast_weights)
     """
     _validate(adata)
     method = _method(method, robust)

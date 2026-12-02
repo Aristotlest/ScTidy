@@ -20,6 +20,39 @@ def prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names
     ``facet_column`` names one categorical metadata column (validated over all
     metadata rows, R factor levels); df gains a barcode-aligned ``facet_value``
     column and pooled diagnostics are unchanged.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons AUC ``pandas.DataFrame`` (unique string labels).
+    metadata : required
+        Barcode-indexed ``pandas.DataFrame``; only barcodes also in ``auc`` are used.
+    cell_type_column : required
+        Metadata column with group labels (nonblank strings or NA); levels are present categories
+        or sorted labels.
+    regulon_names : required
+        Sequence (not a string) of regulons to plot; absent names warn and are skipped, none
+        present raises.
+    thresholds : default None
+        Optional ``pandas.Series`` (unique index) or mapping regulon -> finite threshold or NA,
+        drawn as a reference line.
+    group_order : default None
+        Optional sequence of group labels placed first in this order; absent labels warn.
+    facet_column : default None
+        Optional categorical metadata column; adds a barcode-aligned ``facet_value`` column used
+        for faceting.
+
+    Returns
+    -------
+    ``dict`` with keys ``df`` (long ``pandas.DataFrame`` with ``obs:``-prefixed metadata,
+    ``cell_id``, ``cell_group``, ``regulon_name``, ``auc``, ``selected`` and optionally
+    ``facet_value``) and ``diagnostics`` (``pandas.DataFrame`` with ``regulon_name``, ``n_cells``,
+    ``n_valid``, ``n_plotted``, ``value_range``, ``central_range``, ``narrow``, ``threshold``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_group_plotting import prepare_pyscenic_auc_by_group
+    >>> prepared = prepare_pyscenic_auc_by_group(auc_matrix, cell_metadata, 'celltype', ['STAT1(+)', 'IRF7(+)'], thresholds=thresholds)
     """
     _auc(auc)
     if not isinstance(metadata,pd.DataFrame) or not metadata.columns.is_unique:
@@ -92,6 +125,22 @@ def plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distr
     A df prepared with facet_column is drawn with facet_wrap(~facet_value);
     the pooled narrow warning is then replaced by warnings recomputed within
     each observed facet stratum, as in R.
+
+    Parameters
+    ----------
+    prepared : required
+        ``dict`` returned by ``prepare_pyscenic_auc_by_group``.
+    warning_label : default 'Narrow activity distribution'
+        String annotation shown on plots (or facets) flagged as narrow.
+
+    Returns
+    -------
+    ``dict`` mapping regulon name -> ``plotnine.ggplot``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_group_plotting import plot_pyscenic_auc_by_group
+    >>> plots = plot_pyscenic_auc_by_group(prepared)
     """
     if not isinstance(warning_label,str):raise ValueError('warning_label must be a string')
     from plotnine import ggplot,aes,geom_boxplot,labs,theme_bw,theme,element_text,geom_hline,annotate

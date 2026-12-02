@@ -108,10 +108,19 @@ def build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 1
     key_added : str
         Writes ``obsp[key_added]`` (SNN, Seurat ``<assay>_snn``) and
         ``obsp[key_added + '_nn']`` (binary kNN, Seurat ``<assay>_nn``).
+    overwrite : default False
+        Allow replacing existing graphs.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
 
     Returns
     -------
     AnnData or ScTidyObject; record in ``uns['sctidy']['snn_clustering']['build_snn_graph']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_snn_clustering import build_snn_graph
+    >>> adata = build_snn_graph(adata, reduction='pca', n_dims=30, k_param=20)
     """
     _bool(overwrite, 'overwrite')
     adata, wrapped = _object(data, inplace)
@@ -213,6 +222,12 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
         existing column with the same name (for example the same algorithm and
         resolution on another graph) raises unless ``overwrite=True``.
         ``seurat_clusters`` is not written.
+    data : required
+        AnnData or ScTidyObject.
+    overwrite : default False
+        Allow replacing existing columns with the same name.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
 
     Returns
     -------
@@ -221,6 +236,11 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
     (latest call) and per column in ``uns['sctidy']['cluster_columns']``
     (source, algorithm, implementation, graph_key, graph_type, use_rep,
     resolution, random_seed).
+
+    Examples
+    --------
+    >>> from sctidy.sc_snn_clustering import find_snn_clusters
+    >>> adata = find_snn_clusters(adata, graph_key='snn', resolutions=[0.5, 0.8], algorithm=1)
     """
     _bool(overwrite, 'overwrite')
     _bool(group_singletons, 'group_singletons')
@@ -345,6 +365,10 @@ def run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_compo
     reduction_name : str
         Writes ``obsm['X_' + reduction_name]`` and ``uns[reduction_name]['params']``
         (a, b; the layout read by scanpy/plot_seurat_umap).
+    overwrite : default False
+        Allow replacing existing outputs.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
 
     Notes
     -----
@@ -356,6 +380,11 @@ def run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_compo
     Returns
     -------
     AnnData or ScTidyObject; record in ``uns['sctidy']['snn_clustering']['run_seurat_umap']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_snn_clustering import run_seurat_umap
+    >>> adata = run_seurat_umap(adata, reduction='pca', dims=30)
     """
     _bool(overwrite, 'overwrite')
     adata, wrapped = _object(data, inplace)

@@ -205,6 +205,74 @@ def run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=
     allocations (the scale.data output plus one gene chunk); ``chunk_size``
     (genes per chunk) is an execution parameter that never changes numbers.
     Returns one detached copy unless ``inplace=True``; never saves.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` with at least 3 cells. The return type matches the input.
+    source : required
+        Counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) whose feature axis exactly matches
+        main ``var``; cannot be an output layer of the same key.
+    library_column : default None
+        Optional complete obs column; it must contain exactly one library (multi-layer SCTransform
+        is not ported).
+    n_cells : default 5000
+        Integer >= 1: number of cells sampled for step-1 model fitting (``min(n_cells, n_cells)``).
+    n_genes : default 2000
+        Integer >= 1: number of genes sampled for step-1 fitting, or ``None`` for no gene
+        subsampling.
+    min_cells : default 5
+        Integer >= 1: genes detected in fewer cells are not modelled (NaN attributes, zero
+        corrected counts).
+    variable_features_n : default 3000
+        Integer >= 1: number of variable features by residual variance, or ``None`` to select by
+        ``variable_features_rv_th``.
+    variable_features_rv_th : default 1.3
+        Finite residual-variance threshold used when ``variable_features_n=None``.
+    clip_range : default None
+        Two real bounds for clipping the scale.data residuals; ``None`` uses ``+/- sqrt(n_cells /
+        30)`` (statistics always use ``+/- sqrt(n_cells)``).
+    do_correct_umi : default True
+        Bool. ``True`` writes corrected counts; ``False`` stores the input counts in
+        ``<key>_counts`` (only with ``return_only_var_genes=True``).
+    do_center : default True
+        Must be ``True``; ``False`` is not reproduced and raises.
+    do_scale : default False
+        Must be ``False``; ``True`` is not reproduced and raises.
+    vars_to_regress : default None
+        Must be ``None``; regression is not reproduced.
+    conserve_memory : default False
+        Must be ``False``; memory is bounded instead by ``max_dense_bytes`` and chunking.
+    residual_features : default None
+        Must be ``None``; not reproduced.
+    return_only_var_genes : default True
+        Bool. ``True`` stores scale.data for the variable features only; ``False`` for all modelled
+        genes.
+    random_seed : default 1448145
+        Integer in [0, 2**31): R ``set.seed`` value for step-1 cell and gene sampling.
+    key_added : default 'sct'
+        Nonblank prefix without whitespace or ``/`` for the output names.
+    max_dense_bytes : default 4294967296
+        Positive integer limit on dense allocations (scale.data output plus one gene chunk);
+        exceeding it raises.
+    chunk_size : default None
+        Positive integer number of genes per output chunk, or ``None`` to derive it from
+        ``max_dense_bytes``. Results do not depend on it.
+    inplace : default False
+        Bool. ``True`` writes into the input and returns it.
+    overwrite : default False
+        Bool. Required if any output layer, obsm entry, var column or record for ``key_added``
+        exists.
+
+    Returns
+    -------
+    Same type as ``data`` with the SCT layers, ``obsm['<key>_scale_data']``, ``var`` columns and
+    record.
+
+    Examples
+    --------
+    >>> from sctidy.sc_sctransform import run_sctransform
+    >>> adata = run_sctransform(adata, source='layer:counts', variable_features_n=3000)
     """
     from sctidy.sc_annotation_transfer import _native
     from sctidy.sc_integration import _copy_uns, _mapping

@@ -42,6 +42,27 @@ def add_enrichment_gene_symbols(
     Statistics, row order, index, original columns and attrs are preserved.
     ``species`` is 'human' (default) or 'mouse'; IDs are ENTREZIDs, so no
     feature-name species check applies.
+
+    Parameters
+    ----------
+    enrichment_table : required
+        DataFrame with unique flat columns.
+    species : default 'human'
+        ``'human'`` or ``'mouse'``.
+    gene_id_column : default 'genes'
+        Column of ENTREZID collections (tuple/list) or slash-separated strings, not mixed; NA
+        allowed.
+    gene_symbol_column : default 'gene_symbols'
+        Name of the new symbol column; must not already exist.
+
+    Returns
+    -------
+    DataFrame copy with the added ``gene_symbol_column``.
+
+    Examples
+    --------
+    >>> from sctidy.overrepresentation import add_enrichment_gene_symbols
+    >>> ora_with_symbols = add_enrichment_gene_symbols(ora_table, species='human', gene_id_column='genes')
     """
     if not isinstance(enrichment_table, pd.DataFrame):
         raise TypeError("enrichment_table must be a pandas DataFrame.")
@@ -181,6 +202,30 @@ def enrich_gene_sets(
 
     Gene IDs are matched exactly. All size-eligible terms are returned and
     included in Benjamini-Hochberg correction, including zero-overlap terms.
+
+    Parameters
+    ----------
+    gene_list : required
+        Nonempty iterable of query gene ID strings; all must lie in ``background`` (duplicates
+        collapsed).
+    gene_sets : required
+        Mapping ``{term: genes}`` or a local GMT file path.
+    background : required
+        Nonempty iterable of universe gene ID strings; gene sets are intersected with it.
+    min_gene_set_size : default 10
+        Positive integer minimum in-background gene-set size (inclusive).
+    max_gene_set_size : default 500
+        Integer >= ``min_gene_set_size``, maximum in-background gene-set size (inclusive).
+
+    Returns
+    -------
+    DataFrame with ``term_id``, ``overlap``, ``query_size``, ``gene_set_size``,
+    ``background_size``, ``p_value``, ``fdr``, ``genes`` (tuple of matched query genes).
+
+    Examples
+    --------
+    >>> from sctidy.overrepresentation import enrich_gene_sets
+    >>> ora_res = enrich_gene_sets(['IFIT1', 'ISG15', 'MX1', 'OAS1'], gene_sets=gene_sets, background=adata.var_names, min_gene_set_size=5)
     """
     query = _id_list(gene_list, "gene_list")
     universe = _id_list(background, "background")
@@ -254,6 +299,65 @@ def run_overrepresentation_analysis(
     ENTREZID-to-SYMBOL labels of ``add_enrichment_gene_symbols``; it is a
     ScTidy addition, not part of the clusterProfiler result.
     See docs/OVERREPRESENTATION.md for universe, qvalue and simplify semantics.
+
+    Parameters
+    ----------
+    marker_table : required
+        DataFrame of markers with unique flat columns.
+    pathway_database : default 'kegg'
+        ``'kegg'`` or ``'go'``.
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``; when omitted, defaults to human and warns if marker symbols
+        look mouse-like.
+    log2_fc_cutoff : default 0.5849625007211562
+        Nonnegative minimum absolute log2 fold change (log2(1.5)) for marker selection.
+    adjusted_p_value_cutoff : default 0.05
+        Value in [0, 1]; markers need adjusted p strictly below it.
+    top_n : default None
+        Optional positive integer; first rows per cluster kept after filtering (no re-ranking).
+    ontology : default 'BP'
+        GO ontology: ``'BP'``, ``'MF'``, ``'CC'`` or ``'ALL'`` (separate families per ontology).
+        Ignored for KEGG.
+    simplify_go : default True
+        Bool; remove redundant GO terms by semantic similarity.
+    simplify_cutoff : default 0.7
+        Similarity in [0, 1]; terms with similarity strictly greater are considered redundant.
+    cluster_column : default 'cluster'
+        Marker table column of clusters; rows with missing cluster are dropped.
+    gene_column : default 'gene_id'
+        Marker table column of gene symbols.
+    adjusted_p_value_column : default 'adjusted_p_value'
+        Numeric marker table column of adjusted p-values.
+    log2_fc_column : default 'avg_log2_fc'
+        Numeric marker table column of log2 fold changes.
+    p_value_cutoff : default 0.05
+        Value in [0, 1]; result rows need raw and adjusted p <= this.
+    q_value_cutoff : default 0.05
+        Value in [0, 1]; result rows need q-value <= this (rows with NA q-value bypass it).
+    min_gene_set_size : default 10
+        Positive integer minimum in-background gene-set size.
+    max_gene_set_size : default 500
+        Positive integer maximum in-background gene-set size (>= minimum).
+    universe_genes : default None
+        Optional iterable of background gene symbols; gene sets and query are intersected with it.
+        ``None`` uses all annotated genes.
+
+    Returns
+    -------
+    DataFrame with ``term_id``, ``term_description``, ``gene_ratio``, ``bg_ratio``,
+    ``rich_factor``, ``fold_enrichment``, ``odds_ratio``, ``z_score``, ``p_value``,
+    ``adjusted_p_value``, ``q_value``, ``genes``, ``gene_symbols``, ``overlap``, ``gene_set_size``,
+    ``query_size``, ``background_size``, ``cluster`` (clusterProfiler ``ID``, ``Description``,
+    ``GeneRatio``, ``BgRatio``, ``geneID``, ``Count``, ``SetSize``, ``DESize``, ``UniverseSize``,
+    renamed at the public boundary; ``gene_symbols`` is a ScTidy addition holding the
+    ``add_enrichment_gene_symbols`` labels of ``genes``); KEGG prepends ``category``,
+    ``subcategory`` (live KEGG BRITE br08901 labels), GO with ``ontology='ALL'`` prepends
+    ``ontology``. Empty results keep the same columns.
+
+    Examples
+    --------
+    >>> from sctidy.overrepresentation import run_overrepresentation_analysis
+    >>> kegg_res = run_overrepresentation_analysis(marker_table, pathway_database='kegg', species='human', top_n=200)
     """
     from numbers import Integral, Real
     import numpy as np

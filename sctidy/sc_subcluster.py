@@ -117,6 +117,35 @@ def find_subclusters(data, *, groupby, groups, neighbors_key, resolutions,
     isolated vertices are passed to igraph unchanged. Parent remains untouched.
     Label columns are ``{cluster_prefix}_scanpy_leiden_res_{r}`` (default
     ``subcluster_scanpy_leiden_res_0_5``).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned).
+    groupby : required
+        Existing obs column holding group labels.
+    groups : required
+        Nonempty sequence of unique labels (nonblank strings or finite numbers) that all occur in
+        ``groupby``; at least two cells must be selected.
+    neighbors_key : required
+        Existing neighbours graph key in the parent.
+    resolutions : required
+        Nonempty sequence of positive resolutions with unique formatted names.
+    cluster_prefix : default 'subcluster'
+        Prefix of label columns ``<cluster_prefix>_scanpy_leiden_res_<r>``; names must not collide
+        with existing slots.
+    random_seed : default 42
+        Integer seed in [0, 2**32-1].
+
+    Returns
+    -------
+    Child object of the input type with one categorical label column per resolution and the
+    subcluster record.
+
+    Examples
+    --------
+    >>> from sctidy.sc_subcluster import find_subclusters
+    >>> adata = find_subclusters(adata, groupby='celltype', groups=['T cell'], neighbors_key='neighbors', resolutions=[0.3, 0.5])
     """
     a, ids, wrapped = _selection(data, groupby, groups)
     seed = _prep._positive_int(random_seed, 'random_seed', minimum=0, maximum=2**32-1)
@@ -154,6 +183,63 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     ranks clipped standardized variance of the selected subset's raw counts
     (loess span 0.3), the algorithm of Seurat FindVariableFeatures("vst");
     it requires scikit-misc and no fallback is attempted.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned).
+    groupby : required
+        Existing obs column holding group labels.
+    groups : required
+        Nonempty sequence of unique labels that all occur in ``groupby``; at least four cells must
+        be selected.
+    counts_source : required
+        Integer count source (``'X'``, ``'layer:<key>'`` or ``'raw'`` with the main var axis);
+        sources registered as non-counts are rejected.
+    resolutions : required
+        Nonempty sequence of positive resolutions with unique formatted names.
+    n_top_genes : required
+        Integer number of HVGs in [2, n_vars].
+    n_comps : required
+        Positive integer PCs, below ``min(n_selected_cells, n_top_genes)``.
+    n_neighbors : required
+        Integer in [2, n_selected_cells-1].
+    output_prefix : default 'subcluster'
+        Prefix for every output slot and label column.
+    target_sum : default 10000.0
+        Library-size target for ``normalize_log1p``.
+    scale : default False
+        Bool; scale the HVGs (``scale_data``) before PCA.
+    allow_dense : default False
+        Bool forwarded to ``scale_data`` (used only when ``scale=True``).
+    max_dense_bytes : default 1_000_000_000
+        Dense-memory limit in bytes forwarded to ``scale_data`` (used only when ``scale=True``).
+    integration_method : default 'none'
+        ``'none'`` or ``'harmony'`` (run ``run_harmony`` on the subset PCA).
+    batch_column : default None
+        Obs column with at least two batches among selected cells; required for, and only allowed
+        with, ``'harmony'``.
+    harmony_n_clusters : default None
+        ``n_clusters`` forwarded to ``run_harmony``; only allowed with ``'harmony'``.
+    min_dist : default 0.5
+        UMAP ``min_dist``.
+    spread : default 1.0
+        UMAP ``spread``.
+    random_seed : default 42
+        Integer seed in [0, 2**32-1] shared by PCA, Harmony, graph, clustering and UMAP.
+    hvg_flavor : default 'seurat'
+        ``'seurat'`` (log-normalised dispersion) or ``'seurat_v3'`` (Seurat ``vst`` on subset raw
+        counts; requires scikit-misc, no fallback).
+
+    Returns
+    -------
+    Child object of the input type with fresh local layers, HVG columns, PCA (and Harmony), graph,
+    label columns, UMAP and the subcluster record.
+
+    Examples
+    --------
+    >>> from sctidy.sc_subcluster import rerun_subclustering
+    >>> adata = rerun_subclustering(adata, groupby='celltype', groups=['T cell'], counts_source='layer:counts', resolutions=[0.3, 0.5], n_top_genes=2000, n_comps=30, n_neighbors=15)
     """
     a, ids, wrapped = _selection(data, groupby, groups)
     seed = _prep._positive_int(random_seed, 'random_seed', minimum=0, maximum=2**32-1)
@@ -259,6 +345,33 @@ def run_subcluster_workflow(data, *, mode, groupby, groups, resolutions,
 
     See find_subclusters and rerun_subclustering for route signatures. Invalid or
     irrelevant route keywords raise TypeError, rather than being silently ignored.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject.
+    mode : required
+        ``'direct'`` (``find_subclusters``) or ``'rerun'`` (``rerun_subclustering``).
+    groupby : required
+        Existing obs column holding group labels.
+    groups : required
+        Labels selecting the target cells.
+    resolutions : required
+        Nonempty sequence of positive resolutions.
+    random_seed : default 42
+        Integer seed in [0, 2**32-1].
+    **route_parameters
+        Forwarded to ``find_subclusters`` (``mode='direct'``) or ``rerun_subclustering``
+        (``mode='rerun'``).
+
+    Returns
+    -------
+    The child object returned by the selected route.
+
+    Examples
+    --------
+    >>> from sctidy.sc_subcluster import run_subcluster_workflow
+    >>> adata = run_subcluster_workflow(adata, mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
     """
     if mode not in ('direct', 'rerun'):
         raise ValueError("mode must be exactly 'direct' or 'rerun'")

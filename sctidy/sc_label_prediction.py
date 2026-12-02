@@ -93,6 +93,49 @@ def predict_cell_labels(reference, query, *, label_column, reference_source,
     failing either rejects to NA without changing winning_label or raw votes.
     They are not Seurat anchor scores or calibrated probabilities. See
     docs/LABEL_PREDICTION.md for numerical, resource and scientific boundaries.
+
+    Parameters
+    ----------
+    reference : required
+        Reference AnnData or ``ScTidyObject`` (in memory).
+    query : required
+        Query AnnData or ``ScTidyObject`` (in memory).
+    label_column : required
+        Reference ``obs`` column with at least two classes (non-blank strings or integers).
+    reference_source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'``; real numeric ndarray/CSR/CSC storage.
+    query_source : required
+        Same choices as ``reference_source``.
+    same_scale : required
+        Must be ``True``: caller's declaration that both sources are on the same scale.
+    scale_description : required
+        Non-blank text describing that scale, stored in provenance.
+    features : default None
+        Ordered feature IDs present in both sources; ``None`` uses all reference source features
+        also in the query source.
+    n_components : default 30
+        Number of PCA components (at most ``min(n_reference - 1, n_features)``).
+    n_neighbors : default 15
+        Number of nearest reference cells that vote (at most the number of reference cells).
+    min_support : default None
+        Optional inclusive threshold in [0, 1] on the winning vote fraction.
+    max_dense_bytes : default 268435456
+        Preflight budget for dense working arrays; exceeding it raises before materialization.
+    random_seed : default 42
+        Integer in [0, 2**32 - 1] passed to scikit-learn ``PCA``.
+    min_score_margin : default None
+        Optional inclusive threshold in [0, 1] on the top-two vote-fraction difference.
+
+    Returns
+    -------
+    ``DataFrame`` indexed by query ``obs_id`` with ``winning_label``, ``predicted_label``,
+    ``vote_support``, ``vote_margin``, ``assigned``; provenance in
+    ``attrs['sctidy_label_prediction']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_label_prediction import predict_cell_labels
+    >>> predictions = predict_cell_labels(ref, adata, label_column='celltype', reference_source='layer:lognorm', query_source='layer:lognorm', same_scale=True, scale_description='log1p of counts per 10,000', min_support=0.6)
     """
     if same_scale is not True or not isinstance(scale_description, str) or not scale_description.strip():
         raise ValueError('same_scale=True and nonblank scale_description are required')
@@ -233,7 +276,30 @@ def _prediction_table(table, a):
 
 @single_threaded
 def apply_cell_label_prediction(data, predictions, *, prefix='label_prediction_', overwrite=False, inplace=False):
-    """Validate fully, prepare independently, then optionally commit one obs frame."""
+    """Validate fully, prepare independently, then optionally commit one obs frame.
+
+    Parameters
+    ----------
+    data : required
+        Target AnnData or ``ScTidyObject``; prediction IDs must cover its cells exactly.
+    predictions : required
+        Unmodified result of ``predict_cell_labels`` (including its ``attrs`` provenance).
+    prefix : default 'label_prediction_'
+        Non-blank prefix for the written columns.
+    overwrite : default False
+        Bool; required to replace existing destination columns.
+    inplace : default False
+        Bool; commit the new ``obs`` to ``data`` and return it (views rejected).
+
+    Returns
+    -------
+    Object of ``data``'s type with the prefixed prediction columns.
+
+    Examples
+    --------
+    >>> from sctidy.sc_label_prediction import apply_cell_label_prediction
+    >>> adata = apply_cell_label_prediction(adata, predictions, prefix='label_prediction_')
+    """
     a = _native(data)
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if not isinstance(value, bool):
@@ -334,6 +400,36 @@ def fit_reference_mapping(reference, *, label_column, source, genes, expression_
 
     Return a detached dict model, not an AnnData writer or persisted estimator.
     n_components must fit the dimensions and retained nonzero numerical rank.
+
+    Parameters
+    ----------
+    reference : required
+        Reference AnnData or ``ScTidyObject`` (in memory, not backed).
+    label_column : required
+        Reference ``obs`` column with non-missing labels and at least two classes.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative values.
+    genes : required
+        Non-empty unique gene IDs, all present in the source.
+    expression_scale : required
+        Must be ``'log_normalized'``; no normalization is performed.
+    n_components : default 20
+        Number of components; must not exceed ``min(n_cells - 1, n_genes)`` or the numerical rank.
+    random_seed : default 0
+        Integer in [0, 2**32 - 1] passed to scikit-learn ``PCA``.
+    max_dense_bytes : default 268435456
+        Conservative working-array budget checked before slicing.
+
+    Returns
+    -------
+    ``dict`` model with ``kind``, ``genes``, ``mean``, ``components``, ``explained_variance``,
+    ``reference_embedding``, ``reference_labels``, ``label_codes``, ``classes``, ``obs`` and
+    ``params``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_label_prediction import fit_reference_mapping
+    >>> reference_model = fit_reference_mapping(ref, label_column='celltype', source='layer:lognorm', genes=list(ref.var_names[ref.var['highly_variable']]), expression_scale='log_normalized', n_components=20)
     """
     genes = _ids(genes, 'genes')
     if not len(genes):
@@ -392,6 +488,40 @@ def map_query_labels(query, *, reference_model, source, expression_scale, k=15,
 
     max_distance thresholds the nearest reference distance, not calibrated OOD.
     All k neighbors vote equally, including when one or more distances are zero.
+
+    Parameters
+    ----------
+    query : required
+        Query AnnData or ``ScTidyObject`` containing all model genes.
+    reference_model : required
+        Result dict of ``fit_reference_mapping``.
+    source : required
+        ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative values.
+    expression_scale : required
+        Must be ``'log_normalized'``.
+    k : default 15
+        Number of voting reference neighbours (at most the number of reference cells).
+    min_support : default None
+        Optional threshold in [0, 1]; winning vote fraction below it gives reason
+        ``'low_support'``.
+    max_distance : default None
+        Optional non-negative threshold on the nearest reference distance; above it gives reason
+        ``'max_distance'`` (not calibrated out-of-distribution detection).
+    batch_size : default 256
+        Number of query cells densified and projected per batch.
+    max_dense_bytes : default 268435456
+        Conservative working-array budget.
+
+    Returns
+    -------
+    ``dict`` with ``'predictions'`` (``candidate_label``, ``predicted_label``, ``accepted``,
+    ``support``, ``margin``, ``nearest_distance``, ``reason``), ``'query_embedding'``, ``'obs'``,
+    ``'genes'`` and ``'params'``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_label_prediction import map_query_labels
+    >>> mapping = map_query_labels(adata, reference_model=reference_model, source='layer:lognorm', expression_scale='log_normalized', k=15, min_support=0.6)
     """
     m = reference_model
     if not isinstance(m, dict) or m.get('kind') != 'sctidy_reference_mapping_v1':

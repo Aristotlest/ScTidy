@@ -447,6 +447,37 @@ def estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, cou
     Returns a dict with ``profile`` (genes x captures), ``counters``,
     ``raw_membership`` (capture and count fingerprint per raw barcode) and
     ``params``.
+
+    Parameters
+    ----------
+    raw : required
+        ``AnnData`` or ``ScTidyObject`` (in memory) holding the full unfiltered droplet matrix with
+        unique string barcodes.
+    source : required
+        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``; nonnegative integer-valued counts.
+    capture_column : required
+        Obs column with non-missing string capture labels; one profile is estimated per capture.
+    raw_unfiltered : required
+        Must be ``True``: explicit declaration that ``raw`` is the unfiltered droplet matrix.
+    counts_source : default False
+        Bool. Declares the source as raw UMI counts when it is not registered in
+        ``uns['sctidy']['sources']``; a registered kind other than ``counts`` is always rejected.
+    called_cells : default None
+        Optional iterable of string barcodes (present in ``raw``) excluded from the ambient pool.
+    soup_range : default (0, 100)
+        ``(lower, upper)`` pair with ``0 <= lower < upper``; droplets with ``lower < N < upper``
+        form the pool.
+
+    Returns
+    -------
+    ``dict`` with keys ``profile`` (DataFrame genes x captures), ``counters`` (per-capture
+    ``n_droplets``, ``total_counts``, ``n_excluded_called``), ``raw_membership`` (per-barcode
+    ``capture`` and ``fingerprint``) and ``params``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_ambient_rna import estimate_ambient_profile
+    >>> ambient_profile = estimate_ambient_profile(raw_adata, source='layer:counts', capture_column='sample', raw_unfiltered=True, called_cells=adata.obs_names)
     """
     if raw_unfiltered is not True:
         raise ValueError('raw_unfiltered must be True: pass the full unfiltered droplet matrix '
@@ -513,6 +544,36 @@ def estimate_ambient_contamination(cells, *, profile, negative_gene_sets, cell_m
     For every (gene, cell) pair whose gene set is flagged as not expressed in
     that cell (``cell_mask``), counts are ambient only, so per capture
     ``rho = sum(observed) / sum(N * b)``.
+
+    Parameters
+    ----------
+    cells : required
+        ``AnnData`` or ``ScTidyObject`` of called cells; its source gene set must equal the
+        profile's gene set.
+    profile : required
+        Dict returned by ``estimate_ambient_profile``.
+    negative_gene_sets : required
+        Nonempty dict mapping set names to non-repeating lists of gene IDs present in the source.
+    cell_mask : required
+        Boolean DataFrame indexed by ``cells.obs_names`` (same order) with one column per gene set
+        (same order); ``True`` marks cells in which that set is not expressed. A gene selected
+        twice for one cell through overlapping sets is rejected.
+    source : required
+        Counts source of ``cells``: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+    capture_column : required
+        Obs column with string capture labels matching the profile captures.
+    counts_source : default False
+        Bool. Declares an unregistered source as raw UMI counts.
+
+    Returns
+    -------
+    ``dict`` with keys ``estimates`` (DataFrame per capture: ``rho``, ``observed``, ``expected``,
+    ``status``, ``supported``), ``cell_mask`` (copy), ``params`` and ``profile`` (copy).
+
+    Examples
+    --------
+    >>> from sctidy.sc_ambient_rna import estimate_ambient_contamination
+    >>> contamination = estimate_ambient_contamination(adata, profile=ambient_profile, negative_gene_sets={'hb': ['HBB', 'HBA1', 'HBA2']}, cell_mask=hb_negative_mask, source='layer:counts', capture_column='sample')
     """
     prep = _prepare_cells(cells, source, capture_column, counts_source, profile)
     genes, barcodes = prep['genes'], prep['barcodes']
@@ -746,6 +807,70 @@ def auto_estimate_ambient_contamination(cells, *, profile, source, capture_colum
     Gamma prior whose *mode* is ``prior_rho`` and SD ``prior_sd``.  The
     estimate is the mode of their equal-weight mixture on
     ``[0, maximum_contamination]``.  Unsupported captures report NaN.
+
+    Parameters
+    ----------
+    cells : required
+        ``AnnData`` or ``ScTidyObject`` of called cells matching the profile's raw droplets.
+    profile : required
+        Dict returned by ``estimate_ambient_profile``.
+    source : required
+        Counts source of ``cells``: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+    capture_column : required
+        Obs column with string capture labels.
+    cluster_column : required
+        Obs column with string cluster labels; must differ from ``capture_column``. A capture with
+        fewer than two clusters is reported as unsupported.
+    counts_source : default False
+        Bool. Declares an unregistered source as raw UMI counts.
+    tfidf_min : default 1.0
+        Real >= 0; a marker needs ``tfidf > tfidf_min``.
+    soup_quantile : default 0.9
+        Real in [0, 1]; a marker's ambient probability must exceed this quantile of the capture's
+        profile.
+    max_markers : default 100
+        Positive integer: maximum number of selected markers per capture (in tf-idf order).
+    marker_fdr_cutoff : default 0.01
+        Real in (0, 1]: BH q-value threshold of the hypergeometric marker test.
+    expression_cut : default 0.9
+        Real >= 0; a gene counts as detected in a cell when its count exceeds this value (used for
+        tf-idf).
+    maximum_contamination : default 0.8
+        Upper bound of ``rho`` and the rate used in the endogenous-expression test; requires ``0 <=
+        prior_rho < maximum_contamination < 1``.
+    rho_fdr_cutoff : default 0.2
+        Real in (0, 1]: a cluster whose minimum per-cell BH q-value of the endogenous test is below
+        this is excluded for that marker.
+    prior_rho : default 0.05
+        Mode of the Gamma prior on ``rho`` (>= 0).
+    prior_sd : default 0.1
+        Standard deviation of the Gamma prior (> 0).
+    credible_level : default 0.95
+        Level in (0, 1) of the equal-tailed interval (``rho_low``, ``rho_high``) of the posterior
+        mixture.
+    min_cluster_cells : default 1
+        Positive integer: clusters with fewer cells do not contribute evidence.
+    min_expected : default 1.0
+        Real > 0: (marker, cluster) pairs with fewer expected ambient counts do not contribute
+        evidence.
+    min_evidence : default 1
+        Positive integer: minimum number of eligible pairs; fewer gives status
+        ``insufficient_evidence`` (``no_valid_evidence`` when there are none).
+    max_dense_bytes : default 64 * 2 ** 20
+        Positive integer: upper limit on estimated dense temporaries per capture; exceeding it
+        raises ``MemoryError`` before computation.
+
+    Returns
+    -------
+    ``dict`` with keys ``estimates`` (DataFrame per capture: ``rho``, ``rho_low``, ``rho_high``,
+    ``status``, ``supported``, ``n_markers``, ``n_evidence``, ``low_support``), ``markers``
+    (candidate marker table), ``evidence`` (per marker x cluster table), ``params`` and ``profile``
+    (copy).
+
+    Examples
+    --------
+    >>> from sctidy.sc_ambient_rna import auto_estimate_ambient_contamination
+    >>> contamination = auto_estimate_ambient_contamination(adata, profile=ambient_profile, source='layer:counts', capture_column='sample', cluster_column='seurat_louvain_res_0_5')
     """
     opts = {}
     for name, value in [('tfidf_min', tfidf_min), ('expression_cut', expression_cut),
@@ -894,6 +1019,46 @@ def correct_ambient_counts(cells, *, profile, contamination, source, capture_col
     back over the cluster's cells in proportion to their expected ambient
     counts ``rho_c * N_c``.  ``round_to_int`` applies stochastic rounding with
     a local generator seeded by ``random_seed``.
+
+    Parameters
+    ----------
+    cells : required
+        ``AnnData`` or ``ScTidyObject`` of called cells matching the profile's raw droplets.
+    profile : required
+        Dict returned by ``estimate_ambient_profile``.
+    contamination : required
+        Contamination fraction(s) with ``0 <= rho < 1``: a scalar for all cells, a numeric
+        ``pandas.Series`` indexed by ``obs_names`` in order, or a result dict from one of the two
+        estimators (all captures must be ``estimated`` and its profile must equal ``profile``; no
+        fallback). Values above 0.5 trigger a warning.
+    source : required
+        Counts source of ``cells``: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+    capture_column : required
+        Obs column with string capture labels.
+    counts_source : default False
+        Bool. Declares an unregistered source as raw UMI counts.
+    cluster_column : default None
+        Optional obs column of cluster labels. When given, the removal target is aggregated per
+        cluster and spread back over the cluster's cells in proportion to ``rho_c * N_c``.
+    round_to_int : default False
+        Bool. ``True`` applies stochastic rounding to the corrected values.
+    random_seed : default 0
+        Non-negative integer seeding the local generator used for stochastic rounding.
+    max_dense_bytes : default 64 * 2 ** 20
+        Positive integer limit on dense temporaries; exceeding it raises ``MemoryError``.
+
+    Returns
+    -------
+    ``dict`` with keys ``corrected_counts`` (``scipy.sparse`` CSR float matrix, cells x genes in
+    input order), ``obs`` (copy of the cell metadata), ``diagnostics`` (per cell: ``rho``,
+    ``target_removed``, ``unrounded_removed``, ``actual_removed``, ``target_minus_actual``),
+    ``capture_diagnostics`` (per capture, including ``unallocated``), ``profile`` (copy) and
+    ``params``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_ambient_rna import correct_ambient_counts
+    >>> adata = correct_ambient_counts(adata, profile=ambient_profile, contamination=contamination, source='layer:counts', capture_column='sample', cluster_column='seurat_louvain_res_0_5')
     """
     round_to_int = _check_bool(round_to_int, 'round_to_int')
     if not _is_int(random_seed) or int(random_seed) < 0:

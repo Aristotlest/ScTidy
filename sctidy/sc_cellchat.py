@@ -32,6 +32,28 @@ def _genes(value, field):
 
 @single_threaded
 def validate_resource(resource):
+    """Validates a CellChat-style ligand-receptor resource table and returns a normalized copy.
+    Required columns are ``interaction_id`` (unique), ``ligand``, ``receptor`` and
+    ``pathway_name``, all nonblank strings. Unknown columns raise.
+
+    Parameters
+    ----------
+    resource : required
+        ``pandas.DataFrame`` with unique columns. Optional columns are ``ligand_subunits``,
+        ``receptor_subunits``, ``agonist``, ``antagonist``, ``co_A_receptor`` and
+        ``co_I_receptor``; each holds pipe-delimited strings or sequences of actual gene IDs, and
+        an empty value means none.
+
+    Returns
+    -------
+    ``pandas.DataFrame``, a normalized copy of ``resource`` in which the optional component columns
+    are lists of gene IDs.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellchat import validate_resource
+    >>> resource = validate_resource(lr_resource)
+    """
     if not isinstance(resource, pd.DataFrame) or not resource.columns.is_unique: raise TypeError("resource must be a DataFrame with unique columns")
     if any(c not in resource for c in _REQUIRED): raise ValueError(f"resource must contain {_REQUIRED}")
     if resource.empty or resource["interaction_id"].isna().any() or resource["interaction_id"].duplicated().any(): raise ValueError("interaction_id must be nonmissing and unique")
@@ -113,6 +135,71 @@ def _score(avg, row, gene_index, Kh, n):
 
 @single_threaded
 def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator="triMean", kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=False, min_cells_per_group=None):
+    """Computes CellChat communication probabilities for every source-target group pair and resource
+    interaction. Expression is scaled by the maximum of the whole selected source matrix, and group
+    averages use the chosen aggregator. Interaction scores come from Hill functions with agonist,
+    antagonist and co-receptor modifiers. The p-value is the fraction of label-permutation scores
+    strictly greater than the observed score, and an observed score of 0 gets p = 1.
+
+    - ``interactions``: ``interaction_id``, ``source``, ``target``, ``pathway_name``, ``prob``,
+    ``p_value`` and ``significant``, where ``significant`` means ``prob > 0`` and ``p_value <
+    threshold``.
+
+    - ``pathways``: the full grid of ``source``, ``target``, ``pathway_name`` and ``prob``.
+
+    - ``network``: ``source``, ``target``, ``count`` and ``weight``.
+
+    - ``group_sizes``: ``group`` and ``n_cells``.
+
+    - ``provenance``: a dict of run metadata.
+
+    Parameters
+    ----------
+    data : required
+        In-memory ``AnnData`` or ``ScTidyObject``.
+    source : required
+        Expression matrix to use: ``'X'``, ``'raw'`` or ``'layer:<key>'``. It must be registered
+        with kind ``normalized`` or ``log1p_normalized``, and its values must be finite and
+        nonnegative. All resource genes must be present.
+    groupby : required
+        ``obs`` column with the cell-group labels. Labels must be nonmissing, nonblank strings, and
+        there must be at least 2 groups.
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``. When omitted, human is used, with a warning if the gene names
+        look like mouse.
+    resource : required
+        Ligand-receptor resource table, checked with ``validate_resource``.
+    n_boot : default 100
+        Positive integer number of label permutations.
+    random_seed : default 1
+        Nonnegative integer seed for NumPy ``default_rng``. It does not reproduce R's permutations.
+    aggregator : default 'triMean'
+        Group-average method: ``'triMean'`` (quartiles weighted 1:2:1) or ``'mean'``.
+    kh : default 0.5
+        Positive Hill constant.
+    hill_n : default 1
+        Positive Hill coefficient.
+    threshold : default 0.05
+        P-value threshold in [0, 1]. ``significant`` and the network use ``pvalue < threshold``;
+        pathway aggregation uses ``pvalue <= threshold``.
+    memory_budget_mb : default 512
+        Positive budget for planned allocations. Exceeding it raises ``MemoryError``. This is a
+        conservative check, not an RSS limit.
+    population_size : default False
+        Strict bool. ``True`` multiplies scores by the source and target cell fractions.
+    min_cells_per_group : default None
+        ``None`` or a positive integer. Groups whose ``n_cells`` is less than or equal to this
+        value get probability 0.
+
+    Returns
+    -------
+    ``dict`` with the following keys:
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellchat import infer_cellchat_communication
+    >>> cellchat_res = infer_cellchat_communication(adata, source='layer:lognorm', groupby='celltype', species='human', resource=lr_resource, n_boot=100)
+    """
     species = resolve_species(species, lambda: feature_names(data), caller="infer_cellchat_communication")
     if type(population_size) is not bool: raise ValueError("population_size must be a boolean")
     if min_cells_per_group is not None and (not isinstance(min_cells_per_group, numbers.Integral) or isinstance(min_cells_per_group, (bool, np.bool_)) or min_cells_per_group < 1):
@@ -208,6 +295,38 @@ def infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_S
     Native cofactor rows resolve to groups of genes. In the pinned RNA equations
     their factors are products of per-gene functions of group-averaged expression,
     not a function of a multi-gene average. No group is replaced by a mean.
+
+    Parameters
+    ----------
+    data : required
+        In-memory ``AnnData`` or ``ScTidyObject``, the same data used to build the selection.
+    selection : required
+        Dict returned by ``select_cellchat_resource``, containing the database tables and metadata,
+        provenance, ``signaling_genes`` and ``selected_interactions``. Its cell labels and
+        signaling axis must match ``data``; otherwise rerun the selection.
+    source : required
+        Expression matrix (``'X'``, ``'raw'`` or ``'layer:<key>'``). It must match the selection's
+        ``source``.
+    groupby : required
+        ``obs`` column with the cell-group labels. It must match the selection's ``groupby``.
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``, and it must match the database species. When omitted, human is
+        used, with a warning if the gene names look like mouse.
+    **kwargs
+        Forwarded to ``infer_cellchat_communication``, for example ``n_boot``, ``random_seed``,
+        ``threshold`` or ``memory_budget_mb``. ``memory_budget_mb`` (default 512) also bounds the
+        native bridge.
+
+    Returns
+    -------
+    ``dict`` with the same keys as ``infer_cellchat_communication`` (``interactions``,
+    ``pathways``, ``network``, ``group_sizes``, ``provenance``). Extra provenance entries describe
+    the native selection.
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellchat import infer_cellchat_native
+    >>> cellchat_res = infer_cellchat_native(adata, selection=cellchat_selection, source='layer:lognorm', groupby='celltype', species='human', n_boot=100)
     """
     from sctidy._cellchat_native import _members, MODIFIERS
     species = resolve_species(species, lambda: feature_names(data), caller="infer_cellchat_native")
@@ -268,6 +387,42 @@ def infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_S
 
 
 @single_threaded
-def summarize_cellchat_pathways(result): return result["pathways"].copy(deep=True)
+def summarize_cellchat_pathways(result):
+    """Returns the pathway-level table of a CellChat result.
+
+    Parameters
+    ----------
+    result : required
+        Result dict from ``infer_cellchat_communication`` or ``infer_cellchat_native``.
+
+    Returns
+    -------
+    ``pandas.DataFrame``, a deep copy of ``result["pathways"]`` (``source``, ``target``,
+    ``pathway_name``, ``prob``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellchat import summarize_cellchat_pathways
+    >>> pathways = summarize_cellchat_pathways(cellchat_res)
+    """
+    return result["pathways"].copy(deep=True)
 @single_threaded
-def summarize_cellchat_network(result): return result["network"].copy(deep=True)
+def summarize_cellchat_network(result):
+    """Returns the aggregated group-to-group network of a CellChat result.
+
+    Parameters
+    ----------
+    result : required
+        Result dict from ``infer_cellchat_communication`` or ``infer_cellchat_native``.
+
+    Returns
+    -------
+    ``pandas.DataFrame``, a deep copy of ``result["network"]`` (``source``, ``target``, ``count``,
+    ``weight``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_cellchat import summarize_cellchat_network
+    >>> network = summarize_cellchat_network(cellchat_res)
+    """
+    return result["network"].copy(deep=True)

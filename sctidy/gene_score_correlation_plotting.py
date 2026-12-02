@@ -14,6 +14,25 @@ def plot_gene_score_correlation(result, *, sample_level=False, plot_n_columns=No
     NA annotations and no fitted line. Statistics are read from the calculation
     result and are not recomputed. No file is written. A result computed with
     ``facet_column`` is faceted by R ``unique(c(groupby, facet_column))``.
+
+    Parameters
+    ----------
+    result : required
+        Result dict of ``correlate_gene_scores`` or ``calculate_gene_score_correlation``.
+    sample_level : default False
+        Bool; plot sample means (``sample_scores`` / ``sample_correlation``, requires
+        ``sample_column`` in the calculation) instead of cells.
+    plot_n_columns : default None
+        Positive integer number of facet columns, or ``None`` for the plotnine default.
+
+    Returns
+    -------
+    plotnine ``ggplot``, or ``None`` if the requested summary table is empty.
+
+    Examples
+    --------
+    >>> from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
+    >>> fig = plot_gene_score_correlation(correlation, plot_n_columns=3)
     """
     from plotnine import (ggplot, aes, geom_point, geom_smooth, geom_text,
                           facet_wrap, labs, scale_y_continuous, theme_bw, theme, element_blank)

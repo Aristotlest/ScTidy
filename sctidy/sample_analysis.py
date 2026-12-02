@@ -88,6 +88,40 @@ def summarize_composition(adata, *, sample_column, groupby, samples=None, groups
     Empty samples have undefined (NaN) proportions; absent groups in measured
     samples have valid zero. missing='drop' drops only NA group labels, not cells
     from n_total. pandas preserves categorical ordered flags/nullable dtypes.
+
+    Parameters
+    ----------
+    adata : required
+        Native AnnData.
+    sample_column : required
+        ``obs`` column of nonempty string sample IDs (no missing values).
+    groupby : required
+        ``obs`` column of nonempty string group labels (e.g. cell types).
+    samples : default None
+        Optional DataFrame with a ``sample_id`` column covering every ``obs`` sample (may add
+        samples and covariate columns, which are carried to the output; reserved output names are
+        rejected). ``None`` uses the observed samples.
+    groups : default None
+        Optional list of observed (or declared categorical) groups to report; ``None`` reports all.
+    denominator : default 'all'
+        ``'all'`` divides by all cells of the sample; ``'labeled'`` divides by cells with a
+        nonmissing group label.
+    missing : default 'error'
+        ``'error'`` rejects missing group labels; ``'drop'`` ignores missing group labels (cells
+        stay in ``n_total``).
+    format : default 'pandas'
+        Output format; only ``'pandas'`` is accepted.
+
+    Returns
+    -------
+    DataFrame with one row per sample x group: sample columns (``sample_id`` plus any covariates),
+    ``group``, ``n_cells``, ``n_total``, ``n_labeled``, ``n_missing``, ``denominator_n``,
+    ``proportion``.
+
+    Examples
+    --------
+    >>> from sctidy.sample_analysis import summarize_composition
+    >>> composition = summarize_composition(adata, sample_column='sample', groupby='celltype', denominator='all')
     """
     if denominator not in ('all', 'labeled'):
         raise ValueError("denominator must be 'all' or 'labeled'")
@@ -202,6 +236,39 @@ def aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None,
     Audit path: pb.uns['sctidy']['pseudobulk']['support'] (pandas DataFrame).
     Excluded pseudobulk_id is categorical missing (h5ad-safe without changing
     AnnData string settings). No empty/under-threshold pseudo-observations.
+
+    Parameters
+    ----------
+    adata : required
+        Native in-memory AnnData.
+    sample_column : required
+        ``obs`` column of nonempty string sample IDs.
+    groupby : required
+        ``obs`` column of nonempty string group labels.
+    source : required
+        Count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; must be finite nonnegative integers
+        representable in int64.
+    samples : default None
+        Optional DataFrame with ``sample_id`` covering every ``obs`` sample; its columns become
+        pseudobulk ``obs`` covariates.
+    groups : default None
+        Optional list of groups to aggregate; ``None`` uses all.
+    min_cells : default 1
+        Positive integer minimum number of cells for a sample x group to be included.
+    missing : default 'error'
+        ``'error'`` rejects missing group labels; ``'drop'`` ignores those cells.
+
+    Returns
+    -------
+    AnnData with one observation per included sample x group (IDs ``pb000001``, ...), ``obs`` with
+    sample covariates, ``group`` and support counts, source ``var``, and
+    ``uns['sctidy']['pseudobulk']`` recording parameters and the full ``support`` table (including
+    excluded combinations).
+
+    Examples
+    --------
+    >>> from sctidy.sample_analysis import aggregate_pseudobulk
+    >>> pseudobulk = aggregate_pseudobulk(adata, sample_column='sample', groupby='celltype', source='layer:counts', samples=sample_table, min_cells=10)
     """
     if isinstance(min_cells, (bool, np.bool_)) or not isinstance(min_cells, (int, np.integer)) or min_cells < 1:
         raise ValueError('min_cells must be a positive non-bool integer')
@@ -244,6 +311,39 @@ def check_sample_design(samples, *, condition, biological_unit, sample_column='s
     optional pair fixed effect. Biological units are never inferred from cells
     or automatically added as fixed effects. Schema errors raise; insufficient
     replication/confounding returns diagnostics without deleting rows.
+
+    Parameters
+    ----------
+    samples : required
+        Sample-level DataFrame.
+    condition : required
+        Column of nonempty string condition labels.
+    biological_unit : required
+        Column of nonempty string biological unit (e.g. donor) IDs; never inferred or added as a
+        fixed effect.
+    sample_column : default 'sample_id'
+        Column of unique nonempty string sample IDs; used as the design-matrix index.
+    categorical_covariates : default None
+        List of string covariate columns, dummy-coded against their first observed level.
+    numeric_covariates : default None
+        List of finite real numeric covariate columns.
+    pair_column : default None
+        Optional string column identifying pairs; added as a categorical fixed effect and checked
+        for incomplete pairs.
+    reference : default None
+        Observed condition level used as reference; ``None`` uses the first observed level.
+
+    Returns
+    -------
+    dict with ``condition_summary`` (``condition``, ``n_samples``, ``n_biological_units``),
+    ``design_matrix`` (DataFrame indexed by sample ID), ``diagnostics`` (``issue``, ``severity``,
+    ``message``) and ``design_info`` (``n_samples``, ``n_units``, ``n_columns``, ``rank``,
+    ``residual_df``, ``full_rank``, ``reference``).
+
+    Examples
+    --------
+    >>> from sctidy.sample_analysis import check_sample_design
+    >>> design_check = check_sample_design(sample_table, condition='condition', biological_unit='donor', reference='control')
     """
     frame = _input_table(samples).reset_index(drop=True)
     ids = _ids(_column(frame, sample_column), sample_column)

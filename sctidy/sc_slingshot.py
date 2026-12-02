@@ -169,6 +169,11 @@ def run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=
         ordered along it), ``curve_order`` (cell positions of those rows),
         ``mst_edges``, ``branch_clusters``, ``cluster_order`` and the
         parameters.
+
+    Examples
+    --------
+    >>> from sctidy.sc_slingshot import run_slingshot
+    >>> slingshot_adata = run_slingshot(adata, groupby='celltype', reduction='umap', start_cluster='HSC')
     """
     from sctidy._vendor.slingshot import Slingshot
 

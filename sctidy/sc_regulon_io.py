@@ -42,7 +42,29 @@ def _auc(auc):
 
 @single_threaded
 def binarize_pyscenic_activity(auc, thresholds, *, missing_threshold='error'):
-    """Apply exact signed-name thresholds using strict >; return nullable Int8."""
+    """Apply exact signed-name thresholds using strict >; return nullable Int8.
+
+    Parameters
+    ----------
+    auc : required
+        Cells x regulons ``pandas.DataFrame`` of AUC values with unique nonblank string cell IDs
+        (index) and regulon names (columns).
+    thresholds : required
+        Numeric ``pandas.Series`` indexed by regulon; the index must contain exactly the set of
+        ``auc`` columns.
+    missing_threshold : default 'error'
+        Handling of NA thresholds: ``'error'`` raises; ``'na'`` returns NA for that regulon.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` (cells x regulons, same index and columns as ``auc``) of nullable ``Int8``
+    values: 1 if AUC exceeds the threshold, 0 otherwise, NA where the AUC or threshold is missing.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_io import binarize_pyscenic_activity
+    >>> binary_activity = binarize_pyscenic_activity(auc_matrix, thresholds, missing_threshold='na')
+    """
     a = _auc(auc)
     if not isinstance(missing_threshold, str) or missing_threshold not in ('error', 'na'):
         raise ValueError("missing_threshold must be 'error' or 'na'")

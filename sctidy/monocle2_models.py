@@ -272,6 +272,63 @@ def fit_monocle2_models(expression, metadata, formula='~ ns(Pseudotime, df=3)', 
     A fixed dispersion function is evaluated at mean(round(raw)), never normalized data.
     Binomial requires binary data or explicit integer trials (successes in expression).
     Tobit requires an explicit finite left censor limit on the log10 scale.
+
+    Parameters
+    ----------
+    expression : required
+        Genes x cells DataFrame, or SciPy sparse matrix with ``gene_ids``/``cell_ids``; finite real
+        values (non-negative except for Gaussian).
+    metadata : required
+        Cell metadata DataFrame with unique columns and barcodes exactly matching the expression
+        columns; columns named ``C``, ``Q`` or ``ns`` are rejected.
+    formula : default '~ ns(Pseudotime, df=3)'
+        One-sided patsy formula using metadata columns, ``C(column)``, ``Q('column name')`` and
+        ``ns(column, df=positive_int)`` (natural spline basis); other functions are rejected.
+    family : default 'nb_fixed'
+        One of ``'nb_fixed'``, ``'nb_estimated'``, ``'gaussian'``, ``'binomial'``, ``'poisson'``,
+        ``'tobit'``.
+    size : default None
+        ``'nb_fixed'`` only: positive finite NB size shared by all genes. Exactly one of ``size``
+        and ``dispersion_function`` is required for ``'nb_fixed'``.
+    dispersion_function : default None
+        ``'nb_fixed'`` only: callable mapping ``mean(round(raw))`` to a positive dispersion alpha;
+        size is ``1/alpha`` per gene. Invalid values mark that gene ``invalid_dispersion_hint``.
+    size_factors : default None
+        NB only: positive barcode-indexed Series; required when ``relative_expression=True``,
+        rejected for other families.
+    relative_expression : default True
+        Boolean; NB only: divide raw values by size factors before rounding.
+    trials : default None
+        Binomial only: integer barcode-indexed Series of trials (expression holds successes);
+        ``None`` means binary responses.
+    censor_limit : default None
+        Tobit only (required): finite log10 left-censoring limit; values ``<= 10**censor_limit``
+        (including 0) are censored.
+    gene_ids : default None
+        Gene IDs for sparse input; not allowed with a DataFrame.
+    cell_ids : default None
+        Cell IDs for sparse input; not allowed with a DataFrame.
+    allow_extrapolation : default False
+        Boolean; if true, ``ns()`` terms are extended linearly beyond the training boundary (using
+        the boundary first derivative); otherwise out-of-range ``ns()`` values raise.
+    max_iter : default 200
+        Positive integer iteration limit for the optimisers.
+    tol : default 1e-09
+        Positive convergence tolerance.
+    max_dense_bytes : default 256 * 1024 ** 2
+        Positive integer byte budget checked for a single dense gene, the design, metadata
+        workspace and the coefficient table; exceeded budgets raise ``MemoryError``.
+
+    Returns
+    -------
+    dict with ``models`` (per-gene fit dicts), ``coefficients`` (genes x design columns),
+    ``statistics`` (``converged``, ``reason``, ``loglik``, ``n_parameters``, ``size``, ``sigma``),
+    ``design`` (``matrix``, ``info``, ``rank``), ``metadata`` and ``parameters``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_models import fit_monocle2_models
+    >>> model_fit = fit_monocle2_models(counts_df, metadata, '~ ns(Pseudotime, df=3)', dispersion_function=dispersion_function, size_factors=size_factors)
     """
     if family not in _FAMILIES:
         raise ValueError(f'family must be one of {_FAMILIES}')
@@ -378,6 +435,28 @@ def predict_monocle2_models(result, newdata=None, *, response_type='response', m
     Tobit response is 10**latent Gaussian location (not a censored mean or a
     lognormal arithmetic mean). Binomial response is probability, deliberately
     correcting the source responseMatrix's inappropriate 10**prediction path.
+
+    Parameters
+    ----------
+    result : required
+        Result dict of ``fit_monocle2_models``.
+    newdata : default None
+        Sample metadata DataFrame (unique columns and IDs) containing the formula columns; ``None``
+        uses the training metadata.
+    response_type : default 'response'
+        ``'response'`` (mean scale) or ``'link'`` (linear predictor).
+    max_dense_bytes : default None
+        Positive integer byte budget for the prediction output; ``None`` uses the fit's
+        ``max_dense_bytes``.
+
+    Returns
+    -------
+    pandas DataFrame, genes (original order) x newdata samples.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_models import predict_monocle2_models
+    >>> predictions = predict_monocle2_models(model_fit, response_type='response')
     """
     if response_type not in ('response', 'link'):
         raise ValueError('response_type must be response or link')
@@ -412,6 +491,35 @@ def run_monocle2_model_tests(expression, metadata, full_formula, reduced_formula
     Both hypotheses use the same response/family, but estimated NB size and
     Gaussian/Tobit sigma are each independently estimated under H0 and H1.
     No between-family comparisons, random effects or repeated-patient inference.
+
+    Parameters
+    ----------
+    expression : required
+        Expression matrix, as in ``fit_monocle2_models``.
+    metadata : required
+        Cell metadata, as in ``fit_monocle2_models``.
+    full_formula : required
+        Full one-sided formula.
+    reduced_formula : required
+        Reduced formula, nested in the full design with a positive rank difference.
+    return_detail : default False
+        Boolean; if true also return both fits.
+    fdr_cutoff : default None
+        Optional value in [0, 1]; keep only genes with ``fdr <= fdr_cutoff`` (BH).
+    **kwargs
+        Forwarded to both ``fit_monocle2_models`` calls (e.g. ``family``, ``size``,
+        ``size_factors``, ``gene_ids``, ``cell_ids``).
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` with ``statistic``, ``df``, ``p_value``, ``fdr``, ``reason``,
+    ``full_loglik``, ``reduced_loglik``, ``full_n_parameters``, ``reduced_n_parameters``; with
+    ``return_detail=True``, dict with ``statistics``, ``full`` and ``reduced``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_models import run_monocle2_model_tests
+    >>> model_tests = run_monocle2_model_tests(counts_df, metadata, '~ ns(Pseudotime, df=3)', '~ 1', dispersion_function=dispersion_function, size_factors=size_factors)
     """
     if type(return_detail) is not bool:
         raise ValueError('return_detail must be bool')

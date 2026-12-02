@@ -171,6 +171,39 @@ def read_pyscenic_regulons(path, *, format='ctx', max_file_bytes=67108864,
     Finite weights, signs from Context, and exact IDs are retained. Literal
     budgets reduce resource exposure but are not a complete isolation sandbox.
     The process-wide CSV character limit is never modified.
+
+    Parameters
+    ----------
+    path : required
+        Path (str or path-like) to an existing local regular file; URLs, bytes and file objects are
+        rejected.
+    format : default 'ctx'
+        Explicit format, never guessed: ``'ctx'`` (two-level ``Enrichment`` header plus
+        ``TF,MotifID`` index record), ``'ctx_flat'`` (single header with ``TF``, ``Context``,
+        ``TargetGenes``; ``MotifID`` optional) or ``'flat'`` (single header with ``TF``,
+        ``target``; ``importance`` and ``MotifID`` optional; TF is used as the full regulon key).
+    max_file_bytes : default 67108864
+        Positive integer maximum file size in bytes.
+    max_field_bytes : default 4194304
+        Positive integer maximum UTF-8 bytes per CSV field.
+    max_ast_nodes : default 200000
+        Positive integer maximum number of AST nodes per parsed literal.
+    max_ast_depth : default 16
+        Positive integer maximum nesting depth per parsed literal.
+    max_edges : default 1000000
+        Positive integer maximum number of expanded edge rows.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``regulon``, ``tf``, ``target``, ``weight`` (float64; NaN
+    when a flat file has no importance column), ``context`` (sorted tuple of strings), ``motif_id``
+    (str or ``None``), ``source_row`` and ``target_position`` (1-based int64). Header-only files
+    give a typed empty table.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_annotation import read_pyscenic_regulons
+    >>> regulon_edges = read_pyscenic_regulons('regulons.csv', format='ctx')
     """
     for name, value in (("max_file_bytes", max_file_bytes), ("max_field_bytes", max_field_bytes),
             ("max_ast_nodes", max_ast_nodes), ("max_ast_depth", max_ast_depth), ("max_edges", max_edges)):
@@ -243,6 +276,38 @@ def annotate_pyscenic_regulons(targets, *, gene_sets, background, regulon_names=
     Every size-eligible term (including zero overlap) enters each regulon's BH
     family. Untested placeholders have missing statistics, never fabricated p=1.
     Weights are unused; this table does not rewrite candidates or evidence tiers.
+
+    Parameters
+    ----------
+    targets : required
+        ``pandas.DataFrame`` with unique columns including ``regulon`` and ``target`` (nonblank
+        strings), e.g. from ``read_pyscenic_regulons``; other columns are ignored. All targets must
+        be in ``background``.
+    gene_sets : required
+        Nonempty mapping of term name -> iterable of gene IDs (empty member lists allowed).
+    background : required
+        Nonempty iterable of exact gene IDs forming the tested universe.
+    regulon_names : default None
+        Iterable of exact regulon keys to annotate, in request order; ``None`` uses all regulons in
+        first-seen order. Unknown names raise.
+    min_target_genes : default 5
+        Positive integer minimum number of unique targets for a regulon to be tested.
+    min_gene_set_size : default 10
+        Positive integer minimum term size (members within the background).
+    max_gene_set_size : default 500
+        Positive integer maximum term size; must be >= ``min_gene_set_size``.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with columns ``regulon``, ``n_target_edges``, ``n_targets``,
+    ``n_terms_tested``, ``eligibility_reason`` (``'below_min_target_genes'``,
+    ``'no_size_eligible_terms'`` or missing), ``term_id``, ``overlap``, ``query_size``,
+    ``gene_set_size``, ``background_size``, ``p_value``, ``fdr``, ``genes``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons
+    >>> regulon_ora = annotate_pyscenic_regulons(regulon_edges, gene_sets=gene_sets, background=adata.var_names, min_target_genes=5)
     """
     for name, value in (("min_target_genes", min_target_genes), ("min_gene_set_size", min_gene_set_size), ("max_gene_set_size", max_gene_set_size)):
         _positive(value, name)
@@ -494,6 +559,52 @@ def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=
     ``zScore`` -> ``term_id``/``term_description``/``gene_ratio``/``bg_ratio``/``genes``/``overlap``/
     ``gene_set_size``/``query_size``/``background_size``/``rich_factor``/``fold_enrichment``/
     ``odds_ratio``/``z_score``).
+
+    Parameters
+    ----------
+    regulons : required
+        Mapping of regulon name -> iterable of target IDs, or a ``read_pyscenic_regulons`` edge
+        table (targets unioned per regulon in occurrence order; flat tables allow the R ``TF(+)``
+        -> bare-TF alias).
+    regulon_names : default None
+        Optional iterable of regulon names to annotate; names not found warn and are ignored
+        (raises if none match). An empty list returns empty results.
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``. When omitted, human is used and mouse-like SYMBOL targets emit
+        a ``UserWarning``.
+    enrichment_type : default ('GO_BP', 'KEGG')
+        One string or sequence of ``'GO_BP'``, ``'GO_MF'``, ``'GO_CC'``, ``'KEGG'``.
+    p_value_cutoff : default 0.05
+        Finite number; applied only when ``apply_cutoffs=True`` (p-value and BH-adjusted p-value
+        cutoff).
+    q_value_cutoff : default 0.2
+        Finite number; applied only when ``apply_cutoffs=True`` (q-value cutoff).
+    top_n_terms : default 3
+        Positive integer number of top terms kept per regulon and enrichment type in the annotation
+        table.
+    min_target_genes : default 5
+        Positive integer; regulons with fewer targets are skipped (a warning is emitted if none
+        remain).
+    gene_id_type : default 'SYMBOL'
+        Target ID type: ``'SYMBOL'``, ``'ENSEMBL'`` or ``'ENTREZID'`` (case-insensitive);
+        non-Entrez IDs are mapped to Entrez IDs.
+    apply_cutoffs : default False
+        Strict bool. ``False`` reproduces R, which keeps top terms regardless of the cutoffs;
+        ``True`` filters terms by the p/q cutoffs first.
+
+    Returns
+    -------
+    ``dict`` with keys ``regulon_annotation`` (``pandas.DataFrame`` with ``regulon``,
+    ``enrichment_type``, ``term_id``, ``term_description``, ``gene_ratio``, ``bg_ratio``,
+    ``p_value``, ``adjusted_p_value``, ``genes``), ``regulon_summary`` (``pandas.DataFrame`` with
+    ``regulon``, ``n_targets`` and one ``top_<type>`` column per enrichment type) and
+    ``full_results`` (dict ``type -> regulon -> full clusterProfiler-style table`` with the
+    ``run_overrepresentation_analysis`` public column names).
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons_go_kegg
+    >>> annotation = annotate_pyscenic_regulons_go_kegg(regulon_edges, species='human', enrichment_type=('GO_BP', 'KEGG'), top_n_terms=3)
     """
     import warnings
     explicit = species is not DEFAULT_SPECIES

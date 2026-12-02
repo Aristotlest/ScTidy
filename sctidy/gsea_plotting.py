@@ -23,6 +23,37 @@ def prepare_preranked_gsea_curve(ranking, *, gene_sets, gene_set_id, weight=1.0,
     DataFrame, never an R S4 object. Only the exact selected row is validated.
     Result ES must match curve ES (rtol=1e-7, atol=1e-9); this consistency check
     cannot certify identical full rankings or the external inference process.
+
+    Parameters
+    ----------
+    ranking : required
+        pandas Series of finite scores indexed by gene ID, with at least two genes; use the exact
+        original ranking.
+    gene_sets : required
+        Mapping of term to gene IDs, or a local GMT file path.
+    gene_set_id : required
+        Exact ID of one pathway in ``gene_sets``; it must match some, but not all, ranked genes.
+    weight : default 1.0
+        Finite nonnegative exponent applied to absolute ranking scores.
+    gsea_result : default None
+        Optional DataFrame of GSEA results; the single row for ``gene_set_id`` supplies ES, NES,
+        p-value and FDR.
+    result_format : default 'gseapy'
+        ``'gseapy'`` (columns ``Term``, ``ES``, ``NES``, ``NOM p-val``, ``FDR q-val``) or
+        ``'clusterprofiler'`` (``run_fgsea_gsea`` columns ``term_id``, ``enrichment_score``,
+        ``nes``, ``p_value``, ``adjusted_p_value``, plus ``term_description`` if present).
+
+    Returns
+    -------
+    DataFrame with ``gene_id``, ``rank``, ``rank_metric``, ``running_es`` and ``is_hit`` over the
+    full ranking. ``attrs`` holds ``gene_set_id``, ``weight``, ``es``, ``backend`` and ``nperm=0``.
+    When ``gsea_result`` is given, ``attrs`` also holds ``nes``, ``p_value``, ``fdr``, optionally
+    ``description``, and ``statistics_source``.
+
+    Examples
+    --------
+    >>> from sctidy.gsea_plotting import prepare_preranked_gsea_curve
+    >>> curve = prepare_preranked_gsea_curve(ranks, gene_sets=gene_sets, gene_set_id='HALLMARK_INTERFERON_ALPHA_RESPONSE', gsea_result=gsea_res, result_format='clusterprofiler')
     """
     if not isinstance(result_format, str) or result_format not in ('gseapy', 'clusterprofiler'):
         raise ValueError("result_format must be exactly 'gseapy' or 'clusterprofiler'")
@@ -208,6 +239,41 @@ def plot_preranked_gsea_gene(curve, *, gene_set_id, gene_id=None, gene_label=Non
     Boundaries: patchwork heights c(1.5, 0.5, 1), clip = "off", margins and
     fractional hjust/vjust text placement are not reproduced (plotnine stacks
     equal heights; matplotlib alignments are left/center/right, top).
+
+    Parameters
+    ----------
+    curve : required
+        Full-ranking table from ``prepare_preranked_gsea_curve``.
+    gene_set_id : required
+        Pathway ID; must equal ``curve.attrs['gene_set_id']``.
+    gene_id : default None
+        Exact ranking ID to mark, in any namespace; cannot be combined with ``gene_symbol``. Python
+        extension.
+    gene_label : default None
+        Display-only label for the marked gene; needs ``gene_id`` or ``gene_symbol``. Python
+        extension.
+    gene_symbol : default None
+        Gene symbol mapped SYMBOL -> ENTREZID (like ``AnnotationDbi::mapIds``, ``multiVals =
+        "list"``); every ranked match is marked, in the pathway or not.
+    species : default DEFAULT_SPECIES
+        ``'human'`` (the default) or ``'mouse'``. Selects the shipped offline OrgDb snapshot used
+        to map ``gene_symbol`` when no ``symbol_map`` is given.
+    show_pvalue : default False
+        Bool; add ``p`` to the statistics label (requires ``curve.attrs['p_value']``).
+    symbol_map : default None
+        Optional mapping of symbol to ENTREZID string(s), used instead of the offline snapshot;
+        requires ``gene_symbol``.
+
+    Returns
+    -------
+    plotnine vertical composition (``Stack``) of three ggplots, with these attributes: -
+    ``gene_marker``: DataFrame with ``gene_symbol``, ``entrez_id``, ``rank``, ``statistic`` and
+    ``in_pathway``; None without a valid marker. - ``gsea_statistics`` - ``gsea_stat_label``
+
+    Examples
+    --------
+    >>> from sctidy.gsea_plotting import plot_preranked_gsea_gene
+    >>> fig = plot_preranked_gsea_gene(curve, gene_set_id='HALLMARK_INTERFERON_ALPHA_RESPONSE', gene_symbol='ISG15', show_pvalue=True)
     """
     required = {'gene_id', 'rank', 'rank_metric', 'running_es', 'is_hit'}
     if not isinstance(curve, pd.DataFrame) or not curve.columns.is_unique or not required <= set(curve):

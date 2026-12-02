@@ -24,6 +24,27 @@ def compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=2
 
     Feasibility is checked on observed edges only, avoiding a cell-square mask.
     All cells, including isolates, remain in barcode order.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    reduction : required
+        Reduction name of the embedding used for neighbors (e.g. ``'monocle3_umap'``).
+    neighbor_graph : default 'knn'
+        ``'knn'``, or ``'principal_graph'`` to keep only kNN edges whose closest principal nodes
+        are identical or adjacent (requires ``uns['monocle3_graph']`` for the same cells).
+    k : default 25
+        Number of neighbors; integer >= 1 and smaller than the number of cells.
+
+    Returns
+    -------
+    SciPy CSR sparse matrix (cells x cells) of row-standardized weights.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_graph_test import compute_monocle3_graph_weights
+    >>> graph_weights = compute_monocle3_graph_weights(adata, reduction='monocle3_umap', k=25)
     """
     a = _prepare(data, False)
     embedding_key = resolve_reduction(a, reduction)
@@ -57,6 +78,29 @@ def compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alt
     Mean/centering uses all observations; moment n excludes zero outgoing rows,
     as spdep constants do. Geary's moments retain total N where the R helper
     explicitly uses length(x). Constant/small/invalid variance tests fail NA.
+
+    Parameters
+    ----------
+    values : required
+        1-D numeric vector, one value per cell.
+    weights : required
+        Square nonnegative finite weight matrix (dense or sparse) with zero diagonal matching
+        ``values``.
+    method : default 'Moran_I'
+        ``'Moran_I'`` or ``'Geary_C'``.
+    alternative : default 'greater'
+        ``'greater'``, ``'less'`` or ``'two-sided'``. For Geary's C the statistic sign is reversed
+        so ``'greater'`` tests positive autocorrelation.
+
+    Returns
+    -------
+    dict with ``status``, ``reason``, ``estimate``, ``statistic``, ``p_value``, and on evaluable
+    input also ``n_effective``, ``n_total``, ``S0``, ``variance``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_graph_test import compute_monocle3_spatial_statistic
+    >>> morans_i = compute_monocle3_spatial_statistic(gene_values, graph_weights, method='Moran_I')
     """
     if method not in ('Moran_I', 'Geary_C') or alternative not in ('greater', 'less', 'two-sided'):
         raise ValueError('invalid method or alternative')
@@ -106,6 +150,39 @@ def run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='kn
 
     log10(count/SF+0.1), or explicit identity for Gaussian/binomial responses.
     NA is gene-local (na.fail), never imputed or silently subsetted.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject``.
+    counts_layer : required
+        Layer of raw counts to test.
+    reduction : required
+        Reduction name for the neighbor graph.
+    neighbor_graph : default 'knn'
+        ``'knn'`` or ``'principal_graph'`` (see ``compute_monocle3_graph_weights``).
+    k : default 25
+        Number of neighbors.
+    method : default 'Moran_I'
+        ``'Moran_I'`` or ``'Geary_C'``.
+    alternative : default 'greater'
+        ``'greater'``, ``'less'`` or ``'two-sided'``.
+    size_factor_column : default 'monocle3_size_factor'
+        ``obs`` column of positive finite size factors.
+    expression_transform : default 'log10'
+        ``'log10'`` (``log10(count/SF + 0.1)``; negative values give NA) or ``'identity'`` (raw
+        layer values).
+
+    Returns
+    -------
+    gene-indexed DataFrame with ``status``, ``reason``, ``morans_I`` or ``geary_C``,
+    ``morans_test_statistic`` or ``geary_test_statistic``, ``p_value``, ``fdr``, moment columns,
+    plus non-colliding ``var`` metadata; test settings in ``attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_graph_test import run_monocle3_graph_test
+    >>> graph_test = run_monocle3_graph_test(adata, counts_layer='counts', reduction='monocle3_umap', neighbor_graph='principal_graph')
     """
     a = _prepare(data, False)
     w = compute_monocle3_graph_weights(a, reduction=reduction, neighbor_graph=neighbor_graph, k=k)

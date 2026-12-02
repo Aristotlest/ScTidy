@@ -186,6 +186,11 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
     ranking and scoring (only scoring when reusing). No custom ranking/statistic.
     Use score_ucell_bulk for labelled bulk tables. R assay, bpparam and force_gc
     and GPU are not implemented; this is not full R UCell equivalence.
+
+    Examples
+    --------
+    >>> from sctidy.ucell_scoring import add_ucell_score
+    >>> adata = add_ucell_score(adata, signatures={'Tcell': ['CD3E', 'CD3D', 'CD2'], 'Bcell': ['MS4A1', 'CD79A', 'CD19']}, source='layer:counts')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy._vendor import pyucell
@@ -318,6 +323,53 @@ def score_ucell_bulk(expression, *, signatures, gene_column=None, sample_metadat
     ``sample_id``, and ``groupby`` cannot be ``sample_id`` or a score column.
     IDs are never renamed to resolve collisions. ``n_jobs``: only 1 is
     supported in this release.
+
+    Parameters
+    ----------
+    expression : required
+        Genes x samples ``DataFrame`` of finite non-negative numbers with unique sample columns.
+    signatures : required
+        As in ``add_ucell_score``.
+    gene_column : default None
+        Column label or integer position holding gene IDs; ``None`` uses the index.
+    sample_metadata : default None
+        Optional ``DataFrame`` whose sample IDs match the expression samples exactly.
+    sample_column : default 'sample_id'
+        Column of ``sample_metadata`` with sample IDs.
+    groupby : default 'groups_'
+        Column of ``sample_metadata`` with sample groups (non-missing); used for ``group_scores``.
+    max_rank : default 1500
+        Passed to ``add_ucell_score``.
+    ties_method : default 'average'
+        Passed to ``add_ucell_score``.
+    missing_genes : default 'impute'
+        Passed to ``add_ucell_score``.
+    chunk_size : default 500
+        Passed to ``add_ucell_score`` (samples per chunk).
+    w_neg : default 1.0
+        Passed to ``add_ucell_score``.
+    suffix : default '_UCell'
+        Passed to ``add_ucell_score``.
+    n_jobs : default 1
+        Only ``1`` is supported in this release.
+    store_ranks : default False
+        Add the rank record to the result under ``'ranks'``.
+    ranks : default None
+        Rank record to reuse, passed to ``add_ucell_score``.
+    overwrite : default True
+        Must be a Python bool; it is type-checked but not used otherwise (scoring runs on a new
+        internal object).
+
+    Returns
+    -------
+    ``dict`` with ``'sample_scores'`` (``sample_id``, score columns, plus ``groupby`` with
+    metadata), ``'module_scores'`` (``module`` x samples), ``'group_scores'`` (``module`` x groups,
+    or ``None`` without metadata) and ``'ranks'`` when ``store_ranks=True``.
+
+    Examples
+    --------
+    >>> from sctidy.ucell_scoring import score_ucell_bulk
+    >>> ucell = score_ucell_bulk(bulk_expression, signatures={'Tcell': ['CD3E', 'CD3D', 'CD2']}, sample_metadata=sample_metadata, groupby='condition')
     """
     if type(overwrite) is not bool:
         raise TypeError('overwrite must be Python bool')

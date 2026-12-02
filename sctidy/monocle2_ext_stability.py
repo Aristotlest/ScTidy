@@ -96,6 +96,57 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     runs, NaN where not drawn or failed), ``summary``, ``parameters`` and
     ``diagnostics``. Failed resamples are reported with their reason; at least
     one must succeed. Results do not depend on ``n_jobs``.
+
+    Parameters
+    ----------
+    counts : required
+        Counts the reference was built from, genes x cells: DataFrame, or sparse/array with
+        ``gene_ids``/``cell_ids``.
+    metadata : required
+        Cell metadata DataFrame indexed by cell ID; must contain all reference cells.
+    reference : required
+        ``run_monocle2_trajectory`` result being assessed.
+    gene_ids : default None
+        Gene IDs for sparse or array counts (not allowed with a DataFrame).
+    cell_ids : default None
+        Cell IDs for sparse or array counts (not allowed with a DataFrame).
+    n_resamples : default 20
+        Number of resamples (integer >= 2).
+    cell_fraction : default 0.8
+        Fraction of reference cells drawn per resample, in (0, 1); must leave at least 3 cells.
+    gene_fraction : default 1.0
+        Fraction of reference ordering genes drawn per resample, in (0, 1] (at least 2 genes; 1
+        uses all).
+    vary_ddrtree_seed : default True
+        Draw a new DDRTree seed per resample; ``False`` reuses the reference seed.
+    random_seed : default 0
+        Seed for cell/gene/seed draws (integer >= 0).
+    trajectory_kwargs : default None
+        Dict repeating non-default ``run_monocle2_trajectory`` arguments used for the reference;
+        cannot set ``ordering_genes``, ``gene_ids``, ``cell_ids``, ``root_cell``, ``root_state``,
+        ``reverse`` or ``random_seed``.
+    max_pseudotime_iqr : default 0.1
+        Cells with normalized pseudotime IQR above this are flagged ``unstable_pseudotime``
+        (non-negative).
+    min_state_agreement : default 0.8
+        Cells with State agreement below this are flagged ``unstable_state`` (in [0, 1]).
+    min_inclusions : default 5
+        Cells drawn fewer times are flagged ``insufficient_inclusions`` (integer in [1,
+        ``n_resamples``]).
+    n_jobs : default 1
+        Worker processes (integer from 1 to the visible CPU count).
+
+    Returns
+    -------
+    dict with ``cells`` (per-cell inclusion count, pseudotime quantiles/IQR/SD, State agreement and
+    flags), ``runs`` (per-run status, Spearman/Kendall vs reference, State ARI and agreement,
+    branch-point count, convergence), ``pseudotime_samples`` (cells x runs, NaN where not drawn or
+    failed), ``summary``, ``parameters`` and ``diagnostics``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_ext_stability import assess_monocle2_trajectory_stability
+    >>> stability = assess_monocle2_trajectory_stability(counts_df, metadata, trajectory, n_resamples=20, random_seed=0)
     """
     from sklearn.metrics import adjusted_rand_score
     ref_cells = check_trajectory(reference)

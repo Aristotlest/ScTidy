@@ -58,6 +58,41 @@ def run_monocle2_differential_gene_test(counts, metadata, *, cell_type_column='c
     round(raw), both ties-to-even. Nonpositive alpha is unsupported (including
     the alpha=0 Poisson limit), not a silent family switch. Failed tests retain NA.
     Single observed group has no test (df=0, NA p/q); unused categories do not count.
+
+    Parameters
+    ----------
+    counts : required
+        Raw counts: genes x cells DataFrame, or SciPy sparse matrix with ``gene_ids``/``cell_ids``
+        (at least two cells).
+    metadata : required
+        Cell metadata DataFrame with barcodes exactly matching the count columns.
+    cell_type_column : default 'celltype'
+        Group column; values must be non-empty strings or an explicit pandas categorical, with no
+        NA.
+    size_factors : required
+        Required keyword. Strictly positive barcode-indexed Series matching the cells.
+    dispersion_function : required
+        Required keyword. Callable mapping a gene's raw rounded mean to a scalar dispersion alpha
+        (> 0).
+    gene_ids : default None
+        Gene IDs for sparse ``counts``; not allowed with a DataFrame.
+    cell_ids : default None
+        Cell IDs for sparse ``counts``; not allowed with a DataFrame.
+    relative_expression : default True
+        If true, the response is ``round(raw/size_factor)``; otherwise ``round(raw)``.
+    count_mode : default 'integer'
+        ``'integer'`` (counts must be integers) or ``'rounded_reference'`` (non-integer counts
+        accepted).
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` with ``LR``, ``df``, ``p_value``, ``fdr``, ``mean``,
+    ``raw_rounded_mean``, ``dispersion``, ``size``, ``reason``; model notes in ``.attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_differential import run_monocle2_differential_gene_test
+    >>> de_table = run_monocle2_differential_gene_test(counts_df, metadata, cell_type_column='celltype', size_factors=size_factors, dispersion_function=dispersion_function)
     """
     relative = _flag(relative_expression, 'relative_expression')
     if count_mode not in ('integer', 'rounded_reference'):
@@ -320,6 +355,58 @@ def compare_monocle2_groups(counts, metadata, *, group_1, group_2,
     BH over the successfully tested genes; failed tests are status 'FAIL' with
     p_value = fdr = 1 (R pval = qval = 1) (``reason`` says why). Returns one dict keyed like the R
     list; ``cds_subset`` is not duplicated: ``subset_cell_ids`` names its cells.
+
+    Parameters
+    ----------
+    counts : required
+        Raw counts: genes x cells DataFrame, or sparse matrix with ``gene_ids``/``cell_ids``.
+    metadata : required
+        Cell metadata DataFrame with barcodes exactly matching the counts; must contain
+        ``cell_type_column`` and ``state_column``.
+    group_1 : required
+        Required keyword. Length-2 ``(cell type, State)`` selector for group 1.
+    group_2 : required
+        Required keyword. Length-2 ``(cell type, State)`` selector for group 2; must differ from
+        and not overlap group 1.
+    size_factors : required
+        Required keyword. Positive barcode-indexed Series for all count cells.
+    dispersion_function : required
+        Required keyword. Callable mapping raw rounded mean to dispersion alpha.
+    cell_type_column : default 'celltype'
+        Metadata column matched against the first selector element.
+    state_column : default 'State'
+        Metadata column matched against the second selector element.
+    group_1_name : default None
+        Label for group 1; ``None`` uses ``<celltype>_State<state>``.
+    group_2_name : default None
+        Label for group 2; ``None`` uses ``<celltype>_State<state>``. Names must differ.
+    fold_change_cutoff : default 1.5
+        Fold change (>= 1); significant genes need ``abs(log2_fc) > log2(threshold)``.
+    adjusted_p_value_cutoff : default 0.05
+        Significance cutoff in (0, 1]; significant genes need ``fdr < cutoff``.
+    pseudocount : default 0.1
+        Pseudocount added to both group means in ``log2_fc``.
+    gene_ids : default None
+        Gene IDs for sparse ``counts``.
+    cell_ids : default None
+        Cell IDs for sparse ``counts``.
+    relative_expression : default True
+        Passed to the NB test (divide by size factors before rounding).
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'``.
+
+    Returns
+    -------
+    dict with ``differential_result`` (all genes: ``gene``, ``status``, ``family``, ``p_value``,
+    ``fdr``, test diagnostics, ``mean_<group>`` columns, ``log2_fc``, ``significant``,
+    ``preferred_group``, ``color_group``), ``significant_genes`` (sorted by ``fdr``, then
+    descending ``abs(log2_fc)``), ``group_info``, ``subset_cell_ids``, ``comparison`` and
+    ``parameters``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_differential import compare_monocle2_groups
+    >>> group_de = compare_monocle2_groups(counts_df, metadata, group_1=('T cell', '1'), group_2=('T cell', '2'), size_factors=size_factors, dispersion_function=dispersion_function)
     """
     group_1 = _two_values(group_1, 'group_1')
     group_2 = _two_values(group_2, 'group_2')
@@ -389,6 +476,57 @@ def compare_monocle2_states(counts, metadata, *, state_values, size_factors,
     color_group. ``gene_detection_minimum_expression`` is validated only: R
     ``detectGenes`` annotates num_cells_expressed, which this result never uses.
     Failed tests get fdr = 1 as in R (listed in ``attrs['failed_genes']``).
+
+    Parameters
+    ----------
+    counts : required
+        Raw counts: genes x cells DataFrame, or sparse matrix with ``gene_ids``/``cell_ids``.
+    metadata : required
+        Cell metadata DataFrame with barcodes exactly matching the counts.
+    state_values : required
+        Required keyword. Two different State values (group 1, group 2), matched as R
+        ``as.character``.
+    size_factors : required
+        Required keyword. Positive barcode-indexed Series for all count cells.
+    dispersion_function : required
+        Required keyword. Callable mapping raw rounded mean to dispersion alpha.
+    genes : default None
+        Gene IDs to test; absent IDs are dropped, duplicates removed, request order kept (none
+        present raises). ``None`` tests all genes.
+    state_column : default 'State'
+        Metadata column holding States.
+    fold_change_cutoff : default 1.5
+        Fold change (>= 1); significant genes need ``abs(log2_fc) > log2(threshold)``.
+    gene_detection_minimum_expression : default 0.2
+        Validated as a number only; it does not affect the result (R ``detectGenes`` annotation is
+        unused).
+    adjusted_p_value_cutoff : default 0.01
+        Significance cutoff in (0, 1].
+    group_1_name : default None
+        Label for the first State; ``None`` uses ``State_<s>``.
+    group_2_name : default None
+        Label for the second State; ``None`` uses ``State_<s>``.
+    pseudocount : default 0.1
+        Pseudocount added to both means in ``log2_fc``.
+    gene_ids : default None
+        Gene IDs for sparse ``counts``.
+    cell_ids : default None
+        Cell IDs for sparse ``counts``.
+    relative_expression : default True
+        Passed to the NB test.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'``.
+
+    Returns
+    -------
+    DataFrame indexed by ``gene_id`` with ``gene``, ``mean_group1``, ``mean_group2``, ``log2_fc``,
+    ``fdr``, ``preferred_group``, ``significant``, ``color_group``; comparison details in
+    ``.attrs``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_differential import compare_monocle2_states
+    >>> state_de = compare_monocle2_states(counts_df, metadata, state_values=['1', '2'], size_factors=size_factors, dispersion_function=dispersion_function)
     """
     states = _two_values(state_values, 'state_values')
     if _r_character(states[0]) == _r_character(states[1]):
@@ -443,6 +581,35 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
     Only the requested obs column is replaced; no trajectory is recomputed.
     States are looked up by their R ``as.character`` label (State 1 or 1.0 -> '1');
     unmapped states keep that label unless ``default_group_label`` is given.
+
+    Parameters
+    ----------
+    data : required
+        AnnData, ``ScTidyObject``, or a trajectory dict containing ``cds`` (one of those objects).
+        Backed or empty objects are rejected.
+    state_to_group : required
+        Non-empty mapping from State labels (non-empty strings) to group labels (non-empty
+        strings).
+    output_column : default 'custom_group'
+        Name of the ``obs`` column written.
+    default_group_label : default None
+        Label for unmapped States; ``None`` keeps the State label itself.
+    state_column : default 'State'
+        ``obs`` column holding States; must exist with no NA.
+    overwrite : default True
+        Python bool; if false, an existing ``output_column`` raises.
+    inplace : default False
+        Python bool; if true, modify ``data`` and return it.
+
+    Returns
+    -------
+    the updated object of the same kind (AnnData, ``ScTidyObject``, or trajectory dict with updated
+    ``cds``).
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_differential import add_monocle2_custom_group
+    >>> grouped = add_monocle2_custom_group(adata, {'1': 'early', '2': 'fate_a', '3': 'fate_b'}, output_column='custom_group')
     """
     from copy import deepcopy
     from sctidy.sc_annotation_transfer import _native
@@ -496,6 +663,38 @@ def select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype',
     Fallback without significance uses original HVG row order, first 1000.
     Single group uses all HVGs with warning (explicit failed-DE policy).
     No hidden file writes or generic-formula support.
+
+    Parameters
+    ----------
+    prepared : required
+        ``prepare_monocle2`` result (statistics-only is enough) with ``feature_stats``,
+        ``dispersion_fit`` (status ``'ok'`` required), ``counts``, ``gene_ids``, ``cell_ids``,
+        ``metadata``, ``size_factors``.
+    cell_type_column : default 'celltype'
+        Metadata group column for the DE test.
+    mean_expression_cutoff : default 0.1
+        HVG minimum mean expression.
+    dispersion_threshold_multiplier : default 1.0
+        HVG dispersion multiplier relative to the fitted trend.
+    max_variable_genes_for_de_test : default 2000
+        Integer >= 1; at most this many HVGs (highest empirical dispersion, stable ties) are
+        tested.
+    adjusted_p_value_cutoff : default 0.05
+        Value in [0, 1]; genes with ``fdr`` below it are selected.
+    relative_expression : default True
+        Passed to the DE test.
+    count_mode : default 'integer'
+        Passed to the DE test.
+
+    Returns
+    -------
+    dict with ``ordering_genes``, ``highly_variable_genes``, ``de_genes``, ``differential_test``,
+    ``feature_stats``, ``hvg_selection``, ``selection_policy`` and ``parameters``.
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_differential import select_monocle2_ordering_genes
+    >>> ordering_genes = select_monocle2_ordering_genes(prepared, cell_type_column='celltype')
     """
     cap = _integer(max_variable_genes_for_de_test, 'max_variable_genes_for_de_test', 1)
     cutoff = _number(adjusted_p_value_cutoff, 'adjusted_p_value_cutoff')

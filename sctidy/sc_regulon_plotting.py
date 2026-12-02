@@ -42,6 +42,44 @@ def plot_pyscenic_sample_diagnostics(sample_summary, *, regulon_names=None,
     within (e.g. per-stratum summarize_pyscenic_auc output concatenated). It
     joins the row key, the dashed-line grouping and facet_wrap(regulon,
     cell_group, facet_value).
+
+    Parameters
+    ----------
+    sample_summary : required
+        ``pandas.DataFrame`` from ``summarize_pyscenic_auc(level='sample')`` with columns
+        ``regulon``, ``cell_group``, ``sample_id``, ``mean_auc`` and unique rows per key.
+    regulon_names : default None
+        Optional sequence of regulons to keep (absent labels ignored; an all-absent request
+        raises).
+    cell_groups : default None
+        Optional sequence of cell groups to keep (same rules as ``regulon_names``).
+    sample_order : default None
+        Optional sequence of sample IDs selecting and ordering the sample axis; all must be
+        present. Otherwise samples follow sorted / categorical order.
+    sample_metadata : default None
+        Sample-indexed ``pandas.DataFrame`` providing the condition columns; required when
+        ``condition_columns`` is given.
+    condition_columns : default None
+        One or two ``sample_metadata`` column names: the first maps to colour, the second to shape
+        (at most 6 levels). Values must be nonblank strings.
+    show_mean_line : default True
+        Strict bool; draw the dashed per-panel mean line.
+    point_size : default 3
+        Finite positive point size.
+    facet_scales : default 'free_y'
+        Facet scale sharing: ``'fixed'``, ``'free'``, ``'free_x'`` or ``'free_y'``.
+    facet_column : default None
+        Optional ``sample_summary`` column holding a stratum label; it joins the row key, the
+        mean-line grouping and the facets.
+
+    Returns
+    -------
+    ``plotnine.ggplot`` object.
+
+    Examples
+    --------
+    >>> from sctidy.sc_regulon_plotting import plot_pyscenic_sample_diagnostics
+    >>> fig = plot_pyscenic_sample_diagnostics(sample_summary, regulon_names=['STAT1(+)', 'IRF7(+)'], sample_metadata=sample_table, condition_columns='condition')
     """
     required = ['regulon', 'cell_group', 'sample_id', 'mean_auc']
     if not isinstance(sample_summary, pd.DataFrame) or not sample_summary.columns.is_unique or not set(required) <= set(sample_summary):

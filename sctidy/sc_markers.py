@@ -870,6 +870,84 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
     appended; ``gene_id`` stays the source feature ID. ``attrs['method']`` records
     the method. The input is never modified. Cell-level tests; not sample-level
     condition DE and not replicate-aware inference.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` (in memory).
+    source : required
+        Expression matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'``; its feature IDs and order must
+        equal the main ``var_names``.
+    groupby : required
+        ``obs`` column with the identities to test.
+    method : default 'seurat'
+        ``'seurat'`` or ``'scanpy'``; the two are different algorithms with non-interchangeable
+        statistics.
+    features : default None
+        Seurat only: restrict testing to these source feature IDs (default all).
+    groups : default None
+        Scanpy only: groups to test (default all observed labels); unknown labels are rejected.
+    logfc_threshold : default 0.1
+        Minimum ``avg_log2_fc``; Seurat: pre-test filter (signed when ``only_pos``), Scanpy:
+        post-ranking filter.
+    min_pct : default None
+        Minimum detection rate; Seurat: pre-test on max of ``pct_1``/``pct_2`` (default 0.01);
+        Scanpy: post-ranking on ``pct_1`` (default 0.1).
+    min_diff_pct : default None
+        Seurat only: minimum ``pct_1 - pct_2`` difference before the test (default ``-inf``).
+    only_pos : default None
+        Seurat only: keep only positive fold changes (default ``False``).
+    max_cells_per_ident : default None
+        Downsample before the test (Seurat: each side to at most this many cells, R
+        ``set.seed``/``sample`` port; Scanpy: each observed group to at most this many cells, NumPy
+        ``default_rng``).
+    random_seed : default None
+        Seed for downsampling (default 1 for Seurat, 42 for Scanpy).
+    min_cells_group : default 3
+        Minimum cells in a group and in its rest; Seurat skips the group with a warning, Scanpy
+        raises ``ValueError``.
+    return_thresh : default None
+        Seurat only: drop rows with ``p_value >= return_thresh`` (default 0.01).
+    pseudocount : default None
+        Seurat only: pseudocount in the fold-change calculation (default 1.0).
+    base : default None
+        Seurat only: logarithm base of the fold change (default 2.0); other bases rename the column
+        ``avg_log_fc``/``avg_log{base}_fc``.
+    test : default None
+        Seurat only: ``'wilcox'`` (presto Wilcoxon, default), ``'t'`` (Welch t test) or ``'LR'``
+        (logistic-regression likelihood-ratio test).
+    adjusted_p_value_cutoff : default None
+        Scanpy only: keep rows with ``adjusted_p_value`` below this (default 0.05).
+    final_min_log2_fc : default None
+        Scanpy only: keep rows with ``avg_log2_fc`` above this (default 0.25).
+    final_min_pct_in_group : default None
+        Scanpy only: keep rows with ``pct_1`` above this (default 0.1).
+    final_min_pct_difference : default None
+        Scanpy only: keep rows with ``pct_1 - pct_2`` above this (default 0.1).
+    exclude_qc_genes : default None
+        Scanpy only: drop mitochondrial, ribosomal, heat-shock and MALAT1 names (default ``True``).
+    exclude_ensembl : default None
+        Scanpy only: drop Ensembl-ID features (default ``False``).
+    top_n : default None
+        Scanpy only: keep the first ``top_n`` rows per cluster.
+    sample_column : default None
+        Optional ``obs`` column; appends ``n_samples_group``/``n_samples_out_group`` (samples with
+        at least one cell); never changes the test.
+    gene_symbol_column : default None
+        Optional ``var`` column appended as ``gene_symbol`` (Scanpy QC-name exclusion matches on
+        it).
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``p_value, avg_log2_fc, pct_1, pct_2, adjusted_p_value, cluster,
+    gene_id`` (``adjusted_p_value`` is Bonferroni for Seurat, BH for Scanpy); the Scanpy method
+    adds ``score, pct_difference, marker_score, n_cells_group, n_cells_out_group``; optional
+    sample-support and ``gene_symbol`` columns; ``attrs['method']`` records the method.
+
+    Examples
+    --------
+    >>> from sctidy.sc_markers import find_all_markers
+    >>> markers = find_all_markers(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', only_pos=True)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     if not isinstance(method, str) or method not in _METHOD_DEFAULTS:
@@ -977,6 +1055,60 @@ def find_conserved_markers(data, *, source, groupby, group, grouping_column, ref
     tested and skipped levels. Missing ``groupby``/``grouping_column`` values
     are rejected. The input is never modified. Cell-level descriptive test; not
     replicate-aware inference.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` (in memory).
+    source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p values on the main feature axis.
+    groupby : required
+        ``obs`` column holding the identity labels; missing values rejected.
+    group : required
+        One label or a list of distinct labels of ``groupby`` forming the tested side.
+    grouping_column : required
+        ``obs`` column whose levels are tested separately (must differ from ``groupby``; missing
+        values rejected).
+    reference : default None
+        Label(s) of the comparison side; ``None`` uses all other cells of the level. Must not share
+        labels with ``group``.
+    test : default 'wilcox'
+        ``'wilcox'``, ``'t'`` or ``'LR'``, as in ``find_all_markers``.
+    features : default None
+        Restrict testing to these source feature IDs.
+    logfc_threshold : default 0.1
+        Pre-test fold-change filter.
+    min_pct : default 0.01
+        Pre-test minimum detection rate (max of the two sides).
+    min_diff_pct : default -np.inf
+        Pre-test minimum detection-rate difference.
+    only_pos : default False
+        Keep only positive fold changes.
+    max_cells_per_ident : default None
+        Downsample each side before the test (R ``set.seed``/``sample`` port).
+    random_seed : default 1
+        Seed for downsampling.
+    min_cells_group : default 3
+        Levels with fewer ``group`` cells are skipped with a warning; a reference side below this
+        raises ``ValueError``.
+    pseudocount : default 1.0
+        Pseudocount in the fold-change calculation.
+    base : default 2.0
+        Logarithm base of the fold change (sets the fold-change column name).
+    gene_symbol_column : default None
+        Optional ``var`` column appended as ``gene_symbol``.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with ``gene_id``, per tested level ``L`` the columns ``L_p_value,
+    L_avg_log2_fc, L_pct_1, L_pct_2, L_adjusted_p_value``, and, when at least two levels were
+    tested, ``max_p_value`` and ``minimump_p_value`` (rows ordered by it); ``attrs`` record tested
+    and skipped levels.
+
+    Examples
+    --------
+    >>> from sctidy.sc_markers import find_conserved_markers
+    >>> conserved = find_conserved_markers(adata, source='layer:lognorm', groupby='celltype', group='T cells', grouping_column='condition', only_pos=True)
     """
     import warnings
     from sctidy.sc_tidy_object import ScTidyObject
@@ -1143,6 +1275,41 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
     ``ValueError``: that method already applies its own thresholds after ranking
     (pass them to ``find_all_markers``), and its statistics differ from the
     Seurat values these filters were written for.
+
+    Parameters
+    ----------
+    markers : required
+        Marker table from ``find_all_markers(method='seurat')``.
+    adjusted_p_value_cutoff : default 0.05
+        Keep rows with ``adjusted_p_value`` strictly below this.
+    final_min_log2_fc : default 0.25
+        Keep rows with ``avg_log2_fc`` strictly above this.
+    final_min_pct_in_group : default 0.1
+        Keep rows with ``pct_1`` strictly above this.
+    final_min_pct_difference : default 0.1
+        Keep rows with ``pct_1 - pct_2`` strictly above this.
+    exclude_ensembl : default True
+        Drop Ensembl ``ENSG`` IDs.
+    exclude_qc_genes : default True
+        Drop genes matching ``qc_gene_pattern`` or listed in ``qc_gene_names``.
+    qc_gene_pattern : default _R_QC_GENE
+        Regular expression for QC gene names; the module constant is ``^(?:MT-|RPL|RPS|HSP)`` (no
+        mouse prefixes).
+    qc_gene_names : default ('MALAT1',)
+        Exact gene names additionally excluded as QC genes.
+    top_n : default None
+        Keep the first ``top_n`` rows per cluster (equivalent to dplyr ``slice_max(marker_score, n,
+        with_ties = FALSE)``).
+
+    Returns
+    -------
+    new ``pandas.DataFrame`` with the retained rows plus ``marker_score``; extra input columns are
+    carried along.
+
+    Examples
+    --------
+    >>> from sctidy.sc_markers import filter_all_markers
+    >>> filtered = filter_all_markers(markers, adjusted_p_value_cutoff=0.05, top_n=10)
     """
     if not isinstance(markers, pd.DataFrame):
         raise TypeError('markers must be a DataFrame from find_all_markers')
@@ -1274,6 +1441,29 @@ def score_markers(data, *, source, groupby, features=None):
 
     Returns ``{group: DataFrame}`` (``gene_id`` index; scran column order with
     scran ``self.average``/``logFC.cohen``/``AUC``/``logFC.detected`` written as ``self_average``/``log_fc_cohen``/``auc``/``log_fc_detected``: ``mean_log_fc_cohen``, ``rank_auc``...).
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` (in memory).
+    source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p values on the main feature axis.
+    groupby : required
+        ``obs`` column with the groups (categorical order or sorted labels).
+    features : default None
+        Restrict to these source feature IDs (scran ``subset.row``; ranks are computed within it).
+
+    Returns
+    -------
+    ``dict`` ``{group: DataFrame}`` indexed by ``gene_id``, with scran columns in scran order;
+    scran ``self.average``/``logFC.cohen``/``AUC``/``logFC.detected`` are written
+    ``self_average``/``log_fc_cohen``/``auc``/``log_fc_detected`` (e.g. ``mean_log_fc_cohen``,
+    ``rank_auc``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_markers import score_markers
+    >>> marker_scores = score_markers(adata, source='layer:lognorm', groupby='celltype')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy._scran_markers import group_stats_and_auc
@@ -1376,6 +1566,36 @@ def summarize_marker_consistency(data, *, source, groupby, sample_column,
     and ``gene_id``. Insufficient target/background support yields NA; neutral
     eligible direction is zero. Missing sample/group rejected. The source is
     explicitly declared natural-log1p normalized, as for markers.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` (in memory).
+    source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p values on the main feature axis;
+        detection is a non-zero value.
+    groupby : required
+        ``obs`` column with the cluster labels used in ``markers``.
+    sample_column : required
+        ``obs`` column with sample IDs.
+    markers : required
+        DataFrame with ``cluster`` and ``gene_id`` columns (e.g. ``find_all_markers`` output);
+        other columns are ignored.
+    min_cells : default 3
+        Minimum target and background cells within a sample for it to be eligible; otherwise the
+        difference is NA.
+
+    Returns
+    -------
+    ``dict`` with ``'detail'`` (per cluster, gene and sample: ``n_target``, ``n_background``,
+    ``eligible``, ``pct_difference``) and ``'summary'`` (per cluster and gene:
+    ``eligible_samples``, ``positive_samples``, ``negative_samples``, ``neutral_samples``,
+    ``direction_consistency``, ``sample_coverage``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_markers import summarize_marker_consistency
+    >>> consistency = summarize_marker_consistency(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', sample_column='sample', markers=markers)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     a = data.adata if isinstance(data, ScTidyObject) else data

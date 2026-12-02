@@ -52,6 +52,97 @@ def sctransform_glmgampoi(adata, *, source, library_column, predictors, covariat
     (no extra predictors), then requested replacements after SCT smoothing.
     Geometric fixed offsets use eps=1 independently of gmean_eps.
     Counts, X, raw, axes and spatial metadata are preserved in an AnnData copy.
+
+    Parameters
+    ----------
+    adata : required
+        Input AnnData; not modified (a copy is returned).
+    source : required
+        Integer count matrix: ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` when present.
+        Its feature axis must equal ``var_names``.
+    library_column : required
+        ``None`` fits one pooled library; otherwise an obs column of nonempty strings, and each
+        library is fitted independently.
+    predictors : required
+        Explicit list of unique obs columns used as regularized NB design (latent_var) terms.
+        Numeric or explicit categorical (treatment contrasts); categorical predictors require
+        ``as_is=True`` or ``return_corrected_umi=False``.
+    covariates : required
+        Explicit list of unique finite numeric obs columns used only in the post-clipping OLS (not
+        NB predictors); ``[]`` disables the OLS.
+    random_seed : required
+        Unsigned 32-bit integer seed for sampling.
+    min_cells : default 5
+        Positive integer; genes must be detected in at least this many cells to be fitted.
+    n_cells : default None
+        Positive integer number of cells sampled for fitting, or ``None`` for all.
+    n_genes : default 2000
+        Positive integer number of fitting genes, or ``None`` for all.
+    theta_regularization : default 'od_factor'
+        ``'od_factor'`` or ``'log_theta'``.
+    bw_adjust : default 3
+        Bandwidth multiplier for SCT smoothing; finite and > 0.
+    min_variance : default 'umi_median'
+        Residual variance floor: ``'umi_median'``, ``'model_mean'``, ``'model_median'``, or a
+        number (finite or ``-Inf``).
+    res_clip_range : default None
+        ``None`` (clip at ±sqrt(n_library/30)) or two ordered numeric bounds.
+    scale_factor : default None
+        ``None`` or a finite value > 0 that overrides depth for the corrected-UMI target; requires
+        ``return_corrected_umi=True``.
+    nonreg_predictors : default ()
+        List of unique obs columns (latent_var_nonreg; numeric or explicit categorical with
+        treatment contrasts) fitted as a full-cell fixed-theta NB with a regularized logMu offset;
+        must not overlap predictors, covariates or reserved names.
+    do_regularize : default True
+        Bool; ``False`` skips SCT smoothing and outlier replacement and forces all candidate genes.
+    exclude_poisson : default True
+        Bool; ``False`` keeps Poisson candidates and caps their theta at the fitted mean / 1e-4
+        (without ``batch_column``, the cap is skipped when ``fix_intercept`` or ``fix_slope`` is
+        set).
+    residual_type : default 'pearson'
+        ``'pearson'``, ``'deviance'`` or ``'none'``. Non-Pearson types require
+        ``return_corrected_umi=False``; ``'none'`` writes no residual/corrected layers and rejects
+        covariates or explicit clipping.
+    return_corrected_umi : default True
+        Bool; write ``layers['sct_corrected']``.
+    as_is : default False
+        Keep per-cell regularized targets when inverting to corrected UMI; requires
+        ``return_corrected_umi=True``.
+    do_round : default True
+        Round derived corrected values; requires ``return_corrected_umi=True``.
+    do_pos : default True
+        Make derived corrected values nonnegative; requires ``return_corrected_umi=True``.
+    gmean_eps : default 1
+        Positive finite real used with the geometric mean of full-library gene abundance.
+    use_geometric_mean : default True
+        Bool; use the geometric (else arithmetic) mean as gene abundance for sampling and
+        regularization.
+    use_geometric_mean_offset : default False
+        Bool; geometric fixed offset (eps 1); requires ``fix_intercept`` or ``fix_slope``.
+    fix_intercept : default False
+        Bool; replace intercepts after SCT smoothing.
+    fix_slope : default False
+        Bool; replace slopes after SCT smoothing.
+    batch_column : default None
+        ``None`` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA)
+        for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset;
+        cannot overlap predictors, nonreg_predictors or covariates.
+    max_dense_bytes : default 4294967296
+        Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never
+        changes results.
+
+    Returns
+    -------
+    One copied AnnData with ``layers['sct_residuals']`` (dense) and ``layers['sct_corrected']``
+    (CSR, when requested) plus metadata under ``uns['sct_<method>']``; X, counts, axes and spatial
+    metadata are preserved. Raises if the output layers or any ``sct_*`` metadata key already
+    exist.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_sct import sctransform_glmgampoi
+    >>> adata = sctransform_glmgampoi(adata, source='layer:counts', library_column='sample', predictors=[], covariates=['pct_mt'], random_seed=1448145)
     """
     return _sctransform(adata, source=source, library_key=library_column,
                         predictors=predictors, covariates=covariates, seed=random_seed,
@@ -108,6 +199,94 @@ def sctransform_v2(adata, *, source, library_column, covariates, random_seed,
     offset TRUE requires an explicit fix flag; fixed-intercept replacement
     applies only after active SCT smoothing. v2 does not override fix flags.
     Return one copied AnnData, preserving X, counts, axes and spatial metadata.
+
+    Parameters
+    ----------
+    adata : required
+        Input AnnData; not modified (a copy is returned).
+    source : required
+        Integer count matrix: ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` when present.
+        Its feature axis must equal ``var_names``.
+    library_column : required
+        ``None`` fits one pooled library; otherwise an obs column of nonempty strings, and each
+        library is fitted independently.
+    covariates : required
+        Explicit list of unique finite numeric obs columns used only in the post-clipping OLS (not
+        NB predictors); ``[]`` disables the OLS.
+    random_seed : required
+        Unsigned 32-bit integer seed for sampling.
+    min_cells : default 5
+        Positive integer; genes must be detected in at least this many cells to be fitted.
+    sctransform_version : default '0.4.3'
+        Only ``'0.4.3'`` is accepted.
+    n_cells : default 2000
+        Positive integer number of cells sampled for fitting, or ``None`` for all.
+    n_genes : default 2000
+        Positive integer number of fitting genes, or ``None`` for all.
+    theta_regularization : default 'od_factor'
+        ``'od_factor'`` or ``'log_theta'``.
+    bw_adjust : default 3
+        Bandwidth multiplier for SCT smoothing; finite and > 0.
+    min_variance : default 'umi_median'
+        Residual variance floor: ``'umi_median'``, ``'model_mean'``, ``'model_median'``, or a
+        number (finite or ``-Inf``).
+    res_clip_range : default None
+        ``None`` (clip at ±sqrt(n_library/30)) or two ordered numeric bounds.
+    scale_factor : default None
+        ``None`` or a finite value > 0 that overrides depth for the corrected-UMI target; requires
+        ``return_corrected_umi=True``.
+    nonreg_predictors : default ()
+        List of unique obs columns (latent_var_nonreg; numeric or explicit categorical with
+        treatment contrasts) fitted as a full-cell fixed-theta NB with a regularized logMu offset;
+        must not overlap predictors, covariates or reserved names.
+    do_regularize : default True
+        Bool; ``False`` skips SCT smoothing and outlier replacement and forces all candidate genes.
+    exclude_poisson : default True
+        Bool; ignored for this method: Poisson exclusion is always forced on (the requested value
+        is recorded separately in the metadata).
+    residual_type : default 'pearson'
+        ``'pearson'``, ``'deviance'`` or ``'none'``. Non-Pearson types require
+        ``return_corrected_umi=False``; ``'none'`` writes no residual/corrected layers and rejects
+        covariates or explicit clipping.
+    return_corrected_umi : default True
+        Bool; write ``layers['sct_corrected']``.
+    as_is : default False
+        Keep per-cell regularized targets when inverting to corrected UMI; requires
+        ``return_corrected_umi=True``.
+    do_round : default True
+        Round derived corrected values; requires ``return_corrected_umi=True``.
+    do_pos : default True
+        Make derived corrected values nonnegative; requires ``return_corrected_umi=True``.
+    gmean_eps : default 1
+        Positive finite real used with the geometric mean of full-library gene abundance.
+    use_geometric_mean : default True
+        Bool; use the geometric (else arithmetic) mean as gene abundance for sampling and
+        regularization.
+    use_geometric_mean_offset : default False
+        Bool; geometric fixed offset (eps 1); requires ``fix_intercept`` or ``fix_slope``.
+    fix_intercept : default False
+        Bool; replace intercepts after SCT smoothing.
+    fix_slope : default False
+        Bool; replace slopes after SCT smoothing.
+    batch_column : default None
+        ``None`` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA)
+        for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset;
+        cannot overlap predictors, nonreg_predictors or covariates.
+    max_dense_bytes : default 4294967296
+        Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never
+        changes results.
+
+    Returns
+    -------
+    One copied AnnData with ``layers['sct_residuals']`` (dense) and ``layers['sct_corrected']``
+    (CSR, when requested) plus metadata under ``uns['sct_<method>']``; X, counts, axes and spatial
+    metadata are preserved. Raises if the output layers or any ``sct_*`` metadata key already
+    exist.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_sct import sctransform_v2
+    >>> adata = sctransform_v2(adata, source='layer:counts', library_column='sample', covariates=[], random_seed=1448145)
     """
     if sctransform_version != '0.4.3':
         raise ValueError("only sctransform_version='0.4.3' is supported (the validated R "
@@ -167,6 +346,91 @@ def sctransform_glmgampoi_offset(adata, *, source, library_column, covariates, r
     sampling/smoothing, not depth or raw fits. fix_intercept/fix_slope request
     replacement after active SCT smoothing. Geometric offset requires a fix
     flag and affects that fixed intercept (eps=1), never raw offset fitting.
+
+    Parameters
+    ----------
+    adata : required
+        Input AnnData; not modified (a copy is returned).
+    source : required
+        Integer count matrix: ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` when present.
+        Its feature axis must equal ``var_names``.
+    library_column : required
+        ``None`` fits one pooled library; otherwise an obs column of nonempty strings, and each
+        library is fitted independently.
+    covariates : required
+        Explicit list of unique finite numeric obs columns used only in the post-clipping OLS (not
+        NB predictors); ``[]`` disables the OLS.
+    random_seed : required
+        Unsigned 32-bit integer seed for sampling.
+    min_cells : default 5
+        Positive integer; genes must be detected in at least this many cells to be fitted.
+    n_cells : default None
+        Positive integer number of cells sampled for fitting, or ``None`` for all.
+    n_genes : default 2000
+        Positive integer number of fitting genes, or ``None`` for all.
+    theta_regularization : default 'od_factor'
+        ``'od_factor'`` or ``'log_theta'``.
+    bw_adjust : default 3
+        Bandwidth multiplier for SCT smoothing; finite and > 0.
+    min_variance : default 'umi_median'
+        Residual variance floor: ``'umi_median'``, ``'model_mean'``, ``'model_median'``, or a
+        number (finite or ``-Inf``).
+    res_clip_range : default None
+        ``None`` (clip at ±sqrt(n_library/30)) or two ordered numeric bounds.
+    scale_factor : default None
+        ``None`` or a finite value > 0 that overrides depth for the corrected-UMI target; requires
+        ``return_corrected_umi=True``.
+    nonreg_predictors : default ()
+        List of unique obs columns (latent_var_nonreg; numeric or explicit categorical with
+        treatment contrasts) fitted as a full-cell fixed-theta NB with a regularized logMu offset;
+        must not overlap predictors, covariates or reserved names.
+    do_regularize : default True
+        Bool; ``False`` skips SCT smoothing and outlier replacement and forces all candidate genes.
+    exclude_poisson : default True
+        Bool; ``False`` keeps Poisson candidates and caps their theta at the fitted mean / 1e-4.
+    residual_type : default 'pearson'
+        ``'pearson'``, ``'deviance'`` or ``'none'``. Non-Pearson types require
+        ``return_corrected_umi=False``; ``'none'`` writes no residual/corrected layers and rejects
+        covariates or explicit clipping.
+    return_corrected_umi : default True
+        Bool; write ``layers['sct_corrected']``.
+    as_is : default False
+        Keep per-cell regularized targets when inverting to corrected UMI; requires
+        ``return_corrected_umi=True``.
+    do_round : default True
+        Round derived corrected values; requires ``return_corrected_umi=True``.
+    do_pos : default True
+        Make derived corrected values nonnegative; requires ``return_corrected_umi=True``.
+    gmean_eps : default 1
+        Positive finite real used with the geometric mean of full-library gene abundance.
+    use_geometric_mean : default True
+        Bool; use the geometric (else arithmetic) mean as gene abundance for sampling and
+        regularization.
+    use_geometric_mean_offset : default False
+        Bool; geometric fixed offset (eps 1); requires ``fix_intercept`` or ``fix_slope``.
+    fix_intercept : default False
+        Bool; replace intercepts after SCT smoothing.
+    fix_slope : default False
+        Bool; replace slopes after SCT smoothing.
+    batch_column : default None
+        ``None`` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA)
+        for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset;
+        cannot overlap predictors, nonreg_predictors or covariates.
+    max_dense_bytes : default 4294967296
+        Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never
+        changes results.
+
+    Returns
+    -------
+    One copied AnnData with ``layers['sct_residuals']`` (dense) and ``layers['sct_corrected']``
+    (CSR, when requested) plus metadata under ``uns['sct_<method>']``; X, counts, axes and spatial
+    metadata are preserved. Raises if the output layers or any ``sct_*`` metadata key already
+    exist.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_sct import sctransform_glmgampoi_offset
+    >>> adata = sctransform_glmgampoi_offset(adata, source='layer:counts', library_column='sample', covariates=[], random_seed=1448145)
     """
     return _sctransform(adata, source=source, library_key=library_column,
                         covariates=covariates, seed=random_seed, min_cells=min_cells,
@@ -193,6 +457,37 @@ def sctransform_nb_offset(adata, *, source, library_column, covariates, random_s
     second-stage OLS. Numeric covariates (e.g. pct_mt) are not NB predictors.
     All eligible genes and cells are fitted, without random subsampling.
     Rejected/undetected genes retain NaN residuals and zero corrected counts.
+
+    Parameters
+    ----------
+    adata : required
+        Input AnnData; not modified (a copy is returned).
+    source : required
+        Integer count matrix: ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` when present.
+        Its feature axis must equal ``var_names``.
+    library_column : required
+        ``None`` fits one pooled library; otherwise an obs column of nonempty strings, and each
+        library is fitted independently.
+    covariates : required
+        Explicit list of unique finite numeric obs columns used only in the post-clipping OLS (not
+        NB predictors); ``[]`` disables the OLS.
+    random_seed : required
+        Unsigned 32-bit integer seed; validated and recorded only, since this method does no
+        subsampling.
+    min_cells : default 5
+        Positive integer; genes must be detected in at least this many cells to be fitted.
+
+    Returns
+    -------
+    One copied AnnData with ``layers['sct_residuals']`` (dense) and ``layers['sct_corrected']``
+    (CSR, when requested) plus metadata under ``uns['sct_<method>']``; X, counts, axes and spatial
+    metadata are preserved. Raises if the output layers or any ``sct_*`` metadata key already
+    exist.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_sct import sctransform_nb_offset
+    >>> adata = sctransform_nb_offset(adata, source='layer:counts', library_column='sample', covariates=[], random_seed=1448145)
     """
     return _sctransform(adata, source=source, library_key=library_column,
                         covariates=covariates, seed=random_seed, min_cells=min_cells,
@@ -210,6 +505,37 @@ def sctransform_nb(adata, *, source, library_column, covariates, random_seed, mi
     counts/limit flags and regularized validity/support in diagnostics. Numerical
     convergence is not goodness of fit. The residual floor, corrected UMI,
     clipping and second-stage OLS match nb_offset.
+
+    Parameters
+    ----------
+    adata : required
+        Input AnnData; not modified (a copy is returned).
+    source : required
+        Integer count matrix: ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` when present.
+        Its feature axis must equal ``var_names``.
+    library_column : required
+        ``None`` fits one pooled library; otherwise an obs column of nonempty strings, and each
+        library is fitted independently.
+    covariates : required
+        Explicit list of unique finite numeric obs columns used only in the post-clipping OLS (not
+        NB predictors); ``[]`` disables the OLS.
+    random_seed : required
+        Unsigned 32-bit integer seed; validated and recorded only, since this method does no
+        subsampling.
+    min_cells : default 5
+        Positive integer; genes must be detected in at least this many cells to be fitted.
+
+    Returns
+    -------
+    One copied AnnData with ``layers['sct_residuals']`` (dense) and ``layers['sct_corrected']``
+    (CSR, when requested) plus metadata under ``uns['sct_<method>']``; X, counts, axes and spatial
+    metadata are preserved. Raises if the output layers or any ``sct_*`` metadata key already
+    exist.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_sct import sctransform_nb
+    >>> adata = sctransform_nb(adata, source='layer:counts', library_column='sample', covariates=['pct_mt'], random_seed=1448145)
     """
     return _sctransform(adata, source=source, library_key=library_column,
                         covariates=covariates, seed=random_seed, min_cells=min_cells,
@@ -239,6 +565,100 @@ def sctransform_nb_theta_given(adata, *, source, library_column, predictors, cov
     allowed except with fix flags (source fixed-control dimensions require
     intercept/log_umi only). Fixed flags replace coefficients after smoothing,
     not in the raw fixed-theta fit. No runtime MASS/R or Poisson fallback.
+
+    Parameters
+    ----------
+    adata : required
+        Input AnnData; not modified (a copy is returned).
+    source : required
+        Integer count matrix: ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` when present.
+        Its feature axis must equal ``var_names``.
+    library_column : required
+        ``None`` fits one pooled library; otherwise an obs column of nonempty strings, and each
+        library is fitted independently.
+    predictors : required
+        Explicit list of unique obs columns used as regularized NB design (latent_var) terms.
+        Numeric or explicit categorical (treatment contrasts); categorical predictors require
+        ``as_is=True`` or ``return_corrected_umi=False``.
+    covariates : required
+        Explicit list of unique finite numeric obs columns used only in the post-clipping OLS (not
+        NB predictors); ``[]`` disables the OLS.
+    random_seed : required
+        Unsigned 32-bit integer seed for sampling.
+    theta_given : required
+        Numeric Series or mapping keyed by the complete source gene axis; values positive finite or
+        ``+Inf`` (not bool). Theta is fixed in the raw fit and still smoothed unless
+        ``do_regularize=False``.
+    min_cells : default 5
+        Positive integer; genes must be detected in at least this many cells to be fitted.
+    n_cells : default None
+        Positive integer number of cells sampled for fitting, or ``None`` for all.
+    n_genes : default 2000
+        Positive integer number of fitting genes, or ``None`` for all.
+    theta_regularization : default 'od_factor'
+        ``'od_factor'`` or ``'log_theta'``.
+    bw_adjust : default 3
+        Bandwidth multiplier for SCT smoothing; finite and > 0.
+    min_variance : default 'umi_median'
+        Residual variance floor: ``'umi_median'``, ``'model_mean'``, ``'model_median'``, or a
+        number (finite or ``-Inf``).
+    res_clip_range : default None
+        ``None`` (clip at ±sqrt(n_library/30)) or two ordered numeric bounds.
+    scale_factor : default None
+        ``None`` or a finite value > 0 that overrides depth for the corrected-UMI target; requires
+        ``return_corrected_umi=True``.
+    nonreg_predictors : default ()
+        List of unique obs columns (latent_var_nonreg; numeric or explicit categorical with
+        treatment contrasts) fitted as a full-cell fixed-theta NB with a regularized logMu offset;
+        must not overlap predictors, covariates or reserved names.
+    do_regularize : default True
+        Bool; ``False`` skips SCT smoothing and outlier replacement and forces all candidate genes.
+    exclude_poisson : default True
+        Bool; ``False`` keeps Poisson candidates. The user-supplied ``theta_given`` values are not
+        capped.
+    residual_type : default 'pearson'
+        ``'pearson'``, ``'deviance'`` or ``'none'``. Non-Pearson types require
+        ``return_corrected_umi=False``; ``'none'`` writes no residual/corrected layers and rejects
+        covariates or explicit clipping.
+    return_corrected_umi : default True
+        Bool; write ``layers['sct_corrected']``.
+    as_is : default False
+        Keep per-cell regularized targets when inverting to corrected UMI; requires
+        ``return_corrected_umi=True``.
+    do_round : default True
+        Round derived corrected values; requires ``return_corrected_umi=True``.
+    do_pos : default True
+        Make derived corrected values nonnegative; requires ``return_corrected_umi=True``.
+    gmean_eps : default 1
+        Positive finite real used with the geometric mean of full-library gene abundance.
+    use_geometric_mean : default True
+        Bool; use the geometric (else arithmetic) mean as gene abundance for sampling and
+        regularization.
+    use_geometric_mean_offset : default False
+        Bool; geometric fixed offset (eps 1); requires ``fix_intercept`` or ``fix_slope``.
+    fix_intercept : default False
+        Bool; replace intercepts after SCT smoothing.
+    fix_slope : default False
+        Bool; replace slopes after SCT smoothing.
+    batch_column : default None
+        ``None`` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA)
+        for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset;
+        cannot overlap predictors, nonreg_predictors or covariates.
+    max_dense_bytes : default 4294967296
+        Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never
+        changes results.
+
+    Returns
+    -------
+    One copied AnnData with ``layers['sct_residuals']`` (dense) and ``layers['sct_corrected']``
+    (CSR, when requested) plus metadata under ``uns['sct_<method>']``; X, counts, axes and spatial
+    metadata are preserved. Raises if the output layers or any ``sct_*`` metadata key already
+    exist.
+
+    Examples
+    --------
+    >>> from sctidy.spatial_sct import sctransform_nb_theta_given
+    >>> adata = sctransform_nb_theta_given(adata, source='layer:counts', library_column='sample', predictors=[], covariates=[], random_seed=1448145, theta_given=gene_theta)
     """
     return _sctransform(adata, source=source, library_key=library_column,
         predictors=predictors, covariates=covariates, seed=random_seed, min_cells=min_cells,

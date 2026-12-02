@@ -59,38 +59,144 @@ _PREFIXES = ('obs:', 'feature:', 'embedding:')
 
 
 class Selector(_Selector):
-    """Lazy column selector resolved against a table's column names."""
+    """Lazy column selector resolved against a table's column names.
+
+    Parameters
+    ----------
+    kind : required
+        ``'contains'``, ``'starts_with'``, ``'ends_with'``, ``'matches'`` or ``'everything'``.
+    patterns : default ()
+        Non-empty string patterns (at least one, except for ``'everything'``); regular expressions
+        for ``'matches'``.
+    ignore_case : default True
+        Bool; case-insensitive matching.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import Selector
+    >>> selector = Selector('starts_with', ('pct_',))
+    """
 
     def __init__(self, kind, patterns=(), ignore_case=True):
         super().__init__(kind, patterns, ignore_case)
 
     def resolve(self, columns):
-        """Matched names: pattern order, then table order; de-duplicated."""
+        """Matched names: pattern order, then table order; de-duplicated.
+
+        Parameters
+        ----------
+        columns : required
+            Column names of a table (any iterable of strings).
+
+        Returns
+        -------
+        list of matched column names in pattern order, then table order, de-duplicated.
+
+        Examples
+        --------
+        >>> from sctidy.verbs import col_contains
+        >>> selector = col_contains('pct')
+        >>> columns = selector.resolve(df.columns)
+        """
         return super().resolve(columns)
 
 
 def col_contains(*patterns, ignore_case=True):
-    """Columns whose names contain any literal substring (dplyr ``contains``)."""
+    """Columns whose names contain any literal substring (dplyr ``contains``).
+
+    Parameters
+    ----------
+    *patterns
+        One or more non-empty substrings.
+    ignore_case : default True
+        Bool; case-insensitive matching.
+
+    Returns
+    -------
+    ``Selector``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col_contains, select
+    >>> meta = select(obj, 'sample', col_contains('pct'))
+    """
     return Selector('contains', patterns, ignore_case)
 
 
 def col_starts_with(*prefixes, ignore_case=True):
-    """Columns whose names start with any prefix (dplyr ``starts_with``)."""
+    """Columns whose names start with any prefix (dplyr ``starts_with``).
+
+    Parameters
+    ----------
+    *prefixes
+        One or more non-empty prefixes.
+    ignore_case : default True
+        Bool; case-insensitive matching.
+
+    Returns
+    -------
+    ``Selector``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col_starts_with, select
+    >>> meta = select(obj, 'sample', col_starts_with('pct_'))
+    """
     return Selector('starts_with', prefixes, ignore_case)
 
 
 def col_ends_with(*suffixes, ignore_case=True):
-    """Columns whose names end with any suffix (dplyr ``ends_with``)."""
+    """Columns whose names end with any suffix (dplyr ``ends_with``).
+
+    Parameters
+    ----------
+    *suffixes
+        One or more non-empty suffixes.
+    ignore_case : default True
+        Bool; case-insensitive matching.
+
+    Returns
+    -------
+    ``Selector``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col_ends_with, select
+    >>> meta = select(obj, col_ends_with('_RNA'))
+    """
     return Selector('ends_with', suffixes, ignore_case)
 
 
 def col_matches(*patterns, ignore_case=True):
-    """Columns whose names any regular expression matches (``re.search``; dplyr ``matches``)."""
+    """Columns whose names any regular expression matches (``re.search``; dplyr ``matches``).
+
+    Parameters
+    ----------
+    *patterns
+        One or more regular expressions.
+    ignore_case : default True
+        Bool; compile with ``re.IGNORECASE``.
+
+    Returns
+    -------
+    ``Selector``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col_matches, select
+    >>> meta = select(obj, col_matches(r'^pct_(mt|rb)$'))
+    """
     return Selector('matches', patterns, ignore_case)
 
 
 def everything():
-    """All columns in table order (dplyr ``everything``)."""
+    """All columns in table order (dplyr ``everything``).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import everything, select
+    >>> meta = select(df, everything(), drop='sample')
+    """
     return Selector('everything')
 
 col = _ColumnReference()
@@ -101,27 +207,126 @@ col = _ColumnReference()
 # Non-text values are compared as ``str(value)``; a missing value gives NA, which
 # ``filter`` drops. Several patterns combine with OR.
 def row_contains(x, /, *patterns, ignore_case=True):
-    """Per row: does ``x`` contain any literal substring? (boolean, NA where missing)."""
+    """Per row: does ``x`` contain any literal substring? (boolean, NA where missing).
+
+    Parameters
+    ----------
+    x : required
+        ``col`` expression, scalar or one value per row; non-text values are compared as
+        ``str(value)``, categorical values by label.
+    *patterns
+        One or more non-empty substrings.
+    ignore_case : default True
+        Bool; case-insensitive matching (as ``col_contains``).
+
+    Returns
+    -------
+    deferred col expression giving a nullable boolean Series; NA where ``x`` is missing (dropped by
+    ``filter``, also under ``~``).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col, row_contains, filter
+    >>> obj = filter(obj, row_contains(col.celltype, 'T cell'))
+    """
     return _row_match('contains', x, patterns, ignore_case)
 
 
 def row_starts_with(x, /, *prefixes, ignore_case=True):
-    """Per row: does ``x`` start with any prefix? (boolean, NA where missing)."""
+    """Per row: does ``x`` start with any prefix? (boolean, NA where missing).
+
+    Parameters
+    ----------
+    x : required
+        ``col`` expression, scalar or one value per row; non-text values are compared as
+        ``str(value)``, categorical values by label.
+    *prefixes
+        One or more non-empty prefixes.
+    ignore_case : default True
+        Bool; case-insensitive matching (as ``col_starts_with``).
+
+    Returns
+    -------
+    deferred col expression giving a nullable boolean Series; NA where ``x`` is missing (dropped by
+    ``filter``, also under ``~``).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col, row_starts_with, filter
+    >>> obj = filter(obj, row_starts_with(col.celltype, 'CD4'))
+    """
     return _row_match('starts_with', x, prefixes, ignore_case)
 
 
 def row_ends_with(x, /, *suffixes, ignore_case=True):
-    """Per row: does ``x`` end with any suffix? (boolean, NA where missing)."""
+    """Per row: does ``x`` end with any suffix? (boolean, NA where missing).
+
+    Parameters
+    ----------
+    x : required
+        ``col`` expression, scalar or one value per row; non-text values are compared as
+        ``str(value)``, categorical values by label.
+    *suffixes
+        One or more non-empty suffixes.
+    ignore_case : default True
+        Bool; case-insensitive matching (as ``col_ends_with``).
+
+    Returns
+    -------
+    deferred col expression giving a nullable boolean Series; NA where ``x`` is missing (dropped by
+    ``filter``, also under ``~``).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col, row_ends_with, filter
+    >>> obj = filter(obj, row_ends_with(col.celltype, 'T cell'))
+    """
     return _row_match('ends_with', x, suffixes, ignore_case)
 
 
 def row_matches(x, /, *patterns, ignore_case=True):
-    """Per row: does any regular expression match ``x`` (``re.search``)? (boolean, NA where missing)."""
+    """Per row: does any regular expression match ``x`` (``re.search``)? (boolean, NA where missing).
+
+    Parameters
+    ----------
+    x : required
+        ``col`` expression, scalar or one value per row; non-text values are compared as
+        ``str(value)``, categorical values by label.
+    *patterns
+        One or more regular expressions.
+    ignore_case : default True
+        Bool; case-insensitive matching (as ``col_matches``).
+
+    Returns
+    -------
+    ``Selector``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col, row_matches, filter
+    >>> obj = filter(obj, row_matches(col.celltype, r'^CD[48] T'))
+    """
     return _row_match('matches', x, patterns, ignore_case)
 
 
 def desc(key, /):
-    """Descending sort key for ``arrange`` (dplyr ``desc``); missing values stay last."""
+    """Descending sort key for ``arrange`` (dplyr ``desc``); missing values stay last.
+
+    Parameters
+    ----------
+    key : required
+        Column name or ``col`` expression to sort in descending order; ``desc(desc(...))`` is not
+        supported.
+
+    Returns
+    -------
+    descending sort key.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import arrange, desc
+    >>> table = arrange(df, 'sample', desc('nCount_RNA'))
+    """
     if isinstance(key, _Descending):
         raise TypeError('desc(desc(...)) is not supported; pass the key itself')
     _check_sort_key(key)
@@ -139,6 +344,23 @@ def case_when(*cases, default=None):
     a missing value is not true. ``default`` is NA unless given;
     ``default=tv.col.x`` keeps ``x`` where no case applies. String results are
     categorical, levels in case order then ``default``.
+
+    Parameters
+    ----------
+    *cases
+        ``(condition, value)`` tuples; condition: query string, ``col`` expression, boolean vector
+        or callable; value: scalar, ``col`` expression or vector.
+    default : default None
+        Value where no case applies (NA when ``None``); e.g. ``col.x`` keeps ``x``.
+
+    Returns
+    -------
+    deferred column expression.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import case_when, mutate
+    >>> obj = mutate(obj, mt_status=case_when(('pct_mt > 20', 'high'), ('pct_mt > 10', 'mid'), default='low'))
     """
     return _case_when(cases, default, _caller_env(1))
 
@@ -150,6 +372,27 @@ def recode(x, /, mapping, *, unmatched='keep', check_keys=True):
     set NA (``'na'``) or raise (``'error'``). Keys found nowhere in the column
     (categorical: not a level) raise unless ``check_keys=False``. Categorical
     columns keep their level order; levels are renamed or merged.
+
+    Parameters
+    ----------
+    x : required
+        ``col`` expression.
+    mapping : required
+        ``dict`` old -> new; ``None`` as new value sets NA; NA keys raise.
+    unmatched : default 'keep'
+        Values without a mapping: ``'keep'``, ``'na'`` or ``'error'``.
+    check_keys : default True
+        Bool; keys found nowhere in the column (categorical: not a level) raise ``KeyError`` with a
+        suggestion.
+
+    Returns
+    -------
+    deferred column expression.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col, mutate, recode
+    >>> obj = mutate(obj, lineage=recode(col.celltype, {'CD4 T cell': 'T cell', 'CD8 T cell': 'T cell'}))
     """
     return _recode(x, mapping, unmatched, check_keys)
 
@@ -159,22 +402,79 @@ def coalesce(*values):
 
     Categorical inputs keep their levels and gain the fill values as levels;
     mixing value types (e.g. strings and numbers) raises ``TypeError``.
+
+    Parameters
+    ----------
+    *values
+        ``col`` expressions, scalars or vectors (at least one).
+
+    Returns
+    -------
+    deferred column expression.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import coalesce, col, mutate
+    >>> obj = mutate(obj, label=coalesce(col.celltype, 'unknown'))
     """
     return _coalesce(values)
 
 
 def str_c(*values, sep=''):
-    """Join values row-wise into strings; a missing part gives NA (stringr ``str_c``)."""
+    """Join values row-wise into strings; a missing part gives NA (stringr ``str_c``).
+
+    Parameters
+    ----------
+    *values
+        ``col`` expressions, scalars or vectors; converted with ``str()``.
+    sep : default ''
+        String between parts.
+
+    Returns
+    -------
+    deferred column expression (object strings).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import col, mutate, str_c
+    >>> obj = mutate(obj, sample_celltype=str_c(col.sample, col.celltype, sep='_'))
+    """
     return _str_c(values, sep)
 
 
 def n():
-    """Row count: per group in grouped ``mutate``/``summarise``, else of the table."""
+    """Row count: per group in grouped ``mutate``/``summarise``, else of the table.
+
+    Returns
+    -------
+    deferred column expression.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import n, summarise
+    >>> table = summarise(obj, by='celltype', n_cells=n())
+    """
     return _n()
 
 
 class GroupedFrame:
-    """Grouped view of a metadata table (dplyr ``group_by``); read-only."""
+    """Grouped view of a metadata table (dplyr ``group_by``); read-only.
+
+    Parameters
+    ----------
+    frame : required
+        ``pandas.DataFrame`` to group.
+    columns : required
+        Grouping column names or selectors (at least one).
+    drop_unused : default True
+        Bool; ``False`` keeps empty combinations like dplyr ``.drop = FALSE`` (all levels of
+        categorical columns).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import GroupedFrame
+    >>> grouped = GroupedFrame(df, ['sample', 'celltype'], drop_unused=False)
+    """
 
     def __init__(self, frame, columns, drop_unused=True):
         if not isinstance(frame, pd.DataFrame):
@@ -196,14 +496,64 @@ class GroupedFrame:
         return self._frame.copy(deep=True)
 
     def summarise(self, /, **aggregations):
-        """One row per group; aggregations are (column, func), callables or expressions."""
+        """One row per group; aggregations are (column, func), callables or expressions.
+
+        Parameters
+        ----------
+        **aggregations
+            Output column = ``(column, function)`` pair, callable on the group frame, or expression
+            string (as ``summarise``).
+
+        Returns
+        -------
+        DataFrame with one row per group.
+
+        Examples
+        --------
+        >>> from sctidy.verbs import group_by
+        >>> grouped = group_by(df, 'sample')
+        >>> table = grouped.summarise(median_mt=('pct_mt', 'median'), mean_counts=('nCount_RNA', 'mean'))
+        """
         return _summarise(self._frame, self._columns, self._drop_unused, aggregations, _caller_env(1))
 
 
     def count(self, *, prop=False, sort=False, name='n'):
+        """count
+
+        Parameters
+        ----------
+        prop : default False
+            Bool; add a ``prop`` column, the proportion within all-but-last grouping columns.
+        sort : default False
+            Bool; sort by decreasing count.
+        name : default 'n'
+            Name of the count column.
+
+        Returns
+        -------
+        DataFrame of counts per group.
+
+        Examples
+        --------
+        >>> from sctidy.verbs import group_by
+        >>> grouped = group_by(df, 'sample', 'celltype')
+        >>> table = grouped.count(prop=True)
+        """
         return _count(self._frame, self._columns, prop, sort, name, self._drop_unused)
 
     def ungroup(self):
+        """Drops the grouping.
+
+        Returns
+        -------
+        copy of the underlying DataFrame.
+
+        Examples
+        --------
+        >>> from sctidy.verbs import group_by
+        >>> grouped = group_by(df, 'sample')
+        >>> table = grouped.ungroup()
+        """
         return self._frame.copy(deep=True)
 
     def __repr__(self):
@@ -646,6 +996,30 @@ def filter(data, /, *conditions, drop_levels=False, inplace=False):
     """Keep cells (rows) satisfying all conditions; NA drops the cell.
 
     ``drop_levels=True`` removes categorical levels no kept row uses.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+    *conditions
+        Query strings, boolean Series/arrays or callables taking the metadata frame and returning
+        one boolean per row.
+    drop_levels : default False
+        Bool; ``True`` removes categorical levels no kept row uses and trims
+        ``uns['<column>_colors']`` to the kept levels.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    filtered ``ScTidyObject`` (expression and metadata subset), or a detached ``DataFrame`` for
+    DataFrame input. Raises if no cell is kept (object input only; DataFrame input may return an
+    empty table).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import filter
+    >>> obj = filter(obj, 'pct_mt < 20', "celltype != 'Doublet'", drop_levels=True)
     """
     env = _caller_env(1)
     if _frame_input(data, 'filter', inplace):
@@ -655,21 +1029,88 @@ def filter(data, /, *conditions, drop_levels=False, inplace=False):
 
 
 def arrange(data, /, *keys, na_position='last', inplace=False):
-    """Reorder cells (rows) by keys (dplyr ``arrange``); stable, missing values last or first."""
+    """Reorder cells (rows) by keys (dplyr ``arrange``); stable, missing values last or first.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+    *keys
+        Column names, ``col`` expressions or ``desc(key)``; earlier keys take precedence. No keys
+        keeps the order.
+    na_position : default 'last'
+        ``'last'`` or ``'first'``: where missing values go.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) rebinds the wrapper to the reordered AnnData and returns
+        it.
+
+    Returns
+    -------
+    reordered ``ScTidyObject``, or a detached ``DataFrame`` for DataFrame input.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import arrange, desc
+    >>> obj = arrange(obj, 'sample', desc('nCount_RNA'))
+    """
     if _frame_input(data, 'arrange', inplace):
         return _detached(data.iloc[_arrange_order(data, keys, na_position)])
     return _arrange_object(_object(data, 'arrange', inplace), keys, inplace, na_position)
 
 
 def select(data, /, *columns, drop=None, inplace=False):
-    """Keep chosen cell metadata columns; ``drop=`` excludes names/selectors."""
+    """Keep chosen cell metadata columns; ``drop=`` excludes names/selectors.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+    *columns
+        Column names, lists of names or selectors to keep; if empty, all columns are kept before
+        ``drop``.
+    drop : default None
+        Name, selector or list of them to exclude.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` with the selected obs columns (expression matrices are shared, metadata
+    copied), or a ``DataFrame`` for DataFrame input.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import select
+    >>> obj = select(obj, 'sample', 'celltype', 'pct_mt')
+    """
     if _frame_input(data, 'select', inplace):
         return _detached(data.loc[:, _select_frame(data, columns, drop, 'column')])
     return _select_object(_object(data, 'select', inplace), columns, drop, inplace, 'obs')
 
 
 def select_features(data, /, *columns, drop=None, inplace=False):
-    """Keep chosen feature (var) metadata columns."""
+    """Keep chosen feature (var) metadata columns.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject`` or ``AnnData``.
+    *columns
+        var column names or selectors to keep.
+    drop : default None
+        Name, selector or list of them to exclude.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` with the selected var columns.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import select_features
+    >>> obj = select_features(obj, 'gene_ids', 'highly_variable')
+    """
     return _select_object(_object(data, 'select_features', inplace), columns, drop, inplace, 'var')
 
 
@@ -677,6 +1118,29 @@ def mutate(data, /, *, by=None, inplace=False, **columns):
     """Add or replace cell metadata columns (sequential, like dplyr).
 
     ``by`` evaluates each value within groups of these columns (dplyr ``.by``).
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+    by : default None
+        Column name or list (dplyr ``.by``): each value is evaluated within each group; row order
+        is kept; grouping columns cannot be overwritten.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+    **columns
+        ``name=value``, where value is an expression string, a ``col`` expression or value function
+        (``case_when``, ``recode``, ``coalesce``, ``str_c``, ``n``), a callable taking the frame, a
+        scalar, an aligned Series or an array of length n_cells.
+
+    Returns
+    -------
+    ``ScTidyObject`` with updated obs, or a new ``DataFrame`` for DataFrame input.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import mutate
+    >>> obj = mutate(obj, high_mt='pct_mt > 20')
     """
     env = _caller_env(1)
     if _frame_input(data, 'mutate', inplace):
@@ -687,7 +1151,31 @@ def mutate(data, /, *, by=None, inplace=False, **columns):
 
 
 def subset(data, /, cells=None, features=None, *, drop_levels=False, inplace=False):
-    """Seurat-style subset by cells and/or features; ``drop_levels`` prunes unused levels."""
+    """Seurat-style subset by cells and/or features; ``drop_levels`` prunes unused levels.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject`` or ``AnnData``.
+    cells : default None
+        Condition string or callable on obs, list of cell IDs, ``Selector`` on cell names, or
+        boolean mask; ``None`` keeps all cells.
+    features : default None
+        Same forms evaluated against var / feature IDs; ``None`` keeps all features.
+    drop_levels : default False
+        Bool; as in ``filter``.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    subset ``ScTidyObject``. Raises if nothing is selected.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import subset
+    >>> obj = subset(obj, cells="celltype == 'B cell'", features=['CD3E', 'MS4A1', 'CD79A'])
+    """
     env = _caller_env(1)
     obj = _object(data, 'subset', inplace)
     inplace = _bool(inplace)
@@ -698,12 +1186,64 @@ def subset(data, /, cells=None, features=None, *, drop_levels=False, inplace=Fal
 
 
 def fetch(data, /, *variables, source=None, layer=None, max_values=1000000):
-    """Seurat ``FetchData``: metadata, features and embedding columns by cell."""
+    """Seurat ``FetchData``: metadata, features and embedding columns by cell.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject`` or ``AnnData``.
+    *variables
+        Names (optionally prefixed), lists of names or selectors (matched against obs columns and
+        feature names).
+    source : default None
+        Expression source for features (``'X'``, ``'raw'``, ``'layer:<name>'``); ``None`` uses the
+        registered default source.
+    layer : default None
+        Shortcut for ``source='layer:<layer>'``; cannot be combined with ``source``.
+    max_values : default 1000000
+        Maximum n_cells x n_features values densified for feature columns; larger requests raise.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` indexed by cell, one column per requested variable in request order.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import fetch
+    >>> table = fetch(obj, 'celltype', 'CD3E', 'MS4A1', layer='lognorm')
+    """
     return _fetch_object(_object(data, 'fetch'), variables, source, layer, max_values)
 
 
 def count(data, /, *columns, prop=False, sort=False, name='n', drop_unused=True):
-    """Cells per combination of metadata columns (dplyr ``count``)."""
+    """Cells per combination of metadata columns (dplyr ``count``).
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame`` (then the grouping columns
+        are used and ``columns`` must be empty).
+    *columns
+        Grouping column names or selectors; none gives the total count.
+    prop : default False
+        Bool; add a ``prop`` column, the proportion within all-but-the-last grouping column (within
+        the total for one column).
+    sort : default False
+        Bool; sort by count, descending.
+    name : default 'n'
+        Name of the count column.
+    drop_unused : default True
+        Bool; ``False`` includes empty combinations like dplyr ``.drop = FALSE``.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with the grouping columns, the count column and optionally ``prop``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import count
+    >>> table = count(obj, 'sample', 'celltype', prop=True)
+    """
     if isinstance(data, GroupedFrame):
         if columns or not drop_unused:
             raise ValueError('grouped count() uses the group_by() columns and drop_unused')
@@ -712,12 +1252,53 @@ def count(data, /, *columns, prop=False, sort=False, name='n', drop_unused=True)
 
 
 def group_by(data, /, *columns, drop_unused=True):
-    """Grouped view for ``summarise``/``count``."""
+    """Grouped view for ``summarise``/``count``.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+    *columns
+        Grouping column names or selectors (at least one).
+    drop_unused : default True
+        Bool; as in ``count``.
+
+    Returns
+    -------
+    ``GroupedFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import group_by
+    >>> grouped = group_by(obj, 'sample', 'celltype')
+    """
     return GroupedFrame(_meta_frame(data, 'group_by'), columns, drop_unused)
 
 
 def summarise(data, /, *, by=None, **aggregations):
-    """Summarise metadata: per group for a ``group_by`` result or ``by`` columns."""
+    """Summarise metadata: per group for a ``group_by`` result or ``by`` columns.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
+    by : default None
+        Column name or list; same as ``group_by(...).summarise(...)`` with observed groups. Not
+        allowed with a ``GroupedFrame``.
+    **aggregations
+        ``name=spec``, where spec is a ``(column, function name or callable)`` tuple, a callable
+        taking the (group) frame, an expression string, or a ``col`` expression / value function
+        such as ``n()``; each must reduce to one value. At least one is required.
+
+    Returns
+    -------
+    ``pandas.DataFrame`` with the grouping columns (if any) and one column per aggregation.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import summarise
+    >>> table = summarise(obj, by='sample', median_mt=('pct_mt', 'median'), mean_counts=('nCount_RNA', 'mean'))
+    """
     env = _caller_env(1)
     if isinstance(data, GroupedFrame):
         if by is not None:
@@ -745,6 +1326,30 @@ def slice_head(data, /, n=None, *, prop=None, by=None, order_by=None, inplace=Fa
     dplyr ``slice_max(score, n = 3, with_ties = FALSE, by = cluster)``. Ties
     never add rows. DataFrames come back group by group (groups in order of
     first appearance); objects keep their cell order.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
+    n : default None
+        Nonnegative int rows per group; ``None`` gives 1 when ``prop`` is also ``None``.
+    prop : default None
+        Fraction in [0, 1] per group, rounded down; not with ``n``.
+    by : default None
+        Grouping column name or list; not with a ``GroupedFrame``.
+    order_by : default None
+        ``arrange`` key or list of keys (e.g. ``desc('score')``); missing values last.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+
+    Returns
+    -------
+    ``ScTidyObject`` (raises if no cell is kept) or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import desc, slice_head
+    >>> top = slice_head(obj, 100, by='celltype', order_by=desc('nCount_RNA'))
     """
     data, by = _grouped_input(data, by, 'slice_head')
     if _frame_input(data, 'slice_head', inplace):
@@ -757,6 +1362,33 @@ def slice_sample(data, /, n=None, *, prop=None, by=None, replace=False, random_s
 
     Without ``replace`` a group gives at most all of its rows. Objects keep
     their cell order and cannot sample with replacement.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
+    n : default None
+        Nonnegative int per group (1 when ``n`` and ``prop`` are ``None``); without ``replace`` at
+        most the group size.
+    prop : default None
+        Fraction per group, rounded down; above 1 only with ``replace``.
+    by : default None
+        Grouping column name or list.
+    replace : default False
+        Bool; sample with replacement (DataFrames only; objects raise).
+    random_seed : default 0
+        Nonnegative int seed.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+
+    Returns
+    -------
+    ``ScTidyObject`` (cell order kept) or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import slice_sample
+    >>> obj = slice_sample(obj, 500, by='celltype', random_seed=1)
     """
     data, by = _grouped_input(data, by, 'slice_sample')
     if _frame_input(data, 'slice_sample', inplace):
@@ -770,6 +1402,26 @@ def distinct(data, /, *columns, keep='first', inplace=False):
 
     ``keep``: ``'first'`` or ``'last'`` occurrence, or ``False`` to drop every
     repeated row. Missing values compare equal.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+    *columns
+        Column names or selectors; none uses all columns.
+    keep : default 'first'
+        ``'first'``, ``'last'`` or ``False`` (drop every repeated row).
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+
+    Returns
+    -------
+    ``ScTidyObject`` or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import distinct
+    >>> table = distinct(df, 'sample', 'celltype')
     """
     if _frame_input(data, 'distinct', inplace):
         return _detached(data.loc[_distinct_mask(data, columns, keep)])
@@ -780,6 +1432,24 @@ def rename(data, /, mapping, *, inplace=False):
     """Rename columns with ``mapping={'old': 'new'}``.
 
     On objects the registered idents column and ``uns['<col>_colors']`` follow.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+    mapping : required
+        ``dict`` ``{'old': 'new'}`` of non-empty names.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import rename
+    >>> obj = rename(obj, {'seurat_louvain_res_0_5': 'cluster'})
     """
     if _frame_input(data, 'rename', inplace):
         result = _detached(data)
@@ -798,6 +1468,33 @@ def join(data, y, /, by, *, how='left', relationship='many-to-one', suffix=None,
     integers). Shared non-key columns raise unless ``suffix=('_x', '_y')``.
     Left/inner/semi/anti keep the row index of ``data``; full gives a new
     RangeIndex. Objects take ``how='left'`` only and gain columns, never cells.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+    y : required
+        ``pandas.DataFrame``.
+    by : required
+        Key name, list of names or ``dict`` ``{x_column: y_column}``.
+    how : default 'left'
+        ``'left'``, ``'inner'``, ``'full'``, ``'semi'`` or ``'anti'``; objects: ``'left'`` only.
+    relationship : default 'many-to-one'
+        Checked key multiplicity: ``'many-to-one'``, ``'one-to-one'``, ``'one-to-many'`` or
+        ``'many-to-many'``; objects: the first two only.
+    suffix : default None
+        ``(x_suffix, y_suffix)`` for shared non-key columns.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` with added obs columns (cells unchanged) or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import join
+    >>> obj = join(obj, sample_info, by='sample')
     """
     if _frame_input(data, 'join', inplace):
         return _join_frames(data, y, by, how, relationship, suffix)
@@ -820,6 +1517,35 @@ def separate(data, /, column, into, *, sep='_', too_few='error', too_many='error
     gives categorical columns (levels in the order of the original levels);
     other columns give strings. The new columns take the place of ``column``
     (after it with ``remove=False``).
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+    column : required
+        Text (string or categorical) column to split.
+    into : required
+        List of new column names; ``None`` skips a piece.
+    sep : default '_'
+        Nonempty separator, matched literally.
+    too_few : default 'error'
+        ``'error'`` or ``'align_start'`` (missing pieces are NA).
+    too_many : default 'error'
+        ``'error'``, ``'drop'`` (extra pieces dropped) or ``'merge'`` (rest kept in the last
+        column).
+    remove : default True
+        Bool; drop ``column``.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import separate
+    >>> obj = separate(obj, 'sample', ['patient', 'timepoint'], sep='_', remove=False)
     """
     if _frame_input(data, 'separate', inplace):
         return _separate(data, column, into, sep, too_few, too_many, remove)
@@ -835,6 +1561,32 @@ def unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplac
     remaining values and gives NA only when all are missing. The new column
     takes the place of the leftmost joined column; ``remove=False`` keeps the
     joined columns.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+    column : required
+        Name of the new column; may reuse a joined column's name when ``remove=True``.
+    *columns
+        Column names or selectors to join (at least one).
+    sep : default '_'
+        Separator string.
+    remove : default True
+        Bool; drop the joined columns.
+    skip_na : default False
+        Bool; join the values present instead of giving NA (NA when all are missing).
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` or ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import unite
+    >>> obj = unite(obj, 'sample_celltype', 'sample', 'celltype', remove=False)
     """
     if _frame_input(data, 'unite', inplace):
         return _unite(data, column, columns, sep, remove, skip_na)
@@ -863,6 +1615,25 @@ def bind_rows(*tables, id_column=None, ignore_index=False):
     holding the dict key (or ``'1'``, ``'2'``, ...) of each row's table. Row
     labels are kept and must not repeat; ``ignore_index=True`` gives a new
     RangeIndex.
+
+    Parameters
+    ----------
+    *tables
+        DataFrames, or one list or dict of DataFrames.
+    id_column : default None
+        Name of a new first categorical column naming the source (dict keys, else ``'1'``, ``'2'``,
+        …).
+    ignore_index : default False
+        Bool; ``True`` gives a new ``RangeIndex`` instead of keeping (unique) row labels.
+
+    Returns
+    -------
+    ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import bind_rows
+    >>> table = bind_rows({'ctrl': ctrl_df, 'treated': treated_df}, id_column='condition')
     """
     return _bind_rows(tables, id_column, ignore_index)
 
@@ -875,6 +1646,30 @@ def pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to
     ``values_to``. Pivoted columns must share a value type. The result has a new
     RangeIndex; ``index_to='cell'`` keeps the input row labels in that column.
     ``drop_na=True`` drops rows whose value is missing.
+
+    Parameters
+    ----------
+    data : required
+        ``DataFrame``.
+    *columns
+        Column names or selectors to pivot (at least one).
+    names_to : default 'name'
+        New column holding the former column names.
+    values_to : default 'value'
+        New column holding the values.
+    index_to : default None
+        Name of a column keeping the original row labels; the result always has a ``RangeIndex``.
+    drop_na : default False
+        Bool; drop rows whose value is missing.
+
+    Returns
+    -------
+    ``DataFrame``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import pivot_longer
+    >>> long_table = pivot_longer(expr_table, 'CD3E', 'MS4A1', names_to='gene', values_to='expression', index_to='cell')
     """
     return _pivot_longer(_table_only(data, 'pivot_longer'), columns, names_to, values_to,
                          index_to, drop_na)
@@ -889,6 +1684,30 @@ def pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fil
     columns give ``<value><names_sep><name>``. Missing combinations are NA, or
     ``values_fill`` (a scalar or ``{values_column: scalar}``). Repeated id/name
     combinations and missing names raise; summarise first.
+
+    Parameters
+    ----------
+    data : required
+        ``DataFrame``.
+    names_from : required
+        Column name or list of names giving the new column names.
+    values_from : required
+        Column name or list; several give ``<value>_<name>`` columns.
+    id_columns : default None
+        Columns identifying a row; default all other columns.
+    values_fill : default None
+        Scalar or ``{value_column: fill}`` for absent combinations; type must match.
+    names_sep : default '_'
+        Separator for joined names.
+
+    Returns
+    -------
+    ``DataFrame`` with a ``RangeIndex``.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import pivot_wider
+    >>> wide_table = pivot_wider(long_table, 'gene', 'expression', id_columns=['cell'])
     """
     return _pivot_wider(_table_only(data, 'pivot_wider'), names_from, values_from, id_columns,
                         values_fill, names_sep)
