@@ -5,7 +5,7 @@ Importing the package itself is lightweight; heavy scientific dependencies are
 loaded only when a submodule (or a lazily exported name) is accessed.
 """
 
-__version__ = '0.1.0'
+__version__ = '0.1.1'
 
 _LAZY_EXPORTS = {'ScTidyObject': 'sctidy.sc_tidy_object'}
 

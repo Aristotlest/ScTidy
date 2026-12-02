@@ -4,7 +4,7 @@
 
 ## 范围与复现
 
-- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **195** 个模块、**655** 个非下划线顶层函数定义。
+- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **195** 个模块、**658** 个非下划线顶层函数定义。
 - 不递归进入 build、benchmarks、tests、examples、docs、scripts；不导入科学模块。
 - 公开定义按 AST module.body 判定；nested helper、类方法、导入符号不混作顶层函数。
 - 私有模块仍列出以保证完整；其非下划线定义不意味着稳定受支持公共 API。
@@ -45,7 +45,7 @@ python -B scripts/source_inventory.py \
 | `find_10x_sample_paths.R` | [object_io.py](../sctidy/object_io.py) | 已有对应（有边界） | 文档对应；不宣称全参数、数值或绘图像素等价。 |
 | `find_all_cluster_markers.R` | [sc_markers.py](../sctidy/sc_markers.py) | 已有对应（有边界） | sc_markers.find_all_markers 复刻 Seurat 6.0.1 FindAllMarkers（test="wilcox" 用 presto 1.1.0；test="t"/"LR" 复刻 DiffTTest/LRDETest，与 Seurat 6.0.1 实时 oracle 5 例对拍，基因/簇/顺序一致，p 相对误差 ≤2.6e-12）：R round(,3) pct、全组 avg_log2_fc、min.pct/min.diff.pct/logfc 预过滤、set.seed+sample 下采样、presto Wilcoxon、Bonferroni（全特征数）与 return.thresh，fixture 4 例行集合与顺序一致；脚本后过滤与 marker_score 由 sc_markers.filter_all_markers 复刻（排除 ENSG 与 MT-/RPL/RPS/HSP/MALAT1，严格不等号阈值，marker_score=avg_log2_fc*(pct.1-pct.2)*pct.1，簇内按分数降序，top_n 对应 slice_max；仅在合成表上对拍 R 后过滤块，行集合与顺序一致，未用 Seurat 对象与真实数据）；find_all_markers(method="scanpy") 为 scanpy 路线（Scanpy Wilcoxon，非 Seurat 复刻）；compute_score_markers 的 scran::scoreMarkers 由 sc_markers.score_markers 复刻（scran 1.34 默认参数：Cohen d/AUC/logFC.detected 成对效应、对称翻转、mean/min/median/max/rank 与 self/other 统计；2 例 7 组 rank 完全一致、相对误差<1e-13；无 block/pairings/lfc）；FindConservedMarkers 由 sc_markers.find_conserved_markers 复刻（metap 1.14 minimump 公式重实现，6 例 oracle 一致，相对误差 ≤1.5e-12）。 |
 | `integrate_pyscenic_evidence.R` | [sc_regulon_evidence.py](../sctidy/sc_regulon_evidence.py) | 已有对应（有边界） | sc_regulon_evidence.integrate_pyscenic_evidence 与 R 原脚本（source analyze_pyscenic_modules.R、analyze_pyscenic_pseudotime.R 后，原样）对拍：同一合成数据分别走 R 与原生 modules→select_pyscenic_candidates→analyze_pyscenic_pseudotime_r→integrate 链 6 组（默认；无 pseudotime；hc_min_gap=0.004+三个 require=FALSE+unique_highest/min_rss 候选+某群无有效 pseudotime；legacy celltype 列+负 gap 阈值；cell 模式无样本列；State 作样本列且单样本群被 min_consistency/min_comparable_samples=2 剔除），另把扰动后的 R 表（cell 模式；NA eligible/module/gap/candidate/dynamic、Inf rho）同时喂给两端，15 个 R 报错分支同样报错：integrated_df 行序/键/逻辑含 NA 位置/整数/字符串/追加列名与顺序、tier 子集行序、settings 完全一致，浮点 rtol 1e-10。原生输入为单张 select_pyscenic_candidates 表（hc_eligible 列名为 hc_tree_eligible，hc_candidate=hc_difference_candidate 对应 candidate_exploratory），hc_selection_rank 按 R 定义新增；列名冲突、非字符串键、非布尔旗标等报错而不强制转换。 |
-| `load_10x_samples.R` | — | gap | 文档对应；不宣称全参数、数值或绘图像素等价。 |
+| `load_10x_samples.R` | [object_io.py](../sctidy/object_io.py) | 已有对应（有边界） | 文档对应；不宣称全参数、数值或绘图像素等价。 |
 | `load_rdata.R` | [r_object_bridge.py](../sctidy/r_object_bridge.py), [object_io.py](../sctidy/object_io.py) | 已有对应（有边界） | 受限 R 对象导入桥接，不是任意 R workspace 载入。 |
 | `load_scripts_to_env.R` | — | 不适用 | 不适用：R 的 sys.source 批量加载脚本到环境属于 R 会话基础设施；Python 用包导入（pip install -e . 后 import 模块），不迁移以避免执行任意目录代码。 |
 | `load_visium_spatial.R` | — | gap | 文档对应；不宣称全参数、数值或绘图像素等价。 |
@@ -85,7 +85,7 @@ python -B scripts/source_inventory.py \
 | `select_pyscenic_elastic_net.R` | [sc_regulon_elastic_net.py](../sctidy/sc_regulon_elastic_net.py) | 已有对应（有边界） | sc_regulon_elastic_net.select_pyscenic_elastic_net(backend='glmnet') 复刻 R cv.glmnet one-vs-rest（_glmnet_binomial 路径驱动 + clean-room _glmnet_irls IRLS-WLS 求解器，当前参考 glmnet 5.2 / R 4.6.2，仅作黑盒 oracle，fixture 数值与早先 glmnet 4.1.10 版逐字节相同；R set.seed 流移植使样本折号逐位一致；lambda 相对误差 ≤1.6e-15，入选/方向/频率一致）；默认 backend='sklearn' 为 saga 近似，不等价。 |
 | `set_seurat_group_order.R` | [verbs.py](../sctidy/verbs.py) | 已有对应（有边界） | 文档对应；不宣称全参数、数值或绘图像素等价。 |
 | `split_seurat_by_ident.R` | [sc_sample_split.py](../sctidy/sc_sample_split.py) | 已有对应（有边界） | sc_sample_split.split_by_ident 复刻 run_qc=FALSE/TRUE 组合（拆分→rename_cells_to_barcode→add_seurat_qc_metrics→[filter_qc 每样本 MAD 过滤]→sample→裁剪 metadata），rename_cells_to_barcode/remove_cell_prefix 对应 R 辅助函数；R oracle 对拍样本顺序、细胞名、列与 QC 百分比一致（rtol 1e-14），run_qc=TRUE 三组参数下每样本保留细胞完全一致；R 报告的预览打印/绘图/保存未组合；pct 分母用实际 counts 总数（Seurat 用存储 nCount）；R 显式 prefix 模式多细胞时下标越界，Python 按文档意图实现。 |
-| `subtract_cells_from_sample_list.R` | — | gap | 文档对应；不宣称全参数、数值或绘图像素等价。 |
+| `subtract_cells_from_sample_list.R` | [sc_sample_split.py](../sctidy/sc_sample_split.py) | 已有对应（有边界） | 文档对应；不宣称全参数、数值或绘图像素等价。 |
 | `write_pyscenic_loom.R` | — | 不适用 | 不适用：ScTidy 存储统一为 h5ad，loom 已整体放弃；原 sc_regulon_loom.write_pyscenic_loom 已删除，无替代 writer。pySCENIC GRN/AUCell 在进程内直接消费 DataFrame（sc_regulon_inference.run_pyscenic_grn/run_pyscenic_aucell）。 |
 
 ## 最近五个 R 文件
@@ -94,11 +94,11 @@ python -B scripts/source_inventory.py \
 
 | R 文件 | mtime (UTC) | 对应 / gap |
 | --- | --- | --- |
+| `run_rctd.R` | 2026-12-02T11:16:15.546237+00:00 | `spatial_deconvolution.py` |
+| `run_seurat_qc_report.R` | 2026-12-02T10:40:25.771550+00:00 | `sc_qc.py`, `sc_qc_flags.py`, `sc_qc_filter.py`, `sc_qc_plotting.py` |
+| `run_seurat_integration.R` | 2026-12-02T09:49:02.731747+00:00 | `sc_integration.py`, `sc_cell_cycle.py` |
 | `find_10x_sample_paths.R` | 2026-12-02T06:44:50.266689+00:00 | `object_io.py` |
 | `remove_ambient_rna_soupx.R` | 2026-12-02T06:00:06.745930+00:00 | `sc_ambient_rna.py` |
-| `run_spatial_sctransform.R` | 2026-12-02T05:56:34.059749+00:00 | `sc_sctransform.py` |
-| `aggregate_seurat_pseudobulk.R` | 2026-12-02T05:54:38.686580+00:00 | `sample_analysis.py` |
-| `run_rctd.R` | 2026-12-02T05:50:28.380091+00:00 | `spatial_deconvolution.py` |
 
 ## 完整 Python 模块 / 顶层函数 / 签名
 
@@ -1458,6 +1458,7 @@ peek(obj, *, n=10, max_columns=20, width=100)
 ```python
 read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)
 find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)
+load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True)
 create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)
 read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)
 ```
@@ -1852,8 +1853,8 @@ add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_co
 ```python
 filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')
 preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)
-filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, overwrite=False, inplace=False)
-run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, overwrite=False)
+filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
+run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
 ```
 
 ### `sc_qc_flags.py`
@@ -1874,6 +1875,7 @@ summarize_cell_retention(data, *, sample_column=None)
 prepare_seurat_qc_plots(metadata, qc_table=None)
 plot_seurat_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)
 plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)
+plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
 ```
 
 ### `sc_regulon_annotation.py`
@@ -2033,6 +2035,7 @@ split_by_sample(data, *, sample_column, missing='error', keep_metadata_columns=N
 rename_cells_to_barcode(data)
 remove_cell_prefix(data, *, prefix=None, identity_column='sample_id')
 split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)
+subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)
 ```
 
 ### `sc_sctransform.py`

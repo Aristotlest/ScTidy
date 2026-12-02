@@ -1,5 +1,5 @@
 """Obs-only descriptive QC filtering, with a complete pre-subset audit."""
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 import math
 import numbers
@@ -460,10 +460,48 @@ def _r_qc_options(qc_columns, batch_column, directions, log_columns):
     logs = _names(log_columns, 'log_columns', empty=True)
     if not set(logs) <= set(metrics):
         raise ValueError('log_columns must contain only names from qc_columns')
+    _r_reserved(metrics, batch_column)
+    return metrics, dict(zip(metrics, dirs)), logs
+
+
+def _r_reserved(metrics, batch_column):
     for name in metrics + ([batch_column] if batch_column is not None else []):
         if name in ('cell_id', 'is_outlier') or name.startswith(('outlier_', 'missing_')):
             raise ValueError(f'{name!r} collides with R qc_table columns')
-    return metrics, dict(zip(metrics, dirs)), logs
+
+
+def _r_fixed_thresholds(fixed_thresholds, batch_column):
+    """R validate_seurat_qc_fixed_thresholds -> {metric: (lower, upper)} with None for an open side.
+
+    Accepts a nonempty mapping ``metric -> (min, max)`` on the raw scale; ``None`` or NaN
+    (R ``NA``) disables a side, at least one side must be finite and ``min <= max``.
+    """
+    if not isinstance(fixed_thresholds, Mapping) or not fixed_thresholds:
+        raise ValueError('fixed_thresholds must be a nonempty mapping, e.g. '
+                         "{'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)}")
+    metrics = _names(list(fixed_thresholds), 'fixed_thresholds names')
+    out = {}
+    for metric in metrics:
+        pair = fixed_thresholds[metric]
+        if isinstance(pair, (str, bytes)) or not isinstance(pair, (Sequence, np.ndarray)) or len(pair) != 2:
+            raise ValueError(f'fixed_thresholds[{metric!r}] must be (min, max); use None for no bound')
+        bounds = []
+        for value in pair:
+            if value is None or (isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
+                                 and np.isnan(value)):
+                bounds.append(None)
+            elif (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+                    or not np.isfinite(value)):
+                raise ValueError(f'fixed_thresholds[{metric!r}] bounds must be finite numbers or None')
+            else:
+                bounds.append(float(value))
+        if bounds == [None, None]:
+            raise ValueError(f'fixed_thresholds[{metric!r}] needs at least one finite bound')
+        if None not in bounds and bounds[0] > bounds[1]:
+            raise ValueError(f'fixed_thresholds[{metric!r}] has min > max')
+        out[metric] = tuple(bounds)
+    _r_reserved(metrics, batch_column)
+    return out
 
 
 def _r_native(data):
@@ -474,7 +512,14 @@ def _r_native(data):
     return a
 
 
-def _r_engine(data, metrics, batch_column, nmads, dirs, logs, *, overwrite, inplace, return_type):
+def _r_engine(data, metrics, batch_column, nmads, dirs, logs, *, overwrite, inplace, return_type,
+              fixed=None):
+    if fixed is not None:
+        # R fixed thresholds: inclusive raw-scale bounds; nmads/directions/log_columns unused.
+        return _filter_qc(data, method='fixed', thresholds=fixed, qc_columns=None,
+                          batch_column=batch_column, nmads=1, directions=None, log_columns=None,
+                          min_cells=0, missing='drop', overwrite=overwrite, inplace=inplace,
+                          return_type=return_type, min_floor=0)
     return _filter_qc(data, method='mad', thresholds=None, qc_columns=metrics,
                       batch_column=batch_column, nmads=nmads, directions=dirs, log_columns=logs,
                       min_cells=0, missing='drop', overwrite=overwrite, inplace=inplace,
@@ -507,6 +552,37 @@ def _r_qc_table(frame, report, metrics):
         table['missing_' + m] = cells['missing:' + m].to_numpy(dtype=bool)
     table['is_outlier'] = table[['outlier_' + m for m in metrics]].any(axis=1)
     return table
+
+
+def _r_thresholds(report, logs, batch_column, fixed):
+    """R filter_seurat_qc ``thresholds``: metric, batch, method, scale, lower, upper.
+
+    MAD: one row per metric x batch (first-appearance order; batch NA without
+    batch_column), bounds back-transformed ``10^t - 1`` for log10(x+1) metrics.
+    Fixed: one row per metric with batch NA. NA = no bound on that side, or a
+    batch without any valid value.
+    """
+    def raw(v, logged):
+        v = np.nan if v is None else float(v)
+        if not np.isfinite(v):
+            return np.nan
+        return 10. ** v - 1. if logged else v
+    rows = []
+    if fixed is not None:
+        for m, (lo, hi) in fixed.items():
+            rows.append(dict(metric=m, batch=None, method='fixed', scale='raw',
+                             lower=raw(lo, False), upper=raw(hi, False)))
+    else:
+        for t in report['thresholds'].itertuples(index=False):
+            logged = t.metric in logs
+            empty = t.n_valid == 0
+            rows.append(dict(metric=t.metric, batch=None if batch_column is None else str(t.batch),
+                             method='mad', scale='log10(x+1)' if logged else 'raw',
+                             lower=np.nan if empty else raw(t.eval_lower, logged),
+                             upper=np.nan if empty else raw(t.eval_upper, logged)))
+    out = pd.DataFrame(rows, columns=['metric', 'batch', 'method', 'scale', 'lower', 'upper'])
+    out['batch'] = out['batch'].astype(object)
+    return out.astype({'lower': float, 'upper': float})
 
 
 def _r_levels(series):
@@ -607,15 +683,17 @@ def preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id
 @single_cell_only
 def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,
                      directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True,
-                     overwrite=False, inplace=False):
-    """R filter_seurat_qc: per-batch scuttle MAD filter on existing obs metrics.
+                     fixed_thresholds=None, overwrite=False, inplace=False):
+    """R filter_seurat_qc: per-batch scuttle MAD filter (or fixed thresholds) on obs metrics.
 
     log10(x+1) for log_columns; strict bounds (boundary cells kept); a missing
     metric value removes the cell; a batch whose metric is entirely missing is
-    removed instead of raising (no min_cells). Removing every cell raises, as
+    removed instead of raising (no min_cells). With ``fixed_thresholds`` the
+    cells outside inclusive raw-scale bounds are removed instead (values equal to
+    a bound are kept; missing values are removed). Removing every cell raises, as
     the R Seurat subset does. Returns ``{'obj_filtered', 'qc_table',
-    'outlier_cells'}`` (return_table=True) or the filtered object. The object
-    carries the filter_qc audit in ``uns['sctidy']['qc_filter']``.
+    'outlier_cells', 'thresholds'}`` (return_table=True) or the filtered object.
+    The object carries the filter_qc audit in ``uns['sctidy']['qc_filter']``.
 
     Parameters
     ----------
@@ -637,6 +715,11 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
     return_table : default True
         Python bool. ``True`` returns the dict with the qc_table; ``False`` returns only the
         filtered object.
+    fixed_thresholds : default None
+        ``None`` uses MAD outliers. A nonempty mapping ``{metric: (min, max)}`` on the raw scale
+        (``None``/NaN for an open side, at least one finite bound, ``min <= max``) switches to
+        inclusive fixed thresholds for those columns only; ``qc_columns``, ``n_mads``,
+        ``directions`` and ``log_columns`` are then ignored, as in R.
     overwrite : default False
         Must be ``True`` when a ``qc_filter`` record already exists.
     inplace : default False
@@ -647,29 +730,40 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
     -------
     With ``return_table=True``, a ``dict`` with keys ``obj_filtered`` (filtered object),
     ``qc_table`` (DataFrame: ``cell_id``, the QC and batch columns, ``outlier_<metric>`` (outlier
-    or missing), ``missing_<metric>``, ``is_outlier``) and ``outlier_cells`` (list of cell IDs).
-    Otherwise the filtered object.
+    or missing), ``missing_<metric>``, ``is_outlier``), ``outlier_cells`` (list of cell IDs) and
+    ``thresholds`` (DataFrame: ``metric``, ``batch`` (``None`` without batch or for fixed
+    thresholds), ``method`` (``'mad'``/``'fixed'``), ``scale``, ``lower``, ``upper`` on the raw
+    scale; NaN = no bound, or a batch without valid values). Otherwise the filtered object.
 
     Examples
     --------
     >>> from sctidy.sc_qc_filter import filter_seurat_qc
     >>> qc_result = filter_seurat_qc(adata, batch_column='sample', n_mads=4)
+    >>> fixed = filter_seurat_qc(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
     """
     if type(return_table) is not bool:
         raise TypeError('return_table must be Python bool')
-    _positive_real(n_mads, 'n_mads')
+    if batch_column is not None and (not isinstance(batch_column, str) or not batch_column.strip()):
+        raise ValueError('batch_column must be None or one nonblank column name')
     a = _r_native(data)
-    metrics, dirs, logs = _r_qc_options(qc_columns, batch_column, directions, log_columns)
+    if fixed_thresholds is None:
+        _positive_real(n_mads, 'n_mads')
+        metrics, dirs, logs = _r_qc_options(qc_columns, batch_column, directions, log_columns)
+        fixed = None
+    else:
+        fixed = _r_fixed_thresholds(fixed_thresholds, batch_column)
+        metrics, dirs, logs = list(fixed), None, []
     frame = a.obs[_r_columns(a, metrics, batch_column)].copy(deep=True)
     args = (data, metrics, batch_column, n_mads, dirs, logs)
     # In place: decide on a read-only report first so an all-removed input stays untouched.
-    report = _r_engine(*args, overwrite=overwrite, inplace=False, return_type='report') if inplace else None
+    report = (_r_engine(*args, overwrite=overwrite, inplace=False, return_type='report', fixed=fixed)
+              if inplace else None)
     if report is not None and report['config']['n_kept'] == 0:
         raise ValueError('QC filtering removed all cells (R subset: No cells found).')
     if inplace:
-        obj = _r_engine(*args, overwrite=overwrite, inplace=True, return_type='object')
+        obj = _r_engine(*args, overwrite=overwrite, inplace=True, return_type='object', fixed=fixed)
     else:
-        both = _r_engine(*args, overwrite=overwrite, inplace=False, return_type='both')
+        both = _r_engine(*args, overwrite=overwrite, inplace=False, return_type='both', fixed=fixed)
         obj, report = both['object'], both['report']
         if report['config']['n_kept'] == 0:
             raise ValueError('QC filtering removed all cells (R subset: No cells found).')
@@ -677,7 +771,8 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
         return obj
     table = _r_qc_table(frame, report, metrics)
     return {'obj_filtered': obj, 'qc_table': table,
-            'outlier_cells': table.loc[table.is_outlier, 'cell_id'].tolist()}
+            'outlier_cells': table.loc[table.is_outlier, 'cell_id'].tolist(),
+            'thresholds': _r_thresholds(report, logs, batch_column, fixed)}
 
 
 @single_threaded
@@ -685,13 +780,15 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
 def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
                          batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS,
                          log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA',
-                         facet_column=None, overwrite=False):
+                         facet_column=None, fixed_thresholds=None, overwrite=False):
     """R run_seurat_qc_report's returned list as one dict; input unchanged.
 
     Keys: sample_name, params (qc_cols, batch_col, nmads, directions as given,
-    log_cols), obj_filtered, qc_table, outlier_cells, summary_table,
-    metric_summary_table, batch_summary_table (None without batch_column) and
-    plots {scatter, violin, density} (plotnine). R's printed preview
+    log_cols, fixed_thresholds), obj_filtered, qc_table, outlier_cells, thresholds,
+    summary_table, metric_summary_table, batch_summary_table (None without
+    batch_column) and plots {scatter, violin, density, overview_before,
+    overview_after} (plotnine; the overviews share axes so the QC change is
+    visible). R's printed preview
     (``verbose``) and file outputs (output_directory/prefix/save_plot/
     save_table/plot size) are not part of this API: use preview_seurat_qc and
     save explicitly.
@@ -721,6 +818,10 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
         Obs metric for the y axis of the scatter plot.
     facet_column : default None
         Optional categorical obs column used as an additional facet in all three plots.
+    fixed_thresholds : default None
+        ``None`` keeps MAD filtering. A mapping ``{metric: (min, max)}`` switches to inclusive
+        fixed thresholds (see ``filter_seurat_qc``); ``qc_columns`` then become its names,
+        ``log_columns`` empty and ``directions`` ``'both'``, as in R.
     overwrite : default False
         Forwarded to ``filter_seurat_qc``; must be ``True`` when a ``qc_filter`` record already
         exists.
@@ -728,26 +829,35 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
     Returns
     -------
     ``dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
-    ``directions``, ``log_cols``), ``obj_filtered``, ``qc_table``, ``outlier_cells``,
-    ``summary_table``, ``metric_summary_table``, ``batch_summary_table`` (``None`` without
-    ``batch_column``) and ``plots`` (dict with plotnine ``scatter``, ``violin``, ``density``).
+    ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
+    ``None`` for an open side), ``obj_filtered``, ``qc_table``, ``outlier_cells``, ``thresholds``
+    (as in ``filter_seurat_qc``), ``summary_table``, ``metric_summary_table``,
+    ``batch_summary_table`` (``None`` without ``batch_column``) and ``plots`` (dict with plotnine
+    ``scatter``, ``violin``, ``density`` and the ``plot_seurat_qc_overview`` compositions
+    ``overview_before``/``overview_after`` on shared axes).
 
     Examples
     --------
     >>> from sctidy.sc_qc_filter import run_seurat_qc_report
     >>> qc_report = run_seurat_qc_report(adata, sample_name='pbmc', batch_column='sample')
     """
-    from sctidy.sc_qc_plotting import prepare_seurat_qc_plots, plot_seurat_qc_scatter, plot_seurat_qc_metrics
+    from sctidy.sc_qc_plotting import (prepare_seurat_qc_plots, plot_seurat_qc_scatter, plot_seurat_qc_metrics,
+                                       plot_seurat_qc_overview, _overview_limits)
     if not isinstance(sample_name, str) or not sample_name:
         raise ValueError('sample_name must be one non-empty string')
     _positive_real(n_mads, 'n_mads')
     a = _r_native(data)
     if not a.n_obs:
         raise ValueError('data must contain at least one cell')
+    fixed = None
+    if fixed_thresholds is not None:
+        fixed = _r_fixed_thresholds(fixed_thresholds, batch_column)
+        qc_columns, log_columns = list(fixed), []
+        directions = ['both'] * len(fixed)
     given_dirs = [directions] if isinstance(directions, str) else list(directions)
     res = filter_seurat_qc(data, qc_columns=qc_columns, batch_column=batch_column, n_mads=n_mads,
                            directions=directions, log_columns=log_columns, return_table=True,
-                           overwrite=overwrite)
+                           fixed_thresholds=fixed, overwrite=overwrite)
     table, outliers = res['qc_table'], res['outlier_cells']
     metrics = list(qc_columns)
     n = int(a.n_obs)
@@ -786,9 +896,23 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
         'density': plot_seurat_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
                                           plot_type='density', facet_column=facet_column),
     }
+    # QC overview before/after on shared axes. nCount_*/nFeature_* are drawn on
+    # log10(x + 1) also with fixed thresholds (display only), as in R.
+    import re
+    overview_columns = list(dict.fromkeys(metrics + [scatter_x, scatter_y, 'pct_mt']))
+    overview_log = list(dict.fromkeys(list(log_columns) + [c for c in overview_columns
+                                                           if re.match(r'^n(Count|Feature)_', c)]))
+    thresholds = res['thresholds']
+    overview_args = dict(qc_columns=metrics, log_columns=overview_log, thresholds=thresholds,
+                         batch_column=batch_column, scatter_x=scatter_x, scatter_y=scatter_y,
+                         metric_limits=_overview_limits(a.obs, overview_columns, overview_log, thresholds))
+    plots['overview_before'] = plot_seurat_qc_overview(a, title=f'{sample_name}: before QC', **overview_args)
+    plots['overview_after'] = plot_seurat_qc_overview(res['obj_filtered'], title=f'{sample_name}: after QC',
+                                                      **overview_args)
     params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
-              'directions': given_dirs, 'log_cols': list(log_columns)}
+              'directions': given_dirs, 'log_cols': list(log_columns), 'fixed_thresholds': fixed}
     return {'sample_name': sample_name, 'params': params, 'obj_filtered': res['obj_filtered'],
-            'qc_table': table, 'outlier_cells': outliers, 'summary_table': summary,
+            'qc_table': table, 'outlier_cells': outliers, 'thresholds': thresholds,
+            'summary_table': summary,
             'metric_summary_table': metric_summary, 'batch_summary_table': batch_summary,
             'plots': plots}

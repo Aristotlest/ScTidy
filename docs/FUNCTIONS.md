@@ -808,6 +808,33 @@ paths = find_10x_sample_paths('data')
 objects = {sample: read_sc_object(path) for sample, path in paths.items()}
 ```
 
+#### `load_10x_samples`
+
+```python
+load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True)
+```
+
+Reads several 10x count directories into a `{sample_id: AnnData}` dictionary, as `load_10x_samples.R`. Each directory is read like Seurat `Read10X` (feature names are the symbols of column 2, made unique with R `make.unique`; underscores become dashes as in `CreateSeuratObject`) and filtered like `CreateSeuratObject(min.cells, min.features)`: first cells with fewer than `min_features` detected genes are dropped, then genes detected in fewer than `min_cells` of the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not merged; pass the dict to per-sample steps, or concatenate it with `anndata.concat`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sample_paths` | — | Mapping `sample_id -> directory` (e.g. from `find_10x_sample_paths`) or a sequence of directories, whose basenames are then the sample IDs. Each directory holds `matrix.mtx(.gz)`, `barcodes.tsv(.gz)` and `features.tsv(.gz)`/`genes.tsv`. IDs must be unique nonblank strings. |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; gene patterns of `add_seurat_qc_metrics`. When omitted, human is used and mouse-like gene names emit a `UserWarning`. |
+| `min_cells` | `3` | Non-negative number; genes detected in fewer cells are removed (`min.cells`). |
+| `min_features` | `200` | Non-negative number; cells with fewer detected genes are removed (`min.features`). |
+| `gene_expression_name` | `'Gene Expression'` | Feature type kept when the features file lists several types (column 3). |
+| `sample_column` | `'sample_id'` | Obs column receiving the sample ID. |
+| `add_qc_metrics` | `True` | Python bool. `True` adds `pct_mt`, `pct_hb` and `pct_rb` with `add_seurat_qc_metrics`. |
+
+**Returns:** `dict` mapping sample ID -> `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
+
+**Example:**
+
+```python
+from sctidy.object_io import find_10x_sample_paths, load_10x_samples
+samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
+```
+
 #### `create_sc_object`
 
 ```python
@@ -3601,10 +3628,10 @@ qc_preview = preview_seurat_qc(adata, batch_column='sample', n_mads=4)
 #### `filter_seurat_qc`
 
 ```python
-filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, overwrite=False, inplace=False)
+filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
 ```
 
-Port of R `filter_seurat_qc`: per-batch scuttle MAD filtering on existing obs metrics with strict bounds (cells exactly on a bound are kept). A missing metric value removes the cell; a batch whose metric is entirely missing is removed instead of raising. Removing every cell raises an error. The filtered object carries the `filter_qc` audit in `uns['sctidy']['qc_filter']`.
+Port of R `filter_seurat_qc`: per-batch scuttle MAD filtering on existing obs metrics with strict bounds (cells exactly on a bound are kept). A missing metric value removes the cell; a batch whose metric is entirely missing is removed instead of raising. With `fixed_thresholds`, cells outside inclusive raw-scale bounds are removed instead (values equal to a bound are kept; missing values are removed). Removing every cell raises an error. The filtered object carries the `filter_qc` audit in `uns['sctidy']['qc_filter']`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -3615,25 +3642,27 @@ Port of R `filter_seurat_qc`: per-batch scuttle MAD filtering on existing obs me
 | `directions` | `_R_DIRECTIONS` | Per-metric `'both'`/`'lower'`/`'higher'`; length 1 is recycled. Default `('both', 'both', 'higher')`. |
 | `log_columns` | `_R_LOG_COLUMNS` | Subset of `qc_columns` evaluated on `log10(x + 1)`; default `('nFeature_RNA', 'nCount_RNA')`. |
 | `return_table` | `True` | Python bool. `True` returns the dict with the qc_table; `False` returns only the filtered object. |
+| `fixed_thresholds` | `None` | `None` uses MAD outliers. A nonempty mapping `{metric: (min, max)}` on the raw scale (`None`/NaN for an open side, at least one finite bound, `min <= max`) switches to inclusive fixed thresholds for those columns only; `qc_columns`, `n_mads`, `directions` and `log_columns` are then ignored, as in R. |
 | `overwrite` | `False` | Must be `True` when a `qc_filter` record already exists. |
 | `inplace` | `False` | When `True`, the input is filtered in place (checked first on a read-only report so an all-removed result leaves it untouched). |
 
-**Returns:** With `return_table=True`, a `dict` with keys `obj_filtered` (filtered object), `qc_table` (DataFrame: `cell_id`, the QC and batch columns, `outlier_<metric>` (outlier or missing), `missing_<metric>`, `is_outlier`) and `outlier_cells` (list of cell IDs). Otherwise the filtered object.
+**Returns:** With `return_table=True`, a `dict` with keys `obj_filtered` (filtered object), `qc_table` (DataFrame: `cell_id`, the QC and batch columns, `outlier_<metric>` (outlier or missing), `missing_<metric>`, `is_outlier`), `outlier_cells` (list of cell IDs) and `thresholds` (DataFrame: `metric`, `batch` (`None` without batch or for fixed thresholds), `method` (`'mad'`/`'fixed'`), `scale`, `lower`, `upper` on the raw scale; NaN = no bound, or a batch without valid values). Otherwise the filtered object.
 
 **Example:**
 
 ```python
 from sctidy.sc_qc_filter import filter_seurat_qc
 qc_result = filter_seurat_qc(adata, batch_column='sample', n_mads=4)
+fixed = filter_seurat_qc(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
 ```
 
 #### `run_seurat_qc_report`
 
 ```python
-run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, overwrite=False)
+run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
 ```
 
-Returns the list produced by R `run_seurat_qc_report` as one dict: it runs `filter_seurat_qc`, builds summary tables and three plotnine plots. The input is unchanged. R's printed preview and file outputs are not part of this API.
+Returns the list produced by R `run_seurat_qc_report` as one dict: it runs `filter_seurat_qc`, builds summary tables, three plotnine plots and before/after `plot_seurat_qc_overview` figures on shared axes, so the change made by QC can be compared directly. The input is unchanged. R's printed preview and file outputs are not part of this API.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -3647,9 +3676,10 @@ Returns the list produced by R `run_seurat_qc_report` as one dict: it runs `filt
 | `scatter_x` | `'nCount_RNA'` | Obs metric for the x axis of the before/after scatter plot. |
 | `scatter_y` | `'nFeature_RNA'` | Obs metric for the y axis of the scatter plot. |
 | `facet_column` | `None` | Optional categorical obs column used as an additional facet in all three plots. |
+| `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_seurat_qc`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
 | `overwrite` | `False` | Forwarded to `filter_seurat_qc`; must be `True` when a `qc_filter` record already exists. |
 
-**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`), `obj_filtered`, `qc_table`, `outlier_cells`, `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots` (dict with plotnine `scatter`, `violin`, `density`).
+**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered`, `qc_table`, `outlier_cells`, `thresholds` (as in `filter_seurat_qc`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots` (dict with plotnine `scatter`, `violin`, `density` and the `plot_seurat_qc_overview` compositions `overview_before`/`overview_after` on shared axes).
 
 **Example:**
 
@@ -3823,6 +3853,39 @@ Violin or density plot of QC metrics grouped by the saved outlier flag; values a
 ```python
 from sctidy.sc_qc_plotting import plot_seurat_qc_metrics
 fig = plot_seurat_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
+```
+
+#### `plot_seurat_qc_overview`
+
+```python
+plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
+```
+
+Port of R `plot_seurat_qc_overview`: one figure with the QC metric distributions and cutoffs on top and scatters below. Draw it before QC (optionally with candidate fixed thresholds) and compare with `run_seurat_qc_report(...)['plots']['overview_after']`. Each top panel shows a histogram and density curve (one density curve per batch with `batch_column`), dashed cutoff lines and a subtitle with the cutoffs and the number of valid cells outside them. The bottom row shows `scatter_x` vs `scatter_y` coloured by `color_column` and `color_column` vs `scatter_x`. `log_columns` are drawn on log10(x + 1), the scale of the MAD decision; cutoffs are always given on the raw scale. Read-only.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | `AnnData` or `ScTidyObject` with the QC metrics in `obs`. |
+| `qc_columns` | `('nFeature_RNA', 'nCount_RNA', 'pct_mt')` | Sequence of unique numeric obs columns, one top-row panel each. |
+| `log_columns` | `('nFeature_RNA', 'nCount_RNA')` | Columns drawn on log10(x + 1). |
+| `thresholds` | `None` | `None` (no lines), the `thresholds` table returned by `filter_seurat_qc` / `run_seurat_qc_report`, or `{metric: (min, max)}` on the raw scale (`None` = no bound). |
+| `batch_column` | `None` | Optional obs column; one density curve (and cutoff line colour) per batch. |
+| `scatter_x` | `'nCount_RNA'` | Numeric obs column for the scatter x axis. |
+| `scatter_y` | `'nFeature_RNA'` | Numeric obs column for the first scatter y axis. |
+| `color_column` | `'pct_mt'` | Numeric obs column colouring the first scatter and the y axis of the second; skipped when absent or `None`. |
+| `title` | `None` | Optional figure title (shown with the cell count above the first scatter). |
+| `metric_limits` | `None` | Optional `{column: (min, max)}` axis ranges on the plotted scale, used to share axes between a before and an after figure. |
+| `bins` | `50` | Positive number of histogram bins. |
+| `point_size` | `0.3` | Scatter point size (>= 0). |
+| `point_alpha` | `0.5` | Scatter point transparency in (0, 1]. |
+
+**Returns:** plotnine composition (`Stack` of two rows), sized `(max(4 * n_metrics + 1, 9), 8)` inches; change it with `fig & plotnine.theme(figure_size=(w, h))`.
+
+**Example:**
+
+```python
+from sctidy.sc_qc_plotting import plot_seurat_qc_overview
+fig = plot_seurat_qc_overview(adata, thresholds={'pct_mt': (None, 20)}, title='before QC')
 ```
 
 ### `sctidy.sc_cell_calling`
@@ -11977,6 +12040,33 @@ Ports R `split_seurat_by_ident`: for each label of `identity_column` (first-appe
 ```python
 from sctidy.sc_sample_split import split_by_ident
 per_sample = split_by_ident(adata, source='layer:counts', identity_column='sample', species='human', run_qc=True)
+```
+
+#### `subtract_cells_from_samples`
+
+```python
+subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)
+```
+
+Removes cells already used in subset objects from per-sample objects, as `subtract_cells_from_sample_list.R`. A subset cell name is matched as `<sample_id><separator><barcode>`, where `sample_id` is the single value of `sample_column` in each sample object and `barcode` its cell ID (the naming of per-sample objects merged with a sample prefix). Subset names that match no sample cell are reported with a `UserWarning`, so a naming mismatch cannot silently remove nothing. No QC metrics other than `nCount_RNA`/`nFeature_RNA` are computed.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `samples` | — | Mapping or sequence of per-sample `AnnData`/`ScTidyObject`; each must hold exactly one nonblank value in `sample_column`, unique across samples (mapping keys are not used). |
+| `subsets` | — | One `AnnData`/`ScTidyObject` or a mapping/sequence of them whose cells are removed. |
+| `sample_column` | `'sample_id'` | Obs column holding the sample ID. |
+| `separator` | `'_'` | String between sample ID and barcode in subset cell names. |
+| `source` | `'layer:counts'` | Counts source (`'X'`, `'raw'` or `'layer:<key>'`) used when `rebuild_from_counts`. |
+| `rebuild_from_counts` | `True` | Python bool. `True` returns new objects built only from the remaining raw counts (in `X` and `layers['counts']`) and the original obs, with `nCount_*`/`nFeature_*` recomputed; normalized data, embeddings, graphs and `uns` results computed on the full sample are dropped. `False` returns a plain subset of the original objects. |
+| `drop_empty` | `True` | Python bool. `True` drops samples with no remaining cells with a `UserWarning`; `False` raises instead. |
+
+**Returns:** `dict` with `samples` (`{sample_id: AnnData}` in input order), `summary` (DataFrame: `sample_id`, `n_cells`, `n_removed`, `n_remaining`) and `unmatched_cells` (list of subset cell names that matched no sample cell).
+
+**Example:**
+
+```python
+from sctidy.sc_sample_split import subtract_cells_from_samples
+rest = subtract_cells_from_samples(samples, t_cells, sample_column='sample_id')['samples']
 ```
 
 ### `sctidy.sc_sample_density`

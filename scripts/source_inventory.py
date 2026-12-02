@@ -34,6 +34,8 @@ R_MODULES = {
     'convert_gene_ids_to_symbol': ('gene_annotation_db',),
     'export_seurat_for_cellphonedb': ('sc_cellphonedb',),
     'find_10x_sample_paths': ('object_io',),
+    'load_10x_samples': ('object_io',),
+    'subtract_cells_from_sample_list': ('sc_sample_split',),
     'find_all_cluster_markers': ('sc_markers',),
     'integrate_pyscenic_evidence': ('sc_regulon_evidence',),
     'load_rdata': ('r_object_bridge', 'object_io'),

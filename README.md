@@ -2,7 +2,7 @@
 
 ScTidy contains tidy-style facades and analysis helpers for AnnData workflows.
 Modules live in the `sctidy` package and are imported explicitly, e.g.
-`from sctidy.sc_qc import calculate_qc`. The wheel is a pre-release (0.1.0).
+`from sctidy.sc_qc import calculate_qc`. The wheel is a pre-release (0.1.1).
 
 ## Installation
 

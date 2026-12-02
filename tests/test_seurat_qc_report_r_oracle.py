@@ -95,6 +95,9 @@ def _data(seed=20261122):
 def _r(v):
     if v is None:
         return 'NULL'
+    if isinstance(v, dict):                 # fixed_thresholds: list(metric = c(min, max)), None -> NA
+        return 'list(' + ', '.join(f'{json.dumps(k)} = c(' + ', '.join(
+            'NA_real_' if x is None else _r(x) for x in pair) + ')' for k, pair in v.items()) + ')'
     if isinstance(v, bool):
         return 'TRUE' if v else 'FALSE'
     if isinstance(v, str):
@@ -126,6 +129,11 @@ FILTER = {
     'defaults_batch': dict(batch_column='orig.ident', n_mads=2),
     'factor_batch': dict(batch_column='group', n_mads=1.5, directions=['lower', 'both', 'higher'],
                          log_columns=['nCount_RNA']),
+    # Inclusive raw-scale bounds: score -3/3 and log_metric 999 sit exactly on a bound.
+    'fixed_batch': dict(batch_column='orig.ident',
+                        fixed_thresholds={'score': (-3., 3.), 'log_metric': (None, 999.)}),
+    'fixed_nobatch': dict(batch_column=None, n_mads=-1,     # n_mads unused with fixed thresholds
+                          fixed_thresholds={'nFeature_RNA': (5, None), 'pct_mt': (float('nan'), 30.)}),
 }
 PREVIEW = {
     'design_batch': DESIGN,
@@ -139,6 +147,8 @@ REPORT = {
     'report_nobatch': dict(batch_column=None, n_mads=2),
     'report_factor': dict(batch_column='group', n_mads=2.5, scatter_x='nCount_RNA', scatter_y='pct_mt',
                           facet_column='celltype'),
+    'report_fixed': dict(batch_column='orig.ident', facet_column='celltype',
+                         fixed_thresholds={'score': (-3., 3.), 'pct_mt': (None, 30.)}),
 }
 ERRORS = {
     'nmads_zero': ('filter_seurat_qc', dict(n_mads=0)),
@@ -159,6 +169,14 @@ ERRORS = {
     'batch_with_na': ('filter_seurat_qc', dict(batch_column='badbatch')),
     'batch_missing': ('filter_seurat_qc', dict(batch_column='nobatchcol')),
     'all_removed': ('filter_seurat_qc', dict(qc_columns=['allna'], directions=['both'], log_columns=[])),
+    'fixed_empty': ('filter_seurat_qc', dict(fixed_thresholds={})),
+    'fixed_both_na': ('filter_seurat_qc', dict(fixed_thresholds={'score': (None, None)})),
+    'fixed_min_gt_max': ('filter_seurat_qc', dict(fixed_thresholds={'score': (3., -3.)})),
+    'fixed_inf': ('filter_seurat_qc', dict(fixed_thresholds={'score': (0., float('inf'))})),
+    'fixed_length': ('filter_seurat_qc', dict(fixed_thresholds={'score': [0.]})),
+    'fixed_missing_column': ('filter_seurat_qc', dict(fixed_thresholds={'nope': (0., 1.)})),
+    'fixed_non_numeric': ('filter_seurat_qc', dict(fixed_thresholds={'celltype': (0., 1.)})),
+    'fixed_all_removed': ('filter_seurat_qc', dict(fixed_thresholds={'score': (100., None)})),
     'preview_bad_nmads': ('preview_seurat_qc', dict(n_mads=0)),
     'report_empty_sample': ('run_seurat_qc_report', dict(sample_name='', verbose=False)),
 }
@@ -197,6 +215,18 @@ preview_full <- function(qc, batch, nmads, dirs, logs) {
   }
   out
 }
+# Overview: per top panel subtitle + dashed cutoff positions; scatter limits; first-scatter colour limits.
+overview <- function(p) {
+  top <- lapply(seq_len(length(p[[1]]$patches$plots) + 1L), function(i) p[[1]][[i]])
+  list(subtitle = vapply(top, function(q) q$labels$subtitle, ""),
+       title = vapply(top, function(q) q$labels$title, ""),
+       vlines = lapply(top, function(q) num(sort(unlist(lapply(Filter(function(l) inherits(l$geom, "GeomVline"), q$layers),
+                                                          function(l) l$data$xintercept %||% l$data$x))))),
+       xlim = lapply(top, function(q) num(q$coordinates$limits$x %||% c(NA, NA))),
+       scatter_x = num(p[[2]][[1]]$coordinates$limits$x %||% c(NA, NA)),
+       scatter_y = num(p[[2]][[1]]$coordinates$limits$y %||% c(NA, NA)),
+       n_scatter = length(p[[2]]$patches$plots) + 1L)
+}
 err <- function(expr) tryCatch({ suppressWarnings(suppressMessages(force(expr))); FALSE }, error = function(e) TRUE)
 res <- list(meta = enc(s@meta.data[c("nCount_RNA", "nFeature_RNA", "pct_mt", "pct_rb")]), filter = list(),
             filter_object = NULL, preview = list(), report = list(), errors = list())
@@ -210,7 +240,7 @@ def _r_body():
     for name, kw in FILTER.items():
         lines.append(f'r <- suppressWarnings(suppressMessages({_call("filter_seurat_qc", kw)}))')
         lines.append(f'res$filter[["{name}"]] <- list(qc_table = enc(r$qc_table), outlier_cells = as.character(r$outlier_cells), '
-                     'kept = as.character(colnames(r$obj_filtered)))')
+                     'kept = as.character(colnames(r$obj_filtered)), thresholds = enc(r$thresholds))')
     lines.append('o <- suppressWarnings(suppressMessages(' +
                  _call('filter_seurat_qc', dict(DESIGN, return_table=False)) + '))')
     lines.append('res$filter_object <- list(class = class(o)[1], kept = as.character(colnames(o)))')
@@ -228,7 +258,7 @@ def _r_body():
         lines.append(f'''x <- {_r(kw.get("scatter_x", "nCount_RNA"))}; y <- {_r(kw.get("scatter_y", "nFeature_RNA"))}
 sc_cols <- intersect(c("cell", x, y, "is_outlier", ".plot_facet"), names(r$plots$scatter[[1]]$data))
 res$report[["{name}"]] <- list(sample_name = r$sample_name,
-  params = lapply(r$params, function(v) if (is.null(v)) "NULL" else if (is.double(v)) num(v) else as.character(v)),
+  params = lapply(r$params, function(v) if (is.null(v)) "NULL" else if (is.list(v)) lapply(v, num) else if (is.double(v)) num(v) else as.character(v)),
   qc_table = enc(r$qc_table), outlier_cells = as.character(r$outlier_cells), kept = as.character(colnames(r$obj_filtered)),
   summary_table = enc(r$summary_table), metric_summary_table = enc(r$metric_summary_table),
   batch_summary_table = enc(r$batch_summary_table),
@@ -237,7 +267,8 @@ res$report[["{name}"]] <- list(sample_name = r$sample_name,
   violin = enc(r$plots$violin$data[long_cols(r$plots$violin$data)]), violin_layout = lay(r$plots$violin),
   violin_labs = labs_of(r$plots$violin),
   density = enc(r$plots$density$data[long_cols(r$plots$density$data)]), density_layout = lay(r$plots$density),
-  density_labs = labs_of(r$plots$density))''')
+  density_labs = labs_of(r$plots$density), thresholds = enc(r$thresholds),
+  overview_before = overview(r$plots$overview_before), overview_after = overview(r$plots$overview_after))''')
     for name, (fn, kw) in ERRORS.items():
         lines.append(f'res$errors[["{name}"]] <- err({_call(fn, kw)})')
     return '\n'.join(lines)
@@ -312,6 +343,40 @@ def _check_frame(got, want, label):
             assert _values(ser) == exp, f'{label}.{col}'
 
 
+def _limits(coord, axis):
+    lim = getattr(coord, 'limits', None)
+    v = getattr(lim, axis, None) if lim is not None else None
+    return [np.nan, np.nan] if v is None else [float(x) for x in v]
+
+
+def _num(values):
+    return np.array([np.nan if v == 'NA' else float(v) for v in values], dtype=float)
+
+
+def _check_overview(fig, want, label):
+    """plot_seurat_qc_overview vs R: top-panel titles, subtitles (cutoffs and
+    outside counts), dashed cutoff positions and shared axis limits."""
+    from plotnine import geom_vline
+    from plotnine import ggplot
+    top, bottom = ([row] if isinstance(row, ggplot) else [row[i] for i in range(len(row))]
+                   for row in (fig[0], fig[1]))
+    panels = top
+    assert [p.labels.title for p in panels] == want['title'], label
+    assert [p.labels.subtitle for p in panels] == want['subtitle'], label
+    for p, vl, xl in zip(panels, want['vlines'], want['xlim']):
+        got = sorted(float(v) for l in p.layers if isinstance(l.geom, geom_vline)
+                     for v in l.geom.data['x'])
+        np.testing.assert_allclose(got, _num(vl), rtol=1e-12, atol=0, err_msg=label)
+        np.testing.assert_allclose(_limits(p.coordinates, 'x'), _num(xl), rtol=1e-12, atol=0,
+                                   equal_nan=True, err_msg=label)
+    assert len(bottom) == want['n_scatter'][0], label
+    first = bottom[0]
+    np.testing.assert_allclose(_limits(first.coordinates, 'x'), _num(want['scatter_x']), rtol=1e-12,
+                               equal_nan=True, err_msg=label)
+    np.testing.assert_allclose(_limits(first.coordinates, 'y'), _num(want['scatter_y']), rtol=1e-12,
+                               equal_nan=True, err_msg=label)
+
+
 def _quiet(fn, *args, **kw):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
@@ -332,8 +397,9 @@ def test_filter_seurat_qc_matches_r(oracle, name):
     before = a.obs.copy(deep=True)
     got = _quiet(filter_seurat_qc, a, **_py_kw(FILTER[name]))
     w = want['filter'][name]
-    assert set(got) == {'obj_filtered', 'qc_table', 'outlier_cells'}
+    assert list(got) == ['obj_filtered', 'qc_table', 'outlier_cells', 'thresholds']
     _check_frame(got['qc_table'], w['qc_table'], name)
+    _check_frame(got['thresholds'], w['thresholds'], name + '.thresholds')
     assert got['outlier_cells'] == w['outlier_cells']
     assert 0 < len(w['outlier_cells']) < a.n_obs                   # non-trivial decision
     assert got['obj_filtered'].obs_names.tolist() == w['kept']
@@ -432,7 +498,7 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
     before = a.obs.copy(deep=True)
     got = _quiet(run_seurat_qc_report, a, **kw)
     w = want['report'][name]
-    assert list(got) == ['sample_name', 'params', 'obj_filtered', 'qc_table', 'outlier_cells',
+    assert list(got) == ['sample_name', 'params', 'obj_filtered', 'qc_table', 'outlier_cells', 'thresholds',
                          'summary_table', 'metric_summary_table', 'batch_summary_table', 'plots']
     assert got['sample_name'] == w['sample_name'][0]
     params = got['params']
@@ -441,6 +507,11 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
         assert params[key] == w['params'][key], key
     assert (params['batch_col'] or 'NULL') == R_COLS.get(w['params']['batch_col'][0], w['params']['batch_col'][0])
     assert float(params['nmads']) == float(w['params']['nmads'][0])
+    if w['params']['fixed_thresholds'] == ['NULL']:
+        assert params['fixed_thresholds'] is None
+    else:
+        assert {k: ['NA' if b is None else '%.17g' % b for b in pair]
+                for k, pair in params['fixed_thresholds'].items()} == w['params']['fixed_thresholds']
     _check_frame(got['qc_table'], w['qc_table'], name + '.qc_table')
     assert got['outlier_cells'] == w['outlier_cells']
     assert got['obj_filtered'].obs_names.tolist() == w['kept']
@@ -465,7 +536,10 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
     pd.testing.assert_frame_equal(a.obs, before)
 
     plots = got['plots']
-    assert list(plots) == ['scatter', 'violin', 'density']
+    assert list(plots) == ['scatter', 'violin', 'density', 'overview_before', 'overview_after']
+    _check_frame(got['thresholds'], w['thresholds'], name + '.thresholds')
+    for key in ('overview_before', 'overview_after'):
+        _check_overview(plots[key], w[key], f'{name}.{key}')
     x, y = kw.get('scatter_x', 'nCount_RNA'), kw.get('scatter_y', 'nFeature_RNA')
     data = plots['scatter'].data
     for stage, key in (('Before filtering', 'scatter_before'), ('After filtering', 'scatter_after')):

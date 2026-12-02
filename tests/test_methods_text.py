@@ -7,6 +7,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
+import sctidy
 
 from sctidy import _methods_registry as registry
 from sctidy._threads import single_threaded
@@ -52,7 +53,7 @@ def test_deterministic_and_versioned():
             != '') and first.MethodsText() == methods_text(first)
     text = methods_text(first)
     assert text == methods_text(second) == methods_text(first)
-    assert 'ScTidy 0.1.0' in text and f'AnnData {ad.__version__}' in text
+    assert f'ScTidy {sctidy.__version__}' in text and f'AnnData {ad.__version__}' in text
     assert f'Scanpy {scanpy.__version__}' in text
     assert 'with target_sum=1000.' in text and 'target_sum=1000.0' not in text and 'source=' not in text
     assert re.search(r'\d{4}-\d{2}-\d{2}T', text) is None

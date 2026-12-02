@@ -10,6 +10,7 @@ from scipy import io, sparse
 from sctidy.sc_tidy_object import ScTidyObject
 from sctidy.single_cell import _copy_metadata
 from sctidy._threads import single_threaded
+from sctidy._species import DEFAULT_SPECIES
 # Public re-exports: column renaming applied by the readers (rename_columns=True).
 from sctidy.column_names import (standardize_column_names, ColumnsRenamedWarning,  # noqa: F401
                                  _rename_read, _rename_reads)
@@ -376,6 +377,171 @@ def find_10x_sample_paths(data_directory, *, layout='auto',
     if not found:
         raise ValueError(f"no 10x samples found in {root} (layout={layout!r})")
     return {k: str(found[k]) for k in sorted(found)}
+
+
+def _r_make_unique(names):
+    """R ``make.unique(names)``: later duplicates get ``.1``, ``.2``, ... avoiding existing names."""
+    seen, first, counter, out = set(names), set(), {}, list(names)
+    for i, name in enumerate(names):
+        if name not in first:
+            first.add(name)
+            continue
+        k = counter.get(name, 1)
+        while f'{name}.{k}' in seen:
+            k += 1
+        out[i] = f'{name}.{k}'
+        seen.add(out[i])
+        counter[name] = k + 1
+    return out
+
+
+def _read_10x_directory(path, sample_id, gene_expression_name):
+    """Seurat ``Read10X(data.dir)`` for one directory -> (features x cells CSC, symbols, barcodes).
+
+    Feature names are column 2 (symbols; ``NA`` replaced by the column-1 ID) made unique with R
+    ``make.unique``; several feature types (column 3) keep only ``gene_expression_name``.
+    """
+    p = Path(path)
+    picks = {}
+    for kind, regex in (('matrix', r'^matrix\.mtx(\.gz)?$'), ('barcodes', r'^barcodes\.tsv(\.gz)?$'),
+                        ('features', r'^(features|genes)\.tsv(\.gz)?$')):
+        hits = sorted(f for f in p.iterdir() if f.is_file() and re.match(regex, f.name))
+        if len(hits) != 1:
+            raise ValueError(f'sample {sample_id}: expected one {kind} file in {p}, found {len(hits)}')
+        picks[kind] = hits[0]
+    with _open(picks['matrix'], 'rb') as handle:
+        matrix = sparse.csc_matrix(io.mmread(handle))
+    barcodes = pd.read_csv(picks['barcodes'], sep='\t', header=None, dtype=str,
+                           keep_default_na=False).iloc[:, 0].tolist()
+    features = pd.read_csv(picks['features'], sep='\t', header=None, dtype=str, keep_default_na=False)
+    if matrix.shape != (len(features), len(barcodes)):
+        raise ValueError(f'sample {sample_id}: matrix dimensions do not match features/barcodes')
+    ids = features.iloc[:, 0].tolist()
+    symbols = features.iloc[:, 1].tolist() if features.shape[1] > 1 else list(ids)
+    symbols = [i if s == 'NA' else s for s, i in zip(symbols, ids)]   # Read10X NA replacement
+    symbols = _r_make_unique(symbols)
+    if features.shape[1] > 2:
+        types = features.iloc[:, 2].to_numpy()
+        levels = sorted(set(types))
+        if len(levels) > 1:
+            if gene_expression_name not in levels:
+                raise ValueError(f'sample {sample_id}: Read10X returned modalities {", ".join(levels)} '
+                                 f"without '{gene_expression_name}'")
+            keep = np.flatnonzero(types == gene_expression_name)
+            matrix = matrix[keep]
+            symbols = [symbols[i] for i in keep]
+    _check_counts(matrix)
+    return matrix, symbols, barcodes
+
+
+@single_threaded
+def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200,
+                     gene_expression_name='Gene Expression', sample_column='sample_id',
+                     add_qc_metrics=True):
+    """Read several 10x count directories into a ``{sample_id: AnnData}`` dict (load_10x_samples.R).
+
+    Each directory is read like Seurat ``Read10X`` (feature names are the symbols of column 2, made
+    unique with R ``make.unique``; underscores become dashes as in ``CreateSeuratObject``) and
+    filtered like ``CreateSeuratObject(min.cells, min.features)``: first cells with fewer than
+    ``min_features`` detected genes are dropped, then genes detected in fewer than ``min_cells`` of
+    the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not
+    merged; pass the dict to per-sample steps, or concatenate it with ``anndata.concat``.
+
+    Parameters
+    ----------
+    sample_paths : required
+        Mapping ``sample_id -> directory`` (e.g. from ``find_10x_sample_paths``) or a sequence of
+        directories, whose basenames are then the sample IDs. Each directory holds
+        ``matrix.mtx(.gz)``, ``barcodes.tsv(.gz)`` and ``features.tsv(.gz)``/``genes.tsv``. IDs
+        must be unique nonblank strings.
+    species : default DEFAULT_SPECIES
+        ``'human'`` or ``'mouse'``; gene patterns of ``add_seurat_qc_metrics``. When omitted, human
+        is used and mouse-like gene names emit a ``UserWarning``.
+    min_cells : default 3
+        Non-negative number; genes detected in fewer cells are removed (``min.cells``).
+    min_features : default 200
+        Non-negative number; cells with fewer detected genes are removed (``min.features``).
+    gene_expression_name : default 'Gene Expression'
+        Feature type kept when the features file lists several types (column 3).
+    sample_column : default 'sample_id'
+        Obs column receiving the sample ID.
+    add_qc_metrics : default True
+        Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with
+        ``add_seurat_qc_metrics``.
+
+    Returns
+    -------
+    ``dict`` mapping sample ID -> ``AnnData`` (cells x genes, input order), with raw counts in
+    ``X`` and ``layers['counts']`` (sparse) and obs ``sample_column``, ``nCount_RNA``,
+    ``nFeature_RNA`` (plus the three percentages when ``add_qc_metrics=True``).
+
+    Examples
+    --------
+    >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
+    >>> samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
+    """
+    import numbers
+    from collections.abc import Mapping
+    from sctidy.sc_qc import add_seurat_qc_metrics
+    if isinstance(sample_paths, Mapping):
+        items = [(k, v) for k, v in sample_paths.items()]
+    elif isinstance(sample_paths, (str, Path)) or not hasattr(sample_paths, '__iter__'):
+        raise TypeError('sample_paths must be a mapping sample_id -> directory or a sequence of directories')
+    else:
+        items = [(Path(v).name, v) for v in sample_paths]
+    if not items:
+        raise ValueError('sample_paths must not be empty')
+    ids = [k for k, _ in items]
+    if (any(not isinstance(k, str) or not k.strip() for k in ids) or len(set(ids)) != len(ids)):
+        raise ValueError('sample IDs (mapping keys or directory basenames) must be unique and nonblank')
+    missing = [str(v) for _, v in items if not isinstance(v, (str, Path)) or not Path(v).is_dir()]
+    if missing:
+        raise ValueError('directories not found: ' + ', '.join(missing))
+    for name, value in (('min_cells', min_cells), ('min_features', min_features)):
+        if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+                or not np.isfinite(value) or value < 0):
+            raise ValueError(f'{name} must be one finite non-negative number')
+    for name, value in (('sample_column', sample_column), ('gene_expression_name', gene_expression_name)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f'{name} must be one nonblank string')
+    if sample_column in ('nCount_RNA', 'nFeature_RNA', 'pct_mt', 'pct_hb', 'pct_rb'):
+        raise ValueError(f'sample_column {sample_column!r} collides with a QC column')
+    if type(add_qc_metrics) is not bool:
+        raise TypeError('add_qc_metrics must be Python bool')
+    out = {}
+    for sample_id, path in items:
+        matrix, symbols, barcodes = _read_10x_directory(path, sample_id, gene_expression_name)
+        symbols = [s.replace('_', '-') for s in symbols]       # CreateSeuratObject feature names
+        if len(set(symbols)) != len(symbols):
+            raise ValueError(f'sample {sample_id}: feature names are not unique after replacing "_" by "-"')
+        if len(set(barcodes)) != len(barcodes) or any(not b.strip() for b in barcodes):
+            raise ValueError(f'sample {sample_id}: barcodes must be unique and nonblank')
+        detected = matrix.copy()
+        detected.data = (detected.data > 0).astype(np.int64)
+        cells = np.arange(matrix.shape[1])
+        if min_features > 0:                                   # SeuratObject: cells first
+            cells = np.flatnonzero(np.asarray(detected.sum(axis=0)).ravel() >= min_features)
+            matrix, detected = matrix[:, cells], detected[:, cells]
+        genes = np.arange(matrix.shape[0])
+        if min_cells > 0:
+            genes = np.flatnonzero(np.asarray(detected.sum(axis=1)).ravel() >= min_cells)
+            matrix, detected = matrix[genes], detected[genes]
+        if matrix.shape[1] == 0:
+            raise ValueError(f'sample {sample_id} has no cells left after min_features = {min_features}')
+        x = sparse.csr_matrix(matrix.T)
+        obs = pd.DataFrame({sample_column: [sample_id] * x.shape[0],
+                            'nCount_RNA': np.asarray(x.sum(axis=1), dtype=float).ravel(),
+                            'nFeature_RNA': np.asarray(detected.sum(axis=0)).ravel().astype(np.int64)},
+                           index=pd.Index([barcodes[i] for i in cells]))
+        a = ad.AnnData(x, obs=obs, var=pd.DataFrame(index=pd.Index([symbols[i] for i in genes])))
+        a.layers['counts'] = a.X.copy()
+        a.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
+                           'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0',
+                           'import': {'format': '10x-mtx', 'path': str(Path(path).resolve())}}
+        if add_qc_metrics:
+            a = add_seurat_qc_metrics(a, source='layer:counts', species=species)
+        out[sample_id] = a
+    return out
 
 
 @single_threaded

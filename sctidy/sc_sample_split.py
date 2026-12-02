@@ -386,3 +386,136 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     if return_qc_report:
         return {'objects': children, 'qc_reports': reports}
     return children
+
+
+@single_threaded
+def subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_',
+                                source='layer:counts', rebuild_from_counts=True, drop_empty=True):
+    """Remove cells already used in subset objects from per-sample objects
+    (subtract_cells_from_sample_list.R).
+
+    A subset cell name is matched as ``<sample_id><separator><barcode>``, where ``sample_id`` is the
+    single value of ``sample_column`` in each sample object and ``barcode`` its cell ID (the naming
+    of per-sample objects merged with a sample prefix). Subset names that match no sample cell are
+    reported with a ``UserWarning``, so a naming mismatch cannot silently remove nothing. No QC
+    metrics other than ``nCount_RNA``/``nFeature_RNA`` are computed.
+
+    Parameters
+    ----------
+    samples : required
+        Mapping or sequence of per-sample ``AnnData``/``ScTidyObject``; each must hold exactly one
+        nonblank value in ``sample_column``, unique across samples (mapping keys are not used).
+    subsets : required
+        One ``AnnData``/``ScTidyObject`` or a mapping/sequence of them whose cells are removed.
+    sample_column : default 'sample_id'
+        Obs column holding the sample ID.
+    separator : default '_'
+        String between sample ID and barcode in subset cell names.
+    source : default 'layer:counts'
+        Counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) used when ``rebuild_from_counts``.
+    rebuild_from_counts : default True
+        Python bool. ``True`` returns new objects built only from the remaining raw counts (in
+        ``X`` and ``layers['counts']``) and the original obs, with ``nCount_*``/``nFeature_*``
+        recomputed; normalized data, embeddings, graphs and ``uns`` results computed on the full
+        sample are dropped. ``False`` returns a plain subset of the original objects.
+    drop_empty : default True
+        Python bool. ``True`` drops samples with no remaining cells with a ``UserWarning``;
+        ``False`` raises instead.
+
+    Returns
+    -------
+    ``dict`` with ``samples`` (``{sample_id: AnnData}`` in input order), ``summary`` (DataFrame:
+    ``sample_id``, ``n_cells``, ``n_removed``, ``n_remaining``) and ``unmatched_cells`` (list of
+    subset cell names that matched no sample cell).
+
+    Examples
+    --------
+    >>> from sctidy.sc_sample_split import subtract_cells_from_samples
+    >>> rest = subtract_cells_from_samples(samples, t_cells, sample_column='sample_id')['samples']
+    """
+    from collections.abc import Mapping
+    import anndata as ad
+    from scipy import sparse
+    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sample_analysis import _counts
+
+    def native(value, label):
+        value = value.adata if isinstance(value, ScTidyObject) else value
+        if not isinstance(value, ad.AnnData):
+            raise TypeError(f'{label} must contain AnnData or ScTidyObject objects')
+        return value
+
+    def objects(value, label, single_ok):
+        if single_ok and isinstance(value, (ad.AnnData, ScTidyObject)):
+            value = [value]
+        if isinstance(value, Mapping):
+            value = list(value.values())
+        if isinstance(value, (str, bytes, ad.AnnData, ScTidyObject)) or not hasattr(value, '__iter__'):
+            raise TypeError(f'{label} must be a nonempty mapping or sequence of objects')
+        value = [native(v, label) for v in value]
+        if not value:
+            raise ValueError(f'{label} must not be empty')
+        return value
+
+    for name, value in (('rebuild_from_counts', rebuild_from_counts), ('drop_empty', drop_empty)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    if not isinstance(separator, str):
+        raise TypeError('separator must be one string')
+    if not isinstance(sample_column, str) or not sample_column.strip():
+        raise ValueError('sample_column must be one nonblank string')
+    sample_list = objects(samples, 'samples', False)
+    subset_list = objects(subsets, 'subsets', True)
+    ids = []
+    for i, a in enumerate(sample_list, 1):
+        if sample_column not in a.obs:
+            raise ValueError(f'sample {i} has no obs column {sample_column!r}')
+        values = pd.unique(a.obs[sample_column].astype(object))
+        if (len(values) != 1 or pd.isna(values[0]) or not str(values[0]).strip()):
+            raise ValueError(f'sample {i} must have exactly one nonmissing {sample_column!r} value; '
+                             f'found: {", ".join(map(str, values))}')
+        ids.append(str(values[0]))
+    duplicated = sorted({x for x in ids if ids.count(x) > 1})
+    if duplicated:
+        raise ValueError('duplicated sample IDs in samples: ' + ', '.join(duplicated))
+    subset_cells = list(dict.fromkeys(str(c) for s in subset_list for c in s.obs_names))
+    wanted = set(subset_cells)
+    matched, result, rows = set(), {}, []
+    for sample_id, a in zip(ids, sample_list):
+        cells = a.obs_names.astype(str)
+        prefixed = [f'{sample_id}{separator}{c}' for c in cells]
+        removed = np.array([p in wanted for p in prefixed], dtype=bool)
+        matched.update(p for p, r in zip(prefixed, removed) if r)
+        keep = np.flatnonzero(~removed)
+        rows.append({'sample_id': sample_id, 'n_cells': a.n_obs, 'n_removed': int(removed.sum()),
+                     'n_remaining': int(keep.size)})
+        if keep.size == 0:
+            if not drop_empty:
+                raise ValueError(f'sample {sample_id} has no remaining cells')
+            warnings.warn(f'sample {sample_id} has no remaining cells and is dropped.', UserWarning,
+                          skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+            continue
+        if rebuild_from_counts:
+            counts, var = _counts(a, source)
+            counts = counts[keep]
+            obs = a.obs.iloc[keep].copy()
+            obs = obs.loc[:, [c for c in obs.columns if not re.match(r'^(nCount|nFeature)_', str(c))]]
+            obs['nCount_RNA'] = np.asarray(counts.sum(axis=1), dtype=float).ravel()
+            obs['nFeature_RNA'] = np.diff(sparse.csr_matrix(counts > 0).indptr).astype(np.int64)
+            child = ad.AnnData(counts, obs=obs, var=var)
+            child.layers['counts'] = counts.copy()
+            child.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
+                                   'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0'}
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', UserWarning)
+                child = subset(a, obs_ids=a.obs_names[keep])
+        result[sample_id] = child
+    unmatched = [c for c in subset_cells if c not in matched]
+    if unmatched:
+        warnings.warn(f'{len(unmatched)} of {len(subset_cells)} subset cell names matched no sample cell '
+                      f'(expected <{sample_column}>{separator}<barcode>); first: {", ".join(unmatched[:3])}',
+                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    return {'samples': result, 'summary': pd.DataFrame(rows, columns=['sample_id', 'n_cells',
+                                                                      'n_removed', 'n_remaining']),
+            'unmatched_cells': unmatched}

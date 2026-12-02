@@ -3680,6 +3680,7 @@
     "public": {
       "read_sc_objects": "paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True",
       "find_10x_sample_paths": "data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None",
+      "load_10x_samples": "sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
       "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options"
     },
@@ -3695,6 +3696,8 @@
       "_matrix_dir_in_sample",
       "_samples_from_subdirectories",
       "_samples_from_prefixed",
+      "_r_make_unique",
+      "_read_10x_directory",
       "_create_bulk",
       "_open",
       "_check_counts",
@@ -3714,6 +3717,9 @@
       "_read_bulk"
     ],
     "internal_from_imports": {
+      "_species": [
+        "DEFAULT_SPECIES"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3727,6 +3733,9 @@
         "_read_r_adata",
         "_read_r_object",
         "_seurat_batch_catalog"
+      ],
+      "sc_qc": [
+        "add_seurat_qc_metrics"
       ],
       "sc_tidy_object": [
         "ScTidyObject"
@@ -3743,6 +3752,7 @@
     "top_level_functions": {
       "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)",
       "find_10x_sample_paths": "find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)",
+      "load_10x_samples": "load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True)",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
       "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)"
     }
@@ -5388,8 +5398,8 @@
     "public": {
       "filter_qc": "data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object'",
       "preview_seurat_qc": "data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS",
-      "filter_seurat_qc": "data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, overwrite=False, inplace=False",
-      "run_seurat_qc_report": "data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, overwrite=False"
+      "filter_seurat_qc": "data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False",
+      "run_seurat_qc_report": "data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False"
     },
     "private": [
       "_default_metrics",
@@ -5405,10 +5415,13 @@
       "_candidate",
       "_filter_qc",
       "_r_qc_options",
+      "_r_reserved",
+      "_r_fixed_thresholds",
       "_r_native",
       "_r_engine",
       "_r_columns",
       "_r_qc_table",
+      "_r_thresholds",
       "_r_levels"
     ],
     "internal_from_imports": {
@@ -5427,7 +5440,9 @@
         "_memory_only"
       ],
       "sc_qc_plotting": [
+        "_overview_limits",
         "plot_seurat_qc_metrics",
+        "plot_seurat_qc_overview",
         "plot_seurat_qc_scatter",
         "prepare_seurat_qc_plots"
       ],
@@ -5447,8 +5462,8 @@
     "top_level_functions": {
       "filter_qc": "filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')",
       "preview_seurat_qc": "preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)",
-      "filter_seurat_qc": "filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, overwrite=False, inplace=False)",
-      "run_seurat_qc_report": "run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, overwrite=False)"
+      "filter_seurat_qc": "filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)",
+      "run_seurat_qc_report": "run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)"
     }
   },
   "sc_qc_flags": {
@@ -5506,12 +5521,17 @@
     "public": {
       "prepare_seurat_qc_plots": "metadata, qc_table=None",
       "plot_seurat_qc_scatter": "table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None",
-      "plot_seurat_qc_metrics": "table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None"
+      "plot_seurat_qc_metrics": "table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None",
+      "plot_seurat_qc_overview": "data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5"
     },
     "private": [
       "_style",
       "_columns",
-      "_plot_facet"
+      "_plot_facet",
+      "_overview_thresholds",
+      "_plotted",
+      "_overview_limits",
+      "_fmt"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -5529,7 +5549,9 @@
         "_facet_levels"
       ],
       "sc_qc_filter": [
-        "_r_levels"
+        "_r_fixed_thresholds",
+        "_r_levels",
+        "_r_native"
       ],
       "sc_regulon_io": [
         "_ids",
@@ -5543,7 +5565,8 @@
     "top_level_functions": {
       "prepare_seurat_qc_plots": "prepare_seurat_qc_plots(metadata, qc_table=None)",
       "plot_seurat_qc_scatter": "plot_seurat_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)",
-      "plot_seurat_qc_metrics": "plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)"
+      "plot_seurat_qc_metrics": "plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)",
+      "plot_seurat_qc_overview": "plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)"
     }
   },
   "sc_regulon_annotation": {
@@ -6131,7 +6154,8 @@
       "split_by_sample": "data, *, sample_column, missing='error', keep_metadata_columns=None",
       "rename_cells_to_barcode": "data",
       "remove_cell_prefix": "data, *, prefix=None, identity_column='sample_id'",
-      "split_by_ident": "data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False"
+      "split_by_ident": "data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False",
+      "subtract_cells_from_samples": "samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True"
     },
     "private": [
       "_detach_split",
@@ -6147,6 +6171,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "sample_analysis": [
+        "_counts"
       ],
       "sc_integration": [
         "_copy_uns"
@@ -6175,7 +6202,8 @@
       "split_by_sample": "split_by_sample(data, *, sample_column, missing='error', keep_metadata_columns=None)",
       "rename_cells_to_barcode": "rename_cells_to_barcode(data)",
       "remove_cell_prefix": "remove_cell_prefix(data, *, prefix=None, identity_column='sample_id')",
-      "split_by_ident": "split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)"
+      "split_by_ident": "split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)",
+      "subtract_cells_from_samples": "subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)"
     }
   },
   "sc_sctransform": {
