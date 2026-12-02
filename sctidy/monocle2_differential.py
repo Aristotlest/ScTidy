@@ -660,7 +660,8 @@ def select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype',
                                    relative_expression=True, count_mode='integer'):
     """R-wrapper HVG -> one relaxation -> DE cap -> BH/FDR -> HVG fallback.
 
-    Fallback without significance uses original HVG row order, first 1000.
+    HVGs are ranked by empirical dispersion (stable ties); fallback without significance
+    uses the first 1000 of that ranking.
     Single group uses all HVGs with warning (explicit failed-DE policy).
     No hidden file writes or generic-formula support.
 
@@ -709,10 +710,11 @@ def select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype',
     genes = hvg['genes']
     if not genes:
         raise ValueError('no highly variable genes after one relaxation')
-    candidates = genes
-    if len(genes) > cap:
-        candidates = prepared['feature_stats'].loc[genes, 'dispersion_empirical'].sort_values(
-            ascending=False, kind='stable').index[:cap].tolist()
+    # Rank HVGs by empirical dispersion (stable ties) as the R wrapper does, so the
+    # DE cap and the first-1000 fallback keep the most variable genes.
+    genes = prepared['feature_stats'].loc[genes, 'dispersion_empirical'].sort_values(
+        ascending=False, kind='stable').index.tolist()
+    candidates = genes[:cap]
     fit = prepared['dispersion_fit']
     if fit.get('status') != 'ok' or fit.get('coefficients') is None:
         raise ValueError('dispersion trend unavailable; automatic DE cannot proceed')
@@ -738,7 +740,7 @@ def select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype',
         warnings.warn('DE unavailable (single group or no successful tests); using all HVGs.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     elif not selected:
         selected, policy = genes[:1000], 'HVG_first1000_no_significance'
-        warnings.warn('No significant ordering genes; using original HVG order, first 1000.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+        warnings.warn('No significant ordering genes; using the 1000 most dispersed HVGs.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     return {'ordering_genes': selected, 'highly_variable_genes': genes,
             'de_genes': candidates, 'differential_test': de,
             'feature_stats': prepared['feature_stats'].copy(deep=True),

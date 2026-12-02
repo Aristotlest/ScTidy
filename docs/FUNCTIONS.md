@@ -9534,7 +9534,7 @@ grouped = add_monocle2_custom_group(adata, {'1': 'early', '2': 'fate_a', '3': 'f
 select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, relative_expression=True, count_mode='integer')
 ```
 
-Automatic ordering-gene selection as in the R wrapper: HVGs by `select_monocle2_hvgs` (thresholds halved once if fewer than 50), capped by empirical dispersion, tested with `run_monocle2_differential_gene_test` against the fitted dispersion trend, then genes with `fdr < cutoff`. Without significant genes the first 1000 HVGs (original order) are used; with a single group or no successful test all HVGs are used (each with a warning).
+Automatic ordering-gene selection as in the R wrapper: HVGs by `select_monocle2_hvgs` (thresholds halved once if fewer than 50), capped by empirical dispersion, tested with `run_monocle2_differential_gene_test` against the fitted dispersion trend, then genes with `fdr < cutoff`. HVGs are ranked by empirical dispersion (stable ties); without significant genes the first 1000 of that ranking are used; with a single group or no successful test all HVGs are used (each with a warning).
 
 | Parameter | Default | Description |
 | --- | --- | --- |

@@ -169,12 +169,14 @@ def prepared_fixture(n=1100):
                 dispersion_fit={'status': 'ok', 'coefficients': {'asymptDisp': .2, 'extraPois': 1.}})
 
 
-def test_selection_cap_fallback_original_order_parameters():
+def test_selection_cap_fallback_dispersion_order_parameters():
     p = prepared_fixture()
     with pytest.warns(UserWarning, match='No significant'):
         a = select_monocle2_ordering_genes(p, max_variable_genes_for_de_test=12)
+    # HVGs are ranked by empirical dispersion (descending), as in the R wrapper.
+    assert a['highly_variable_genes'] == p['gene_ids'][::-1].tolist()
     assert a['de_genes'] == p['gene_ids'][::-1][:12].tolist()
-    assert a['ordering_genes'] == p['gene_ids'][:1000].tolist()
+    assert a['ordering_genes'] == p['gene_ids'][::-1][:1000].tolist()
     assert len(a['differential_test']) == 12
     with pytest.warns(UserWarning):
         b = select_monocle2_ordering_genes(p, mean_expression_cutoff=8,

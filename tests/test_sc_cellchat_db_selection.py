@@ -70,7 +70,8 @@ def test_actual_r_selection_and_native_computation():
     for col in ['pvalues','pvalues_adj','logFC','pct_1','pct_2']:
         np.testing.assert_allclose(got[col],ref[col],rtol=RTOL,atol=ATOL,equal_nan=True)
     assert set(s['selected_interactions'].index)==set((ART/'oracle-interactions.txt').read_text().splitlines())
-    result=cc.infer_cellchat_native(a,selection=s,source='X',groupby='group',species='human',n_boot=2)
+    # Oracle was generated with upstream computeCommunProb(population.size = FALSE).
+    result=cc.infer_cellchat_native(a,selection=s,source='X',groupby='group',species='human',n_boot=2,population_size=False)
     expected=pd.read_csv(ART/'oracle-prob.tsv',sep='\t',index_col=0).to_numpy()
     np.testing.assert_allclose(result['interactions'].prob.to_numpy().reshape(2,2),expected,rtol=RTOL,atol=ATOL)
     np.testing.assert_array_equal(a.X,before.X); assert a.uns==before.uns
