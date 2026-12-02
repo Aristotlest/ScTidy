@@ -1887,6 +1887,37 @@
       "total_redacted": "total_redacted(records)"
     }
   },
+  "bulk_deseq2": {
+    "public": {
+      "run_bulk_deseq2": "counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None"
+    },
+    "private": [
+      "_ratio_size_factors",
+      "_parse_comparisons"
+    ],
+    "internal_from_imports": {
+      "_deseq2_size_factors": [
+        "_libm",
+        "_r_median"
+      ],
+      "_glmgampoi_overdisp": [
+        "_r_rowmeans"
+      ],
+      "_threads": [
+        "single_threaded"
+      ],
+      "bulk_limma": [
+        "_bulk_frames",
+        "_check_deg_options",
+        "_check_label_cutoffs",
+        "_expression_volcano",
+        "_ids"
+      ]
+    },
+    "top_level_functions": {
+      "run_bulk_deseq2": "run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)"
+    }
+  },
   "bulk_limma": {
     "public": {
       "as_expression_matrix": "expression_data, gene_column=0, log_transform=False",
@@ -3648,6 +3679,7 @@
   "object_io": {
     "public": {
       "read_sc_objects": "paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True",
+      "find_10x_sample_paths": "data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
       "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options"
     },
@@ -3659,6 +3691,10 @@
       "_validate_count_values",
       "_counts_matrix",
       "_metadata",
+      "_is_10x_matrix_dir",
+      "_matrix_dir_in_sample",
+      "_samples_from_subdirectories",
+      "_samples_from_prefixed",
       "_create_bulk",
       "_open",
       "_check_counts",
@@ -3706,6 +3742,7 @@
     },
     "top_level_functions": {
       "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)",
+      "find_10x_sample_paths": "find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
       "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)"
     }
@@ -7607,6 +7644,7 @@
       "slice_sample": "data, /, n=None, *, prop=None, by=None, replace=False, random_seed=0, inplace=False",
       "distinct": "data, /, *columns, keep='first', inplace=False",
       "rename": "data, /, mapping, *, inplace=False",
+      "set_group_order": "data, /, column, order, *, drop_unlisted=False, inplace=False",
       "join": "data, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
       "separate": "data, /, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False",
       "unite": "data, /, column, *columns, sep='_', remove=True, skip_na=False, inplace=False",
@@ -7645,6 +7683,7 @@
       "_frame_input",
       "_meta_frame",
       "_grouped_input",
+      "_group_order_frame",
       "_table_only"
     ],
     "internal_from_imports": {
@@ -7731,6 +7770,7 @@
       "slice_sample": "slice_sample(data, /, n=None, *, prop=None, by=None, replace=False, random_seed=0, inplace=False)",
       "distinct": "distinct(data, /, *columns, keep='first', inplace=False)",
       "rename": "rename(data, /, mapping, *, inplace=False)",
+      "set_group_order": "set_group_order(data, /, column, order, *, drop_unlisted=False, inplace=False)",
       "join": "join(data, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False)",
       "separate": "separate(data, /, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False)",
       "unite": "unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplace=False)",

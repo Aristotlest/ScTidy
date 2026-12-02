@@ -11,7 +11,6 @@ search) are checked against R intermediates;
 artificial-doublet sampling, PCA solver and xgboost differ in RNG/library,
 so full-pipeline scores and calls are compared by agreement, not identity.
 """
-import hashlib
 import json
 import math
 import sys
@@ -28,10 +27,15 @@ REFERENCES = {
 
 
 def _library_seed(seed, label):
-    identity = ('str:' + label) if isinstance(label, str) else ('int:' + str(int(label)))
-    digest = hashlib.sha256(identity.encode('utf8')).digest()
-    words = np.frombuffer(digest, dtype='<u4').tolist()
-    return int(np.random.SeedSequence([seed, *words]).generate_state(1)[0])
+    """Per-library seed of r_scripts ``.doublet_sample_seed()`` (run_seurat_integration.R).
+
+    name_hash = sum(code_point_i * i) mod 1000003 over the label's characters (1-based i);
+    seed = (random_seed + name_hash * 7919) mod (2**31 - 1). Labels are compared as text,
+    so the integer label 3 and the string label '3' get the same seed, as in R.
+    """
+    text = label if isinstance(label, str) else str(int(label))
+    name_hash = sum(ord(c) * i for i, c in enumerate(text, 1)) % 1000003
+    return int((int(seed) + name_hash * 7919) % (2**31 - 1))
 
 
 def _normalize(x):

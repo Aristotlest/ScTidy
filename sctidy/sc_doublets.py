@@ -482,7 +482,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
                       'pandas': pd.__version__, 'anndata': ad.__version__,
                       'scikit-learn': sklearn.__version__, 'xgboost': xgboost.__version__,
                       'threadpoolctl': importlib.metadata.version('threadpoolctl')},
-        seed_derivation='SeedSequence([seed, *little-endian uint32 SHA256(type-prefix:label)]); local Generator only',
+        seed_derivation="(seed + (sum(code_point_i * i) mod 1000003) * 7919) mod (2**31 - 1) over the label text, as r_scripts .doublet_sample_seed(); local Generator only",
         libraries=reports, cells=cells, audit_scope='all_scoring_input_cells',
         score_column=_SDF_SCORE, class_column=_SDF_CLASS)
     obs = _copy_metadata(a.obs)

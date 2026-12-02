@@ -1,6 +1,7 @@
 """Explicit readers for AnnData, 10x, and named delimited expression tables."""
 from pathlib import Path
 import csv
+import re
 import gzip
 import anndata as ad
 import numpy as np
@@ -235,6 +236,147 @@ def _metadata(frame, ids, label):
     if not frame.columns.is_unique or any(not isinstance(c, str) or not c.strip() for c in frame.columns):
         raise ValueError(f'{label} columns must be unique nonempty strings')
     return _copy_metadata(frame.loc[list(ids)])
+
+
+_MATRIX_FILE = re.compile(r'^matrix\.mtx(\.gz)?$')
+
+
+def _is_10x_matrix_dir(path):
+    names = [p.name for p in path.iterdir() if p.is_file()]
+    return (any(_MATRIX_FILE.match(n) for n in names)
+            and any(re.match(r'^barcodes\.tsv(\.gz)?$', n) for n in names)
+            and any(re.match(r'^(features|genes)\.tsv(\.gz)?$', n) for n in names))
+
+
+def _matrix_dir_in_sample(sample_dir, preferred):
+    if _is_10x_matrix_dir(sample_dir):
+        return [sample_dir]
+    candidates = sorted({p.parent for p in sample_dir.rglob('*')
+                         if p.is_file() and _MATRIX_FILE.match(p.name)})
+    candidates = [c for c in candidates if _is_10x_matrix_dir(c)]
+    if len(candidates) > 1:
+        chosen = [c for c in candidates if c.name == preferred]
+        if len(chosen) == 1:
+            candidates = chosen
+    if len(candidates) > 1:
+        raise ValueError(f'sample {sample_dir.name} has several matrix directories: '
+                         + ', '.join(map(str, candidates)))
+    return candidates
+
+
+def _samples_from_subdirectories(root, preferred):
+    found = {}
+    for sample_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+        hit = _matrix_dir_in_sample(sample_dir, preferred)
+        if hit:
+            found[sample_dir.name] = hit[0]
+    return found
+
+
+def _samples_from_prefixed(root, link_directory):
+    import os
+    import tempfile
+    files = sorted(p.name for p in root.iterdir() if p.is_file())
+    matrix_files = [f for f in files if re.search(r'matrix\.mtx(\.gz)?$', f)]
+    prefixes = [re.sub(r'[._-]?matrix\.mtx(\.gz)?$', '', f) for f in matrix_files]
+    if not prefixes or not all(prefixes):
+        return {}
+    duplicated = sorted({p for p in prefixes if prefixes.count(p) > 1})
+    if duplicated:
+        raise ValueError('duplicated matrix prefixes (both .mtx and .mtx.gz?): ' + ', '.join(duplicated))
+    if link_directory is None:
+        link_directory = Path(tempfile.mkdtemp(prefix='sctidy_10x_samples_by_prefix_'))
+    link_directory = Path(link_directory)
+    if link_directory.exists() and (not link_directory.is_dir() or any(link_directory.iterdir())):
+        raise ValueError(f'link_directory must be empty or absent: {link_directory}')
+    link_directory.mkdir(parents=True, exist_ok=True)
+    found = {}
+    for matrix_file, prefix in zip(matrix_files, prefixes):
+        def pick(kind):
+            regex = re.compile('^' + re.escape(prefix) + r'[._-]?' + kind + '$')
+            hit = [f for f in files if f.startswith(prefix) and regex.match(f)]
+            if len(hit) != 1:
+                raise ValueError(f'sample {prefix}: expected one file matching {kind}, found {len(hit)}')
+            return hit[0]
+        barcodes = pick(r'barcodes\.tsv(\.gz)?')
+        features = pick(r'(features|genes)\.tsv(\.gz)?')
+        gz = [f.endswith('.gz') for f in (matrix_file, barcodes, features)]
+        if any(gz) and not all(gz):
+            raise ValueError(f'sample {prefix}: matrix, barcodes and features files must be all '
+                             'gzipped or all uncompressed')
+        standard = (('matrix.mtx.gz', 'barcodes.tsv.gz', 'features.tsv.gz') if all(gz)
+                    else ('matrix.mtx', 'barcodes.tsv', 'genes.tsv'))
+        target = link_directory / prefix
+        target.mkdir()
+        for source, name in zip((matrix_file, barcodes, features), standard):
+            os.symlink(root / source, target / name)
+        found[prefix] = target.resolve()
+    return found
+
+
+def find_10x_sample_paths(data_directory, *, layout='auto',
+                          matrix_subdirectory='filtered_feature_bc_matrix',
+                          link_directory=None, pattern=None):
+    """Collect 10x matrix directories into a ``{sample_id: path}`` dict (find_10x_sample_paths.R).
+
+    Two layouts are recognised under ``data_directory``: one subdirectory per sample (the matrix
+    directory is searched inside it, directly or e.g. under ``outs/filtered_feature_bc_matrix``;
+    the sample ID is the subdirectory name), or GEO-style prefixed files in one directory
+    (``<prefix>_matrix.mtx.gz``, ``<prefix>_barcodes.tsv.gz``, ``<prefix>_features.tsv.gz`` or
+    ``_genes.tsv.gz``), for which a per-prefix folder of symbolic links with the standard 10x
+    file names is created under ``link_directory``; the originals are never modified. Only the
+    file system is inspected; no matrix is read.
+
+    Parameters
+    ----------
+    data_directory : required
+        Existing directory containing the samples.
+    layout : default 'auto'
+        ``'auto'`` (subdirectories if any sample is found there, otherwise prefixed files),
+        ``'subdirectories'`` or ``'prefixed'``.
+    matrix_subdirectory : default 'filtered_feature_bc_matrix'
+        Preferred matrix folder name when a sample subdirectory holds several matrix directories.
+    link_directory : default None
+        Where per-sample link folders are created for the prefixed layout; must be empty or absent.
+        ``None`` creates a new temporary directory (not removed automatically).
+    pattern : default None
+        Optional regular expression (``re.search``); only matching sample IDs are kept.
+
+    Returns
+    -------
+    ``dict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID (code
+    point order); each path can be passed to ``read_sc_object``.
+
+    Examples
+    --------
+    >>> from sctidy.object_io import find_10x_sample_paths, read_sc_object
+    >>> paths = find_10x_sample_paths('data')
+    >>> objects = {sample: read_sc_object(path) for sample, path in paths.items()}
+    """
+    if layout not in ('auto', 'subdirectories', 'prefixed'):
+        raise ValueError("layout must be 'auto', 'subdirectories' or 'prefixed'")
+    if not isinstance(data_directory, (str, Path)) or not Path(data_directory).is_dir():
+        raise ValueError('data_directory must be one existing directory')
+    if not isinstance(matrix_subdirectory, str) or not matrix_subdirectory:
+        raise ValueError('matrix_subdirectory must be a non-empty string')
+    if pattern is not None:
+        if not isinstance(pattern, str):
+            raise TypeError('pattern must be None or one regular expression string')
+        regex = re.compile(pattern)
+    root = Path(data_directory).resolve()
+    if layout == 'subdirectories':
+        found = _samples_from_subdirectories(root, matrix_subdirectory)
+    elif layout == 'prefixed':
+        found = _samples_from_prefixed(root, link_directory)
+    else:
+        found = (_samples_from_subdirectories(root, matrix_subdirectory)
+                 or _samples_from_prefixed(root, link_directory))
+    if pattern is not None:
+        found = {k: v for k, v in found.items() if regex.search(k)}
+    if not found:
+        raise ValueError(f"no 10x samples found in {root} (layout={layout!r})")
+    return {k: str(found[k]) for k in sorted(found)}
+
 
 @single_threaded
 def create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None,

@@ -21,7 +21,7 @@ from sctidy.sample_analysis import _strings
 from sctidy._api_utils import check_renamed, check_retired_stat_columns
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
-_QC_GENE = re.compile(r'^(?:MT-|mt-|RPL|Rpl|RPS|Rps|HSP|Hsp)')
+_QC_GENE = re.compile(r'^(?:MT-|mt-|RPL|Rpl|RPS|Rps|HSP(?!G)|Hsp(?!g))')
 _QC_NAMES = frozenset({'MALAT1', 'Malat1'})
 _ENSEMBL = re.compile(r'^ENSG[0-9]+(?:\.[0-9]+)?$')
 _CORE_COLUMNS = ['p_value', 'avg_log2_fc', 'pct_1', 'pct_2', 'adjusted_p_value', 'cluster', 'gene_id']
@@ -814,7 +814,7 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
     *after* the test: ``adjusted_p_value < adjusted_p_value_cutoff``, ``avg_log2_fc >
     final_min_log2_fc`` and ``> logfc_threshold``, ``pct_1 > min_pct`` and
     ``> final_min_pct_in_group``, ``pct_1 - pct_2 > final_min_pct_difference``,
-    plus QC-name (``MT-/mt-/RPL/Rpl/RPS/Rps/HSP/Hsp``, ``MALAT1/Malat1``; matched
+    plus QC-name (``MT-/mt-/RPL/Rpl/RPS/Rps/HSP/Hsp`` (``HSPG*``/``Hspg*`` kept), ``MALAT1/Malat1``; matched
     on ``gene_symbol_column`` when given) and Ensembl-ID exclusions. Only positive
     markers are returned. ``groups`` selects tested groups (default all observed
     labels; missing labels are rejected by both methods); a selected group or its rest with
@@ -1240,7 +1240,8 @@ def find_conserved_markers(data, *, source, groupby, group, grouping_column, ref
     return result
 
 
-_R_QC_GENE = r'^(?:MT-|RPL|RPS|HSP)'
+# HSP(?!G) keeps the non-heat-shock gene HSPG2 (perlecan), as find_all_cluster_markers.R.
+_R_QC_GENE = r'^(?:MT-|RPL|RPS|HSP(?!G))'
 
 
 @single_threaded
@@ -1252,7 +1253,7 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
     """Post-filter a ``find_all_markers(method='seurat')`` table as find_all_cluster_markers.R does.
 
     Gene-name filters run first: Ensembl ``ENSG`` IDs, then ``qc_gene_pattern`` and
-    ``qc_gene_names`` (R defaults ``^(?:MT-|RPL|RPS|HSP)`` and ``MALAT1``; no mouse
+    ``qc_gene_names`` (R defaults ``^(?:MT-|RPL|RPS|HSP(?!G))`` and ``MALAT1``; no mouse
     prefixes). Rows are kept when ``adjusted_p_value < adjusted_p_value_cutoff``,
     ``avg_log2_fc > final_min_log2_fc``, ``pct_1 > final_min_pct_in_group`` and
     ``pct_1 - pct_2 > final_min_pct_difference``; all comparisons are strict and
@@ -1293,8 +1294,8 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
     exclude_qc_genes : default True
         Drop genes matching ``qc_gene_pattern`` or listed in ``qc_gene_names``.
     qc_gene_pattern : default _R_QC_GENE
-        Regular expression for QC gene names; the module constant is ``^(?:MT-|RPL|RPS|HSP)`` (no
-        mouse prefixes).
+        Regular expression for QC gene names; the module constant is ``^(?:MT-|RPL|RPS|HSP(?!G))``
+        (no mouse prefixes).
     qc_gene_names : default ('MALAT1',)
         Exact gene names additionally excluded as QC genes.
     top_n : default None

@@ -782,6 +782,32 @@ from sctidy.object_io import read_sc_objects
 objects = read_sc_objects({'ctrl': 'ctrl.rds', 'treated': 'treated.rds'}, data_layer='data')
 ```
 
+#### `find_10x_sample_paths`
+
+```python
+find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)
+```
+
+Collects 10x matrix directories into a `{sample_id: path}` dictionary, as `find_10x_sample_paths.R`. Recognises one subdirectory per sample (the matrix directory is searched inside it, directly or e.g. under `outs/filtered_feature_bc_matrix`; the sample ID is the subdirectory name) or GEO-style prefixed files in one directory (`<prefix>_matrix.mtx.gz`, `<prefix>_barcodes.tsv.gz`, `<prefix>_features.tsv.gz` or `_genes.tsv.gz`), for which a per-prefix folder of symbolic links with the standard 10x names is created; the originals are never modified. Only the file system is inspected; no matrix is read.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data_directory` | — | Existing directory containing the samples. |
+| `layout` | `'auto'` | `'auto'` (subdirectories if any sample is found there, otherwise prefixed files), `'subdirectories'` or `'prefixed'`. |
+| `matrix_subdirectory` | `'filtered_feature_bc_matrix'` | Preferred matrix folder name when a sample subdirectory holds several matrix directories. |
+| `link_directory` | `None` | Where per-sample link folders are created for the prefixed layout; must be empty or absent. `None` creates a new temporary directory (not removed automatically). |
+| `pattern` | `None` | Optional regular expression (`re.search`); only matching sample IDs are kept. |
+
+**Returns:** `dict` mapping sample ID -> absolute directory path (`str`), sorted by sample ID (code point order); each path can be passed to `read_sc_object`.
+
+**Example:**
+
+```python
+from sctidy.object_io import find_10x_sample_paths, read_sc_object
+paths = find_10x_sample_paths('data')
+objects = {sample: read_sc_object(path) for sample, path in paths.items()}
+```
+
 #### `create_sc_object`
 
 ```python
@@ -2712,6 +2738,31 @@ Renames columns; unknown old names raise `KeyError`, duplicate results raise `Va
 ```python
 from sctidy.verbs import rename
 obj = rename(obj, {'seurat_louvain_res_0_5': 'cluster'})
+```
+
+#### `set_group_order`
+
+```python
+set_group_order(data, /, column, order, *, drop_unlisted=False, inplace=False)
+```
+
+Sets the category order of one metadata column, as `set_seurat_group_order.R`. Values are compared as text (R `as.character`); the column becomes an unordered categorical whose categories follow `order`, so plots and facets use that order.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | `ScTidyObject`, `AnnData` or `pandas.DataFrame`. |
+| `column` | — | Name of an existing metadata column. |
+| `order` | — | Non-empty sequence of unique level names in the desired order. |
+| `drop_unlisted` | `False` | Bool; values present in the data but not in `order` raise `ValueError` (`False`), or warn and become NA (`True`). Listed levels absent from the data warn and are not kept as empty categories. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` with the reordered column, or a new `DataFrame` for DataFrame input.
+
+**Example:**
+
+```python
+from sctidy.verbs import set_group_order
+obj = set_group_order(obj, 'celltype', ['B cell', 'T cell', 'Macrophage'])
 ```
 
 #### `join`
@@ -5553,7 +5604,7 @@ Post-filters a `find_all_markers(method='seurat')` table as the `find_all_cluste
 | `final_min_pct_difference` | `0.1` | Keep rows with `pct_1 - pct_2` strictly above this. |
 | `exclude_ensembl` | `True` | Drop Ensembl `ENSG` IDs. |
 | `exclude_qc_genes` | `True` | Drop genes matching `qc_gene_pattern` or listed in `qc_gene_names`. |
-| `qc_gene_pattern` | `_R_QC_GENE` | Regular expression for QC gene names; the module constant is `^(?:MT-\|RPL\|RPS\|HSP)` (no mouse prefixes). |
+| `qc_gene_pattern` | `_R_QC_GENE` | Regular expression for QC gene names; the module constant is `^(?:MT-\|RPL\|RPS\|HSP(?!G))` (no mouse prefixes). |
 | `qc_gene_names` | `('MALAT1',)` | Exact gene names additionally excluded as QC genes. |
 | `top_n` | `None` | Keep the first `top_n` rows per cluster (equivalent to dplyr `slice_max(marker_score, n, with_ties = FALSE)`). |
 
@@ -12602,6 +12653,40 @@ Fits an unweighted limma linear model with a caller-supplied design and named co
 ```python
 from sctidy.bulk_limma import run_bulk_limma_design
 limma_res = run_bulk_limma_design(log_expression, design, contrasts, p_value_column='fdr')
+```
+
+### `sctidy.bulk_deseq2`
+
+Bulk DESeq2 group comparisons on raw counts, following `r_scripts/run_bulk_deseq2.R`, with volcano plots per comparison.
+
+#### `run_bulk_deseq2`
+
+```python
+run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
+```
+
+Ports `r_scripts/run_bulk_deseq2.R` on the native DESeq2 1.54.0 Wald port: design `~ group` (intercept plus treatment coding, first sorted group as reference), `DESeq()` defaults (ratio size factors, parametric dispersion trend, Cook's outlier handling) and `results(contrast = c(group, A, B), alpha = p_value_cutoff)` with independent filtering and BH. Genes whose A and B samples are all zero get log2 fold change 0 and p value 1, as for an R character contrast; the two-group Cook's rule applies only when there are exactly two groups. NA p values stay NA and are labelled `not_significant`, as in R. Samples must be independent biological units; pairing and covariates are not modelled. No mutation or saving.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `counts` | — | Genes x samples DataFrame of finite nonnegative integer raw counts, or a bulk `ScTidyObject`/AnnData with `value_type='counts'`. |
+| `samples` | `None` | Sample-indexed metadata DataFrame whose IDs match the count columns exactly; may be `None` for a bulk object (its `obs` is used). |
+| `comparisons` | `None` | Required non-empty sequence of unique `'A - B'` strings (A over B); A and B are different groups. Group names containing `-` are rejected. |
+| `condition` | — | Metadata column of nonempty string group labels; at least two groups and more samples than groups. |
+| `biological_unit` | — | Metadata column of unique nonempty string biological unit IDs. |
+| `log2_fc_cutoff` | `np.log2(1.5)` | Nonnegative absolute log2 fold change used for `regulation` labels and volcano lines. |
+| `p_value_cutoff` | `0.05` | P-value threshold in (0, 1) for `regulation` labels; also the DESeq2 `results` alpha for independent filtering. |
+| `p_value_column` | `'fdr'` | `'fdr'` (DESeq2 `padj`) or `'p_value'`, the column compared to `p_value_cutoff`. |
+| `label_log2_fc_up` | `None` | Optional nonnegative threshold; significant genes with log2 fold change >= this are labelled on the volcano. |
+| `label_log2_fc_down` | `None` | Optional nonnegative threshold; significant genes with log2 fold change <= -this are labelled on the volcano. |
+
+**Returns:** dict with `df` (per-comparison tables with `gene_id`, `base_mean`, `log2_fold_change`, `lfc_se`, `stat`, `p_value`, `fdr`, `fold_change`, `regulation`), `plot` (per-comparison plotnine volcano), `size_factors`, `design`, `sample_metadata`, `diagnostics` and `backend`.
+
+**Example:**
+
+```python
+from sctidy.bulk_deseq2 import run_bulk_deseq2
+deseq2_res = run_bulk_deseq2(bulk_counts, sample_table, ['treated - control'], condition='condition', biological_unit='donor')
 ```
 
 ### `sctidy.overrepresentation`

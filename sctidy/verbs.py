@@ -28,6 +28,7 @@ Semantics (see docs/TIDY_VERBS.md):
   and returns the same wrapper.
 """
 import re
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -46,7 +47,7 @@ __all__ = ['Selector', 'GroupedFrame', 'col', 'col_contains', 'col_starts_with',
            'row_matches', 'desc', 'case_when', 'recode', 'coalesce', 'str_c', 'n',
            'filter', 'arrange', 'select', 'select_features', 'mutate', 'subset', 'fetch', 'count',
            'group_by', 'summarise', 'distinct', 'rename', 'slice_head', 'slice_sample', 'join',
-           'separate', 'unite', 'bind_rows', 'pivot_longer', 'pivot_wider']
+           'separate', 'unite', 'bind_rows', 'pivot_longer', 'pivot_wider', 'set_group_order']
 
 # AnnData-facing helpers are imported lazily so DataFrame-only verbs stay light.
 
@@ -1456,6 +1457,73 @@ def rename(data, /, mapping, *, inplace=False):
         result.columns = _renamed_columns(list(data.columns), mapping)
         return result
     return _rename_object(_object(data, 'rename', inplace), mapping, inplace)
+
+
+def _group_order_frame(frame, column, order, drop_unlisted):
+    if not isinstance(column, str) or column not in frame.columns:
+        raise ValueError('column must name one existing metadata column')
+    if isinstance(order, str) or not hasattr(order, '__iter__'):
+        raise TypeError('order must be a sequence of level names')
+    order = [str(v) for v in order]
+    if not order or len(set(order)) != len(order):
+        raise ValueError('order must be a non-empty sequence of unique levels')
+    _bool(drop_unlisted, 'drop_unlisted')
+    raw = frame[column]
+    missing = raw.isna().to_numpy()
+    values = pd.Series(np.where(missing, None, raw.astype(object).astype(str)), index=frame.index, dtype=object)
+    values[missing] = None
+    present = list(dict.fromkeys(values[~missing]))
+    absent = [v for v in order if v not in set(present)]
+    if absent:
+        warnings.warn('Levels not present in the data: ' + ', '.join(absent), UserWarning, stacklevel=3)
+    unlisted = [v for v in present if v not in set(order)]
+    if unlisted:
+        text = 'Values not in order: ' + ', '.join(unlisted)
+        if not drop_unlisted:
+            raise ValueError(text + '. Add them to order or set drop_unlisted=True.')
+        warnings.warn(text + '; these cells become NA.', UserWarning, stacklevel=3)
+    levels = [v for v in order if v in set(present)]
+    result = _detached(frame)
+    result[column] = pd.Categorical(values, categories=levels)
+    return result
+
+
+def set_group_order(data, /, column, order, *, drop_unlisted=False, inplace=False):
+    """Set the category order of one cell metadata column (r_scripts ``set_seurat_group_order``).
+
+    Values are compared as text (R ``as.character``) and the column becomes an unordered
+    categorical whose categories follow ``order``; plots and facets then use that order.
+
+    Parameters
+    ----------
+    data : required
+        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+    column : required
+        Name of an existing metadata column.
+    order : required
+        Non-empty sequence of unique level names in the desired order.
+    drop_unlisted : default False
+        Bool; values present in the data but not in ``order`` raise ``ValueError`` (``False``), or
+        warn and become NA (``True``). Listed levels absent from the data warn and are not kept as
+        empty categories.
+    inplace : default False
+        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+
+    Returns
+    -------
+    ``ScTidyObject`` with the reordered column, or a new ``DataFrame`` for DataFrame input.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import set_group_order
+    >>> obj = set_group_order(obj, 'celltype', ['B cell', 'T cell', 'Macrophage'])
+    """
+    if _frame_input(data, 'set_group_order', inplace):
+        return _group_order_frame(data, column, order, drop_unlisted)
+    obj = _object(data, 'set_group_order', inplace)
+    inplace = _bool(inplace)
+    return _commit_obs(obj, _group_order_frame(obj.meta, column, order, drop_unlisted), inplace,
+                       'set_group_order')
 
 
 def join(data, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False):

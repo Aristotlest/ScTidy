@@ -30,7 +30,7 @@ fam_markers <- fam_markers[
 if (exclude_qc_genes) {
     gene_names <- as.character(fam_markers$gene)
     fam_markers <- fam_markers[
-        !stringr::str_detect(gene_names, "^(?:MT-|RPL|RPS|HSP)") & gene_names != "MALAT1",
+        !stringr::str_detect(gene_names, "^(?:MT-|RPL|RPS|HSP(?!G))") & gene_names != "MALAT1",
         , drop = FALSE]
 }
 filtered_markers <- fam_markers |>
@@ -75,6 +75,7 @@ def _table():
         ('c', 'PRF1', 0.001, 1.90, 0.85, 0.15),
         ('c', 'GZMB', 0.001, 1.70, 0.85, 0.15),
         ('c', 'HSPA1A', 0.001, 4.00, 0.95, 0.05),   # QC gene
+        ('c', 'HSPG2', 0.001, 1.50, 0.80, 0.10),    # not heat shock: HSP(?!G) keeps it
     ]
     return pd.DataFrame(rows, columns=['cluster', 'gene_id', 'adjusted_p_value', 'avg_log2_fc', 'pct_1', 'pct_2'])
 
@@ -105,7 +106,8 @@ def test_post_filter_matches_r(tmp_path):
     _check(got, want['all'])
     top = filter_all_markers(table, top_n=3)
     _check(top, want['top'])
-    assert not got['gene_id'].str.startswith(('MT-', 'RPL', 'HSP')).any()
+    assert not got['gene_id'].str.match(r'^(?:MT-|RPL|HSP(?!G))').any()
+    assert 'HSPG2' in set(got['gene_id'])
     assert not got['gene_id'].str.startswith('ENSG').any()
     assert 'MALAT1' not in set(got['gene_id'])
     assert {'AT_FC', 'AT_PCT', 'AT_P', 'NA_P', 'NA_FC'}.isdisjoint(got['gene_id'])

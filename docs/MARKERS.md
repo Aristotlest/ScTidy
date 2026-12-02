@@ -15,7 +15,7 @@
 | `logfc_threshold` | 0.1 | 0.1 |
 | `random_seed` | 1 (R `set.seed` + `sample` stream for `max_cells_per_ident`) | 42 (NumPy `default_rng` for `max_cells_per_ident`) |
 | `min_cells_group` = 3 | Smaller identity is skipped with a warning, as Seurat does | Smaller selected group or rest raises `ValueError` |
-| QC / Ensembl exclusion | In `filter_all_markers`: `exclude_qc_genes=True` (`^(?:MT-\|RPL\|RPS\|HSP)`, `MALAT1`), `exclude_ensembl=True`, on `gene_id` | Built in: `exclude_qc_genes=True` (`MT-/mt-/RPL/Rpl/RPS/Rps/HSP/Hsp`, `MALAT1/Malat1`; on symbols with `gene_symbol_column`), `exclude_ensembl=False` |
+| QC / Ensembl exclusion | In `filter_all_markers`: `exclude_qc_genes=True` (`^(?:MT-\|RPL\|RPS\|HSP(?!G))`, `MALAT1`; HSPG2 kept), `exclude_ensembl=True`, on `gene_id` | Built in: `exclude_qc_genes=True` (`MT-/mt-/RPL/Rpl/RPS/Rps/HSP/Hsp`, HSPG*/Hspg* kept, `MALAT1/Malat1`; on symbols with `gene_symbol_column`), `exclude_ensembl=False` |
 | Method-only parameters | `features`, `min_diff_pct=-inf`, `only_pos=False`, `return_thresh=0.01`, `pseudocount=1.0`, `base=2.0`, `test='wilcox'` | `groups`, `adjusted_p_value_cutoff=0.05`, `final_min_log2_fc=0.25`, `final_min_pct_in_group=0.1`, `final_min_pct_difference=0.1`, `exclude_qc_genes=True`, `exclude_ensembl=False`, `top_n=None` |
 | Output extras | With `filter_all_markers`: `marker_score` | `score` (Wilcoxon z), `pct_difference`, `marker_score`, `n_cells_group`, `n_cells_out_group` |
 | Sample support (`sample_column`) | `n_samples_group`/`n_samples_out_group` over all cells of each side | Same columns over the retained cells (after optional subsampling) |
