@@ -283,12 +283,13 @@ def oracle(tmp_path_factory):
     common = dict(source='X', groupby='labels', species='human', resource=_resource(), kh=KH,
                   hill_n=HILL_N, threshold=THRESH)
     perm_a, perm_b = rperm('perm_a.bin', NBOOT_A), rperm('perm_b.bin', NBOOT_B)
+    # R case a uses population.size = FALSE.
     py_a = _run_port(a, perm=perm_a, n_boot=NBOOT_A, random_seed=SEED_A, aggregator='triMean',
-                     min_cells_per_group=MIN_CELLS, **common)
+                     min_cells_per_group=MIN_CELLS, population_size=False, **common)
     py_b = _run_port(a, perm=perm_b, n_boot=NBOOT_B, random_seed=SEED_B, aggregator='mean',
                      population_size=True, **common)
     py_native = _run_port(a, n_boot=NBOOT_A, random_seed=SEED_PY, aggregator='triMean',
-                          min_cells_per_group=MIN_CELLS, **common)
+                          min_cells_per_group=MIN_CELLS, population_size=False, **common)
     r_pathways_a = (work / 'a_pathways.txt').read_text().split()
     r_pathways_b = (work / 'b_pathways.txt').read_text().split()
     return dict(

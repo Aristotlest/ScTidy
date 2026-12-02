@@ -525,7 +525,7 @@ def _cp_empty(regulons=None):
 @single_threaded
 def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES,
         enrichment_type=("GO_BP", "KEGG"), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3,
-        min_target_genes=5, gene_id_type="SYMBOL", apply_cutoffs=False):
+        min_target_genes=5, gene_id_type="SYMBOL", apply_cutoffs=True):
     """Python port of R ``annotate_pyscenic_regulons()`` (clusterProfiler enrichGO/enrichKEGG).
 
     ``regulons`` is a Mapping ``regulon -> target IDs`` (R ``regulon_list``) or the
@@ -542,12 +542,13 @@ def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=
     br08901 hierarchy); download failures raise instead of being silently treated as
     "no enrichment" as the R ``tryCatch`` does.
 
-    R parity note: the enrichResult ``@result`` slot is not filtered by
-    ``pvalueCutoff``/``qvalueCutoff``, so the R function keeps the ``top_n_terms``
-    smallest-p terms regardless of the cutoffs. ``apply_cutoffs=False`` (default)
-    reproduces that; ``True`` applies enrichit's ``as.data.frame`` filter
-    (``get_enriched``: p and BH <= ``p_value_cutoff``, then q <= ``q_value_cutoff`` row-wise,
-    rows whose q-value is NA bypassing it with R's warning).
+    R parity note: the current R script takes ``top_n_terms`` from
+    ``as.data.frame(enrich)``, so ``p_value_cutoff``/``q_value_cutoff`` filter the terms first;
+    ``apply_cutoffs=True`` (default) reproduces that and applies enrichit's ``as.data.frame``
+    filter (``get_enriched``: p and BH <= ``p_value_cutoff``, then q <= ``q_value_cutoff``
+    row-wise, rows whose q-value is NA bypassing it with R's warning). ``apply_cutoffs=False``
+    reproduces the previous R behaviour, whose unfiltered ``@result`` slot kept the
+    ``top_n_terms`` smallest-p terms regardless of the cutoffs.
 
     ``species`` is 'human' (default; the R helper defaults to mouse) or 'mouse';
     when omitted, mouse-like target symbols emit a UserWarning.
@@ -575,10 +576,10 @@ def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=
     enrichment_type : default ('GO_BP', 'KEGG')
         One string or sequence of ``'GO_BP'``, ``'GO_MF'``, ``'GO_CC'``, ``'KEGG'``.
     p_value_cutoff : default 0.05
-        Finite number; applied only when ``apply_cutoffs=True`` (p-value and BH-adjusted p-value
-        cutoff).
+        Finite number; applied when ``apply_cutoffs=True`` (default; p-value and BH-adjusted
+        p-value cutoff).
     q_value_cutoff : default 0.2
-        Finite number; applied only when ``apply_cutoffs=True`` (q-value cutoff).
+        Finite number; applied when ``apply_cutoffs=True`` (default; q-value cutoff).
     top_n_terms : default 3
         Positive integer number of top terms kept per regulon and enrichment type in the annotation
         table.
@@ -588,9 +589,10 @@ def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=
     gene_id_type : default 'SYMBOL'
         Target ID type: ``'SYMBOL'``, ``'ENSEMBL'`` or ``'ENTREZID'`` (case-insensitive);
         non-Entrez IDs are mapped to Entrez IDs.
-    apply_cutoffs : default False
-        Strict bool. ``False`` reproduces R, which keeps top terms regardless of the cutoffs;
-        ``True`` filters terms by the p/q cutoffs first.
+    apply_cutoffs : default True
+        Strict bool. ``True`` (the current R default) filters terms by the p/q cutoffs before
+        ``top_n_terms``; ``False`` reproduces the previous R behaviour, which kept top terms
+        regardless of the cutoffs.
 
     Returns
     -------

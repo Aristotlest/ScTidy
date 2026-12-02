@@ -186,6 +186,34 @@ class TestMfuzz(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'partition'):
                 run_mfuzz(fixture(), n_clusters=3, m=2)
 
+    def test_min_std_cluster_summary_and_parameters(self):
+        x = fixture()
+        x.loc["g11"] = 0.1  # constant row whose float SD is a nonzero rounding residue
+        base = run_mfuzz(x, n_clusters=3, m=2, random_seed=77)
+        self.assertEqual(base['excluded_features'].to_dict('index'),
+                         {g: {'reason': 'constant'} for g in ('g9', 'g10', 'g11')})
+        summary = base['cluster_summary']
+        self.assertEqual(list(summary.columns), ['cluster', 'n_genes', 'n_core_genes'])
+        self.assertEqual(summary['cluster'].tolist(), [1, 2, 3])
+        clusters = base['clusters']
+        self.assertEqual(summary['n_genes'].tolist(),
+                         [int((clusters['cluster'] == k).sum()) for k in (1, 2, 3)])
+        self.assertEqual(summary['n_core_genes'].tolist(),
+                         [int(((clusters['cluster'] == k) & clusters['is_core']).sum()) for k in (1, 2, 3)])
+        self.assertEqual(base['parameters'], {'cluster_count': 3, 'min_std': 0.0, 'min_membership': 0.6,
+                                              'fuzzifier': 2.0, 'random_seed': 77})
+        sd = x.std(axis=1, ddof=1)
+        cut = float(sd.loc["g8"])  # g8 has the smallest nonzero SD; keep <- sd > min_std drops it
+        out = run_mfuzz(x, n_clusters=3, m=2, min_std=cut)
+        self.assertEqual(out['excluded_features'].loc[list(sd.index[(sd <= cut) & (sd > 1e-12)]), 'reason'].unique().tolist(),
+                         ['sd <= min_std'])
+        self.assertNotIn("g8", out['expression'].index)
+        self.assertTrue((sd.loc[out['expression'].index] > cut).all())
+        self.assertEqual(out['parameters']['min_std'], cut)
+        for bad in (-1, float('nan'), True):
+            with self.assertRaisesRegex(ValueError, 'min_std'):
+                run_mfuzz(x, n_clusters=3, min_std=bad)
+
 
 if __name__ == '__main__':
     unittest.main()

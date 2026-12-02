@@ -9623,10 +9623,10 @@ Fuzzy c-means clustering of genes over ordered timepoints (Mfuzz-style) through 
 #### `run_mfuzz`
 
 ```python
-run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
+run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
 ```
 
-Drops constant genes, standardizes each retained gene across timepoints (sample SD, ddof=1) and runs fuzzy c-means with the given number of clusters. Column order is used as given (no sorting or time weighting); biological replicates must be aggregated upstream. Zero and negative values are valid; NA/inf are rejected. If the iteration cap is reached, a `RuntimeWarning` is issued and convergence is not certified. The input is not modified and the global NumPy RNG state is restored.
+Drops genes whose sample SD is <= `min_std` (`0` drops constant genes only), standardizes each retained gene across timepoints (sample SD, ddof=1) and runs fuzzy c-means with the given number of clusters. Column order is used as given (no sorting or time weighting); biological replicates must be aggregated upstream. Zero and negative values are valid; NA/inf are rejected. If the iteration cap is reached, a `RuntimeWarning` is issued and convergence is not certified. The input is not modified and the global NumPy RNG state is restored.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -9634,12 +9634,13 @@ Drops constant genes, standardizes each retained gene across timepoints (sample 
 | `n_clusters` | — | Number of clusters; integer >= 2 and smaller than the number of retained nonconstant genes. |
 | `m` | `None` | Fuzzifier, finite and > 1. `None` estimates it with the Schwammle-Jensen formula from the retained gene count and the number of timepoints. |
 | `min_membership` | `0.6` | Threshold in [0, 1]; a gene is core when its maximum membership is strictly greater. |
+| `min_std` | `0.0` | Genes whose sample SD (ddof=1) is <= this are removed before standardisation, as in the R `min_std`/Mfuzz `filter.std` step; `0` removes constant genes only. |
 | `random_seed` | `123` | Integer in [0, 2**32 - 1] passed to the backend. |
 | `error` | `1e-05` | Positive stopping tolerance passed to `cmeans`. |
 | `max_iter` | `1000` | Maximum iterations; integer >= 1. |
 | `memory_budget_mb` | `512` | Positive budget in MiB for a conservative array-size estimate checked before dense conversion (not an RSS limit); exceeding it raises `MemoryError`. |
 
-**Returns:** dict with `expression` (retained genes, original scale), `standardized`, `membership` (genes x clusters, 1-based labels), `clusters` (`cluster`, `membership`, `is_core` per gene), `centers`, `core_genes`, `excluded_features` (constant genes), `diagnostics` (m and its source, standard FPC, seed, iterations, convergence status, objective history, backend, budget and axis details).
+**Returns:** dict with `expression` (retained genes, original scale), `standardized`, `membership` (genes x clusters, 1-based labels), `clusters` (`cluster`, `membership`, `is_core` per gene), `cluster_summary` (`cluster`, `n_genes`, `n_core_genes`), `centers`, `core_genes`, `excluded_features` (removed genes), `parameters` (`cluster_count`, `min_std`, `min_membership`, `fuzzifier`, `random_seed`), `diagnostics` (m and its source, standard FPC, seed, iterations, convergence status, objective history, backend, budget and axis details).
 
 **Example:**
 
@@ -10522,7 +10523,7 @@ regulon_ora = annotate_pyscenic_regulons(regulon_edges, gene_sets=gene_sets, bac
 #### `annotate_pyscenic_regulons_go_kegg`
 
 ```python
-annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=False)
+annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=True)
 ```
 
 Python port of R `annotate_pyscenic_regulons()` with clusterProfiler 4.22.0 semantics: GO enrichment uses the shipped OrgDb 3.24.6 / GO.db 3.24.0 snapshot (term size 10-500), KEGG uses live KEGG REST data (download failures raise). Keeps the `top_n_terms` smallest-p terms per regulon and enrichment type.
@@ -10533,12 +10534,12 @@ Python port of R `annotate_pyscenic_regulons()` with clusterProfiler 4.22.0 sema
 | `regulon_names` | `None` | Optional iterable of regulon names to annotate; names not found warn and are ignored (raises if none match). An empty list returns empty results. |
 | `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`. When omitted, human is used and mouse-like SYMBOL targets emit a `UserWarning`. |
 | `enrichment_type` | `('GO_BP', 'KEGG')` | One string or sequence of `'GO_BP'`, `'GO_MF'`, `'GO_CC'`, `'KEGG'`. |
-| `p_value_cutoff` | `0.05` | Finite number; applied only when `apply_cutoffs=True` (p-value and BH-adjusted p-value cutoff). |
-| `q_value_cutoff` | `0.2` | Finite number; applied only when `apply_cutoffs=True` (q-value cutoff). |
+| `p_value_cutoff` | `0.05` | Finite number; applied when `apply_cutoffs=True` (default; p-value and BH-adjusted p-value cutoff). |
+| `q_value_cutoff` | `0.2` | Finite number; applied when `apply_cutoffs=True` (default; q-value cutoff). |
 | `top_n_terms` | `3` | Positive integer number of top terms kept per regulon and enrichment type in the annotation table. |
 | `min_target_genes` | `5` | Positive integer; regulons with fewer targets are skipped (a warning is emitted if none remain). |
 | `gene_id_type` | `'SYMBOL'` | Target ID type: `'SYMBOL'`, `'ENSEMBL'` or `'ENTREZID'` (case-insensitive); non-Entrez IDs are mapped to Entrez IDs. |
-| `apply_cutoffs` | `False` | Strict bool. `False` reproduces R, which keeps top terms regardless of the cutoffs; `True` filters terms by the p/q cutoffs first. |
+| `apply_cutoffs` | `True` | Strict bool. `True` (the current R default) filters terms by the p/q cutoffs before `top_n_terms`; `False` reproduces the previous R behaviour, which kept top terms regardless of the cutoffs. |
 
 **Returns:** `dict` with keys `regulon_annotation` (`pandas.DataFrame` with `regulon`, `enrichment_type`, `term_id`, `term_description`, `gene_ratio`, `bg_ratio`, `p_value`, `adjusted_p_value`, `genes`), `regulon_summary` (`pandas.DataFrame` with `regulon`, `n_targets` and one `top_<type>` column per enrichment type) and `full_results` (dict `type -> regulon -> full clusterProfiler-style table` with the `run_overrepresentation_analysis` public column names).
 
@@ -11217,7 +11218,7 @@ resource = validate_resource(lr_resource)
 #### `infer_cellchat_communication`
 
 ```python
-infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator='triMean', kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=False, min_cells_per_group=None)
+infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator='triMean', kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None)
 ```
 
 Computes CellChat communication probabilities for every source-target group pair and resource interaction. Expression is scaled by the maximum of the whole selected source matrix, and group averages use the chosen aggregator. Interaction scores come from Hill functions with agonist, antagonist and co-receptor modifiers. The p-value is the fraction of label-permutation scores strictly greater than the observed score, and an observed score of 0 gets p = 1.
@@ -11236,7 +11237,7 @@ Computes CellChat communication probabilities for every source-target group pair
 | `hill_n` | `1` | Positive Hill coefficient. |
 | `threshold` | `0.05` | P-value threshold in [0, 1]. `significant` and the network use `pvalue < threshold`; pathway aggregation uses `pvalue <= threshold`. |
 | `memory_budget_mb` | `512` | Positive budget for planned allocations. Exceeding it raises `MemoryError`. This is a conservative check, not an RSS limit. |
-| `population_size` | `False` | Strict bool. `True` multiplies scores by the source and target cell fractions. |
+| `population_size` | `True` | Strict bool. `True` (the R default) multiplies scores by the source and target cell fractions; `False` leaves them unweighted. |
 | `min_cells_per_group` | `None` | `None` or a positive integer. Groups whose `n_cells` is less than or equal to this value get probability 0. |
 
 **Returns:** `dict` with the following keys:

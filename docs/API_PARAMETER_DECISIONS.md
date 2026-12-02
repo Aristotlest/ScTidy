@@ -1936,7 +1936,7 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
-| `timecourse_analysis.run_mfuzz` | `expression` [K], `*`, `n_clusters` [K], `m` [K], `min_membership` [K], `random_seed` [R], `error` [K], `max_iter` [R], `memory_budget_mb` [B] |
+| `timecourse_analysis.run_mfuzz` | `expression` [K], `*`, `n_clusters` [K], `m` [K], `min_membership` [K], `min_std` [R], `random_seed` [R], `error` [K], `max_iter` [R], `memory_budget_mb` [B] |
 
 ### `trajectory_differential_expression.py`
 

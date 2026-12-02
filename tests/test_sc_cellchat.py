@@ -225,8 +225,9 @@ def test_population_size_scales_probability_and_preserves_fixed_seed_pvalues():
     x = np.tile(np.arange(1, 11, dtype=float), (5, 1))
     a = registered_adata(x, groups=("small", "large", "large", "large", "small"))
     kwargs = dict(source="X", groupby="group", species="human", resource=resource(), n_boot=5, random_seed=13)
-    legacy = cc.infer_cellchat_communication(a, **kwargs)
-    sized = cc.infer_cellchat_communication(a, **kwargs, population_size=True)
+    legacy = cc.infer_cellchat_communication(a, **kwargs, population_size=False)
+    sized = cc.infer_cellchat_communication(a, **kwargs)
+    assert cc.infer_cellchat_communication(a, **kwargs)["provenance"]["population_size"] is True
     scale = np.outer([2 / 5, 3 / 5], [2 / 5, 3 / 5]).ravel()
     np.testing.assert_allclose(sized["interactions"].prob, legacy["interactions"].prob * np.tile(scale, 1))
     np.testing.assert_array_equal(sized["interactions"].p_value, legacy["interactions"].p_value)
@@ -319,7 +320,8 @@ def test_global_max_includes_nonresource_gene_and_full_manual_score():
                   [8, 2, 8, 2, 8, 2, 2, 4, 2, 6, 10]], dtype=float)
     a = registered_adata(x, groups=["a", "b"], var_names=GENES + ["unused"])
     got = cc.infer_cellchat_communication(a, source="X", groupby="group", species="human",
-                                          resource=resource(), n_boot=2, kh=0.5, hill_n=2)
+                                          resource=resource(), n_boot=2, kh=0.5, hill_n=2,
+                                          population_size=False)
     avg = x[:, :10] / 20
     row = cc.validate_resource(resource()).iloc[0]
     want = expected_score(avg, row, {g: i for i, g in enumerate(GENES)}, 0.5, 2)
@@ -347,7 +349,8 @@ def test_permutations_preserve_group_sizes_and_match_independent_pvalues(monkeyp
         return original(values, shuffled, groups, method)
     monkeypatch.setattr(cc, "_group_average", capture)
     got = cc.infer_cellchat_communication(a, source="X", groupby="group", species="human",
-                                          resource=r, n_boot=7, random_seed=13, aggregator="mean")
+                                          resource=r, n_boot=7, random_seed=13, aggregator="mean",
+                                          population_size=False)
     rng = np.random.default_rng(13)
     expected_labels = [labels[rng.permutation(5)] for _ in range(7)]
     for observed, expected in zip(seen[1:], expected_labels, strict=True):

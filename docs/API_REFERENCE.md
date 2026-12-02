@@ -358,7 +358,7 @@ figure = p.draw()  # Caller manages figure lifetime; no attrs editing is needed.
 ## Ordered timecourse fuzzy c-means
 
 ```python
-run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, random_seed=123, error=1e-5, max_iter=1000, memory_budget_mb=512)
+run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-5, max_iter=1000, memory_budget_mb=512)
 ```
 
 定义于 `timecourse_analysis`，独立 genes × ordered timepoints DataFrame；样本 SD（ddof=1）标准化，成熟 scikit-fuzzy 0.5.0 cmeans，m=None 使用 Schwämmle–Jensen 公式。返回单个 named dict，保留全部非恒定基因表达与软 membership，另给严格阈值 argmax core、常量排除表和诊断；标准 FPC 为 sum(u²)/N，明确不沿用参考的错误公式。拒绝 NA/inf/bool/complex，允许零与负数；无 DE、时间权重、自动选 C、绘图、保存或写回。资源估计在 dense copy 前，单位 MiB 而非硬 RSS；到迭代上限显式 warning/未认证收敛。详见 [TIMECOURSE.md](TIMECOURSE.md)。
@@ -1302,10 +1302,10 @@ Both are independent native DataFrame APIs in `sc_regulon_annotation`, without a
 ## clusterProfiler-compatible regulon annotation (R `annotate_pyscenic_regulons`)
 
 ```python
-annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species='human', enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=False)
+annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species='human', enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=True)
 ```
 
-Port of the project R function (clusterProfiler 4.22.0 `enrichGO`/`bitr`+`enrichKEGG`, enrichit 0.2.7). `regulons` is a `regulon -> targets` Mapping or a `read_pyscenic_regulons` edge table. Returns `{'regulon_annotation', 'regulon_summary', 'full_results'}` with the R column names. GO is offline (OrgDb 3.24.6 / GO.db 3.24.0 snapshot plus the same-release `annotations/go_3.24_keys.sqlite` key table; SYMBOL/ENSEMBL targets are mapped to Entrez IDs as clusterProfiler 4.22 does, including its hybrid key space when some targets do not map); KEGG is live REST and raises on download failure. `apply_cutoffs=False` reproduces R, whose unfiltered `@result` ignores the cutoffs; `True` applies enrichit `get_enriched` filtering. Details and oracle: [REGULON_ANNOTATION.md](REGULON_ANNOTATION.md).
+Port of the project R function (clusterProfiler 4.22.0 `enrichGO`/`bitr`+`enrichKEGG`, enrichit 0.2.7). `regulons` is a `regulon -> targets` Mapping or a `read_pyscenic_regulons` edge table. Returns `{'regulon_annotation', 'regulon_summary', 'full_results'}` with the R column names. GO is offline (OrgDb 3.24.6 / GO.db 3.24.0 snapshot plus the same-release `annotations/go_3.24_keys.sqlite` key table; SYMBOL/ENSEMBL targets are mapped to Entrez IDs as clusterProfiler 4.22 does, including its hybrid key space when some targets do not map); KEGG is live REST and raises on download failure. `apply_cutoffs=True` (default, current R) applies enrichit `get_enriched` filtering before `top_n_terms`; `False` reproduces the previous R behaviour, whose unfiltered `@result` ignored the cutoffs. Details and oracle: [REGULON_ANNOTATION.md](REGULON_ANNOTATION.md).
 
 ## Standalone AUCell (Module6 batch4)
 

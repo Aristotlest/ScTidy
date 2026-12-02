@@ -8,11 +8,11 @@ result = run_mfuzz(expression, n_clusters=3, m=None, random_seed=123,
 
 `expression` 是独立 pandas DataFrame，行 genes、列 ordered timepoints。每个时间点一列，严格沿用输入列顺序，不按名称排序，不根据时间间隔加权。ID 必须非空、非缺失且唯一；不接受 MultiIndex。生物学重复须在上游依据设计明确聚合并保留样本支持，本函数不将重复样本当作新时间点，不提供 DE、配对建模或因果推断。
 
-零和负值是有效观测。拒绝 NA/inf、bool、complex、非数值列，不插补或将缺失变零。常量行（含全零）显式排除；保留行按 `(x - mean(x))/sd(x, ddof=1)` 标准化。至少两个时间点，`2 <= n_clusters < 保留基因数`。
+零和负值是有效观测。拒绝 NA/inf、bool、complex、非数值列，不插补或将缺失变零。样本 SD (ddof=1) 不大于 `min_std` 的行显式排除，`min_std=0`（默认）即只排除常量行（含全零）；保留行按 `(x - mean(x))/sd(x, ddof=1)` 标准化。至少两个时间点，`2 <= n_clusters < 保留基因数`。
 
 ## 方法与参考差异
 
-使用成熟 `scikit-fuzzy==0.5.0` 的 `skfuzzy.cluster.cmeans`，不是 k-means，不自研优化器。不扫描或选择最佳 C。`m=None` 使用所供 R 参考的 Schwämmle–Jensen 公式（N 为排除常量后的基因数，D 为时间点数）：
+使用成熟 `scikit-fuzzy==0.5.0` 的 `skfuzzy.cluster.cmeans`，不是 k-means，不自研优化器。不扫描或选择最佳 C。`m=None` 使用所供 R 参考的 Schwämmle–Jensen 公式（N 为排除后的基因数，D 为时间点数）：
 
 ```text
 m = 1 + (1418/N + 22.05) * D^(-2)
@@ -31,7 +31,9 @@ m 必须有限且 >1。浮点溢出/下溢（含后端 membership power 下溢�
 | `clusters` | 每基因 `cluster/membership/is_core` |
 | `centers` | C × ordered timepoints 标准化空间中心 |
 | `core_genes` | 仅 argmax 所属簇且 membership **严格 >** min_membership 的 `cluster/membership` 表 |
-| `excluded_features` | 排除的 feature ID 与 `reason='constant'` |
+| `cluster_summary` | 每簇 `cluster/n_genes/n_core_genes` |
+| `excluded_features` | 排除的 feature ID 与 `reason`（`constant` 或 `sd <= min_std`） |
+| `parameters` | `cluster_count/min_std/min_membership/fuzzifier/random_seed` |
 | `diagnostics` | m/来源、标准 FPC、seed、iterations、converged、objective 历史、后端版本、轴和资源估计 |
 
 argmax 并列固定取后端第一簇。阈值是有限 `[0,1]`，无自动筛基因。membership 有限、位于 `[0,1]` 且逐基因和为 1，否则报错。

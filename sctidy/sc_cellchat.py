@@ -134,7 +134,7 @@ def _score(avg, row, gene_index, Kh, n):
     return score
 
 @single_threaded
-def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator="triMean", kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=False, min_cells_per_group=None):
+def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator="triMean", kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None):
     """Computes CellChat communication probabilities for every source-target group pair and resource
     interaction. Expression is scaled by the maximum of the whole selected source matrix, and group
     averages use the chosen aggregator. Interaction scores come from Hill functions with agonist,
@@ -185,8 +185,9 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
     memory_budget_mb : default 512
         Positive budget for planned allocations. Exceeding it raises ``MemoryError``. This is a
         conservative check, not an RSS limit.
-    population_size : default False
-        Strict bool. ``True`` multiplies scores by the source and target cell fractions.
+    population_size : default True
+        Strict bool. ``True`` (the R default) multiplies scores by the source and target cell
+        fractions; ``False`` leaves them unweighted.
     min_cells_per_group : default None
         ``None`` or a positive integer. Groups whose ``n_cells`` is less than or equal to this
         value get probability 0.

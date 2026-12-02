@@ -1630,7 +1630,7 @@ score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_gen
 
 ```python
 validate_resource(resource)
-infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator='triMean', kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=False, min_cells_per_group=None)
+infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator='triMean', kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None)
 infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_SPECIES, **kwargs)
 summarize_cellchat_pathways(result)
 summarize_cellchat_network(result)
@@ -1883,7 +1883,7 @@ plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_
 ```python
 read_pyscenic_regulons(path, *, format='ctx', max_file_bytes=67108864, max_field_bytes=4194304, max_ast_nodes=200000, max_ast_depth=16, max_edges=1000000)
 annotate_pyscenic_regulons(targets, *, gene_sets, background, regulon_names=None, min_target_genes=5, min_gene_set_size=10, max_gene_set_size=500)
-annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=False)
+annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=True)
 ```
 
 ### `sc_regulon_auc_plotting.py`
@@ -2386,7 +2386,7 @@ read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)
 源码：[timecourse_analysis.py](../sctidy/timecourse_analysis.py)；包内模块。
 
 ```python
-run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
+run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
 ```
 
 ### `trajectory_differential_expression.py`

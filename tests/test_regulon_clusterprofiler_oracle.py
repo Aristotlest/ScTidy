@@ -67,6 +67,9 @@ def synthetic_kegg(monkeypatch):
 
 
 def _run(regulons, **kwargs):
+    # The committed R fixtures were exported from the older script, whose @result slice ignored
+    # the cutoffs; apply_cutoffs=False keeps comparing against them.
+    kwargs.setdefault('apply_cutoffs', False)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         return annotate(regulons, **kwargs)
@@ -89,7 +92,8 @@ CASES = {
 
 
 def offline(kwargs):
-    return dict(kwargs, enrichment_type=[e for e in kwargs['enrichment_type'] if e != 'KEGG'])
+    # Offline fixtures come from the older, unfiltered @result script (see _run).
+    return dict(kwargs, apply_cutoffs=False, enrichment_type=[e for e in kwargs['enrichment_type'] if e != 'KEGG'])
 
 
 def test_fixture_versions():
@@ -168,17 +172,18 @@ def compare_to_r(fixture, case, regulons, kwargs, category_ids=None):
                                        err_msg=f'{etype} {regulon} {col}')
 
 
-def test_r_cutoffs_are_inert_but_apply_cutoffs_filters(synthetic_kegg):
+def test_cutoffs_filter_by_default_and_apply_cutoffs_false_is_legacy(synthetic_kegg):
+    import inspect
+    assert inspect.signature(annotate).parameters['apply_cutoffs'].default is True
     regulons = _regulons('mouse_regulons.tsv')
-    r_like = _run(regulons, species='mouse', enrichment_type='KEGG')
-    ribo = r_like['regulon_annotation'].query("regulon == 'Ribo_TF'")
+    legacy = _run(regulons, species='mouse', enrichment_type='KEGG', apply_cutoffs=False)
+    ribo = legacy['regulon_annotation'].query("regulon == 'Ribo_TF'")
     assert (ribo['p_value'] < 0.05).any() and (ribo['p_value'] > 0.05).any()
-    full = r_like['full_results']['KEGG']['Cycle_TF']
+    full = legacy['full_results']['KEGG']['Cycle_TF']
     assert full[['category', 'subcategory']].iloc[0].tolist() == ['Synthetic', 'A']
-    filtered = _run(regulons, species='mouse', enrichment_type='KEGG', apply_cutoffs=True)
-    table = filtered['regulon_annotation']
+    table = _run(regulons, species='mouse', enrichment_type='KEGG', apply_cutoffs=True)['regulon_annotation']
     assert len(table) and (table['p_value'] <= 0.05).all() and (table['adjusted_p_value'] <= 0.05).all()
-    for regulon, full in r_like['full_results']['KEGG'].items():
+    for regulon, full in legacy['full_results']['KEGG'].items():
         q = full['q_value']
         kept = full.loc[(full.p_value <= .05) & (full['adjusted_p_value'] <= .05) & (q.isna() | (q <= .2))]
         assert table.query('regulon == @regulon')['term_id'].tolist() == kept['term_id'].head(3).tolist()

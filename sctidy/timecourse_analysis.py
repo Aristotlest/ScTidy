@@ -9,7 +9,7 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 
 @single_threaded
-def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
+def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0,
               random_seed=123, error=1e-5, max_iter=1000, memory_budget_mb=512):
     """Cluster genes × ordered timepoints using scikit-fuzzy cmeans.
 
@@ -31,6 +31,9 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
         retained gene count and the number of timepoints.
     min_membership : default 0.6
         Threshold in [0, 1]; a gene is core when its maximum membership is strictly greater.
+    min_std : default 0.0
+        Genes whose sample SD (ddof=1) is <= this are removed before standardisation, as in the R
+        ``min_std``/Mfuzz ``filter.std`` step; ``0`` removes constant genes only.
     random_seed : default 123
         Integer in [0, 2**32 - 1] passed to the backend.
     error : default 1e-05
@@ -45,9 +48,11 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
     -------
     dict with ``expression`` (retained genes, original scale), ``standardized``, ``membership``
     (genes x clusters, 1-based labels), ``clusters`` (``cluster``, ``membership``, ``is_core`` per
-    gene), ``centers``, ``core_genes``, ``excluded_features`` (constant genes), ``diagnostics`` (m
-    and its source, standard FPC, seed, iterations, convergence status, objective history, backend,
-    budget and axis details).
+    gene), ``cluster_summary`` (``cluster``, ``n_genes``, ``n_core_genes``), ``centers``,
+    ``core_genes``, ``excluded_features`` (removed genes), ``parameters`` (``cluster_count``,
+    ``min_std``, ``min_membership``, ``fuzzifier``, ``random_seed``), ``diagnostics`` (m and its
+    source, standard FPC, seed, iterations, convergence status, objective history, backend, budget
+    and axis details).
 
     Examples
     --------
@@ -83,6 +88,7 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
     max_iter = integer(max_iter, "max_iter", 1)
     error = real(error, "error", 0, strict=True)
     threshold = real(min_membership, "min_membership", 0, 1)
+    min_std = real(min_std, "min_std", 0)
     budget = real(memory_budget_mb, "memory_budget_mb", 0, strict=True)
     m_source = "Schwammle-Jensen" if m is None else "user"
     if m is not None:
@@ -100,15 +106,20 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
             x = expression.to_numpy(dtype=np.float64, copy=True, na_value=np.nan)
             if not np.isfinite(x).all():
                 raise ValueError("expression must contain only finite values; NA is not zero")
+            row_sd = x.std(axis=1, ddof=1)
+            if not np.isfinite(row_sd).all():
+                raise ValueError("Row SD is not finite at float64 precision")
+            # Exact equality: a constant row's float SD can be a tiny nonzero rounding residue.
             constant = np.all(x == x[:, :1], axis=1)
-            keep = ~constant
+            # R run_mfuzz_clustering: keep <- gene_sd > min_std.
+            keep = ~constant & (row_sd > min_std)
             retained = int(keep.sum())
             if c >= retained:
                 raise ValueError("n_clusters must be less than the retained nonconstant gene count")
             values = x[keep]
-            sd = values.std(axis=1, ddof=1)
-            if np.any(sd <= 0) or not np.isfinite(sd).all():
-                raise ValueError("Nonconstant row SD is not finite and positive at float64 precision")
+            sd = row_sd[keep]
+            if np.any(sd <= 0):
+                raise ValueError("Retained row SD is not positive at float64 precision")
             z = (values - values.mean(axis=1, keepdims=True)) / sd[:, None]
             if not np.isfinite(z).all():
                 raise ValueError("Standardization produced nonfinite values")
@@ -158,21 +169,31 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6,
     confidence = u[winners, np.arange(retained)]
     clusters = pd.DataFrame({"cluster": winners + 1, "membership": confidence,
                              "is_core": confidence > threshold}, index=ids)
+    assigned = np.bincount(winners, minlength=c)
+    core_assigned = np.bincount(winners[confidence > threshold], minlength=c)
+    cluster_summary = pd.DataFrame({"cluster": range(1, c + 1), "n_genes": assigned,
+                                    "n_core_genes": core_assigned})
+    removed = np.flatnonzero(~keep)
+    excluded_reason = np.where(constant[removed], "constant", "sd <= min_std")
     return {
         "expression": pd.DataFrame(values, index=ids, columns=expression.columns.copy()),
         "standardized": pd.DataFrame(z, index=ids.copy(), columns=expression.columns.copy()),
         "membership": pd.DataFrame(u.T.copy(), index=ids.copy(), columns=labels),
         "clusters": clusters,
+        "cluster_summary": cluster_summary,
         "centers": pd.DataFrame(centers, index=labels.copy(), columns=expression.columns.copy()),
         "core_genes": clusters.loc[clusters["is_core"], ["cluster", "membership"]].copy(),
-        "excluded_features": pd.DataFrame({"reason": "constant"}, index=expression.index[constant].copy()),
+        "excluded_features": pd.DataFrame({"reason": excluded_reason},
+                                          index=expression.index[removed].copy()),
+        "parameters": {"cluster_count": c, "min_std": min_std, "min_membership": threshold,
+                       "fuzzifier": float(m), "random_seed": random_seed},
         "diagnostics": {
             "m": float(m), "m_method": m_source,
             "fpc": fpc, "seed": random_seed, "iterations": int(iterations),
             "converged": converged, "convergence_status": "tolerance_met" if converged else "iteration_limit_unverified",
             "objective": objective.copy(), "backend": "skfuzzy.cluster.cmeans",
             "backend_version": skfuzzy.__version__, "error": error, "maxiter": max_iter,
-            "min_membership": threshold, "estimated_array_bytes": estimate,
+            "min_membership": threshold, "min_std": min_std, "estimated_array_bytes": estimate,
             "memory_budget_mb": budget, "input_genes": n, "retained_genes": retained,
             "timepoints": tuple(expression.columns), "standardization_ddof": 1,
             "tie_rule": "first cluster in 1-based backend order", "time_weighting": "none",
