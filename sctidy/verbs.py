@@ -193,6 +193,10 @@ def col_matches(*patterns, ignore_case=True):
 def everything():
     """All columns in table order (dplyr ``everything``).
 
+    Returns
+    -------
+    ``Selector`` resolving to every column of the table, in table order.
+
     Examples
     --------
     >>> from sctidy.verbs import everything, select

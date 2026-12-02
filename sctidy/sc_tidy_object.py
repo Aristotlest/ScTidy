@@ -936,7 +936,7 @@ class ScTidyObject:
         result_key : default 'monocle3_clustering'
             ``uns`` key for neighbors, edges, weights, membership, partition statistics,
             diagnostics and parameters.
-        max_memory_bytes : default 1024 ** 3
+        max_memory_bytes : default 1073741824
             Upper bound on estimated graph storage; exceeding it raises ``MemoryError``.
         inplace : default False
             If ``True``, write into ``data`` and return it; otherwise write into a copy.
@@ -1608,7 +1608,7 @@ class ScTidyObject:
         run_qc : default False
             Bool; ``True`` applies ``sc_qc_filter.filter_qc`` MAD filtering to each sample before
             the crop; a sample left empty raises.
-        qc_columns : default _R_QC_COLUMNS
+        qc_columns : default ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
             Nonempty unique sequence of ``obs`` metrics filtered when ``run_qc=True``; default
             ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``.
         n_mads : default 4
@@ -2582,7 +2582,7 @@ class ScTidyObject:
         lower : default 100
             Integer >= 1. Droplets with ``Total <= lower`` form the ambient pool and are excluded
             from testing and BH.
-        retain : default np.inf
+        retain : default float('inf')
             Number greater than ``lower``; droplets with ``Total >= retain`` are treated as cells
             in BH (p = 0). Infinity disables retention; there is no automatic knee detection.
         null_model : default 'multinomial'
@@ -3663,7 +3663,7 @@ class ScTidyObject:
             scales all features.
         allow_dense : default False
             Bool. Must be ``True`` to densify a sparse source.
-        max_dense_bytes : default 1_000_000_000
+        max_dense_bytes : default 1000000000
             Positive limit in bytes on the dense work array plus the output layer; exceeding it
             raises an error.
         flavor : default 'scanpy'
@@ -4165,8 +4165,7 @@ class ScTidyObject:
         log2_fc_cutoff : default 0.25
             Finite log2 fold-change cutoff for the receiver gene set.
         regulation : default 'DE'
-            Gene-set rule: ``'DE'`` (|avg_log2_fc| >= cutoff), ``'up'`` (avg_log2_fc >= cutoff) or
-            ``'down'`` (avg_log2_fc <= -cutoff).
+            Gene-set rule: ``'DE'`` (
         filter_top_ligands : default True
             Strict bool; ``True`` follows up only the top ``top_n_ligands`` (ties kept), ``False``
             all ligands.

@@ -991,7 +991,21 @@ obj = ScTidyObject(adata, validate='strict')
 
 ##### `ScTidyObject.filter`
 
+```python
+ScTidyObject.filter(*conditions, drop_levels=False, inplace=False)
+```
+
+Keep cells satisfying all query strings/callables; NA drops the cell.
+
 Delegates to `sctidy.verbs.filter`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*conditions` | — | Query strings, boolean Series/arrays or callables taking the metadata frame and returning one boolean per row. |
+| `drop_levels` | `False` | Bool; `True` removes categorical levels no kept row uses and trims `uns['<column>_colors']` to the kept levels. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** filtered `ScTidyObject` (expression and metadata subset), or a detached `DataFrame` for DataFrame input. Raises if no cell is kept (object input only; DataFrame input may return an empty table).
 
 **Example:**
 
@@ -1001,7 +1015,21 @@ obj = obj.filter("pct_mt < 5", "nCount_RNA > 500")
 
 ##### `ScTidyObject.arrange`
 
+```python
+ScTidyObject.arrange(*keys, na_position='last', inplace=False)
+```
+
+Reorder cells by metadata keys (names, col expressions, desc); NA last or first.
+
 Delegates to `sctidy.verbs.arrange`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*keys` | — | Column names, `col` expressions or `desc(key)`; earlier keys take precedence. No keys keeps the order. |
+| `na_position` | `'last'` | `'last'` or `'first'`: where missing values go. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) rebinds the wrapper to the reordered AnnData and returns it. |
+
+**Returns:** reordered `ScTidyObject`, or a detached `DataFrame` for DataFrame input.
 
 **Example:**
 
@@ -1011,7 +1039,21 @@ obj = obj.arrange('sample', 'nCount_RNA')
 
 ##### `ScTidyObject.select`
 
+```python
+ScTidyObject.select(*columns, drop=None, inplace=False)
+```
+
+Keep chosen obs metadata columns (names/selectors); `drop=` excludes.
+
 Delegates to `sctidy.verbs.select`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*columns` | — | Column names, lists of names or selectors to keep; if empty, all columns are kept before `drop`. |
+| `drop` | `None` | Name, selector or list of them to exclude. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` with the selected obs columns (expression matrices are shared, metadata copied), or a `DataFrame` for DataFrame input.
 
 **Example:**
 
@@ -1021,7 +1063,21 @@ obj = obj.select('sample', 'celltype', 'pct_mt')
 
 ##### `ScTidyObject.select_features`
 
+```python
+ScTidyObject.select_features(*columns, drop=None, inplace=False)
+```
+
+Keep chosen var (feature metadata) columns; `drop=` excludes.
+
 Delegates to `sctidy.verbs.select_features`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*columns` | — | var column names or selectors to keep. |
+| `drop` | `None` | Name, selector or list of them to exclude. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` with the selected var columns.
 
 **Example:**
 
@@ -1031,7 +1087,21 @@ obj = obj.select_features('highly_variable')
 
 ##### `ScTidyObject.mutate`
 
+```python
+ScTidyObject.mutate(/, *, by=None, inplace=False, **columns)
+```
+
+Add/replace obs columns from expressions, callables, scalars or arrays.
+
 Delegates to `sctidy.verbs.mutate`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `by` | `None` | Column name or list (dplyr `.by`): each value is evaluated within each group; row order is kept; grouping columns cannot be overwritten. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+| `**columns` | — | `name=value`, where value is an expression string, a `col` expression or value function (`case_when`, `recode`, `coalesce`, `str_c`, `n`), a callable taking the frame, a scalar, an aligned Series or an array of length n_cells. |
+
+**Returns:** `ScTidyObject` with updated obs, or a new `DataFrame` for DataFrame input.
 
 **Example:**
 
@@ -1041,7 +1111,22 @@ obj = obj.mutate(high_mt='pct_mt > 10')
 
 ##### `ScTidyObject.subset`
 
+```python
+ScTidyObject.subset(cells=None, features=None, *, drop_levels=False, inplace=False)
+```
+
+Seurat-style subset: cells/features as condition, IDs, selector or mask.
+
 Delegates to `sctidy.verbs.subset`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `cells` | `None` | Condition string or callable on obs, list of cell IDs, `Selector` on cell names, or boolean mask; `None` keeps all cells. |
+| `features` | `None` | Same forms evaluated against var / feature IDs; `None` keeps all features. |
+| `drop_levels` | `False` | Bool; as in `filter`. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** subset `ScTidyObject`. Raises if nothing is selected.
 
 **Example:**
 
@@ -1051,7 +1136,22 @@ obj = obj.subset(cells="celltype == 'T cell'", features=['CD3E', 'CD3D', 'CD8A']
 
 ##### `ScTidyObject.fetch`
 
+```python
+ScTidyObject.fetch(*variables, source=None, layer=None, max_values=1000000)
+```
+
+Seurat `FetchData`: metadata, features and embedding columns by cell.
+
 Delegates to `sctidy.verbs.fetch`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*variables` | — | Names (optionally prefixed), lists of names or selectors (matched against obs columns and feature names). |
+| `source` | `None` | Expression source for features (`'X'`, `'raw'`, `'layer:<name>'`); `None` uses the registered default source. |
+| `layer` | `None` | Shortcut for `source='layer:<layer>'`; cannot be combined with `source`. |
+| `max_values` | `1000000` | Maximum n_cells x n_features values densified for feature columns; larger requests raise. |
+
+**Returns:** `pandas.DataFrame` indexed by cell, one column per requested variable in request order.
 
 **Example:**
 
@@ -1061,7 +1161,23 @@ df = obj.fetch('celltype', 'CD3E', 'MS4A1', layer='lognorm')
 
 ##### `ScTidyObject.count`
 
+```python
+ScTidyObject.count(*columns, prop=False, sort=False, name='n', drop_unused=True)
+```
+
+Cells per metadata combination; `prop` is within all-but-last groups.
+
 Delegates to `sctidy.verbs.count`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*columns` | — | Grouping column names or selectors; none gives the total count. |
+| `prop` | `False` | Bool; add a `prop` column, the proportion within all-but-the-last grouping column (within the total for one column). |
+| `sort` | `False` | Bool; sort by count, descending. |
+| `name` | `'n'` | Name of the count column. |
+| `drop_unused` | `True` | Bool; `False` includes empty combinations like dplyr `.drop = FALSE`. |
+
+**Returns:** `pandas.DataFrame` with the grouping columns, the count column and optionally `prop`.
 
 **Example:**
 
@@ -1071,7 +1187,20 @@ counts = obj.count('sample', 'celltype', prop=True)
 
 ##### `ScTidyObject.group_by`
 
+```python
+ScTidyObject.group_by(*columns, drop_unused=True)
+```
+
+Grouped metadata view with `summarise`/`count`.
+
 Delegates to `sctidy.verbs.group_by`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*columns` | — | Grouping column names or selectors (at least one). |
+| `drop_unused` | `True` | Bool; as in `count`. |
+
+**Returns:** `GroupedFrame`.
 
 **Example:**
 
@@ -1081,7 +1210,20 @@ grouped = obj.group_by('sample')
 
 ##### `ScTidyObject.summarise`
 
+```python
+ScTidyObject.summarise(/, *, by=None, **aggregations)
+```
+
+Metadata summary: one row, or one per group of the `by` columns.
+
 Delegates to `sctidy.verbs.summarise`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `by` | `None` | Column name or list; same as `group_by(...).summarise(...)` with observed groups. Not allowed with a `GroupedFrame`. |
+| `**aggregations` | — | `name=spec`, where spec is a `(column, function name or callable)` tuple, a callable taking the (group) frame, an expression string, or a `col` expression / value function such as `n()`; each must reduce to one value. At least one is required. |
+
+**Returns:** `pandas.DataFrame` with the grouping columns (if any) and one column per aggregation.
 
 **Example:**
 
@@ -1091,7 +1233,23 @@ summary = obj.summarise(by='celltype', mean_pct_mt=('pct_mt', 'mean'))
 
 ##### `ScTidyObject.slice_head`
 
+```python
+ScTidyObject.slice_head(n=None, *, prop=None, by=None, order_by=None, inplace=False)
+```
+
+First `n`/`prop` cells per group after `order_by`; cell order is kept.
+
 Delegates to `sctidy.verbs.slice_head`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `n` | `None` | Nonnegative int rows per group; `None` gives 1 when `prop` is also `None`. |
+| `prop` | `None` | Fraction in [0, 1] per group, rounded down; not with `n`. |
+| `by` | `None` | Grouping column name or list; not with a `GroupedFrame`. |
+| `order_by` | `None` | `arrange` key or list of keys (e.g. `desc('score')`); missing values last. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) rebinds the wrapper and returns it. |
+
+**Returns:** `ScTidyObject` (raises if no cell is kept) or `DataFrame`.
 
 **Example:**
 
@@ -1101,7 +1259,24 @@ obj = obj.slice_head(n=100, by='celltype', order_by='nCount_RNA')
 
 ##### `ScTidyObject.slice_sample`
 
+```python
+ScTidyObject.slice_sample(n=None, *, prop=None, by=None, replace=False, random_seed=0, inplace=False)
+```
+
+Random `n`/`prop` cells per group; cell order is kept.
+
 Delegates to `sctidy.verbs.slice_sample`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `n` | `None` | Nonnegative int per group (1 when `n` and `prop` are `None`); without `replace` at most the group size. |
+| `prop` | `None` | Fraction per group, rounded down; above 1 only with `replace`. |
+| `by` | `None` | Grouping column name or list. |
+| `replace` | `False` | Bool; sample with replacement (DataFrames only; objects raise). |
+| `random_seed` | `0` | Nonnegative int seed. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) rebinds the wrapper and returns it. |
+
+**Returns:** `ScTidyObject` (cell order kept) or `DataFrame`.
 
 **Example:**
 
@@ -1111,7 +1286,21 @@ obj = obj.slice_sample(n=500, by='sample', random_seed=1)
 
 ##### `ScTidyObject.distinct`
 
+```python
+ScTidyObject.distinct(*columns, keep='first', inplace=False)
+```
+
+Cells whose metadata `columns` values are not repeated.
+
 Delegates to `sctidy.verbs.distinct`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*columns` | — | Column names or selectors; none uses all columns. |
+| `keep` | `'first'` | `'first'`, `'last'` or `False` (drop every repeated row). |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) rebinds the wrapper and returns it. |
+
+**Returns:** `ScTidyObject` or `DataFrame`.
 
 **Example:**
 
@@ -1121,7 +1310,20 @@ obj = obj.distinct('sample', 'celltype')
 
 ##### `ScTidyObject.rename`
 
+```python
+ScTidyObject.rename(mapping, *, inplace=False)
+```
+
+Rename obs columns ({'old': 'new'}); idents record and palettes follow.
+
 Delegates to `sctidy.verbs.rename`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `mapping` | — | `dict` `{'old': 'new'}` of non-empty names. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` or `DataFrame`.
 
 **Example:**
 
@@ -1131,7 +1333,25 @@ obj = obj.rename({'celltype': 'cell_type'})
 
 ##### `ScTidyObject.separate`
 
+```python
+ScTidyObject.separate(column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False)
+```
+
+Split the text obs `column` at `sep` into the obs columns `into`.
+
 Delegates to `sctidy.verbs.separate`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `column` | — | Text (string or categorical) column to split. |
+| `into` | — | List of new column names; `None` skips a piece. |
+| `sep` | `'_'` | Nonempty separator, matched literally. |
+| `too_few` | `'error'` | `'error'` or `'align_start'` (missing pieces are NA). |
+| `too_many` | `'error'` | `'error'`, `'drop'` (extra pieces dropped) or `'merge'` (rest kept in the last column). |
+| `remove` | `True` | Bool; drop `column`. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` or `DataFrame`.
 
 **Example:**
 
@@ -1141,7 +1361,24 @@ obj = obj.separate('sample', ['donor', 'timepoint'], sep='_')
 
 ##### `ScTidyObject.unite`
 
+```python
+ScTidyObject.unite(column, *columns, sep='_', remove=True, skip_na=False, inplace=False)
+```
+
+Join obs `columns` into the text obs column `column` with `sep`.
+
 Delegates to `sctidy.verbs.unite`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `column` | — | Name of the new column; may reuse a joined column's name when `remove=True`. |
+| `*columns` | — | Column names or selectors to join (at least one). |
+| `sep` | `'_'` | Separator string. |
+| `remove` | `True` | Bool; drop the joined columns. |
+| `skip_na` | `False` | Bool; join the values present instead of giving NA (NA when all are missing). |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` or `DataFrame`.
 
 **Example:**
 
@@ -1151,7 +1388,24 @@ obj = obj.unite('sample_celltype', 'sample', 'celltype', remove=False)
 
 ##### `ScTidyObject.join`
 
+```python
+ScTidyObject.join(y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False)
+```
+
+Left join table `y` onto the cell metadata by key columns.
+
 Delegates to `sctidy.verbs.join`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `y` | — | `pandas.DataFrame`. |
+| `by` | — | Key name, list of names or `dict` `{x_column: y_column}`. |
+| `how` | `'left'` | `'left'`, `'inner'`, `'full'`, `'semi'` or `'anti'`; objects: `'left'` only. |
+| `relationship` | `'many-to-one'` | Checked key multiplicity: `'many-to-one'`, `'one-to-one'`, `'one-to-many'` or `'many-to-many'`; objects: the first two only. |
+| `suffix` | `None` | `(x_suffix, y_suffix)` for shared non-key columns. |
+| `inplace` | `False` | Bool; `True` (ScTidyObject only) modifies and returns the same wrapper. |
+
+**Returns:** `ScTidyObject` with added obs columns (cells unchanged) or `DataFrame`.
 
 **Example:**
 
@@ -1212,7 +1466,29 @@ umap = obj.embedding('umap')
 
 ##### `ScTidyObject.PreprocessCDS`
 
+```python
+ScTidyObject.PreprocessCDS(*, counts_layer, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
+```
+
+Monocle3 preprocess_cds; see preprocess_monocle3_cds.
+
 Delegates to `sctidy.monocle3_preprocessing.preprocess_monocle3_cds`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `counts_layer` | — | Name of an existing layer holding raw integer counts; required. |
+| `method` | `'PCA'` | Reduction method: `'PCA'` or `'LSI'`. |
+| `n_dims` | `50` | Number of components; must be smaller than both the number of cells and the number of retained genes (no silent truncation). |
+| `normalization_method` | `'log'` | `'log'` (log2(count/SF+1)), `'size_only'` (count/SF) or `'none'`. |
+| `use_genes` | `None` | Optional feature IDs to restrict the reduction to; all must exist in `var_names`. Genes with zero total after normalization are always dropped. |
+| `scaling` | `True` | PCA only: scale genes to unit sample SD before the SVD (PCA always centers). Ignored for LSI. |
+| `random_seed` | `2016` | Seed passed to the sparse SVD solver. |
+| `output_key` | `None` | `obsm` key for the coordinates; `None` uses `'X_monocle3_pca'` or `'X_monocle3_lsi'`. |
+| `size_factor_column` | `'monocle3_size_factor'` | `obs` column that receives the size factors. |
+| `result_key` | `'monocle3_preprocessing'` | `uns` key for the fitted model (loadings, singular values, center/scale, explained variance, retained feature IDs, parameters). |
+| `inplace` | `False` | If `True`, write into `data` and return it; otherwise write into a copy. Views cannot be modified in place. |
+
+**Returns:** AnnData (or `ScTidyObject` when given one) with `obs[size_factor_column]`, `obsm[output_key]` and `uns[result_key]` added.
 
 **Example:**
 
@@ -1222,7 +1498,26 @@ obj = obj.PreprocessCDS(counts_layer='counts', method='PCA', n_dims=50)
 
 ##### `ScTidyObject.AlignCDS`
 
+```python
+ScTidyObject.AlignCDS(*, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False)
+```
+
+Monocle3 align_cds; see align_monocle3_cds.
+
 Delegates to `sctidy.monocle3_alignment.align_monocle3_cds`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | — | Lowercase reduction name of the embedding to align (e.g. `'monocle3_pca'`). |
+| `alignment_group` | `None` | `obs` column with batch labels for MNN; missing labels are rejected. `None` skips MNN. |
+| `alignment_k` | `20` | Number of nearest neighbors used to find mutual pairs. |
+| `residual_model_formula_str` | `None` | One-sided Patsy formula (e.g. `'~ Q("bg.300.loading") + qc'`) of `obs` covariates to regress out; must include an intercept and have full column rank. `None` skips regression. |
+| `batch_order` | `None` | Explicit batch merge order; requires `alignment_group`. `None` uses categorical level order, otherwise sorted labels. |
+| `output_key` | `'X_monocle3_aligned'` | `obsm` key for the aligned coordinates. |
+| `result_key` | `'monocle3_alignment'` | `uns` key for residual-fit and MNN merge diagnostics. |
+| `inplace` | `False` | If `True`, write into `data` and return it; otherwise write into a copy. |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obsm[output_key]` and `uns[result_key]` (keys `embedding_key`, `output_key`, `alignment_group`, `residual`, `mnn`, `backend`, `schema_version`).
 
 **Example:**
 
@@ -1232,7 +1527,27 @@ obj = obj.AlignCDS(reduction='monocle3_pca', alignment_group='sample')
 
 ##### `ScTidyObject.ReduceDimension`
 
+```python
+ScTidyObject.ReduceDimension(*, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)
+```
+
+Monocle3 reduce_dimension (UMAP); see reduce_monocle3_dimension.
+
 Delegates to `sctidy.monocle3_preprocessing.reduce_monocle3_dimension`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | — | Lowercase reduction name of the input embedding (e.g. `'monocle3_pca'` for `obsm['X_monocle3_pca']`); storage keys such as `'X_pca'` are rejected. |
+| `output_key` | `'X_monocle3_umap'` | `obsm` key for the UMAP coordinates. |
+| `result_key` | `'monocle3_umap'` | `uns` key recording the embedding key, seed and UMAP parameters. |
+| `n_neighbors` | `15` | UMAP neighbor count; integer >= 2 and smaller than the number of cells. |
+| `min_dist` | `0.1` | UMAP `min_dist`, in [0, 1]. |
+| `metric` | `'cosine'` | Distance metric passed to umap-learn. |
+| `n_dims` | `2` | Number of output dimensions. |
+| `random_seed` | `2016` | UMAP `random_state` and `transform_seed`. |
+| `inplace` | `False` | If `True`, write into `data` and return it; otherwise write into a copy. |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obsm[output_key]` and `uns[result_key]` added.
 
 **Example:**
 
@@ -1242,7 +1557,32 @@ obj = obj.ReduceDimension(reduction='monocle3_aligned')
 
 ##### `ScTidyObject.ClusterCells`
 
+```python
+ScTidyObject.ClusterCells(*, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1073741824, inplace=False)
+```
+
+Monocle3 cluster_cells; see cluster_monocle3_cells.
+
 Delegates to `sctidy.monocle3_clustering.cluster_monocle3_cells`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | — | Lowercase reduction name of the embedding to cluster (e.g. `'monocle3_umap'`). |
+| `k` | `20` | Number of nearest neighbors; must be smaller than the number of cells. |
+| `cluster_method` | `'leiden'` | `'leiden'` (unweighted CPM, unit node sizes) or `'louvain'`. |
+| `n_iter` | `2` | Leiden: number of iterations (`n_iterations`); Louvain: number of trials, keeping the highest-modularity result (integer >= 1). |
+| `resolution` | `None` | Leiden CPM resolution (positive); `None` uses 0.0001. Must be `None` for Louvain. |
+| `partition_adjusted_p_value_cutoff` | `0.05` | Holm-adjusted p-value threshold for partition links; in [0, 0.5). |
+| `weight` | `False` | Louvain only: use Jaccard edge weights. Leiden is always unweighted. |
+| `metric` | `'euclidean'` | Neighbor metric: `'euclidean'` or `'cosine'` (cosine requires nonzero vectors). |
+| `random_seed` | `42` | Seed for the community-detection worker. |
+| `cluster_column` | `'monocle3_clusters'` | `obs` column for cluster labels (categorical, 1-based strings). |
+| `partition_column` | `'monocle3_partitions'` | `obs` column for partition labels. |
+| `result_key` | `'monocle3_clustering'` | `uns` key for neighbors, edges, weights, membership, partition statistics, diagnostics and parameters. |
+| `max_memory_bytes` | `1073741824` | Upper bound on estimated graph storage; exceeding it raises `MemoryError`. |
+| `inplace` | `False` | If `True`, write into `data` and return it; otherwise write into a copy. |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obs[cluster_column]`, `obs[partition_column]` and `uns[result_key]` added.
 
 **Example:**
 
@@ -1252,7 +1592,37 @@ obj = obj.ClusterCells(reduction='monocle3_umap', k=20)
 
 ##### `ScTidyObject.LearnMonocle3Graph`
 
+```python
+ScTidyObject.LearnMonocle3Graph(*, reduction, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
+```
+
+Learn SimplePPT on an explicitly selected reduction; see learn_monocle3_graph.
+
 Delegates to `sctidy.monocle3_trajectory.learn_monocle3_graph`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | — | Required for object input: lowercase reduction name (e.g. `'umap'`, `'monocle3_umap'`; storage `obsm['X_<reduction>']`). Must be `None` for DataFrame input. |
+| `partitions` | `None` | Partition label per cell (Series aligned to the cells or a sequence), or an `obs` column name for object input; `None` means a single partition. Missing labels are rejected. |
+| `clusters` | `None` | Cluster label per cell, same forms as `partitions`; used to set the default number of centers. `None` means one cluster. |
+| `n_centers` | `None` | Positive integer number of principal nodes per partition (capped at the partition size). `None` uses `round(n_clusters_in_partition * 15 * log10(n))`, bounded to [1, n - 1]. |
+| `random_seed` | `2016` | Nonnegative integer seed for k-means initialization. |
+| `max_iter` | `100` | Maximum SimplePPT iterations per partition. |
+| `tolerance` | `1e-05` | SimplePPT convergence tolerance. |
+| `gamma` | `0.5` | SimplePPT regularization weight. |
+| `sigma` | `0.01` | SimplePPT bandwidth. |
+| `close_loop` | `True` | Bool; add loop edges between tips that pass both the Holm-adjusted link test and the geometric criteria. Only principal nodes with cells enter the link test; membership is the final principal node and neighbors are exact (documented deviations from R). |
+| `prune_graph` | `True` | Bool; prune short branches of the principal graph. |
+| `minimal_branch_len` | `10` | Positive integer minimal branch length kept when pruning. |
+| `euclidean_distance_ratio` | `1.0` | Positive geometric threshold (Euclidean) for loop closure. |
+| `geodesic_distance_ratio` | `1 / 3` | Positive geometric threshold (geodesic) for loop closure. |
+| `adjusted_p_value_cutoff` | `0.05` | Threshold on the Holm-adjusted cluster-link p-values used for loop closure (R `connect_tips`/`compute_partitions`, where it is fixed at 0.05); in (0, 1]. |
+| `nn_k` | `25` | Positive integer neighbor count used for node density and loop closure. |
+| `orthogonal_proj_tip` | `False` | Bool; passed to the cell projection for cells at graph tips. |
+| `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
+| `overwrite` | `False` | Object input only: if `True`, replace an existing `uns['monocle3_graph']`; otherwise an existing key raises an error. |
+
+**Returns:** for DataFrame input, a dict with `embedding`, `partitions`, `clusters`, `partition_codes`, `node_partition_codes`, `nodes`, `edges`, `projection`, `closest_node`, `augmented_edges`, `diagnostics`, `parameters`, `schema_version`; for object input, AnnData/`ScTidyObject` with that dict in `uns['monocle3_graph']`.
 
 **Example:**
 
@@ -1262,7 +1632,22 @@ obj = obj.LearnMonocle3Graph(reduction='monocle3_umap', partitions='monocle3_par
 
 ##### `ScTidyObject.OrderMonocle3Cells`
 
+```python
+ScTidyObject.OrderMonocle3Cells(*, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)
+```
+
+Order cells on uns['monocle3_graph']; see order_monocle3_cells.
+
 Delegates to `sctidy.monocle3_trajectory.order_monocle3_cells`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `root_cells` | `None` | Nonempty unique sequence of cell IDs used as roots. Exactly one of `root_cells` and `root_pr_nodes` is required. |
+| `root_pr_nodes` | `None` | Nonempty unique sequence of principal-node names (e.g. `'Y_1'`) used as roots. |
+| `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
+| `overwrite` | `False` | Object input only: if `True`, replace existing `obs['monocle3_pseudotime']`/`uns['monocle3_ordering']`. |
+
+**Returns:** for dict input, a dict with `pseudotime` (DataFrame), `root_pr_nodes`, `root_nearest_cells`; for object input, AnnData/`ScTidyObject` with `obs['monocle3_pseudotime']` and that dict in `uns['monocle3_ordering']`.
 
 **Example:**
 
@@ -1323,7 +1708,30 @@ obj = obj.SetDefaultSource('layer:lognorm')
 
 ##### `ScTidyObject.SummarizeCelltypeStateExpression`
 
+```python
+ScTidyObject.SummarizeCelltypeStateExpression(*, source, group_1, group_2, cell_type_column, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
+```
+
+Return descriptive expression tables without changing this object.
+
 Delegates to `sctidy.sc_expression_comparison.summarize_celltype_state_expression`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | `'X'`, `'raw'` or `'layer:<key>'` with finite non-negative linear expression. |
+| `group_1` | — | Two values `(cell_type, state)` defining group 1 (strings, booleans or finite numbers; typed matching). |
+| `group_2` | — | Two values `(cell_type, state)` defining group 2. |
+| `cell_type_column` | — | `obs` column with cell-type labels. |
+| `state_column` | — | `obs` column with state labels. |
+| `sample_column` | — | `obs` column with sample IDs for per-sample means, or `None` (sample counts unknown). |
+| `expression_scale` | — | Must be `'linear_nonnegative'`. |
+| `normalization_method` | — | `'none'` (requires `size_factor_column=None`) or `'size_factor'` (divide each cell by its size factor). |
+| `size_factor_column` | — | `obs` column with positive finite size factors, or `None` with `normalization_method='none'`. |
+| `pseudocount` | — | Finite non-negative value added to means before `log2`; with 0, zero means give infinite or undefined effects flagged in `effect_status`. |
+| `feature_ids` | `None` | Unique feature IDs to include (kept in source order); `None` uses all source features. |
+| `max_values` | `1000000` | Positive integer cap on output table values (5 per feature, plus 5 per feature per sample-group); exceeding it raises. |
+
+**Returns:** `dict` with `'statistics'` (`feature_id`, `mean_group_1`, `mean_group_2`, `log2_fc`, `effect_status`), `'sample_statistics'`, `'group_info'`, `'diagnostics'` and `'parameters'` (all DataFrames).
 
 **Example:**
 
@@ -1333,7 +1741,28 @@ comparison = obj.SummarizeCelltypeStateExpression(source='layer:counts', group_1
 
 ##### `ScTidyObject.SummarizeStateExpression`
 
+```python
+ScTidyObject.SummarizeStateExpression(*, source, state_values, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
+```
+
+Return cell-weighted pooled and observed sample/group means.
+
 Delegates to `sctidy.sc_expression_comparison.summarize_state_expression`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | `'X'`, `'raw'` or `'layer:<key>'` with finite non-negative linear expression. |
+| `state_values` | — | Two distinct state values: group 1 and group 2. |
+| `state_column` | — | `obs` column with state labels. |
+| `sample_column` | — | `obs` column with sample IDs, or `None`. |
+| `expression_scale` | — | Must be `'linear_nonnegative'`. |
+| `normalization_method` | — | `'none'` or `'size_factor'`. |
+| `size_factor_column` | — | `obs` column with positive size factors, or `None` with `normalization_method='none'`. |
+| `pseudocount` | — | Finite non-negative value added to means before `log2`. |
+| `feature_ids` | `None` | Unique feature IDs to include; `None` uses all source features. |
+| `max_values` | `1000000` | Positive integer cap on output table values. |
+
+**Returns:** `dict` with `'statistics'`, `'sample_statistics'`, `'group_info'`, `'diagnostics'` and `'parameters'`.
 
 **Example:**
 
@@ -1343,7 +1772,21 @@ comparison = obj.SummarizeStateExpression(source='layer:counts', state_values=('
 
 ##### `ScTidyObject.SummarizeClusterTransitions`
 
+```python
+ScTidyObject.SummarizeClusterTransitions(*, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1))
+```
+
+Read-only native nodes/edges tables; see sc_cluster_visualization.
+
 Delegates to `sctidy.sc_cluster_visualization.summarize_cluster_transitions`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `prefix` | `'scanpy_leiden_res_'` | Prefix of the clustering columns; e.g. `'seurat_louvain_res_'` for `find_snn_clusters` output. Columns without a resolution token are ignored. |
+| `reduction` | `'umap'` | Embedding in `obsm` (resolved like other ScTidy reductions) used for node positions. |
+| `dims` | `(0, 1)` | Two distinct zero-based embedding dimensions; values must be finite. |
+
+**Returns:** `ClusterTransitions` with `nodes` (`node_id`, `column`, `resolution`, `cluster`, `label`, `n_cells`, `x`, `y`) and `edges` (`source`, `target`, `n_shared`, `outgoing_proportion`, `incoming_proportion`).
 
 **Example:**
 
@@ -1371,7 +1814,27 @@ plot = obj.PlotSeuratClustreeOverlay(prefix='seurat_louvain_res_', reduction='um
 
 ##### `ScTidyObject.TransferCellLabels`
 
+```python
+ScTidyObject.TransferCellLabels(source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None)
+```
+
+Delegate exact shared-barcode annotation transfer lazily.
+
 Delegates to `sctidy.sc_annotation_transfer.transfer_cell_labels`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | In-memory AnnData or `ScTidyObject` providing the labels. |
+| `columns` | — | Non-empty sequence of unique `source.obs` column names (not a single string; `'obs_id'` not allowed). |
+| `overwrite` | `True` | Bool; required to replace existing target columns of the same name. |
+| `unmatched` | `'keep'` | Target cells without a source match: `'keep'` (retain existing values, NA in new columns) or `'error'`. |
+| `source_only` | `'error'` | Source cells absent from the target: `'error'` or `'ignore'`. |
+| `missing_labels` | `'error'` | NA or empty-string labels in shared source cells: `'error'` or `'propagate'`. |
+| `inplace` | `False` | Bool; commit the new `obs` to `data` and return it (views rejected). |
+| `output_column` | `None` | With `fallback_column`, write the single selected source column under this new name; unmatched cells take the fallback value. |
+| `fallback_column` | `None` | Existing target `obs` column whose values are kept for unmatched cells; must be given together with `output_column`. |
+
+**Returns:** Object of `data`'s type with the transferred `obs` columns.
 
 **Example:**
 
@@ -1381,7 +1844,31 @@ obj = obj.TransferCellLabels(ref, columns=['celltype'], unmatched='keep', source
 
 ##### `ScTidyObject.PredictCellLabels`
 
+```python
+ScTidyObject.PredictCellLabels(reference, *, label_column, reference_source, query_source, same_scale, scale_description, features=None, n_components=30, n_neighbors=15, min_support=None, min_score_margin=None, max_dense_bytes=268435456, random_seed=42)
+```
+
+Predict query labels from a reference without changing either object.
+
 Delegates to `sctidy.sc_label_prediction.predict_cell_labels`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reference` | — | Reference AnnData or `ScTidyObject` (in memory). |
+| `label_column` | — | Reference `obs` column with at least two classes (non-blank strings or integers). |
+| `reference_source` | — | `'X'`, `'layer:<key>'` or `'raw'`; real numeric ndarray/CSR/CSC storage. |
+| `query_source` | — | Same choices as `reference_source`. |
+| `same_scale` | — | Must be `True`: caller's declaration that both sources are on the same scale. |
+| `scale_description` | — | Non-blank text describing that scale, stored in provenance. |
+| `features` | `None` | Ordered feature IDs present in both sources; `None` uses all reference source features also in the query source. |
+| `n_components` | `30` | Number of PCA components (at most `min(n_reference - 1, n_features)`). |
+| `n_neighbors` | `15` | Number of nearest reference cells that vote (at most the number of reference cells). |
+| `min_support` | `None` | Optional inclusive threshold in [0, 1] on the winning vote fraction. |
+| `min_score_margin` | `None` | Optional inclusive threshold in [0, 1] on the top-two vote-fraction difference. |
+| `max_dense_bytes` | `268435456` | Preflight budget for dense working arrays; exceeding it raises before materialization. |
+| `random_seed` | `42` | Integer in [0, 2**32 - 1] passed to scikit-learn `PCA`. |
+
+**Returns:** `DataFrame` indexed by query `obs_id` with `winning_label`, `predicted_label`, `vote_support`, `vote_margin`, `assigned`; provenance in `attrs['sctidy_label_prediction']`.
 
 **Example:**
 
@@ -1391,7 +1878,33 @@ predictions = obj.PredictCellLabels(ref, label_column='celltype', reference_sour
 
 ##### `ScTidyObject.FindTransferAnchors`
 
+```python
+ScTidyObject.FindTransferAnchors(reference, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456)
+```
+
+Find native Seurat 5.4.0 exact-mode anchors with self as query.
+
 Delegates to `sctidy.sc_anchor_transfer.find_transfer_anchors`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reference` | — | Reference AnnData or `ScTidyObject` (in memory). |
+| `features` | `None` | Ordered unique feature IDs present in both sources; `None` uses reference `var['highly_variable']` (bool, no NA) intersected with both sources. |
+| `reference_source` | — | `'X'`, `'layer:<key>'` or `'raw'` with non-negative LogNormalize values. |
+| `query_source` | — | Same choices as `reference_source`, in the same units. |
+| `normalization_method` | `'LogNormalize'` | Only `'LogNormalize'` is implemented (SCT is not). |
+| `reduction` | `'pcaproject'` | `'pcaproject'`, `'rpca'` or `'cca'`; `'jpca'` is rejected as in Seurat 6.0.1. |
+| `expression_scale` | — | Must be `'LogNormalize'` (explicit declaration that data are pre-normalized). |
+| `n_pcs` | `30` | Number of components; dims `1..n_pcs` are all used. Upper limit depends on cells, features and `reduction`. |
+| `k_anchor` | `5` | Neighbours used to find reciprocal anchors. |
+| `k_score` | `30` | Neighbours used for anchor scoring. |
+| `k_filter` | `None` | Neighbours for anchor filtering in unscaled expression space; `None` disables filtering (Seurat `k.filter=NA`). |
+| `l2_norm` | `True` | Bool; L2-normalise embeddings before the anchor search. |
+| `nn_method` | `'exact'` | Only `'exact'` is implemented (no Annoy). |
+| `approx_pca` | `False` | Only `False` is implemented (full SVD). |
+| `max_dense_bytes` | `268435456` | Preflight budget for estimated dense working arrays; exceeding it raises before materialization (not an RSS guarantee). |
+
+**Returns:** `dict` with `'anchors'` (DataFrame `reference_cell`, `query_cell`, `score`, `shared_neighbors`), `'reference_embedding'`, `'query_embedding'`, `'loadings'`, `'weight_embeddings'` (query embeddings available for weighting), `'feature_statistics'`, `'reciprocal'` (only for `rpca`) and `'provenance'`.
 
 **Example:**
 
@@ -1401,7 +1914,22 @@ anchors = obj.FindTransferAnchors(ref, reference_source='layer:lognorm', query_s
 
 ##### `ScTidyObject.ApplyCellLabelPrediction`
 
+```python
+ScTidyObject.ApplyCellLabelPrediction(predictions, *, prefix='label_prediction_', overwrite=False, inplace=False)
+```
+
+Apply a separately reviewed prediction table to this object.
+
 Delegates to `sctidy.sc_label_prediction.apply_cell_label_prediction`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `predictions` | — | Unmodified result of `predict_cell_labels` (including its `attrs` provenance). |
+| `prefix` | `'label_prediction_'` | Non-blank prefix for the written columns. |
+| `overwrite` | `False` | Bool; required to replace existing destination columns. |
+| `inplace` | `False` | Bool; commit the new `obs` to `data` and return it (views rejected). |
+
+**Returns:** Object of `data`'s type with the prefixed prediction columns.
 
 **Example:**
 
@@ -1411,7 +1939,21 @@ obj = obj.ApplyCellLabelPrediction(predictions)
 
 ##### `ScTidyObject.SplitBySample`
 
+```python
+ScTidyObject.SplitBySample(*, sample_column, missing='error', keep_metadata_columns=None)
+```
+
+Return a Python list of independent sample wrappers.
+
 Delegates to `sctidy.sc_sample_split.split_by_sample`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sample_column` | — | Existing `obs` column of sample labels (nonblank strings or finite non-bool numbers; numeric types are kept distinct). |
+| `missing` | `'error'` | Missing-label policy; only `'error'` is supported. |
+| `keep_metadata_columns` | `None` | Optional sequence of `obs` columns to keep in each child (plus `sample_column`; must include the active identity column if set). `None` keeps all columns. |
+
+**Returns:** list of AnnData or `ScTidyObject` children (same type as input), one per sample.
 
 **Example:**
 
@@ -1421,7 +1963,29 @@ children = obj.SplitBySample(sample_column='sample')
 
 ##### `ScTidyObject.SplitByIdent`
 
+```python
+ScTidyObject.SplitByIdent(*, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)
+```
+
+Return a dict of R split_seurat_by_ident-style sample wrappers.
+
 Delegates to `sctidy.sc_sample_split.split_by_ident`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Count source for the QC percentages: `'X'`, `'layer:<key>'` or `'raw'`. |
+| `identity_column` | `'sample_id'` | Existing `obs` column whose labels (R `as.character`) define the split. |
+| `species` | `DEFAULT_SPECIES` | `'human'` (`^MT-`, `^HB[^P]`, `^RP[SL]`) or `'mouse'` (`^mt-`, `^Hb[^p]`, `^Rp[sl]`); when omitted, defaults to human and warns if features look mouse-like. |
+| `keep_metadata_columns` | `None` | Optional sequence of extra `obs` columns kept after the crop (e.g. `sample`, `pct_hb`, `pct_rb`); must include the active identity column if set. |
+| `preserve_existing_mitochondrial` | `False` | Bool; `True` keeps an existing `pct_mt` column instead of recomputing it. |
+| `run_qc` | `False` | Bool; `True` applies `sc_qc_filter.filter_qc` MAD filtering to each sample before the crop; a sample left empty raises. |
+| `qc_columns` | `('nFeature_RNA', 'nCount_RNA', 'pct_mt')` | Nonempty unique sequence of `obs` metrics filtered when `run_qc=True`; default `('nFeature_RNA', 'nCount_RNA', 'pct_mt')`. |
+| `n_mads` | `4` | Number of MADs for the QC bounds (used when `run_qc=True`). |
+| `directions` | `('both', 'both', 'higher')` | Per-metric outlier direction (`'both'`, `'lower'` or `'higher'`), length 1 (recycled) or `len(qc_columns)`. |
+| `log_columns` | `('nFeature_RNA', 'nCount_RNA')` | Metrics transformed with log10(x + 1) before MAD bounds. |
+| `return_qc_report` | `False` | Bool; `True` returns both objects and per-sample QC reports. |
+
+**Returns:** dict `{sample_label: child}`; with `return_qc_report=True`, dict with `objects` (that dict) and `qc_reports` (per-sample reports, or `None` without `run_qc`).
 
 **Example:**
 
@@ -1431,7 +1995,15 @@ per_sample = obj.SplitByIdent(source='layer:counts', identity_column='sample', s
 
 ##### `ScTidyObject.RenameCellsToBarcode`
 
+```python
+ScTidyObject.RenameCellsToBarcode()
+```
+
+Return a copy whose cell names are their terminal barcodes.
+
 Delegates to `sctidy.sc_sample_split.rename_cells_to_barcode`.
+
+**Returns:** renamed copy of the input (same type).
 
 **Example:**
 
@@ -1441,7 +2013,20 @@ obj = obj.RenameCellsToBarcode()
 
 ##### `ScTidyObject.RemoveCellPrefix`
 
+```python
+ScTidyObject.RemoveCellPrefix(*, prefix=None, identity_column='sample_id')
+```
+
+Return a copy with sample prefixes removed from cell names.
+
 Delegates to `sctidy.sc_sample_split.remove_cell_prefix`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `prefix` | `None` | Prefix removed from every cell as `^<prefix>_*`. `None` removes, per cell, its own `identity_column` label followed by one or more underscores (`^<label>_+`). |
+| `identity_column` | `'sample_id'` | Existing `obs` column whose labels are used when `prefix=None` (must name an existing column in either case). |
+
+**Returns:** renamed copy of the input (same type).
 
 **Example:**
 
@@ -1451,7 +2036,24 @@ obj = obj.RemoveCellPrefix(identity_column='sample')
 
 ##### `ScTidyObject.RunSubclusterWorkflow`
 
+```python
+ScTidyObject.RunSubclusterWorkflow(*, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
+```
+
+Return an independent child via the explicit direct/rerun engine.
+
 Delegates to `sctidy.sc_subcluster.run_subcluster_workflow`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `mode` | — | `'direct'` (`find_subclusters`) or `'rerun'` (`rerun_subclustering`). |
+| `groupby` | — | Existing obs column holding group labels. |
+| `groups` | — | Labels selecting the target cells. |
+| `resolutions` | — | Nonempty sequence of positive resolutions. |
+| `random_seed` | `42` | Integer seed in [0, 2**32-1]. |
+| `**route_parameters` | — | Forwarded to `find_subclusters` (`mode='direct'`) or `rerun_subclustering` (`mode='rerun'`). |
+
+**Returns:** The child object returned by the selected route.
 
 **Example:**
 
@@ -1461,7 +2063,33 @@ sub = obj.RunSubclusterWorkflow(mode='direct', groupby='celltype', groups=['T ce
 
 ##### `ScTidyObject.RunClustering`
 
+```python
+ScTidyObject.RunClustering(*, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False)
+```
+
+Delegate transactional clustering; see sc_clustering.run_clustering.
+
 Delegates to `sctidy.sc_clustering.run_clustering`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | `'pca_harmony'` | Reduction name of the input embedding; the default reads `obsm['X_pca_harmony']` and raises if missing. |
+| `resolutions` | `(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)` | Nonempty sequence of unique positive resolutions. |
+| `n_pcs` | `None` | Number of leading embedding dimensions; `None` uses all. |
+| `neighbors_key` | `'neighbors'` | Name of the neighbours graph family to write. |
+| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden) or `'louvain'` (igraph multilevel Louvain, `cluster_louvain`). |
+| `cluster_prefix` | `None` | Optional prefix prepended to label columns (`'harmony'` gives `harmony_scanpy_leiden_res_0_8`). |
+| `umap_key` | `'umap'` | UMAP output name (`obsm['X_<umap_key>']`, `uns[umap_key]`). |
+| `n_neighbors` | `15` | Integer in [2, n_obs-1]. |
+| `min_dist` | `0.5` | Finite real between 0 and `spread`. |
+| `spread` | `1.0` | Positive real. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1] for graph, clustering and UMAP. |
+| `default_resolution` | `None` | Resolution (matching exactly one requested value) whose labels are copied to `identity_column` and set as active identities; must be given together with `identity_column`. |
+| `identity_column` | `None` | New obs column for the selected labels; requires `default_resolution`. |
+| `overwrite` | `False` | Allow replacing outputs owned by an earlier run. |
+| `inplace` | `False` | Modify and return `data` instead of an independent copy. |
+
+**Returns:** Object of the input type with the graph, one categorical label column per resolution, the UMAP embedding, optional identity column, and the latest configuration in `uns['sctidy']['clustering']`.
 
 **Example:**
 
@@ -1471,7 +2099,33 @@ obj = obj.RunClustering(reduction='pca_harmony', resolutions=[0.2, 0.5, 0.8], de
 
 ##### `ScTidyObject.RunHarmony`
 
+```python
+ScTidyObject.RunHarmony(*, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False)
+```
+
+Delegate explicit embedding integration; see sc_integration.run_harmony.
+
 Delegates to `sctidy.sc_integration.run_harmony`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `batch_column` | — | Existing obs column with at least two batches of finite numbers or nonempty strings (no missing, bool or mixed values). |
+| `reduction` | `'pca'` | Lowercase reduction name of the input embedding (e.g. `'pca'` reads `obsm['X_pca']`). |
+| `key_added` | `'X_pca_harmony'` | Exact output obsm key (no `X_` prefix added); nonblank, no whitespace or slash; must not be the source or another protected representation. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1] (`harmonypy`) or [0, 2**31-1] (`harmony_r`). |
+| `theta` | `None` | Scalar diversity penalty (0 or positive); `None` keeps the backend default. |
+| `lamb` | `None` | Scalar positive ridge penalty; `None` keeps the backend default (1 in harmonypy; automatic lambda in `harmony_r`). |
+| `sigma` | `0.1` | Positive soft-clustering width. |
+| `n_clusters` | `None` | Number of clusters in [2, n_obs]; `None` uses `min(round(n_obs/30), 100)` and raises if that is below 2. |
+| `max_iter_harmony` | `10` | Positive integer maximum Harmony iterations. |
+| `max_iter_kmeans` | `20` | Positive integer maximum clustering iterations per round. |
+| `epsilon_harmony` | `None` | Positive Harmony convergence tolerance; `None` gives 1e-4 (`harmonypy`) or 1e-2 (`harmony_r`). |
+| `epsilon_cluster` | `1e-05` | Positive clustering convergence tolerance. |
+| `backend` | `'harmonypy'` | `'harmonypy'` or `'harmony_r'`. |
+| `overwrite` | `False` | Allow replacing an existing `obsm[key_added]`. |
+| `inplace` | `False` | Modify and return `data` instead of an independent copy. |
+
+**Returns:** Object of the input type with the corrected embedding in `obsm[key_added]` and the configuration (including convergence status) in `uns['sctidy']['integration']['run_harmony']`.
 
 **Example:**
 
@@ -1481,7 +2135,42 @@ obj = obj.RunHarmony(batch_column='sample', reduction='pca')
 
 ##### `ScTidyObject.IntegrateLayers`
 
+```python
+ScTidyObject.IntegrateLayers(*, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296)
+```
+
+Delegate Seurat 6.0.1 CCA/RPCA integration; see sc_seurat_integration.run_seurat_integration.
+
 Delegates to `sctidy.sc_seurat_integration.run_seurat_integration`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Explicit nonnegative LogNormalize expression (Seurat `data` layer, e.g. `'layer:lognorm'`), never counts. |
+| `batch_column` | — | Existing obs column whose values define the batches (Seurat layers from `split`). |
+| `method` | `'cca'` | `'cca'` (CCAIntegration) or `'rpca'` (RPCAIntegration). |
+| `reduction` | `'pca'` | Lowercase reduction name of the embedding to integrate (Seurat `orig.reduction`). |
+| `features` | `None` | Explicit unique ordered feature sequence present in `source`; `None` uses bool `var['highly_variable']` in var order. |
+| `dims` | `30` | Positive integer; dimensions `1:dims` are used for anchor finding. Every batch needs more than `dims` cells. |
+| `k_anchor` | `5` | Positive integer (Seurat `k.anchor`); `max(k_anchor, k_score) + 1` must not exceed the smallest batch. |
+| `k_score` | `30` | Positive integer (Seurat `k.score`). |
+| `k_filter` | `None` | Positive integer (Seurat `k.filter`) or `None` for disabled (Seurat `NA`); must be `None` for `'rpca'`. |
+| `max_features` | `200` | Positive integer (Seurat `max.features`), used when filtering anchors. |
+| `l2_norm` | `True` | Bool (Seurat `l2.norm`); L2-normalise the anchor space. |
+| `dims_to_integrate` | `None` | `None` (all embedding columns) or unique 1-based column indices; indices beyond the width reset to all columns with a warning. |
+| `k_weight` | `100` | Positive integer (Seurat `k.weight`), at most the smallest batch size. |
+| `sd_weight` | `1.0` | Positive real (Seurat `sd.weight`). |
+| `reference` | `None` | `None` (all batches) or a sequence of existing batch labels; only pairs including a reference batch are searched. |
+| `sample_tree` | `None` | Optional R merge matrix whose negative entries are 1-based batch positions; `None` builds it from anchor similarity with R `hclust`. |
+| `preserve_order` | `False` | Bool (Seurat `preserve.order`); if False, merge pairs are swapped by size. |
+| `weight_reduction` | `None` | Only `None` (Seurat default) is implemented. |
+| `normalization_method` | `'LogNormalize'` | Only `'LogNormalize'` is accepted; `'SCT'` raises. |
+| `nn_method` | `'exact'` | Only `'exact'` is accepted (Annoy is not ported). |
+| `key_added` | `None` | Output obsm key; `None` gives `X_integrated_cca` or `X_integrated_rpca`. Nonblank, no whitespace or slash. |
+| `overwrite` | `False` | Allow replacing an existing `obsm[key_added]`. |
+| `inplace` | `False` | Modify and return `data` instead of an independent copy. |
+| `max_dense_bytes` | `4294967296` | Positive integer memory budget checked before dense matrices are materialised. |
+
+**Returns:** Object of the input type with the integrated embedding in `obsm[key_added]` (width of the used `dims_to_integrate`) and a record under `uns['sctidy']['integration']['run_seurat_integration'][key_added]` (method id, effective parameters, batch order and sizes, sample tree, anchor counts).
 
 **Example:**
 
@@ -1491,7 +2180,39 @@ obj = obj.IntegrateLayers(source='layer:lognorm', batch_column='sample', method=
 
 ##### `ScTidyObject.SCTransform`
 
+```python
+ScTidyObject.SCTransform(*, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False)
+```
+
+Delegate Seurat 6.0.1 SCTransform(vst.flavor="v2"); see sc_sctransform.run_sctransform.
+
 Delegates to `sctidy.sc_sctransform.run_sctransform`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Counts source (`'X'`, `'raw'` or `'layer:<key>'`) whose feature axis exactly matches main `var`; cannot be an output layer of the same key. |
+| `library_column` | `None` | Optional complete obs column; it must contain exactly one library (multi-layer SCTransform is not ported). |
+| `n_cells` | `5000` | Integer >= 1: number of cells sampled for step-1 model fitting (`min(n_cells, n_cells)`). |
+| `n_genes` | `2000` | Integer >= 1: number of genes sampled for step-1 fitting, or `None` for no gene subsampling. |
+| `min_cells` | `5` | Integer >= 1: genes detected in fewer cells are not modelled (NaN attributes, zero corrected counts). |
+| `variable_features_n` | `3000` | Integer >= 1: number of variable features by residual variance, or `None` to select by `variable_features_rv_th`. |
+| `variable_features_rv_th` | `1.3` | Finite residual-variance threshold used when `variable_features_n=None`. |
+| `clip_range` | `None` | Two real bounds for clipping the scale.data residuals; `None` uses `+/- sqrt(n_cells / 30)` (statistics always use `+/- sqrt(n_cells)`). |
+| `do_correct_umi` | `True` | Bool. `True` writes corrected counts; `False` stores the input counts in `<key>_counts` (only with `return_only_var_genes=True`). |
+| `do_center` | `True` | Must be `True`; `False` is not reproduced and raises. |
+| `do_scale` | `False` | Must be `False`; `True` is not reproduced and raises. |
+| `vars_to_regress` | `None` | Must be `None`; regression is not reproduced. |
+| `conserve_memory` | `False` | Must be `False`; memory is bounded instead by `max_dense_bytes` and chunking. |
+| `residual_features` | `None` | Must be `None`; not reproduced. |
+| `return_only_var_genes` | `True` | Bool. `True` stores scale.data for the variable features only; `False` for all modelled genes. |
+| `random_seed` | `1448145` | Integer in [0, 2**31): R `set.seed` value for step-1 cell and gene sampling. |
+| `key_added` | `'sct'` | Nonblank prefix without whitespace or `/` for the output names. |
+| `max_dense_bytes` | `4294967296` | Positive integer limit on dense allocations (scale.data output plus one gene chunk); exceeding it raises. |
+| `chunk_size` | `None` | Positive integer number of genes per output chunk, or `None` to derive it from `max_dense_bytes`. Results do not depend on it. |
+| `inplace` | `False` | Bool. `True` writes into the input and returns it. |
+| `overwrite` | `False` | Bool. Required if any output layer, obsm entry, var column or record for `key_added` exists. |
+
+**Returns:** Same type as `data` with the SCT layers, `obsm['<key>_scale_data']`, `var` columns and record.
 
 **Example:**
 
@@ -1501,7 +2222,29 @@ obj = obj.SCTransform(source='layer:counts', variable_features_n=3000)
 
 ##### `ScTidyObject.PrepareVelocityInput`
 
+```python
+ScTidyObject.PrepareVelocityInput(velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False)
+```
+
+Attach aligned counts on a copy; no velocity inference or saving.
+
 Delegates to `sctidy.velocity_analysis.prepare_velocity_input`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `velocity_data` | — | Donor AnnData or `ScTidyObject` holding the splice counts. |
+| `source` | — | Target count matrix copied to X: `'X'` or `'layer:<key>'` (`raw` unsupported). |
+| `spliced_source` | — | Donor spliced counts: `'X'` or `'layer:<key>'`. |
+| `unspliced_source` | — | Donor unspliced counts: `'X'` or `'layer:<key>'`. |
+| `obs_ids` | `None` | Optional target cell IDs to keep; `None` uses all target cells. |
+| `feature_ids` | `None` | Optional target feature IDs to keep; `None` uses all target features. |
+| `barcode_map` | `None` | Plain dict mapping donor cell IDs to target cell IDs; unmapped donor IDs are used unchanged. |
+| `cell_policy` | `'exact'` | `'exact'` (every requested target cell must exist in the donor) or `'intersection'` (drop unmatched cells). |
+| `gene_policy` | `'exact'` | `'exact'` or `'intersection'`, as for cells. |
+| `overwrite` | `False` | Bool; allow replacing existing `spliced`/`unspliced` layers and the preparation record. |
+| `inplace` | `False` | Must be `False`; `True` raises an error. |
+
+**Returns:** AnnData (or `ScTidyObject` when `data` is one) with aligned cells/features, counts in X, `spliced`/`unspliced` layers, and a record (alignment counts, cell/feature support, barcode mapping, inherited-status table) in `uns['sctidy']['analyses']['prepare_velocity_input']`.
 
 **Example:**
 
@@ -1511,7 +2254,29 @@ obj = obj.PrepareVelocityInput(velocity_adata, source='layer:counts', spliced_so
 
 ##### `ScTidyObject.RunVelocity`
 
+```python
+ScTidyObject.RunVelocity(*, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False)
+```
+
+Delegate copy-only stochastic velocity; inplace=True is always rejected; only `n_jobs=1` is supported in this release.
+
 Delegates to `sctidy.velocity_analysis.run_velocity`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `method` | `'scvelo'` | Only `'scvelo'` (stochastic) is supported; other values raise `NotImplementedError`. |
+| `n_jobs` | `1` | Only `1` is supported in this release. |
+| `random_seed` | `42` | Integer in [0, 2**32 - 1] for NumPy/Python RNG, PCA and neighbors. |
+| `min_shared_counts` | `20` | Integer >= 0 passed to scVelo `filter_and_normalize`. |
+| `n_top_genes` | `2000` | Integer >= 2 number of Seurat-flavor HVGs (must not exceed genes left after filtering); `None` skips HVG selection. |
+| `n_pcs` | `30` | Number of principal components; must be smaller than retained cells and genes. |
+| `n_neighbors` | `30` | Neighbor count (integer >= 2, smaller than the number of cells) for neighbors and moments. |
+| `dynamical` | `False` | Only `False`; `True` raises `NotImplementedError`. |
+| `counts_source` | `'layer:counts'` | `'X'` or `'layer:<key>'` holding raw integer counts written (filtered, normalized, log1p) to output X; cannot be a spliced/unspliced or model output layer. |
+| `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces. |
+| `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
+
+**Returns:** AnnData (or `ScTidyObject`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, and a record in `uns['sctidy']['analyses']['velocity']`.
 
 **Example:**
 
@@ -1521,7 +2286,23 @@ obj = obj.RunVelocity(counts_source='layer:counts', n_top_genes=2000)
 
 ##### `ScTidyObject.PlotRnaVelocity`
 
+```python
+ScTidyObject.PlotRnaVelocity(*, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0)
+```
+
+Read-only scVelo plot(s) on a detached copy; see velocity_analysis.
+
 Delegates to `sctidy.velocity_analysis.plot_rna_velocity`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `color` | — | `obs` column name, or list/tuple of unique column names (one figure each). |
+| `plot` | `'stream'` | `'stream'`, `'grid'`, `'embedding'` (scVelo arrows) or `'umap'` (plain Scanpy embedding). |
+| `reduction` | `'umap'` | Reduction name of the embedding (`obsm['X_<reduction>']`). |
+| `smooth` | `0.8` | Nonnegative smoothing passed to scVelo stream/grid plots. |
+| `min_mass` | `1.0` | Nonnegative minimum mass passed to scVelo stream/grid plots. |
+
+**Returns:** Matplotlib Axes for a single colour name, or dict colour -> Axes for a list/tuple.
 
 **Example:**
 
@@ -1531,7 +2312,23 @@ ax = obj.PlotRnaVelocity(color='celltype', plot='stream')
 
 ##### `ScTidyObject.PlotVelocityResult`
 
+```python
+ScTidyObject.PlotVelocityResult(*, method, annotation_column, smooth=0.8, min_mass=1.0, time_cmap='coolwarm')
+```
+
+Read-only method-specific velocity panels; see velocity_analysis.
+
 Delegates to `sctidy.velocity_analysis.plot_velocity_result`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `method` | — | `'scvelo'` or `'velovi'` (case-insensitive); `'unitvelo'` raises an error (backend removed). |
+| `annotation_column` | — | `obs` column used for the annotation panel and the stream plot colour. |
+| `smooth` | `0.8` | Nonnegative smoothing passed to the stream plot. |
+| `min_mass` | `1.0` | Nonnegative minimum mass passed to the stream plot. |
+| `time_cmap` | `'coolwarm'` | Matplotlib colormap name or `Colormap` for the continuous panels. |
+
+**Returns:** dict with `embedding` (Matplotlib Figure, 10 x 8 inches) and `stream` (Axes, 8 x 8 inches).
 
 **Example:**
 
@@ -1541,7 +2338,27 @@ figs = obj.PlotVelocityResult(method='scvelo', annotation_column='celltype')
 
 ##### `ScTidyObject.RunCellRankTransition`
 
+```python
+ScTidyObject.RunCellRankTransition(*, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)
+```
+
+Delegate deterministic CPU transition calculation on a copy; only `n_jobs=1` is supported in this release.
+
 Delegates to `sctidy.cellrank_analysis.run_cellrank_transition`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `expression_source` | `'layer:Ms'` | `'layer:<key>'` with nonnegative finite expression moments aligned to the object. |
+| `velocity_source` | `'layer:velocity'` | `'layer:<key>'` with finite velocities aligned to the object. |
+| `neighbors_key` | `'neighbors'` | `uns` key of neighbors metadata whose `connectivities_key`/`distances_key` resolve to existing `obsp` graphs. |
+| `backward` | `False` | Bool; compute the backward kernel. |
+| `n_jobs` | `1` | Only `1` is supported in this release. |
+| `random_seed` | `42` | Integer in [0, 2**32 - 1] used only to scope RNG state; the kernel has no Monte Carlo sampling. |
+| `transition_key` | `'cellrank_transition'` | `obsp` key for the transition matrix; nonblank, no slash, must differ from the input graph keys. |
+| `overwrite` | `False` | Bool; allow replacing an existing transition output and record. |
+| `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obsp[transition_key]` (CSR) and a record in `uns['sctidy']['analyses']['cellrank_transition']`.
 
 **Example:**
 
@@ -1551,7 +2368,23 @@ obj = obj.RunCellRankTransition()
 
 ##### `ScTidyObject.RunCellRankFate`
 
+```python
+ScTidyObject.RunCellRankFate(*, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)
+```
+
+Delegate direct absorption probabilities for user-specified terminal barcodes; only `n_jobs=1` is supported in this release.
+
 Delegates to `sctidy.cellrank_analysis.run_cellrank_fate`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `terminal_states` | — | Nonempty dict of state name (nonblank, no slash) -> nonempty sequence of barcodes; sets must be unique and disjoint. |
+| `transition_key` | `'cellrank_transition'` | `obsp` key of a row-stochastic transition matrix. |
+| `n_jobs` | `1` | Only `1` is supported in this release. |
+| `overwrite` | `False` | Bool; allow replacing an existing fate output and record. |
+| `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obsm['cellrank_fate_probabilities']` (DataFrame, cells x terminal states in input order) and a record in `uns['sctidy']['analyses']['cellrank_fate']` (including the terminal-state barcode table).
 
 **Example:**
 
@@ -1562,7 +2395,15 @@ obj = obj.RunCellRankFate(terminal_states={'Plasma': plasma_cells})
 
 ##### `ScTidyObject.PlotCellRankResult`
 
+```python
+ScTidyObject.PlotCellRankResult()
+```
+
+Read-only terminal-state and fate-probability figures; see cellrank_analysis.
+
 Delegates to `sctidy.cellrank_analysis.plot_cellrank_result`.
+
+**Returns:** dict with `terminal_states` and `fate_probabilities` (Matplotlib Figures).
 
 **Example:**
 
@@ -1572,7 +2413,24 @@ figs = obj.PlotCellRankResult()
 
 ##### `ScTidyObject.AnnotateScFeatures`
 
+```python
+ScTidyObject.AnnotateScFeatures(*, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
+```
+
+Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or from explicit feature sets. Expression, IDs and raw annotation are untouched; ambiguous mappings give no symbol and a combined label. Lazy or backed arrays are rejected.
+
 Delegates to `sctidy.sc_features.annotate_sc_features`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; when omitted, defaults to human and warns if features look mouse-like. |
+| `from_type` | `'auto'` | Input ID type: `'auto'`, `'ENSEMBL'`, `'ENTREZID'` or `'SYMBOL'`. |
+| `strip_ensembl_version` | `False` | Bool; strip Ensembl version suffixes before lookup. |
+| `qc_feature_sets` | `None` | Optional dict with keys among `'mt'`, `'ribo'`, `'hb'`, each a sequence of existing feature IDs that replaces the symbol rule for that flag. |
+| `overwrite` | `False` | Allow replacing existing annotation columns and record. |
+| `inplace` | `False` | Modify and return `data` instead of a copy. |
+
+**Returns:** Object of the input type with var columns `gene_symbol` (categorical, NA when unmapped or ambiguous), `gene_label`, and float flags `qc_mt`, `qc_ribo`, `qc_hb` (NaN when no symbol), plus a record in `uns['sctidy']['feature_annotation']`.
 
 **Example:**
 
@@ -1582,7 +2440,21 @@ obj = obj.AnnotateScFeatures(species='human', from_type='SYMBOL')
 
 ##### `ScTidyObject.CalculateQC`
 
+```python
+ScTidyObject.CalculateQC(*, source, overwrite=False, inplace=False)
+```
+
+Writes eight per-cell obs columns: `nCount_<assay>`, `nFeature_<assay>`, `pct_mt`, `pct_rb`, `pct_hb` and `pct_mt_unknown`/`pct_rb_unknown`/`pct_hb_unknown` (`<assay>` is `Spatial` when `uns['sctidy']['assay'] == 'Spatial'`, else `RNA`). Percentages are on a 0-100 scale and use the `qc_mt`/`qc_ribo`/`qc_hb` feature flags of the source feature axis (written by `annotate_sc_features`); with partially unknown flags the confirmed percentage is a lower bound, and zero-total cells get NaN. The QC configuration is stored in `uns['sctidy']['qc']`. Bulk objects are rejected.
+
 Delegates to `sctidy.sc_qc.calculate_qc`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Counts source: `'X'`, `'raw'` or `'layer:<key>'`. Must hold finite nonnegative integers; a source registered as non-counts is rejected, and an unregistered (unknown provenance) source triggers a `UserWarning`. `raw` may have its own feature axis and its own flag columns. |
+| `overwrite` | `False` | Python bool. Must be `True` when any output column or an existing `uns['sctidy']['qc']` record is present. |
+| `inplace` | `False` | Python bool. `False` returns an independent copy; `True` writes into the input and returns it (views are rejected). |
+
+**Returns:** Same type as `data` (`AnnData` or `ScTidyObject`) with the QC columns and record added.
 
 **Example:**
 
@@ -1592,7 +2464,21 @@ obj = obj.CalculateQC(source='layer:counts')
 
 ##### `ScTidyObject.CalculateGeneQC`
 
+```python
+ScTidyObject.CalculateGeneQC(*, source, overwrite=False, inplace=False)
+```
+
+Writes per-feature detection and count summaries to `var` without filtering features: `gene_qc_n_cells_detected`, `gene_qc_pct_cells_detected` (0-100), `gene_qc_total_counts` and `gene_qc_mean_counts`. Zero-total features get valid zeros. The configuration is stored in `uns['sctidy']['gene_qc']`.
+
 Delegates to `sctidy.sc_qc.calculate_gene_qc`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Counts source: `'X'`, `'raw'` or `'layer:<key>'`. Its feature axis must exactly match the main `var` axis (a differently indexed `raw` is rejected). Non-counts registrations are rejected; unknown provenance warns. |
+| `overwrite` | `False` | Python bool. Must be `True` when any output column or an existing `gene_qc` record is present. |
+| `inplace` | `False` | Python bool. `False` returns an independent copy; `True` writes into the input and returns it (views are rejected). |
+
+**Returns:** Same type as `data` with the four `gene_qc_*` var columns and record added.
 
 **Example:**
 
@@ -1602,7 +2488,21 @@ obj = obj.CalculateGeneQC(source='layer:counts')
 
 ##### `ScTidyObject.CalculateQCMetrics`
 
+```python
+ScTidyObject.CalculateQCMetrics(*, source, overwrite=False, inplace=False)
+```
+
+Runs `calculate_qc` and `calculate_gene_qc` on an isolated candidate and commits both results together, so a failure in either leaves the input unchanged. Counts are not changed and nothing is filtered.
+
 Delegates to `sctidy.sc_qc.calculate_qc_metrics`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Counts source: `'X'`, `'raw'` or `'layer:<key>'`; must satisfy the requirements of both `calculate_qc` and `calculate_gene_qc` (feature axis identical to main `var`). |
+| `overwrite` | `False` | Python bool. Must be `True` if either the cell-level or gene-level outputs already exist. |
+| `inplace` | `False` | Python bool. `True` writes the obs/var columns and both records into the input and returns it. |
+
+**Returns:** Same type as `data` with both cell-level and gene-level QC outputs.
 
 **Example:**
 
@@ -1612,7 +2512,27 @@ obj = obj.CalculateQCMetrics(source='layer:counts')
 
 ##### `ScTidyObject.PreviewQC`
 
+```python
+ScTidyObject.PreviewQC(*, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop')
+```
+
+Read-only preview that runs exactly the `filter_qc` decision engine with `return_type='report'` on existing obs metrics; no expression data is read and the input is not modified. Parameters have the same meaning as in `sc_qc_filter.filter_qc`.
+
 Delegates to `sctidy.sc_qc.preview_qc`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `method` | `'mad'` | `'mad'` (per-batch median absolute deviation bounds) or `'fixed'` (explicit thresholds). |
+| `thresholds` | `None` | For `method='fixed'`: nonempty dict `{metric: (lower, upper)}` with finite bounds or `None` for an open side (at least one bound). Must be `None` for `'mad'`. |
+| `qc_columns` | `None` | For `'mad'`: obs metric columns to evaluate. `None` uses `nFeature_<assay>`, `nCount_<assay>` and `pct_mt`. Must be `None` for `'fixed'`. |
+| `batch_column` | `None` | Obs column whose values define batches for per-batch MAD bounds (nonmissing strings or numbers of one kind). `None` treats all cells as one batch. |
+| `n_mads` | `4` | Finite positive number of scaled MADs (MAD x 1.4826) from the median. |
+| `directions` | `None` | For `'mad'`: one of `'both'`, `'lower'`, `'higher'`, either as a single string or as a dict covering exactly the selected metrics. `None` uses `'both'` for count metrics and `'higher'` for others. |
+| `log_columns` | `None` | For `'mad'`: subset of metrics evaluated on the `log10(x + 1)` scale. `None` uses the count metrics among the selected ones. |
+| `min_cells` | `3` | Integer >= 1: minimum number of non-missing values per batch and metric for MAD bounds; fewer raises an error. |
+| `missing` | `'drop'` | Handling of missing metric values: `'drop'` (cell is removed), `'keep'` (cell kept unless it is an outlier on another metric) or `'error'` (raise). |
+
+**Returns:** `dict` report with keys `config` (settings and counts before/kept/removed), `thresholds` (DataFrame of per-batch, per-metric bounds on the evaluation and raw scales), `cells` (per-cell DataFrame with metric values, lower/upper/missing flags, `keep`, `is_outlier`, `has_missing`, `reasons`) and `summary` (per-batch before/kept/removed counts).
 
 **Example:**
 
@@ -1622,7 +2542,30 @@ qc_report = obj.PreviewQC(method='mad', batch_column='sample', n_mads=4)
 
 ##### `ScTidyObject.FilterQC`
 
+```python
+ScTidyObject.FilterQC(*, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')
+```
+
+Removes cells whose obs QC metrics fall outside fixed inclusive bounds or outside per-batch MAD bounds (median +/- `n_mads` x 1.4826 x MAD; cells strictly beyond the bound are outliers). QC metrics are not computed here. The audit (config, thresholds table, per-cell table and per-batch summary) is stored in `uns['sctidy']['qc_filter']`. Existing graphs are only subset, not recomputed; a warning is issued when cells are removed and downstream results are inherited.
+
 Delegates to `sctidy.sc_qc_filter.filter_qc`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `method` | `'mad'` | `'mad'` (per-batch MAD outlier bounds) or `'fixed'` (explicit inclusive thresholds). |
+| `thresholds` | `None` | Required for `'fixed'`: nonempty dict `{metric: (lower, upper)}` with finite real bounds, `None` for an open side, at least one bound, and `lower <= upper`. Must be `None` for `'mad'`. |
+| `qc_columns` | `None` | For `'mad'`: unique obs metric columns to evaluate (real numeric, no inf). `None` uses `nFeature_<assay>`, `nCount_<assay>` and `pct_mt`. Must be `None` for `'fixed'` (metrics come from `thresholds`). |
+| `batch_column` | `None` | Obs column defining batches for per-batch bounds; values must be nonmissing and all strings or all numbers. `None` treats all cells as one batch. |
+| `n_mads` | `4` | Finite positive real: number of scaled MADs from the median. |
+| `directions` | `None` | For `'mad'`: `'both'`, `'lower'` or `'higher'`, given as one string for all metrics or as a dict covering exactly the selected metrics. `None` uses `'both'` for `nCount_*`/`nFeature_*` and `'higher'` otherwise. Must be `None` for `'fixed'`. |
+| `log_columns` | `None` | For `'mad'`: subset of the selected metrics evaluated on the `log10(x + 1)` scale (values must be > -1). `None` uses the `nCount_*`/`nFeature_*` metrics among them; an empty sequence disables log scaling. Must be `None` for `'fixed'`. |
+| `min_cells` | `3` | Integer >= 1 (MAD only): minimum non-missing values per batch and metric; fewer raises an error. |
+| `missing` | `'drop'` | Missing metric values: `'drop'` removes the cell, `'keep'` keeps it (unless it is an outlier on another metric), `'error'` raises. |
+| `overwrite` | `False` | Python bool. Must be `True` when a `qc_filter` record already exists. |
+| `inplace` | `False` | Python bool. `True` subsets the input (a wrapper's internal `adata` is replaced by the subset; a native AnnData is subset in place) and returns it. Not allowed with `return_type='report'`. |
+| `return_type` | `'object'` | `'object'` (filtered data), `'report'` (audit dict only; read-only) or `'both'`. |
+
+**Returns:** For `'object'`, the filtered `AnnData`/`ScTidyObject`. For `'report'`, a `dict` with keys `config`, `thresholds`, `cells` and `summary`. For `'both'`, a `dict` with keys `object` and `report`.
 
 **Example:**
 
@@ -1632,7 +2575,28 @@ obj = obj.FilterQC(method='fixed', thresholds={'nCount_RNA': (500, None), 'pct_m
 
 ##### `ScTidyObject.CallDropletCells`
 
+```python
+ScTidyObject.CallDropletCells(*, raw_droplets, source, library_column, lower=100, retain=float('inf'), null_model='multinomial', n_iter=10000, random_seed=42, batch_size=256, test_ambient=False)
+```
+
+For each capture library, pools droplets with `Total <= lower` into an ambient profile (Simple Good-Turing), computes the multinomial log-likelihood of each tested droplet, derives Monte Carlo p-values `(hits + 1) / (n_iter + 1)` and applies BH within the library to droplets with `Total > lower`. Retained droplets (`Total >= retain`) enter BH with p = 0 while keeping their reported p-value. Read-only.
+
 Delegates to `sctidy.sc_cell_calling.call_droplet_cells`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `raw_droplets` | — | Must be `True`: declares that the input holds unfiltered droplet counts (this is not a request to read `AnnData.raw`). |
+| `source` | — | Counts source: `'X'`, `'raw'` or `'layer:<key>'`; finite nonnegative integers, per-droplet totals <= 2**31-1. A source registered as non-counts is rejected. |
+| `library_column` | — | Obs column with complete nonblank string capture-library labels; each library is processed independently. |
+| `lower` | `100` | Integer >= 1. Droplets with `Total <= lower` form the ambient pool and are excluded from testing and BH. |
+| `retain` | `float('inf')` | Number greater than `lower`; droplets with `Total >= retain` are treated as cells in BH (p = 0). Infinity disables retention; there is no automatic knee detection. |
+| `null_model` | `'multinomial'` | Only `'multinomial'` is supported. |
+| `n_iter` | `10000` | Integer >= 1: number of Monte Carlo draws; the minimum p-value is `1 / (n_iter + 1)`. |
+| `random_seed` | `42` | Integer >= 0. Combined with a SHA-256 of each library label so each library's random stream is independent of the others. |
+| `batch_size` | `256` | Integer >= 1: Monte Carlo draws per batch (further capped at 1,000,000 draw elements). Controls memory use. |
+| `test_ambient` | `False` | Python bool. `True` also tests positive droplets with `Total <= lower` for diagnostics; they are excluded from BH. |
+
+**Returns:** `dict` of DataFrames: `statistics` (per droplet: `library`, `Total`, `Tested`, `Retained`, `log_prob`, `p_value`, `Limited`, `fdr`; the last three are upstream EmptyDrops `LogProb`/`PValue`/`FDR` renamed), `ambient` (per library and feature: `pooled_counts`, `active`, `probability`), `support` (per-library counts) and `parameters` (per-library settings and derived seed).
 
 **Example:**
 
@@ -1642,7 +2606,29 @@ droplets = obj.CallDropletCells(raw_droplets=True, source='layer:counts', librar
 
 ##### `ScTidyObject.RunScrublet`
 
+```python
+ScTidyObject.RunScrublet(*, source, library_column, n_prin_comps=30, n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1, threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False)
+```
+
+Runs Scrublet separately for each capture library and writes `obs['scrublet_score']` and categorical `obs['scrublet_class']` (`singlet`/`doublet`); configuration, backend defaults, dependency versions, per-library summaries and per-cell records go to `uns['sctidy']['scrublet']`. Zero-count cells and libraries below `min_cells` stay unassessed; if the automatic threshold fails, scores are kept with NA calls (no fallback threshold).
+
 Delegates to `sctidy.sc_doublets.run_scrublet`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Integer counts source: `'X'`, `'raw'` or `'layer:<key>'`. Non-counts registrations are rejected; unknown provenance warns. |
+| `library_column` | — | Obs column with complete capture-library labels (all nonblank strings or all integer-like numbers); each library is scored independently. Sample/donor is not assumed to be a capture. |
+| `n_prin_comps` | `30` | Integer >= 1: number of principal components passed to Scrublet. |
+| `n_neighbors` | `None` | Positive integer number of neighbours for the KNN graph, or `None` for Scrublet's default `round(0.5 * sqrt(n_cells))`. |
+| `sim_doublet_ratio` | `2.0` | Positive finite number of simulated doublets relative to observed cells. |
+| `expected_doublet_rate` | `0.1` | Expected doublet rate strictly between 0 and 1 (a fixed prior, not estimated from library size), as a scalar or a mapping covering exactly the observed libraries. |
+| `threshold` | `None` | Score threshold in [0, 1] as a scalar or per-library mapping; `None` uses Scrublet's automatic threshold. |
+| `min_cells` | `30` | Integer >= 1: minimum number of nonzero cells for a library to be scored (eligibility, not gene filtering). |
+| `random_seed` | `42` | Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label. The global NumPy random state is saved and restored. |
+| `overwrite` | `False` | Python bool. Must be `True` when Scrublet columns or the `scrublet` record already exist. |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+
+**Returns:** Same type as `data` with the Scrublet score/class columns and audit record.
 
 **Example:**
 
@@ -1652,7 +2638,31 @@ obj = obj.RunScrublet(source='layer:counts', library_column='sample', expected_d
 
 ##### `ScTidyObject.RunScDblFinder`
 
+```python
+ScTidyObject.RunScDblFinder(*, source, library_column, expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, n_jobs=1, overwrite=False, inplace=False)
+```
+
+Delegate to `sc_doublets.run_scdblfinder`; only `n_jobs=1` is supported in this release.
+
 Delegates to `sctidy.sc_doublets.run_scdblfinder`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Integer counts source: `'X'`, `'raw'` or `'layer:<key>'`. |
+| `library_column` | — | Obs column with complete capture-library labels (all strings or all integer-like). |
+| `expected_doublet_rate` | `None` | Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed libraries. `None` uses the 10x heuristic `0.008 * n_library_cells / 1000` and warns; other chemistries require an explicit rate. |
+| `cluster_column` | `None` | Optional obs column of cluster labels; enables the scDblFinder cluster-based doublet simulation. `None` uses random-pair simulation. |
+| `n_features` | `1352` | Integer >= 3: number of features selected for scoring (highest totals; per-cluster interleaving in cluster mode). |
+| `n_components` | `20` | Integer >= 2: number of principal components (capped by the data size). |
+| `n_artificial` | `None` | Integer >= 10: number of artificial doublets. `None` uses `min(25000, max(1500, ceil(0.8 * n_cells), 10 * n_clusters**2))` (the cluster term only with `cluster_column`). |
+| `n_iter` | `3` | Integer >= 1: number of classifier training iterations. |
+| `min_cells` | `30` | Integer >= 10: minimum number of nonzero cells for a library to be scored. |
+| `random_seed` | `42` | Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label (local generators only). |
+| `n_jobs` | `1` | Only `1` is supported in this release. |
+| `overwrite` | `False` | Python bool. Must be `True` when scDblFinder columns or record already exist. |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+
+**Returns:** Same type as `data` with the scDblFinder score/class columns and audit record.
 
 **Example:**
 
@@ -1662,7 +2672,21 @@ obj = obj.RunScDblFinder(source='layer:counts', library_column='sample', expecte
 
 ##### `ScTidyObject.RemoveDoublets`
 
+```python
+ScTidyObject.RemoveDoublets(*, method='auto', unassessed='keep', inplace=False)
+```
+
+Removes the cells called `doublet` by one backend's own recorded scoring, after re-verifying the obs scores and classes against the stored audit. The removal policy is recorded under the backend record's `removal` key; a warning notes that inherited graphs and representations are not recomputed.
+
 Delegates to `sctidy.sc_doublets.remove_doublets`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `method` | `'auto'` | `'scrublet'`, `'scdblfinder'` or `'auto'` (uses the single record present; raises if both or neither exist). |
+| `unassessed` | `'keep'` | Cells with NA class: `'keep'`, `'drop'` or `'error'` (raise if any exist). |
+| `inplace` | `False` | Bool. `True` subsets the input (a wrapper's internal `adata` is replaced) and returns it. |
+
+**Returns:** Same type as `data` without the removed cells.
 
 **Example:**
 
@@ -1672,7 +2696,30 @@ obj = obj.RemoveDoublets(method='scrublet', unassessed='keep')
 
 ##### `ScTidyObject.FlagSCQC`
 
+```python
+ScTidyObject.FlagSCQC(*, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='error', review_metrics=None, overwrite=False, inplace=False)
+```
+
+Marks each cell's QC status from existing obs metrics without subsetting. For each metric a categorical `qc_flag_<metric>` column (`ok`/`low`/`high`/`review`/`missing`) is written, plus `qc_flag` (non-review failure), `qc_review` (high value on a review metric; never removed here), `qc_missing`, `qc_flag_severity` (`pass`/`review`/`fail`) and `qc_flag_reasons`. Bounds are computed as in `filter_qc` (fixed inclusive bounds or per-batch MAD with constant 1.4826); the record is stored in `uns['sctidy']['qc_flags']`.
+
 Delegates to `sctidy.sc_qc_flags.flag_sc_qc`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `method` | `'mad'` | `'mad'` or `'fixed'`. |
+| `thresholds` | `None` | For `'fixed'`: nonempty dict `{metric: (lower, upper)}` (finite bounds or `None`, at least one bound). Must be `None` for `'mad'`. |
+| `qc_columns` | `None` | For `'mad'`: obs metric columns. `None` uses `nFeature_<assay>`, `nCount_<assay>` and `pct_mt`. Must be `None` for `'fixed'`. |
+| `batch_column` | `None` | Obs column defining batches for per-batch bounds; `None` uses one batch. |
+| `n_mads` | `4` | Finite positive number of scaled MADs. |
+| `directions` | `None` | For `'mad'`: `'both'`, `'lower'` or `'higher'` as one string or a dict covering exactly the metrics. `None` uses `'both'` for count metrics and `'higher'` otherwise. |
+| `log_columns` | `None` | For `'mad'`: subset of metrics evaluated on `log10(x + 1)`. `None` uses the count metrics among them. |
+| `min_cells` | `3` | Integer >= 1 (MAD only): minimum non-missing values per batch and metric; fewer raises. |
+| `missing` | `'error'` | `'error'` (raise if any selected metric is missing) or `'flag'` (mark the value `missing` and set `qc_missing`). |
+| `review_metrics` | `None` | Subset of the selected metrics whose high outliers are review-only instead of failures. `None` uses the `nCount_*`/`nFeature_*` metrics among them. |
+| `overwrite` | `False` | Python bool. Must be `True` when flag output columns or a `qc_flags` record already exist (existing flag columns are then dropped first). |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+
+**Returns:** Same type as `data` with the flag columns in `obs` and `uns['sctidy']['qc_flags']` (keys `config`, `thresholds`, `summary`).
 
 **Example:**
 
@@ -1682,7 +2729,24 @@ obj = obj.FlagSCQC(method='mad', batch_column='sample')
 
 ##### `ScTidyObject.FilterFlaggedCells`
 
+```python
+ScTidyObject.FilterFlaggedCells(*, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False)
+```
+
+Subsets cells using only the explicitly named boolean flag columns; review-only cells are kept by default. A per-sample audit is stored in `uns['sctidy']['qc_flag_filter']` and a warning notes that inherited graphs and representations require reassessment. Nothing is saved automatically.
+
 Delegates to `sctidy.sc_qc_flags.filter_flagged_cells`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `flag_column` | `'qc_flag'` | Existing nonmissing boolean obs column; `True` cells are removed. |
+| `review_column` | `'qc_review'` | Existing nonmissing boolean obs column used only when `exclude_review=True`. |
+| `exclude_review` | `False` | Python bool. `True` also removes cells flagged in `review_column` and, if present, in `qc_missing`. |
+| `sample_column` | `None` | Obs column used for per-sample counts in the audit; `None` gives one `all_cells` group. Cannot be `flag`, `review`, `keep` or `reasons`. |
+| `overwrite` | `False` | Python bool. Must be `True` when a `qc_flag_filter` record already exists. |
+| `inplace` | `False` | Python bool. `True` subsets the input (a wrapper's internal `adata` is replaced) and returns it. |
+
+**Returns:** Same type as `data`, subset to the kept cells, with the audit (keys `config`, `summary`, `reasons`, `cells`) in `uns['sctidy']['qc_flag_filter']`.
 
 **Example:**
 
@@ -1692,7 +2756,19 @@ obj = obj.FilterFlaggedCells(sample_column='sample')
 
 ##### `ScTidyObject.SummarizeCellRetention`
 
+```python
+ScTidyObject.SummarizeCellRetention(*, sample_column=None)
+```
+
+Counts each cell once across the current object and the recorded `qc_filter`, `qc_flag_filter` and `scrublet` audits, and reports why absent cells were removed. Missing stage history is reported as `unknown`, never inferred. Read-only.
+
 Delegates to `sctidy.sc_qc_flags.summarize_cell_retention`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sample_column` | `None` | Existing obs column providing sample labels (also read from recorded audits when present; conflicting labels are reported). `None` assigns all cells to `all_cells`; removed cells without a recorded label get `unknown`. |
+
+**Returns:** `dict` with keys `cells` (per-cell DataFrame: `sample_id`, `current`, `qc_status`, `doublet_status`, `removed_by`), `summary` (counts by sample and status), `stages` (counted universe, retained and removal-reason counts), `chain_verified` (bool), `reconciles` (bool) and `conflicts` (DataFrame of `cell_id`, `issue`, `detail`).
 
 **Example:**
 
@@ -1702,7 +2778,26 @@ retention = obj.SummarizeCellRetention(sample_column='sample')
 
 ##### `ScTidyObject.AnnotateCellsManual`
 
+```python
+ScTidyObject.AnnotateCellsManual(*, groupby, mapping, column, evidence=None, unmapped='uncertain', uncertain_label='Uncertain', overwrite=True, inplace=False)
+```
+
+Assigns user-declared labels to groups of an existing `obs` column and records the mapping table and evidence in `uns['sctidy']['manual_annotation'][column]`. No marker-based naming is performed; the `groupby` column is kept. Returns a new object unless `inplace=True`.
+
 Delegates to `sctidy.sc_annotation.annotate_cells_manual`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `groupby` | — | Existing `obs` column with string group labels or NA (numeric labels are rejected). |
+| `mapping` | — | Mapping of observed group labels to non-blank string labels; keys not present in `groupby` are rejected. |
+| `column` | — | Output `obs` column; must differ from `groupby`, `'obs_id'` and the active identity column. |
+| `evidence` | `None` | Optional evidence per group: a mapping group -> non-blank string, or a DataFrame with unique `group` and `evidence` columns. |
+| `unmapped` | `'uncertain'` | Handling of groups absent from `mapping`: `'uncertain'` (use `uncertain_label`), `'na'` (write NA), `'original'` (keep the group label) or `'error'`. |
+| `uncertain_label` | `'Uncertain'` | Non-blank label used when `unmapped='uncertain'`. |
+| `overwrite` | `True` | Python bool; required to replace an existing output column or annotation record. |
+| `inplace` | `False` | Python bool; write into the input and return it instead of a copy. |
+
+**Returns:** Object of the input type with the label column and the `manual_annotation` record (mapping table with `group`, `label`, `evidence`, `uncertain`, `n_cells`).
 
 **Example:**
 
@@ -1712,7 +2807,25 @@ obj = obj.AnnotateCellsManual(groupby='seurat_louvain_res_0_5', mapping={'0': 'T
 
 ##### `ScTidyObject.SummarizeCelltypeQC`
 
+```python
+ScTidyObject.SummarizeCelltypeQC(*, sample_column, cell_type_column, qc_flag_column='qc_flag', qc_review_column='qc_review', qc_missing_column='qc_missing', doublet_column='scrublet_class', missing='error')
+```
+
+Counts QC-flagged, review, QC-missing, doublet and unassessed cells per observed sample by cell-type group. Descriptive only; never removes cells. QC or doublet columns that are absent give NA counts, but at least one must be present. Read-only.
+
 Delegates to `sctidy.sc_annotation.summarize_celltype_qc`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `sample_column` | — | `obs` column with sample labels. |
+| `cell_type_column` | — | `obs` column with cell-type labels. |
+| `qc_flag_column` | `'qc_flag'` | Optional non-missing bool `obs` column counted as QC failures (`n_qc_fail`). |
+| `qc_review_column` | `'qc_review'` | Optional non-missing bool `obs` column counted as `n_qc_review`. |
+| `qc_missing_column` | `'qc_missing'` | Optional non-missing bool `obs` column counted as `n_qc_missing`. |
+| `doublet_column` | `'scrublet_class'` | Optional `obs` column with `'singlet'`/`'doublet'`/NA; gives `n_doublet` and `n_unassessed` (NA). |
+| `missing` | `'error'` | Missing sample or cell-type labels: `'error'` or `'exclude'`. |
+
+**Returns:** `DataFrame` with `sample_id`, `cell_type`, `n_cells` and count/percent columns `n_qc_fail`, `pct_qc_fail`, `n_qc_review`, `pct_qc_review`, `n_qc_missing`, `pct_qc_missing`, `n_doublet`, `pct_doublet`, `n_unassessed`, `pct_unassessed` (percent on 0-100).
 
 **Example:**
 
@@ -1722,7 +2835,24 @@ qc_table = obj.SummarizeCelltypeQC(sample_column='sample', cell_type_column='cel
 
 ##### `ScTidyObject.CheckScInput`
 
+```python
+ScTidyObject.CheckScInput(*, source=None, sample_column=None, library_column=None, gene_symbol_column=None, species=None, cell_calling='unknown')
+```
+
+Checks obs/feature IDs and column names, the source registry in `uns['sctidy']`, the declared kind of the selected source (raw counts required), the matrix values (finite, non-negative, integer; sparse entries are checked before and after coalescing) and the declared annotation columns. It does not mutate the input, infer provenance or compute QC; caller errors raise `TypeError`/`ValueError`, data problems become rows. Backed AnnData and lazy matrices are reported, not loaded.
+
 Delegates to `sctidy.sc_input.check_sc_input`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | `None` | Source to check: `'X'`, `'layer:<name>'` or `'raw'`; `None` uses the registered default source (no counts discovery). |
+| `sample_column` | `None` | obs column holding sample identity; checked for missing/blank values. `None` adds an info row. |
+| `library_column` | `None` | obs column holding library/capture identity; checked like `sample_column`. `None` adds an info row. |
+| `gene_symbol_column` | `None` | var column holding gene symbols; values must be non-blank strings. `None` adds an info row. |
+| `species` | `None` | `'human'`, `'mouse'` or `None` (info row; no species inference). |
+| `cell_calling` | `'unknown'` | Declared upstream cell calling: `'unknown'` (info row), `'filtered'` or `'raw_droplets'` (warning row). |
+
+**Returns:** `pandas.DataFrame` with columns `severity` (`'error'`, `'warning'` or `'info'`), `check`, `message` and `n_affected` (nullable integer). An empty table means no issues in the checks performed, not downstream readiness.
 
 **Example:**
 
@@ -1732,7 +2862,25 @@ issues = obj.CheckScInput(source='layer:counts', sample_column='sample', species
 
 ##### `ScTidyObject.DownsampleCells`
 
+```python
+ScTidyObject.DownsampleCells(*, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy')
+```
+
+Deterministically samples cells stratified by group: a global target with proportional allocation (at least one cell per group when the target allows), a per-group fraction, or a per-sample balanced cap. Selected cells keep input order; the configuration is recorded in `uns['sctidy']['sampling']`. Balanced sampling does not make samples biological replicates.
+
 Delegates to `sctidy.sc_trajectory_input.downsample_cells`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `groupby` | — | `obs` column of strata labels (nonblank strings or finite numbers, no missing or boolean values). |
+| `target_cells` | `None` | Positive integer total target (or per-sample cap with `balance_samples`). Exactly one of `target_cells` and `fraction` is required. A target at or above the cell count keeps all cells. |
+| `fraction` | `None` | Fraction in (0, 1] sampled within each group (`round(n * fraction)`, at least 1 per group). Incompatible with `balance_samples`. |
+| `balance_samples` | `False` | Bool; cap each sample at `min(target_cells, smallest sample size)` with group-stratified allocation within each sample. Requires `target_cells` and `sample_column`. |
+| `sample_column` | `None` | `obs` column of sample labels; required for `balance_samples` and otherwise only validated. |
+| `random_seed` | `42` | Integer seed in uint32 range. |
+| `rng` | `'numpy'` | `'numpy'` (`numpy.random.default_rng`, first-appearance group order) or `'r'` (reproduces R `downsample_seurat_cells` from `r_scripts/build_trajectory_input_from_seurat.R`: R Mersenne-Twister `sample.int`, R factor-level order, per-sample seeds `random_seed + i`, global fallback with a warning when fewer than two samples are present). |
+
+**Returns:** AnnData (or `ScTidyObject`) subset to the sampled cells, with `uns['sctidy']['sampling']` (mode, grouping, options, seed, input/output counts, per-sample quota when balanced).
 
 **Example:**
 
@@ -1742,7 +2890,22 @@ obj = obj.DownsampleCells(groupby='celltype', target_cells=5000)
 
 ##### `ScTidyObject.BuildTrajectoryInput`
 
+```python
+ScTidyObject.BuildTrajectoryInput(*, source, groupby, min_cells_expressed=20, min_mean_counts=0.1)
+```
+
+Validates an explicit same-axis count source (finite, nonnegative, integer-valued) and keeps genes detected in enough cells and with a high enough mean count; the source itself is not modified. Sparse input is not densified.
+
 Delegates to `sctidy.sc_trajectory_input.build_trajectory_input`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Count matrix: `'X'` or `'layer:<name>'`; `'raw'` is rejected. A source registered with a kind other than `counts` is rejected. |
+| `groupby` | — | `obs` column of group labels; validated (no missing/blank/boolean labels) and recorded. |
+| `min_cells_expressed` | `20` | Nonnegative integer; keep genes with counts > 0 in at least this many cells. |
+| `min_mean_counts` | `0.1` | Nonnegative finite value; when positive, keep only genes whose mean count across cells is strictly greater. |
+
+**Returns:** AnnData (or `ScTidyObject`) subset to the kept genes, with the filter settings in `uns['sctidy']['trajectory_input']`. Raises an error if no gene passes.
 
 **Example:**
 
@@ -1752,7 +2915,28 @@ obj = obj.BuildTrajectoryInput(source='layer:counts', groupby='celltype')
 
 ##### `ScTidyObject.PrepareTrajectoryInput`
 
+```python
+ScTidyObject.PrepareTrajectoryInput(*, source, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, min_cells_expressed=20, min_mean_counts=0.1, rng='numpy')
+```
+
+Validates counts, optionally samples cells with `downsample_cells`, then filters genes with `build_trajectory_input`. With neither `target_cells` nor `fraction` all cells are kept (sampling mode `'keep-all'`). With `rng='r'` and the R defaults (`random_seed=123`, `target_cells=6000`) it reproduces the cell selection and gene filtering of R `build_trajectory_input_from_seurat`.
+
 Delegates to `sctidy.sc_trajectory_input.prepare_trajectory_input`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Count matrix: `'X'` or `'layer:<name>'`. |
+| `groupby` | — | `obs` column of group labels used for stratified sampling. |
+| `target_cells` | `None` | Forwarded to `downsample_cells`. |
+| `fraction` | `None` | Forwarded to `downsample_cells`. |
+| `balance_samples` | `False` | Forwarded to `downsample_cells`; requires `target_cells`. |
+| `sample_column` | `None` | Forwarded to `downsample_cells`. |
+| `random_seed` | `42` | Forwarded to `downsample_cells`. |
+| `min_cells_expressed` | `20` | Forwarded to `build_trajectory_input`. |
+| `min_mean_counts` | `0.1` | Forwarded to `build_trajectory_input`. |
+| `rng` | `'numpy'` | Forwarded to `downsample_cells`: `'numpy'` or `'r'`. |
+
+**Returns:** AnnData (or `ScTidyObject`) with sampled cells and filtered genes, and `uns['sctidy']['sampling']` and `uns['sctidy']['trajectory_input']` records.
 
 **Example:**
 
@@ -1762,7 +2946,22 @@ obj = obj.PrepareTrajectoryInput(source='layer:counts', groupby='celltype', targ
 
 ##### `ScTidyObject.RunPAGA`
 
+```python
+ScTidyObject.RunPAGA(*, groupby, neighbors_key, key_added='trajectory_paga', inplace=False)
+```
+
+Runs Scanpy `tl.paga` (model `v1.2`, no RNA velocity) on an isolated copy of the neighbors graph and stores the undirected group connectivity. Returns a detached object by default; output keys must be new.
+
 Delegates to `sctidy.sc_trajectory.run_paga`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `groupby` | — | `obs` column of group labels (nonblank strings or finite numbers, no missing values); at least two observed groups. Categories follow order of first appearance. |
+| `neighbors_key` | — | `uns` key of an existing neighbors graph (its `params.n_neighbors` must be a positive integer). |
+| `key_added` | `'trajectory_paga'` | `uns` key for the result; nonblank, no slash/whitespace, not a reserved name (`pca`, `neighbors`, `umap`, `log1p`, `hvg`, `sctidy`). |
+| `inplace` | `False` | Bool; commit into the input and return it, otherwise return a new object. |
+
+**Returns:** AnnData (or `ScTidyObject`) with `uns[key_added]` containing `connectivities` (CSR), optional `connectivities_tree`, `category_order`, `params`, `sctidy_kind`; the call is recorded under `uns['sctidy']['trajectory']['run_paga']`.
 
 **Example:**
 
@@ -1772,7 +2971,25 @@ obj = obj.RunPAGA(groupby='celltype', neighbors_key='neighbors')
 
 ##### `ScTidyObject.RunDPT`
 
+```python
+ScTidyObject.RunDPT(*, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False)
+```
+
+Runs Scanpy `tl.diffmap` and `tl.dpt` (no branchings) from an explicit root cell. Pseudotime is in [0, 1] within the root's connected graph component (at least three cells) and missing (NaN) elsewhere. Returns a detached object by default; output keys must be new.
+
 Delegates to `sctidy.sc_trajectory.run_dpt`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `root_cell` | — | Barcode in `obs_names` used as the root. |
+| `neighbors_key` | — | `uns` key of an existing neighbors graph. |
+| `n_components` | `10` | Number of diffusion components; integer >= 3 and smaller than the number of cells. |
+| `n_dcs` | `10` | Number of diffusion components used by DPT; integer with 3 <= `n_dcs` <= `n_components`. |
+| `random_seed` | `42` | Integer in uint32 range passed to `diffmap` as `random_state`. |
+| `key_added` | `'trajectory_dpt'` | Output namespace (same naming rules as in `run_paga`). |
+| `inplace` | `False` | Bool; commit into the input and return it, otherwise return a new object. |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obs[f'{key_added}_pseudotime']`, `obs[f'{key_added}_component']` (graph component labels), `obsm[f'X_{key_added}']` (diffusion coordinates) and `uns[key_added]` (`diffmap_evals`, `root_cell`, `root_index`, `neighbors_key`, `params`, cell counts, `sctidy_kind`).
 
 **Example:**
 
@@ -1782,7 +2999,26 @@ obj = obj.RunDPT(root_cell='AAACCTGAGAAACCAT-1', neighbors_key='neighbors')
 
 ##### `ScTidyObject.SelectPseudotimeCompositionBins`
 
+```python
+ScTidyObject.SelectPseudotimeCompositionBins(*, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_candidates=None, max_bins=40, auto_merge=True, group_order=None)
+```
+
+Evaluates every (seed bin count, minimum support) combination, then selects by score ascending, final segment count ascending, seed count descending, support ascending. Usable cells have finite pseudotime and a nonblank string group; cells are ordered by pseudotime then barcode. Each seed bin must meet the requested support before optimization. A zero pseudotime span or no feasible combination gives no recommendation (`binning=None`). Work-size limits (grid sizes, seed counts <= 256, DP work, cells x groups) raise an error when exceeded.
+
 Delegates to `sctidy.sc_pseudotime_composition.select_pseudotime_composition_bins`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `pseudotime_column` | — | Real numeric (non-boolean) metadata column of pseudotime. |
+| `groupby` | — | String or categorical metadata column of group labels (e.g. cell types). |
+| `sample_column` | `None` | Optional metadata column of sample labels used only for the descriptive `sample_support` table; missing labels do not exclude cells. |
+| `bin_candidates` | `None` | Grid of positive integer seed bin counts (sorted, deduplicated, not clipped by `max_bins`). `None` uses 10 through `min(40, max_bins)` (1 through that bound when it is below 10). |
+| `min_cells_candidates` | `None` | Grid of positive integer minimum cells per seed bin. `None` uses 10 through 40. |
+| `max_bins` | `40` | Positive integer upper bound for the default seed grid. |
+| `auto_merge` | `True` | Bool; `True` merges seed bins by dynamic programming, `False` scores the unmerged seed partition. |
+| `group_order` | `None` | Unique nonblank group labels placed first in the level order; remaining observed labels follow lexically. |
+
+**Returns:** dict with `cell_groups` (all input rows with metadata and `composition_bin`, `composition_group_id`, `composition_group_label`, `composition_region_type`, `composition_pt_min`, `composition_pt_max`), `bin_table`, `composition_table`, `boundary_table`, `assignments`, `sample_support`, `candidate_table`, `binning` (replayable specification or `None`), `selection`, `configuration`, `diagnostics`.
 
 **Example:**
 
@@ -1792,7 +3028,26 @@ bins = obj.SelectPseudotimeCompositionBins(pseudotime_column='trajectory_dpt_pse
 
 ##### `ScTidyObject.ComparePseudotimeCompositionBinSensitivity`
 
+```python
+ScTidyObject.ComparePseudotimeCompositionBinSensitivity(*, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_values=(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40), max_bins=40, auto_merge=True, group_order=None)
+```
+
+Mirrors R `compare_monocle2_composition_bin_sensitivity`: runs `select_pseudotime_composition_bins` with `min_cells_values` as the support grid and returns R's named result. Tables keep the selector's Python column names.
+
 Delegates to `sctidy.sc_pseudotime_composition.compare_pseudotime_composition_bin_sensitivity`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `pseudotime_column` | — | Numeric metadata column of pseudotime. |
+| `groupby` | — | String or categorical metadata column of group labels. |
+| `sample_column` | `None` | Optional sample-label column (descriptive support only). |
+| `bin_candidates` | `None` | Seed bin count grid, as in `select_pseudotime_composition_bins`. |
+| `min_cells_values` | `(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40)` | Positive integer support values (a scalar is accepted) passed as `min_cells_candidates`. |
+| `max_bins` | `40` | Upper bound for the default seed grid. |
+| `auto_merge` | `True` | Bool; merge seed bins by dynamic programming. |
+| `group_order` | `None` | Labels placed first in the group level order. |
+
+**Returns:** dict with `resolution_summary` (candidate table), `breakpoint_table` (bin table, empty without a recommendation), `type_location_summary` (composition table, likewise), `selector_result` (full selector dict), `status`, `recommendation_available`, `diagnostics`, `interpretation`.
 
 **Example:**
 
@@ -1802,7 +3057,23 @@ sensitivity = obj.ComparePseudotimeCompositionBinSensitivity(pseudotime_column='
 
 ##### `ScTidyObject.ApplyPseudotimeCompositionBins`
 
+```python
+ScTidyObject.ApplyPseudotimeCompositionBins(*, binning, pseudotime_column, groupby, sample_column=None, group_order=None)
+```
+
+Replays a stored `binning` specification after validating its version, source cell IDs/pseudotime/groups (including excluded rows), `auto_merge` mode, recomputed cuts, initial support and assignments. Row reordering is allowed; any change in source identity or an inconsistent specification raises an error. Does not modify the input.
+
 Delegates to `sctidy.sc_pseudotime_composition.apply_pseudotime_composition_bins`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `binning` | — | Specification dict from a selector result (`result['binning']`). |
+| `pseudotime_column` | — | Metadata column of pseudotime (must match the stored source identity). |
+| `groupby` | — | Metadata column of group labels (must match the stored source identity). |
+| `sample_column` | `None` | Optional sample-label column for the descriptive `sample_support` table. |
+| `group_order` | `None` | Group order; `None` uses the stored order. The resulting level order must equal the stored one. |
+
+**Returns:** dict with `cell_groups`, `bin_table`, `composition_table`, `boundary_table`, `assignments`, `sample_support`, `binning`, `diagnostics`.
 
 **Example:**
 
@@ -1813,7 +3084,27 @@ applied = obj.ApplyPseudotimeCompositionBins(binning=bins['binning'], pseudotime
 
 ##### `ScTidyObject.CalculateGeneScoreCorrelation`
 
+```python
+ScTidyObject.CalculateGeneScoreCorrelation(gene_vec1, gene_vec2, *, score_names=('score1', 'score2'), source='X', groupby=None, sample_column=None, correlation_method='spearman', max_rank=1500, facet_column=None)
+```
+
+Scores two unsigned gene sets once with `add_ucell_score` (`missing_genes='skip'`, `ties_method='average'`) and passes the scores to `correlate_gene_scores`. Missing genes are excluded with a warning; overlapping genes are reported and warned. The input is not modified.
+
 Delegates to `sctidy.gene_score_correlation.calculate_gene_score_correlation`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `gene_vec1` | — | Non-empty sequence of unsigned gene IDs for the first score (duplicates removed). |
+| `gene_vec2` | — | Non-empty sequence of unsigned gene IDs for the second score. |
+| `score_names` | `('score1', 'score2')` | Names of the two score columns. |
+| `source` | `'X'` | `'X'`, `'raw'` or `'layer:<key>'` expression used for UCell (needs at least two genes). |
+| `groupby` | `None` | Passed to `correlate_gene_scores`. |
+| `sample_column` | `None` | Passed to `correlate_gene_scores`. |
+| `correlation_method` | `'spearman'` | `'spearman'` or `'pearson'`. |
+| `max_rank` | `1500` | Positive integer UCell maximum rank; capped at the number of source genes. |
+| `facet_column` | `None` | Passed to `correlate_gene_scores`. |
+
+**Returns:** `dict` as from `correlate_gene_scores`, plus `'gene_sets'` (`requested`, `used`, `missing`, `overlap`); `'parameters'` also records source and ranks.
 
 **Example:**
 
@@ -1823,7 +3114,15 @@ corr = obj.CalculateGeneScoreCorrelation(['CD3E', 'CD3D', 'CD2'], ['GZMB', 'PRF1
 
 ##### `ScTidyObject.History`
 
+```python
+ScTidyObject.History()
+```
+
+Recorded analysis history as a DataFrame; see sctidy.history.get_history.
+
 Delegates to `sctidy.history.get_history`.
+
+**Returns:** `pandas.DataFrame`, one row per step, with columns `step`, `function` (called name, e.g. a facade method), `module`, `input`, `output` (decoded summary), `params` (dict of explicit non-default parameters), `defaults` (dict of effective default values), `versions` (dict of package versions) and `timestamp` (UTC ISO 8601).
 
 **Example:**
 
@@ -1833,7 +3132,15 @@ history = obj.History()
 
 ##### `ScTidyObject.MethodsText`
 
+```python
+ScTidyObject.MethodsText()
+```
+
+English Methods text for the recorded history; see sctidy.history.methods_text.
+
 Delegates to `sctidy.history.methods_text`.
+
+**Returns:** `str` Methods text.
 
 **Example:**
 
@@ -1843,7 +3150,25 @@ methods = obj.MethodsText()
 
 ##### `ScTidyObject.NormalizeData`
 
+```python
+ScTidyObject.NormalizeData(*, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)
+```
+
+Library-size normalisation followed by natural `log1p`, written as a float CSR layer; counts are never replaced. Zero-library cells stay zero with a warning.
+
 Delegates to `sctidy.scanpy_workflow.normalize_log1p`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Counts source (`'X'`, `'raw'` or `'layer:<key>'`) with nonnegative integers; its feature axis must exactly match the main `var`. |
+| `target_sum` | `10000.0` | Finite positive total per cell after scaling. Must be a whole number for `flavor='seurat'`. |
+| `layer` | `'lognorm'` | Nonblank name of the output layer; cannot be the source layer. |
+| `set_x` | `False` | Bool. `True` also replaces `X` with the normalised values and sets `uns['log1p']`; not allowed with `source='X'`. |
+| `flavor` | `'scanpy'` | `'scanpy'` (`scanpy.pp.normalize_total` + `scanpy.pp.log1p`) or `'seurat'` (reproduces Seurat 6.0.1 `NormalizeData(normalization.method='LogNormalize')`). The two differ only in floating-point rounding. |
+| `overwrite` | `False` | Bool. Required if the target layer already exists. |
+| `inplace` | `False` | Bool. `True` writes into the input. |
+
+**Returns:** Same type as `data` with the normalised layer (and `X` when `set_x=True`).
 
 **Example:**
 
@@ -1853,7 +3178,24 @@ obj = obj.NormalizeData(source='layer:counts', target_sum=1e4, layer='lognorm')
 
 ##### `ScTidyObject.MarkLowExpression`
 
+```python
+ScTidyObject.MarkLowExpression(*, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)
+```
+
+Adds a boolean `var` column marking features detected (`count > min_counts`) in fewer than `min_cells` cells. Features are not removed and the matrix is unchanged.
+
 Delegates to `sctidy.scanpy_workflow.mark_low_expression`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Counts source with the same feature axis as main `var`. |
+| `min_cells` | `3` | Integer >= 1: features detected in fewer cells are marked `True`. |
+| `min_counts` | `0` | Integer >= 0: a cell counts as detecting a feature when its count is strictly greater than this value. |
+| `key_added` | `'low_expression'` | Nonblank name of the output `var` column. |
+| `overwrite` | `False` | Bool. Required if `key_added` already exists. |
+| `inplace` | `False` | Bool. `True` writes into the input. |
+
+**Returns:** Same type as `data` with the boolean `var[key_added]` column.
 
 **Example:**
 
@@ -1863,7 +3205,27 @@ obj = obj.MarkLowExpression(source='layer:counts', min_cells=3)
 
 ##### `ScTidyObject.FindVariableFeatures`
 
+```python
+ScTidyObject.FindVariableFeatures(*, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False)
+```
+
+Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_genes`, writing the Scanpy HVG columns (`highly_variable`, `means`, ...) to `var` and settings to `uns['hvg']`. Existing HVG columns are reserved and cleared only with `overwrite=True`; downstream graphs and representations are not recomputed.
+
 Delegates to `sctidy.scanpy_workflow.select_highly_variable`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Source with the same feature axis as main `var`: natural-log1p normalised values for `'seurat'`, integer counts for `'seurat_v3'`. |
+| `flavor` | — | `'seurat'` (the caller declares the source is natural-log1p normalised) or `'seurat_v3'` (counts; requires `scikit-misc`). No automatic fallback. |
+| `n_top_genes` | — | Integer in [1, n_vars]: number of genes to mark (ties may change the exact number). |
+| `batch_column` | `None` | Optional obs column of string batch labels for batch-aware selection. |
+| `n_bins` | `20` | Integer >= 2, forwarded to Scanpy (number of mean-expression bins). |
+| `span` | `0.3` | Real in (0, 1], forwarded to Scanpy (loess span for `seurat_v3`). |
+| `batch_combine` | `'scanpy'` | How per-batch selections are merged: `'scanpy'` (Scanpy's rule) or `'seurat'` (Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat_v3'` and `batch_column`). |
+| `overwrite` | `False` | Bool. Required when HVG columns or `uns['hvg']` already exist. |
+| `inplace` | `False` | Bool. `True` writes into the input. |
+
+**Returns:** Same type as `data` with HVG columns in `var`.
 
 **Example:**
 
@@ -1873,7 +3235,29 @@ obj = obj.FindVariableFeatures(source='layer:lognorm', flavor='seurat', n_top_ge
 
 ##### `ScTidyObject.ScaleData`
 
+```python
+ScTidyObject.ScaleData(*, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
+```
+
+Per-feature scaling into a separate layer; the source is unchanged. Without `mask_var` the layer is dense float64 over all features; with `mask_var` only the selected features are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled values raise an error.
+
 Delegates to `sctidy.scanpy_workflow.scale_data`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Finite numeric source (`'X'`, `'raw'` or `'layer:<key>'`) with the same feature axis as main `var`. |
+| `layer` | `'scaled'` | Nonblank output layer name; cannot be the source layer. |
+| `zero_center` | `True` | Bool. Centre each feature to mean zero. |
+| `max_value` | `None` | Positive clipping value, or `None` for no clipping. `'scanpy'` clips both tails (only the upper tail when `zero_center=False`); `'seurat'` clips only the upper tail (Seurat's default is 10). |
+| `mask_var` | `None` | Name of a nonmissing boolean `var` column selecting the features to scale; `None` scales all features. |
+| `allow_dense` | `False` | Bool. Must be `True` to densify a sparse source. |
+| `max_dense_bytes` | `1000000000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
+| `flavor` | `'scanpy'` | `'scanpy'` (`scanpy.pp.scale`) or `'seurat'` (mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping). |
+| `vars_to_regress` | `None` | Obs column name or list of unique names regressed out by OLS with intercept before scaling (numeric columns as is, string/categorical treatment-coded). Requires `flavor='seurat'`. |
+| `overwrite` | `False` | Bool. Required if the target layer already exists. |
+| `inplace` | `False` | Bool. `True` writes into the input. |
+
+**Returns:** Same type as `data` with the scaled layer.
 
 **Example:**
 
@@ -1883,7 +3267,27 @@ obj = obj.ScaleData(source='layer:lognorm', mask_var='highly_variable', max_valu
 
 ##### `ScTidyObject.AddModuleScore`
 
+```python
+ScTidyObject.AddModuleScore(*, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False)
+```
+
+For each module, the pool genes are binned by mean expression; each module gene draws `n_ctrl` control genes without replacement from its own bin, and the score is mean(module genes) - mean(control genes) per cell. Missing module genes are dropped with a warning. Score columns are written to `obs` and the drawn controls to `uns['sctidy']['module_score']['add_module_score']`.
+
 Delegates to `sctidy.sc_cell_cycle.add_module_score`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | `'X'`, `'raw'` or `'layer:<key>'` with finite values; the log-normalised source corresponds to Seurat `slot='data'`. |
+| `features` | — | Nonempty mapping of output obs column name to a sequence of gene IDs. Each module needs at least one gene present in the source. |
+| `pool` | `None` | Sequence of feature IDs used as the control pool (all must exist, at least `n_bins` of them); `None` uses all source features. |
+| `n_bins` | `24` | Integer >= 2: number of mean-expression bins (Seurat `nbin`). |
+| `n_ctrl` | `100` | Integer >= 1: control genes drawn per module gene (Seurat `ctrl`); must not exceed the bin size. |
+| `random_seed` | `1` | Integer fitting a signed 32-bit R integer; used as R `set.seed`, so the same seed reproduces Seurat's control genes. |
+| `split_column` | `None` | Optional obs column (no missing values); each group is scored separately in first-appearance order with one continuing RNG stream, mirroring Seurat v5 split layers. |
+| `overwrite` | `False` | Python bool. Must be `True` if an output column already exists. |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+
+**Returns:** Same type as `data` with one score column per module in `obs`.
 
 **Example:**
 
@@ -1893,7 +3297,25 @@ obj = obj.AddModuleScore(source='layer:lognorm', features={'t_cell_score': ['CD3
 
 ##### `ScTidyObject.FindNeighborsSNN`
 
+```python
+ScTidyObject.FindNeighborsSNN(*, reduction, n_dims=None, k_param=20, prune_snn=1 / 15, key_added='snn', overwrite=False, inplace=False)
+```
+
+Seurat `FindNeighbors` on an embedding: exact Euclidean kNN (self included), shared-neighbour weights `v / (2k - v)` and pruning. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search.
+
 Delegates to `sctidy.sc_snn_clustering.build_snn_graph`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | — | Reduction name such as `'pca'` (reads `obsm['X_pca']`; Seurat `reduction`). |
+| `n_dims` | `None` | Use the leading `n_dims` columns (Seurat `dims = 1:n_dims`); `None` uses all. |
+| `k_param` | `20` | Integer >= 2 neighbours including the cell itself (Seurat `k.param`); values above the cell count become `n_cells - 1` with a warning. |
+| `prune_snn` | `1 / 15` | Real in [0, 1); SNN weights below it are removed (Seurat `prune.SNN`). |
+| `key_added` | `'snn'` | Writes the SNN graph to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. |
+| `overwrite` | `False` | Allow replacing existing graphs. |
+| `inplace` | `False` | Modify `data` instead of returning a copy. |
+
+**Returns:** Object of the input type with both graphs and a record in `uns['sctidy']['snn_clustering']['build_snn_graph']`.
 
 **Example:**
 
@@ -1903,7 +3325,29 @@ obj = obj.FindNeighborsSNN(reduction='pca', n_dims=30, k_param=20)
 
 ##### `ScTidyObject.FindClustersSNN`
 
+```python
+ScTidyObject.FindClustersSNN(*, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False)
+```
+
+Exact port of Seurat's `FindClusters` modularity optimiser followed by `GroupSingletons`; for the same SNN graph and seed the labels equal Seurat's. Leiden (algorithm 4) is not ported. Columns are named `seurat_<algorithm>_res_<r>` (e.g. `seurat_louvain_res_0_8`); `seurat_clusters` is not written. Single-cell data only.
+
 Delegates to `sctidy.sc_snn_clustering.find_snn_clusters`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `graph_key` | `'snn'` | Existing obsp graph (only the strict lower triangle is read). A graph not recorded as SNN by `build_snn_graph` triggers a warning. |
+| `resolutions` | `0.8` | Positive number or nonempty sequence of unique positive numbers; one obs column each. |
+| `algorithm` | `1` | `1` Louvain, `2` Louvain with multilevel refinement, `3` SLM. |
+| `modularity_function` | `1` | `1` standard or `2` alternative modularity (requires resolution <= 1). |
+| `n_start` | `10` | Positive integer number of random starts (Seurat `n.start`). |
+| `n_iter` | `10` | Positive integer number of iterations per start (Seurat `n.iter`). |
+| `random_seed` | `0` | 32-bit signed integer (Seurat `random.seed`). |
+| `group_singletons` | `True` | Merge single-cell clusters into the most connected cluster; if False, label them `'singleton'`. |
+| `cluster_prefix` | `None` | Optional prefix prepended to column names (`'harmony'` gives `harmony_seurat_louvain_res_0_8`). |
+| `overwrite` | `False` | Allow replacing existing columns with the same name. |
+| `inplace` | `False` | Modify `data` instead of returning a copy. |
+
+**Returns:** Object of the input type with categorical label columns (levels in numeric order), a call record in `uns['sctidy']['snn_clustering']['find_snn_clusters']` and per-column records in `uns['sctidy']['cluster_columns']`.
 
 **Example:**
 
@@ -1913,7 +3357,28 @@ obj = obj.FindClustersSNN(graph_key='snn', resolutions=[0.5, 0.8])
 
 ##### `ScTidyObject.CellCycleScoring`
 
+```python
+ScTidyObject.CellCycleScoring(*, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False)
+```
+
+Computes `S_Score` and `G2M_Score` with the module-score procedure and assigns `Phase`: `G1` when both scores are negative, `Undecided` on a tie, otherwise the larger of `S`/`G2M`. Controls are recorded in `uns['sctidy']['module_score']['score_cell_cycle']`.
+
 Delegates to `sctidy.sc_cell_cycle.score_cell_cycle`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | `'X'`, `'raw'` or `'layer:<key>'` (log-normalised data, as Seurat `slot='data'`). |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`. The default gene lists are human symbols and require `'human'`; for mouse pass both gene lists. When omitted with the default lists, mouse-like feature names emit a warning. |
+| `s_genes` | `None` | S-phase gene IDs; `None` uses `CC_GENES_2019['s_genes']` (Seurat `cc.genes.updated.2019`). |
+| `g2m_genes` | `None` | G2/M-phase gene IDs; `None` uses `CC_GENES_2019['g2m_genes']`. |
+| `n_ctrl` | `None` | Integer >= 1 control genes per module gene; `None` uses `min(len(s_genes), len(g2m_genes))` as in Seurat. |
+| `n_bins` | `24` | Integer >= 2: number of mean-expression bins. |
+| `random_seed` | `1` | R `set.seed` value (signed 32-bit integer). |
+| `split_column` | `None` | Optional obs column for per-group scoring (Seurat v5 split layers). |
+| `overwrite` | `False` | Python bool. Must be `True` if `S_Score`, `G2M_Score` or `Phase` exists. |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+
+**Returns:** Same type as `data` with `S_Score`, `G2M_Score` and `Phase` in `obs`.
 
 **Example:**
 
@@ -1923,7 +3388,25 @@ obj = obj.CellCycleScoring(source='layer:lognorm', species='human')
 
 ##### `ScTidyObject.RunPCA`
 
+```python
+ScTidyObject.RunPCA(*, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
+```
+
+Centred arpack PCA (Scanpy `pp.pca`) on an explicit source matrix. Only `mask_var` features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant data raise instead of being repaired.
+
 Delegates to `sctidy.dimensionality.run_pca`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Input matrix: `'X'`, `'layer:<key>'` or `'raw'` (raw must share the main var axis). |
+| `n_comps` | `30` | Positive integer number of components; must be `< min(n_obs, n_selected_features)`. |
+| `mask_var` | `None` | Name of a nonmissing bool var column selecting features (at least 2); `None` uses all features. |
+| `key_added` | `'pca'` | Output name: scores in `obsm['X_<key_added>']`, loadings in `varm['PCs']` (or `varm[key_added]` when not `'pca'`), metadata in `uns[key_added]`. Nonblank, no whitespace, not reserved. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1]. |
+| `overwrite` | `False` | Allow replacing existing outputs of this family. |
+| `inplace` | `False` | Modify `data` instead of returning a copy. |
+
+**Returns:** Object of the input type with PCA scores, loadings and `uns[key_added]` (variance, variance ratio, params); the operation is also recorded under `uns['sctidy']['dimensionality']`.
 
 **Example:**
 
@@ -1933,7 +3416,25 @@ obj = obj.RunPCA(source='layer:scaled', n_comps=50, mask_var='highly_variable')
 
 ##### `ScTidyObject.FindNeighbors`
 
+```python
+ScTidyObject.FindNeighbors(*, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)
+```
+
+Euclidean UMAP-method kNN graph (Scanpy `pp.neighbors`) built from an explicit reduction, never from X. Single-cell data only.
+
 Delegates to `sctidy.dimensionality.build_neighbors`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | — | Lowercase reduction name resolved to an obsm key (e.g. `'pca'` reads `obsm['X_pca']`); storage keys such as `'X_pca'` are rejected. |
+| `n_neighbors` | `15` | Integer in [2, n_obs-1]. |
+| `n_pcs` | `None` | Number of leading embedding dimensions to use (at most the embedding width); `None` uses all. |
+| `key_added` | `'neighbors'` | Graph family name: `uns[key_added]` plus `obsp['distances']`/`obsp['connectivities']` (prefixed `<key_added>_` when not `'neighbors'`). |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1]. |
+| `overwrite` | `False` | Allow replacing an existing graph family. |
+| `inplace` | `False` | Modify `data` instead of returning a copy. |
+
+**Returns:** Object of the input type with the distances and connectivities graphs and neighbors metadata.
 
 **Example:**
 
@@ -1943,7 +3444,26 @@ obj = obj.FindNeighbors(reduction='pca', n_neighbors=15, n_pcs=30)
 
 ##### `ScTidyObject.RunUMAP`
 
+```python
+ScTidyObject.RunUMAP(*, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
+```
+
+Exploratory UMAP (Scanpy `tl.umap`) on an existing neighbors graph, with random initialisation and 200 epochs. Single-cell data only.
+
 Delegates to `sctidy.dimensionality.run_umap`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `neighbors_key` | — | Existing neighbors graph key (e.g. from `build_neighbors`). |
+| `key_added` | `'umap'` | Writes `obsm['X_<key_added>']` and `uns[key_added]`; must not overwrite the graph's source representation. |
+| `min_dist` | `0.5` | Finite nonnegative real; must be `<= spread`. |
+| `spread` | `1.0` | Positive real. |
+| `n_components` | `2` | Positive integer, at most `n_obs - 2`. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1]. |
+| `overwrite` | `False` | Allow replacing existing outputs. |
+| `inplace` | `False` | Modify `data` instead of returning a copy. |
+
+**Returns:** Object of the input type with the UMAP embedding and metadata.
 
 **Example:**
 
@@ -1953,7 +3473,43 @@ obj = obj.RunUMAP(neighbors_key='neighbors', min_dist=0.3)
 
 ##### `ScTidyObject.FindAllMarkers`
 
+```python
+ScTidyObject.FindAllMarkers(*, source, groupby, method='seurat', features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
+```
+
+method='seurat': Seurat FindAllMarkers port (test 'wilcox' via presto, 't' or 'LR'); 'scanpy': Scanpy Wilcoxon, post-ranking filters.
+
 Delegates to `sctidy.sc_markers.find_all_markers`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Expression matrix: `'X'`, `'layer:<key>'` or `'raw'`; its feature IDs and order must equal the main `var_names`. |
+| `groupby` | — | `obs` column with the identities to test. |
+| `method` | `'seurat'` | `'seurat'` or `'scanpy'`; the two are different algorithms with non-interchangeable statistics. |
+| `features` | `None` | Seurat only: restrict testing to these source feature IDs (default all). |
+| `groups` | `None` | Scanpy only: groups to test (default all observed labels); unknown labels are rejected. |
+| `logfc_threshold` | `0.1` | Minimum `avg_log2_fc`; Seurat: pre-test filter (signed when `only_pos`), Scanpy: post-ranking filter. |
+| `min_pct` | `None` | Minimum detection rate; Seurat: pre-test on max of `pct_1`/`pct_2` (default 0.01); Scanpy: post-ranking on `pct_1` (default 0.1). |
+| `min_diff_pct` | `None` | Seurat only: minimum `pct_1 - pct_2` difference before the test (default `-inf`). |
+| `only_pos` | `None` | Seurat only: keep only positive fold changes (default `False`). |
+| `max_cells_per_ident` | `None` | Downsample before the test (Seurat: each side to at most this many cells, R `set.seed`/`sample` port; Scanpy: each observed group to at most this many cells, NumPy `default_rng`). |
+| `random_seed` | `None` | Seed for downsampling (default 1 for Seurat, 42 for Scanpy). |
+| `min_cells_group` | `3` | Minimum cells in a group and in its rest; Seurat skips the group with a warning, Scanpy raises `ValueError`. |
+| `return_thresh` | `None` | Seurat only: drop rows with `p_value >= return_thresh` (default 0.01). |
+| `pseudocount` | `None` | Seurat only: pseudocount in the fold-change calculation (default 1.0). |
+| `base` | `None` | Seurat only: logarithm base of the fold change (default 2.0); other bases rename the column `avg_log_fc`/`avg_log{base}_fc`. |
+| `test` | `None` | Seurat only: `'wilcox'` (presto Wilcoxon, default), `'t'` (Welch t test) or `'LR'` (logistic-regression likelihood-ratio test). |
+| `adjusted_p_value_cutoff` | `None` | Scanpy only: keep rows with `adjusted_p_value` below this (default 0.05). |
+| `final_min_log2_fc` | `None` | Scanpy only: keep rows with `avg_log2_fc` above this (default 0.25). |
+| `final_min_pct_in_group` | `None` | Scanpy only: keep rows with `pct_1` above this (default 0.1). |
+| `final_min_pct_difference` | `None` | Scanpy only: keep rows with `pct_1 - pct_2` above this (default 0.1). |
+| `exclude_qc_genes` | `None` | Scanpy only: drop mitochondrial, ribosomal, heat-shock and MALAT1 names (default `True`). |
+| `exclude_ensembl` | `None` | Scanpy only: drop Ensembl-ID features (default `False`). |
+| `top_n` | `None` | Scanpy only: keep the first `top_n` rows per cluster. |
+| `sample_column` | `None` | Optional `obs` column; appends `n_samples_group`/`n_samples_out_group` (samples with at least one cell); never changes the test. |
+| `gene_symbol_column` | `None` | Optional `var` column appended as `gene_symbol` (Scanpy QC-name exclusion matches on it). |
+
+**Returns:** `pandas.DataFrame` with `p_value, avg_log2_fc, pct_1, pct_2, adjusted_p_value, cluster, gene_id` (`adjusted_p_value` is Bonferroni for Seurat, BH for Scanpy); the Scanpy method adds `score, pct_difference, marker_score, n_cells_group, n_cells_out_group`; optional sample-support and `gene_symbol` columns; `attrs['method']` records the method.
 
 **Example:**
 
@@ -1963,7 +3519,35 @@ markers = obj.FindAllMarkers(source='layer:lognorm', groupby='celltype', method=
 
 ##### `ScTidyObject.RunNicheNet`
 
+```python
+ScTidyObject.RunNicheNet(*, source, groupby, receiver, condition_column, condition_oi, condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None, cache_dir=None, expression_pct=0.1, log2_fc_cutoff=0.25, regulation='DE', filter_top_ligands=True, top_n_ligands=30, top_n_targets=200, cutoff_visualization=0.33)
+```
+
+Port of nichenetr `nichenet_seuratobj_aggregate`: expressed genes per cell type, receiver condition DE (Seurat `FindMarkers` port, wilcox, `logfc.threshold = 0.1`, Bonferroni; genes with `adjusted_p_value <= 0.05` and the fold-change rule form the gene set), potential ligands with expressed receptors, ligand activities ranked by `aupr_corrected`, ligand-target and ligand-receptor links, and sender DE log fold changes of the potential ligands. No plots are produced.
+
 Delegates to `sctidy.sc_nichenet.run_nichenet`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | — | Expression source registered as `kind='log1p_normalized'`. |
+| `groupby` | — | `obs` column with cell types. |
+| `receiver` | — | Receiver cell type label(s) present in `groupby`. |
+| `condition_column` | — | `obs` column with condition labels. |
+| `condition_oi` | — | Condition label(s) of interest. |
+| `condition_reference` | — | Reference condition label(s). |
+| `sender` | `'all'` | `'all'` (every cell type), `'undefined'` (all genes and prior genes treated as sender-expressed; no sender DE) or sender cell type label(s). |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; when omitted, human is used with a warning for mouse-like gene names. Selects the prior. |
+| `prior` | `None` | Dict from `load_nichenet_prior`; `None` loads it from `cache_dir`. Its manifest species must match. |
+| `cache_dir` | `None` | Prior cache directory used when `prior` is `None`. |
+| `expression_pct` | `0.1` | Detection fraction in `[0, 1]` for expressed genes; also the receiver DE `min.pct`. |
+| `log2_fc_cutoff` | `0.25` | Finite log2 fold-change cutoff for the receiver gene set. |
+| `regulation` | `'DE'` | Gene-set rule: `'DE'` (|avg_log2_fc| >= cutoff), `'up'` (avg_log2_fc >= cutoff) or `'down'` (avg_log2_fc <= -cutoff). |
+| `filter_top_ligands` | `True` | Strict bool; `True` follows up only the top `top_n_ligands` (ties kept), `False` all ligands. |
+| `top_n_ligands` | `30` | Positive integer number of top ligands. |
+| `top_n_targets` | `200` | Positive integer `n` passed to `get_weighted_ligand_target_links`. |
+| `cutoff_visualization` | `0.33` | Quantile in `[0, 1]` passed as `cutoff` to `prepare_ligand_target_visualization`. |
+
+**Returns:** `dict` with keys `ligand_activities`, `top_ligands`, `top_targets`, `top_receptors`, `ligand_target_matrix`, `ligand_target_df`, `ligand_activity_matrix`, `ligand_receptor_matrix`, `ligand_receptor_df`, `ligand_lfc_matrix`, `sender_de`, `receiver_de`, `geneset_oi`, `background_expressed_genes`, `expressed_ligands`, `expressed_receptors`, `potential_ligands`, `parameters`, `provenance`.
 
 **Example:**
 
@@ -2112,6 +3696,8 @@ everything()
 Selects all columns in table order (dplyr `everything`).
 
 No parameters.
+
+**Returns:** `Selector` resolving to every column of the table, in table order.
 
 **Example:**
 
@@ -5272,6 +6858,8 @@ NamedTuple returned by `get_expression`: the selected matrix together with its r
 | `matrix` | — | Selected expression matrix (dense or sparse, storage kept as in the source). |
 | `obs_ids` | — | `pd.Index` of the selected obs IDs (rows). |
 | `feature_ids` | — | `pd.Index` of the selected feature IDs (columns). |
+
+**Returns:** the `Expression` tuple itself; fields are read by name (`matrix`, `obs_ids`, `feature_ids`) or by tuple unpacking.
 
 **Example:**
 

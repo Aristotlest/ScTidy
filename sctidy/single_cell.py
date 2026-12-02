@@ -22,6 +22,11 @@ class Expression(NamedTuple):
     """NamedTuple returned by ``get_expression``: the selected matrix together with its row and column
     IDs.
 
+    Returns
+    -------
+    the ``Expression`` tuple itself; fields are read by name (``matrix``, ``obs_ids``,
+    ``feature_ids``) or by tuple unpacking.
+
     Examples
     --------
     >>> from sctidy.single_cell import Expression
