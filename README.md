@@ -29,6 +29,64 @@ one, so modules chain with the `>>>` pipe operator, and the same chain can be
 applied to every sample in a folder. Every call is recorded, and ScTidy writes
 the Methods paragraph for you.
 
+### The 13 steps
+
+Both quick starts below run the same modules in this order. Each step takes an
+AnnData and returns a new one, so any step can be swapped or skipped:
+
+1. **Load** — `find_10x_sample_paths` + `load_10x_samples`, or `read_sc_object` for h5ad/RDS
+2. **Doublets** — `run_scdblfinder` + `remove_doublets`
+3. **QC** — `run_qc_report` (per-sample MAD thresholds, before/after tables)
+4. **Normalise** — `normalize_log1p`, or `run_sctransform`
+5. **Variable genes** — `select_highly_variable`
+6. **Scale** — `scale_data`
+7. **PCA** — `run_pca`
+8. **Integrate** — `run_harmony`, `run_seurat_integration` or `run_fastmnn`
+9. **Graph** — `build_snn_graph`
+10. **Cluster** — `find_snn_clusters`
+11. **Embed** — `run_seurat_umap`
+12. **Markers** — `find_all_markers`
+13. **Provenance** — `methods_text` writes the Methods paragraph from the recorded calls
+
+### Quick start 1 — one sample
+
+Save this as `analysis.pyp` next to `data/donorA/outs/filtered_feature_bc_matrix/`
+and run `python -m sctidy.pipeline analysis.pyp`:
+
+```python
+from sctidy.object_io import find_10x_sample_paths, load_10x_samples
+from sctidy.sc_doublets import run_scdblfinder, remove_doublets
+from sctidy.sc_qc_filter import run_qc_report
+from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
+from sctidy.dimensionality import run_pca
+from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
+from sctidy.sc_markers import find_all_markers
+from sctidy.history import methods_text
+
+samples = load_10x_samples(find_10x_sample_paths("data"), species="human")
+adata = next(iter(samples.values()))
+
+adata = (adata
+         >>> run_scdblfinder(source="layer:counts", library_column="sample_id")
+         >>> remove_doublets())
+qc = run_qc_report(adata)
+cells = qc["obj_filtered"]
+
+result = (cells
+    >>> normalize_log1p(source="layer:counts", layer="lognorm")
+    >>> select_highly_variable(source="layer:lognorm", flavor="seurat", n_top_genes=2000)
+    >>> scale_data(source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
+    >>> run_pca(source="layer:scaled", mask_var="highly_variable", n_comps=30)
+    >>> build_snn_graph(reduction="pca", n_dims=30)
+    >>> find_snn_clusters(resolutions=0.5)
+    >>> run_seurat_umap(reduction="pca", dims=30))
+
+markers = find_all_markers(result, source="layer:lognorm", groupby="seurat_louvain_res_0_5")
+print(methods_text(result))
+```
+
+### Quick start 2 — several samples
+
 Save this as `analysis.pyp` next to a `data/` folder that holds one 10x
 output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...), and run
 `python -m sctidy.pipeline analysis.pyp`:
