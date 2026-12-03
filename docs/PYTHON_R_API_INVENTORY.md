@@ -4,7 +4,7 @@
 
 ## 范围与复现
 
-- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **196** 个模块、**660** 个非下划线顶层函数定义。
+- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **196** 个模块、**661** 个非下划线顶层函数定义。
 - 不递归进入 build、benchmarks、tests、examples、docs、scripts；不导入科学模块。
 - 公开定义按 AST module.body 判定；nested helper、类方法、导入符号不混作顶层函数。
 - 私有模块仍列出以保证完整；其非下划线定义不意味着稳定受支持公共 API。
@@ -2457,6 +2457,7 @@ case_when(*cases, default=None)
 recode(x, /, mapping, *, unmatched='keep', check_keys=True)
 coalesce(*values)
 str_c(*values, sep='')
+lit(value)
 n()
 filter(data, /, *conditions, drop_levels=False, inplace=False)
 arrange(data, /, *keys, na_position='last', inplace=False)

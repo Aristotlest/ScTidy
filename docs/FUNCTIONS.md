@@ -4236,6 +4236,27 @@ from sctidy.verbs import col, mutate, str_c
 obj = mutate(obj, sample_celltype=str_c(col.sample, col.celltype, sep='_'))
 ```
 
+#### `lit`
+
+```python
+lit(value)
+```
+
+Return `value` as a literal inside a tidy expression: bare strings are parsed, so `mutate(batch="A")` looks for a column `A`, while `lit("A")` writes the string. Non-string scalars are already literal.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `value` | — | Plain scalar (or a sequence for `isin`); column expressions and selectors are rejected. |
+
+**Returns:** deferred column expression.
+
+**Example:**
+
+```python
+from sctidy.verbs import lit, mutate
+obj = mutate(obj, batch=lit('A'))
+```
+
 #### `n`
 
 ```python

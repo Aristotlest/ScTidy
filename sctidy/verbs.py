@@ -40,11 +40,11 @@ from sctidy._tidy_frame import (  # noqa: F401  (re-exported for ScTidyObject)
     _group_columns, _is_boolish, _mutated, _resolve, _summarise, _unknown,
     _case_when, _coalesce, _distinct_mask, _join_frames, _n, _recode, _renamed_columns,
     _row_match, _slice_head_positions, _slice_sample_positions, _str_c,
-    _bind_rows, _pivot_longer, _pivot_wider, _separate, _unite)
+    _bind_rows, _pivot_longer, _pivot_wider, _separate, _unite, _literal)
 
 __all__ = ['Selector', 'GroupedFrame', 'col', 'col_contains', 'col_starts_with', 'col_ends_with',
            'col_matches', 'everything', 'row_contains', 'row_starts_with', 'row_ends_with',
-           'row_matches', 'desc', 'case_when', 'recode', 'coalesce', 'str_c', 'n',
+           'row_matches', 'desc', 'case_when', 'recode', 'coalesce', 'str_c', 'lit', 'n',
            'filter', 'arrange', 'select', 'select_features', 'mutate', 'subset', 'fetch', 'count',
            'group_by', 'summarise', 'distinct', 'rename', 'slice_head', 'slice_sample', 'join',
            'separate', 'unite', 'bind_rows', 'pivot_longer', 'pivot_wider', 'set_group_order']
@@ -445,6 +445,31 @@ def str_c(*values, sep=''):
     >>> obj = mutate(obj, sample_celltype=str_c(col.sample, col.celltype, sep='_'))
     """
     return _str_c(values, sep)
+
+
+def lit(value):
+    """Return ``value`` as a literal inside a tidy expression.
+
+    Bare strings in expression strings are parsed, so ``mutate(batch="A")``
+    looks for a column ``A``; ``lit`` marks a plain value instead, and
+    ``mutate(batch=lit("A"))`` writes the string. Non-string scalars are
+    already literal and pass through ``lit`` unchanged.
+
+    Parameters
+    ----------
+    value : required
+        Plain scalar (or a sequence for ``isin``); column expressions and selectors are rejected.
+
+    Returns
+    -------
+    deferred column expression.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import lit, mutate
+    >>> obj = mutate(obj, batch=lit('A'))
+    """
+    return _literal(value)
 
 
 def n():

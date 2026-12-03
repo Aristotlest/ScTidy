@@ -395,6 +395,12 @@ class _ColumnReference:
 
 
 
+def _literal(value):
+    if isinstance(value, (_ColumnExpression, _ColumnReference, _Selector)):
+        raise TypeError('lit() takes a plain value, not a column expression or selector')
+    return _ColumnExpression(lambda context: value, f'lit({_text(value)})')
+
+
 def _no_reference(value, what):
     if isinstance(value, _ColumnReference):
         raise TypeError(f'{what}: col needs a column, e.g. col.cell_type or col("pct.1")')

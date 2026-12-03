@@ -60,6 +60,10 @@ expr = obj.fetch("CD3E", "umap_1", "umap_2", "celltype", layer="lognorm")
 | `pivot_longer(df, c(CD3E, MS4A1), names_to = "gene")` | `tv.pivot_longer(df, "CD3E", "MS4A1", names_to="gene")` (DataFrames) | `df >>> pivot_longer("CD3E", "MS4A1", names_to="gene")` |
 | `pivot_wider(cnt, names_from = celltype, values_from = n, values_fill = 0)` | `tv.pivot_wider(cnt, "celltype", "n", values_fill=0)` (DataFrames) | `cnt >>> pivot_wider("celltype", "n", values_fill=0)` |
 
+`@keep` in the filter rows is a Python variable in the caller's scope (the
+`%in% keep` vector), for example `keep = ["s1", "s2"]`; see
+[Expressions and `@` variables](#expressions-and--variables).
+
 
 ## Common semantics
 
@@ -109,7 +113,7 @@ Importing a verb by its bare name puts it in your namespace:
 replaces `from numpy import select`. Rename on import if you want short names
 (`from sctidy.verbs import filter as filter_cells`). `sctidy.verbs.__all__`
 restricts `import *` to the verbs, the column reference `col`, `desc`, the
-value functions (`case_when`, `recode`, `coalesce`, `str_c`, `n`), selectors
+value functions (`case_when`, `recode`, `coalesce`, `str_c`, `lit`, `n`), selectors
 (`col_contains`, `col_starts_with`, `col_ends_with`, `col_matches`, `everything`), row matchers
 (`row_contains`, `row_starts_with`, `row_ends_with`, `row_matches`) and
 `Selector`/`GroupedFrame`; it does
@@ -132,7 +136,8 @@ verbs, var for `subset(features=...)`, each group for `summarise`):
   generated stage lambdas are transparent, so `@name` sees the variables of the
   function that wrote the pipeline. An undefined `@name` raises `NameError`.
 - Bare strings are always expressions; quote string literals:
-  `mutate(batch="'A'")`.
+  `mutate(batch="'A'")`. In deferred (`col`) expressions use `lit` instead:
+  `mutate(batch=tv.lit("A"))` (a bare string there would be read as a column).
 
 ## Column expressions (`col`)
 
@@ -522,7 +527,9 @@ gives a new `RangeIndex`.
 ### `pivot_longer(data, /, *columns, names_to="name", values_to="value", index_to=None, drop_na=False)`
 
 Turn `columns` (names or selectors such as `col_matches(...)`) into rows: one row
-per original row and column, in row-major order as tidyr. The other columns
+per original row and column, in row-major order as tidyr. `columns` is a
+variadic argument, and a single list or tuple of names is accepted too
+(`pivot_longer(df, ["CD3E", "MS4A1"])`). The other columns
 are repeated; `names_to` is a categorical with the pivoted columns as levels
 in their order. The result has a `RangeIndex`; `index_to="cell"` keeps the
 original row labels as a column. Pivoted columns must share a value kind.

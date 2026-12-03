@@ -1983,6 +1983,7 @@ dplyr/Seurat 风格元数据 verbs（2026-11-24 新增，见 [TIDY_VERBS.md](TID
 | `verbs.recode` | `x` [K], `/`, `mapping` [K], `*`, `unmatched` [K], `check_keys` [K]（2026-12-01 新增） |
 | `verbs.coalesce` | `*values` [K]（2026-12-01 新增） |
 | `verbs.str_c` | `*values` [K], `sep` [K]（2026-12-01 新增） |
+| `verbs.lit` | `value` [K]（2026-12-03 新增；`col` 表达式中的字面量标记，等价于查询串里给字符串加引号） |
 | `verbs.n` | 无参数（2026-12-01 新增） |
 | `verbs.filter` | `data` [K], `/`, `*conditions` [K], `drop_levels` [K], `inplace` [B] |
 | `verbs.arrange` | `data` [K], `/`, `*keys` [K], `na_position` [K], `inplace` [B]（2026-12-01 新增） |
