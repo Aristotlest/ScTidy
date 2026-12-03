@@ -13642,6 +13642,38 @@ rctd_res = run_rctd(reference, spatial, cell_type_column='celltype', reference_s
 weights = rctd_res['weights']
 ```
 
+#### `run_rctd_list`
+
+```python
+run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects, spatial_source, coordinate_key, library_column, units, libraries=None, genes=None, random_seed=42, **kwargs)
+```
+
+Runs RCTD separately on several spatial slices that share one single-cell reference. The shared gene set is the intersection of the slices' feature names (optionally intersected with `genes`, whose order is kept); each slice is fitted with that gene set and the same seed, so its result matches a standalone `run_rctd` call with those genes. Slices are never pooled, and nothing is saved.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reference` | — | Single-cell reference AnnData or `ScTidyObject`, shared by every slice. |
+| `cell_type_column` | — | Reference `obs` column of complete nonempty string labels; at least two types are required. |
+| `reference_source` | — | Reference count source: `'X'`, `'layer:<key>'` or `'raw'`. |
+| `spatial_objects` | — | Mapping of slice name -> spatial AnnData/`ScTidyObject`, or a sequence of them (named `slice1` ... `sliceN`). Names must be nonblank strings and unique. |
+| `spatial_source` | — | Spatial count source: `'X'`, `'layer:<key>'` or `'raw'`. |
+| `coordinate_key` | — | Spatial `obsm` key of finite numeric n x 2 coordinates in every slice. |
+| `library_column` | — | Spatial `obs` column identifying libraries; must be complete in every slice. |
+| `units` | — | Nonblank string describing coordinate units; recorded in every `fit`. |
+| `libraries` | `None` | Mapping of slice name -> nonmissing scalar library, or `None` when each slice holds exactly one library value. Other libraries are never pooled. |
+| `genes` | `None` | Optional exact gene IDs intersected with the genes shared by all slices; the intersection follows `genes` order, as R `intersect(genes, shared)`. |
+| `random_seed` | `42` | Integer seed passed to every slice, so each result equals a standalone call. |
+| `**kwargs` | — | Further `run_rctd` arguments such as `mode`, `return_type`, thresholds or `metadata_prefix`; `library`, `genes` and `random_seed` are set by the wrapper. |
+
+**Returns:** dict mapping each slice name to that slice's `run_rctd` result (see `run_rctd` for `return_type`).
+
+**Example:**
+
+```python
+from sctidy.spatial_deconvolution import run_rctd_list
+slices = run_rctd_list(reference, cell_type_column='celltype', reference_source='layer:counts', spatial_objects={'slice1': spatial1, 'slice2': spatial2}, spatial_source='layer:counts', coordinate_key='spatial', library_column='library_id', units='pixel', mode='full')
+```
+
 ### `sctidy.sc_spatial_plotting`
 
 Read-only spatial scatter plots with plotnine: a preparation step builds plotting tables and a drawing step renders them. Plot-data parity target is `r_scripts/plot_spatial.R` (Seurat 6.0.1 `SpatialDimPlot`/`SpatialFeaturePlot` for Visium images, otherwise a metadata-coordinate fallback); caller-registered images are Python extensions.

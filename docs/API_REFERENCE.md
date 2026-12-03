@@ -129,7 +129,11 @@ rename table and validation: [SPATIAL_SCT.md](SPATIAL_SCT.md).
 ## Native RCTD (bounded full/doublet/multi modes)
 
 `spatial_deconvolution.run_rctd` accepts explicit reference/spatial raw-count sources,
-reference labels, coordinate key and one capture library. It returns one named dict,
+reference labels, coordinate key and one capture library.
+`run_rctd_list` applies it to several slices that share one reference: it intersects the
+slices' features (and any `genes`, in its order) into one gene set, takes one library per
+slice (given or inferred when a slice holds exactly one), fits each slice independently with
+the same seed, and returns a slice-name -> result dict. Slices are never pooled. It returns one named dict,
 never changes inputs, saves files or calls R. Full-mode weights are nonnegative but
 not normalized; doublet/multi weights are normalized restricted fits with search
 and classification diagnostics. Excluded spots have NA. Official singlet is a

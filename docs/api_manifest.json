@@ -7237,7 +7237,8 @@
   },
   "spatial_deconvolution": {
     "public": {
-      "run_rctd": "reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False"
+      "run_rctd": "reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False",
+      "run_rctd_list": "reference, *, cell_type_column, reference_source, spatial_objects, spatial_source, coordinate_key, library_column, units, libraries=None, genes=None, random_seed=42, **kwargs"
     },
     "private": [
       "_counts",
@@ -7267,7 +7268,8 @@
       ]
     },
     "top_level_functions": {
-      "run_rctd": "run_rctd(reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False)"
+      "run_rctd": "run_rctd(reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False)",
+      "run_rctd_list": "run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects, spatial_source, coordinate_key, library_column, units, libraries=None, genes=None, random_seed=42, **kwargs)"
     }
   },
   "spatial_fastq": {

@@ -178,6 +178,20 @@ Fit metadata records mode/options, `cell_type_classes` as the actual detached
 mapping (including identity), and `class_mapping` as the custom mapping or the
 legacy `'identity'` marker. No initial-full weights matrix is returned in restricted modes.
 
+## Multi-slice wrapper
+
+`run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects,
+spatial_source, coordinate_key, library_column, units, libraries=None, genes=None,
+random_seed=42, **kwargs)` mirrors R `run_rctd_list`. Every slice must be a native
+AnnData/`ScTidyObject` with the same reference columns; names come from the mapping
+(a plain sequence is named `slice1` ... `sliceN`). The shared gene set is the
+intersection of the slices' features in first-slice order, restricted to `genes` in
+that argument's order when given; an empty intersection raises. Each slice takes
+exactly one library value, either from `libraries` (keyed by slice name) or inferred
+when its `library_column` holds a single distinct nonmissing value. Fits are
+independent, use identical `genes` and `random_seed`, and are returned as a
+slice-name -> result dict; counts are never pooled and nothing is saved.
+
 ## Runnable synthetic example
 
 See `examples/spatial_rctd.py`: constructs raw reference and spatial counts,

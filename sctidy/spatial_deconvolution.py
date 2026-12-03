@@ -16,7 +16,7 @@ from sctidy._vendor.rctd import fit, likelihood, tables
 from sctidy._r_random import _RUnif, _sample_int, _sample_int_fast
 from sctidy._threads import single_threaded
 
-__all__ = ['run_rctd']
+__all__ = ['run_rctd', 'run_rctd_list']
 
 # spacexr 2.2.1 constants on the run.RCTD path (Reference / create.RCTD / chooseSigma).
 _REFERENCE_MIN_UMI = 100
@@ -483,3 +483,116 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
     if return_type == 'spatial':
         return spatial_result
     return {'rctd': result, 'spatial': spatial_result}
+
+
+@single_threaded
+def run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects,
+                  spatial_source, coordinate_key, library_column, units, libraries=None,
+                  genes=None, random_seed=42, **kwargs):
+    """Run RCTD on several spatial slices with one shared reference and gene set.
+
+    Port of ``run_rctd_list.R``: validates every slice, intersects their feature names (and
+    ``genes`` when given) into one shared gene set, and calls ``run_rctd`` once per slice with
+    that gene set and the same seed. Each slice therefore matches a standalone ``run_rctd``
+    call with those genes, regardless of its position in the list. Slices are fitted
+    separately; counts are never pooled and nothing is saved.
+
+    Parameters
+    ----------
+    reference : required
+        Single-cell reference AnnData or ``ScTidyObject``, shared by every slice.
+    cell_type_column : required
+        Reference ``obs`` column of complete nonempty string labels; at least two types are
+        required.
+    reference_source : required
+        Reference count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+    spatial_objects : required
+        Mapping of slice name -> spatial AnnData/``ScTidyObject``, or a sequence of them (named
+        ``slice1`` ... ``sliceN``). Names must be nonblank strings and unique.
+    spatial_source : required
+        Spatial count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+    coordinate_key : required
+        Spatial ``obsm`` key of finite numeric n x 2 coordinates in every slice.
+    library_column : required
+        Spatial ``obs`` column identifying libraries; must be complete in every slice.
+    units : required
+        Nonblank string describing coordinate units; recorded in every ``fit``.
+    libraries : default None
+        Mapping of slice name -> nonmissing scalar library, or ``None`` when each slice holds
+        exactly one library value. Other libraries are never pooled.
+    genes : default None
+        Optional exact gene IDs intersected with the genes shared by all slices; the intersection
+        follows ``genes`` order, as R ``intersect(genes, shared)``.
+    random_seed : default 42
+        Integer seed passed to every slice, so each result equals a standalone call.
+    **kwargs
+        Further ``run_rctd`` arguments such as ``mode``, ``return_type``, thresholds or
+        ``metadata_prefix``; ``library``, ``genes`` and ``random_seed`` are set by the wrapper.
+
+    Returns
+    -------
+    dict mapping each slice name to that slice's ``run_rctd`` result (see ``run_rctd`` for
+    ``return_type``).
+
+    Examples
+    --------
+    >>> from sctidy.spatial_deconvolution import run_rctd_list
+    >>> slices = run_rctd_list(reference, cell_type_column='celltype', reference_source='layer:counts', spatial_objects={'slice1': spatial1, 'slice2': spatial2}, spatial_source='layer:counts', coordinate_key='spatial', library_column='library_id', units='pixel', mode='full')
+    """
+    if isinstance(spatial_objects, Mapping):
+        names = list(spatial_objects)
+        for name in names:
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError('spatial_objects names must be nonblank strings')
+        slices = [spatial_objects[name] for name in names]
+    elif isinstance(spatial_objects, (list, tuple)):
+        slices = list(spatial_objects)
+        names = [f'slice{i}' for i in range(1, len(slices) + 1)]
+    else:
+        raise TypeError('spatial_objects must be a mapping or sequence of spatial objects')
+    if not slices:
+        raise ValueError('spatial_objects must contain at least one slice')
+    if len(set(names)) != len(names):
+        raise ValueError('spatial_objects names must be unique')
+    native = [_native(s) for s in slices]
+    shared = list(native[0].var_names)
+    for other in native[1:]:
+        present = set(other.var_names)
+        shared = [gene for gene in shared if gene in present]
+    if genes is not None:
+        requested = list(_ids(genes, 'genes'))
+        available = set(shared)
+        shared = [gene for gene in requested if gene in available]
+    if not shared:
+        raise ValueError('No genes are shared by all spatial slices.')
+    if libraries is not None:
+        if not isinstance(libraries, Mapping):
+            raise TypeError('libraries must be a mapping of slice name to library value')
+        missing = [name for name in names if name not in libraries]
+        if missing:
+            raise ValueError('libraries has no entry for slice(s): ' + ', '.join(missing))
+        extra = [str(name) for name in libraries if name not in names]
+        if extra:
+            raise ValueError('libraries names not in spatial_objects: ' + ', '.join(extra))
+    selected = {}
+    for name, a in zip(names, native):
+        if library_column not in a.obs or a.obs[library_column].isna().any():
+            raise ValueError('library_column must be present and complete')
+        if libraries is not None:
+            selected[name] = libraries[name]
+        else:
+            unique = a.obs[library_column].drop_duplicates()
+            if len(unique) != 1:
+                raise ValueError(f'slice {name!r} contains {len(unique)} library values; '
+                                 'pass libraries to select one per slice')
+            selected[name] = unique.iloc[0]
+    results = {}
+    for name, spatial in zip(names, slices):
+        results[name] = run_rctd(reference, spatial, cell_type_column=cell_type_column,
+                                 reference_source=reference_source,
+                                 spatial_source=spatial_source,
+                                 coordinate_key=coordinate_key,
+                                 library_column=library_column, library=selected[name],
+                                 units=units, genes=shared, random_seed=random_seed,
+                                 **kwargs)
+    return results
