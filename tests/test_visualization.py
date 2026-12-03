@@ -76,7 +76,9 @@ class SummaryTests(unittest.TestCase):
         np.testing.assert_allclose(t['mean'], [0, -2, np.nan, np.nan, 4, 1], equal_nan=True)
         np.testing.assert_allclose(t.pct_expressing, [0, 0, np.nan, np.nan, 100, 50], equal_nan=True)
         self.assertTrue(t.group.cat.ordered)
-        self.assertEqual(t.attrs, {'source': 'X', 'expression_threshold': 0.0})
+        self.assertEqual(t.attrs, {'source': 'X', 'expression_threshold': 0.0,
+                                   'statistics': ('mean', 'pct_expressing'),
+                                   'sample_column': None, 'nonzero_only': False})
 
     def test_csr_csc_exact(self):
         expected = summary(fixture())
@@ -285,6 +287,178 @@ print('summary without matplotlib/scanpy: PASS')
 
 
 @unittest.skipUnless(HAS_MPL, 'matplotlib is not installed')
+def stats_fixture(kind='dense'):
+    x = np.array([[0., 4.], [1., 0.], [2., 0.], [np.nan, 6.], [10., 8.], [0., 2.]])
+    if kind != 'dense':
+        x = getattr(sparse, kind + '_matrix')(x)
+    a = ad.AnnData(x, obs=pd.DataFrame(index=[f'c{i}' for i in range(6)]),
+                   var=pd.DataFrame(index=['g0', 'g1']))
+    a.obs['cluster'] = pd.Categorical(['A', 'A', 'A', 'B', 'B', 'B'],
+                                      categories=['A', 'unused', 'B'])
+    a.obs['sample'] = pd.Categorical(['s1', 's1', 's2', 's1', 's1', 's2'],
+                                     categories=['s2', 's1'])
+    return a
+
+
+def column(a, feature):
+    x = a.X.toarray() if sparse.issparse(a.X) else np.asarray(a.X)
+    return x[:, a.var_names.get_loc(feature)]
+
+
+EXPECTED = {
+    'mean': lambda v: np.mean(v),
+    'median': lambda v: np.median(v),
+    'sd': lambda v: np.std(v, ddof=1) if v.size > 1 else np.nan,
+    'min': lambda v: np.min(v),
+    'max': lambda v: np.max(v),
+    'q25': lambda v: np.quantile(v, .25),
+    'q75': lambda v: np.quantile(v, .75),
+    'sum': lambda v: np.sum(v, dtype=np.float64),
+    'pct_expressing': lambda v: 100. * np.count_nonzero(v > 0) / v.size,
+}
+
+
+class SummaryStatisticsTests(unittest.TestCase):
+    def summarize(self, a, **kwargs):
+        options = dict(source='X', features=['g0', 'g1'], groupby='cluster')
+        options.update(kwargs)
+        return v.summarize_expression(a, **options)
+
+    def test_default_columns_and_attrs(self):
+        t = self.summarize(stats_fixture())
+        self.assertEqual(t.columns.tolist(), ['group', 'feature', 'n_cells', 'n_valid',
+                                              'n_missing', 'mean', 'pct_expressing'])
+        self.assertEqual(t.attrs['statistics'], ('mean', 'pct_expressing'))
+        self.assertIsNone(t.attrs['sample_column'])
+        self.assertFalse(t.attrs['nonzero_only'])
+
+    def test_requested_statistics_match_numpy(self):
+        names = ['median', 'sd', 'min', 'max', 'q25', 'q75', 'sum']
+        for kind in ['dense', 'csr', 'csc']:
+            with self.subTest(kind=kind):
+                a = stats_fixture(kind)
+                before = snapshot(a)
+                t = self.summarize(a, statistics=names)
+                self.assertEqual(t.columns.tolist(), ['group', 'feature', 'n_cells',
+                                                      'n_valid', 'n_missing', *names])
+                for _, row in t.iterrows():
+                    values = column(a, row.feature)
+                    mask = (a.obs['cluster'] == row.group).to_numpy()
+                    valid = values[mask]
+                    valid = valid[~np.isnan(valid)]
+                    for name in names:
+                        expected = EXPECTED[name](valid) if valid.size else np.nan
+                        if np.isnan(expected):
+                            self.assertTrue(np.isnan(row[name]),
+                                            msg=f'{kind} {row.group}/{row.feature}/{name}')
+                        else:
+                            self.assertEqual(row[name], expected,
+                                             msg=f'{kind} {row.group}/{row.feature}/{name}')
+                self.assertEqual(snapshot(a), before)
+
+    def test_nonzero_only_stats_and_percent(self):
+        a = stats_fixture()
+        names = ['mean', 'median', 'sd', 'min', 'max', 'sum', 'pct_expressing']
+        t = self.summarize(a, statistics=names)
+        z = self.summarize(a, statistics=names, nonzero_only=True)
+        pd.testing.assert_series_equal(t['pct_expressing'], z['pct_expressing'])
+        # A/g0 pool: [0, 1, 2]; nonzero_only: [1, 2]
+        row_t = t[(t.group == 'A') & (t.feature == 'g0')].iloc[0]
+        row_z = z[(z.group == 'A') & (z.feature == 'g0')].iloc[0]
+        self.assertEqual(row_t['mean'], 1.)
+        self.assertEqual(row_z['mean'], 1.5)
+        self.assertEqual(row_z['median'], 1.5)
+        self.assertEqual(row_z['min'], 1.)
+        self.assertEqual(row_z['max'], 2.)
+        self.assertEqual(row_z['sum'], 3.)
+        # B/g0 pool: [np.nan, 10, 0]; valid: [10, 0]; nonzero_only: [10]
+        row_b = z[(z.group == 'B') & (z.feature == 'g0')].iloc[0]
+        self.assertEqual(row_b['mean'], 10.)
+        self.assertEqual(row_b['median'], 10.)
+        self.assertTrue(np.isnan(row_b['sd']))
+        # Zeros still count as valid and in the denominator.
+        self.assertEqual(t[(t.group == 'B') & (t.feature == 'g0')]['mean'].iloc[0], 5.)
+
+    def test_sample_column_rows_values_and_categories(self):
+        for kind in ['dense', 'csr']:
+            with self.subTest(kind=kind):
+                a = stats_fixture(kind)
+                t = self.summarize(a, sample_column='sample', statistics=['sum', 'median'])
+                self.assertEqual(t.columns.tolist(), ['group', 'sample', 'feature', 'n_cells',
+                                                      'n_valid', 'n_missing', 'sum', 'median'])
+                self.assertEqual(t['sample'].cat.categories.tolist(), ['s2', 's1'])
+                self.assertTrue(t['sample'].cat.ordered)
+                self.assertEqual([(str(g), str(s)) for g, s in zip(t.group, t['sample'])],
+                                 [('A', 's2'), ('A', 's2'), ('A', 's1'), ('A', 's1'),
+                                  ('B', 's2'), ('B', 's2'), ('B', 's1'), ('B', 's1')])
+                for _, row in t.iterrows():
+                    mask = ((a.obs['cluster'] == row.group) &
+                            (a.obs['sample'] == row['sample'])).to_numpy()
+                    values = column(a, row.feature)
+                    valid = values[mask]
+                    valid = valid[~np.isnan(valid)]
+                    self.assertEqual(row.n_cells, int(mask.sum()))
+                    self.assertEqual(row.n_valid, valid.size)
+                    self.assertEqual(row['sum'], np.sum(valid, dtype=np.float64))
+                    self.assertEqual(row['median'], np.median(valid))
+                self.assertEqual(t.attrs['sample_column'], 'sample')
+
+    def test_sample_missing_labels_and_validation(self):
+        a = stats_fixture()
+        a.obs.loc['c0', 'sample'] = np.nan
+        with self.assertRaisesRegex(ValueError, '1 cells'):
+            self.summarize(a, sample_column='sample')
+        with self.assertWarnsRegex(UserWarning, 'excluding 1 cells'):
+            t = self.summarize(a, sample_column='sample', missing_groups='exclude')
+        self.assertEqual(t[(t.group == 'A') & (t['sample'] == 's1')].n_cells.tolist(), [1, 1])
+        with self.assertRaises(ValueError):
+            self.summarize(a, sample_column='missing')
+        with self.assertRaises(ValueError):
+            self.summarize(a, sample_column='cluster')
+        numeric = stats_fixture(); numeric.obs['number'] = np.arange(6.)
+        with self.assertRaises(ValueError):
+            self.summarize(numeric, sample_column='number')
+
+    def test_counts_source_checked(self):
+        a = stats_fixture()
+        a.layers['counts'] = np.array([[0., 4.], [1., 0.], [2., 0.], [1., 6.],
+                                       [10., 8.], [0., 2.]])
+        self.summarize(a, source='layer:counts')
+        a.layers['counts'] = a.layers['counts'] - 1
+        with self.assertWarnsRegex(UserWarning, 'normalised or log-transformed'):
+            self.summarize(a, source='layer:counts')
+        a.layers['counts'] = np.array([[0., 4.], [1., 0.], [2., 0.], [1., 6.],
+                                       [10., 8.5], [0., 2.]])
+        with self.assertWarnsRegex(UserWarning, 'normalised or log-transformed'):
+            self.summarize(a, source='layer:counts')
+
+    def test_statistics_validation_and_empty_request(self):
+        a = stats_fixture()
+        for bad in ('median', ['median', 'median'], ['median', 'nope'], [1], 3,
+                    np.array([['median', 'mean']])):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    self.summarize(a, statistics=bad)
+        for bad in (1, 0, 'yes'):
+            with self.assertRaises(TypeError):
+                self.summarize(a, nonzero_only=bad)
+        empty = self.summarize(a, statistics=[])
+        self.assertEqual(empty.columns.tolist(), ['group', 'feature', 'n_cells', 'n_valid',
+                                                  'n_missing'])
+        indexed = self.summarize(a, statistics=pd.Index(['median']))
+        self.assertEqual(indexed.columns.tolist()[-1], 'median')
+        array = self.summarize(a, statistics=np.array(['median']))
+        self.assertEqual(array.columns.tolist()[-1], 'median')
+
+    def test_empty_group_kept_in_pool_mode_not_sample_mode(self):
+        a = stats_fixture()
+        pool = self.summarize(a, statistics=['median'])
+        self.assertEqual(pool[pool.group == 'unused'].n_cells.tolist(), [0, 0])
+        self.assertTrue(pool[pool.group == 'unused']['median'].isna().all())
+        sampled = self.summarize(a, sample_column='sample')
+        self.assertNotIn('unused', set(sampled.group.astype(str)))
+
+
 class PlotTests(unittest.TestCase):
     def setUp(self):
         self.existing = set(plt.get_fignums())

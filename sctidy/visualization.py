@@ -133,6 +133,23 @@ def _labels(series, allow_bool=False):
     return labels, levels
 
 
+_STATISTICS = ('mean', 'median', 'sd', 'min', 'max', 'q25', 'q75', 'sum', 'pct_expressing')
+
+
+def _statistics(values):
+    if values is None:
+        return None
+    if (isinstance(values, (str, bytes)) or
+            not isinstance(values, (Sequence, np.ndarray, pd.Index)) or
+            isinstance(values, np.ndarray) and values.ndim != 1):
+        raise ValueError('statistics must be a sequence of: ' + ', '.join(_STATISTICS))
+    names = list(values)
+    if (len(set(names)) != len(names) or
+            any(not isinstance(name, str) or name not in _STATISTICS for name in names)):
+        raise ValueError('statistics must be unique names from: ' + ', '.join(_STATISTICS))
+    return tuple(names)
+
+
 def _obs_column(adata, name):
     if not isinstance(name, str) or name not in adata.obs.columns:
         raise ValueError('provide an existing explicit obs column name')
@@ -141,7 +158,8 @@ def _obs_column(adata, name):
 
 @single_threaded
 def summarize_expression(adata, *, source, features, groupby, groups=None,
-                         expression_threshold=0.0, missing_groups='error'):
+                         expression_threshold=0.0, missing_groups='error', statistics=None,
+                         sample_column=None, nonzero_only=False):
     """Seven-column group × feature table; means/percent use feature-valid cells.
 
     NaN is missing, implicit sparse zero is valid. Unused categories remain with
@@ -166,26 +184,47 @@ def summarize_expression(adata, *, source, features, groupby, groups=None,
         Finite real threshold for ``pct_expressing`` (values strictly above it); negative values
         are allowed.
     missing_groups : default 'error'
-        ``'error'`` raises on cells with missing group labels; ``'exclude'`` drops them with a
-        warning.
+        ``'error'`` raises on cells with missing group or sample labels; ``'exclude'`` drops them
+        with a warning.
+    statistics : default None
+        Value columns in the requested order from ``'mean'``, ``'median'``, ``'sd'``, ``'min'``,
+        ``'max'``, ``'q25'``, ``'q75'``, ``'sum'``, ``'pct_expressing'``; ``None`` means ``('mean',
+        'pct_expressing')``.
+    sample_column : default None
+        Existing ``obs`` column of sample IDs; when given, rows are group x sample x feature and
+        every statistic is computed within one sample.
+    nonzero_only : default False
+        Bool; value statistics (not ``pct_expressing``) use only non-zero valid values.
 
     Returns
     -------
     ``pandas.DataFrame`` with columns ``group``, ``feature``, ``n_cells``, ``n_valid``,
-    ``n_missing``, ``mean``, ``pct_expressing`` (``group`` and ``feature`` are ordered
-    categoricals, the other columns numeric; ``attrs`` record ``source`` and
-    ``expression_threshold``).
+    ``n_missing`` and the requested ``statistics`` (``sample`` after ``group`` when
+    ``sample_column`` is given; ``group``, ``sample`` and ``feature`` are ordered categoricals;
+    ``attrs`` record ``source``, ``expression_threshold``, ``statistics``, ``sample_column`` and
+    ``nonzero_only``).
 
     Examples
     --------
     >>> from sctidy.visualization import summarize_expression
     >>> summary = summarize_expression(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> umi = summarize_expression(adata, source='layer:counts', features=['CD3E', 'MS4A1'],
+    ...                            groupby='celltype', statistics=['median', 'q25', 'q75', 'sum'],
+    ...                            sample_column='sample', nonzero_only=True)
     """
     _start(adata)
     threshold = _real(expression_threshold, 'expression_threshold')
     if missing_groups not in ('error', 'exclude'):
         raise ValueError("missing_groups must be 'error' or 'exclude'")
+    statistics = _statistics(statistics)
+    if not isinstance(nonzero_only, (bool, np.bool_)):
+        raise TypeError('nonzero_only must be bool')
     labels, levels = _labels(_obs_column(adata, groupby))
+    sample_labels = sample_levels = None
+    if sample_column is not None:
+        if sample_column == groupby:
+            raise ValueError('sample_column must differ from groupby')
+        sample_labels, sample_levels = _labels(_obs_column(adata, sample_column))
     if groups is not None:
         selected_groups = _requests(groups, 'groups')
         if not selected_groups.isin(levels).all():
@@ -197,33 +236,90 @@ def summarize_expression(adata, *, source, features, groupby, groups=None,
             raise ValueError(f'{n_missing_groups} cells have missing group labels')
         warnings.warn(f'excluding {n_missing_groups} cells with missing group labels',
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    if sample_labels is not None:
+        n_missing_samples = int(sample_labels.isna().sum())
+        if n_missing_samples:
+            if missing_groups == 'error':
+                raise ValueError(f'{n_missing_samples} cells have missing sample labels')
+            warnings.warn(f'excluding {n_missing_samples} cells with missing sample labels',
+                          UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     matrix, wanted = _expression(adata, source, features)
-    masks = [(labels.eq(group).fillna(False).to_numpy(dtype=bool)) for group in levels]
-    rows = []
+    group_masks = [(labels.eq(group).fillna(False).to_numpy(dtype=bool)) for group in levels]
+    if sample_labels is None:
+        blocks = [(group, None, mask) for group, mask in zip(levels, group_masks)]
+    else:
+        sample_masks = {sample: sample_labels.eq(sample).fillna(False).to_numpy(dtype=bool)
+                        for sample in sample_levels}
+        blocks = [(group, sample, mask & sample_masks[sample])
+                  for group, mask in zip(levels, group_masks)
+                  for sample in sample_levels if (mask & sample_masks[sample]).any()]
+    names = ('mean', 'pct_expressing') if statistics is None else statistics
     # Only a per-feature n_obs vector, never an n_obs × all_features dense array.
+    rows = []
+    counts_warning = False
     for j, feature in enumerate(wanted):
         values = _column(matrix, j)
-        for group, mask in zip(levels, masks):
+        if source == 'layer:counts':
+            observed = values[~np.isnan(values)]
+            if observed.size and (np.any(observed < 0) or
+                                  not np.array_equal(observed, np.floor(observed))):
+                counts_warning = True
+        for group, sample, mask in blocks:
             n_cells = int(mask.sum())
             valid = values[mask]
             valid = valid[~np.isnan(valid)]
             n_valid = len(valid)
-            mean = pct = np.nan
-            if n_valid:
-                with np.errstate(over='ignore', invalid='ignore'):
-                    total = np.sum(valid, dtype=np.float64)
-                    mean = total / n_valid
-                if not np.isfinite(total) or not np.isfinite(mean):
-                    raise ValueError('float64 expression sum/mean overflow; cannot report finite mean')
-                pct = 100.0 * int(np.count_nonzero(valid > threshold)) / n_valid
-            rows.append((group, feature, n_cells, n_valid, n_cells - n_valid, mean, pct))
-    result = pd.DataFrame(rows, columns=['group', 'feature', 'n_cells', 'n_valid',
-                                         'n_missing', 'mean', 'pct_expressing'])
+            non_zero = valid[valid != 0] if nonzero_only else valid
+            computed = []
+            for name in names:
+                value = np.nan
+                if name == 'pct_expressing':
+                    if n_valid:
+                        value = 100.0 * int(np.count_nonzero(valid > threshold)) / n_valid
+                elif len(non_zero):
+                    with np.errstate(over='ignore', invalid='ignore'):
+                        if name == 'mean':
+                            value = np.sum(non_zero, dtype=np.float64) / len(non_zero)
+                        elif name == 'median':
+                            value = np.median(non_zero)
+                        elif name == 'sd':
+                            value = np.std(non_zero, ddof=1) if len(non_zero) > 1 else np.nan
+                        elif name == 'min':
+                            value = np.min(non_zero)
+                        elif name == 'max':
+                            value = np.max(non_zero)
+                        elif name == 'q25':
+                            value = np.quantile(non_zero, 0.25)
+                        elif name == 'q75':
+                            value = np.quantile(non_zero, 0.75)
+                        elif name == 'sum':
+                            value = np.sum(non_zero, dtype=np.float64)
+                if name != 'pct_expressing' and np.isinf(value):
+                    raise ValueError(f'float64 expression {name} overflow or is non-finite; '
+                                     'rescale the source explicitly')
+                computed.append(value)
+            if sample_labels is not None:
+                rows.append((group, sample, feature, n_cells, n_valid, n_cells - n_valid,
+                             *computed))
+            else:
+                rows.append((group, feature, n_cells, n_valid, n_cells - n_valid, *computed))
+    if counts_warning:
+        warnings.warn("source 'layer:counts' holds negative or non-integer values; it may already "
+                      'be normalised or log-transformed', UserWarning,
+                      skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    columns = ['group'] + (['sample'] if sample_labels is not None else []) + [
+        'feature', 'n_cells', 'n_valid', 'n_missing', *names]
+    result = pd.DataFrame(rows, columns=columns)
     result['group'] = pd.Categorical(result['group'], categories=levels, ordered=True)
+    if sample_labels is not None:
+        result['sample'] = pd.Categorical(result['sample'], categories=sample_levels,
+                                          ordered=True)
     result['feature'] = pd.Categorical(result['feature'], categories=wanted, ordered=True)
     # Group-major long table, stable request order, including unused categories.
-    result = result.sort_values(['group', 'feature']).reset_index(drop=True)
-    result.attrs.update(source=source, expression_threshold=threshold)
+    keys = ['group'] + (['sample'] if sample_labels is not None else []) + ['feature']
+    result = result.sort_values(keys).reset_index(drop=True)
+    result.attrs.update(source=source, expression_threshold=threshold, statistics=names,
+                        sample_column=sample_column, nonzero_only=bool(nonzero_only))
     return result
 
 

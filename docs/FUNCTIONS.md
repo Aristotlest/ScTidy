@@ -8911,10 +8911,10 @@ Read-only expression summaries and native plots from explicitly selected sources
 #### `summarize_expression`
 
 ```python
-summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error')
+summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False)
 ```
 
-Builds a group x feature table with cell counts, valid and missing value counts, the mean over valid (non-NaN) cells and the percentage of valid cells above the threshold. Implicit sparse zeros count as valid; unused categories stay with zero support and NaN statistics. The percentage is a threshold fraction, not a detection rate or marker test.
+Builds a group x feature table with cell counts, valid and missing value counts and the requested value statistics over valid (non-NaN) cells; the default `('mean', 'pct_expressing')` keeps the original seven columns. Implicit sparse zeros count as valid; unused categories stay with zero support and NaN statistics. `sample_column` switches to group x sample x feature rows so each sample is one unit, and `nonzero_only` restricts the value statistics to expressing cells. The percentage is a threshold fraction, not a detection rate or marker test. A `layer:counts` source with negative or non-integer values triggers a warning that it may already be normalised.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -8924,15 +8924,21 @@ Builds a group x feature table with cell counts, valid and missing value counts,
 | `groupby` | — | Existing `obs` column of string or string-categorical labels. |
 | `groups` | `None` | Optional non-empty sequence of unique groups to report, in the given order; unknown groups raise. |
 | `expression_threshold` | `0.0` | Finite real threshold for `pct_expressing` (values strictly above it); negative values are allowed. |
-| `missing_groups` | `'error'` | `'error'` raises on cells with missing group labels; `'exclude'` drops them with a warning. |
+| `missing_groups` | `'error'` | `'error'` raises on cells with missing group or sample labels; `'exclude'` drops them with a warning. |
+| `statistics` | `None` | Value columns in the requested order from `'mean'`, `'median'`, `'sd'`, `'min'`, `'max'`, `'q25'`, `'q75'`, `'sum'`, `'pct_expressing'`; `None` means `('mean', 'pct_expressing')`. |
+| `sample_column` | `None` | Existing `obs` column of sample IDs; when given, rows are group x sample x feature and every statistic is computed within one sample. |
+| `nonzero_only` | `False` | Bool; value statistics (not `pct_expressing`) use only non-zero valid values. |
 
-**Returns:** `pandas.DataFrame` with columns `group`, `feature`, `n_cells`, `n_valid`, `n_missing`, `mean`, `pct_expressing` (`group` and `feature` are ordered categoricals, the other columns numeric; `attrs` record `source` and `expression_threshold`).
+**Returns:** `pandas.DataFrame` with columns `group`, `feature`, `n_cells`, `n_valid`, `n_missing` and the requested `statistics` (`sample` after `group` when `sample_column` is given; `group`, `sample` and `feature` are ordered categoricals; `attrs` record `source`, `expression_threshold`, `statistics`, `sample_column` and `nonzero_only`).
 
 **Example:**
 
 ```python
 from sctidy.visualization import summarize_expression
 summary = summarize_expression(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+umi = summarize_expression(adata, source='layer:counts', features=['CD3E', 'MS4A1'],
+                           groupby='celltype', statistics=['median', 'q25', 'q75', 'sum'],
+                           sample_column='sample', nonzero_only=True)
 ```
 
 #### `plot_embedding`

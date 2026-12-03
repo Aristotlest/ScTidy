@@ -758,10 +758,10 @@ transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)
 ### `visualization`
 
 ```python
-summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error')
+summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False)
 ```
 
-pandas.DataFrame；七列支持量/均值/阈值比例，只读。
+pandas.DataFrame；支持量 + 按请求顺序的统计列，只读。默认仍是七列的支持量/均值/阈值比例；`statistics` 可加 `median`、`sd`、`min`、`max`、`q25`、`q75`、`sum`，`sample_column` 改为亚群 × 样本 × 基因（每个样本一个单位，不再把同组细胞混在一起），`nonzero_only=True` 只在表达该基因的细胞里算数值统计（`pct_expressing` 仍按全部有效细胞计）。零值是真实分布的一部分，默认计入；`source='layer:counts'` 若含负数或非整数会警告该数据可能已标准化/取对数。
 
 ```python
 plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None)
