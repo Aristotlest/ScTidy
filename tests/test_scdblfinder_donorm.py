@@ -147,6 +147,7 @@ def test_donorm_branch_and_pca_match_r_default_processing():
 
 
 def test_score_library_feeds_raw_counts_to_pca_above_50000(monkeypatch):
+    pytest.importorskip('xgboost')  # optional 'doublets' extra, absent in CI
     # 40000 real + 10001 artificial = 50001 merged rows: R doNorm is FALSE.
     x = _r_counts(40000, 12)
     seen = {}

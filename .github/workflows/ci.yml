@@ -46,7 +46,9 @@ jobs:
           # Python 3.12 ships without setuptools and pip builds in an isolated env,
           # so install the build requirements for the in-place build_ext step below.
           python -m pip install "setuptools>=77" wheel
-          python -m pip install ".[test,scanpy,plotting]"
+          # Pin the resolved packages to the tested development versions (pandas 2.3,
+          # numpy 2.2, anndata 0.12, ...); see requirements/ci-constraints.txt.
+          python -m pip install -c requirements/ci-constraints.txt ".[test,scanpy,plotting]"
       - name: Build the Annoy extension in place (tests import the checkout)
         run: python setup.py build_ext --inplace
       - name: Run the fast synthetic subset (tests/ci_selection.py)

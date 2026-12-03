@@ -87,6 +87,20 @@ def _guarded_popen_init(self, args, *pargs, **kwargs):
     _original_popen_init(self, args, *pargs, **kwargs)
 
 
+@pytest.fixture(autouse=True)
+def _fastq_host_memory_floor(monkeypatch):
+    """Plan FASTQ tests as on a >= 64 GiB host, whatever the runner's RAM.
+
+    FASTQ planning refuses hosts below 28 GiB (``sctidy.fastq_resources``); CI
+    runners have ~16 GiB. The real reader still runs (so its error paths stay
+    tested) and only its result is raised to the 64 GB tier, which is what the
+    development machine reports. Tests that inject their own reader override this.
+    """
+    from sctidy import fastq_resources as fr
+    reader = fr._physical_memory_gb
+    monkeypatch.setattr(fr, '_physical_memory_gb', lambda: max(reader(), 64.0))
+
+
 def pytest_configure(config):
     subprocess.Popen.__init__ = _guarded_popen_init
 

@@ -156,6 +156,7 @@ def test_final_threshold_matches_r(oracle):
 
 
 def test_python_pipeline_uses_r_training_parameters(oracle):
+    pytest.importorskip('xgboost')  # optional 'doublets' extra, absent in CI
     o, nreal = oracle['o'], oracle['nreal']
     scores, th, info = sdf._score_library(oracle['x'], rate=float(o['dbr']), clusters=None,
                                           n_features=o['nfeatures'], n_components=o['dims'],

@@ -17,6 +17,7 @@
 | [de](../requirements/de.txt) | 仅 Milo `run_milo_da(solver='pydeseq2')` 需 pydeseq2；两 pseudobulk DE 入口（`method='deseq2'` 与 `'edger_qlf'`）使用内置原生 DESeq2 1.54.0 / edgeR 5.0.0 移植，不需 pydeseq2 或 Scanpy |
 | [plotting](../requirements/plotting.txt) | 仅绘图需 matplotlib；汇总不需 matplotlib/scanpy，但 visualization→scanpy_workflow→single_cell 仍需全部科学基础 |
 | [validation](../requirements/validation.txt) | notebook 验证需要 nbformat/nbclient/ipykernel/jupyter-client；unittest/runner 主入口仅标准库 |
+| [ci-constraints](../requirements/ci-constraints.txt) | CI 测试任务的 pip 约束：`.[test,scanpy,plotting]` 解析出的包固定为 sctidy 开发环境版本（pandas 2.3.1、numpy 2.2.6、anndata 0.12.0 等）；不是完整环境锁 |
 
 表格直接使用 pandas；`sctidy.verbs` 的 DataFrame 能力只需 pandas/numpy；项目不直接 import polars 或 tidypyrs。pyarrow 仅在 `run_pyscenic_cistarget` 读取 cisTarget Feather 排名库时懒加载（extra `regulon`）。
 该清单不是第三方传递依赖闭包。distribution 名由 importlib.metadata 核实：
