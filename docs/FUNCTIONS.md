@@ -11456,6 +11456,81 @@ from sctidy.timecourse_analysis import run_mfuzz
 mfuzz_result = run_mfuzz(timecourse_df, n_clusters=6, min_membership=0.6)
 ```
 
+#### `calculate_fpc`
+
+```python
+calculate_fpc(membership)
+```
+
+Bezdek fuzzy partition coefficient FPC = sum(u^2) / N for an N x c membership matrix whose rows sum to 1: 1 is a crisp partition and 1/c the all-equal lower bound, so values are not comparable across cluster counts. No clustering or file I/O.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `membership` | — | pandas DataFrame or array-like real numeric (non-boolean) matrix, >= 1 row x >= 2 columns; finite and non-negative with rows summing to 1 within 1e-6. |
+
+**Returns:** float.
+
+**Example:**
+
+```python
+from sctidy.timecourse_analysis import calculate_fpc
+fpc = calculate_fpc(mfuzz_result['membership'])
+```
+
+### `sctidy.timecourse_plotting`
+
+Plotnine views of Mfuzz results: core-gene cluster profiles and the FPC scan. Plots are returned undrawn; the only clustering is the `run_mfuzz` calls inside the FPC scan, and no files are written.
+
+#### `plot_mfuzz_clusters`
+
+```python
+plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5)
+```
+
+Plots standardized profiles of core genes, faceted by cluster and coloured by membership. Core genes are those with `is_core` in the result's `clusters` table, matching the R core-gene tables. Lines are ordered by membership so high-membership profiles draw last; facets keep empty clusters (`drop = FALSE`), labelled `Cluster k (n = core genes)`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `result` | — | Output of `run_mfuzz` with `standardized` (genes x timepoints), `clusters` (`cluster`, `membership`, `is_core` on the same index) and `cluster_summary` (`cluster`, `n_core_genes`). |
+| `facet_n_columns` | `5` | Number of facet columns; positive integer. |
+| `colors` | `('#1ABC9C', '#457B9D', '#FCD581', '#E63946')` | Low-to-high membership colours passed to the R-equivalent Lab gradient scale. |
+| `line_width` | `0.5` | Profile line width; finite and >= 0. |
+
+**Returns:** plotnine ggplot object (not drawn).
+
+**Example:**
+
+```python
+from sctidy.timecourse_plotting import plot_mfuzz_clusters
+plot = plot_mfuzz_clusters(mfuzz_result, facet_n_columns=3)
+```
+
+#### `plot_mfuzz_fpc`
+
+```python
+plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123)
+```
+
+Runs `run_mfuzz` once per cluster count from 2 to `max_cluster_count` with identical inputs and reports FPC = sum(u^2) / N on each full membership matrix, plus the 1/c all-equal lower bound. FPC tends to decrease with c, so its maximum is marked by a dashed line but is not by itself a choice of c.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `expression` | — | pandas DataFrame, genes (rows) x ordered timepoints (columns); as in `run_mfuzz`. |
+| `max_cluster_count` | — | Largest cluster count tried, starting from 2; integer >= 2. |
+| `m` | `None` | Fuzzifier passed to every `run_mfuzz` call; `None` estimates it per cluster count. |
+| `min_std` | `0.0` | Gene SD filter passed to every `run_mfuzz` call. |
+| `random_seed` | `123` | Seed passed to every `run_mfuzz` call; identical across cluster counts. |
+
+**Returns:** dict with `table` (`cluster_count`, `fpc`, `fpc_lower_bound = 1/c`) and `plot` (plotnine ggplot object, not drawn).
+
+**Example:**
+
+```python
+from sctidy.timecourse_plotting import plot_mfuzz_fpc
+fpc_scan = plot_mfuzz_fpc(timecourse_df, max_cluster_count=8)
+fpc_scan['table']
+```
+
 ### `sctidy.sc_pseudotime_composition`
 
 Read-only, descriptive segmentation of cell-group composition along a supplied pseudotime: equal-count seed bins merged by exact contiguous dynamic programming under a penalized categorical likelihood (`-2*sum(n_c*log(n_c/n_segment)) + (S*C-1)*log(N)`). No trajectory inference, R bridge, object mutation, plotting or file I/O; scores are not p-values or biological-optimum claims. See `docs/PSEUDOTIME_COMPOSITION.md`.

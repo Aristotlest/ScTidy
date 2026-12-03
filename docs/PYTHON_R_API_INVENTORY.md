@@ -4,7 +4,7 @@
 
 ## 范围与复现
 
-- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **196** 个模块、**661** 个非下划线顶层函数定义。
+- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **197** 个模块、**666** 个非下划线顶层函数定义。
 - 不递归进入 build、benchmarks、tests、examples、docs、scripts；不导入科学模块。
 - 公开定义按 AST module.body 判定；nested helper、类方法、导入符号不混作顶层函数。
 - 私有模块仍列出以保证完整；其非下划线定义不意味着稳定受支持公共 API。
@@ -1170,7 +1170,7 @@ methods_text(data=None, *, session=False)
 源码：[marker_similarity.py](../sctidy/marker_similarity.py)；包内模块。
 
 ```python
-compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10)
+compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3)
 ```
 
 ### `monocle2_beam.py`
@@ -1855,6 +1855,7 @@ filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=
 preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)
 filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
 run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
+run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False)
 ```
 
 ### `sc_qc_flags.py`
@@ -2335,6 +2336,7 @@ import_stereoseq_result(path, *, sample_id, bin_size, **kwargs)
 
 ```python
 read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
+read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires')
 read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
 read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')
 ```
@@ -2399,6 +2401,16 @@ read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)
 
 ```python
 run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
+calculate_fpc(membership)
+```
+
+### `timecourse_plotting.py`
+
+源码：[timecourse_plotting.py](../sctidy/timecourse_plotting.py)；包内模块。
+
+```python
+plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5)
+plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123)
 ```
 
 ### `trajectory_differential_expression.py`

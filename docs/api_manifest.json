@@ -7545,7 +7545,8 @@
   },
   "timecourse_analysis": {
     "public": {
-      "run_mfuzz": "expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512"
+      "run_mfuzz": "expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512",
+      "calculate_fpc": "membership"
     },
     "private": [],
     "internal_from_imports": {
@@ -7555,7 +7556,39 @@
       ]
     },
     "top_level_functions": {
-      "run_mfuzz": "run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)"
+      "run_mfuzz": "run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)",
+      "calculate_fpc": "calculate_fpc(membership)"
+    }
+  },
+  "timecourse_plotting": {
+    "public": {
+      "plot_mfuzz_clusters": "result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5",
+      "plot_mfuzz_fpc": "expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123"
+    },
+    "private": [
+      "_number",
+      "_integer",
+      "_colors"
+    ],
+    "internal_from_imports": {
+      "_plotnine_compat": [
+        "free_facet_wrap"
+      ],
+      "_rplot_scales": [
+        "R_GREY50",
+        "scale_color_r_gradientn"
+      ],
+      "_threads": [
+        "single_threaded"
+      ],
+      "timecourse_analysis": [
+        "calculate_fpc",
+        "run_mfuzz"
+      ]
+    },
+    "top_level_functions": {
+      "plot_mfuzz_clusters": "plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5)",
+      "plot_mfuzz_fpc": "plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123)"
     }
   },
   "trajectory_differential_expression": {

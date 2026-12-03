@@ -363,6 +363,8 @@ run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, ra
 
 定义于 `timecourse_analysis`，独立 genes × ordered timepoints DataFrame；样本 SD（ddof=1）标准化，成熟 scikit-fuzzy 0.5.0 cmeans，m=None 使用 Schwämmle–Jensen 公式。返回单个 named dict，保留全部非恒定基因表达与软 membership，另给严格阈值 argmax core、常量排除表和诊断；标准 FPC 为 sum(u²)/N，明确不沿用参考的错误公式。拒绝 NA/inf/bool/complex，允许零与负数；无 DE、时间权重、自动选 C、绘图、保存或写回。资源估计在 dense copy 前，单位 MiB 而非硬 RSS；到迭代上限显式 warning/未认证收敛。详见 [TIMECOURSE.md](TIMECOURSE.md)。
 
+另有 `calculate_fpc(membership)` 定义于 `timecourse_analysis`：Bezdek FPC = sum(u²)/N，要求行和为 1，1/c 为下界、不跨 c 比较。`timecourse_plotting.plot_mfuzz_clusters` 绘制 core 基因按 membership 着色的标准化 profile 分面图（标签 `Cluster k (n = core genes)`，空簇保留）；`timecourse_plotting.plot_mfuzz_fpc` 对 2..max_cluster_count 逐次聚类给出 FPC 扫描表与图（虚线标记 1/c 与最大值，最大值本身不构成选 C 依据）。绘图函数返回未绘制 ggplot，不写文件。
+
 ## GSVA
 
 ```python

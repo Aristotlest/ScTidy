@@ -199,3 +199,44 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0
             "tie_rule": "first cluster in 1-based backend order", "time_weighting": "none",
         },
     }
+
+def calculate_fpc(membership):
+    """Bezdek fuzzy partition coefficient of a membership matrix.
+
+    FPC = sum(u^2) / N for an N x c membership matrix whose rows sum to 1:
+    1 is a crisp partition and 1/c the all-equal lower bound, so values are
+    not comparable across cluster counts. No clustering or file I/O.
+
+    Parameters
+    ----------
+    membership : required
+        pandas DataFrame or array-like real numeric (non-boolean) matrix, >= 1 row x >= 2 columns;
+        finite and non-negative with rows summing to 1 within 1e-6.
+
+    Returns
+    -------
+    float.
+
+    Examples
+    --------
+    >>> from sctidy.timecourse_analysis import calculate_fpc
+    >>> fpc = calculate_fpc(mfuzz_result['membership'])
+    """
+    message = "membership must be a numeric matrix with >= 1 row and >= 2 columns"
+    if isinstance(membership, pd.DataFrame):
+        if any(is_bool_dtype(dtype) or not is_numeric_dtype(dtype) for dtype in membership.dtypes):
+            raise ValueError(message)
+        values = membership.to_numpy(dtype=float, na_value=np.nan)
+    else:
+        values = np.asarray(membership)
+        if (values.dtype == bool or not np.issubdtype(values.dtype, np.number)
+                or is_complex_dtype(values.dtype)):
+            raise ValueError(message)
+        values = values.astype(float, copy=False)
+    if values.ndim != 2 or values.shape[0] < 1 or values.shape[1] < 2:
+        raise ValueError(message)
+    if not np.all(np.isfinite(values)) or np.any(values < 0):
+        raise ValueError("membership must be non-negative with rows summing to 1")
+    if np.any(np.abs(values.sum(axis=1) - 1.) > 1e-6):
+        raise ValueError("membership must be non-negative with rows summing to 1")
+    return float(np.sum(values ** 2) / values.shape[0])
