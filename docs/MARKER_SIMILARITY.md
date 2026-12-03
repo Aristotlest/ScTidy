@@ -3,7 +3,8 @@
 ```python
 from sctidy.marker_similarity import compare_marker_sets
 result = compare_marker_sets(query, reference, background=common_tested_genes,
-                             adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10)
+                             adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10,
+                             min_shared_genes=3)
 ```
 
 这是两张 marker 表的**描述性相似度**，不做自动细胞注释、不返回 p 值/FDR，不作患者、细胞重复或来源推断。不调用 ORA，不修改输入、不保存文件、不绘图。
@@ -21,7 +22,7 @@ result = compare_marker_sets(query, reference, background=common_tested_genes,
 每个原始 query group × reference group 均输出，筛后空组保留。query 按首次出现顺序；每个 query 内 composite 降序、NA 末尾，同分保持 reference 首次出现顺序。空输入表（零原始组）得到零行 Cartesian 结果，仍有固定列。
 
 - `jaccard_raw = intersection / union`。一侧空或零交集为合法 0；两侧空为 NaN，`jaccard_reason=both_empty`。
-- `spearman` 使用 SciPy `spearmanr`，先按 gene_id 键匹配共同基因 avg_log2_fc；`weighted_raw = spearman × common/min(query_size,reference_size)`。common < 3 按 legacy 返回 0，原因 `insufficient_common_legacy_zero`，rho 未定义；不能解释为支持零相关。common ≥ 3 且任一侧共同基因 FC 常量时 rho/weighted 为 NaN，原因 `constant_common_log2fc`。真实负相关、零相关保留。
+- `spearman` 使用 SciPy `spearmanr`，先按 gene_id 键匹配共同基因 avg_log2_fc；`weighted_raw = spearman × common/min(query_size,reference_size)`。common < `min_shared_genes`（默认 3，须为正整数）时 `weighted` 为 0、`spearman` 为 NaN，原因 `shared_below_minimum`；不能解释为支持零相关。任一侧共同基因 FC 常量时 `spearman` 为 NaN、`weighted` 为 0（R `cor()` 对常量向量给 NA，helper 保留 0），原因 `constant_common_log2fc`；其他非有限 rho 为 0，原因 `nonfinite_correlation`。真实负相关、零相关保留。
 - `top_match_raw`：按 `abs(pct_1-pct_2)` 降序，同分按各侧原始输入顺序稳定取前 top_n。两侧 top 的交集数除以**固定 top_n**，不是实际集合大小；默认 10，空集给 0。
 - `jaccard/weighted/top_match` 各自先 round 到 3 位，再对三项均值 round 到 3 位，得到 `composite_score`。任一项 NA 则 composite NA，不删除 NA 求均值。
 
@@ -33,7 +34,7 @@ result = compare_marker_sets(query, reference, background=common_tested_genes,
 
 - `statistics`：pair、两侧 size、intersection/union、top_intersection、spearman、两个分量 reason、raw 三项、舍入三项、composite_score。intersection 同时是 common 支持量，不重复加列。
 - `support`：每个原始输入行的 side、row_position（0-based 位置，不是原 index）、cluster、gene_id、in_background、included、reason。多个排除原因以分号串联。
-- `parameters`：实际阈值、top_n、去重背景大小及未验证的来源声明、公式、方向和舍入规则。
+- `parameters`：实际阈值、top_n、min_shared_genes、去重背景大小及未验证的来源声明、公式、方向和舍入规则。
 - `diagnostics`：group_counts 的 raw/background/filtered 数量、pairs、estimated_working_mib 和预算说明。
 
 ## 规模与验证

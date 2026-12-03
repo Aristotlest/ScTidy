@@ -916,3 +916,95 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
             'summary_table': summary,
             'metric_summary_table': metric_summary, 'batch_summary_table': batch_summary,
             'plots': plots}
+
+
+@single_threaded
+def run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,
+                directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None,
+                overwrite=False, return_table=False):
+    """R run_qc_list: the same MAD QC applied to every sample of one named list.
+
+    Each sample goes through ``filter_qc_mad`` with the same options, so the
+    thresholds are per-sample MADs, not pooled across samples. A sample that
+    loses every cell is reported by name after all samples have been tried; the
+    result is never partial. Inputs are unchanged.
+
+    Parameters
+    ----------
+    datasets : required
+        Non-empty mapping (or pandas ``Series``) of unique, non-blank sample names to
+        ``AnnData``/``ScTidyObject`` objects with at least one cell. Input order is kept.
+    qc_columns : default _R_QC_COLUMNS
+        Obs metric columns, as in ``filter_qc_mad``.
+    batch_column : default None
+        Optional obs column for per-batch MAD bounds inside each sample; the default filters each
+        sample as one batch.
+    n_mads : default 4
+        Finite positive number of scaled MADs.
+    directions : default _R_DIRECTIONS
+        Per-metric ``'both'``/``'lower'``/``'higher'``, as in ``filter_qc_mad``.
+    log_columns : default _R_LOG_COLUMNS
+        Subset of ``qc_columns`` evaluated on ``log10(x + 1)``.
+    fixed_thresholds : default None
+        Nonempty ``{metric: (min, max)}`` mapping for inclusive fixed raw-scale bounds instead of
+        MADs, as in ``filter_qc_mad``.
+    overwrite : default False
+        Must be ``True`` when a sample already carries a ``qc_filter`` record.
+    return_table : default False
+        Python bool. ``False`` returns only the filtered objects; ``True`` also returns the
+        per-sample QC tables and the summary table.
+
+    Examples
+    --------
+    >>> from sctidy.sc_qc_filter import run_qc_list
+    >>> qc = run_qc_list(samples, n_mads=4, return_table=True)
+    >>> filtered = qc['datasets']
+    """
+    from collections.abc import Mapping
+    if type(return_table) is not bool:
+        raise TypeError('return_table must be Python bool')
+    if isinstance(datasets, pd.Series):
+        if not datasets.index.is_unique:
+            raise ValueError('datasets names must be unique')
+        items = list(datasets.items())
+    elif isinstance(datasets, Mapping):
+        items = list(datasets.items())
+    else:
+        raise TypeError('datasets must be a mapping (or pandas Series) of sample -> object')
+    if not items:
+        raise ValueError('datasets must not be empty')
+    names = []
+    for name, obj in items:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('datasets names must be non-empty strings')
+        if name in names:
+            raise ValueError('datasets names must be unique')
+        names.append(name)
+        if _r_native(obj).n_obs == 0:
+            raise ValueError(f'datasets[{name!r}] has no cells')
+    filtered, tables, totals, empties = {}, {}, {}, []
+    for name, obj in items:
+        total = _r_native(obj).n_obs
+        try:
+            result = filter_qc_mad(obj, qc_columns=qc_columns, batch_column=batch_column,
+                                   n_mads=n_mads, directions=directions,
+                                   log_columns=log_columns, return_table=True,
+                                   fixed_thresholds=fixed_thresholds, overwrite=overwrite)
+        except ValueError as exc:
+            if str(exc).startswith('QC filtering removed all cells'):
+                empties.append(name)
+                continue
+            raise
+        filtered[name] = result['obj_filtered']
+        tables[name] = result['qc_table']
+        totals[name] = total
+    if empties:
+        raise ValueError('QC removed all cells from sample(s): ' + ', '.join(empties))
+    if not return_table:
+        return filtered
+    summary = pd.DataFrame({'sample': names,
+                            'total_cells': [totals[n] for n in names],
+                            'kept_cells': [filtered[n].n_obs for n in names]})
+    summary['removed_cells'] = summary.total_cells - summary.kept_cells
+    summary['removed_fraction'] = summary.removed_cells / summary.total_cells
+    return {'datasets': filtered, 'qc_tables': tables, 'summary_table': summary}

@@ -2695,7 +2695,7 @@
   },
   "marker_similarity": {
     "public": {
-      "compare_marker_sets": "query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10"
+      "compare_marker_sets": "query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3"
     },
     "private": [
       "_real",
@@ -2711,7 +2711,7 @@
       ]
     },
     "top_level_functions": {
-      "compare_marker_sets": "compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10)"
+      "compare_marker_sets": "compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3)"
     }
   },
   "monocle2_beam": {
@@ -5400,7 +5400,8 @@
       "filter_qc": "data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object'",
       "preview_qc_mad": "data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS",
       "filter_qc_mad": "data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False",
-      "run_qc_report": "data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False"
+      "run_qc_report": "data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False",
+      "run_qc_list": "datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False"
     },
     "private": [
       "_default_metrics",
@@ -5464,7 +5465,8 @@
       "filter_qc": "filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')",
       "preview_qc_mad": "preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)",
       "filter_qc_mad": "filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)",
-      "run_qc_report": "run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)"
+      "run_qc_report": "run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)",
+      "run_qc_list": "run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False)"
     }
   },
   "sc_qc_flags": {
@@ -7307,6 +7309,7 @@
   "spatial_io": {
     "public": {
       "read_visium": "path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires'",
+      "read_visium_list": "paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires'",
       "read_visium_hd": "path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires'",
       "read_stereoseq": "path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown'"
     },
@@ -7330,6 +7333,9 @@
       "_finish_square_bins"
     ],
     "internal_from_imports": {
+      "_species": [
+        "DEFAULT_SPECIES"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7338,10 +7344,14 @@
         "_validated_ids",
         "create_sc_object",
         "read_sc_object"
+      ],
+      "sc_qc": [
+        "add_qc_metrics"
       ]
     },
     "top_level_functions": {
       "read_visium": "read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')",
+      "read_visium_list": "read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires')",
       "read_visium_hd": "read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')",
       "read_stereoseq": "read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')"
     }

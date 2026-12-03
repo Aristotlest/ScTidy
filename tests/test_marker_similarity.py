@@ -67,19 +67,32 @@ class MarkerSimilarityTests(unittest.TestCase):
         self.assertEqual(row.weighted_reason, 'defined')
         self.assertEqual(row.query_size, 4)
 
-    def test_constant_is_nan_not_zero(self):
+    def test_constant_common_fc_weights_zero(self):
+        # R cor() is NA on a constant vector; the helper leaves weighted at 0.
         r = table(fc=(0, 0, 0))
         row = compare(r=r)['statistics'].iloc[0]
-        self.assertTrue(np.isnan(row.weighted))
-        self.assertTrue(np.isnan(row.composite_score))
+        self.assertEqual(row.weighted, 0)
+        self.assertTrue(np.isnan(row.spearman))
         self.assertEqual(row.weighted_reason, 'constant_common_log2fc')
+        self.assertEqual(row.composite_score, .433)
 
-    def test_common_below_three_legacy_zero(self):
+    def test_common_below_min_shared_genes(self):
         row = compare(r=table(('a', 'b'), (0, 0)))['statistics'].iloc[0]
         self.assertEqual(row.weighted, 0)
         self.assertTrue(np.isnan(row.spearman))
-        self.assertEqual(row.weighted_reason, 'insufficient_common_legacy_zero')
+        self.assertEqual(row.weighted_reason, 'shared_below_minimum')
         self.assertEqual(row.top_match, .2)
+        self.assertEqual(compare()['parameters']['min_shared_genes'], 3)
+        q = table(('a', 'b'), (0, 1))
+        r = table(('a', 'b'), (0, 2))
+        row = compare(q, r, min_shared_genes=2)['statistics'].iloc[0]
+        self.assertEqual(row.weighted_reason, 'defined')
+        self.assertAlmostEqual(row.weighted_raw, 1)
+        row = compare(q, r, min_shared_genes=3)['statistics'].iloc[0]
+        self.assertEqual(row.weighted_reason, 'shared_below_minimum')
+        for value in (0, -1, 2.0, True, '3'):
+            with self.subTest(min_shared_genes=value), self.assertRaises(ValueError):
+                compare(min_shared_genes=value)
 
     def test_zero_overlap_and_both_empty_cartesian(self):
         q = pd.concat([table(('a',), (0,), '001'), table(('b',), (0,), 'NA')], ignore_index=True)

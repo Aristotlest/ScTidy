@@ -94,7 +94,7 @@ def _prepare(table, side, background, cutoff, fraction):
 
 @single_threaded
 def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01,
-                        min_fraction=0.25, top_n=10):
+                        min_fraction=0.25, top_n=10, min_shared_genes=3):
     """Compare canonical marker tables against caller-declared common tested genes.
 
     Returns statistics, per-row support, parameters and diagnostics. Filtering is
@@ -120,6 +120,10 @@ def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff
     top_n : default 10
         Positive integer; number of top markers per group (by ``abs(pct_1 - pct_2)``, stable order)
         used for ``top_match``, which is divided by this fixed value.
+    min_shared_genes : default 3
+        Positive integer; the minimum number of shared genes needed for ``weighted``. Below it,
+        ``weighted`` is 0 and ``spearman`` is NaN (the R helper's behaviour). A non-finite
+        correlation on the shared genes also gives ``weighted`` 0, while ``spearman`` stays NaN.
 
     Returns
     -------
@@ -140,6 +144,10 @@ def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff
     if isinstance(top_n, (bool, _np.bool_)) or not isinstance(top_n, _numbers.Integral) or top_n < 1:
         raise ValueError('top_n must be a positive integer')
     top_n = int(top_n)
+    if (isinstance(min_shared_genes, (bool, _np.bool_)) or
+            not isinstance(min_shared_genes, _numbers.Integral) or min_shared_genes < 1):
+        raise ValueError('min_shared_genes must be a positive integer')
+    min_shared_genes = int(min_shared_genes)
     for name, table in [('query', query), ('reference', reference)]:
         if not isinstance(table, _pd.DataFrame):
             raise TypeError(f'{name} must be a pandas DataFrame')
@@ -185,15 +193,19 @@ def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff
             union = nq + nr - nc
             jaccard = nc / union if union else _np.nan
             rho = _np.nan
-            if nc < 3:
-                weighted, reason = 0.0, 'insufficient_common_legacy_zero'
+            if nc < min_shared_genes:
+                weighted, reason = 0.0, 'shared_below_minimum'
             else:
                 x, y = q.loc[common, 'avg_log2_fc'], r.loc[common, 'avg_log2_fc']
                 if x.nunique() == 1 or y.nunique() == 1:
-                    weighted, reason = _np.nan, 'constant_common_log2fc'
+                    # R's cor() is NA on a constant vector; the helper leaves weighted at 0.
+                    weighted, reason = 0.0, 'constant_common_log2fc'
                 else:
                     rho = float(_spearmanr(x.to_numpy(), y.to_numpy()).statistic)
-                    weighted, reason = rho * nc / min(nq, nr), 'defined'
+                    if _np.isfinite(rho):
+                        weighted, reason = rho * nc / min(nq, nr), 'defined'
+                    else:
+                        weighted, reason = 0.0, 'nonfinite_correlation'
             ntop = len(qtops[qname] & rtops[rname])
             top = ntop / top_n
             rounded = _np.round([jaccard, weighted, top], 3)
@@ -210,11 +222,13 @@ def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff
         'support': _pd.concat([qsupport, rsupport], ignore_index=True),
         'parameters': {
             'adjusted_p_value_cutoff': cutoff, 'min_fraction': fraction, 'top_n': top_n,
+            'min_shared_genes': min_shared_genes,
             'background_size': len(bg),
             'background_declaration': 'caller-supplied common tested genes; exact IDs; not verified',
             'filter': 'background & complete_numeric & adjusted_p_value < cutoff & pct_1 > minimum',
             'jaccard': 'intersection / union; both empty = NaN',
-            'weighted': 'Spearman(avg_log2_fc joined by gene_id) * common / min(size); common < 3 = legacy 0',
+            'weighted': ('Spearman(avg_log2_fc joined by gene_id) * common / min(size); '
+                         'common < min_shared_genes = 0; non-finite rho = 0 (spearman stays NaN)'),
             'top_match': 'stable descending abs(pct_1-pct_2); intersection / top_n',
             'rounding': 'numpy ties-to-even: components 3 decimals, then mean 3 decimals; no NA removal',
             'direction': 'signed avg_log2_fc, including zero and negative values',

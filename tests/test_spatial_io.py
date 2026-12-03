@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import io, sparse
-from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
+from sctidy.spatial_io import read_visium, read_visium_list, read_visium_hd, read_stereoseq
 
 
 def fixture_10x(root, h5=False, old=False):
@@ -85,6 +85,49 @@ def test_visium_alignment_roundtrip(tmp_path, h5, old):
     assert snapshot(root) == before
     tissue = read_visium(root, sample_id='s', tissue_only=True)
     assert tissue.obs['original_barcode'].tolist() == ['AA', 'NA']
+
+
+
+def test_visium_list_names_columns_qc_and_no_concatenation(tmp_path):
+    a, b = fixture_10x(tmp_path / 'A' / 'outs'), fixture_10x(tmp_path / 'B' / 'outs')
+    before = (snapshot(a), snapshot(b))
+    samples = read_visium_list({'second': b, 'first': a})
+    assert list(samples) == ['second', 'first']
+    first = samples['first']
+    assert list(first.obs_names) == ['first:AA', 'first:NA']
+    assert first.obs['sample'].tolist() == ['first', 'first']
+    assert first.obs['sample_id'].tolist() == ['first', 'first']
+    assert {'pct_mt', 'pct_hb', 'pct_rb'} <= set(first.obs.columns)
+    assert (first.obs[['pct_mt', 'pct_hb', 'pct_rb']] == 0).all().all()
+    assert list(first.uns['spatial']) == ['first']
+    assert list(samples['second'].uns['spatial']) == ['second']
+    assert (snapshot(a), snapshot(b)) == before
+
+
+def test_visium_list_sequence_options_and_errors(tmp_path):
+    first, second = tmp_path / 'S1', tmp_path / 'S2'
+    fixture_10x(first)
+    fixture_10x(second)
+    samples = read_visium_list([first, second], tissue_only=False, sample_column='batch',
+                               add_qc_metrics=False)
+    assert list(samples) == ['S1', 'S2']
+    assert samples['S1'].obs['batch'].tolist() == ['S1'] * 3
+    assert 'pct_mt' not in samples['S1'].obs
+    assert len(read_visium_list({'S1': first})['S1'].obs) == 2
+    for paths, error in [({}, 'not be empty'),
+                         (pd.Series([first, second], index=['S1', 'S1']), 'unique'),
+                         ({'': first}, 'sample ID'),
+                         ({'S1': tmp_path / 'absent'}, 'not found')]:
+        with pytest.raises((ValueError, FileNotFoundError), match=error):
+            read_visium_list(paths)
+    with pytest.raises(TypeError, match='mapping or a sequence'):
+        read_visium_list(str(first))
+    with pytest.raises(TypeError, match='bool'):
+        read_visium_list({'S1': first}, add_qc_metrics=1)
+    with pytest.raises(ValueError, match='already holds other values'):
+        read_visium_list({'S1': first}, sample_column='in_tissue')
+    with pytest.raises(ValueError, match='sample_column'):
+        read_visium_list({'S1': first}, sample_column=' ')
 
 
 def test_hd_resolution_and_csv(tmp_path):

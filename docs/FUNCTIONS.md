@@ -689,6 +689,34 @@ from sctidy.spatial_io import read_visium
 adata = read_visium('spaceranger_runs/S1/outs', sample_id='S1', tissue_only=True, load_images=True)
 ```
 
+#### `read_visium_list`
+
+```python
+read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires')
+```
+
+Port of R `load_visium_spatial`: reads every Space Ranger `outs` directory with `read_visium` and returns one named list in input order. Each object keeps its own coordinate frame, image and sample ID; nothing is normalised, feature-selected or concatenated. A failing directory aborts the whole call, so a result is never partial.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `paths` | — | Non-empty mapping (or pandas `Series`) `{sample_id: outs directory}`, or a sequence of directories whose sample IDs are their basenames. IDs must be unique, non-blank and free of `:`, which is also used as the `uns['spatial']` key. |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; selects the gene-name patterns used by `add_qc_metrics`. Ignored when `add_qc_metrics=False`. |
+| `matrix_file` | `None` | Passed to every `read_visium` call; `None` selects the sole H5 or MTX matrix. |
+| `tissue_only` | `True` | Bool; `True` keeps only spots with `in_tissue == 1`, as R `filter.matrix = TRUE`. |
+| `sample_column` | `'sample'` | Obs column receiving the sample ID (`obs['sample_id']` is always present). Writing over an existing column is allowed only when it already holds this sample ID. |
+| `add_qc_metrics` | `True` | Bool; `True` adds `pct_mt`, `pct_hb` and `pct_rb` from `layers['counts']`. |
+| `load_images` | `False` | Bool; `True` loads each tissue PNG and `scalefactors_json.json` (R `Load10X_Spatial` always loads it). |
+| `image_resolution` | `'hires'` | Image to load when `load_images=True`: `'hires'` or `'lowres'`. |
+
+**Returns:** `dict` `{sample_id: AnnData}` in input order; each object has the `read_visium` layout plus the `sample_column` column.
+
+**Example:**
+
+```python
+from sctidy.spatial_io import read_visium_list
+samples = read_visium_list({'A1': 'spaceranger/A1/outs', 'B1': 'spaceranger/B1/outs'})
+```
+
 #### `read_visium_hd`
 
 ```python
@@ -5263,6 +5291,36 @@ qc_result = filter_qc_mad(adata, batch_column='sample', n_mads=4)
 fixed = filter_qc_mad(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
 ```
 
+#### `run_qc_list`
+
+```python
+run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False)
+```
+
+Port of R `run_qc_list`: applies `filter_qc_mad` to every sample of one named list, so each sample gets its own MAD bounds instead of pooled thresholds. A sample that loses every cell is named after all samples have been tried, and no partial result is returned; inputs are unchanged.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `datasets` | — | Non-empty mapping (or pandas `Series`) of unique, non-blank sample names to `AnnData`/`ScTidyObject` objects with at least one cell. Input order is kept. |
+| `qc_columns` | `_R_QC_COLUMNS` | Obs metric columns, as in `filter_qc_mad`. |
+| `batch_column` | `None` | Optional obs column for per-batch MAD bounds inside each sample; the default filters each sample as one batch. |
+| `n_mads` | `4` | Finite positive number of scaled MADs. |
+| `directions` | `_R_DIRECTIONS` | Per-metric `'both'`/`'lower'`/`'higher'`, as in `filter_qc_mad`. |
+| `log_columns` | `_R_LOG_COLUMNS` | Subset of `qc_columns` evaluated on `log10(x + 1)`. |
+| `fixed_thresholds` | `None` | Nonempty `{metric: (min, max)}` mapping for inclusive fixed raw-scale bounds instead of MADs, as in `filter_qc_mad`. |
+| `overwrite` | `False` | Must be `True` when a sample already carries a `qc_filter` record. |
+| `return_table` | `False` | Python bool. `False` returns only the filtered objects; `True` also returns the per-sample QC tables and the summary table. |
+
+Without `return_table`, the result is `{sample: obj_filtered}` in input order. With it, a dict with `datasets` (the same mapping), `qc_tables` (`{sample: qc_table}`) and `summary_table` (`sample`, `total_cells`, `kept_cells`, `removed_cells`, `removed_fraction`).
+
+**Example:**
+
+```python
+from sctidy.sc_qc_filter import run_qc_list
+qc = run_qc_list(samples, n_mads=4, return_table=True)
+filtered = qc['datasets']
+```
+
 #### `run_qc_report`
 
 ```python
@@ -7422,7 +7480,7 @@ Descriptive pairwise similarity between two marker tables (Jaccard overlap, weig
 #### `compare_marker_sets`
 
 ```python
-compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10)
+compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3)
 ```
 
 Compares every query group with every reference group after restricting both tables to a caller-declared background and filtering by strict `adjusted_p_value < adjusted_p_value_cutoff` and `pct_1 > min_fraction`. Rows with missing numeric values are excluded, not zero-filled; groups emptied by filtering are kept. Inputs are not modified.
@@ -7435,6 +7493,7 @@ Compares every query group with every reference group after restricting both tab
 | `adjusted_p_value_cutoff` | `0.01` | Real in [0, 1]; a row is kept only if `adjusted_p_value` is strictly below it. |
 | `min_fraction` | `0.25` | Real in [0, 1]; a row is kept only if `pct_1` is strictly above it. |
 | `top_n` | `10` | Positive integer; number of top markers per group (by `abs(pct_1 - pct_2)`, stable order) used for `top_match`, which is divided by this fixed value. |
+| `min_shared_genes` | `3` | Positive integer; the minimum number of shared genes needed for `weighted`. Below it, `weighted` is 0 and `spearman` is NaN (the R helper's behaviour). A non-finite correlation on the shared genes also gives `weighted` 0, while `spearman` stays NaN. |
 
 **Returns:** `dict` with `'statistics'` (one row per query-reference pair: sizes, `intersection`, `union`, `top_intersection`, `spearman`, reasons, raw and 3-decimal `jaccard`/`weighted`/`top_match`, and `composite_score`, sorted by composite within each query group), `'support'` (per input row: side, position, inclusion flag and exclusion reason), `'parameters'` (thresholds and formula notes) and `'diagnostics'` (`group_counts`, `pairs`, estimated working MiB and budgets).
 
