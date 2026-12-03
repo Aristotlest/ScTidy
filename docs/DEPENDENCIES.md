@@ -20,6 +20,8 @@
 | [ci-constraints](../requirements/ci-constraints.txt) | CI 测试任务的 pip 约束：`.[test,scanpy,plotting]` 解析出的包固定为 sctidy 开发环境版本（pandas 2.3.1、numpy 2.2.6、anndata 0.12.0 等）；不是完整环境锁 |
 
 表格直接使用 pandas；`sctidy.verbs` 的 DataFrame 能力只需 pandas/numpy；项目不直接 import polars 或 tidypyrs。pyarrow 仅在 `run_pyscenic_cistarget` 读取 cisTarget Feather 排名库时懒加载（extra `regulon`）。
+**精确固定**：`pyproject.toml` 的核心依赖和每个 extra 都写成 `==` 精确版本（等于 sctidy 开发环境的实测版本，一份清单见 [tested-primary](../requirements/tested-primary.txt)），构建依赖也固定为 setuptools/wheel 的具体版本。这样 `pip install` 不会把 pandas 3、anndata 0.13 等未适配的新版本带进来；代价是与其它要求不同版本库的项目共存时需要放宽约束（`pip install --no-deps` 或覆盖 constraints）。传递依赖仍未锁定，CI 用 [ci-constraints](../requirements/ci-constraints.txt) 固定。
+
 该清单不是第三方传递依赖闭包。distribution 名由 importlib.metadata 核实：
 `scikit-misc` 对应 skmisc，`igraph` 对应 igraph，`umap-learn` 对应 umap，`jupyter-client` 对应 jupyter_client。
 

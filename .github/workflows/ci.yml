@@ -45,7 +45,7 @@ jobs:
           python -m pip install --upgrade pip
           # Python 3.12 ships without setuptools and pip builds in an isolated env,
           # so install the build requirements for the in-place build_ext step below.
-          python -m pip install "setuptools>=77" wheel
+          python -m pip install "setuptools==84.2.1" "wheel==0.48.0"
           # Pin the resolved packages to the tested development versions (pandas 2.3,
           # numpy 2.2, anndata 0.12, ...); see requirements/ci-constraints.txt.
           python -m pip install -c requirements/ci-constraints.txt ".[test,scanpy,plotting]"
