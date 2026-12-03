@@ -405,7 +405,7 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
                            preserve_order=False, weight_reduction=None,
                            normalization_method='LogNormalize', nn_method='exact',
                            key_added=None, overwrite=False, inplace=False,
-                           max_dense_bytes=4294967296):
+                           max_dense_bytes=4294967296, scale_source=None):
     """Seurat 6.0.1 ``IntegrateLayers(method = CCAIntegration | RPCAIntegration)``.
 
     Integrates the embedding ``obsm`` of ``reduction`` (Seurat ``orig.reduction``,
@@ -419,18 +419,26 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     e.g. ``'layer:lognorm'``), never counts. ``features=None`` uses the existing
     boolean ``var['highly_variable']`` in var order (Seurat: VariableFeatures).
 
-    The Seurat ``scale.data`` step is not read from storage. It is recomputed
-    from ``source`` for ``features`` with the arithmetic of Seurat's default
-    ``ScaleData`` fast path (centre, scale by the n-1 standard deviation from
-    sequential sums, zero-variance features set to 0, upper-only clip at 10, no
-    regression; see ``_scale``):
+    By default (``scale_source=None``) the Seurat ``scale.data`` step is not
+    read from storage. It is recomputed from ``source`` for ``features`` with
+    the arithmetic of Seurat's default ``ScaleData`` fast path (centre, scale by
+    the n-1 standard deviation from sequential sums, zero-variance features set
+    to 0, upper-only clip at 10, no regression; see ``_scale``):
 
-    - ``method='cca'``: CCAIntegration reads the ``scale.data`` layer, which in
-      the v5 workflow is ``ScaleData`` on the joined layers (``by.layer=FALSE``),
-      i.e. one scaling over all cells. ScTidy computes exactly that.
+    - ``method='cca'``: CCAIntegration reads the user's ``scale.data`` layer,
+      which in the v5 workflow is ``ScaleData`` on the joined layers
+      (``by.layer=FALSE``), i.e. one scaling over all cells. ScTidy computes
+      exactly that when ``scale_source=None``. If the Seurat scale.data was made
+      with ``ScaleData(vars.to.regress=...)``, CCA anchors use the regressed
+      values; pass those values with ``scale_source`` (e.g. the
+      ``scale_data(flavor='seurat', vars_to_regress=...)`` layer,
+      ``'layer:scaled'``) to reproduce that. They are used as given for
+      ``features`` (all cells), followed by the same per-batch zero-variance
+      screen.
     - ``method='rpca'``: RPCAIntegration ignores the user scale.data and runs
-      ``ScaleData`` then ``RunPCA(npcs=max(dims))`` on each batch separately;
-      ScTidy does the same, with an exact uncentered SVD instead of EigenGramPCA.
+      ``ScaleData`` (no regression) then ``RunPCA(npcs=max(dims))`` on each
+      batch separately; ScTidy does the same, with an exact uncentered SVD
+      instead of EigenGramPCA. ``scale_source`` must therefore be ``None``.
 
     Exact mode: CCA uses an exact SVD (R: irlba, seed 42, or RSpectra when the
     cell-by-cell cross product has >= 1e6 entries); RPCA PCA uses an exact SVD
@@ -516,6 +524,12 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
         Modify and return ``data`` instead of an independent copy.
     max_dense_bytes : default 4294967296
         Positive integer memory budget checked before dense matrices are materialised.
+    scale_source : default None
+        ``None`` recomputes scale.data from ``source`` (no regression). For ``method='cca'`` an
+        explicit source (``'X'``, ``'raw'`` or ``'layer:<key>'``, e.g. ``'layer:scaled'``) holding
+        the Seurat scale.data values, possibly regressed, for every ``features`` entry; values must
+        be finite. Must be ``None`` for ``'rpca'`` (Seurat 6.0.1 RPCAIntegration rescales each
+        batch without regression).
 
     Returns
     -------
@@ -546,6 +560,9 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
         raise NotImplementedError("only nn_method='exact' is implemented; Annoy is not ported")
     if weight_reduction is not None:
         raise NotImplementedError('only weight_reduction=None (Seurat default) is implemented')
+    if scale_source is not None and method == 'rpca':
+        raise ValueError('scale_source must be None for method=rpca: Seurat 6.0.1 RPCAIntegration ignores '
+                         'the user scale.data and rescales each batch with ScaleData (no regression)')
     if not adata.obs_names.is_unique:
         raise ValueError('obs_names must be unique')
     if not isinstance(batch_column, str) or batch_column not in adata.obs:
@@ -572,6 +589,10 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     genes = _ids(features, 'features').tolist()
     if not genes or not pd.Index(genes).isin(axis).all():
         raise ValueError('features must be nonempty and present in source')
+    if scale_source is not None:
+        scale_axis = _source(adata, scale_source)
+        if not pd.Index(genes).isin(scale_axis).all():
+            raise ValueError('every feature must be present in scale_source')
 
     use_rep = resolve_reduction(adata, reduction)
     rep = adata.obsm[use_rep]
@@ -655,9 +676,16 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     if method == 'cca':
         # Joint ScaleData over the stitched layers (batch-concatenated cell order),
         # then the per-object CheckFeatures zero-variance screen of RunCCA.
-        order = np.concatenate(batches)
-        scaled = np.empty_like(expr)
-        scaled[order] = _scale(expr[order])
+        if scale_source is None:
+            order = np.concatenate(batches)
+            scaled = np.empty_like(expr)
+            scaled[order] = _scale(expr[order])
+        else:
+            # User scale.data (e.g. ScaleData with vars.to.regress), as CCAIntegration reads it.
+            try:
+                scaled = _dense(adata, scale_source, genes)
+            except ValueError as exc:
+                raise ValueError(f'scale_source values must be finite: {exc}') from None
         scaled = (scaled, [_rowvar_is_zero(scaled[cells]) for cells in batches])
     else:
         scaled = {}
@@ -685,7 +713,9 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
 
     config = dict(config_version='1.0', method=_METHODS[method], seurat_version=SEURAT_VERSION,
                   integration_method='CCAIntegration' if method == 'cca' else 'RPCAIntegration',
-                  normalization_method='LogNormalize', source=source, batch_column=batch_column,
+                  normalization_method='LogNormalize', source=source,
+                  scale_source='recomputed' if scale_source is None else scale_source,
+                  batch_column=batch_column,
                   batch_order=[str(x) for x in levels], batch_sizes=[int(x) for x in sizes],
                   use_rep=use_rep, key_added=key, n_features=p, dims=d, k_anchor=ka, k_score=ks,
                   k_filter=k_filter, max_features=mf,

@@ -4,7 +4,7 @@
 
 ## 范围与复现
 
-- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **195** 个模块、**658** 个非下划线顶层函数定义。
+- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **196** 个模块、**660** 个非下划线顶层函数定义。
 - 不递归进入 build、benchmarks、tests、examples、docs、scripts；不导入科学模块。
 - 公开定义按 AST module.body 判定；nested helper、类方法、导入符号不混作顶层函数。
 - 私有模块仍列出以保证完整；其非下划线定义不意味着稳定受支持公共 API。
@@ -74,8 +74,8 @@ python -B scripts/source_inventory.py \
 | `run_overrepresentation_analysis.R` | [overrepresentation.py](../sctidy/overrepresentation.py) | 已有对应（有边界） | overrepresentation.run_overrepresentation_analysis 复刻 clusterProfiler 4.22 enrichGO/enrichKEGG（enrichit 0.2.7 ora_gson + get_enriched：Count>0 家族、逐行 q 过滤、oddsRatio/SetSize/DESize/UniverseSize）；10 组合成 fixture 对拍（R 4.6.2，OrgDb 3.24.6，GO.db 3.24.0，GOSemSim 2.40；p/p.adjust/qvalue rtol 1e-10，字符串与顺序一致）；KEGG 用冻结下载，category 用 4.14.6 冻结表，不宣称 live 数据库一致。 |
 | `run_preranked_gsea.R` | [preranked_gsea.py](../sctidy/preranked_gsea.py), [fgsea_gsea.py](../sctidy/fgsea_gsea.py) | 已有对应（有边界） | preranked_gsea 为 GSEApy 置换法（非 fgsea 等价）；fgsea_gsea.fgsea_multilevel 复刻 fgsea 1.40 fgseaMultilevel（prepareStats 整数缩放、R/C++ RNG、凸包累计 ES、EsRuler 多层抽样含精确 score_t 比较与哈希并列），R 4.6.2 fixture 4 组完整调用与 C++ 内核 ES/NES/leading edge 一致、p/log2err 相对误差 <1e-10；run_fgsea_gsea 复刻 clusterProfiler 4.22 GSEA()（enrichit 0.2.7 gsea_gson 多层法：std::mt19937 + libstdc++ 分布、movesScale 2、libstdc++ std::sort 层排序；qvalue 2.46 由 _qvalue 复刻），R 4.6.2 fixture 6 组 C++ 内核与 7 组完整 GSEA() 表字符串列与警告一致、数值相对误差 <1e-10。KEGG/GO 基因集获取与 bitr 映射不在此函数内。 |
 | `run_rctd.R` | [spatial_deconvolution.py](../sctidy/spatial_deconvolution.py) | 已有对应（有边界） | spatial_deconvolution 原生 RCTD：full/doublet/multi 模式与冻结的 spacexr 2.2.1 输出对拍（权重 atol 0.0006–0.0008，似然 atol 3e-12，doublet/multi 分类一致）；为合成 fixture，不宣称完整 spacexr/RCTD 等价。 |
-| `run_seurat_clustering.R` | [sc_clustering.py](../sctidy/sc_clustering.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py) | 已有对应（有边界） | sc_snn_clustering 复刻 FindNeighbors SNN（精确 kNN，对应 nn.method='rann'；默认 annoy 为近似）与 FindClusters algorithm 1-3（ModularityOptimizer 精确移植 + GroupSingletons，Seurat 5.4.0 fixture 标签一致）；sc_clustering 为 scanpy/Leiden 工作流；sc_snn_clustering.run_seurat_umap 采用 Seurat RunUMAP 参数与默认值（umap-learn 计算，坐标非 uwot 逐位一致；邻域保持度与 Seurat 换 seed 波动相当）。 |
-| `run_seurat_integration.R` | [sc_integration.py](../sctidy/sc_integration.py), [sc_cell_cycle.py](../sctidy/sc_cell_cycle.py) | 已有对应（有边界） | 相关原生整合模块，不能由命名推断 Seurat 数值等价；CellCycleScoring/AddModuleScore 由 sc_cell_cycle 复刻（R RNG 移植，Seurat 5.4.0 fixture 数值一致），ScaleData 由 scanpy_workflow.scale_data(flavor='seurat', vars_to_regress=...) 复刻；本脚本只用 HarmonyIntegration，同名 sc_seurat_integration.run_seurat_integration 是 Seurat 6.0.1 IntegrateLayers CCA/RPCA 的 exact 模式移植，不对应本脚本。 |
+| `run_seurat_clustering.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_clustering.py](../sctidy/sc_clustering.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py) | 已有对应（有边界） | sc_workflow.run_seurat_clustering 以固定参数组合 build_snn_graph/find_snn_clusters/run_seurat_umap 对应整个 R 函数（未做端到端 R 对拍）；sc_snn_clustering 复刻 FindNeighbors SNN（精确 kNN，对应 nn.method='rann'；默认 annoy 为近似）与 FindClusters algorithm 1-3（ModularityOptimizer 精确移植 + GroupSingletons，Seurat 5.4.0 fixture 标签一致）；sc_clustering 为 scanpy/Leiden 工作流；sc_snn_clustering.run_seurat_umap 采用 Seurat RunUMAP 参数与默认值（umap-learn 计算，坐标非 uwot 逐位一致；邻域保持度与 Seurat 换 seed 波动相当）。 |
+| `run_seurat_integration.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_integration.py](../sctidy/sc_integration.py), [sc_cell_cycle.py](../sctidy/sc_cell_cycle.py) | 已有对应（有边界） | sc_workflow.run_sample_integration 以固定参数组合现有步骤对应整个 R 函数（未做端到端 R 对拍）；相关原生整合模块，不能由命名推断 Seurat 数值等价；CellCycleScoring/AddModuleScore 由 sc_cell_cycle 复刻（R RNG 移植，Seurat 5.4.0 fixture 数值一致），ScaleData 由 scanpy_workflow.scale_data(flavor='seurat', vars_to_regress=...) 复刻；本脚本只用 HarmonyIntegration，同名 sc_seurat_integration.run_seurat_integration 是 Seurat 6.0.1 IntegrateLayers CCA/RPCA 的 exact 模式移植，不对应本脚本。 |
 | `run_seurat_label_transfer.R` | [sc_anchor_transfer.py](../sctidy/sc_anchor_transfer.py), [sc_label_prediction.py](../sctidy/sc_label_prediction.py) | 已有对应（有边界） | sc_anchor_transfer 提供 exact 模式 LogNormalize pcaproject/rpca/cca anchors 与元数据写入，R oracle（RANN、精确 SVD）下 anchors 与预测一致；jpca 与 cca 默认 weight 按 Seurat 5.4.0 报错，cca 需 weight_reduction=cca；R 默认 irlba/Annoy 仅作诊断；SCT/lsiproject 未实现；sc_label_prediction 是独立 PCA/kNN baseline。 |
 | `run_seurat_qc_report.R` | [sc_qc.py](../sctidy/sc_qc.py), [sc_qc_flags.py](../sctidy/sc_qc_flags.py), [sc_qc_filter.py](../sctidy/sc_qc_filter.py), [sc_qc_plotting.py](../sctidy/sc_qc_plotting.py) | 已有对应（有边界） | sc_qc_filter.preview_seurat_qc/filter_seurat_qc/run_seurat_qc_report（新增）复刻 R preview/filter/report；MAD 引擎为 filter_qc（scuttle isOutlier：median ± nmads×(1.4826×median|x−median|)，严格越界，log10(x+1) 用 C log10，乘法顺序同 R，缺失值剔除，全缺失 batch 剔除而非报错）；R oracle（tests/test_seurat_qc_report_r_oracle.py，source 原脚本，scuttle 1.16.0/Seurat 5.4.0/ggplot2 4.0.1）对拍 4 组 filter、3 组 preview（打印 %.3g 文本 + 全精度阈值）、4 组 report：qc_table/outlier_cells/保留细胞/metric 与 batch 汇总（factor 水平序、字符 C 序）/params 完全一致，浮点 rtol 1e-10，阈值上恰好保留、超 1 ulp 剔除；散点/小提琴/密度图数据与分面布局（PANEL/ROW/COL）一致（pivot 行序为 metric-major，非 R cell-major，绘制无差别），未比较像素/KDE/jitter；18 个 R 报错分支同样报错。R 缺陷：summary_table 的 removed_fraction 恒为 1/total（tibble 内 length(outlier_cells) 指向刚建列），Python 输出 outlier/total；未实现：verbose 打印、output_directory/prefix/save_* 文件输出、非 log 列 Inf（拒绝）、重复 log_columns（拒绝）；R 脚本不计算 mt/ribo 百分比（由 add_seurat_qc_metrics 负责，见 split_seurat_by_ident）。 |
 | `run_seurat_subcluster_workflow.R` | [sc_subcluster.py](../sctidy/sc_subcluster.py) | 已有对应（有边界） | sc_subcluster.rerun_subclustering(hvg_flavor='seurat_v3') 对 Seurat 5.4.0 FindVariableFeatures(vst) 对拍（统计量相对误差 ≤5e-14，top-200 集合一致，近并列可换序）；默认 hvg_flavor='seurat' 为 dispersion 法，非 vst；其余步骤为文档对应。 |
@@ -94,11 +94,11 @@ python -B scripts/source_inventory.py \
 
 | R 文件 | mtime (UTC) | 对应 / gap |
 | --- | --- | --- |
+| `plot_seurat_umap.R` | 2026-12-03T04:51:32.751663+00:00 | `sc_embedding_plotting.py` |
 | `run_rctd.R` | 2026-12-02T11:16:15.546237+00:00 | `spatial_deconvolution.py` |
 | `run_seurat_qc_report.R` | 2026-12-02T10:40:25.771550+00:00 | `sc_qc.py`, `sc_qc_flags.py`, `sc_qc_filter.py`, `sc_qc_plotting.py` |
-| `run_seurat_integration.R` | 2026-12-02T09:49:02.731747+00:00 | `sc_integration.py`, `sc_cell_cycle.py` |
+| `run_seurat_integration.R` | 2026-12-02T09:49:02.731747+00:00 | `sc_workflow.py`, `sc_integration.py`, `sc_cell_cycle.py` |
 | `find_10x_sample_paths.R` | 2026-12-02T06:44:50.266689+00:00 | `object_io.py` |
-| `remove_ambient_rna_soupx.R` | 2026-12-02T06:00:06.745930+00:00 | `sc_ambient_rna.py` |
 
 ## 完整 Python 模块 / 顶层函数 / 签名
 
@@ -2051,7 +2051,7 @@ run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=2000
 源码：[sc_seurat_integration.py](../sctidy/sc_seurat_integration.py)；包内模块。
 
 ```python
-run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296)
+run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
 ```
 
 ### `sc_singler.py`
@@ -2156,7 +2156,7 @@ run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed
     "RunSubclusterWorkflow": "self, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters",
     "RunClustering": "self, *, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False",
     "RunHarmony": "self, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False",
-    "IntegrateLayers": "self, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296",
+    "IntegrateLayers": "self, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None",
     "SCTransform": "self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False",
     "PrepareVelocityInput": "self, velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False",
     "RunVelocity": "self, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False",
@@ -2233,6 +2233,15 @@ run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_see
 downsample_cells(data, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy')
 build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1)
 prepare_trajectory_input(data, *, source, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, min_cells_expressed=20, min_mean_counts=0.1, rng='numpy')
+```
+
+### `sc_workflow.py`
+
+源码：[sc_workflow.py](../sctidy/sc_workflow.py)；包内模块。
+
+```python
+run_sample_integration(data, *, source, batch_column='sample_id', run_doublet_detection=False, min_cells_for_doublet=100, scdblfinder_arguments=None, mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False)
+run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False)
 ```
 
 ### `scanpy_workflow.py`

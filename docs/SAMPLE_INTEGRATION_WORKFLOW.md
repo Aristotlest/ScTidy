@@ -1,0 +1,69 @@
+# Sample integration and Seurat clustering workflow
+
+`sctidy.sc_workflow` provides two one-call wrappers that mirror the R helpers
+`run_seurat_integration()` (`run_seurat_integration.R`) and `run_seurat_clustering()`
+(`run_seurat_clustering.R`). Each wrapper only calls existing public ScTidy functions with fixed
+arguments; no step is reimplemented, so the numerical behaviour and validation status of every step is
+that of the underlying function (see [VALIDATION.md](VALIDATION.md)). The wrappers themselves have not
+been compared end to end with the R scripts.
+
+The Python name `run_seurat_integration` is already used by the Seurat 6.0.1 `IntegrateLayers`
+CCA/RPCA port ([SEURAT_INTEGRATION.md](SEURAT_INTEGRATION.md)); the R integration helper therefore maps
+to `run_sample_integration`.
+
+```python
+from sctidy.sc_workflow import run_sample_integration, run_seurat_clustering
+
+adata = run_sample_integration({'s1': a1, 's2': a2}, source='layer:counts')
+adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
+```
+
+## `run_sample_integration`
+
+| Step | R script | ScTidy call |
+|---|---|---|
+| merge | `merge(add.cell.ids = names)` | mapping input is concatenated; cell names become `<sample>_<cell>` with more than one sample; the key is written to `batch_column` |
+| doublets (off by default) | scDblFinder per sample, `min_cells_for_doublet` | `run_scdblfinder(library_column=batch_column, min_cells=min_cells_for_doublet)` then `remove_doublets(method='scdblfinder', unassessed='keep')` |
+| `pct_mt` (only if absent) | `PercentageFeatureSet(pattern = mitochondrial_pattern)` | 100 x matched / total counts of `source` (Python `re.search`; NaN at zero totals) |
+| normalisation | `NormalizeData` | `normalize_log1p(flavor='seurat', target_sum=1e4)` into `layers['lognorm']` |
+| variable features | `FindVariableFeatures('vst', nfeatures)` on split layers | `select_highly_variable(flavor='seurat_v3', n_top_genes=variable_feature_count)` on counts; with several batches `batch_column` and `batch_combine='seurat'` (split-layer consensus) |
+| exclusion | `setdiff(VariableFeatures, exclude_genes)` | genes in `exclude_genes` are unmarked in `var['highly_variable']` |
+| cell cycle (off by default) | `CellCycleScoring` with `cc.genes.updated.2019` | `score_cell_cycle(source='layer:lognorm')` split by batch when there are several; fewer than 5 matched S or G2M genes warn and skip; `S_Score`, `G2M_Score` are added to the regression |
+| scaling | `ScaleData(vars.to.regress, features = VariableFeatures)` | `scale_data(flavor='seurat', vars_to_regress=..., mask_var='highly_variable', max_value=10)` into `layers['scaled']`; missing regression variables warn and are dropped |
+| PCA | `RunPCA(npcs = min(50, n_cells - 1, n_hvg - 1), seed.use)` | `run_pca(source='layer:scaled', mask_var='highly_variable', n_comps=...)` |
+| Harmony | `IntegrateLayers(HarmonyIntegration, lambda)` | `run_harmony(backend='harmony_r', lamb=harmony_lambda, max_iter_kmeans=20, epsilon_cluster=1e-5, epsilon_harmony=1e-2)` into `obsm['X_pca_harmony']` |
+| single batch | warning, `harmony` copied from `pca` | warning, `obsm['X_pca_harmony']` is a copy of `obsm['X_pca']` |
+
+Differences from the R script:
+
+- PCA uses ScTidy `run_pca` (an exact decomposition), not irlba; PCs agree up to sign and solver
+  tolerance, not bitwise.
+- Harmony reads the PCA embedding directly; the R script's layer splitting and `JoinLayers`
+  bookkeeping have no AnnData equivalent.
+- Cell-cycle score columns are named `S_Score`/`G2M_Score` (R `S.Score`/`G2M.Score`).
+- `mitochondrial_pattern` is a Python regular expression.
+- Nothing is saved and no plots are drawn.
+
+## `run_seurat_clustering`
+
+`build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))`, `find_snn_clusters` (Louvain,
+`random_seed`) over every resolution and `run_seurat_umap(n_neighbors=min(30, n_cells - 1),
+min_dist=umap_min_dist, random_seed)`. Dimensions beyond the reduction width are dropped with a warning
+and fewer than two remaining raise, as in R. The resolution grid is built from
+`resolution_start`/`resolution_end`/`resolution_step` exactly like the R script (rounded to 12 digits);
+`resolutions=` gives an explicit list instead.
+
+Label columns use the `find_snn_clusters` names `[<cluster_prefix>_]seurat_louvain_res_<r>` (e.g.
+`seurat_louvain_res_0_5`) rather than R `RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
+identity is stored as the ScTidy default (`uns['sctidy']['defaults']['idents']`, see
+`ScTidyObject.SetIdents`). As after `FindClusters` it is the last resolution, or the
+`default_resolution` column; a `default_resolution` that matches no resolution warns, as in R.
+
+The kNN search is exact (Seurat `nn.method = 'rann'`); UMAP coordinates are computed with umap-learn
+and are not bitwise uwot output.
+
+## Records
+
+Both functions are non-mutating by default (`inplace=False`), return the input type, and record their
+configuration in `uns['sctidy']['workflows'][<function>]`. Each call is one analysis-history step, so
+`methods_text()` describes the wrapper with its key parameters.

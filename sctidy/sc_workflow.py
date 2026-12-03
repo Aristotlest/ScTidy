@@ -1,0 +1,589 @@
+"""Seurat v5 style sample integration and clustering wrappers over existing ScTidy steps.
+
+``run_sample_integration`` mirrors the R helper ``run_seurat_integration`` of the
+user's R scripts (``run_seurat_integration.R``: optional scDblFinder, merge,
+LogNormalize, split-layer VST features, optional cell-cycle scoring, ScaleData
+with regression, PCA, HarmonyIntegration) and ``run_seurat_clustering`` mirrors
+``run_seurat_clustering.R`` (FindNeighbors, FindClusters over a resolution grid,
+RunUMAP). Both only compose existing public ScTidy functions with fixed
+arguments; no step is reimplemented. See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
+"""
+from collections.abc import Mapping, Sequence
+import numbers
+import re
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+
+from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy.sc_integration import _copy_uns, _mapping
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
+
+__all__ = ['run_sample_integration', 'run_seurat_clustering']
+
+_SEED_MAX = 2 ** 31 - 1           # harmony_r and find_snn_clusters accept signed 32-bit seeds
+_LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
+_SCDBLFINDER_OWN = frozenset({'data', 'source', 'library_column', 'random_seed', 'min_cells',
+                              'overwrite', 'inplace'})
+
+
+def _warn(message):
+    warnings.warn(message, UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+
+
+def _flag(value, name):
+    if type(value) is not bool:
+        raise TypeError(f'{name} must be Python bool')
+    return value
+
+
+def _int(value, name, minimum, maximum=None):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < minimum \
+            or (maximum is not None and value > maximum):
+        bound = f' and <= {maximum}' if maximum is not None else ''
+        raise ValueError(f'{name} must be an integer >= {minimum}{bound}')
+    return int(value)
+
+
+def _real(value, name, positive=True):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) or not np.isfinite(value) \
+            or (value <= 0 if positive else value < 0):
+        raise ValueError(f'{name} must be a finite {"positive" if positive else "nonnegative"} real number')
+    return float(value)
+
+
+def _name(value, name):
+    if not isinstance(value, str) or not value.strip() or any(c.isspace() for c in value) or '/' in value:
+        raise ValueError(f'{name} must be a nonblank string without whitespace or slash')
+    return value
+
+
+def _strings(value, name, allow_empty=True):
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, (bytes, Mapping)) or not isinstance(value, Sequence) and not hasattr(value, '__iter__'):
+        raise ValueError(f'{name} must be a string or a sequence of strings')
+    items = list(value)
+    if any(not isinstance(v, str) or not v.strip() for v in items):
+        raise ValueError(f'{name} must contain nonblank strings')
+    if not items and not allow_empty:
+        raise ValueError(f'{name} must not be empty')
+    return items
+
+
+def _private_copy(adata):
+    target = adata.copy()
+    _detach_target_metadata(target)
+    target.obs = _copy_metadata(adata.obs)
+    target.uns = _copy_uns(adata.uns)
+    return target
+
+
+def _merge_samples(samples, batch_column):
+    """Concatenate a {sample_id: AnnData} mapping like Seurat merge(add.cell.ids=names)."""
+    from sctidy.sc_tidy_object import ScTidyObject
+    if not samples:
+        raise ValueError('data mapping must contain at least one sample')
+    names = list(samples)
+    if any(not isinstance(n, str) or not n.strip() for n in names):
+        raise ValueError('sample IDs (mapping keys) must be nonblank strings')
+    parts = []
+    for name in names:
+        value = samples[name]
+        value = value.adata if isinstance(value, ScTidyObject) else value
+        if not isinstance(value, ad.AnnData):
+            raise TypeError('mapping values must be AnnData or ScTidyObject')
+        if value.isbacked:
+            raise ValueError('backed input unsupported; call .to_memory() explicitly')
+        if value.n_obs == 0:
+            raise ValueError(f'sample {name!r} has no cells')
+        part = _private_copy(value)
+        if batch_column in part.obs:
+            old = pd.unique(part.obs[batch_column].astype(str))
+            if list(old) != [name]:
+                _warn(f'Sample {name}: overwriting existing obs column {batch_column!r} with the mapping key.')
+        part.obs[batch_column] = name
+        if len(names) > 1:                       # Seurat merge(add.cell.ids = sample names)
+            part.obs_names = [f'{name}_{cell}' for cell in part.obs_names]
+        parts.append(part)
+    first = parts[0].var_names
+    if any(not p.var_names.equals(first) for p in parts[1:]):
+        raise ValueError('all samples must have identical var_names in the same order')
+    if len(parts) == 1:
+        merged = parts[0]
+    else:
+        merged = ad.concat(parts, axis=0, join='inner', merge='same')
+        merged.var = _copy_metadata(parts[0].var)
+    if not merged.obs_names.is_unique:
+        raise ValueError('cell names are not unique after merging')
+    merged.obs[batch_column] = pd.Categorical(merged.obs[batch_column].astype(str), categories=names)
+    return merged
+
+
+def _batch_levels(adata, batch_column):
+    if not isinstance(batch_column, str) or batch_column not in adata.obs:
+        raise ValueError(f'batch_column {batch_column!r} not found in obs')
+    values = adata.obs[batch_column]
+    if values.isna().any():
+        raise ValueError(f'batch_column {batch_column!r} contains missing values')
+    if any(not isinstance(v, str) or not v.strip() for v in values.astype(object)):
+        raise ValueError(f'batch_column {batch_column!r} must contain nonblank strings')
+    return list(pd.unique(values.astype(object)))
+
+
+def _percentage_feature_set(adata, source, pattern):
+    """Seurat PercentageFeatureSet(pattern=): 100 * matched counts / total counts (NaN at total 0)."""
+    from sctidy.sample_analysis import _counts
+    counts, var = _counts(adata, source)
+    mask = np.array([bool(re.search(pattern, gene)) for gene in var.index])
+    totals = np.asarray(counts.sum(axis=1)).ravel().astype(float)
+    numerator = np.asarray(counts[:, mask].sum(axis=1)).ravel().astype(float)
+    value = np.full(adata.n_obs, np.nan)
+    np.divide(100. * numerator, totals, out=value, where=totals != 0)
+    return value
+
+
+def _commit(data, adata, candidate, wrapped):
+    """Install ``candidate`` into the input (inplace=True) without touching X."""
+    if wrapped:
+        data._adata = candidate
+        return data
+    if candidate.n_obs != adata.n_obs or not candidate.obs_names.equals(adata.obs_names):
+        keep = adata.obs_names.isin(candidate.obs_names)
+        adata._inplace_subset_obs(keep)
+    adata.obs = candidate.obs
+    adata.var = candidate.var
+    for axis in ('layers', 'obsm', 'varm', 'obsp'):
+        store = getattr(adata, axis)
+        for key, value in getattr(candidate, axis).items():
+            store[key] = value
+    adata.uns = candidate.uns
+    return data
+
+
+def _record(candidate, name, config):
+    root = _copy_uns(_mapping(candidate.uns.get('sctidy', {}), "uns['sctidy']"))
+    workflows = dict(_mapping(root.get('workflows', {}), 'workflows'))
+    workflows[name] = config
+    root['workflows'] = workflows
+    uns = dict(candidate.uns)
+    uns['sctidy'] = root
+    candidate.uns = uns
+
+
+@single_threaded
+def run_sample_integration(data, *, source, batch_column='sample_id', run_doublet_detection=False,
+                           min_cells_for_doublet=100, scdblfinder_arguments=None,
+                           mitochondrial_pattern='^MT-', variable_feature_count=2000,
+                           exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None,
+                           regress_variables=('pct_mt',), harmony_lambda=1., random_seed=42,
+                           max_dense_bytes=1_000_000_000, overwrite=False, inplace=False):
+    """Seurat v5 style merge, LogNormalize, HVG, ScaleData, PCA and Harmony in one call.
+
+    Mirrors ``run_seurat_integration`` of the R script ``run_seurat_integration.R``
+    by composing existing ScTidy functions with fixed arguments (the Python name
+    ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port):
+
+    1. ``data`` mapping: samples are concatenated (Seurat ``merge``; cell names
+       become ``<sample>_<cell>`` when there is more than one sample) and the
+       mapping key is written to ``batch_column``. One AnnData/ScTidyObject may
+       already hold one or more batches in ``batch_column``.
+    2. ``run_doublet_detection=True``: ``run_scdblfinder`` per ``batch_column``
+       library (``min_cells=min_cells_for_doublet``, ``random_seed``; libraries
+       below it stay unassessed and are kept) then ``remove_doublets``.
+    3. ``pct_mt`` when absent: Seurat ``PercentageFeatureSet(pattern=
+       mitochondrial_pattern)`` on ``source`` (Python ``re.search``; 100 x
+       matched / total counts, NaN for zero totals). An existing column is kept.
+    4. ``normalize_log1p(flavor='seurat')`` into ``layers['lognorm']``.
+    5. ``select_highly_variable(flavor='seurat_v3', n_top_genes=
+       variable_feature_count)`` on ``source``; with more than one batch
+       ``batch_column`` and ``batch_combine='seurat'`` (Seurat v5 split-layer
+       consensus). ``exclude_genes`` present in ``var_names`` are then unmarked.
+    6. ``run_cell_cycle=True``: ``score_cell_cycle`` on ``layer:lognorm`` (split
+       by ``batch_column`` when there are several batches) with the gene lists
+       intersected with ``var_names``; fewer than 5 matched S or G2M genes warn
+       and skip it, as in R. ``S_Score``/``G2M_Score`` are appended to the
+       regression variables.
+    7. Regression variables missing from ``obs`` warn and are dropped;
+       ``scale_data(flavor='seurat', mask_var='highly_variable', max_value=10)``
+       into ``layers['scaled']``.
+    8. ``run_pca`` on ``layer:scaled`` with ``n_comps=min(50, n_cells - 1, n_hvg
+       - 1)``.
+    9. More than one batch: ``run_harmony(backend='harmony_r')`` with Seurat
+       ``HarmonyIntegration`` settings (``max_iter_kmeans=20``,
+       ``epsilon_cluster=1e-5``, ``epsilon_harmony=1e-2``) and
+       ``lamb=harmony_lambda`` into ``obsm['X_pca_harmony']``. One batch: a
+       warning, and ``X_pca_harmony`` is a copy of ``X_pca``.
+
+    Outputs: ``obs['pct_mt']``, HVG ``var`` columns, ``layers['lognorm']`` and
+    ``layers['scaled']``, PCA (``obsm['X_pca']``, ``varm['PCs']``,
+    ``uns['pca']``), ``obsm['X_pca_harmony']`` and a record in
+    ``uns['sctidy']['workflows']['run_sample_integration']``. Nothing is saved.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (one or more batches in ``batch_column``), or a mapping
+        ``{sample_id: AnnData or ScTidyObject}`` with identical ``var_names`` (returns AnnData;
+        cell names become ``<sample>_<cell>`` when there is more than one sample).
+    source : required
+        Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var axis.
+    batch_column : default 'sample_id'
+        Obs column of nonblank string batch labels (Seurat split layers and Harmony ``group.by``);
+        written from the mapping keys for mapping input.
+    run_doublet_detection : default False
+        Bool; run ``run_scdblfinder`` per batch and ``remove_doublets(method='scdblfinder',
+        unassessed='keep')``.
+    min_cells_for_doublet : default 100
+        Integer >= 10; ``run_scdblfinder`` ``min_cells`` (smaller libraries are kept unassessed).
+    scdblfinder_arguments : default None
+        Optional dict of further ``run_scdblfinder`` keyword arguments (e.g.
+        ``{'expected_doublet_rate': 0.06}``).
+    mitochondrial_pattern : default '^MT-'
+        Regular expression (Python ``re.search``) for mitochondrial genes, used only when
+        ``obs['pct_mt']`` is absent (Seurat ``PercentageFeatureSet``; NaN for zero totals).
+    variable_feature_count : default 2000
+        Integer >= 2; number of variable features (capped at ``n_vars``).
+    exclude_genes : default None
+        Optional gene IDs removed from the variable features; at least two must remain.
+    run_cell_cycle : default False
+        Bool; ``score_cell_cycle`` on ``layer:lognorm`` (split by batch when there are several) and
+        regress ``S_Score`` and ``G2M_Score``; fewer than 5 matched S or G2M genes warn and skip
+        it.
+    s_genes : default None
+        S-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols). Give
+        together with ``g2m_genes``.
+    g2m_genes : default None
+        G2/M-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols).
+    regress_variables : default ('pct_mt',)
+        Obs columns regressed out in ``scale_data``; missing columns warn and are dropped; an empty
+        sequence disables regression.
+    harmony_lambda : default 1.0
+        Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
+    random_seed : default 42
+        Integer in [0, 2**31-1] for scDblFinder, PCA and Harmony.
+    max_dense_bytes : default 1_000_000_000
+        Positive byte limit forwarded to ``scale_data``.
+    overwrite : default False
+        Bool; allow replacing existing outputs of the composed steps.
+    inplace : default False
+        Bool; modify and return ``data`` (not allowed for mapping input).
+
+    Returns
+    -------
+    Object of the input type (AnnData for mapping input) with ``obs['pct_mt']``, HVG ``var``
+    columns, ``layers['lognorm']`` and ``layers['scaled']``, PCA (``obsm['X_pca']``,
+    ``varm['PCs']``, ``uns['pca']``), ``obsm['X_pca_harmony']`` and a record in
+    ``uns['sctidy']['workflows']['run_sample_integration']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_workflow import run_sample_integration
+    >>> adata = run_sample_integration(adata, source='layer:counts', batch_column='sample_id')
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
+    from sctidy.dimensionality import run_pca
+    from sctidy.sc_integration import run_harmony
+    _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
+    _flag(run_doublet_detection, 'run_doublet_detection'); _flag(run_cell_cycle, 'run_cell_cycle')
+    _name(batch_column, 'batch_column')
+    seed = _int(random_seed, 'random_seed', 0, _SEED_MAX)
+    min_cells = _int(min_cells_for_doublet, 'min_cells_for_doublet', 10)
+    n_features = _int(variable_feature_count, 'variable_feature_count', 2)
+    lamb = None if harmony_lambda is None else _real(harmony_lambda, 'harmony_lambda')
+    budget = _real(max_dense_bytes, 'max_dense_bytes')
+    if not isinstance(mitochondrial_pattern, str) or not mitochondrial_pattern:
+        raise ValueError('mitochondrial_pattern must be a nonempty regular expression')
+    try:
+        re.compile(mitochondrial_pattern)
+    except re.error as exc:
+        raise ValueError(f'mitochondrial_pattern is not a valid regular expression: {exc}') from None
+    excluded = _strings(exclude_genes, 'exclude_genes')
+    regress = list(dict.fromkeys(_strings(regress_variables, 'regress_variables')))
+    if (s_genes is None) != (g2m_genes is None):
+        raise ValueError('give s_genes and g2m_genes together, or neither')
+    if s_genes is not None:
+        s_list = _strings(s_genes, 's_genes', allow_empty=False)
+        g2m_list = _strings(g2m_genes, 'g2m_genes', allow_empty=False)
+    extra = {} if scdblfinder_arguments is None else scdblfinder_arguments
+    if not isinstance(extra, Mapping) or set(extra) & _SCDBLFINDER_OWN:
+        raise ValueError('scdblfinder_arguments must be a dict without '
+                         f'{sorted(_SCDBLFINDER_OWN)} (set by the workflow)')
+
+    mapping_input = isinstance(data, Mapping)
+    if mapping_input:
+        if inplace:
+            raise ValueError('inplace=True is not available for mapping input')
+        wrapped, adata = False, None
+        candidate = _merge_samples(data, batch_column)
+    else:
+        wrapped = isinstance(data, ScTidyObject)
+        adata = data.adata if wrapped else data
+        if not isinstance(adata, ad.AnnData):
+            raise TypeError('data must be AnnData, ScTidyObject or a mapping of them')
+        _writable(adata, not inplace)
+        if adata.isbacked:
+            raise ValueError('backed input unsupported; call .to_memory() explicitly')
+        if not adata.obs_names.is_unique:
+            raise ValueError('obs_names must be unique')
+        _batch_levels(adata, batch_column)
+        candidate = _private_copy(adata)
+    _batch_levels(candidate, batch_column)
+
+    doublets = None
+    if run_doublet_detection:
+        from sctidy.sc_doublets import remove_doublets, run_scdblfinder
+        before = candidate.n_obs
+        candidate = run_scdblfinder(candidate, source=source, library_column=batch_column,
+                                    min_cells=min_cells, random_seed=seed, overwrite=overwrite,
+                                    inplace=False, **dict(extra))
+        candidate = remove_doublets(candidate, method='scdblfinder', unassessed='keep')
+        doublets = int(before - candidate.n_obs)
+        if candidate.n_obs == 0:
+            raise ValueError('No cells remain after doublet filtering.')
+    levels = _batch_levels(candidate, batch_column)
+    if run_doublet_detection and mapping_input:
+        gone = [b for b in pd.unique(pd.Index(list(data))) if b not in levels]
+        if gone:
+            raise ValueError('Doublet filtering removed all cells from at least one sample.')
+    multi = len(levels) > 1
+
+    computed_mt = 'pct_mt' not in candidate.obs
+    if computed_mt:
+        candidate.obs['pct_mt'] = _percentage_feature_set(candidate, source, mitochondrial_pattern)
+
+    normalize_log1p(candidate, source=source, target_sum=10000.0, layer=_LOGNORM, flavor='seurat',
+                    overwrite=overwrite, inplace=True)
+    select_highly_variable(candidate, source=source, flavor='seurat_v3',
+                           n_top_genes=min(n_features, candidate.n_vars),
+                           batch_column=batch_column if multi else None,
+                           batch_combine='seurat' if multi else 'scanpy',
+                           overwrite=overwrite, inplace=True)
+    excluded_present = []
+    if excluded:
+        hvg = candidate.var['highly_variable'].to_numpy(dtype=bool).copy()
+        excluded_present = [g for g in dict.fromkeys(excluded) if g in candidate.var_names]
+        hvg[candidate.var_names.isin(excluded_present)] = False
+        if hvg.sum() < 2:
+            raise ValueError('Fewer than two variable features remain after excluding genes.')
+        var = _copy_metadata(candidate.var)
+        var['highly_variable'] = hvg
+        candidate.var = var
+
+    cell_cycle = 'off'
+    if run_cell_cycle:
+        from sctidy.sc_cell_cycle import CC_GENES_2019, score_cell_cycle
+        s_all = list(CC_GENES_2019['s_genes']) if s_genes is None else s_list
+        g2m_all = list(CC_GENES_2019['g2m_genes']) if g2m_genes is None else g2m_list
+        s_use = [g for g in s_all if g in candidate.var_names]
+        g2m_use = [g for g in g2m_all if g in candidate.var_names]
+        if len(s_use) < 5 or len(g2m_use) < 5:
+            _warn('Too few cell-cycle genes matched in object; skipping score_cell_cycle. The default '
+                  'list is human; pass s_genes and g2m_genes for other species.')
+            cell_cycle = 'skipped_too_few_genes'
+        else:
+            score_cell_cycle(candidate, source='layer:' + _LOGNORM, s_genes=s_use, g2m_genes=g2m_use,
+                             split_column=batch_column if multi else None, overwrite=overwrite,
+                             inplace=True)
+            regress = list(dict.fromkeys(regress + ['S_Score', 'G2M_Score']))
+            cell_cycle = 'scored'
+
+    n_hvg = int(candidate.var['highly_variable'].sum())
+    if n_hvg < 2:
+        raise ValueError('At least two variable features are required for PCA.')
+    n_comps = min(50, candidate.n_obs - 1, n_hvg - 1)
+    if n_comps < 2:
+        raise ValueError('Insufficient cells or variable features for PCA.')
+    used = [v for v in regress if v in candidate.obs]
+    missing = [v for v in regress if v not in candidate.obs]
+    if missing:
+        _warn('Regression variable(s) not found in obs and ignored: ' + ', '.join(missing))
+    scale_data(candidate, source='layer:' + _LOGNORM, layer=_SCALED, max_value=10,
+               mask_var='highly_variable', allow_dense=True, max_dense_bytes=budget, flavor='seurat',
+               vars_to_regress=used or None, overwrite=overwrite, inplace=True)
+    run_pca(candidate, source='layer:' + _SCALED, n_comps=n_comps, mask_var='highly_variable',
+            random_seed=seed, overwrite=overwrite, inplace=True)
+    if multi:
+        run_harmony(candidate, batch_column=batch_column, reduction='pca', key_added=_HARMONY,
+                    random_seed=seed, lamb=lamb, max_iter_kmeans=20, epsilon_cluster=1e-5,
+                    epsilon_harmony=1e-2, backend='harmony_r', overwrite=overwrite, inplace=True)
+        harmony = 'harmony_r'
+    else:
+        if _HARMONY in candidate.obsm and not overwrite:
+            raise ValueError(f'obsm[{_HARMONY!r}] exists; use overwrite=True')
+        _warn(f'Only one group in {batch_column!r}; Harmony was not run and X_pca_harmony is a copy '
+              'of X_pca.')
+        candidate.obsm[_HARMONY] = np.array(candidate.obsm['X_pca'], copy=True)
+        harmony = 'copy_of_pca'
+    config = dict(config_version='1.0', source=source, batch_column=batch_column,
+                  batches=[str(b) for b in levels], n_cells=int(candidate.n_obs),
+                  run_doublet_detection=run_doublet_detection, doublets_removed=doublets,
+                  pct_mt='computed' if computed_mt else 'existing',
+                  mitochondrial_pattern=mitochondrial_pattern, n_variable_features=n_hvg,
+                  hvg_batch_combine='seurat' if multi else 'none',
+                  excluded_genes=excluded_present, cell_cycle=cell_cycle,
+                  vars_to_regress=used, missing_regress_variables=missing, n_comps=int(n_comps),
+                  harmony=harmony, harmony_lambda='auto' if lamb is None else lamb,
+                  random_seed=seed, lognorm_layer=_LOGNORM, scale_layer=_SCALED,
+                  harmony_key=_HARMONY)
+    _record(candidate, 'run_sample_integration', config)
+    if inplace:
+        return _commit(data, adata, candidate, wrapped)
+    return ScTidyObject(candidate, validate=False) if wrapped else candidate
+
+
+def _resolution_grid(start, end, step):
+    """R ``resolution_start + seq.int(0, count) * step`` rounded to 12 digits."""
+    start, end = _real(start, 'resolution_start', False), _real(end, 'resolution_end', False)
+    step = _real(step, 'resolution_step')
+    if end < start:
+        raise ValueError('resolution_end must be greater than or equal to resolution_start')
+    count = int(np.floor((end - start) / step + np.sqrt(np.finfo(float).eps)))
+    values = [round(start + i * step, 12) for i in range(count + 1)]
+    values = [v for v in values if v <= end + 1e-10]
+    if not values:
+        raise ValueError('No valid clustering resolutions were generated.')
+    if values[0] <= 0:
+        raise ValueError('resolution_start must be > 0: find_snn_clusters requires positive resolutions')
+    return values
+
+
+@single_threaded
+def run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None,
+                          resolution_start=0.1, resolution_end=0.9, resolution_step=0.1,
+                          random_seed=42, cluster_prefix=None, default_resolution=None,
+                          umap_min_dist=0.3, overwrite=False, inplace=False):
+    """Seurat FindNeighbors, FindClusters over a resolution grid and RunUMAP in one call.
+
+    Mirrors ``run_seurat_clustering.R`` with existing ScTidy functions:
+    ``build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))`` (graphs
+    ``obsp['snn']`` and ``obsp['snn_nn']``), ``find_snn_clusters`` (Louvain,
+    ``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
+    dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist,
+    random_seed)`` into ``obsm['X_umap']``. ``dims`` is Seurat ``1:dims``;
+    dimensions beyond the reduction width are dropped with a warning, and
+    fewer than two remaining raise, as in R.
+
+    Label columns follow ``find_snn_clusters``: ``seurat_louvain_res_<r>``
+    (``r`` from ``_api_utils.format_resolution``, e.g. ``seurat_louvain_res_0_5``),
+    with ``cluster_prefix`` prepended when given (R ``RNA_snn_res.0.5``; R's
+    ``cluster_prefix`` renames, here it prefixes). AnnData has no Seurat
+    ``Idents``; the active identity is the ScTidy registry entry
+    ``uns['sctidy']['defaults']['idents']`` (``ScTidyObject.SetIdents``). As
+    after Seurat ``FindClusters`` it is the last resolution column, or the
+    ``default_resolution`` column when that matches one resolution within
+    1e-10; a ``default_resolution`` that matches none warns, as in R.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ScTidyObject (same type returned) with at least three cells.
+    reduction : default 'pca_harmony'
+        Lowercase reduction name (``'pca_harmony'`` reads ``obsm['X_pca_harmony']``).
+    dims : default 30
+        Positive integer; the leading ``dims`` columns are used (Seurat ``dims = 1:dims``).
+    resolutions : default None
+        Optional explicit sequence of unique positive resolutions; ``None`` builds the R grid from
+        ``resolution_start``, ``resolution_end`` and ``resolution_step``.
+    resolution_start : default 0.1
+        Nonnegative first resolution of the grid (zero is dropped).
+    resolution_end : default 0.9
+        Last resolution of the grid (>= ``resolution_start``).
+    resolution_step : default 0.1
+        Positive grid step.
+    random_seed : default 42
+        Integer in [0, 2**31-1] for FindClusters and UMAP.
+    cluster_prefix : default None
+        Optional prefix prepended to the label columns (R renames the columns instead).
+    default_resolution : default None
+        Resolution whose labels become the active identity (match within 1e-10); a value matching
+        none warns, as in R; ``None`` keeps the last resolution.
+    umap_min_dist : default 0.3
+        Positive UMAP ``min.dist``.
+    overwrite : default False
+        Bool; allow replacing existing graphs, label columns and UMAP.
+    inplace : default False
+        Bool; modify and return ``data``.
+
+    Returns
+    -------
+    Object of the input type with ``obsp['snn']``/``obsp['snn_nn']``, one categorical label column
+    per resolution, ``obsm['X_umap']``, the active identity, and a record in
+    ``uns['sctidy']['workflows']['run_seurat_clustering']``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_workflow import run_seurat_clustering
+    >>> adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
+    """
+    from sctidy._api_utils import cluster_column, resolve_reduction
+    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
+    from sctidy.sc_tidy_object import ScTidyObject
+    _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
+    wrapped = isinstance(data, ScTidyObject)
+    adata = data.adata if wrapped else data
+    if not isinstance(adata, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _writable(adata, not inplace)
+    if adata.isbacked:
+        raise ValueError('backed input unsupported; call .to_memory() explicitly')
+    seed = _int(random_seed, 'random_seed', 0, _SEED_MAX)
+    requested = _int(dims, 'dims', 1)
+    min_dist = _real(umap_min_dist, 'umap_min_dist')
+    if cluster_prefix is not None:
+        _name(cluster_prefix, 'cluster_prefix')
+    if resolutions is None:
+        values = _resolution_grid(resolution_start, resolution_end, resolution_step)
+    else:
+        if isinstance(resolutions, (str, bytes)) or not isinstance(resolutions, Sequence) or not resolutions:
+            raise ValueError('resolutions must be None or a nonempty sequence')
+        values = [_real(v, 'resolution') for v in resolutions]
+        if len(set(values)) != len(values):
+            raise ValueError('resolutions must be unique')
+    default = None if default_resolution is None else _real(default_resolution, 'default_resolution', False)
+    n = adata.n_obs
+    if n < 3:
+        raise ValueError('At least three cells are required for neighbors and UMAP.')
+    use_rep = resolve_reduction(adata, reduction)
+    width = np.asarray(adata.obsm[use_rep]).shape[1]
+    n_dims = min(requested, width)
+    if n_dims < requested:
+        _warn(f'Requested dimensions beyond the available {width} dimensions were dropped; using '
+              f'dims: 1:{n_dims}')
+    if n_dims < 2:
+        raise ValueError(f'Not enough dimensions available in reduction: {reduction}')
+    candidate = _private_copy(adata)
+    build_snn_graph(candidate, reduction=reduction, n_dims=n_dims, k_param=min(20, n - 1),
+                    overwrite=overwrite, inplace=True)
+    find_snn_clusters(candidate, graph_key='snn', resolutions=values, algorithm=1,
+                      random_seed=seed, cluster_prefix=cluster_prefix, overwrite=overwrite,
+                      inplace=True)
+    run_seurat_umap(candidate, reduction=reduction, dims=n_dims, n_neighbors=min(30, n - 1),
+                    min_dist=min_dist, random_seed=seed, overwrite=overwrite, inplace=True)
+    columns = [cluster_column('seurat', 'louvain', v, prefix=cluster_prefix) for v in values]
+    identity = columns[-1]
+    selected = 'unset'
+    if default is not None:
+        matches = [c for v, c in zip(values, columns) if abs(v - default) <= 1e-10]
+        if len(matches) == 1:
+            identity = selected = matches[0]
+        else:
+            _warn(f'Requested default_resolution not found: {default!r}')
+            selected = 'not_found'
+    ScTidyObject(candidate, validate=False).SetIdents(identity, inplace=True)
+    config = dict(config_version='1.0', use_rep=use_rep, dims_requested=requested, n_dims=int(n_dims),
+                  k_param=int(min(20, n - 1)), resolutions=values, cluster_columns=columns,
+                  algorithm='louvain', random_seed=seed,
+                  cluster_prefix='unset' if cluster_prefix is None else cluster_prefix,
+                  umap_n_neighbors=int(min(30, n - 1)), umap_min_dist=min_dist,
+                  default_resolution='unset' if default is None else default,
+                  default_column=selected, idents=identity)
+    _record(candidate, 'run_seurat_clustering', config)
+    if inplace:
+        return _commit(data, adata, candidate, wrapped)
+    return ScTidyObject(candidate, validate=False) if wrapped else candidate

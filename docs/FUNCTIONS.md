@@ -6512,7 +6512,7 @@ Native port of Seurat 6.0.1 anchor-based embedding integration (LogNormalize dat
 #### `run_seurat_integration`
 
 ```python
-run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296)
+run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
 ```
 
 Seurat 6.0.1 `IntegrateLayers(method = CCAIntegration | RPCAIntegration)`: integrates the embedding of `reduction` across the batches of `batch_column` (taken in order of first appearance). Scale data are recomputed from `source` with Seurat's default `ScaleData` arithmetic (joint scaling for CCA, per-batch scaling and PCA for RPCA); SVDs and neighbour searches are exact. Nothing is saved.
@@ -6544,6 +6544,7 @@ Seurat 6.0.1 `IntegrateLayers(method = CCAIntegration | RPCAIntegration)`: integ
 | `overwrite` | `False` | Allow replacing an existing `obsm[key_added]`. |
 | `inplace` | `False` | Modify and return `data` instead of an independent copy. |
 | `max_dense_bytes` | `4294967296` | Positive integer memory budget checked before dense matrices are materialised. |
+| `scale_source` | `None` | `None` recomputes scale.data from `source` (no regression). For `method='cca'` an explicit source (`'X'`, `'raw'` or `'layer:<key>'`, e.g. `'layer:scaled'`) holding the Seurat scale.data values, possibly regressed, for every `features` entry; values must be finite. Must be `None` for `'rpca'` (Seurat 6.0.1 RPCAIntegration rescales each batch without regression). |
 
 **Returns:** Object of the input type with the integrated embedding in `obsm[key_added]` (width of the used `dims_to_integrate`) and a record under `uns['sctidy']['integration']['run_seurat_integration'][key_added]` (method id, effective parameters, batch order and sizes, sample tree, anchor counts).
 
@@ -6741,6 +6742,81 @@ Builds one neighbours graph (`build_neighbors`), runs Leiden or Louvain at every
 ```python
 from sctidy.sc_clustering import run_clustering
 adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
+```
+
+### `sctidy.sc_workflow`
+
+Seurat v5 style sample integration and clustering wrappers mirroring the R scripts `run_seurat_integration.R` and `run_seurat_clustering.R`; every step is an existing ScTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
+
+#### `run_sample_integration`
+
+```python
+run_sample_integration(data, *, source, batch_column='sample_id', run_doublet_detection=False, min_cells_for_doublet=100, scdblfinder_arguments=None, mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1_000_000_000, overwrite=False, inplace=False)
+```
+
+One call for merge (mapping input), optional per-sample scDblFinder doublet removal, `pct_mt`, Seurat LogNormalize (`layers['lognorm']`), seurat_v3 HVGs (Seurat split-layer consensus when there are several batches), optional cell-cycle scoring, Seurat ScaleData with regression (`layers['scaled']`), PCA (`n_comps=min(50, n_cells - 1, n_hvg - 1)`) and R harmony 2.1.0 with Seurat HarmonyIntegration settings into `obsm['X_pca_harmony']`. With one batch Harmony is skipped with a warning and `X_pca_harmony` is a copy of `X_pca`, as in R. Not the Seurat IntegrateLayers CCA/RPCA port (`run_seurat_integration`). Nothing is saved.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `data` | — | AnnData or ScTidyObject (one or more batches in `batch_column`), or a mapping `{sample_id: AnnData or ScTidyObject}` with identical `var_names` (returns AnnData; cell names become `<sample>_<cell>` when there is more than one sample). |
+| `source` | — | Integer counts source (`'X'`, `'raw'` or `'layer:<key>'`) sharing the main var axis. |
+| `batch_column` | `'sample_id'` | Obs column of nonblank string batch labels (Seurat split layers and Harmony `group.by`); written from the mapping keys for mapping input. |
+| `run_doublet_detection` | `False` | Bool; run `run_scdblfinder` per batch and `remove_doublets(method='scdblfinder', unassessed='keep')`. |
+| `min_cells_for_doublet` | `100` | Integer >= 10; `run_scdblfinder` `min_cells` (smaller libraries are kept unassessed). |
+| `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06}`). |
+| `mitochondrial_pattern` | `'^MT-'` | Regular expression (Python `re.search`) for mitochondrial genes, used only when `obs['pct_mt']` is absent (Seurat `PercentageFeatureSet`; NaN for zero totals). |
+| `variable_feature_count` | `2000` | Integer >= 2; number of variable features (capped at `n_vars`). |
+| `exclude_genes` | `None` | Optional gene IDs removed from the variable features; at least two must remain. |
+| `run_cell_cycle` | `False` | Bool; `score_cell_cycle` on `layer:lognorm` (split by batch when there are several) and regress `S_Score` and `G2M_Score`; fewer than 5 matched S or G2M genes warn and skip it. |
+| `s_genes` | `None` | S-phase genes; `None` uses Seurat `cc.genes.updated.2019` (human symbols). Give together with `g2m_genes`. |
+| `g2m_genes` | `None` | G2/M-phase genes; `None` uses Seurat `cc.genes.updated.2019` (human symbols). |
+| `regress_variables` | `('pct_mt',)` | Obs columns regressed out in `scale_data`; missing columns warn and are dropped; an empty sequence disables regression. |
+| `harmony_lambda` | `1.0` | Positive Harmony ridge penalty, or `None` for R harmony's automatic lambda. |
+| `random_seed` | `42` | Integer in [0, 2**31-1] for scDblFinder, PCA and Harmony. |
+| `max_dense_bytes` | `1_000_000_000` | Positive byte limit forwarded to `scale_data`. |
+| `overwrite` | `False` | Bool; allow replacing existing outputs of the composed steps. |
+| `inplace` | `False` | Bool; modify and return `data` (not allowed for mapping input). |
+
+**Returns:** Object of the input type (AnnData for mapping input) with `obs['pct_mt']`, HVG `var` columns, `layers['lognorm']` and `layers['scaled']`, PCA (`obsm['X_pca']`, `varm['PCs']`, `uns['pca']`), `obsm['X_pca_harmony']` and a record in `uns['sctidy']['workflows']['run_sample_integration']`.
+
+**Example:**
+
+```python
+from sctidy.sc_workflow import run_sample_integration
+adata = run_sample_integration(adata, source='layer:counts', batch_column='sample_id')
+```
+
+#### `run_seurat_clustering`
+
+```python
+run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False)
+```
+
+Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` Louvain over a resolution grid (`find_snn_clusters`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`) in one call. Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. Label columns are `[<cluster_prefix>_]seurat_louvain_res_<r>`; the active identity (`uns['sctidy']['defaults']['idents']`, `ScTidyObject.SetIdents`) is the last resolution column, or the `default_resolution` column.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `data` | — | AnnData or ScTidyObject (same type returned) with at least three cells. |
+| `reduction` | `'pca_harmony'` | Lowercase reduction name (`'pca_harmony'` reads `obsm['X_pca_harmony']`). |
+| `dims` | `30` | Positive integer; the leading `dims` columns are used (Seurat `dims = 1:dims`). |
+| `resolutions` | `None` | Optional explicit sequence of unique positive resolutions; `None` builds the R grid from `resolution_start`, `resolution_end` and `resolution_step`. |
+| `resolution_start` | `0.1` | Nonnegative first resolution of the grid (zero is dropped). |
+| `resolution_end` | `0.9` | Last resolution of the grid (>= `resolution_start`). |
+| `resolution_step` | `0.1` | Positive grid step. |
+| `random_seed` | `42` | Integer in [0, 2**31-1] for FindClusters and UMAP. |
+| `cluster_prefix` | `None` | Optional prefix prepended to the label columns (R renames the columns instead). |
+| `default_resolution` | `None` | Resolution whose labels become the active identity (match within 1e-10); a value matching none warns, as in R; `None` keeps the last resolution. |
+| `umap_min_dist` | `0.3` | Positive UMAP `min.dist`. |
+| `overwrite` | `False` | Bool; allow replacing existing graphs, label columns and UMAP. |
+| `inplace` | `False` | Bool; modify and return `data`. |
+
+**Returns:** Object of the input type with `obsp['snn']`/`obsp['snn_nn']`, one categorical label column per resolution, `obsm['X_umap']`, the active identity, and a record in `uns['sctidy']['workflows']['run_seurat_clustering']`.
+
+**Example:**
+
+```python
+from sctidy.sc_workflow import run_seurat_clustering
+adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
 ```
 
 ### `sctidy.sc_subcluster`

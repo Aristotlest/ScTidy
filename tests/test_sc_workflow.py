@@ -1,0 +1,344 @@
+"""Synthetic contracts for sc_workflow (run_sample_integration, run_seurat_clustering)."""
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+
+pytest.importorskip('skmisc.loess')
+pytest.importorskip('scanpy')
+
+from sctidy.sc_cell_cycle import CC_GENES_2019
+from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_workflow import run_sample_integration, run_seurat_clustering
+
+FEATURES = 100
+
+
+def _adata(batches=('s1', 's2', 's3'), per=80, p=300, seed=0):
+    rng = np.random.default_rng(seed)
+    n = per * len(batches)
+    genes = [f'G{i}' for i in range(p)]
+    genes[:5] = ['MT-CO1', 'MT-CO2', 'MT-ND1', 'MT-ND2', 'MT-ATP6']
+    genes[5:25] = list(CC_GENES_2019['s_genes'])[:10] + list(CC_GENES_2019['g2m_genes'])[:10]
+    types = rng.integers(0, 3, n)
+    programs = rng.gamma(2., 1., (3, p))
+    labels = np.repeat(list(batches), per)
+    shift = {b: rng.gamma(5., .2, p) for b in batches}
+    counts = rng.poisson(programs[types] * np.vstack([shift[b] for b in labels]) * 1.5).astype(float)
+    a = ad.AnnData(counts.copy(), obs=pd.DataFrame({'sample_id': labels},
+                                                   index=[f'c{i}' for i in range(n)]),
+                   var=pd.DataFrame(index=genes))
+    a.layers['counts'] = counts
+    return a
+
+
+def _pct_mt(a):
+    counts = a.layers['counts']
+    mt = a.var_names.str.match('^MT-')
+    return 100. * counts[:, mt].sum(1) / counts.sum(1)
+
+
+def _quiet(function, *args, **kwargs):
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return function(*args, **kwargs)
+
+
+def _manual(a, *, multi, cell_cycle=False, regress=('pct_mt',), seed=42):
+    """The documented steps called one by one with identical arguments."""
+    from sctidy.dimensionality import run_pca
+    from sctidy.sc_cell_cycle import score_cell_cycle
+    from sctidy.sc_integration import run_harmony
+    from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
+    b = a.copy()
+    b.obs['pct_mt'] = _pct_mt(b)
+    b = normalize_log1p(b, source='layer:counts', target_sum=10000.0, layer='lognorm', flavor='seurat')
+    b = select_highly_variable(b, source='layer:counts', flavor='seurat_v3', n_top_genes=FEATURES,
+                               batch_column='sample_id' if multi else None,
+                               batch_combine='seurat' if multi else 'scanpy')
+    regress = list(regress)
+    if cell_cycle:
+        s = [g for g in CC_GENES_2019['s_genes'] if g in b.var_names]
+        g2m = [g for g in CC_GENES_2019['g2m_genes'] if g in b.var_names]
+        b = score_cell_cycle(b, source='layer:lognorm', s_genes=s, g2m_genes=g2m,
+                             split_column='sample_id' if multi else None)
+        regress += ['S_Score', 'G2M_Score']
+    n_comps = min(50, b.n_obs - 1, int(b.var['highly_variable'].sum()) - 1)
+    b = scale_data(b, source='layer:lognorm', layer='scaled', max_value=10, mask_var='highly_variable',
+                   allow_dense=True, flavor='seurat', vars_to_regress=regress or None)
+    b = run_pca(b, source='layer:scaled', n_comps=n_comps, mask_var='highly_variable', random_seed=seed)
+    if multi:
+        b = run_harmony(b, batch_column='sample_id', reduction='pca', key_added='X_pca_harmony',
+                        random_seed=seed, lamb=1., max_iter_kmeans=20, epsilon_cluster=1e-5,
+                        epsilon_harmony=1e-2, backend='harmony_r')
+    return b
+
+
+def _dense(matrix):
+    return matrix.toarray() if hasattr(matrix, 'toarray') else np.asarray(matrix)
+
+
+def _same_outputs(got, expected, harmony=True):
+    np.testing.assert_array_equal(_dense(got.layers['lognorm']), _dense(expected.layers['lognorm']))
+    np.testing.assert_array_equal(_dense(got.layers['scaled']), _dense(expected.layers['scaled']))
+    np.testing.assert_array_equal(got.var['highly_variable'], expected.var['highly_variable'])
+    np.testing.assert_array_equal(got.obs['pct_mt'], expected.obs['pct_mt'])
+    np.testing.assert_array_equal(got.obsm['X_pca'], expected.obsm['X_pca'])
+    np.testing.assert_array_equal(got.varm['PCs'], expected.varm['PCs'])
+    if harmony:
+        np.testing.assert_array_equal(got.obsm['X_pca_harmony'], expected.obsm['X_pca_harmony'])
+
+
+@pytest.mark.parametrize('batches', [('s1', 's2'), ('s1', 's2', 's3')])
+def test_multi_batch_equals_step_by_step_and_input_untouched(batches):
+    a = _adata(batches)
+    before = a.copy()
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', UserWarning)
+        warnings.filterwarnings('ignore', message='.*(Tensorflow|deprecated).*')
+        out = run_sample_integration(a, source='layer:counts', variable_feature_count=FEATURES)
+    assert out is not a and isinstance(out, ad.AnnData)
+    _same_outputs(out, _quiet(_manual, a, multi=True))
+    assert not np.array_equal(out.obsm['X_pca_harmony'], out.obsm['X_pca'])
+    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    assert record['harmony'] == 'harmony_r' and record['batches'] == list(batches)
+    assert record['hvg_batch_combine'] == 'seurat' and record['vars_to_regress'] == ['pct_mt']
+    assert record['n_comps'] == 50 and record['pct_mt'] == 'computed'
+    # Non-mutation: the input keeps its fields and gains nothing.
+    assert list(a.layers) == ['counts'] and not a.obsm and 'sctidy' not in a.uns
+    assert list(a.obs.columns) == ['sample_id'] and list(a.var.columns) == []
+    np.testing.assert_array_equal(a.X, before.X)
+
+
+def test_single_sample_copies_pca_with_warning_and_clusters_end_to_end():
+    a = _adata(('only',), per=120)
+    with pytest.warns(UserWarning, match='Only one group'):
+        out = _quiet_except_one_group(a)
+    _same_outputs(out, _quiet(_manual, a, multi=False), harmony=False)
+    np.testing.assert_array_equal(out.obsm['X_pca_harmony'], out.obsm['X_pca'])
+    assert out.obsm['X_pca_harmony'] is not out.obsm['X_pca']
+    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    assert record['harmony'] == 'copy_of_pca' and record['hvg_batch_combine'] == 'none'
+    clustered = _quiet(run_seurat_clustering, out, dims=20, resolutions=[0.3, 0.8],
+                       default_resolution=0.3)
+    for column in ('seurat_louvain_res_0_3', 'seurat_louvain_res_0_8'):
+        assert isinstance(clustered.obs[column].dtype, pd.CategoricalDtype)
+    assert clustered.obsm['X_umap'].shape == (a.n_obs, 2)
+    assert {'snn', 'snn_nn'} <= set(clustered.obsp)
+    assert clustered.uns['sctidy']['defaults']['idents'] == 'seurat_louvain_res_0_3'
+    assert 'X_umap' not in out.obsm and 'snn' not in out.obsp
+
+
+def _quiet_except_one_group(a, **kwargs):
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='.*(Tensorflow|deprecated).*')
+        return run_sample_integration(a, source='layer:counts', variable_feature_count=FEATURES, **kwargs)
+
+
+def test_clustering_equals_building_blocks_and_records():
+    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
+    integrated = _quiet(run_sample_integration, _adata(), source='layer:counts',
+                        variable_feature_count=FEATURES)
+    with pytest.warns(UserWarning, match='beyond the available 50'):
+        got = _quiet_clustering(integrated, dims=60, resolutions=[0.4, 0.9], random_seed=7)
+    n = integrated.n_obs
+    b = build_snn_graph(integrated, reduction='pca_harmony', n_dims=50, k_param=min(20, n - 1))
+    b = find_snn_clusters(b, graph_key='snn', resolutions=[0.4, 0.9], algorithm=1, random_seed=7)
+    b = _quiet(run_seurat_umap, b, reduction='pca_harmony', dims=50, n_neighbors=min(30, n - 1),
+               min_dist=0.3, random_seed=7)
+    assert (got.obsp['snn'] != b.obsp['snn']).nnz == 0
+    for column in ('seurat_louvain_res_0_4', 'seurat_louvain_res_0_9'):
+        pd.testing.assert_series_equal(got.obs[column], b.obs[column])
+    np.testing.assert_array_equal(got.obsm['X_umap'], b.obsm['X_umap'])
+    record = got.uns['sctidy']['workflows']['run_seurat_clustering']
+    assert record['n_dims'] == 50 and record['dims_requested'] == 60
+    assert record['idents'] == 'seurat_louvain_res_0_9' and record['default_column'] == 'unset'
+
+
+def _quiet_clustering(data, **kwargs):
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='.*(Tensorflow|deprecated).*')
+        return run_seurat_clustering(data, **kwargs)
+
+
+def test_resolution_grid_prefix_and_missing_default_resolution():
+    integrated = _quiet(run_sample_integration, _adata(('s1', 's2')), source='layer:counts',
+                        variable_feature_count=FEATURES)
+    with pytest.warns(UserWarning, match='default_resolution not found'):
+        got = _quiet_clustering(integrated, dims=10, resolution_start=0.2, resolution_end=0.6,
+                                resolution_step=0.2, cluster_prefix='harmony', default_resolution=0.5)
+    record = got.uns['sctidy']['workflows']['run_seurat_clustering']
+    assert record['resolutions'] == [0.2, 0.4, 0.6]
+    assert record['cluster_columns'] == [f'harmony_seurat_louvain_res_0_{d}' for d in (2, 4, 6)]
+    assert record['default_column'] == 'not_found' and record['idents'] == 'harmony_seurat_louvain_res_0_6'
+
+
+def test_mapping_input_merges_like_seurat():
+    a = _adata(('s1', 's2'))
+    parts = {name: a[a.obs.sample_id == name].copy() for name in ('s1', 's2')}
+    for part in parts.values():
+        del part.obs['sample_id']
+    out = _quiet(run_sample_integration, parts, source='layer:counts', variable_feature_count=FEATURES)
+    assert isinstance(out, ad.AnnData)
+    assert list(out.obs_names[:2]) == ['s1_c0', 's1_c1']
+    assert list(out.obs['sample_id'].cat.categories) == ['s1', 's2']
+    merged = a.copy()
+    merged.obs_names = [f'{s}_{c}' for s, c in zip(a.obs.sample_id, a.obs_names)]
+    _same_outputs(out, _quiet(_manual, merged, multi=True))
+    single = _quiet(run_sample_integration, {'s1': parts['s1']}, source='layer:counts',
+                    variable_feature_count=FEATURES)
+    assert single.obs_names.equals(parts['s1'].obs_names)       # no prefix for one sample
+    assert (single.obs['sample_id'] == 's1').all() and 'sample_id' not in parts['s1'].obs
+    with pytest.raises(ValueError, match='mapping'):
+        run_sample_integration(parts, source='layer:counts', inplace=True)
+
+
+def test_cell_cycle_on_and_off():
+    a = _adata(('s1', 's2'))
+    on = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+                run_cell_cycle=True)
+    _same_outputs(on, _quiet(_manual, a, multi=True, cell_cycle=True))
+    record = on.uns['sctidy']['workflows']['run_sample_integration']
+    assert record['cell_cycle'] == 'scored'
+    assert record['vars_to_regress'] == ['pct_mt', 'S_Score', 'G2M_Score']
+    off = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES)
+    assert 'S_Score' not in off.obs
+    assert off.uns['sctidy']['workflows']['run_sample_integration']['cell_cycle'] == 'off'
+    assert not np.array_equal(_dense(on.layers['scaled']), _dense(off.layers['scaled']))
+    few = a[:, ~a.var_names.isin(CC_GENES_2019['s_genes'])].copy()
+    with pytest.warns(UserWarning, match='Too few cell-cycle genes'):
+        skipped = _quiet_except(few, run_cell_cycle=True)
+    assert skipped.uns['sctidy']['workflows']['run_sample_integration']['cell_cycle'] == \
+        'skipped_too_few_genes'
+    assert 'S_Score' not in skipped.obs
+
+
+def _quiet_except(a, **kwargs):
+    return _quiet_except_one_group(a, **kwargs)
+
+
+def test_missing_regress_variable_warns_and_is_dropped():
+    a = _adata(('s1', 's2'))
+    with pytest.warns(UserWarning, match='not found in obs and ignored: absent'):
+        out = _quiet_except(a, regress_variables=['pct_mt', 'absent'])
+    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    assert record['vars_to_regress'] == ['pct_mt'] and record['missing_regress_variables'] == ['absent']
+    _same_outputs(out, _quiet(_manual, a, multi=True))
+    none = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+                  regress_variables=())
+    _same_outputs(none, _quiet(_manual, a, multi=True, regress=()))
+
+
+def test_existing_pct_mt_kept_exclude_genes_and_wrapper_inplace():
+    a = _adata(('s1', 's2'))
+    a.obs['pct_mt'] = 1.
+    out = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+                 regress_variables=())
+    assert (out.obs['pct_mt'] == 1.).all()
+    assert out.uns['sctidy']['workflows']['run_sample_integration']['pct_mt'] == 'existing'
+    hvg = list(out.var_names[out.var['highly_variable']][:3])
+    excluded = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+                      regress_variables=(), exclude_genes=hvg + ['not_a_gene'])
+    assert not excluded.var.loc[hvg, 'highly_variable'].any()
+    assert int(excluded.var['highly_variable'].sum()) == FEATURES - 3
+    assert excluded.uns['sctidy']['workflows']['run_sample_integration']['excluded_genes'] == hvg
+    obj = ScTidyObject(_adata(('s1', 's2')))
+    wrapped = _quiet(run_sample_integration, obj, source='layer:counts', variable_feature_count=FEATURES)
+    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj and 'X_pca' not in obj.adata.obsm
+    target = _adata(('s1', 's2'))
+    result = _quiet(run_sample_integration, target, source='layer:counts',
+                    variable_feature_count=FEATURES, inplace=True)
+    assert result is target and 'X_pca_harmony' in target.obsm and 'lognorm' in target.layers
+    with pytest.raises(ValueError, match='overwrite'):
+        _quiet(run_sample_integration, target, source='layer:counts', variable_feature_count=FEATURES)
+
+
+def test_methods_text_describes_both_wrappers():
+    from sctidy.history import get_history, methods_text
+    out = _quiet(run_sample_integration, _adata(('s1', 's2')), source='layer:counts',
+                 variable_feature_count=FEATURES)
+    clustered = _quiet_clustering(out, dims=10, resolutions=[0.5])
+    assert list(get_history(clustered)['function']) == ['run_sample_integration', 'run_seurat_clustering']
+    text = methods_text(clustered)
+    assert 'ScTidy run_sample_integration' in text and 'harmony 2.1.0' in text
+    assert 'ScTidy run_seurat_clustering' in text and 'variable_feature_count=100' in text
+
+
+@pytest.mark.parametrize('kwargs, error, match', [
+    (dict(batch_column='absent'), ValueError, 'batch_column'),
+    (dict(random_seed=-1), ValueError, 'random_seed'),
+    (dict(variable_feature_count=1), ValueError, 'variable_feature_count'),
+    (dict(harmony_lambda=0), ValueError, 'harmony_lambda'),
+    (dict(mitochondrial_pattern='('), ValueError, 'regular expression'),
+    (dict(s_genes=['A']), ValueError, 'together'),
+    (dict(scdblfinder_arguments={'min_cells': 5}), ValueError, 'scdblfinder_arguments'),
+    (dict(run_cell_cycle=1), TypeError, 'run_cell_cycle'),
+    (dict(regress_variables=[1]), ValueError, 'regress_variables'),
+    (dict(exclude_genes='ALL'), ValueError, 'Fewer than two'),
+])
+def test_integration_validation(kwargs, error, match):
+    a = _adata(('s1', 's2'), per=30)
+    if kwargs.get('exclude_genes') == 'ALL':
+        kwargs = dict(exclude_genes=list(a.var_names))
+    with pytest.raises(error, match=match):
+        _quiet(run_sample_integration, a, source='layer:counts',
+               **{'variable_feature_count': 50, **kwargs})
+
+
+def test_integration_rejects_missing_batches_and_bad_input():
+    a = _adata(('s1', 's2'), per=30)
+    a.obs.loc['c0', 'sample_id'] = None
+    with pytest.raises(ValueError, match='missing'):
+        run_sample_integration(a, source='layer:counts')
+    with pytest.raises(TypeError, match='AnnData'):
+        run_sample_integration(np.zeros((3, 3)), source='X')
+    with pytest.raises(ValueError, match='at least one sample'):
+        run_sample_integration({}, source='X')
+    b = _adata(('s1',), per=30)
+    c = b[:, ::-1].copy()
+    with pytest.warns(UserWarning, match='overwriting existing obs column'), \
+            pytest.raises(ValueError, match='var_names'):
+        run_sample_integration({'x': b, 'y': c}, source='layer:counts')
+
+
+@pytest.mark.parametrize('kwargs, match', [
+    (dict(dims=0), 'dims'),
+    (dict(resolutions=[0.5, 0.5]), 'unique'),
+    (dict(resolutions=[]), 'nonempty'),
+    (dict(resolution_start=0.9, resolution_end=0.1), 'resolution_end'),
+    (dict(resolution_step=0), 'resolution_step'),
+    (dict(umap_min_dist=0), 'umap_min_dist'),
+    (dict(cluster_prefix='a b'), 'cluster_prefix'),
+    (dict(reduction='X_pca'), 'reduction'),
+])
+def test_clustering_validation(kwargs, match):
+    a = _adata(('s1',), per=30)
+    a.obsm['X_pca_harmony'] = np.random.default_rng(0).normal(size=(a.n_obs, 5))
+    a.obsm['X_pca'] = a.obsm['X_pca_harmony'].copy()
+    with pytest.raises((ValueError, KeyError), match=match):
+        run_seurat_clustering(a, **kwargs)
+
+
+def test_clustering_needs_two_dims():
+    a = _adata(('s1',), per=30)
+    a.obsm['X_pca_harmony'] = np.ones((a.n_obs, 1))
+    with pytest.warns(UserWarning, match='beyond'), pytest.raises(ValueError, match='Not enough dimensions'):
+        run_seurat_clustering(a, dims=5)
+
+
+def test_doublet_removal_equals_building_blocks():
+    pytest.importorskip('xgboost')
+    from sctidy.sc_doublets import remove_doublets, run_scdblfinder
+    a = _adata(('s1', 's2'), per=120)
+    out = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+                 run_doublet_detection=True, min_cells_for_doublet=50)
+    kept = _quiet(remove_doublets, _quiet(run_scdblfinder, a, source='layer:counts',
+                                          library_column='sample_id', min_cells=50, random_seed=42),
+                  method='scdblfinder', unassessed='keep')
+    assert out.obs_names.equals(kept.obs_names)
+    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    assert record['doublets_removed'] == a.n_obs - kept.n_obs
+    plain = a[kept.obs_names].copy()
+    _same_outputs(out, _quiet(_manual, plain, multi=True))

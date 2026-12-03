@@ -405,3 +405,105 @@ def test_rowvar_emulation_matches_seurat(tmp_path):
     got = [bool(module._rowvar_is_zero(np.full((n, 1), float(c)))[0]) for n, c in zip(table.n, table.c)]
     assert got == table.zero.astype(bool).tolist()
     assert table.zero.any() and not table.zero.all()
+
+
+# CCAIntegration reads the user's scale.data: ScaleData(vars.to.regress=...) changes the anchors.
+# R runs NormalizeData -> FindVariableFeatures -> ScaleData(vars.to.regress='covar') -> RunPCA ->
+# IntegrateLayers(CCAIntegration) in the same exact mode; Python is fed R's regressed scale.data
+# (scale_source) and R's PCA, and must reproduce R's integrated.dr.
+REGRESS_R = r'''
+suppressPackageStartupMessages({library(Seurat); library(jsonlite)})
+stopifnot(as.character(packageVersion("Seurat")) == "6.0.1")
+counts <- as.matrix(read.csv("counts.csv", row.names = 1, check.names = FALSE))
+meta <- read.csv("meta.csv", row.names = 1, stringsAsFactors = FALSE)
+svd_cca <- 0L; cca_calls <- 0L; nn_methods <- character()
+trace("RunCCA.default", where = asNamespace("Seurat"), print = FALSE, tracer = quote({
+  cca_calls <<- cca_calls + 1L
+  irlba <- function(A, nv, ...) {
+    svd_cca <<- svd_cca + 1L
+    s <- svd(A, nu = nv, nv = nv); list(d = s$d[seq_len(nv)], u = s$u, v = s$v)
+  }
+}))
+trace("FindIntegrationAnchors", where = asNamespace("Seurat"), print = FALSE,
+      tracer = quote(nn.method <- "rann"))
+trace("FindWeights", where = asNamespace("Seurat"), print = FALSE,
+      tracer = quote(nn.method <- "rann"))
+trace("NNHelper", where = asNamespace("Seurat"), print = FALSE,
+      tracer = quote(nn_methods <<- c(nn_methods, method)))
+obj <- CreateSeuratObject(counts = as(counts, "CsparseMatrix"), meta.data = meta)
+obj[["RNA"]] <- split(obj[["RNA"]], f = obj$batch)
+obj <- NormalizeData(obj, verbose = FALSE)
+obj <- FindVariableFeatures(obj, nfeatures = 150, verbose = FALSE)
+obj <- ScaleData(obj, vars.to.regress = "covar", verbose = FALSE)
+obj <- RunPCA(obj, npcs = 30, verbose = FALSE)
+res <- IntegrateLayers(obj, method = CCAIntegration, orig.reduction = "pca",
+                       new.reduction = "integrated.dr", dims = 1:20, verbose = FALSE)
+joined <- JoinLayers(obj)
+data <- LayerData(joined, layer = "data")
+scaled <- LayerData(obj, layer = "scale.data")
+features <- VariableFeatures(obj)
+stopifnot(setequal(rownames(scaled), features))
+emb <- Embeddings(res[["integrated.dr"]])
+pca <- Embeddings(obj[["pca"]])
+out <- list(layers = Layers(obj, search = "data"), features = features,
+            data_cells = colnames(data), data_genes = rownames(data),
+            data = unname(as.matrix(data)), scale_cells = colnames(scaled), scale_genes = rownames(scaled), scaled = unname(scaled),
+            pca_cells = rownames(pca), pca = unname(pca), cells = rownames(emb),
+            embedding = unname(emb), nn_methods = unique(nn_methods),
+            cca_calls = cca_calls, svd_cca = svd_cca)
+writeLines(toJSON(out, auto_unbox = TRUE, digits = NA, null = "null"), "out.json")
+'''
+
+
+def _regress_fixture(seed=21):
+    rng = np.random.default_rng(seed)
+    sizes = {'B1': 150, 'B2': 125, 'B3': 110}
+    labels = np.concatenate([[b] * n for b, n in sizes.items()])
+    labels = labels[rng.permutation(len(labels))]
+    labels[:3] = ['B1', 'B2', 'B3']                     # first appearance = sorted (split order)
+    types = rng.integers(0, 4, len(labels))
+    programs = rng.gamma(2., 1., (4, P)) + .4
+    shifts = {b: rng.gamma(5., .2, P) for b in sizes}
+    covar = rng.uniform(0., 1., len(labels))
+    # covar drives a library-size-like program so the regression matters.
+    rates = (programs[types] * np.vstack([shifts[b] for b in labels]) *
+             (1 + 1.5 * np.outer(covar, rng.uniform(0, 1, P))))
+    counts = rng.poisson(rates * 1.5)
+    obs = pd.DataFrame({'batch': labels, 'covar': covar}, index=[f'cell{i:03d}' for i in range(len(labels))])
+    return counts, obs
+
+
+def test_cca_scale_source_regressed_matches_seurat(tmp_path):
+    counts, obs = _regress_fixture()
+    genes = [f'g{i:03d}' for i in range(P)]
+    pd.DataFrame(counts.T, index=genes, columns=obs.index).to_csv(tmp_path / 'counts.csv')
+    obs.to_csv(tmp_path / 'meta.csv', float_format='%.17g')
+    (tmp_path / 'regress.R').write_text(REGRESS_R)
+    run = subprocess.run([R, '--vanilla', 'regress.R'], cwd=tmp_path, env=R_ENV, capture_output=True,
+                         text=True, timeout=900)
+    assert run.returncode == 0, run.stderr[-4000:]
+    r = json.loads((tmp_path / 'out.json').read_text())
+    assert _strings(r['nn_methods']) == ['rann'] and r['cca_calls'] > 0 and r['svd_cca'] == r['cca_calls']
+    assert _strings(r['layers']) == ['data.B1', 'data.B2', 'data.B3']
+    cells = list(obs.index)
+    data = pd.DataFrame(np.asarray(r['data'], dtype=float).T, index=r['data_cells'],
+                        columns=r['data_genes']).loc[cells, genes].to_numpy()
+    features = _strings(r['features'])
+    scaled_r = pd.DataFrame(np.asarray(r['scaled'], dtype=float).T, index=r['scale_cells'],
+                            columns=_strings(r['scale_genes'])).loc[cells, features]
+    a = ad.AnnData(data.copy(), obs=obs.copy(), var=pd.DataFrame(index=genes))
+    a.layers['lognorm'] = data
+    full = np.zeros_like(data)
+    full[:, pd.Index(genes).get_indexer(features)] = scaled_r.to_numpy()
+    a.layers['scaled'] = full
+    a.obsm['X_pca'] = pd.DataFrame(np.asarray(r['pca']), index=r['pca_cells']).loc[cells].to_numpy()
+    out = run_seurat_integration(a, source='layer:lognorm', batch_column='batch', method='cca',
+                                 features=features, dims=20, scale_source='layer:scaled')
+    expected = pd.DataFrame(np.asarray(r['embedding']), index=r['cells']).loc[cells].to_numpy()
+    got = out.obsm['X_integrated_cca']
+    assert got.shape == expected.shape
+    np.testing.assert_allclose(got, expected, rtol=0, atol=1e-10)
+    # The regression changes the result: the default (recomputed, unregressed) scale differs.
+    plain = run_seurat_integration(a, source='layer:lognorm', batch_column='batch', method='cca',
+                                   features=features, dims=20)
+    assert np.abs(plain.obsm['X_integrated_cca'] - expected).max() > 1e-6

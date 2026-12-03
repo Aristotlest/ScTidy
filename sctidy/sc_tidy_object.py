@@ -1845,7 +1845,7 @@ class ScTidyObject:
                         sd_weight=1., reference=None, sample_tree=None, preserve_order=False,
                         weight_reduction=None, normalization_method='LogNormalize',
                         nn_method='exact', key_added=None, overwrite=False, inplace=False,
-                        max_dense_bytes=4294967296):
+                        max_dense_bytes=4294967296, scale_source=None):
         """Delegate Seurat 6.0.1 CCA/RPCA integration; see sc_seurat_integration.run_seurat_integration.
 
         Parameters
@@ -1907,6 +1907,12 @@ class ScTidyObject:
             Modify and return ``data`` instead of an independent copy.
         max_dense_bytes : default 4294967296
             Positive integer memory budget checked before dense matrices are materialised.
+        scale_source : default None
+            ``None`` recomputes scale.data from ``source`` (no regression). For ``method='cca'`` an
+            explicit source (``'X'``, ``'raw'`` or ``'layer:<key>'``, e.g. ``'layer:scaled'``)
+            holding the Seurat scale.data values, possibly regressed, for every ``features`` entry;
+            values must be finite. Must be ``None`` for ``'rpca'`` (Seurat 6.0.1 RPCAIntegration
+            rescales each batch without regression).
 
         Returns
         -------
@@ -1927,7 +1933,8 @@ class ScTidyObject:
             k_weight=k_weight, sd_weight=sd_weight, reference=reference, sample_tree=sample_tree,
             preserve_order=preserve_order, weight_reduction=weight_reduction,
             normalization_method=normalization_method, nn_method=nn_method, key_added=key_added,
-            overwrite=overwrite, inplace=inplace, max_dense_bytes=max_dense_bytes)
+            overwrite=overwrite, inplace=inplace, max_dense_bytes=max_dense_bytes,
+            scale_source=scale_source)
 
     @single_threaded
     def SCTransform(self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5,

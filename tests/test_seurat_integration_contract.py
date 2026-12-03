@@ -222,3 +222,108 @@ def test_negative_expression_rejected_and_view_inplace_rejected():
     view = _adata()[:150]
     with pytest.raises(ValueError, match='view'):
         _run(view, inplace=True)
+
+
+def _sorted_adata(seed=3, sizes=(60, 50, 45), p=70):
+    """_adata with batch shifts drawn in sorted label order (independent of PYTHONHASHSEED)."""
+    rng = np.random.default_rng(seed)
+    labels = np.concatenate([[f'b{i}'] * n for i, n in enumerate(sizes)])
+    labels = labels[rng.permutation(len(labels))]
+    types = rng.integers(0, 3, len(labels))
+    programs = rng.gamma(2., 1., (3, p)) + .5
+    shift = {b: rng.gamma(5., .2, p) for b in sorted(set(labels))}
+    counts = rng.poisson(programs[types] * np.vstack([shift[b] for b in labels]) * 2)
+    logn = np.log1p(counts / counts.sum(1, keepdims=True) * 1e4)
+    a = ad.AnnData(logn.copy(), obs=pd.DataFrame({'batch': pd.Categorical(labels)},
+                                                 index=[f'c{i}' for i in range(len(labels))]),
+                   var=pd.DataFrame(index=[f'g{i}' for i in range(p)]))
+    a.layers['lognorm'] = logn
+    ok = np.ones(p, dtype=bool)
+    for b in sorted(set(labels)):
+        sub = logn[labels == b]
+        ok &= sub.max(0) > sub.min(0)
+    a.var['highly_variable'] = ok
+    z = (logn - logn.mean(0)) / logn.std(0, ddof=1)
+    u, s, _ = np.linalg.svd(z - z.mean(0), full_matrices=False)
+    a.obsm['X_pca'] = u[:, :12] * s[:12]
+    return a
+
+
+# X_integrated_cca produced by code before scale_source existed (commit 248ca4e) on
+# _sorted_adata() with SMALL settings: SHA-256 of the float64 bytes and two rows.
+_NONE_SHA256 = 'b431d20851c376cab53e54745a16eff6939df793b85bc275fbc7d633275b9914'
+_NONE_ROW0 = [0.6878808845020483, 1.6244723154214529, -1.425485312613675, 2.5674308116232774,
+              0.2433563841295892, 2.3393146815686707, 0.9088041301092076, -1.00024279395326,
+              -1.001177882558084, -0.314608083547826, 0.06899608927983605, -1.011562554464145]
+_NONE_ROW77 = [-2.105998752351331, 1.9340609384184155, 2.6401757494161053, 1.8065090176203982,
+               -0.36624549611501506, -0.24991146513511384, -0.35376996681361605,
+               -1.0730007451619983, -0.10152067310997026, -1.3907142657873515,
+               -1.1305507191444248, -0.9484472679626483]
+
+
+def test_scale_source_none_is_unchanged():
+    import hashlib
+    out = _run(_sorted_adata(), method='cca')
+    embedding = out.obsm['X_integrated_cca']
+    assert embedding.dtype == np.float64 and embedding.shape == (155, 12)
+    assert hashlib.sha256(np.ascontiguousarray(embedding).tobytes()).hexdigest() == _NONE_SHA256
+    np.testing.assert_array_equal(embedding[0], _NONE_ROW0)
+    np.testing.assert_array_equal(embedding[77], _NONE_ROW77)
+    record = out.uns['sctidy']['integration']['run_seurat_integration']['X_integrated_cca']
+    assert record['scale_source'] == 'recomputed'
+
+
+def test_scale_source_equal_to_recomputed_scale_is_identical():
+    from sctidy.scanpy_workflow import scale_data
+    a = _adata()
+    hvgs = list(a.var_names[a.var.highly_variable.to_numpy()])
+    default = _run(a, method='cca')
+    # A seurat-flavoured ScaleData layer without regression is exactly the internal recomputation.
+    scaled = scale_data(a, source='layer:lognorm', layer='scaled', max_value=10, allow_dense=True,
+                        flavor='seurat', mask_var='highly_variable')
+    from_layer = _run(scaled, method='cca', features=hvgs, scale_source='layer:scaled')
+    np.testing.assert_array_equal(from_layer.obsm['X_integrated_cca'],
+                                  default.obsm['X_integrated_cca'])
+    record = from_layer.uns['sctidy']['integration']['run_seurat_integration']['X_integrated_cca']
+    assert record['scale_source'] == 'layer:scaled'
+
+
+def test_scale_source_regressed_values_change_the_anchors():
+    from sctidy.scanpy_workflow import scale_data
+    a = _adata()
+    a.obs['score'] = np.linspace(0., 1., a.n_obs) + 0.3 * np.arange(a.n_obs) % 2
+    plain = _run(a, method='cca')
+    scaled = scale_data(a, source='layer:lognorm', layer='scaled', max_value=10, allow_dense=True,
+                        flavor='seurat', mask_var='highly_variable', vars_to_regress=['score'])
+    regressed = _run(scaled, method='cca', scale_source='layer:scaled')
+    assert np.isfinite(regressed.obsm['X_integrated_cca']).all()
+    assert not np.array_equal(regressed.obsm['X_integrated_cca'], plain.obsm['X_integrated_cca'])
+
+
+def test_scale_source_rpca_rejected():
+    a = _adata()
+    a.layers['scaled'] = a.layers['lognorm'].copy()
+    with pytest.raises(ValueError, match='RPCAIntegration'):
+        _run(a, method='rpca', scale_source='layer:scaled')
+
+
+def test_scale_source_unknown_source_rejected():
+    with pytest.raises(ValueError, match='source must be'):
+        _run(_adata(), scale_source='layer:absent')
+
+
+def test_scale_source_requires_every_feature():
+    a = _adata()
+    hvg = a.var_names[a.var.highly_variable.to_numpy()]
+    # raw lacking one selected feature (layers must share the main feature axis).
+    a.raw = a[:, a.var_names != hvg[0]].copy()
+    with pytest.raises(ValueError, match='present in scale_source'):
+        _run(a, scale_source='raw')
+
+
+def test_scale_source_requires_finite_values():
+    a = _adata()
+    a.layers['scaled'] = a.layers['lognorm'].copy()
+    a.layers['scaled'][3, 2] = np.nan
+    with pytest.raises(ValueError, match='finite'):
+        _run(a, scale_source='layer:scaled')

@@ -16,7 +16,7 @@ run_seurat_integration(data, *, source, batch_column, method='cca', reduction='p
     l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1., reference=None,
     sample_tree=None, preserve_order=False, weight_reduction=None,
     normalization_method='LogNormalize', nn_method='exact', key_added=None,
-    overwrite=False, inplace=False, max_dense_bytes=4294967296)
+    overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
 ScTidyObject.IntegrateLayers(...)   # same keyword arguments, delegates
 ```
 
@@ -45,7 +45,7 @@ neighbours (`nn.method = "annoy"`). ScTidy implements the declared exact mode:
   (Seurat `VariableFeatures`).
 - `reduction` (resolved by `resolve_reduction`): the embedding to correct (Seurat
   `orig.reduction`); its columns are the integrated dimensions.
-- scale.data is recomputed from `source` for `features` with the arithmetic of
+- With `scale_source=None` (default) scale.data is recomputed from `source` for `features` with the arithmetic of
   Seurat's default `ScaleData` fast path (`FastSparseRowScale` /
   `FastDenseRowScale`): sequential per-feature sums of x and x² over the cells in
   layer order, mean = sum/n, sd = sqrt((sumsq − sum²/n)/(n−1)), value =
@@ -55,6 +55,17 @@ neighbours (`nn.method = "annoy"`). ScTidy implements the declared exact mode:
   which is what CCAIntegration reads. For `method='rpca'` the user scale.data is
   ignored by Seurat: `ScaleData` and `RunPCA(npcs = max(dims))` run on each batch;
   ScTidy does the same.
+- `scale_source` (CCA only): CCAIntegration reads the user's `scale.data` layer, so
+  when that layer was made with `ScaleData(vars.to.regress = ...)` the anchors use
+  the regressed values. Pass those values as `scale_source` (for example the
+  `scale_data(flavor='seurat', vars_to_regress=..., mask_var='highly_variable')`
+  layer, `'layer:scaled'`). Every `features` entry must be present and finite;
+  the values are used as given for all cells, followed by the same per-batch
+  `CheckFeatures` zero-variance screen. A non-None `scale_source` with
+  `method='rpca'` raises, because Seurat 6.0.1 RPCAIntegration rescales each batch
+  without regression. The record stores `scale_source` (`'recomputed'` for None).
+  Oracle: `test_cca_scale_source_regressed_matches_seurat` (R `ScaleData` with
+  `vars.to.regress`, R scale.data and PCA fed to ScTidy, `integrated.dr` to 1e-10).
 
 ## Upstream to ScTidy names
 
@@ -64,7 +75,7 @@ neighbours (`nn.method = "annoy"`). ScTidy implements the declared exact mode:
 | `method = RPCAIntegration` | `method='rpca'` |
 | layers from `split(f = batch)` | `batch_column` |
 | `data` layer | `source` |
-| `scale.data` layer | recomputed from `source` (see above) |
+| `scale.data` layer | recomputed from `source`, or `scale_source` for CCA (see above) |
 | `orig.reduction = "pca"` | `reduction='pca'` |
 | `new.reduction = "integrated.dr"` | `key_added` (default `X_integrated_cca` / `X_integrated_rpca`) |
 | `features` (`VariableFeatures`) | `features` (`var['highly_variable']`) |

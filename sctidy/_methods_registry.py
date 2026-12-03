@@ -157,6 +157,18 @@ TEMPLATES = {
                            'RPCAIntegration on LogNormalize data) in exact mode, with exact singular '
                            'value decompositions and exact Euclidean nearest neighbours in place of '
                            'irlba and Annoy', (), ('seurat_stuart2019', 'seurat_hao2024')),
+    'sample_integration': ('Samples were processed with a Seurat v5 style workflow composed of ScTidy '
+                           'ports (optional scDblFinder-style doublet removal per sample; Seurat 6.0.1 '
+                           'LogNormalize; seurat_v3 highly variable genes combined across samples by '
+                           'the Seurat split-layer consensus; optional CellCycleScoring; ScaleData with '
+                           'regression; principal component analysis) and integrated across samples '
+                           'with a native port of R harmony 2.1.0 RunHarmony with Seurat '
+                           'HarmonyIntegration settings', ('scanpy', 'scikit-misc'),
+                           SEURAT + ('harmony_korsunsky2019',)),
+    'seurat_clustering': ('Cells were clustered with ports of Seurat FindNeighbors (shared-nearest-'
+                          'neighbour graph) and FindClusters (Louvain modularity optimisation over a '
+                          'grid of resolutions), and a UMAP embedding was computed following Seurat '
+                          'RunUMAP', ('umap-learn',), SEURAT),
     'fastmnn': ('Batch effects were corrected by mutual nearest neighbours with a native port of '
                 'batchelor 1.30.0 fastMNN (cosine normalization, multi-batch principal component '
                 'analysis and progressive MNN correction; reducedMNN when an existing embedding was '
@@ -301,6 +313,8 @@ _MEMBERS = {
     'harmony': ('run_harmony', 'ScTidyObject.RunHarmony'),
     'seurat_integration': ('run_seurat_integration', 'ScTidyObject.IntegrateLayers'),
     'fastmnn': ('run_fastmnn',),
+    'sample_integration': ('run_sample_integration',),
+    'seurat_clustering': ('run_seurat_clustering',),
     'cell_cycle': ('score_cell_cycle', 'ScTidyObject.CellCycleScoring'),
     'module_score': ('add_module_score', 'ScTidyObject.AddModuleScore'),
     'ucell': ('add_ucell_score', 'score_ucell_bulk'),
@@ -389,6 +403,11 @@ KEY_PARAMETERS = {
     'seurat_integration': ('method', 'batch_column', 'reduction', 'dims', 'k_anchor', 'k_score',
                            'k_filter', 'k_weight', 'sd_weight', 'dims_to_integrate', 'reference',
                            'sample_tree', 'preserve_order'),
+    'sample_integration': ('batch_column', 'run_doublet_detection', 'mitochondrial_pattern',
+                           'variable_feature_count', 'exclude_genes', 'run_cell_cycle',
+                           'regress_variables', 'harmony_lambda', 'random_seed'),
+    'seurat_clustering': ('reduction', 'dims', 'resolutions', 'resolution_start', 'resolution_end',
+                          'resolution_step', 'random_seed', 'umap_min_dist'),
     'fastmnn': ('batch_column', 'reduction', 'features', 'k', 'prop_k', 'cos_norm', 'n_dist', 'n_comps',
                 'weights', 'merge_order', 'auto_merge', 'min_batch_skip', 'nn_method'),
     'cell_cycle': ('species', 'n_bins', 'random_seed'),
@@ -506,6 +525,8 @@ def _flavour_template(category, params):
 # result of that method; stated with their effective value like key parameters.
 RESULT_AFFECTING = {
     'cnv': ('chunk_size',),  # infercnvpy applies dynamic_threshold per chunk of cells
+    # scale_source: CCA anchors use that (e.g. regressed) scale.data instead of a recomputation.
+    'seurat_integration': ('scale_source',),
     # sctransform_seurat: chunk_size/max_dense_bytes are bitwise result-invariant (tested).
 }
 
