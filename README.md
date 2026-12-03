@@ -21,52 +21,71 @@ Use `".[all]"` from a source checkout to install every optional feature.
 
 ## Quick start
 
-A standard workflow: QC → normalisation → PCA → clustering → marker genes.
-Each function returns a new object; your input is never changed in place.
+ScTidy is built from **modules** (load → doublets → QC → normalise →
+integrate → cluster → markers). Each module takes an AnnData and returns a new
+one, so modules chain with the `>>>` pipe operator, and the same chain can be
+applied to every sample in a folder. Every call is recorded, and ScTidy writes
+the Methods paragraph for you.
+
+Save this as `analysis.pyp` next to a `data/` folder that holds one 10x
+output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...), and run
+`python -m sctidy.pipeline analysis.pyp`:
 
 ```python
-import scanpy as sc
-from sctidy.sc_qc import calculate_qc
-from sctidy.sc_qc_flags import flag_sc_qc, filter_flagged_cells
+import anndata as ad
+from sctidy.object_io import find_10x_sample_paths, load_10x_samples
+from sctidy.sc_doublets import run_scdblfinder, remove_doublets
+from sctidy.sc_qc_filter import run_seurat_qc_report
 from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
 from sctidy.dimensionality import run_pca
-from sctidy.sc_clustering import run_clustering
+from sctidy.sc_integration import run_harmony
+from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
 from sctidy.sc_markers import find_all_markers
+from sctidy.history import methods_text
 
-adata = sc.read_10x_h5("filtered_feature_bc_matrix.h5")
-adata.var_names_make_unique()
-adata.layers["counts"] = adata.X.copy()
-adata.obs["sample"] = "sample1"
+# Module 1 - Load: every sample under data/ -> {sample_id: AnnData}
+samples = load_10x_samples(find_10x_sample_paths("data"), species="human")
 
-# Mark mitochondrial, ribosomal and haemoglobin genes (human gene symbols)
-adata.var["qc_mt"] = adata.var_names.str.startswith("MT-")
-adata.var["qc_ribo"] = adata.var_names.str.startswith(("RPS", "RPL"))
-adata.var["qc_hb"] = adata.var_names.str.match(r"^HB[AB]")
+# Module 2 - Doublets: the same chain applied to each sample (batch processing)
+def remove_sample_doublets(adata):
+    return (adata
+            >>> run_scdblfinder(source="layer:counts", library_column="sample_id")
+            >>> remove_doublets())
 
-# 1. Quality control
-qc = calculate_qc(adata, source="layer:counts")
-flagged = flag_sc_qc(qc, method="fixed", thresholds={
-    "nCount_RNA": (500, None), "nFeature_RNA": (200, None), "pct_mt": (None, 20)})
-cells = filter_flagged_cells(flagged, sample_column="sample")
+cleaned = {sample: remove_sample_doublets(a) for sample, a in samples.items()}
+merged = ad.concat(cleaned, index_unique="_", uns_merge="first")
 
-# 2. Normalise, select variable genes, scale, PCA
-norm = normalize_log1p(cells, source="layer:counts", layer="lognorm")
-hvg = select_highly_variable(norm, source="layer:lognorm", flavor="seurat", n_top_genes=2000)
-scaled = scale_data(hvg, source="layer:lognorm", mask_var="highly_variable",
-                    allow_dense=True, max_value=10)
-pca = run_pca(scaled, source="layer:scaled", mask_var="highly_variable",
-              n_comps=30, random_seed=0)
+# Module 3 - QC: per-sample MAD thresholds, before/after overview plots
+qc = run_seurat_qc_report(merged, batch_column="sample_id")
+cells = qc["obj_filtered"]
 
-# 3. Clustering (Leiden) and UMAP
-clustered = run_clustering(pca, reduction="pca", n_pcs=30, resolutions=[0.5], random_seed=0)
+# Modules 4-6 - Normalise -> Harmony integration -> clustering, one >>> chain
+result = (cells
+    >>> normalize_log1p(source="layer:counts", layer="lognorm")
+    >>> select_highly_variable(source="layer:lognorm", flavor="seurat", n_top_genes=2000)
+    >>> scale_data(source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
+    >>> run_pca(source="layer:scaled", mask_var="highly_variable", n_comps=30)
+    >>> run_harmony(batch_column="sample_id", backend="harmony_r", epsilon_harmony=1e-2)
+    >>> build_snn_graph(reduction="pca_harmony", n_dims=30)
+    >>> find_snn_clusters(resolutions=0.5)
+    >>> run_seurat_umap(reduction="pca_harmony", dims=30))
 
-# 4. Marker genes per cluster
-markers = find_all_markers(clustered, source="layer:lognorm",
-                           groupby="scanpy_leiden_res_0_5", method="scanpy")
+# Module 7 - Marker genes per cluster
+markers = find_all_markers(result, source="layer:lognorm", groupby="seurat_louvain_res_0_5")
+
+# Methods paragraph with versions, parameters and references, from the recorded calls
+print(methods_text(result))
 ```
 
-ScTidy prints warnings when it has to assume something about your data, such
-as whether a layer really contains raw counts. Read them.
+- `run_harmony(backend="harmony_r", epsilon_harmony=1e-2)` uses the Python port
+  of R harmony with the settings of Seurat `IntegrateLayers(method = HarmonyIntegration)`.
+- `a >>> f(x=1)` means `f(a, x=1)`. In Jupyter/IPython, turn it on with
+  `from sctidy.pipeline_interactive import enable_pipeline; enable_pipeline()`.
+  In plain Python, write the calls nested or one per line instead.
+- Swap a module by changing one line, e.g. `run_seurat_integration(...)` for
+  Seurat CCA/RPCA instead of Harmony.
+- ScTidy prints warnings when it has to assume something about your data, such
+  as whether a layer really contains raw counts. Read them.
 
 A complete runnable tutorial on synthetic data:
 [examples/basic_mainline_workflow.ipynb](examples/basic_mainline_workflow.ipynb)
@@ -79,8 +98,8 @@ A complete runnable tutorial on synthetic data:
 
 ```python
 from sctidy.sc_tidy_object import ScTidyObject
-obj = ScTidyObject(clustered)
-obj.filter("nCount_RNA > 1000").count("scanpy_leiden_res_0_5", prop=True)
+obj = ScTidyObject(result)
+obj.filter("nCount_RNA > 1000").count("sample_id", "seurat_louvain_res_0_5", prop=True)
 ```
 
 See the [R → ScTidy cheat sheet](docs/TIDY_VERBS.md).
