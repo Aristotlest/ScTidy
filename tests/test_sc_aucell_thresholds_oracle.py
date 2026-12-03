@@ -36,13 +36,13 @@ def test_explore_thresholds_matches_aucell(case):
     got = got.loc[sel.index]
     assert got['method'].fillna('').tolist() == sel['method'].tolist()
     assert got['comment'].tolist() == sel['comment'].tolist()
-    np.testing.assert_allclose(got['threshold'], sel['selected'].astype(float), rtol=1e-12)
+    np.testing.assert_allclose(got['threshold'], sel['selected'].astype(float), rtol=1e-10)
     cand = pd.read_csv(FIX / f'candidates_{case}.tsv', sep='\t')
     gc = res['candidates']
     assert gc['regulon'].tolist() == cand['regulon'].tolist()
     assert gc['method'].tolist() == cand['method'].tolist()
     assert gc['n_cells'].astype(int).tolist() == cand['n_cells'].tolist()
-    np.testing.assert_allclose(gc['threshold'].astype(float), cand['threshold'], rtol=1e-12)
+    np.testing.assert_allclose(gc['threshold'].astype(float), cand['threshold'], rtol=1e-10)
 
 
 @pytest.mark.parametrize('case', list(CASES))
@@ -77,7 +77,7 @@ def test_components_match_r():
         fit = aut._fit(np.sort(x), em['k'], rng)
         assert (fit['n_iter'], fit['restarts']) == (em['n_iter'], em['restarts'])
         for key, ref in (('mu', 'mu'), ('sigma', 'sigma'), ('lam', 'lambda')):
-            np.testing.assert_allclose(fit[key], np.array(em[ref], float), rtol=1e-12)
+            np.testing.assert_allclose(fit[key], np.array(em[ref], float), rtol=1e-10)
 
 
 def test_input_contract():

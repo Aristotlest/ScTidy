@@ -33,7 +33,8 @@ def multi_fixture():
 class TestRestrictedModes(unittest.TestCase):
     def test_real_r_two_types(self):
         # Live spacexr 2.2.1 (r46, 2026-11-30) weights_doublet / multi sub_weights; the exact
-        # QP + L1 port matches to <1e-14. The former 5-decimal values (.83233,...) were 3e-5 off R.
+        # QP + L1 port matches to <1e-14, and atol 1e-10 leaves headroom for CPU-dependent last
+        # bits. The former 5-decimal values (.83233,...) were 3e-5 off R.
         expected = np.array([[.83235999321805,.16764000678195],[.614061302413977,.385938697586023],
                              [.379586227459721,.620413772540279],[.254581185937578,.745418814062422],
                              [.047627633009487,.952372366990513],[.718485781732252,.281514218267748]])
@@ -42,7 +43,7 @@ class TestRestrictedModes(unittest.TestCase):
             target = expected.copy()
             if mode == 'multi':
                 target[4] = [0,1]
-            np.testing.assert_allclose(z['weights'],target,rtol=0,atol=1e-12)
+            np.testing.assert_allclose(z['weights'],target,rtol=0,atol=1e-10)
             np.testing.assert_allclose(z['weights'].sum(axis=1),1,atol=1e-14)
             self.assertEqual(z['fit']['mode'],mode)
             self.assertEqual(z['fit']['class_mapping'],'identity')

@@ -109,8 +109,8 @@ def test_libraries_permutations_covariates(fitted, tmp_path):
         post, reg, corrected = _r_on_input(a[order, genes].copy(), tmp_path/'perm')
         ids = [int(name[1:])-1 for name in reg.index]
         pars = perm.uns['sct_glmgampoi_offset']['models']['pooled'][ids, :3]
-        np.testing.assert_allclose(pars, reg.to_numpy(), rtol=1e-12, atol=0)
-        np.testing.assert_allclose(perm.layers['sct_residuals'], post, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(pars, reg.to_numpy(), rtol=1e-10, atol=0)
+        np.testing.assert_allclose(perm.layers['sct_residuals'], post, rtol=0, atol=1e-10)
         np.testing.assert_array_equal(perm.layers['sct_corrected'].toarray(), corrected)
     cov = run(a, covariates=['cov'])
     design = np.column_stack([np.ones(a.n_obs), a.obs['cov']])

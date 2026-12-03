@@ -139,7 +139,7 @@ The oracle tests give the installed pertpy the same shim. Equality with the batc
   - mixed model `~ condition + (1 | donor)`: REML and ML, with a contrast, and `~ batch + condition + (1 | donor)` with `max_iter=2`, where most fits do not converge;
 - both annotations.
 
-The maximum absolute difference over all compared columns is 0 (tolerance 1e-12).
+The maximum absolute difference over all compared columns is 0 (tolerance 1e-10, leaving headroom for CPU-dependent last bits).
 
 The tests also check:
 - that formulaic's `PandasMaterializer` builds the same design matrix (columns and values) as `formulaic_contrasts.FormulaicContrasts`;

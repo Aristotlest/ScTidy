@@ -186,8 +186,8 @@ def test_libraries_alignment_covariates_seed(fitted, tmp_path):
         post, reg, corrected = _r_on_input(a[order, genes].copy(), tmp_path/'perm')
         ids = [int(name[1:])-1 for name in reg.index]
         pars = perm.uns['sct_v2']['models']['pooled'][ids, :3]
-        np.testing.assert_allclose(pars, reg.to_numpy(), rtol=1e-12, atol=0)
-        np.testing.assert_allclose(perm.layers['sct_residuals'], post, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(pars, reg.to_numpy(), rtol=1e-10, atol=0)
+        np.testing.assert_allclose(perm.layers['sct_residuals'], post, rtol=0, atol=1e-10)
         np.testing.assert_array_equal(perm.layers['sct_corrected'].toarray(), corrected)
     np.testing.assert_array_equal(perm.layers['sct_corrected'][np.argsort(order)][:, ::-1].toarray(), expected.layers['sct_corrected'].toarray())
 

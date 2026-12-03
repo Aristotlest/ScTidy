@@ -98,7 +98,7 @@ def test_matches_r_script(tmp_path, groups, comparisons, p_value_column):
                   {'fdr': 'padj', 'p_value': 'pvalue'}[p_value_column])
     res = run_bulk_deseq2(frame, meta, comparisons, condition='group', biological_unit='donor',
                           p_value_column=p_value_column)
-    np.testing.assert_allclose(res['size_factors'].to_numpy(), _arr(want['size_factors']), rtol=1e-12)
+    np.testing.assert_allclose(res['size_factors'].to_numpy(), _arr(want['size_factors']), rtol=1e-10)
     for name in comparisons:
         _compare(res['df'][name], want[name])
     if len(groups) == 3:

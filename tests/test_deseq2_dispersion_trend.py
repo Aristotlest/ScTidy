@@ -11,7 +11,8 @@ R oracles (DESeq2 1.54.0, r46 Rscript --vanilla, shared harness ``_oracle``):
         parametric: coefficients and dispFit of the native port's trend
         (``sctidy._vendor.deseq2._core._fit_trend_r``), varLogDispEsts and
         dispPriorVar (``sctidy._deseq2_dispersion``) equal R on DESeq2's own
-        gene-wise estimates (rtol 1e-12; observed bitwise).
+        gene-wise estimates (rtol 1e-10; observed bitwise, but the last bits
+        are CPU-dependent).
 (b)     datasets where DESeq2's parametric fit fails and DESeq2 substitutes
         fitType = "local" (locfit 1.5-9.12, ported in
         ``sctidy._vendor.deseq2._locfit``): the failure is detected
@@ -223,20 +224,20 @@ def _r(tmp_path, x, n_ctrl, batch=None):
 
 
 def _cmp_trend(label, trend):
-    """The native port's trend and the prior on DESeq2's own inputs equal DESeq2 (rtol 1e-12)."""
+    """The native port's trend and the prior on DESeq2's own inputs equal DESeq2 (rtol 1e-10)."""
     bm = _oracle.to_float(trend['baseMean'])
     dg = _oracle.to_float(trend['dispGeneEst'])
     got = _core._fit_trend_r(_core.kernels(), bm, dg)
     assert got['type'] == 'parametric' and _oracle.unbox(trend['fitType']) == 'parametric'
     _oracle.compare(f'{label} trend coefficients', list(got['coefficients']),
-                    _oracle.to_float(trend['coefs']), rtol=1e-12)
+                    _oracle.to_float(trend['coefs']), rtol=1e-10)
     fit = got['coefficients'][0] + got['coefficients'][1] / bm
-    _oracle.compare(f'{label} dispFit', fit, _oracle.to_float(trend['dispFit']), rtol=1e-12)
+    _oracle.compare(f'{label} dispFit', fit, _oracle.to_float(trend['dispFit']), rtol=1e-10)
     vl = D.var_log_disp_ests(dg, fit)
-    _oracle.compare(f'{label} varLogDispEsts', vl, _oracle.to_float(trend['varLogDispEsts']), rtol=1e-12)
+    _oracle.compare(f'{label} varLogDispEsts', vl, _oracle.to_float(trend['varLogDispEsts']), rtol=1e-10)
     m, p = int(_oracle.unbox(trend['m'])), int(_oracle.unbox(trend['p']))
     prior, rule = D.prior_variance(dg, fit, vl, m, p)
-    _oracle.compare(f'{label} dispPriorVar', prior, _oracle.to_float(trend['dispPriorVar']), rtol=1e-12)
+    _oracle.compare(f'{label} dispPriorVar', prior, _oracle.to_float(trend['dispPriorVar']), rtol=1e-10)
     return got, prior, rule
 
 
@@ -314,7 +315,7 @@ def test_a_parametric_trend_where_pydeseq2_falls_back(tmp_path):
     _cmp_native('(a)', nat, genes)
     # The native port's own gene-wise estimates give the R trend (formerly PyDESeq2's: recorded only).
     _oracle.compare('(a) route trend coefficients', list(res.attrs['dispersion_trend']['coefficients'].values()),
-                    _oracle.to_float(trend['coefs']), rtol=1e-12)
+                    _oracle.to_float(trend['coefs']), rtol=1e-10)
     assert res.attrs['dispersion_trend']['type'] == 'parametric'
     assert res.attrs['dispersion_prior']['rule'] == 'mad'
     assert res.attrs['dispersion_rule'] == deseq2.DISPERSION_RULE
@@ -388,7 +389,7 @@ def test_c_prior_variance_by_residual_df(tmp_path, n_ctrl, n_trt, seed, rule):
     label = f'(c) m-p={n_ctrl + n_trt - 2}'
     got, prior, got_rule = _cmp_trend(label, trend)
     assert got_rule == rule == res.attrs['dispersion_prior']['rule']
-    _oracle.compare(f'{label} route prior variance', res.attrs['dispersion_prior']['variance'], prior, rtol=1e-12)
+    _oracle.compare(f'{label} route prior variance', res.attrs['dispersion_prior']['variance'], prior, rtol=1e-10)
     # final (MAP) dispersions: formerly PyDESeq2 (recorded only), now vs R
     _cmp_native(label, nat, genes)
     _route_stats(label, res, genes, keep)

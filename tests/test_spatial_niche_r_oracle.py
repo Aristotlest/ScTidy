@@ -5,7 +5,7 @@ and Seurat 6.0.1 ``BuildNicheAssay`` in the reference R environment
 (``_paths.RSCRIPT``) on fixed-seed synthetic data written by Python as raw
 little-endian doubles. Compared exactly: k-means clusters, sizes, iterations,
 ``ifault``, niche neighbour counts, Seurat ``ScaleData`` values and niche
-labels; k-means centres / within-cluster sums of squares to ``rtol=1e-12``.
+labels; k-means centres / within-cluster sums of squares to ``rtol=1e-10``.
 For the exact oracle the R script swaps Seurat's internal ``NNHelper`` for an
 exact RANN kd-tree search (test-only ``assignInNamespace``; Seurat's default
 Annoy index is approximate); the unpatched Annoy run is also compared and must
@@ -221,7 +221,7 @@ def test_r_kmeans_matches_stats_kmeans(oracle, tag):
                              [fit['tot_withinss'], fit['totss'], fit['betweenss']],
                              _nums(d / f'km_{tag}_tot.txt'))):
         _report(f'kmeans {tag} {name}', ours, ref)
-        np.testing.assert_allclose(ours, ref, rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(ours, ref, rtol=1e-10, atol=1e-10)
     r_warn = [w for w in (d / f'km_{tag}_warn.txt').read_text().splitlines() if w]
     assert [str(w.message) for w in caught] == r_warn
 

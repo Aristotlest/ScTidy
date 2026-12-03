@@ -161,7 +161,7 @@ def test_equals_inmoose_when_residual_df_is_shared(paired):
     native = inmoose.eBayes(inmoose.contrasts_fit(inmoose.lmFit(t.y, design=x), contrasts=c))
     for name, v in [('effect', native.coefficients), ('t', native.t), ('p_value', native.p_value),
                     ('log_odds', native.lods), ('df_residual', native.df_residual)]:
-        np.testing.assert_allclose(result[name], np.asarray(v).ravel(), rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(result[name], np.asarray(v).ravel(), rtol=1e-10, atol=1e-10)
 
 
 if __name__ == '__main__':

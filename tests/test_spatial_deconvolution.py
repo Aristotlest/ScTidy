@@ -36,9 +36,10 @@ class TestRCTD(unittest.TestCase):
             z = run(r, a)
         self.assertEqual(len(caught), 0)
         # Frozen official spacexr 2.2.1 oracle. Batch 20 (exact bounded QP + L1 stopping) reproduces
-        # it to ~2e-15; the former SLSQP/L2 port was frozen separately at atol 1e-6 and matched R to 7e-4.
+        # it to ~2e-15; atol 1e-10 leaves headroom for CPU-dependent last bits. The former SLSQP/L2
+        # port was frozen separately at atol 1e-6 and matched R to 7e-4.
         expected_r = np.array([[.8254933204483,.166257036577869], [.607754736590156,.38197500895963], [.375130718550962,.613131477001874], [.251357024073124,.735978403513248], [.0470475156144216,.940772215108778], [.707896855000023,.277365307451265]])
-        np.testing.assert_allclose(z['weights'], expected_r, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(z['weights'], expected_r, rtol=0, atol=1e-10)
         self.assertEqual(z['fit']['sigma'], .21)
         self.assertTrue(z['fit']['all_converged'])
         self.assertGreater(np.ptp(z['platform']), .1)

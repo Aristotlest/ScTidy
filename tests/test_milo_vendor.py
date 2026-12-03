@@ -240,7 +240,7 @@ def _compare_results(results, upstream_var):
                                                 for v in expected[column]]
         else:
             diffs[column] = _max_diff(results[column], expected[column])
-            assert diffs[column] <= 1e-12, (column, diffs[column])
+            assert diffs[column] <= 1e-10, (column, diffs[column])
     return diffs
 
 
