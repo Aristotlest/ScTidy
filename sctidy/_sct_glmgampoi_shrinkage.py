@@ -168,8 +168,11 @@ def _fit_constant_prior(s2, df):
 
     Numerical search has a declared log(df0) range (-18,18). Reaching that
     range is NOT a finite prior estimate or certified infinite-df optimum.
-    Except for the exact upstream all-unit special case, boundary fits remain
-    unresolved. No finite pseudo-prior or silent fallback is returned.
+    The profile is flat along df0 -> Inf (its second derivative vanishes at
+    the limit), so the optimizer's stopping point on that ridge is decided by
+    last-bit rounding; the one-sided score test, not the stop position,
+    chooses between the exact chi-square limit and an unresolved boundary.
+    No finite pseudo-prior or silent fallback is returned.
     """
     s2, = _vectors(s2)
     df = _df_scalar(df)
@@ -203,24 +206,35 @@ def _fit_constant_prior(s2, df):
     fit = min(fits, key=lambda r: r.fun)
     value, gradient = _prior_objective(fit.x, logs, df)
     out.update(objective=float(value), gradient=gradient, iterations=int(fit.nit))
+    # The scaled-F family has a well-defined chi-square limit at df0=Inf.
+    # Its likelihood is flat in log(df0) there, so a stop just below or above
+    # the search cut-off carries no information; the one-sided score decides.
+    # As b = df0/2 -> Inf, a finite-df alternative improves on the limit iff
+    # a*sum((s2/scale)^2) > n*(a+1), with a = df/2 and the scale fixed at the
+    # scaled chi-square MLE (the ARITHMETIC mean of s2, not a log-scale mean:
+    # the log mean is the MLE of an unrelated log-normal, and its score is
+    # always positive even when the limit is exactly correct).
+    a = df / 2.
+    scale_inf = float(np.mean(s2[valid]))
+    boundary_score = np.nan
+    if np.isfinite(scale_inf) and scale_inf > 0:
+        ratio = np.exp(logs - math.log(scale_inf))
+        boundary_score = a * math.fsum(ratio**2) - len(logs) * (a + 1)
+    interior = (abs(fit.x[1]) <= 17.5 and np.isfinite(value)
+                and np.max(np.abs(gradient)) <= 1e-6 * len(logs))
+    if (not interior and fit.x[1] > 0 and np.isfinite(boundary_score)
+            and boundary_score <= 0):
+        out['variance0'][valid] = scale_inf
+        out.update(df0=np.inf, var_post=np.where(valid, scale_inf, np.nan),
+                   boundary_score=float(boundary_score),
+                   status='prior_df_infinite_boundary', converged=True)
+        return out
     if abs(fit.x[1]) > 17.5:
-        # The scaled-F family has a well-defined chi-square limit at df0=Inf;
-        # estimate its scale directly rather than inventing finite prior df.
-        if fit.x[1] > 17.5:
-            a = df / 2.
-            scale_inf = float(np.exp(np.logaddexp.reduce(logs) - math.log(len(logs))))
-            # Expansion in 1/b at b=df0/2: a finite-df alternative improves
-            # on infinity only if a*sum((s/scale)^2) > n*(a+1).
-            ratio = np.exp(logs - math.log(scale_inf))
-            boundary_score = a * math.fsum(ratio**2) - len(logs) * (a + 1)
-            if np.isfinite(scale_inf) and scale_inf > 0 and boundary_score <= 0:
-                out['variance0'][valid] = scale_inf
-                out.update(df0=np.inf, var_post=np.where(valid, scale_inf, np.nan),
-                           status='prior_df_infinite_boundary', converged=True)
-                return out
-        return dict(out, status='prior_df_boundary_unresolved')
-    if not np.isfinite(value) or np.max(np.abs(gradient)) > 1e-6 * len(logs):
-        return dict(out, status='prior_fit_failure')
+        return dict(out, status='prior_df_boundary_unresolved',
+                    boundary_score=float(boundary_score))
+    if not interior:
+        return dict(out, status='prior_fit_failure',
+                    boundary_score=float(boundary_score))
     scale, d0 = np.exp(fit.x)
     out['variance0'][valid] = scale
     out.update(df0=float(d0), status='converged', converged=True)

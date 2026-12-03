@@ -173,6 +173,27 @@ def test_exchangeable_ties_independent_grouped_mass_oracle():
     assert np.isfinite(full['ql_disp_shrunken']).all()
 
 
+def test_prior_df_ridge_is_decided_by_score_not_by_stop_position(monkeypatch):
+    # The profile is flat in log(df0) at the chi-square limit, so BFGS stops
+    # anywhere on the ridge depending on last-bit rounding. Moving the reported
+    # stop point must not change the outcome, and the limit scale is the
+    # scaled chi-square MLE (arithmetic mean), not a log-scale mean.
+    from sctidy import _sct_glmgampoi_shrinkage as module
+    s2=np.random.default_rng(1).chisquare(12,400)/12
+    real=module.minimize
+    for shift in (-1.2,0.,1.4):
+        def shifted(fun,x0,*args,**kwargs):
+            res=real(fun,x0,*args,**kwargs)
+            if fun is module._prior_objective:
+                res.x=res.x.copy(); res.x[1]+=shift
+            return res
+        monkeypatch.setattr(module,'minimize',shifted)
+        z=module._fit_variance_prior(s2,12)
+        assert z['status']=='prior_df_infinite_boundary' and z['converged']
+        assert np.isinf(z['df0']) and z['boundary_score']<=0
+        np.testing.assert_array_equal(z['var_post'],np.full(400,s2.mean()))
+
+
 def test_limits_degenerate_small_missing_and_options():
     s,c=synthetic_prior()
     np.testing.assert_allclose(_posterior_ql([2,4],12,[3,3],0),[2,4])
