@@ -10,7 +10,7 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 from sctidy.sc_tidy_object import ScTidyObject
-from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_seurat_clustree_overlay
+from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
 from sctidy.sc_regulon_auc_plotting import prepare_pyscenic_auc, plot_pyscenic_auc
 
 
@@ -60,11 +60,11 @@ def test_overlay_plot_stretch_filter_and_immutability(data):
     from plotnine import ggplot
     before = data.copy()
     result = prepare_clustree_overlay(data, prefix='r')
-    plot = plot_seurat_clustree_overlay(result, stretch=False, prop_filter=.8)
+    plot = plot_clustree_overlay(result, stretch=False, prop_filter=.8)
     assert isinstance(plot, ggplot)
-    assert isinstance(plot_seurat_clustree_overlay(result, stretch=True), ggplot)
+    assert isinstance(plot_clustree_overlay(result, stretch=True), ggplot)
     with pytest.raises(TypeError, match='prepare_clustree_overlay'):
-        plot_seurat_clustree_overlay(data)
+        plot_clustree_overlay(data)
     with pytest.raises(ValueError, match="use reduction='umap'"):
         prepare_clustree_overlay(data, prefix='r', reduction='X_umap')
     method = ScTidyObject(data).PlotSeuratClustreeOverlay(prefix='r', stretch=False, prop_filter=.8)
@@ -87,7 +87,7 @@ def test_overlay_plot_stretch_filter_and_immutability(data):
     dict(stretch='yes'), dict(point_size=0), dict(node_size_range=(5, 1))])
 def test_overlay_bad_plot_parameters(data, kwargs):
     with pytest.raises((ValueError, TypeError)):
-        plot_seurat_clustree_overlay(prepare_clustree_overlay(data, prefix='r'), **kwargs)
+        plot_clustree_overlay(prepare_clustree_overlay(data, prefix='r'), **kwargs)
 
 
 @pytest.mark.parametrize('kwargs', [dict(components=(0, 0)), dict(prefix='absent'),

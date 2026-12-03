@@ -42,7 +42,7 @@ def cancor_mean(x, y, k=30):
 
 def main(D, R, OUT):
     from d2_full_py import read_input
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
@@ -55,7 +55,7 @@ def main(D, R, OUT):
     a = a[rc.index].copy()
     a.obs['sample'] = a.obs['stim'].astype(str)
 
-    a = add_seurat_qc_metrics(a, source='layer:counts', species='human')
+    a = add_qc_metrics(a, source='layer:counts', species='human')
     out['A1_pct_mt'] = dict(max_abs=float(np.max(np.abs(a.obs['pct_mt'].to_numpy() - rc['pct_mt'].to_numpy()))),
                             all_zero_in_R=bool((rc['pct_mt'] == 0).all()))
 

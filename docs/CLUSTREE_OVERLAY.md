@@ -4,7 +4,7 @@
 registry, identity or graph. It never clusters or chooses a best resolution.
 Use `summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap',
 dims=(0, 1))` to obtain `ClusterTransitions(nodes, edges)`, a native NamedTuple
-of pandas DataFrames. `plot_seurat_clustree_overlay` returns a native plotnine ggplot;
+of pandas DataFrames. `plot_clustree_overlay` returns a native plotnine ggplot;
 tables are independently accessible and the plot does not return a result wrapper.
 ScTidyObject exposes `SummarizeClusterTransitions` and `PlotSeuratClustreeOverlay` thin methods.
 
@@ -60,7 +60,7 @@ and cell count guides use plotnine's layout engine; the default canvas is 8×6.
 Neither API calls show/save or modifies backend/rcParams/global themes. Arbitrarily
 small user canvases or overlapping cluster labels are not automatically repaired.
 
-The read-only R reference is `r_scripts/plot_seurat_clustree_overlay.R`.
+The read-only R reference is `r_scripts/plot_clustree_overlay.R`.
 This `sc_cluster_visualization` implementation (not the R-parity entry below) preserves its incoming-filter semantics and mean-coordinate
 idea, but uses Python zero-based dimensions, native pandas/plotnine, numeric
 exponent suffixes, and plotnine size units. Python defaults
@@ -74,8 +74,8 @@ for an explicit task4 run followed by summarization and plotting.
 
 ## R plot-data parity: `sc_clustree_plotting` (2026-11-22)
 
-`sc_clustree_plotting.prepare_clustree_overlay` / `plot_seurat_clustree_overlay`
-is the R-parity entry for `plot_seurat_clustree_overlay.R` (which calls
+`sc_clustree_plotting.prepare_clustree_overlay` / `plot_clustree_overlay`
+is the R-parity entry for `plot_clustree_overlay.R` (which calls
 `clustree::clustree_overlay`, clustree 0.5.1, then restyles). It follows the R
 code, not its comments; signatures are unchanged (`components` stays zero-based,
 R `dims` is one-based; `reduction='umap'` reads `obsm['X_umap']`).

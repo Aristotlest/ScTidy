@@ -8,10 +8,10 @@ import pytest
 def test_umap_plot_and_facet_columns_are_independent():
     import matplotlib.pyplot as plt
     from test_r_sync_overwrite import data
-    from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_seurat_umap
+    from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
     a = data(); a.obs['split'] = ['A', 'B', 'C']
     prepared = prepare_seurat_umap(a, features=['g', 'MT-A'], source='X', split_by='split')
-    plot = plot_seurat_umap(prepared, plot_n_columns=2, facet_n_columns=1, show_counts=False)
+    plot = plot_umap(prepared, plot_n_columns=2, facet_n_columns=1, show_counts=False)
     fig = plot.draw()
     assert len(fig.axes) == 6
     fig.canvas.draw()
@@ -19,16 +19,16 @@ def test_umap_plot_and_facet_columns_are_independent():
     assert len({round(p.x0, 2) for p in positions}) == 2
     plt.close(fig)
     with pytest.raises(TypeError, match='n_columns'):
-        plot_seurat_umap(prepared, n_columns=1)
+        plot_umap(prepared, n_columns=1)
     for bad in (0, True, 1.5):
         with pytest.raises(ValueError):
-            plot_seurat_umap(prepared, facet_n_columns=bad)
+            plot_umap(prepared, facet_n_columns=bad)
 
 
 def test_layout_public_names_no_old_aliases():
-    from sctidy.sc_qc_plotting import plot_seurat_qc_metrics
+    from sctidy.sc_qc_plotting import plot_qc_metrics
     from sctidy.monocle_trajectory_plotting import plot_monocle3_trajectory
-    for function in (plot_seurat_qc_metrics, plot_monocle3_trajectory):
+    for function in (plot_qc_metrics, plot_monocle3_trajectory):
         assert 'facet_n_columns' in inspect.signature(function).parameters
         assert 'n_columns' not in inspect.signature(function).parameters
 
@@ -36,13 +36,13 @@ def test_layout_public_names_no_old_aliases():
 def test_spatial_composition_columns_do_not_override_split_facets():
     import matplotlib.pyplot as plt
     from test_r_sync_overwrite import data
-    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
     a = data(); a.obsm['spatial'] = np.array([[0., 0.], [1., 1.], [2., 2.]])
     a.obs['split'] = ['A', 'B', 'C']
     prepared = prepare_seurat_spatial(a, coordinate_key='spatial',
         features='g', source='X', split_by='split')
     for columns in (1, 3):
-        plot = plot_seurat_spatial(prepared, y_direction='up', plot_n_columns=columns)
+        plot = plot_spatial(prepared, y_direction='up', plot_n_columns=columns)
         assert plot.facet._ncol is None
         fig = plot.draw(); fig.canvas.draw()
         assert len(fig.axes) == 3
@@ -90,27 +90,27 @@ def test_volcano_header_threshold_and_actual_counts():
 @pytest.mark.parametrize('categorical', [False, True])
 def test_cluster_annotation_unassigned_and_original(categorical):
     from test_r_sync_overwrite import data
-    from sctidy.sc_annotation import annotate_seurat_clusters
+    from sctidy.sc_annotation import annotate_clusters
     import anndata as ad
     a = ad.concat([data(), data()], index_unique='-')
     values = ['1', '', None, 'unassigned', '2', '1']
     a.obs['cluster'] = pd.Categorical(values) if categorical else values
     before = a.copy()
-    out = annotate_seurat_clusters(a, 'cluster', {'1': 'one'})
+    out = annotate_clusters(a, 'cluster', {'1': 'one'})
     assert out.obs.cell_type.iloc[[0, 1, 3, 4, 5]].tolist() == ['one', '', 'unassigned', '2', 'one']
     assert pd.isna(out.obs.cell_type.iloc[2])
-    out = annotate_seurat_clusters(a, 'cluster', {'1': 'one', 'unassigned': 'Unknown'}, unmatched_value='Other')
+    out = annotate_clusters(a, 'cluster', {'1': 'one', 'unassigned': 'Unknown'}, unmatched_value='Other')
     assert out.obs.cell_type.tolist() == ['one', 'Unknown', 'Unknown', 'Unknown', 'Other', 'one']
     pd.testing.assert_frame_equal(a.obs, before.obs)
     with pytest.raises(ValueError, match='overwrite'):
-        annotate_seurat_clusters(out, 'cluster', {'1': 'one'}, overwrite=False)
+        annotate_clusters(out, 'cluster', {'1': 'one'}, overwrite=False)
     for bad in (None, pd.NA, 1, 'TRUE', [True, False]):
         with pytest.raises(TypeError, match='overwrite'):
-            annotate_seurat_clusters(a, 'cluster', {'1': 'one'}, overwrite=bad)
+            annotate_clusters(a, 'cluster', {'1': 'one'}, overwrite=bad)
     a.obs['numeric'] = [1., 1., 2., 2., 3., 3.]
-    out = annotate_seurat_clusters(a, 'numeric', {'1': 'one'})
+    out = annotate_clusters(a, 'numeric', {'1': 'one'})
     assert out.obs.cell_type.tolist() == ['one', 'one', '2', '2', '3', '3']
-    assert annotate_seurat_clusters(a, 'numeric', {'1': 'one'}, inplace=True) is a
+    assert annotate_clusters(a, 'numeric', {'1': 'one'}, inplace=True) is a
 
 
 def test_anchor_reserved_class_name_rejected_before_computation(monkeypatch):

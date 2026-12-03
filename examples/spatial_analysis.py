@@ -12,7 +12,7 @@ from sctidy.sc_qc_flags import flag_sc_qc
 from sctidy.sc_clustering import run_clustering
 from sctidy.spatial_analysis import (build_spatial_neighbors, spatial_autocorrelation,
                               summarize_spatial_neighborhoods)
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
 
 
 def synthetic_platform_input():
@@ -52,7 +52,7 @@ def main():
         library_column='library_id', features=['toy00', 'toy12'], n_permutations=49, random_seed=7)
     neighborhoods = summarize_spatial_neighborhoods(obj, graph_key='spatial_local_connectivities',
         library_column='library_id', annotation_column='caller_label')
-    p = plot_seurat_spatial(prepare_seurat_spatial(obj, coordinate_key='spatial',
+    p = plot_spatial(prepare_seurat_spatial(obj, coordinate_key='spatial',
         features=['toy00'], source='layer:lognorm'), y_direction='down')
     figure = p.draw()
     assert figure.axes and (counts != obj.adata.layers['counts']).nnz == 0

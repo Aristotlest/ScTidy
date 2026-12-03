@@ -1,6 +1,6 @@
 """Clustering-resolution overlay on an existing single-library embedding.
 
-Plot-data parity target: ``r_scripts/plot_seurat_clustree_overlay.R`` which
+Plot-data parity target: ``r_scripts/plot_clustree_overlay.R`` which
 calls ``clustree::clustree_overlay`` (clustree 0.5.1) and then restyles the
 result. The computed node/edge tables, layer order, aesthetics, scales and
 labels follow that R code; see ``docs/CLUSTREE_OVERLAY.md`` for the verified
@@ -16,7 +16,7 @@ from sctidy._rplot_scales import r_hcl_colors
 from sctidy._api_utils import parse_resolution
 from sctidy._threads import single_threaded
 
-__all__ = ['prepare_clustree_overlay', 'plot_seurat_clustree_overlay']
+__all__ = ['prepare_clustree_overlay', 'plot_clustree_overlay']
 
 _PT = 72.27 / 25.4          # ggplot2 .pt: text size in mm -> points
 _GREY75 = '#BFBFBF'
@@ -115,7 +115,7 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     ``incoming_proportion`` = overlap / destination cluster size. ``node`` is
     the R node name ``r<resolution>C<cluster>``. ``reduction`` names the
     embedding ('umap' -> ``obsm['X_umap']``); components are zero-based.
-    The returned dict is the input of :func:`plot_seurat_clustree_overlay`.
+    The returned dict is the input of :func:`plot_clustree_overlay`.
     Missing assignments are rejected. library_column validates one observed
     library; omission asserts that the caller already supplied one library.
     Cluster columns are ``<prefix><r>`` with the ScTidy resolution token ``r``
@@ -223,7 +223,7 @@ _PREPARED_KEYS = ('cells', 'nodes', 'edges', 'resolutions', 'reduction', 'compon
 
 
 @single_threaded
-def plot_seurat_clustree_overlay(prepared, *, point_alpha=.5, point_size=1,
+def plot_clustree_overlay(prepared, *, point_alpha=.5, point_size=1,
         prop_filter=.05, label_nodes=True, label_size=3, node_size_range=(3, 9),
         edge_width=.5, title='Clustering resolution overlay', base_size=12, stretch=True):
     """Return the plotnine overlay for :func:`prepare_clustree_overlay` output.
@@ -271,9 +271,9 @@ def plot_seurat_clustree_overlay(prepared, *, point_alpha=.5, point_size=1,
 
     Examples
     --------
-    >>> from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_seurat_clustree_overlay
+    >>> from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
     >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_')
-    >>> fig = plot_seurat_clustree_overlay(prepared, prop_filter=0.1)
+    >>> fig = plot_clustree_overlay(prepared, prop_filter=0.1)
     """
     for name, value in [('label_nodes', label_nodes), ('stretch', stretch)]:
         if not isinstance(value, (bool, np.bool_)):

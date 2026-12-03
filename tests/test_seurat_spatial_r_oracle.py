@@ -1,5 +1,5 @@
-"""R oracle: sc_spatial_plotting (prepare/plot_seurat_spatial) vs the unchanged
-r_scripts/plot_seurat_spatial.R (Seurat 6.0.1, R 4.6.2 trial environment; tmp
+"""R oracle: sc_spatial_plotting (prepare/plot_spatial) vs the unchanged
+r_scripts/plot_spatial.R (Seurat 6.0.1, R 4.6.2 trial environment; tmp
 files only, synthetic data only).
 
 Plot parity means the COMPUTED plot data and specification, not pixels. R
@@ -32,10 +32,10 @@ import pandas as pd
 import pytest
 
 from sctidy import sc_spatial_plotting as ssp
-from sctidy.sc_spatial_plotting import plot_seurat_spatial, prepare_seurat_spatial
+from sctidy.sc_spatial_plotting import plot_spatial, prepare_seurat_spatial
 
 RSCRIPT = _paths.RSCRIPT
-R_SCRIPT = _paths.r_script('plot_seurat_spatial.R')
+R_SCRIPT = _paths.r_script('plot_spatial.R')
 pytestmark = pytest.mark.skipif(not (os.path.exists(RSCRIPT) and R_SCRIPT.exists()),
                                 reason='reference R or r_scripts missing')
 N = 30
@@ -269,7 +269,7 @@ for (nm in names(cases)) {
   args <- lapply(cs$args, function(v) if (is.list(v)) unlist(v) else v)
   warns <- character()
   r <- withCallingHandlers(tryCatch({
-    p <- do.call(plot_seurat_spatial, c(list(objects[[cs$object]]), args))
+    p <- do.call(plot_spatial, c(list(objects[[cs$object]]), args))
     list(ok = TRUE, tree = walk(p, cs$object != "fb"))
   }, error = function(e) list(ok = FALSE, error = conditionMessage(e))),
   message = function(m) invokeRestart("muffleMessage"),
@@ -278,7 +278,7 @@ for (nm in names(cases)) {
   res[[nm]] <- r
 }
 # set.seed(42) on the hidden native split title: it lands on an undrawn plot_filler
-p <- suppressWarnings(suppressMessages(plot_seurat_spatial(objects$nv, cell_type_column = "ct",
+p <- suppressWarnings(suppressMessages(plot_spatial(objects$nv, cell_type_column = "ct",
                                                            split_by = "sp", title = "T")))
 filler <- list(top_class = class(p)[1], top_title = lab1(p$labels$title))
 set.seed(42); s1 <- sample.int(12, 8)
@@ -397,12 +397,12 @@ def _python(a, obj, kw):
     prep, plot, visium = _split(kw)
     if obj == 'fb':
         prepared = prepare_seurat_spatial(a, coordinate_columns=['X', 'Y'], **prep)
-        return plot_seurat_spatial(prepared, y_direction='up', **plot)
+        return plot_spatial(prepared, y_direction='up', **plot)
     if obj == 'nw':
         a = _wide_anndata(a)
     prepared = prepare_seurat_spatial(a, coordinate_key='spatial',
                                       visium={'library_id': 'slice1', **visium}, **prep)
-    return plot_seurat_spatial(prepared, **plot)
+    return plot_spatial(prepared, **plot)
 
 
 def compare_tree(out, tree, label, native):

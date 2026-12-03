@@ -238,9 +238,9 @@ def _adata(value):
 
 
 @single_threaded
-def map_seurat_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
+def map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
                                 inplace=False):
-    """R map_seurat_umap_to_monocle3: map an ID-aligned CSV to X_umap and
+    """R map_umap_to_monocle3: map an ID-aligned CSV to X_umap and
     subset to the shared cells in input order.
 
     Errors follow R's checks and messages in order (overwrite flag, existing
@@ -270,8 +270,8 @@ def map_seurat_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
 
     Examples
     --------
-    >>> from sctidy.monocle3_trajectory import map_seurat_umap_to_monocle3
-    >>> mapped = map_seurat_umap_to_monocle3(adata, 'seurat_umap.csv')
+    >>> from sctidy.monocle3_trajectory import map_umap_to_monocle3
+    >>> mapped = map_umap_to_monocle3(adata, 'seurat_umap.csv')
     """
     from sctidy.sc_annotation_transfer import _candidate
     from sctidy.sc_tidy_object import ScTidyObject

@@ -49,7 +49,7 @@ def trigger():
 
 def route(D, seed=1):
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca, run_umap
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
@@ -59,7 +59,7 @@ def route(D, seed=1):
     a = run_scdblfinder(a, source='layer:counts', library_column='sample', n_components=50, min_cells=100, random_seed=seed)
     out['doublet_score'] = h(a.obs['scDblFinder_score'].to_numpy())
     a = remove_doublets(a, method='scdblfinder', unassessed='keep')
-    a = add_seurat_qc_metrics(a, source='layer:counts', species='human')
+    a = add_qc_metrics(a, source='layer:counts', species='human')
     a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm', flavor='seurat')
     out['lognorm'] = h(a.layers['lognorm'])
     a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000)

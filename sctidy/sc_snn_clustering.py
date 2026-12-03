@@ -364,7 +364,7 @@ def run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_compo
         reproducible optimisation within this backend.
     reduction_name : str
         Writes ``obsm['X_' + reduction_name]`` and ``uns[reduction_name]['params']``
-        (a, b; the layout read by scanpy/plot_seurat_umap).
+        (a, b; the layout read by scanpy/plot_umap).
     overwrite : default False
         Allow replacing existing outputs.
     inplace : default False

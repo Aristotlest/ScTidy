@@ -1,16 +1,16 @@
 # Native spatial plotting (R plot-data parity, 2026-11-22)
 
 `sc_spatial_plotting.prepare_seurat_spatial` accepts AnnData or ScTidyObject;
-`plot_seurat_spatial` consumes the prepared dictionary and returns a plotnine
+`plot_spatial` consumes the prepared dictionary and returns a plotnine
 plot or native composition. Preparation does not draw, and neither function
 reads/saves files, normalizes values, infers coordinates, or updates an object.
 
 ```python
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
 prepared = prepare_seurat_spatial(
     adata, coordinate_key='spatial', features=['GeneA', 'GeneB'], source='X',
     split_by='sample', max_cell_count=200000, random_seed=42, order=True)
-plot = plot_seurat_spatial(prepared, y_direction='down', plot_n_columns=2)
+plot = plot_spatial(prepared, y_direction='down', plot_n_columns=2)
 # Explicit optional actions: plot.draw(); plot.save(caller_selected_path)
 ```
 
@@ -164,7 +164,7 @@ prepared = prepare_seurat_spatial(
     adata, coordinate_key='spatial', library_column='library',
     image_mapping=registrations, features=['GeneA', 'GeneB'], source='X',
     split_by='condition', random_seed=42, order=True)
-figure = plot_seurat_spatial(prepared, plot_n_columns=2)
+figure = plot_spatial(prepared, plot_n_columns=2)
 ```
 
 `coordinate_unit` is a required declaration, not a unit conversion. Each extent
@@ -199,7 +199,7 @@ or composition, respectively. Neither function draws/saves automatically.
 ## R oracle and remaining limits
 
 `tests/test_seurat_spatial_r_oracle.py` sources the unchanged
-`plot_seurat_spatial.R` in the R 4.6.2 reference environment (Seurat 6.0.1,
+`plot_spatial.R` in the R 4.6.2 reference environment (Seurat 6.0.1,
 `LC_ALL=C`) on fixed-seed synthetic data: a metadata-only Seurat object, and
 VisiumV2 slices read with `Read10X_Image` from synthetic lowres/hires PNGs
 (48 x 48, 96 x 96, and a non-square 48 x 80 lowres image) and scale factors.

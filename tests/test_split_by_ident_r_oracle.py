@@ -100,7 +100,7 @@ def test_split_by_ident_matches_r(tmp_path, name):
     obs.drop(columns='sample_id').rename(columns=_R_NAMES).rename_axis('cell').reset_index().to_csv(tmp_path / 'obs.tsv', sep='\t', index=False, float_format='%.17g')
     (tmp_path / 'oracle.R').write_text(f'''suppressPackageStartupMessages({{library(Seurat); library(Matrix); library(jsonlite)}})
 source("{R_SOURCE}")
-source("{R_SOURCE.with_name('run_seurat_qc_report.R')}")
+source("{R_SOURCE.with_name('run_qc_report.R')}")
 t <- read.delim("m.tsv"); obs <- read.delim("obs.tsv", stringsAsFactors = FALSE, check.names = FALSE)
 genes <- c({",".join(f'"{g}"' for g in GENES)})
 mat <- sparseMatrix(i = t$i, j = t$j, x = t$x, dims = c(length(genes), nrow(obs)), dimnames = list(genes, obs$cell))

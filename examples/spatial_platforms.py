@@ -14,7 +14,7 @@ from scipy import io, sparse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
 from sctidy.sc_tidy_object import ScTidyObject
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
 
 with tempfile.TemporaryDirectory(prefix='sctidy-spatial-') as temporary:
     root = Path(temporary)
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='sctidy-spatial-') as temporary:
         obj = obj.NormalizeData(source='layer:counts')
         prepared = prepare_seurat_spatial(obj, coordinate_key='spatial',
                                           features=['toy1'], source='layer:lognorm')
-        plot = plot_seurat_spatial(prepared, y_direction='down')
+        plot = plot_spatial(prepared, y_direction='down')
         figure = plot.draw()
         destination = root / f'{a.obs.platform.iloc[0]}.png'
         plot.save(destination, verbose=False)

@@ -1,4 +1,4 @@
-"""R oracles for annotate_seurat_clusters.R and map_seurat_subcluster_annotations.R
+"""R oracles for annotate_clusters.R and map_seurat_subcluster_annotations.R
 (sourced in the reference R environment, R 4.6.2 / Seurat 6.0.1, on small synthetic Seurat objects built in tmp).
 R stores labels as character; Python keeps typed values, so comparisons are on
 string labels with NA preserved.
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_annotation import annotate_seurat_clusters
+from sctidy.sc_annotation import annotate_clusters
 from sctidy.sc_annotation_transfer import transfer_cell_labels
 
 RSCRIPT = _paths.RSCRIPT
@@ -66,12 +66,12 @@ def test_annotate_seurat_clusters_matches_r(tmp_path, name, as_factor):
     if as_factor:
         r_vals = f'factor({r_vals})'
     r_map = 'c(' + ','.join(f'"{k}"="{v}"' for k, v in mapping.items()) + ')'
-    out = _run(tmp_path, f'''source("{RDIR / 'annotate_seurat_clusters.R'}")
+    out = _run(tmp_path, f'''source("{RDIR / 'annotate_clusters.R'}")
 s <- mk(c({",".join(f'"{c}"' for c in cells)}), list(cl = {r_vals}))
-s <- annotate_seurat_clusters(s, "cl", {r_map}, annotation_column = "cell_type", unmatched_value = "{unmatched}")
+s <- annotate_clusters(s, "cl", {r_map}, annotation_column = "cell_type", unmatched_value = "{unmatched}")
 writeLines(jsonlite::toJSON(list(v = s$cell_type), na = "null"), "out.json")''')
     values = pd.Categorical(CLUSTERS) if as_factor else pd.array(CLUSTERS, dtype=object)
-    got = annotate_seurat_clusters(_adata(cells, {'cl': values}), 'cl', mapping,
+    got = annotate_clusters(_adata(cells, {'cl': values}), 'cl', mapping,
                                    unmatched_value=unmatched)
     assert _labels(got.obs['cell_type']) == out['v']
 
@@ -79,12 +79,12 @@ writeLines(jsonlite::toJSON(list(v = s$cell_type), na = "null"), "out.json")''')
 def test_annotate_numeric_clusters_match_r(tmp_path):
     values = [0, 1, 2, 10, 1, 3]
     cells = [f'c{i}' for i in range(len(values))]
-    out = _run(tmp_path, f'''source("{RDIR / 'annotate_seurat_clusters.R'}")
+    out = _run(tmp_path, f'''source("{RDIR / 'annotate_clusters.R'}")
 s <- mk(c({",".join(f'"{c}"' for c in cells)}), list(cl = c({",".join(map(str, values))})))
-s <- annotate_seurat_clusters(s, "cl", c("1" = "B", "10" = "X"))
+s <- annotate_clusters(s, "cl", c("1" = "B", "10" = "X"))
 writeLines(jsonlite::toJSON(list(v = s$cell_type), na = "null"), "out.json")''')
     for col in (np.array(values, dtype=int), np.array(values, dtype=float)):
-        got = annotate_seurat_clusters(_adata(cells, {'cl': col}), 'cl', {'1': 'B', '10': 'X'})
+        got = annotate_clusters(_adata(cells, {'cl': col}), 'cl', {'1': 'B', '10': 'X'})
         assert _labels(got.obs['cell_type']) == out['v']
 
 

@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial as prepare, plot_seurat_spatial as plot
+from sctidy.sc_spatial_plotting import prepare_seurat_spatial as prepare, plot_spatial as plot
 from sctidy.sc_integration import _copy_uns
 from sctidy.sc_tidy_object import ScTidyObject
 

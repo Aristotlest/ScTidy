@@ -1,5 +1,5 @@
-"""R oracle: sc_composition_plotting (prepare/plot_seurat_cell_type_percentage)
-vs the unchanged r_scripts/plot_seurat_cell_type_percentage.R (Seurat 6.0.1 /
+"""R oracle: sc_composition_plotting (prepare/plot_cell_type_percentage)
+vs the unchanged r_scripts/plot_cell_type_percentage.R (Seurat 6.0.1 /
 ggplot2 4.0.4 in the reference R environment, R 4.6.2, LC_ALL=C; tmp files only).
 
 Parity means the COMPUTED plot data and specification, not pixels. R extracts
@@ -8,8 +8,8 @@ boundary segments: x/xend/y/yend; labels: x/y/label), PANEL layout, fill
 legend (breaks, title, colours, reverse), y breaks/labels/limits, per-panel x
 labels, titles and legend position. The Python side builds the plotnine figure
 (deepcopy + _build) and compares the same items. Strings/order/NA/colours are
-exact; floats rtol 1e-10. The deprecated R wrapper plot_cell_type_percentage()
-is checked to build exactly like the canonical call that Python reproduces.
+exact; floats rtol 1e-10. The R script and the Python API expose only the canonical
+function and the `color_values` argument.
 
 One R defect is asserted rather than copied: R's long-double cumsum can put
 the top of a 100% stack at 100.00000000000001, and scale_y_continuous(limits =
@@ -29,10 +29,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_composition_plotting import plot_seurat_cell_type_percentage, prepare_seurat_cell_type_percentage
+from sctidy.sc_composition_plotting import plot_cell_type_percentage, prepare_seurat_cell_type_percentage
 
 RSCRIPT = _paths.RSCRIPT
-R_SOURCE = _paths.r_script('plot_seurat_cell_type_percentage.R')
+R_SOURCE = _paths.r_script('plot_cell_type_percentage.R')
 pytestmark = pytest.mark.skipif(not (os.path.exists(RSCRIPT) and R_SOURCE.exists()),
                                 reason='reference R or r_scripts missing')
 
@@ -97,12 +97,6 @@ CASES = {
                             cell_type_order=['B cell'], bar_width=.5),
     'facet_single_group': dict(group_column='one', cell_type_column='celltype', facet_column='site'),
 }
-# The deprecated wrapper (default group_column 'group') must equal the canonical call.
-WRAPPER = {'wrapper_default': dict(group_column='orig.ident', cell_type_column='celltype',
-                                   color_values={'DC': '#00FF00'}, group_order=['S3']),
-           'wrapper_colors_facet': dict(group_column='orig.ident', cell_type_column='celltype',
-                                        colors=['#0000FF', '#00FF00', '#FF0000', '#FFFF00', '#00FFFF'],
-                                        facet_column='condition', show_line=False)}
 ERRORS = {
     'na_label': dict(cell_type_column='ctype_na'),
     'blank_label': dict(cell_type_column='ctype_blank'),
@@ -160,7 +154,7 @@ build <- function(p) {
        data = enc(p$data))
 }
 err <- function(expr) tryCatch({ suppressWarnings(suppressMessages(force(expr))); FALSE }, error = function(e) TRUE)
-res <- list(cases = list(), wrapper = list(), errors = list())
+res <- list(cases = list(), errors = list())
 @BODY@
 invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
 writeLines(toJSON(res, auto_unbox = FALSE, null = "null", digits = NA), "out.json", useBytes = TRUE)
@@ -189,15 +183,9 @@ def _r_body():
     lines = []
     for name, kw in CASES.items():
         lines.append(f'res$cases[["{name}"]] <- build(suppressWarnings(suppressMessages('
-                     f'{_call("plot_seurat_cell_type_percentage", kw)})))')
-    for name, kw in WRAPPER.items():
-        canonical = {('color_values' if k == 'colors' else k): v for k, v in kw.items()}
-        lines.append(f'w <- build(suppressWarnings(suppressMessages({_call("plot_cell_type_percentage", kw)})))')
-        lines.append(f'c0 <- build(suppressWarnings(suppressMessages('
-                     f'{_call("plot_seurat_cell_type_percentage", canonical)})))')
-        lines.append(f'res$wrapper[["{name}"]] <- list(same = identical(w, c0), build = c0)')
+                     f'{_call("plot_cell_type_percentage", kw)})))')
     for name, kw in ERRORS.items():
-        lines.append(f'res$errors[["{name}"]] <- err({_call("plot_seurat_cell_type_percentage", kw)})')
+        lines.append(f'res$errors[["{name}"]] <- err({_call("plot_cell_type_percentage", kw)})')
     return '\n'.join(lines)
 
 
@@ -281,15 +269,15 @@ def _split(kw):
     prep = {('groupby' if k == 'group_column' else k): kw[k] for k in (
         'group_column', 'cell_type_column', 'group_order', 'cell_type_order', 'facet_column') if k in kw}
     prep.setdefault('groupby', 'orig.ident')
-    plot = {('color_values' if k == 'colors' else k): v for k, v in kw.items()
-            if k in ('color_values', 'colors', 'show_value', 'show_line', 'bar_width', 'legend_position', 'title')}
+    plot = {k: v for k, v in kw.items()
+            if k in ('color_values', 'show_value', 'show_line', 'bar_width', 'legend_position', 'title')}
     return prep, plot
 
 
 def _py(meta, kw):
     prep, plot = _split(kw)
     prepared = _quiet(prepare_seurat_cell_type_percentage, meta, **prep)
-    return prepared, _quiet(plot_seurat_cell_type_percentage, prepared, **plot)
+    return prepared, _quiet(plot_cell_type_percentage, prepared, **plot)
 
 
 def _check(meta, kw, w, label):
@@ -378,14 +366,6 @@ def _check(meta, kw, w, label):
 def test_cell_type_percentage_matches_r(oracle, name):
     meta, want = oracle
     _check(meta, CASES[name], want['cases'][name], name)
-
-
-@pytest.mark.parametrize('name', list(WRAPPER))
-def test_deprecated_wrapper_equals_canonical_call(oracle, name):
-    meta, want = oracle
-    w = want['wrapper'][name]
-    assert w['same'] == [True], name
-    _check(meta, WRAPPER[name], w['build'], name)
 
 
 @pytest.mark.parametrize('name', list(ERRORS))

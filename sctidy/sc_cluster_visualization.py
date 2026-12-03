@@ -1,7 +1,7 @@
 """Read-only transitions between adjacent clustering partitions on an explicit embedding.
 
 The plotted overlay is ``sc_clustree_plotting.prepare_clustree_overlay`` /
-``plot_seurat_clustree_overlay`` (R ``plot_seurat_clustree_overlay.R`` parity).
+``plot_clustree_overlay`` (R ``plot_clustree_overlay.R`` parity).
 
 Arrows are partition intersections, never lineage or pseudotime. No clustering,
 identity selection, plotting configuration or file output is performed here.

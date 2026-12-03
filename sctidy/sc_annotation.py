@@ -54,7 +54,7 @@ def _group_value(value):
 
 
 @single_threaded
-def annotate_seurat_clusters(data, cluster_column, cluster_annotations, *,
+def annotate_clusters(data, cluster_column, cluster_annotations, *,
                              annotation_column='cell_type', unmatched_value='original',
                              overwrite=True, inplace=False):
     """Map R-style cluster labels, including the explicit ``unassigned`` key.
@@ -87,8 +87,8 @@ def annotate_seurat_clusters(data, cluster_column, cluster_annotations, *,
 
     Examples
     --------
-    >>> from sctidy.sc_annotation import annotate_seurat_clusters
-    >>> adata = annotate_seurat_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
+    >>> from sctidy.sc_annotation import annotate_clusters
+    >>> adata = annotate_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
     """
     from sctidy.sc_annotation_transfer import _native
     from sctidy.sc_tidy_object import ScTidyObject

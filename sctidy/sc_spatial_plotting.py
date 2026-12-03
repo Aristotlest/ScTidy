@@ -1,6 +1,6 @@
 """Read-only spatial coordinates and explicitly mapped image plotnine rendering.
 
-Plot-data parity target: ``r_scripts/plot_seurat_spatial.R`` (Seurat 6.0.1
+Plot-data parity target: ``r_scripts/plot_spatial.R`` (Seurat 6.0.1
 ``SpatialDimPlot``/``SpatialFeaturePlot`` for image objects, otherwise the
 metadata-coordinate fallback). See ``docs/SPATIAL_PLOTTING.md`` for the
 verified oracle scope; caller-registered images (``image_mapping`` /
@@ -23,7 +23,7 @@ from sctidy._rplot_scales import (R_VIRIDIS_256, r_colour_ramp, r_color_ramp_pal
 from sctidy._r_random import _RUnif, _r_sample  # noqa: F401  (shared R RNG port; tests use ssp._r_sample)
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
-__all__ = ['prepare_seurat_spatial', 'plot_seurat_spatial']
+__all__ = ['prepare_seurat_spatial', 'plot_spatial']
 
 _R_INT_MAX = 2147483647
 # RColorBrewer "Spectral" (11) reversed: Seurat:::SpatialColors' colorRampPalette input.
@@ -151,7 +151,7 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
     order and image_mapping are rejected, every coordinate must be finite,
     sampled categories nonmissing and nonblank, sampled features finite.
     facet_column is supported there (R forces Seurat ``crop = FALSE``; see
-    ``plot_seurat_spatial``).
+    ``plot_spatial``).
 
     For multiple libraries/images, supply library_column and image_mapping:
     {image_id: {'library': obs_library_id, 'coordinate_unit': unit,
@@ -162,7 +162,7 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
     Coordinates are never transformed or combined. Sampling remains global;
     any image/feature without selected valid rows raises an explicit error.
 
-    facet_column (R plot_seurat_spatial) names one categorical obs column with
+    facet_column (R plot_spatial) names one categorical obs column with
     nonmissing nonblank labels; it sets split_by to that column (split_by, if
     given, must select the same column) and orders Split by its levels.
     Otherwise Split levels are the categories of a categorical column or the
@@ -497,7 +497,7 @@ def _plot_images(prepared, *, y_direction, image, image_extent, **kwargs):
             single = dict(prepared, panels={name: part}, _shared_levels=shared_levels)
             single.pop('image_mapping')
             options['title'] = f"{kwargs['title'] if kwargs['title'] is not None else name} | {image_id} [{spec['coordinate_unit']}]"
-            p = plot_seurat_spatial(single, y_direction=spec['y_direction'],
+            p = plot_spatial(single, y_direction=spec['y_direction'],
                                     image=spec['image'], image_extent=spec['image_extent'], **options)
             if shared_limits is not None:
                 p.scales.get_scales('color').limits = shared_limits
@@ -679,10 +679,10 @@ def _spot_geom(image, spot_npc, crop=True):
 
 
 @single_threaded
-def plot_seurat_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=.8,
+def plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=.8,
         color_values=None, expression_range=None, expression_colors=None,
         plot_n_columns=None, title=None, image=None, image_extent=None):
-    """Draw prepared panels as R ``plot_seurat_spatial`` would; never save.
+    """Draw prepared panels as R ``plot_spatial`` would; never save.
 
     Metadata-coordinate fallback (R branch without a Seurat image): points in
     R's sampled order (``order = TRUE`` then stably sorts features), missing/
@@ -763,8 +763,8 @@ def plot_seurat_spatial(prepared, *, y_direction=None, point_size=1, point_alpha
 
     Examples
     --------
-    >>> from sctidy.sc_spatial_plotting import plot_seurat_spatial
-    >>> fig = plot_seurat_spatial(prepared, y_direction='down', point_size=1)
+    >>> from sctidy.sc_spatial_plotting import plot_spatial
+    >>> fig = plot_spatial(prepared, y_direction='down', point_size=1)
     """
     if 'image_mapping' in prepared:
         return _plot_images(prepared, y_direction=y_direction, image=image,

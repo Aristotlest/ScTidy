@@ -10,7 +10,7 @@ Runnable synthetic example: `examples/native_clustree_auc.py`.
 `sc_clustree_plotting.prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_',
 reduction='umap', components=(0, 1), library_column=None)` returns `cells`,
 `nodes`, `edges`, `resolutions`, and explicit embedding/library metadata.
-`plot_seurat_clustree_overlay` accepts those scientific parameters plus display
+`plot_clustree_overlay` accepts those scientific parameters plus display
 options and returns those same fields plus `plot` (plotnine ggplot).
 
 - `components` is **zero-based**, unlike R dims. Existing coordinates must be finite.

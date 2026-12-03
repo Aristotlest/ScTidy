@@ -224,7 +224,7 @@ def test_bad_matrix(tmp_path, problem):
 
 def test_image_transform_and_optin(tmp_path):
     from matplotlib.image import imsave
-    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
     root = fixture_10x(tmp_path / 'outs')
     folder = root / 'spatial'
     imsave(folder / 'tissue_hires_image.png', np.zeros((20, 40, 3)))
@@ -236,7 +236,7 @@ def test_image_transform_and_optin(tmp_path):
     entry = a.uns['spatial']['s']
     np.testing.assert_allclose(entry['metadata']['image_extent_fullres'], [-5, 395, -5, 195])
     prepared = prepare_seurat_spatial(a, coordinate_key='spatial', features=['g1'], source='layer:counts')
-    plot = plot_seurat_spatial(prepared, y_direction='down', image=entry['images']['hires'],
+    plot = plot_spatial(prepared, y_direction='down', image=entry['images']['hires'],
                                image_extent=entry['metadata']['image_extent_fullres'])
     fig = plot.draw()
     assert len(fig.axes[0].images) == 1
@@ -249,7 +249,7 @@ def test_image_transform_and_optin(tmp_path):
 @pytest.mark.parametrize('platform', ['visium', 'hd', 'stereoseq'])
 def test_existing_qc_normalize_plot(tmp_path, platform):
     from sctidy.sc_tidy_object import ScTidyObject
-    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
     if platform == 'visium':
         a = read_visium(fixture_10x(tmp_path / 'outs'), sample_id='s')
     elif platform == 'hd':
@@ -266,7 +266,7 @@ def test_existing_qc_normalize_plot(tmp_path, platform):
     assert 'lognorm' in normalized.adata.layers
     np.testing.assert_array_equal(normalized.adata.layers['counts'].toarray(), original.X.toarray())
     prepared = prepare_seurat_spatial(normalized, coordinate_key='spatial', features=['g1'], source='layer:lognorm')
-    plot = plot_seurat_spatial(prepared, y_direction='down')
+    plot = plot_spatial(prepared, y_direction='down')
     fig = plot.draw()
     assert fig.axes
     plot.save(tmp_path / f'{platform}.png', verbose=False)

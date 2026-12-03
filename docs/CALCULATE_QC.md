@@ -1,6 +1,6 @@
 # CalculateQC：仅每细胞 counts QC
 
-另有 R pattern 入口 `add_seurat_qc_metrics(data, *, source, species='human', mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)`。它对显式 counts 源按 human（`^MT-`）/mouse（`^mt-`）大小写敏感基因名 pattern 计算百分比，不使用下述 feature flags。零总量返回 NaN；`preserve_existing_mitochondrial=True` 保留已有 mt 列并将其排除在覆盖碰撞检查之外。False 覆盖策略仅检查实际写入的列，输入默认不变。不保存文件。R `run_seurat_qc_report.R` 不计算这些百分比，只读取已有 metadata 列；其 Python 对应 `sc_qc_filter.preview_seurat_qc/filter_seurat_qc/run_seurat_qc_report`（见 [FILTER_QC.md](FILTER_QC.md#r-run_seurat_qc_reportr-入口)）直接使用本函数写入的 `pct_mt` 等列。
+另有 R pattern 入口 `add_qc_metrics(data, *, source, species='human', mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)`。它对显式 counts 源按 human（`^MT-`）/mouse（`^mt-`）大小写敏感基因名 pattern 计算百分比，不使用下述 feature flags。零总量返回 NaN；`preserve_existing_mitochondrial=True` 保留已有 mt 列并将其排除在覆盖碰撞检查之外。False 覆盖策略仅检查实际写入的列，输入默认不变。不保存文件。R `run_qc_report.R` 不计算这些百分比，只读取已有 metadata 列；其 Python 对应 `sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report`（见 [FILTER_QC.md](FILTER_QC.md#r-run_seurat_qc_reportr-入口)）直接使用本函数写入的 `pct_mt` 等列。
 
 基础第 3 项 CalculateQC 契约。本页只描述 CalculateQC，不覆盖后续独立 FilterQC；FilterQC/MAD 见 [FILTER_QC.md](FILTER_QC.md)。
 

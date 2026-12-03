@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from anndata import AnnData
 from scipy.sparse import csr_matrix
-from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
 
 adata = AnnData(
     csr_matrix(np.log1p([[0., 2.], [1., 3.], [4., 0.], [6., 1.]])),
@@ -17,6 +17,6 @@ dotplot_table = prepare_seurat_dotplot(
     input_scale='log1p', group_order=['T','Myeloid'], scale=True, scale_min=0, scale_max=2.5,
 )
 # Inspect n_valid/n_missing and avg_exp alongside the color values.
-dotplot = plot_seurat_dotplot(
+dotplot = plot_dotplot(
     dotplot_table, point_size=10, x_axis_text_angle=45, title='Expression by cell type',
 )

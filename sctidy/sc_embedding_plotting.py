@@ -12,7 +12,7 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
         features=None, source=None, split_by=None, split_levels=None,
         filter_unassigned=False, order=True, facet_column=None):
-    """Return named df/counts/medians plus display metadata (R plot_seurat_umap data).
+    """Return named df/counts/medians plus display metadata (R plot_umap data).
 
     Exactly one categorical obs column or ONE continuous feature is required
     (a sequence of features returns ``{'feature_panels': {name: prepared}}``).
@@ -23,7 +23,7 @@ def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
     CJK Unified Ideographs, other characters use a warned codepoint fallback).
     Cells with nonfinite coordinates or (continuous) values are kept in df with
     selected=False, as R drops them before drawing; their count is 'n_invalid'
-    and plot_seurat_umap warns 'Removed n cells ...'. split_levels selects and
+    and plot_umap warns 'Removed n cells ...'. split_levels selects and
     orders panels; otherwise first appearance (or facet_column levels).
     Axis names are the obsm DataFrame's first two column names, else
     '<reduction>_1/2', e.g. 'umap_1' (R colnames(Embeddings) / paste0(reduction, '_', 1:2)).
@@ -31,7 +31,7 @@ def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
     All original obs metadata remain prefixed; no expression transforms,
     embedding recalculation or automatic saving.
 
-    facet_column (R plot_seurat_umap) names one categorical obs column with
+    facet_column (R plot_umap) names one categorical obs column with
     nonmissing nonblank labels; it sets split_by to that column (split_by, if
     given, must select the same column) and orders Split by its levels.
     With several features it is kept for every feature panel, so panels follow
@@ -180,7 +180,7 @@ def _embedding_xy(adata, reduction):
 
     R: Embeddings(object, reduction)[, 1:2]; dimension names are
     colnames(...)[1:2], else paste0(reduction, '_', 1:2). Invalid coordinates
-    are dropped later (selected=False), as plot_seurat_umap.R does.
+    are dropped later (selected=False), as plot_umap.R does.
     """
     from scipy import sparse
     from sctidy._api_utils import resolve_reduction
@@ -208,11 +208,11 @@ def _embedding_xy(adata, reduction):
 
 
 @single_threaded
-def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
+def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
         color_values=None, expression_range=None, expression_colors=None,
         label_repel=True, show_counts=True, count_position=25,
         axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None):
-    """Plot prepared coordinates with R plot_seurat_umap's layers and scales.
+    """Plot prepared coordinates with R plot_umap's layers and scales.
 
     Categorical: default ggplot hue palette, or color_values (named: partial,
     defaults hue over all levels; unnamed: first n), median labels (adjustText
@@ -220,9 +220,9 @@ def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
     count/percent annotations. Continuous: R Lab-interpolated viridis(256) or
     expression_colors gradient; expression_range sets limits with squish.
     label_repel/show_counts are ignored for continuous features (as in R).
-    Count labels sit at x = max(<reduction>_1) - count_position (whole plot, as in R);
-    their y steps over each facet panel's own drawn <reduction>_2 range (deliberate
-    deviation: R uses the whole-plot range for every panel).
+    Count labels are one multi-line block per panel at
+    x = max(<reduction>_1) - count_position, y = max(<reduction>_2) (whole plot,
+    as in R), with one line per category in category order.
     Multiple features: one titled panel per feature, plot_n_columns per row.
 
     Parameters
@@ -244,9 +244,9 @@ def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
     label_repel : default True
         Bool; draw median group labels (categorical; skipped for ``reduction='spatial'``).
     show_counts : default True
-        Bool; draw per-group count/percent labels (categorical).
+        Bool; draw one multi-line count/percent block per panel (categorical).
     count_position : default 25
-        Offset subtracted from the maximum x coordinate to place count labels.
+        Offset subtracted from the maximum x coordinate to place the count block.
     axis_labels : default True
         Bool; show axis titles from ``dim_names``.
     facet_n_columns : default None
@@ -262,16 +262,16 @@ def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
 
     Examples
     --------
-    >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_seurat_umap
+    >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
     >>> prepared = prepare_seurat_umap(adata, features='CD3E', source='layer:lognorm')
-    >>> fig = plot_seurat_umap(prepared, point_size=0.3)
+    >>> fig = plot_umap(prepared, point_size=0.3)
     """
     if plot_n_columns is not None:
         from sctidy.sc_regulon_io import _positive_int
         _positive_int(plot_n_columns, 'plot_n_columns')
     if 'feature_panels' in prepared:
         from plotnine import ggtitle
-        panels=[plot_seurat_umap(panel,point_size=point_size,point_alpha=point_alpha,
+        panels=[plot_umap(panel,point_size=point_size,point_alpha=point_alpha,
             color_values=color_values,expression_range=expression_range,expression_colors=expression_colors,
             label_repel=label_repel,show_counts=show_counts,count_position=count_position,
             axis_labels=axis_labels,facet_n_columns=facet_n_columns,legend_position=legend_position)
@@ -294,9 +294,9 @@ def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
     from sctidy._rplot_scales import R_GREY50, R_VIRIDIS_256, r_hue_pal, scale_color_r_gradientn
     n_invalid=int(prepared.get('n_invalid',0))
     if n_invalid:
-        # R plot_seurat_umap message; ggplot2-style "Removed n rows".
+        # R plot_umap message; ggplot2-style "Removed n rows".
         warnings.warn(f'Removed {n_invalid} cells with nonfinite coordinates or values '
-                      '(not drawn, as in R plot_seurat_umap).',UserWarning,skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+                      '(not drawn, as in R plot_umap).',UserWarning,skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     frame=prepared['df'].loc[prepared['df'].selected].copy()
     xcol,ycol=f"{prepared['reduction']}_1",f"{prepared['reduction']}_2"
     p=ggplot(frame,aes(xcol,ycol,color='ColorValue'))+geom_point(size=size,alpha=alpha)
@@ -340,22 +340,27 @@ def plot_seurat_umap(prepared, *, point_size=.5, point_alpha=.6,
                 inherit_aes=False,adjust_text={'arrowprops':{'arrowstyle':'-','color':'#7F7F7F'}},
                 size=4*_PT,fontweight='bold',color='black')
         if show_counts:
-            counts=prepared['counts'].copy(deep=True)
-            # x as in R: max(<reduction>_1) of the whole plot - count_position.
-            counts['_x']=float(frame[xcol].max())-count_position
-            counts['_y']=np.nan
-            # Deliberate deviation from R: R steps y over the whole-plot Dim_2
-            # range; Python applies R's formula per facet panel, to that panel's
-            # drawn cells: max(y) - (i - 1) * diff(range(y)) / max(n - 1, 1).
+            drawn=frame.loc[frame.selected]
+            counts=prepared['counts']
+            # R: one geom_text row per panel, lines joined with "\n"; x/y from
+            # max(Dim_1)/max(Dim_2) of the drawn cells minus count_position.
+            # Panels follow the counts row order (R factor level order); the
+            # non-split case has one block and no facet column, as in R.
             split=prepared['split_by'] is not None
-            parts=counts.groupby('Split',observed=True,sort=False) if split else [(None,counts)]
-            for level,part in parts:
-                y=frame[ycol][frame.Split==level] if split else frame[ycol]
-                hi=float(y.max());span=float(y.max()-y.min())
-                counts.loc[part.index,'_y']=hi-np.arange(len(part))*span/max(len(part)-1,1)
-            counts['label']=[f'{g}: {pct:.2f}% {n/1000:.2f}k' for g,pct,n in zip(counts.ColorValue,counts.percent,counts.n)]
-            p=p+geom_text(counts,aes('_x','_y',label='label'),inherit_aes=False,ha='left',size=5*_PT,
-                          color='black')
+            groups=counts.groupby('Split',observed=True,sort=False) if split else [(None,counts)]
+            blocks=[]
+            for level,part in groups:
+                lines=[f'{g}: {pct:.2f}% {n/1000:.2f}k'
+                       for g,pct,n in zip(part.ColorValue,part.percent,part.n)]
+                blocks.append({'Split':level,'label':'\n'.join(lines)} if split else {'label':'\n'.join(lines)})
+            blocks=pd.DataFrame(blocks)
+            if split:
+                # Keep R's factor level order for the facet panels.
+                blocks['Split']=pd.Categorical(blocks.Split,categories=counts.Split.cat.categories,ordered=True)
+            blocks['_x']=float(drawn[xcol].max())-count_position
+            blocks['_y']=float(drawn[ycol].max())
+            p=p+geom_text(blocks,aes('_x','_y',label='label'),inherit_aes=False,ha='left',va='top',
+                          size=5*_PT,lineheight=1.2,color='black')
         p=p+guides(color=guide_legend(override_aes={'size':4}))
     if prepared['split_by'] is not None:
         p=p+facet_wrap('~Split',ncol=facet_n_columns or min(4,frame.Split.nunique()))

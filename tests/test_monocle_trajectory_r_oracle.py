@@ -23,7 +23,7 @@ Covered (one R run per engine, module fixtures):
   table, boundary table with marker columns, cell groups, trajectory and
   composition layers (markers, merged labels, dashed cuts, percent labels,
   reversed axis), automatic and replayed binning, R errors.
-- map_seurat_umap_to_monocle3: R error order/messages and subsetting.
+- map_umap_to_monocle3: R error order/messages and subsetting.
 - plot_monocle3_trajectory / plot_monocle_trajectory (monocle3) on an injected
   UMAP + principal graph (monocle3 plot_cells): cell/underlayer points, graph,
   root/branch/leaf/principal-point labels, group labels, plasma pseudotime
@@ -60,7 +60,7 @@ import pandas as pd
 import pytest
 
 from sctidy.monocle2_trajectory import order_monocle2_cells, run_monocle2_trajectory
-from sctidy.monocle3_trajectory import map_seurat_umap_to_monocle3
+from sctidy.monocle3_trajectory import map_umap_to_monocle3
 from sctidy.monocle_trajectory_plotting import (plot_monocle2_trajectory, plot_monocle3_trajectory,
                                          plot_monocle_trajectory, prepare_monocle_trajectory)
 from sctidy.pseudotime_composition_plotting import plot_monocle2_pseudotime_composition_breakpoints
@@ -203,12 +203,12 @@ m <- read.csv("m3_cells.csv", row.names = 1, stringsAsFactors = FALSE)
 cds <- suppressWarnings(new_cell_data_set(x, cell_metadata = m[c("celltype", "batch")],
   gene_metadata = data.frame(gene_short_name = rownames(x), row.names = rownames(x))))
 out <- list(map_errors = list(
-  flag = err(api$map_seurat_umap_to_monocle3(cds, "umap.csv", overwrite = NA)),
-  file = err(api$map_seurat_umap_to_monocle3(cds, "missing.csv")),
-  columns = err(api$map_seurat_umap_to_monocle3(cds, "badcols.csv")),
-  disjoint = err(api$map_seurat_umap_to_monocle3(cds, "disjoint.csv"))))
-mapped <- suppressMessages(api$map_seurat_umap_to_monocle3(cds, "umap.csv"))
-out$map_errors$exists <- err(api$map_seurat_umap_to_monocle3(mapped, "umap.csv", overwrite = FALSE))
+  flag = err(api$map_umap_to_monocle3(cds, "umap.csv", overwrite = NA)),
+  file = err(api$map_umap_to_monocle3(cds, "missing.csv")),
+  columns = err(api$map_umap_to_monocle3(cds, "badcols.csv")),
+  disjoint = err(api$map_umap_to_monocle3(cds, "disjoint.csv"))))
+mapped <- suppressMessages(api$map_umap_to_monocle3(cds, "umap.csv"))
+out$map_errors$exists <- err(api$map_umap_to_monocle3(mapped, "umap.csv", overwrite = FALSE))
 out$map <- list(cells = colnames(mapped), umap = num(SingleCellExperiment::reducedDims(mapped)$UMAP),
                 reductions = names(SingleCellExperiment::reducedDims(mapped)))
 out$no_pseudotime <- err(api$plot_monocle3_trajectory(mapped, "pseudotime"))
@@ -680,18 +680,18 @@ def test_map_seurat_umap_errors_and_subset(m3):
     e = w['map_errors']
     for key, kw in (('flag', dict(overwrite=None)), ('columns', {}), ('disjoint', {})):
         name = {'flag': 'umap.csv', 'columns': 'badcols.csv', 'disjoint': 'disjoint.csv'}[key]
-        assert _message(map_seurat_umap_to_monocle3, adata, tmp / name, **kw) == e[key][0], key
+        assert _message(map_umap_to_monocle3, adata, tmp / name, **kw) == e[key][0], key
     missing = tmp / 'missing.csv'
-    assert _message(map_seurat_umap_to_monocle3, adata, missing) == e['file'][0].replace('missing.csv', str(missing))
-    mapped = map_seurat_umap_to_monocle3(adata, tmp / 'umap.csv')
+    assert _message(map_umap_to_monocle3, adata, missing) == e['file'][0].replace('missing.csv', str(missing))
+    mapped = map_umap_to_monocle3(adata, tmp / 'umap.csv')
     assert mapped.obs_names.tolist() == w['map']['cells']
     _close(mapped.obsm['X_umap'].ravel(order='F'), w['map']['umap'], 'X_umap')
-    assert _message(map_seurat_umap_to_monocle3, mapped, tmp / 'umap.csv', overwrite=False) == e['exists'][0]
+    assert _message(map_umap_to_monocle3, mapped, tmp / 'umap.csv', overwrite=False) == e['exists'][0]
     assert adata.n_obs == 60 and 'X_umap' not in adata.obsm
 
 
 def _m3_prepared(m3, with_pseudotime=True):
-    mapped = map_seurat_umap_to_monocle3(m3['adata'], m3['tmp'] / 'umap.csv')
+    mapped = map_umap_to_monocle3(m3['adata'], m3['tmp'] / 'umap.csv')
     coords = pd.DataFrame(mapped.obsm['X_umap'], index=mapped.obs_names, columns=['x', 'y'])
     meta = mapped.obs[['celltype', 'batch']].astype(object).copy()
     if with_pseudotime:

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from anndata import AnnData
 from pandas.testing import assert_frame_equal
-from sctidy.sc_embedding_plotting import prepare_seurat_umap as prepare, plot_seurat_umap as plot
+from sctidy.sc_embedding_plotting import prepare_seurat_umap as prepare, plot_umap as plot
 
 
 def data():
@@ -52,7 +52,7 @@ def test_split_categorical_partial_palette_counts_draw_save():
     assert len(p.layout.layout)==2
     # R layer order: points, median labels (label_repel=TRUE default), count text.
     assert p.layers[1]._data.ColorValue.tolist()==n['medians'].ColorValue.tolist()
-    assert p.layers[2]._data.n.sum()==6
+    assert len(p.layers[2]._data)==2   # one count block per panel
     with tempfile.TemporaryDirectory() as d:
         f=Path(d)/'umap.png';p.save(f,width=6,height=4,dpi=80,verbose=False)
         assert f.stat().st_size>1000
@@ -64,17 +64,16 @@ def test_split_categorical_partial_palette_counts_draw_save():
     assert_frame_equal(n['df'],before)
 
 
-def test_count_labels_step_over_each_panel_range():
-    # Deliberate deviation from R (whole-plot Dim_2 range): y steps over the
-    # panel's own drawn cells; x = max(Dim_1) of the whole plot - count_position.
+def test_count_labels_one_multiline_block_per_panel():
+    # R: one geom_text row per panel; lines joined with "\n" in category order;
+    # x = max(Dim_1) - count_position, y = max(Dim_2) over the drawn cells.
     n=prepare(data(),cell_type_column='celltype',split_by='patient',filter_unassigned=True)
     p=plot(n,count_position=1,label_repel=False)
     p.draw()
     counts=p.layers[1]._data
-    np.testing.assert_allclose(counts._x,[3,3,3,3])      # max drawn Dim_1 (e: 4) - 1
-    got={(s,c):y for s,c,y in zip(counts.Split,counts.ColorValue,counts._y)}
-    # P1 draws a (0,0) and b (1,2): y range [0, 2]; P2 draws d (3,4), e (4,3): [3, 4].
-    assert got==pytest.approx({('P1','2'):2.,('P1','10'):0.,('P2','2'):4.,('P2','10'):3.})
+    np.testing.assert_allclose(counts._x,[3,3])      # max drawn Dim_1 (e: 4) - 1
+    np.testing.assert_allclose(counts._y,[4,4])      # max drawn Dim_2 (d: 4)
+    assert counts.label.tolist()==['2: 50.00% 0.00k\n10: 50.00% 0.00k']*2
 
 
 def test_continuous_legend_squish_does_not_change_values():

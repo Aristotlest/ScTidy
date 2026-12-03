@@ -1332,7 +1332,7 @@ class ScTidyObject:
     @single_threaded
     def PlotSeuratClustreeOverlay(self, *, prefix='seurat_louvain_res_', reduction='umap',
                                   components=(0, 1), library_column=None, **plot_options):
-        """prepare_clustree_overlay then plot_seurat_clustree_overlay; returns the plot.
+        """prepare_clustree_overlay then plot_clustree_overlay; returns the plot.
 
         Parameters
         ----------
@@ -1348,20 +1348,20 @@ class ScTidyObject:
             Optional ``obs`` column checked to contain exactly one non-missing library; ``None``
             means the caller asserts a single library.
         **plot_options
-            Forwarded to ``plot_seurat_clustree_overlay``.
+            Forwarded to ``plot_clustree_overlay``.
 
         Returns
         -------
-        the clustree overlay plot (as ``plot_seurat_clustree_overlay``).
+        the clustree overlay plot (as ``plot_clustree_overlay``).
 
         Examples
         --------
         >>> plot = obj.PlotSeuratClustreeOverlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
         """
-        from sctidy.sc_clustree_plotting import plot_seurat_clustree_overlay, prepare_clustree_overlay
+        from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
         prepared = prepare_clustree_overlay(self, prefix=prefix, reduction=reduction,
                                             components=components, library_column=library_column)
-        return plot_seurat_clustree_overlay(prepared, **plot_options)
+        return plot_clustree_overlay(prepared, **plot_options)
 
     @single_threaded
     def TransferCellLabels(self, source, *, columns, overwrite=True,

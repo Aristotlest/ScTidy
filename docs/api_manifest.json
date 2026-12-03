@@ -3511,7 +3511,7 @@
   "monocle3_trajectory": {
     "public": {
       "fit_monocle3_simpleppt": "embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01",
-      "map_seurat_umap_to_monocle3": "data, umap_coordinates_file, *, overwrite=True, inplace=False",
+      "map_umap_to_monocle3": "data, umap_coordinates_file, *, overwrite=True, inplace=False",
       "learn_monocle3_graph": "data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False",
       "order_monocle3_cells": "data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False",
       "plot_monocle3_graph": "graph, ordering=None"
@@ -3561,7 +3561,7 @@
     },
     "top_level_functions": {
       "fit_monocle3_simpleppt": "fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01)",
-      "map_seurat_umap_to_monocle3": "map_seurat_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)",
+      "map_umap_to_monocle3": "map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)",
       "learn_monocle3_graph": "learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)",
       "order_monocle3_cells": "order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)",
       "plot_monocle3_graph": "plot_monocle3_graph(graph, ordering=None)"
@@ -3735,7 +3735,7 @@
         "_seurat_batch_catalog"
       ],
       "sc_qc": [
-        "add_seurat_qc_metrics"
+        "add_qc_metrics"
       ],
       "sc_tidy_object": [
         "ScTidyObject"
@@ -4211,7 +4211,7 @@
   },
   "sc_annotation": {
     "public": {
-      "annotate_seurat_clusters": "data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False",
+      "annotate_clusters": "data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False",
       "annotate_cells_manual": "data, *, groupby, mapping, column, evidence=None, unmapped='uncertain', uncertain_label='Uncertain', overwrite=True, inplace=False",
       "summarize_celltype_qc": "data, *, sample_column, cell_type_column, qc_flag_column='qc_flag', qc_review_column='qc_review', qc_missing_column='qc_missing', doublet_column='scrublet_class', missing='error'"
     },
@@ -4245,7 +4245,7 @@
       ]
     },
     "top_level_functions": {
-      "annotate_seurat_clusters": "annotate_seurat_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)",
+      "annotate_clusters": "annotate_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)",
       "annotate_cells_manual": "annotate_cells_manual(data, *, groupby, mapping, column, evidence=None, unmapped='uncertain', uncertain_label='Uncertain', overwrite=True, inplace=False)",
       "summarize_celltype_qc": "summarize_celltype_qc(data, *, sample_column, cell_type_column, qc_flag_column='qc_flag', qc_review_column='qc_review', qc_missing_column='qc_missing', doublet_column='scrublet_class', missing='error')"
     }
@@ -4580,7 +4580,7 @@
   "sc_clustree_plotting": {
     "public": {
       "prepare_clustree_overlay": "data, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None",
-      "plot_seurat_clustree_overlay": "prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True"
+      "plot_clustree_overlay": "prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True"
     },
     "private": [
       "_r_num",
@@ -4606,7 +4606,7 @@
     },
     "top_level_functions": {
       "prepare_clustree_overlay": "prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None)",
-      "plot_seurat_clustree_overlay": "plot_seurat_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)"
+      "plot_clustree_overlay": "plot_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)"
     }
   },
   "sc_cnv": {
@@ -4660,7 +4660,7 @@
   "sc_composition_plotting": {
     "public": {
       "prepare_seurat_cell_type_percentage": "metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None",
-      "plot_seurat_cell_type_percentage": "prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None"
+      "plot_cell_type_percentage": "prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None"
     },
     "private": [
       "_missing",
@@ -4685,13 +4685,13 @@
     },
     "top_level_functions": {
       "prepare_seurat_cell_type_percentage": "prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)",
-      "plot_seurat_cell_type_percentage": "plot_seurat_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)"
+      "plot_cell_type_percentage": "plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)"
     }
   },
   "sc_dotplot": {
     "public": {
       "prepare_seurat_dotplot": "data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None",
-      "plot_seurat_dotplot": "table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF')"
+      "plot_dotplot": "table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF')"
     },
     "private": [
       "_r_sum",
@@ -4733,7 +4733,7 @@
     },
     "top_level_functions": {
       "prepare_seurat_dotplot": "prepare_seurat_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)",
-      "plot_seurat_dotplot": "plot_seurat_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))"
+      "plot_dotplot": "plot_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))"
     }
   },
   "sc_doublets": {
@@ -4794,7 +4794,7 @@
   "sc_embedding_plotting": {
     "public": {
       "prepare_seurat_umap": "adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None",
-      "plot_seurat_umap": "prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None"
+      "plot_umap": "prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None"
     },
     "private": [
       "_embedding_xy",
@@ -4831,7 +4831,7 @@
     },
     "top_level_functions": {
       "prepare_seurat_umap": "prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)",
-      "plot_seurat_umap": "plot_seurat_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)"
+      "plot_umap": "plot_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)"
     }
   },
   "sc_expression_comparison": {
@@ -5335,7 +5335,7 @@
       "calculate_gene_qc": "data, *, source, overwrite=False, inplace=False",
       "calculate_qc_metrics": "data, *, source, overwrite=False, inplace=False",
       "preview_qc": "data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop'",
-      "add_seurat_qc_metrics": "data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False"
+      "add_qc_metrics": "data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False"
     },
     "private": [
       "_outputs",
@@ -5391,15 +5391,15 @@
       "calculate_gene_qc": "calculate_gene_qc(data, *, source, overwrite=False, inplace=False)",
       "calculate_qc_metrics": "calculate_qc_metrics(data, *, source, overwrite=False, inplace=False)",
       "preview_qc": "preview_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop')",
-      "add_seurat_qc_metrics": "add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)"
+      "add_qc_metrics": "add_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)"
     }
   },
   "sc_qc_filter": {
     "public": {
       "filter_qc": "data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object'",
-      "preview_seurat_qc": "data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS",
-      "filter_seurat_qc": "data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False",
-      "run_seurat_qc_report": "data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False"
+      "preview_qc_mad": "data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS",
+      "filter_qc_mad": "data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False",
+      "run_qc_report": "data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False"
     },
     "private": [
       "_default_metrics",
@@ -5441,10 +5441,10 @@
       ],
       "sc_qc_plotting": [
         "_overview_limits",
-        "plot_seurat_qc_metrics",
-        "plot_seurat_qc_overview",
-        "plot_seurat_qc_scatter",
-        "prepare_seurat_qc_plots"
+        "plot_qc_metrics",
+        "plot_qc_overview",
+        "plot_qc_scatter",
+        "prepare_qc_plots"
       ],
       "sc_tidy_object": [
         "ScTidyObject"
@@ -5461,9 +5461,9 @@
     },
     "top_level_functions": {
       "filter_qc": "filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')",
-      "preview_seurat_qc": "preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)",
-      "filter_seurat_qc": "filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)",
-      "run_seurat_qc_report": "run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)"
+      "preview_qc_mad": "preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)",
+      "filter_qc_mad": "filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)",
+      "run_qc_report": "run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)"
     }
   },
   "sc_qc_flags": {
@@ -5519,10 +5519,10 @@
   },
   "sc_qc_plotting": {
     "public": {
-      "prepare_seurat_qc_plots": "metadata, qc_table=None",
-      "plot_seurat_qc_scatter": "table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None",
-      "plot_seurat_qc_metrics": "table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None",
-      "plot_seurat_qc_overview": "data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5"
+      "prepare_qc_plots": "metadata, qc_table=None",
+      "plot_qc_scatter": "table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None",
+      "plot_qc_metrics": "table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None",
+      "plot_qc_overview": "data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5"
     },
     "private": [
       "_style",
@@ -5563,10 +5563,10 @@
       ]
     },
     "top_level_functions": {
-      "prepare_seurat_qc_plots": "prepare_seurat_qc_plots(metadata, qc_table=None)",
-      "plot_seurat_qc_scatter": "plot_seurat_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)",
-      "plot_seurat_qc_metrics": "plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)",
-      "plot_seurat_qc_overview": "plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)"
+      "prepare_qc_plots": "prepare_qc_plots(metadata, qc_table=None)",
+      "plot_qc_scatter": "plot_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)",
+      "plot_qc_metrics": "plot_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)",
+      "plot_qc_overview": "plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)"
     }
   },
   "sc_regulon_annotation": {
@@ -6179,7 +6179,7 @@
         "_copy_uns"
       ],
       "sc_qc": [
-        "add_seurat_qc_metrics"
+        "add_qc_metrics"
       ],
       "sc_qc_filter": [
         "filter_qc"
@@ -6451,7 +6451,7 @@
   "sc_spatial_plotting": {
     "public": {
       "prepare_seurat_spatial": "data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None",
-      "plot_seurat_spatial": "prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None"
+      "plot_spatial": "prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None"
     },
     "private": [
       "_r_color",
@@ -6515,7 +6515,7 @@
     },
     "top_level_functions": {
       "prepare_seurat_spatial": "prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)",
-      "plot_seurat_spatial": "plot_seurat_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)"
+      "plot_spatial": "plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)"
     }
   },
   "sc_subcluster": {
@@ -6742,7 +6742,7 @@
         "run_clustering"
       ],
       "sc_clustree_plotting": [
-        "plot_seurat_clustree_overlay",
+        "plot_clustree_overlay",
         "prepare_clustree_overlay"
       ],
       "sc_doublets": [

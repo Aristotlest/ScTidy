@@ -6,7 +6,7 @@ import anndata as ad
 from scipy import sparse
 from plotnine import ggplot, theme, labs
 from sctidy.sc_markers import find_all_markers, summarize_marker_consistency
-from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
 from sctidy.sc_annotation import annotate_cells_manual
 from sctidy.sample_analysis import summarize_composition
 from sctidy.visualization import summarize_expression
@@ -36,7 +36,7 @@ class Task6Tests(unittest.TestCase):
             self.assertEqual(q.loc[('B','idT'),'pct_expressing'],0)
             self.assertTrue(np.isnan(q.loc[('unused','idT'),'mean']))
             for scale in (False, True):
-                p=plot_seurat_dotplot(prepare_seurat_dotplot(a, source='layer:lognorm', features=['idB','idT'],
+                p=plot_dotplot(prepare_seurat_dotplot(a, source='layer:lognorm', features=['idB','idT'],
                                                              cell_type_column='cluster', scale=scale))
                 self.assertIsInstance(p,ggplot)
                 (p+theme(figure_size=(5,3))+labs(title='oracle')).draw().canvas.draw()

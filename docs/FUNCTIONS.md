@@ -819,12 +819,12 @@ Reads several 10x count directories into a `{sample_id: AnnData}` dictionary, as
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `sample_paths` | — | Mapping `sample_id -> directory` (e.g. from `find_10x_sample_paths`) or a sequence of directories, whose basenames are then the sample IDs. Each directory holds `matrix.mtx(.gz)`, `barcodes.tsv(.gz)` and `features.tsv(.gz)`/`genes.tsv`. IDs must be unique nonblank strings. |
-| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; gene patterns of `add_seurat_qc_metrics`. When omitted, human is used and mouse-like gene names emit a `UserWarning`. |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; gene patterns of `add_qc_metrics`. When omitted, human is used and mouse-like gene names emit a `UserWarning`. |
 | `min_cells` | `3` | Non-negative number; genes detected in fewer cells are removed (`min.cells`). |
 | `min_features` | `200` | Non-negative number; cells with fewer detected genes are removed (`min.features`). |
 | `gene_expression_name` | `'Gene Expression'` | Feature type kept when the features file lists several types (column 3). |
 | `sample_column` | `'sample_id'` | Obs column receiving the sample ID. |
-| `add_qc_metrics` | `True` | Python bool. `True` adds `pct_mt`, `pct_hb` and `pct_rb` with `add_seurat_qc_metrics`. |
+| `add_qc_metrics` | `True` | Python bool. `True` adds `pct_mt`, `pct_hb` and `pct_rb` with `add_qc_metrics`. |
 
 **Returns:** `dict` mapping sample ID -> `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
 
@@ -1796,15 +1796,15 @@ transitions = obj.SummarizeClusterTransitions(prefix='seurat_louvain_res_', redu
 
 ##### `ScTidyObject.PlotSeuratClustreeOverlay`
 
-Runs `prepare_clustree_overlay` on this object and draws it with `plot_seurat_clustree_overlay`.
+Runs `prepare_clustree_overlay` on this object and draws it with `plot_clustree_overlay`.
 
 Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `**plot_options` | — | Forwarded to `plot_seurat_clustree_overlay`. |
+| `**plot_options` | — | Forwarded to `plot_clustree_overlay`. |
 
-**Returns:** the clustree overlay plot (as `plot_seurat_clustree_overlay`).
+**Returns:** the clustree overlay plot (as `plot_clustree_overlay`).
 
 **Example:**
 
@@ -5119,10 +5119,10 @@ from sctidy.sc_qc import preview_qc
 qc_preview = preview_qc(adata, method='mad', batch_column='sample', n_mads=4)
 ```
 
-#### `add_seurat_qc_metrics`
+#### `add_qc_metrics`
 
 ```python
-add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)
+add_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)
 ```
 
 Computes mitochondrial, haemoglobin and ribosomal percentages (0-100) from case-sensitive gene-name patterns on an explicit counts source, as used by the R helper scripts; feature flags from `annotate_sc_features` are not used. Human patterns are `^MT-`, `^HB[^P]`, `^RP[SL]`; mouse patterns are `^mt-`, `^Hb[^p]`, `^Rp[sl]`. Zero-total cells get NaN.
@@ -5144,13 +5144,13 @@ Computes mitochondrial, haemoglobin and ribosomal percentages (0-100) from case-
 **Example:**
 
 ```python
-from sctidy.sc_qc import add_seurat_qc_metrics
-adata = add_seurat_qc_metrics(adata, source='layer:counts', species='human')
+from sctidy.sc_qc import add_qc_metrics
+adata = add_qc_metrics(adata, source='layer:counts', species='human')
 ```
 
 ### `sctidy.sc_qc_filter`
 
-Cell filtering on QC metrics already stored in `obs` (fixed inclusive bounds or per-batch MAD bounds with a full per-cell audit), plus Python counterparts of the R `run_seurat_qc_report.R` preview/filter/report entry points. All features (and `raw`) are retained.
+Cell filtering on QC metrics already stored in `obs` (fixed inclusive bounds or per-batch MAD bounds with a full per-cell audit), plus Python counterparts of the R `run_qc_report.R` preview/filter/report entry points. All features (and `raw`) are retained.
 
 #### `filter_qc`
 
@@ -5185,13 +5185,13 @@ from sctidy.sc_qc_filter import filter_qc
 adata = filter_qc(adata, method='fixed', thresholds={'nFeature_RNA': (200, None), 'pct_mt': (None, 20)})
 ```
 
-#### `preview_seurat_qc`
+#### `preview_qc_mad`
 
 ```python
-preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)
+preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)
 ```
 
-Returns the R `preview_seurat_qc` summary as a table instead of printed text; read-only and writes no file. Uses the `filter_qc` MAD engine (scuttle `isOutlier` bounds) without a `min_cells` requirement; a batch without valid values gives NaN/NA.
+Returns the R `preview_qc_mad` summary as a table instead of printed text; read-only and writes no file. Uses the `filter_qc` MAD engine (scuttle `isOutlier` bounds) without a `min_cells` requirement; a batch without valid values gives NaN/NA.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -5207,22 +5207,22 @@ Returns the R `preview_seurat_qc` summary as a table instead of printed text; re
 **Example:**
 
 ```python
-from sctidy.sc_qc_filter import preview_seurat_qc
-qc_preview = preview_seurat_qc(adata, batch_column='sample', n_mads=4)
+from sctidy.sc_qc_filter import preview_qc_mad
+qc_preview = preview_qc_mad(adata, batch_column='sample', n_mads=4)
 ```
 
-#### `filter_seurat_qc`
+#### `filter_qc_mad`
 
 ```python
-filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
+filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
 ```
 
-Port of R `filter_seurat_qc`: per-batch scuttle MAD filtering on existing obs metrics with strict bounds (cells exactly on a bound are kept). A missing metric value removes the cell; a batch whose metric is entirely missing is removed instead of raising. With `fixed_thresholds`, cells outside inclusive raw-scale bounds are removed instead (values equal to a bound are kept; missing values are removed). Removing every cell raises an error. The filtered object carries the `filter_qc` audit in `uns['sctidy']['qc_filter']`.
+Port of R `filter_qc_mad`: per-batch scuttle MAD filtering on existing obs metrics with strict bounds (cells exactly on a bound are kept). A missing metric value removes the cell; a batch whose metric is entirely missing is removed instead of raising. With `fixed_thresholds`, cells outside inclusive raw-scale bounds are removed instead (values equal to a bound are kept; missing values are removed). Removing every cell raises an error. The filtered object carries the `filter_qc` audit in `uns['sctidy']['qc_filter']`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `AnnData` or `ScTidyObject` with the metrics in `obs`. |
-| `qc_columns` | `_R_QC_COLUMNS` | Obs metric columns; default `('nFeature_RNA', 'nCount_RNA', 'pct_mt')`. Same collision rules as `preview_seurat_qc`. |
+| `qc_columns` | `_R_QC_COLUMNS` | Obs metric columns; default `('nFeature_RNA', 'nCount_RNA', 'pct_mt')`. Same collision rules as `preview_qc_mad`. |
 | `batch_column` | `None` | Obs column defining batches, or `None` for one batch. |
 | `n_mads` | `4` | Finite positive number of scaled MADs. |
 | `directions` | `_R_DIRECTIONS` | Per-metric `'both'`/`'lower'`/`'higher'`; length 1 is recycled. Default `('both', 'both', 'higher')`. |
@@ -5237,18 +5237,18 @@ Port of R `filter_seurat_qc`: per-batch scuttle MAD filtering on existing obs me
 **Example:**
 
 ```python
-from sctidy.sc_qc_filter import filter_seurat_qc
-qc_result = filter_seurat_qc(adata, batch_column='sample', n_mads=4)
-fixed = filter_seurat_qc(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
+from sctidy.sc_qc_filter import filter_qc_mad
+qc_result = filter_qc_mad(adata, batch_column='sample', n_mads=4)
+fixed = filter_qc_mad(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
 ```
 
-#### `run_seurat_qc_report`
+#### `run_qc_report`
 
 ```python
-run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
+run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
 ```
 
-Returns the list produced by R `run_seurat_qc_report` as one dict: it runs `filter_seurat_qc`, builds summary tables, three plotnine plots and before/after `plot_seurat_qc_overview` figures on shared axes, so the change made by QC can be compared directly. The input is unchanged. R's printed preview and file outputs are not part of this API.
+Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. The input is unchanged. R's printed preview and file outputs are not part of this API.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -5262,16 +5262,16 @@ Returns the list produced by R `run_seurat_qc_report` as one dict: it runs `filt
 | `scatter_x` | `'nCount_RNA'` | Obs metric for the x axis of the before/after scatter plot. |
 | `scatter_y` | `'nFeature_RNA'` | Obs metric for the y axis of the scatter plot. |
 | `facet_column` | `None` | Optional categorical obs column used as an additional facet in all three plots. |
-| `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_seurat_qc`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
-| `overwrite` | `False` | Forwarded to `filter_seurat_qc`; must be `True` when a `qc_filter` record already exists. |
+| `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_qc_mad`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
+| `overwrite` | `False` | Forwarded to `filter_qc_mad`; must be `True` when a `qc_filter` record already exists. |
 
-**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered`, `qc_table`, `outlier_cells`, `thresholds` (as in `filter_seurat_qc`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots` (dict with plotnine `scatter`, `violin`, `density` and the `plot_seurat_qc_overview` compositions `overview_before`/`overview_after` on shared axes).
+**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered`, `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots` (dict with plotnine `scatter`, `violin`, `density` and the `plot_qc_overview` compositions `overview_before`/`overview_after` on shared axes).
 
 **Example:**
 
 ```python
-from sctidy.sc_qc_filter import run_seurat_qc_report
-qc_report = run_seurat_qc_report(adata, sample_name='pbmc', batch_column='sample')
+from sctidy.sc_qc_filter import run_qc_report
+qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
 ```
 
 ### `sctidy.sc_qc_flags`
@@ -5364,10 +5364,10 @@ table = summarize_cell_retention(adata, sample_column='sample')
 
 Plotnine QC displays built from existing cell metadata and saved outlier flags; no QC metric is computed and no outlier is detected here.
 
-#### `prepare_seurat_qc_plots`
+#### `prepare_qc_plots`
 
 ```python
-prepare_seurat_qc_plots(metadata, qc_table=None)
+prepare_qc_plots(metadata, qc_table=None)
 ```
 
 Copies the metadata, adds a `cell_id` column from the index and an `is_outlier` column aligned by barcode to the saved flags. Cells absent from `qc_table` and NA flags become `False`. The input is not modified.
@@ -5375,28 +5375,28 @@ Copies the metadata, adds a `cell_id` column from the index and an `is_outlier` 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `metadata` | — | `pandas.DataFrame` of cell metadata with unique columns and a valid cell-ID index; must not already contain `cell_id` or `is_outlier`. |
-| `qc_table` | `None` | Optional DataFrame with columns `cell_id` and boolean (or nullable boolean) `is_outlier`, for example the `qc_table` from `filter_seurat_qc`. `None` sets all flags to `False`. |
+| `qc_table` | `None` | Optional DataFrame with columns `cell_id` and boolean (or nullable boolean) `is_outlier`, for example the `qc_table` from `filter_qc_mad`. `None` sets all flags to `False`. |
 
 **Returns:** `pandas.DataFrame` copy of `metadata` with `cell_id` (first column) and `is_outlier` added.
 
 **Example:**
 
 ```python
-from sctidy.sc_qc_plotting import prepare_seurat_qc_plots
-qc_plot_table = prepare_seurat_qc_plots(adata.obs, qc_table=qc_result['qc_table'])
+from sctidy.sc_qc_plotting import prepare_qc_plots
+qc_plot_table = prepare_qc_plots(adata.obs, qc_table=qc_result['qc_table'])
 ```
 
-#### `plot_seurat_qc_scatter`
+#### `plot_qc_scatter`
 
 ```python
-plot_seurat_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)
+plot_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)
 ```
 
 Before/after filtering scatter plot coloured by outlier flag: the "Before filtering" panel shows all cells and "After filtering" shows non-outlier cells. Cells are not removed from the input.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `table` | — | DataFrame from `prepare_seurat_qc_plots` (needs `is_outlier` and the metric columns). |
+| `table` | — | DataFrame from `prepare_qc_plots` (needs `is_outlier` and the metric columns). |
 | `x` | `'nCount_RNA'` | Numeric column for the x axis. |
 | `y` | `'nFeature_RNA'` | Numeric column for the y axis. |
 | `point_size` | `0.8` | Point size (>= 0). |
@@ -5408,21 +5408,21 @@ Before/after filtering scatter plot coloured by outlier flag: the "Before filter
 **Example:**
 
 ```python
-from sctidy.sc_qc_plotting import plot_seurat_qc_scatter
-fig = plot_seurat_qc_scatter(qc_plot_table, x='nCount_RNA', y='nFeature_RNA')
+from sctidy.sc_qc_plotting import plot_qc_scatter
+fig = plot_qc_scatter(qc_plot_table, x='nCount_RNA', y='nFeature_RNA')
 ```
 
-#### `plot_seurat_qc_metrics`
+#### `plot_qc_metrics`
 
 ```python
-plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)
+plot_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)
 ```
 
 Violin or density plot of QC metrics grouped by the saved outlier flag; values are not normalised and outliers are not detected.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `table` | — | DataFrame from `prepare_seurat_qc_plots`. |
+| `table` | — | DataFrame from `prepare_qc_plots`. |
 | `qc_columns` | `('nFeature_RNA', 'nCount_RNA', 'pct_mt')` | Sequence (not a string) of unique numeric metric columns. |
 | `batch_column` | `None` | Optional column without missing values; violin plots facet by batch, density plots use metric rows x batch columns. |
 | `plot_type` | `'violin'` | `'violin'` or `'density'`. |
@@ -5437,24 +5437,24 @@ Violin or density plot of QC metrics grouped by the saved outlier flag; values a
 **Example:**
 
 ```python
-from sctidy.sc_qc_plotting import plot_seurat_qc_metrics
-fig = plot_seurat_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
+from sctidy.sc_qc_plotting import plot_qc_metrics
+fig = plot_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
 ```
 
-#### `plot_seurat_qc_overview`
+#### `plot_qc_overview`
 
 ```python
-plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
+plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
 ```
 
-Port of R `plot_seurat_qc_overview`: one figure with the QC metric distributions and cutoffs on top and scatters below. Draw it before QC (optionally with candidate fixed thresholds) and compare with `run_seurat_qc_report(...)['plots']['overview_after']`. Each top panel shows a histogram and density curve (one density curve per batch with `batch_column`), dashed cutoff lines and a subtitle with the cutoffs and the number of valid cells outside them. The bottom row shows `scatter_x` vs `scatter_y` coloured by `color_column` and `color_column` vs `scatter_x`. `log_columns` are drawn on log10(x + 1), the scale of the MAD decision; cutoffs are always given on the raw scale. Read-only.
+Port of R `plot_qc_overview`: one figure with the QC metric distributions and cutoffs on top and scatters below. Draw it before QC (optionally with candidate fixed thresholds) and compare with `run_qc_report(...)['plots']['overview_after']`. Each top panel shows a histogram and density curve (one density curve per batch with `batch_column`), dashed cutoff lines and a subtitle with the cutoffs and the number of valid cells outside them. The bottom row shows `scatter_x` vs `scatter_y` coloured by `color_column` and `color_column` vs `scatter_x`. `log_columns` are drawn on log10(x + 1), the scale of the MAD decision; cutoffs are always given on the raw scale. Read-only.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `AnnData` or `ScTidyObject` with the QC metrics in `obs`. |
 | `qc_columns` | `('nFeature_RNA', 'nCount_RNA', 'pct_mt')` | Sequence of unique numeric obs columns, one top-row panel each. |
 | `log_columns` | `('nFeature_RNA', 'nCount_RNA')` | Columns drawn on log10(x + 1). |
-| `thresholds` | `None` | `None` (no lines), the `thresholds` table returned by `filter_seurat_qc` / `run_seurat_qc_report`, or `{metric: (min, max)}` on the raw scale (`None` = no bound). |
+| `thresholds` | `None` | `None` (no lines), the `thresholds` table returned by `filter_qc_mad` / `run_qc_report`, or `{metric: (min, max)}` on the raw scale (`None` = no bound). |
 | `batch_column` | `None` | Optional obs column; one density curve (and cutoff line colour) per batch. |
 | `scatter_x` | `'nCount_RNA'` | Numeric obs column for the scatter x axis. |
 | `scatter_y` | `'nFeature_RNA'` | Numeric obs column for the first scatter y axis. |
@@ -5470,8 +5470,8 @@ Port of R `plot_seurat_qc_overview`: one figure with the QC metric distributions
 **Example:**
 
 ```python
-from sctidy.sc_qc_plotting import plot_seurat_qc_overview
-fig = plot_seurat_qc_overview(adata, thresholds={'pct_mt': (None, 20)}, title='before QC')
+from sctidy.sc_qc_plotting import plot_qc_overview
+fig = plot_qc_overview(adata, thresholds={'pct_mt': (None, 20)}, title='before QC')
 ```
 
 ### `sctidy.sc_cell_calling`
@@ -7428,10 +7428,10 @@ similarity = compare_marker_sets(markers, reference_markers, background=list(ada
 
 User-declared cluster-to-label annotation with evidence records, and descriptive sample by cell-type QC/doublet support counts. Nothing is inferred from markers and the original cluster column is preserved.
 
-#### `annotate_seurat_clusters`
+#### `annotate_clusters`
 
 ```python
-annotate_seurat_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)
+annotate_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)
 ```
 
 Maps R-style cluster labels to cell-type labels and writes only `annotation_column`. Numeric cluster IDs are matched as strings (integer-valued floats as integers); missing or empty cluster values use the reserved `'unassigned'` key if supplied; otherwise missing values stay missing and empty strings follow `unmatched_value` (kept as `''` when it is `'original'`). Returns a new object unless `inplace=True`.
@@ -7451,8 +7451,8 @@ Maps R-style cluster labels to cell-type labels and writes only `annotation_colu
 **Example:**
 
 ```python
-from sctidy.sc_annotation import annotate_seurat_clusters
-adata = annotate_seurat_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
+from sctidy.sc_annotation import annotate_clusters
+adata = annotate_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
 ```
 
 #### `annotate_cells_manual`
@@ -8238,7 +8238,7 @@ fig = plot_gene_score_correlation(correlation, plot_n_columns=3)
 
 ### `sctidy.sc_dotplot`
 
-Seurat `DotPlot`-style dot plot (as called by the R wrapper `plot_seurat_dotplot`): a preparation step computing group x feature summaries and a plotnine rendering step. Not an invocation of Seurat.
+Seurat `DotPlot`-style dot plot (as called by the R wrapper `plot_dotplot`): a preparation step computing group x feature summaries and a plotnine rendering step. Not an invocation of Seurat.
 
 #### `prepare_seurat_dotplot`
 
@@ -8273,10 +8273,10 @@ from sctidy.sc_dotplot import prepare_seurat_dotplot
 table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
 ```
 
-#### `plot_seurat_dotplot`
+#### `plot_dotplot`
 
 ```python
-plot_seurat_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))
+plot_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))
 ```
 
 Plots a prepared table with Seurat `DotPlot` scales: dot radius from `pct_exp` over its observed range, colour gradient over `avg_exp_scaled` (NA in grey50), legends "Percent Expressed" / "Average Expression". Facets by `plot_facet` and/or `feature_panel` when present. No aggregation occurs.
@@ -8295,14 +8295,14 @@ Plots a prepared table with Seurat `DotPlot` scales: dot radius from `pct_exp` o
 **Example:**
 
 ```python
-from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
 table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
-fig = plot_seurat_dotplot(table, point_size=8)
+fig = plot_dotplot(table, point_size=8)
 ```
 
 ### `sctidy.sc_embedding_plotting`
 
-Seurat-style embedding (UMAP) plots following the R wrapper `plot_seurat_umap`, drawn from existing two-dimensional reductions; embeddings are never computed here.
+Seurat-style embedding (UMAP) plots following the R wrapper `plot_umap`, drawn from existing two-dimensional reductions; embeddings are never computed here.
 
 #### `prepare_seurat_umap`
 
@@ -8334,10 +8334,10 @@ from sctidy.sc_embedding_plotting import prepare_seurat_umap
 prepared = prepare_seurat_umap(adata, cell_type_column='celltype', split_by='condition')
 ```
 
-#### `plot_seurat_umap`
+#### `plot_umap`
 
 ```python
-plot_seurat_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)
+plot_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)
 ```
 
 Plots prepared coordinates with the R wrapper's layers and scales: ggplot hue palette or custom colours, median labels and count/percent annotations for categorical values; viridis or a custom gradient for continuous values. Warns when cells were removed as invalid.
@@ -8351,8 +8351,8 @@ Plots prepared coordinates with the R wrapper's layers and scales: ggplot hue pa
 | `expression_range` | `None` | Continuous only: finite increasing `(low, high)` colour limits; out-of-range values are squished. |
 | `expression_colors` | `None` | Continuous only: at least two colours for the gradient (default viridis). |
 | `label_repel` | `True` | Bool; draw median group labels (categorical; skipped for `reduction='spatial'`). |
-| `show_counts` | `True` | Bool; draw per-group count/percent labels (categorical). |
-| `count_position` | `25` | Offset subtracted from the maximum x coordinate to place count labels. |
+| `show_counts` | `True` | Bool; draw one multi-line count/percent block per panel (categorical). |
+| `count_position` | `25` | Offset subtracted from the maximum x coordinate to place the count block. |
 | `axis_labels` | `True` | Bool; show axis titles from `dim_names`. |
 | `facet_n_columns` | `None` | Positive integer columns for split panels (default `min(4, n_panels)`). |
 | `legend_position` | `'top'` | `'top'`, `'bottom'`, `'left'`, `'right'` or `'none'`. |
@@ -8363,9 +8363,9 @@ Plots prepared coordinates with the R wrapper's layers and scales: ggplot hue pa
 **Example:**
 
 ```python
-from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_seurat_umap
+from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
 prepared = prepare_seurat_umap(adata, features='CD3E', source='layer:lognorm')
-fig = plot_seurat_umap(prepared, point_size=0.3)
+fig = plot_umap(prepared, point_size=0.3)
 ```
 
 ### `sctidy.expression_violin`
@@ -8671,7 +8671,7 @@ transitions = summarize_cluster_transitions(adata, prefix='seurat_louvain_res_',
 
 ### `sctidy.sc_clustree_plotting`
 
-Clustering-resolution overlay on an existing single-library embedding, with plot data following the R wrapper `plot_seurat_clustree_overlay.R`, which calls `clustree::clustree_overlay` (clustree 0.5.1).
+Clustering-resolution overlay on an existing single-library embedding, with plot data following the R wrapper `plot_clustree_overlay.R`, which calls `clustree::clustree_overlay` (clustree 0.5.1).
 
 #### `prepare_clustree_overlay`
 
@@ -8698,10 +8698,10 @@ from sctidy.sc_clustree_plotting import prepare_clustree_overlay
 prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_', reduction='umap')
 ```
 
-#### `plot_seurat_clustree_overlay`
+#### `plot_clustree_overlay`
 
 ```python
-plot_seurat_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)
+plot_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)
 ```
 
 Draws grey background cells, then per resolution (highest first) the nodes (fill = resolution, size = cell count) and incoming edges (colour = source resolution, alpha = incoming proportion), and optional node-name labels. Edges are transitions, not significance tests or pseudotime.
@@ -8725,9 +8725,9 @@ Draws grey background cells, then per resolution (highest first) the nodes (fill
 **Example:**
 
 ```python
-from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_seurat_clustree_overlay
+from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
 prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_')
-fig = plot_seurat_clustree_overlay(prepared, prop_filter=0.1)
+fig = plot_clustree_overlay(prepared, prop_filter=0.1)
 ```
 
 ### `sctidy.sc_annotated_heatmap`
@@ -8768,7 +8768,7 @@ fig = plot_annotated_heatmap(adata, features=['CD3E', 'MS4A1', 'LYZ', 'NKG7'], s
 
 ### `sctidy.sc_composition_plotting`
 
-Cell-composition percentage plot from explicit cell metadata, a Python port of `r_scripts/plot_seurat_cell_type_percentage.R` (`plot_seurat_cell_type_percentage`); nothing is saved.
+Cell-composition percentage plot from explicit cell metadata, a Python port of `r_scripts/plot_cell_type_percentage.R` (`plot_cell_type_percentage`); nothing is saved.
 
 #### `prepare_seurat_cell_type_percentage`
 
@@ -8796,10 +8796,10 @@ from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
 prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
 ```
 
-#### `plot_seurat_cell_type_percentage`
+#### `plot_cell_type_percentage`
 
 ```python
-plot_seurat_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)
+plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)
 ```
 
 Draws stacked percentage bars with black outlines, optional boundary segments joining adjacent bars and optional `'%.1f% (n=…)'` labels for non-zero segments; the y axis is 0-100% with 25% breaks and the legend is titled `'Cell Type'`. Unlike R, a stack whose cumulative sum ends slightly above 100 is squished to 100 rather than censored.
@@ -8819,9 +8819,9 @@ Draws stacked percentage bars with black outlines, optional boundary segments jo
 **Example:**
 
 ```python
-from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_seurat_cell_type_percentage
+from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_cell_type_percentage
 prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
-fig = plot_seurat_cell_type_percentage(prepared, show_value=False)
+fig = plot_cell_type_percentage(prepared, show_value=False)
 ```
 
 ### `sctidy.visualization`
@@ -10699,13 +10699,13 @@ from sctidy.monocle3_trajectory import fit_monocle3_simpleppt
 ppt_fit = fit_monocle3_simpleppt(umap_coordinates, initial_centers, max_iter=100)
 ```
 
-#### `map_seurat_umap_to_monocle3`
+#### `map_umap_to_monocle3`
 
 ```python
-map_seurat_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)
+map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)
 ```
 
-Ports R `map_seurat_umap_to_monocle3`: reads a CSV of Seurat UMAP coordinates, writes them to `obsm['X_umap']` and subsets the object to the cells shared with the CSV, in input order. Duplicate CSV IDs and non-finite coordinates are rejected; other reductions are kept.
+Ports R `map_umap_to_monocle3`: reads a CSV of Seurat UMAP coordinates, writes them to `obsm['X_umap']` and subsets the object to the cells shared with the CSV, in input order. Duplicate CSV IDs and non-finite coordinates are rejected; other reductions are kept.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -10719,8 +10719,8 @@ Ports R `map_seurat_umap_to_monocle3`: reads a CSV of Seurat UMAP coordinates, w
 **Example:**
 
 ```python
-from sctidy.monocle3_trajectory import map_seurat_umap_to_monocle3
-mapped = map_seurat_umap_to_monocle3(adata, 'seurat_umap.csv')
+from sctidy.monocle3_trajectory import map_umap_to_monocle3
+mapped = map_umap_to_monocle3(adata, 'seurat_umap.csv')
 ```
 
 #### `learn_monocle3_graph`
@@ -13447,7 +13447,7 @@ weights = rctd_res['weights']
 
 ### `sctidy.sc_spatial_plotting`
 
-Read-only spatial scatter plots with plotnine: a preparation step builds plotting tables and a drawing step renders them. Plot-data parity target is `r_scripts/plot_seurat_spatial.R` (Seurat 6.0.1 `SpatialDimPlot`/`SpatialFeaturePlot` for Visium images, otherwise a metadata-coordinate fallback); caller-registered images are Python extensions.
+Read-only spatial scatter plots with plotnine: a preparation step builds plotting tables and a drawing step renders them. Plot-data parity target is `r_scripts/plot_spatial.R` (Seurat 6.0.1 `SpatialDimPlot`/`SpatialFeaturePlot` for Visium images, otherwise a metadata-coordinate fallback); caller-registered images are Python extensions.
 
 #### `prepare_seurat_spatial`
 
@@ -13483,13 +13483,13 @@ from sctidy.sc_spatial_plotting import prepare_seurat_spatial
 prepared = prepare_seurat_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
 ```
 
-#### `plot_seurat_spatial`
+#### `plot_spatial`
 
 ```python
-plot_seurat_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)
+plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)
 ```
 
-Draws a prepared result as a plotnine plot following R `plot_seurat_spatial` (points with `coord_fixed` and `theme_void`, `scales::hue_pal` categorical colours or viridis continuous colours, one plot per feature wrapped in a grid). Never saves.
+Draws a prepared result as a plotnine plot following R `plot_spatial` (points with `coord_fixed` and `theme_void`, `scales::hue_pal` categorical colours or viridis continuous colours, one plot per feature wrapped in a grid). Never saves.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -13510,8 +13510,8 @@ Draws a prepared result as a plotnine plot following R `plot_seurat_spatial` (po
 **Example:**
 
 ```python
-from sctidy.sc_spatial_plotting import plot_seurat_spatial
-fig = plot_seurat_spatial(prepared, y_direction='down', point_size=1)
+from sctidy.sc_spatial_plotting import plot_spatial
+fig = plot_spatial(prepared, y_direction='down', point_size=1)
 ```
 
 ### `sctidy.sample_analysis`
@@ -13680,7 +13680,7 @@ renamed = remove_cell_prefix(adata, identity_column='sample')
 split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)
 ```
 
-Ports R `split_seurat_by_ident`: for each label of `identity_column` (first-appearance order) subsets the cells, renames them to their terminal barcode, computes `pct_mt`/`pct_hb`/`pct_rb` with `sc_qc.add_seurat_qc_metrics` on `source` counts, sets `sample`, optionally applies MAD QC filtering, and crops `obs` to `orig_ident`, `nCount_RNA`, `nFeature_RNA`, `pct_mt` plus kept columns. The input must already contain `orig_ident`, `nCount_RNA` and `nFeature_RNA`. Not modified in place.
+Ports R `split_seurat_by_ident`: for each label of `identity_column` (first-appearance order) subsets the cells, renames them to their terminal barcode, computes `pct_mt`/`pct_hb`/`pct_rb` with `sc_qc.add_qc_metrics` on `source` counts, sets `sample`, optionally applies MAD QC filtering, and crops `obs` to `orig_ident`, `nCount_RNA`, `nFeature_RNA`, `pct_mt` plus kept columns. The input must already contain `orig_ident`, `nCount_RNA` and `nFeature_RNA`. Not modified in place.
 
 | Parameter | Default | Description |
 | --- | --- | --- |

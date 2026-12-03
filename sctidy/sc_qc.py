@@ -472,7 +472,7 @@ def preview_qc(data, *, method='mad', thresholds=None, qc_columns=None,
 
 @single_threaded
 @single_cell_only
-def add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
+def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
                            mitochondrial_column='pct_mt', hemoglobin_column='pct_hb',
                            ribosomal_column='pct_rb', preserve_existing_mitochondrial=False,
                            overwrite=True, inplace=False):
@@ -517,8 +517,8 @@ def add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
 
     Examples
     --------
-    >>> from sctidy.sc_qc import add_seurat_qc_metrics
-    >>> adata = add_seurat_qc_metrics(adata, source='layer:counts', species='human')
+    >>> from sctidy.sc_qc import add_qc_metrics
+    >>> adata = add_qc_metrics(adata, source='layer:counts', species='human')
     """
     import re
     from sctidy.sc_annotation_transfer import _native, _candidate
@@ -529,7 +529,7 @@ def add_seurat_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
     species = resolve_species(species, lambda: _native(data).var_names,
-                              caller='add_seurat_qc_metrics')
+                              caller='add_qc_metrics')
     columns = _ids([mitochondrial_column, hemoglobin_column, ribosomal_column], 'QC columns')
     if 'obs_id' in columns:
         raise ValueError('QC columns cannot overwrite obs_id')

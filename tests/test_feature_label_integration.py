@@ -10,7 +10,7 @@ import pytest
 from scipy import sparse
 import warnings
 
-from sctidy.sc_dotplot import plot_seurat_dotplot, prepare_seurat_dotplot
+from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
 from sctidy.visualization import plot_feature, _feature_display_labels
 
 
@@ -21,7 +21,7 @@ def dotplot(data, *, source, features, groupby, feature_label=None):
         table = prepare_seurat_dotplot(data, source=source, cell_type_column=groupby,
                                        features=features, input_scale='linear',
                                        sort_by_percent=False, feature_label=feature_label)
-    return plot_seurat_dotplot(table)
+    return plot_dotplot(table)
 
 
 @pytest.fixture

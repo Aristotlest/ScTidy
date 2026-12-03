@@ -37,7 +37,7 @@ output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...), and run
 import anndata as ad
 from sctidy.object_io import find_10x_sample_paths, load_10x_samples
 from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-from sctidy.sc_qc_filter import run_seurat_qc_report
+from sctidy.sc_qc_filter import run_qc_report
 from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
 from sctidy.dimensionality import run_pca
 from sctidy.sc_integration import run_harmony
@@ -58,7 +58,7 @@ cleaned = {sample: remove_sample_doublets(a) for sample, a in samples.items()}
 merged = ad.concat(cleaned, index_unique="_", uns_merge="first")
 
 # Module 3 - QC: per-sample MAD thresholds, before/after overview plots
-qc = run_seurat_qc_report(merged, batch_column="sample_id")
+qc = run_qc_report(merged, batch_column="sample_id")
 cells = qc["obj_filtered"]
 
 # Modules 4-6 - Normalise -> Harmony integration -> clustering, one >>> chain

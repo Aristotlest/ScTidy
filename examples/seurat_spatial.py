@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from anndata import AnnData
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
 
 
 def main():
@@ -16,7 +16,7 @@ def main():
     prepared = prepare_seurat_spatial(data, coordinate_key='spatial',
                                      features=['GeneA', 'GeneB'], source='X',
                                      split_by='sample', random_seed=42, order=True)
-    figure = plot_seurat_spatial(prepared, y_direction='down', plot_n_columns=2,
+    figure = plot_spatial(prepared, y_direction='down', plot_n_columns=2,
                                 image=image, image_extent=(0, 2, 0, 2),
                                 point_size=3, expression_range=(0, 3))
     return data, prepared, figure
@@ -39,11 +39,11 @@ def multi_image_example():
         data, coordinate_key='spatial', library_column='library',
         image_mapping=registrations, features=['GeneA', 'GeneB'], source='X',
         split_by='sample', random_seed=42, order=True)
-    figure = plot_seurat_spatial(prepared, plot_n_columns=3, expression_range=(0, 3))
+    figure = plot_spatial(prepared, plot_n_columns=3, expression_range=(0, 3))
     categorical = prepare_seurat_spatial(
         data, coordinate_key='spatial', library_column='library',
         image_mapping=registrations, cell_type_column='region')
-    category_figure = plot_seurat_spatial(categorical, color_values={'B': 'orange'})
+    category_figure = plot_spatial(categorical, color_values={'B': 'orange'})
     return dict(data=data, prepared=prepared, figure=figure, category_figure=category_figure)
 
 

@@ -24,8 +24,8 @@ def calls(tmp_path):
     from sctidy.sc_annotation import annotate_cells_manual
     from sctidy.sc_annotation_transfer import transfer_cell_labels
     from sctidy.monocle2_differential import add_monocle2_custom_group
-    from sctidy.monocle3_trajectory import map_seurat_umap_to_monocle3
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.monocle3_trajectory import map_umap_to_monocle3
+    from sctidy.sc_qc import add_qc_metrics
     csv = tmp_path / 'umap.csv'
     pd.DataFrame({'cell_id': ['c3', 'c1', 'c2'], 'UMAP_1': [3, 1, 2],
                   'UMAP_2': [6, 4, 5]}).to_csv(csv, index=False)
@@ -38,8 +38,8 @@ def calls(tmp_path):
         ('annotation', 'result', lambda a, **kw: annotate_cells_manual(a, groupby='cluster', mapping={'a': 'new'}, column='result', unmapped='original', **kw)),
         ('subcluster', 'result', transfer),
         ('custom_group', 'custom_group', lambda a, **kw: add_monocle2_custom_group(a, {'1': 'new'}, **kw)),
-        ('umap', None, lambda a, **kw: map_seurat_umap_to_monocle3(a, csv, **kw)),
-        ('qc', 'pct_rb', lambda a, **kw: add_seurat_qc_metrics(a, source='X', **kw)),
+        ('umap', None, lambda a, **kw: map_umap_to_monocle3(a, csv, **kw)),
+        ('qc', 'pct_rb', lambda a, **kw: add_qc_metrics(a, source='X', **kw)),
     ]
 
 
@@ -73,16 +73,16 @@ def test_result_overwrite_copy_and_strict_bool(tmp_path, index):
 
 
 def test_qc_preserved_mitochondrial_and_patterns():
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     a = data(); a.obs['pct_mt'] = 87.
-    out = add_seurat_qc_metrics(a, source='X', overwrite=False,
+    out = add_qc_metrics(a, source='X', overwrite=False,
                                 preserve_existing_mitochondrial=True)
     assert out.obs.pct_mt.eq(87).all()
     np.testing.assert_allclose(out.obs.pct_hb, [20, 30, 10])
     np.testing.assert_allclose(out.obs.pct_rb, [30, 20, 40])
     assert 'pct_hb' not in a.obs
     with pytest.raises(ValueError):
-        add_seurat_qc_metrics(a, source='X', overwrite=False)
+        add_qc_metrics(a, source='X', overwrite=False)
 
 
 def test_custom_trajectory_dict_preserves_other_entries():

@@ -243,8 +243,8 @@ def test_bulk_limma_p_value_column_hint():
 def test_sample_id_defaults():
     import inspect
     from sctidy import sc_qc_filter, sc_sample_split, sc_composition_plotting
-    assert inspect.signature(sc_qc_filter.preview_seurat_qc).parameters['batch_column'].default == 'sample_id'
-    assert inspect.signature(sc_qc_filter.run_seurat_qc_report).parameters['batch_column'].default == 'sample_id'
+    assert inspect.signature(sc_qc_filter.preview_qc_mad).parameters['batch_column'].default == 'sample_id'
+    assert inspect.signature(sc_qc_filter.run_qc_report).parameters['batch_column'].default == 'sample_id'
     assert inspect.signature(sc_sample_split.split_by_ident).parameters['identity_column'].default == 'sample_id'
     assert inspect.signature(
         sc_composition_plotting.prepare_seurat_cell_type_percentage).parameters['groupby'].default == 'sample_id'

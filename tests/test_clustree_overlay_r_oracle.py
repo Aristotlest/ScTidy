@@ -1,5 +1,5 @@
-"""R oracle: sc_clustree_plotting (prepare/plot_seurat_clustree_overlay) vs the
-unchanged r_scripts/plot_seurat_clustree_overlay.R (clustree 0.5.1, Seurat
+"""R oracle: sc_clustree_plotting (prepare/plot_clustree_overlay) vs the
+unchanged r_scripts/plot_clustree_overlay.R (clustree 0.5.1, Seurat
 6.0.1, ggplot2 4.0.4 in the reference R environment, R 4.6.2; tmp files only, synthetic data only).
 
 Plot parity means the COMPUTED plot data and specification, not pixels. R
@@ -26,10 +26,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_clustree_plotting import plot_seurat_clustree_overlay, prepare_clustree_overlay
+from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
 
 RSCRIPT = _paths.RSCRIPT
-R_SCRIPT = _paths.r_script('plot_seurat_clustree_overlay.R')
+R_SCRIPT = _paths.r_script('plot_clustree_overlay.R')
 pytestmark = pytest.mark.skipif(not (os.path.exists(RSCRIPT) and R_SCRIPT.exists()),
                                 reason='reference R or r_scripts missing')
 _PT = 72.27 / 25.4
@@ -115,7 +115,7 @@ def _r(v):
 
 
 def _call(kw):
-    return 'plot_seurat_clustree_overlay(s' + ''.join(f', `{k}` = {_r(v)}' for k, v in kw.items()) + ')'
+    return 'plot_clustree_overlay(s' + ''.join(f', `{k}` = {_r(v)}' for k, v in kw.items()) + ')'
 
 
 R_TEMPLATE = r'''suppressPackageStartupMessages({library(Seurat); library(jsonlite); library(ggplot2)})
@@ -242,10 +242,10 @@ _PREPARE = ('prefix', 'reduction', 'components', 'library_column')
 
 
 def _overlay(a, kw):
-    """prepare_clustree_overlay then plot_seurat_clustree_overlay on R-style kwargs."""
+    """prepare_clustree_overlay then plot_clustree_overlay on R-style kwargs."""
     kw = _py_kwargs(kw)
     prepared = prepare_clustree_overlay(a, **{k: kw.pop(k) for k in _PREPARE if k in kw})
-    return prepared, plot_seurat_clustree_overlay(prepared, **kw)
+    return prepared, plot_clustree_overlay(prepared, **kw)
 
 
 def _run(a, kw):

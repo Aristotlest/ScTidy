@@ -1,7 +1,7 @@
 """Cell-composition percentage plot from explicit cell metadata.
 
-Python port of r_scripts/plot_seurat_cell_type_percentage.R
-(plot_seurat_cell_type_percentage); plot data and specification are checked
+Python port of r_scripts/plot_cell_type_percentage.R
+(plot_cell_type_percentage); plot data and specification are checked
 against ggplot2::ggplot_build() in tests/test_cell_type_percentage_r_oracle.py.
 """
 import warnings
@@ -213,9 +213,9 @@ def _boundaries(frame, faceted, groups, bar_width):
 
 
 @single_threaded
-def plot_seurat_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True,
+def plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True,
                                      bar_width=.6, legend_position='right', title=None):
-    """Stacked percentage bars (R plot_seurat_cell_type_percentage plot part).
+    """Stacked percentage bars (R plot_cell_type_percentage plot part).
 
     Layers follow R: geom_col (black outline, position_stack(reverse=True)),
     optional boundary segments (linewidth 0.4) when show_line and more than one
@@ -254,9 +254,9 @@ def plot_seurat_cell_type_percentage(prepared, *, color_values=None, show_value=
 
     Examples
     --------
-    >>> from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_seurat_cell_type_percentage
+    >>> from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_cell_type_percentage
     >>> prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
-    >>> fig = plot_seurat_cell_type_percentage(prepared, show_value=False)
+    >>> fig = plot_cell_type_percentage(prepared, show_value=False)
     """
     if not isinstance(prepared, dict) or not {'table', 'group_levels', 'cell_type_levels'} <= set(prepared):
         raise ValueError('invalid prepared percentage result')

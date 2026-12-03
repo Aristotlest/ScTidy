@@ -74,11 +74,11 @@ class OverlayTests(unittest.TestCase):
         t=summarize_cluster_transitions(b)
         self.assertEqual(t.edges.n_shared.sum(),30)
         # The plotted overlay is the R-parity sc_clustree_plotting version.
-        from sctidy.sc_clustree_plotting import plot_seurat_clustree_overlay, prepare_clustree_overlay
+        from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
         prefix=t.nodes.column.iloc[0].rsplit('_res_',1)[0]+'_res_'
         fig=ScTidyObject(b).PlotSeuratClustreeOverlay(prefix=prefix,prop_filter=.1).draw()
         fig.canvas.draw(); plt.close(fig)
-        p=plot_seurat_clustree_overlay(prepare_clustree_overlay(b,prefix=prefix),prop_filter=.1)
+        p=plot_clustree_overlay(prepare_clustree_overlay(b,prefix=prefix),prop_filter=.1)
         self.assertEqual(len(p.layers),len(ScTidyObject(b).PlotSeuratClustreeOverlay(prefix=prefix,prop_filter=.1).layers))
 
     def test_explicit_axes_selected_dimensions_and_label_keys(self):

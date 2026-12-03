@@ -19,7 +19,7 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
         feature_label=None):
     """Return complete group x feature summaries, no plotting or file writes.
 
-    Follows Seurat::DotPlot as called by plot_seurat_dotplot.R:
+    Follows Seurat::DotPlot as called by plot_dotplot.R:
     avg_exp = mean(expm1(x)) for log1p inputs, otherwise mean(x).
     pct_exp = (finite observations > 0) / finite observations * 100. Colour
     uses log1p(avg_exp), with scale=True sample-SD standardized per gene across
@@ -36,7 +36,7 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
     named panels form a final panel named '' (R's unnamed list element); a
     feature in two panels is rejected (R errors on duplicated factor levels).
 
-    facet_column (R plot_seurat_dotplot) names one categorical obs column with
+    facet_column (R plot_dotplot) names one categorical obs column with
     nonmissing nonblank labels. Summaries are then computed per observed
     group x facet combination (rows gain categorical 'plot_facet') and scaled
     once per gene across all retained combinations, as Seurat DotPlot does on
@@ -235,9 +235,9 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
 
 
 @single_threaded
-def plot_seurat_dotplot(table, *, point_size=10, legend_position='right',
+def plot_dotplot(table, *, point_size=10, legend_position='right',
         x_axis_text_angle=45, title=None, color_values=('#D3D3D3','#0000FF')):
-    """Plot a prepared table with Seurat DotPlot's scales (R plot_seurat_dotplot).
+    """Plot a prepared table with Seurat DotPlot's scales (R plot_dotplot).
 
     No aggregation or scientific inference occurs here. The x axis shows the
     'feature_label' column when prepare_seurat_dotplot added one. Dot radius follows
@@ -268,9 +268,9 @@ def plot_seurat_dotplot(table, *, point_size=10, legend_position='right',
 
     Examples
     --------
-    >>> from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+    >>> from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
     >>> table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
-    >>> fig = plot_seurat_dotplot(table, point_size=8)
+    >>> fig = plot_dotplot(table, point_size=8)
     """
     required = {'group','feature','avg_exp_scaled','pct_exp'}
     if not isinstance(table,pd.DataFrame) or not required <= set(table) or table.empty:

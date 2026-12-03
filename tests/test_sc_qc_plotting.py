@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
-from sctidy.sc_qc_plotting import prepare_seurat_qc_plots as prepare,plot_seurat_qc_scatter as scatter,plot_seurat_qc_metrics as metrics
+from sctidy.sc_qc_plotting import prepare_qc_plots as prepare,plot_qc_scatter as scatter,plot_qc_metrics as metrics
 
 
 def source():

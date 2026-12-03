@@ -68,7 +68,7 @@ def sctidy_fingerprint():
 def main(D, OUT, SEED, RDIR):
     fp_start = sctidy_fingerprint()
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
@@ -89,7 +89,7 @@ def main(D, OUT, SEED, RDIR):
     tm['scdblfinder'] = time.time() - t
 
     t = time.time()
-    a = add_seurat_qc_metrics(a, source='layer:counts', species='human')
+    a = add_qc_metrics(a, source='layer:counts', species='human')
     a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm', flavor='seurat')
     a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000)
     hvg_mask = a.var['highly_variable'].to_numpy()

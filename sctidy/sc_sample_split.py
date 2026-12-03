@@ -253,13 +253,13 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
 
     For each label of ``identity_column`` (R ``as.character``; first-appearance
     order): subset, rename cells to their terminal barcode, compute
-    pct_mt/pct_hb/pct_rb with ``sc_qc.add_seurat_qc_metrics`` on ``source``
+    pct_mt/pct_hb/pct_rb with ``sc_qc.add_qc_metrics`` on ``source``
     counts, set ``sample``, then crop obs to orig_ident, nCount_RNA,
     nFeature_RNA, pct_mt plus ``keep_metadata_columns`` (as R does, ``sample``
     and pct_hb/pct_rb survive only when explicitly kept). Returns a dict
     ``{sample_id: child}``. Percentages use the source counts' totals, whereas
     Seurat divides by the stored nCount_<assay>; both agree when nCount is current.
-    run_qc=True applies R run_seurat_qc_report's filter to each sample (no batch
+    run_qc=True applies R run_qc_report's filter to each sample (no batch
     column): ``sc_qc_filter.filter_qc`` MAD bounds (scuttle isOutlier semantics,
     log10(x+1) for log_columns, inclusive bounds, missing metric -> removed,
     min_cells=1), before the metadata crop as in R; a sample left empty raises.
@@ -310,7 +310,7 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     >>> from sctidy.sc_sample_split import split_by_ident
     >>> per_sample = split_by_ident(adata, source='layer:counts', identity_column='sample', species='human', run_qc=True)
     """
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     from sctidy.sc_qc_filter import filter_qc
     from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping
     wrapped = isinstance(data, ScTidyObject)
@@ -366,7 +366,7 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
         for label, positions in groups.items():
             child = _detach_split(subset(a, obs_ids=a.obs_names[positions]), a, positions)
             child = rename_cells_to_barcode(child)
-            child = add_seurat_qc_metrics(child, source=source, species=species,
+            child = add_qc_metrics(child, source=source, species=species,
                                           preserve_existing_mitochondrial=preserve_existing_mitochondrial)
             child.obs['sample'] = label
             if run_qc:

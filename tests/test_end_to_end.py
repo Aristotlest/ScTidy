@@ -48,7 +48,7 @@ class EndToEndTests(unittest.TestCase):
         from sctidy.scanpy_workflow import calculate_scanpy_qc, normalize_log1p, select_highly_variable
         from sctidy.dimensionality import run_pca, build_neighbors, run_umap, cluster_leiden
         from sctidy.visualization import summarize_expression, plot_feature
-        from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_seurat_dotplot
+        from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
         from matplotlib.figure import Figure
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         a, _ = cells()
@@ -88,7 +88,7 @@ class EndToEndTests(unittest.TestCase):
         dots = prepare_seurat_dotplot(a, source='layer:lognorm', features=['g000', 'g003'],
                                       cell_type_column='type')
         self.assertEqual(set(dots['feature']), {'g000', 'g003'})
-        dot_figure = plot_seurat_dotplot(dots).draw()
+        dot_figure = plot_dotplot(dots).draw()
         dot_figure.canvas.draw()
         import matplotlib.pyplot as plt
         plt.close(dot_figure)

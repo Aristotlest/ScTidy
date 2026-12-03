@@ -71,7 +71,7 @@ def read_input(D):
 
 def main(D, OUT, SEED, RDIR):
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
     from sctidy.sc_integration import run_harmony
@@ -93,7 +93,7 @@ def main(D, OUT, SEED, RDIR):
     tm['scdblfinder'] = time.time() - t
 
     t = time.time()
-    a = add_seurat_qc_metrics(a, source='layer:counts', species='human')
+    a = add_qc_metrics(a, source='layer:counts', species='human')
     a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm')
     a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
     hvg_mask = a.var['highly_variable'].to_numpy()

@@ -455,8 +455,8 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         ``matrix.mtx(.gz)``, ``barcodes.tsv(.gz)`` and ``features.tsv(.gz)``/``genes.tsv``. IDs
         must be unique nonblank strings.
     species : default DEFAULT_SPECIES
-        ``'human'`` or ``'mouse'``; gene patterns of ``add_seurat_qc_metrics``. When omitted, human
-        is used and mouse-like gene names emit a ``UserWarning``.
+        ``'human'`` or ``'mouse'``; gene patterns of ``add_qc_metrics``. When omitted, human is
+        used and mouse-like gene names emit a ``UserWarning``.
     min_cells : default 3
         Non-negative number; genes detected in fewer cells are removed (``min.cells``).
     min_features : default 200
@@ -466,8 +466,7 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
     sample_column : default 'sample_id'
         Obs column receiving the sample ID.
     add_qc_metrics : default True
-        Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with
-        ``add_seurat_qc_metrics``.
+        Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with ``add_qc_metrics``.
 
     Returns
     -------
@@ -482,7 +481,7 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
     """
     import numbers
     from collections.abc import Mapping
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics as _add_qc_metrics
     if isinstance(sample_paths, Mapping):
         items = [(k, v) for k, v in sample_paths.items()]
     elif isinstance(sample_paths, (str, Path)) or not hasattr(sample_paths, '__iter__'):
@@ -539,7 +538,7 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
                            'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0',
                            'import': {'format': '10x-mtx', 'path': str(Path(path).resolve())}}
         if add_qc_metrics:
-            a = add_seurat_qc_metrics(a, source='layer:counts', species=species)
+            a = _add_qc_metrics(a, source='layer:counts', species=species)
         out[sample_id] = a
     return out
 

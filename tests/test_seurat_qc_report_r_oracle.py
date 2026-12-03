@@ -1,6 +1,6 @@
-"""R oracle: sc_qc_filter.preview_seurat_qc / filter_seurat_qc / run_seurat_qc_report
+"""R oracle: sc_qc_filter.preview_qc_mad / filter_qc_mad / run_qc_report
 and the sc_qc_plotting data behind the report plots vs the unchanged
-r_scripts/run_seurat_qc_report.R on a synthetic Seurat object built in the reference R environment (R 4.6.2, Seurat 6.0.1)
+r_scripts/run_qc_report.R on a synthetic Seurat object built in the reference R environment (R 4.6.2, Seurat 6.0.1)
 (tmp only). split_by_ident's per-sample no-batch filter is covered by
 test_split_by_ident_r_oracle.py; this file covers batch-wise MAD, exact
 threshold boundaries, log10(x+1), missing values (zero-count cell, all-missing
@@ -23,10 +23,10 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_qc_filter import filter_seurat_qc, preview_seurat_qc, run_seurat_qc_report
+from sctidy.sc_qc_filter import filter_qc_mad, preview_qc_mad, run_qc_report
 
 RSCRIPT = _paths.RSCRIPT
-R_SOURCE = _paths.r_script('run_seurat_qc_report.R')
+R_SOURCE = _paths.r_script('run_qc_report.R')
 pytestmark = pytest.mark.skipif(not (os.path.exists(RSCRIPT) and R_SOURCE.exists()),
                                 reason='reference R or r_scripts missing')
 
@@ -151,34 +151,34 @@ REPORT = {
                          fixed_thresholds={'score': (-3., 3.), 'pct_mt': (None, 30.)}),
 }
 ERRORS = {
-    'nmads_zero': ('filter_seurat_qc', dict(n_mads=0)),
-    'nmads_negative': ('filter_seurat_qc', dict(n_mads=-1)),
-    'nmads_na': ('filter_seurat_qc', dict(n_mads=float('nan'))),
-    'nmads_inf': ('filter_seurat_qc', dict(n_mads=float('inf'))),
-    'nmads_logical': ('filter_seurat_qc', dict(n_mads=True)),
-    'nmads_vector': ('filter_seurat_qc', dict(n_mads=[1, 2])),
-    'bad_direction': ('filter_seurat_qc', dict(directions=['both', 'up', 'higher'])),
-    'direction_length': ('filter_seurat_qc', dict(directions=['both', 'both'])),
-    'log_not_in_qc': ('filter_seurat_qc', dict(log_columns=['pct_rb'])),
-    'duplicated_qc': ('filter_seurat_qc', dict(qc_columns=['score', 'score'], directions=['both'],
+    'nmads_zero': ('filter_qc_mad', dict(n_mads=0)),
+    'nmads_negative': ('filter_qc_mad', dict(n_mads=-1)),
+    'nmads_na': ('filter_qc_mad', dict(n_mads=float('nan'))),
+    'nmads_inf': ('filter_qc_mad', dict(n_mads=float('inf'))),
+    'nmads_logical': ('filter_qc_mad', dict(n_mads=True)),
+    'nmads_vector': ('filter_qc_mad', dict(n_mads=[1, 2])),
+    'bad_direction': ('filter_qc_mad', dict(directions=['both', 'up', 'higher'])),
+    'direction_length': ('filter_qc_mad', dict(directions=['both', 'both'])),
+    'log_not_in_qc': ('filter_qc_mad', dict(log_columns=['pct_rb'])),
+    'duplicated_qc': ('filter_qc_mad', dict(qc_columns=['score', 'score'], directions=['both'],
                                                log_columns=[])),
-    'missing_column': ('filter_seurat_qc', dict(qc_columns=['nope'], directions=['both'], log_columns=[])),
-    'non_numeric': ('filter_seurat_qc', dict(qc_columns=['celltype'], directions=['both'], log_columns=[])),
-    'log_le_minus_one': ('filter_seurat_qc', dict(qc_columns=['neg'], directions=['both'],
+    'missing_column': ('filter_qc_mad', dict(qc_columns=['nope'], directions=['both'], log_columns=[])),
+    'non_numeric': ('filter_qc_mad', dict(qc_columns=['celltype'], directions=['both'], log_columns=[])),
+    'log_le_minus_one': ('filter_qc_mad', dict(qc_columns=['neg'], directions=['both'],
                                                   log_columns=['neg'])),
-    'batch_with_na': ('filter_seurat_qc', dict(batch_column='badbatch')),
-    'batch_missing': ('filter_seurat_qc', dict(batch_column='nobatchcol')),
-    'all_removed': ('filter_seurat_qc', dict(qc_columns=['allna'], directions=['both'], log_columns=[])),
-    'fixed_empty': ('filter_seurat_qc', dict(fixed_thresholds={})),
-    'fixed_both_na': ('filter_seurat_qc', dict(fixed_thresholds={'score': (None, None)})),
-    'fixed_min_gt_max': ('filter_seurat_qc', dict(fixed_thresholds={'score': (3., -3.)})),
-    'fixed_inf': ('filter_seurat_qc', dict(fixed_thresholds={'score': (0., float('inf'))})),
-    'fixed_length': ('filter_seurat_qc', dict(fixed_thresholds={'score': [0.]})),
-    'fixed_missing_column': ('filter_seurat_qc', dict(fixed_thresholds={'nope': (0., 1.)})),
-    'fixed_non_numeric': ('filter_seurat_qc', dict(fixed_thresholds={'celltype': (0., 1.)})),
-    'fixed_all_removed': ('filter_seurat_qc', dict(fixed_thresholds={'score': (100., None)})),
-    'preview_bad_nmads': ('preview_seurat_qc', dict(n_mads=0)),
-    'report_empty_sample': ('run_seurat_qc_report', dict(sample_name='', verbose=False)),
+    'batch_with_na': ('filter_qc_mad', dict(batch_column='badbatch')),
+    'batch_missing': ('filter_qc_mad', dict(batch_column='nobatchcol')),
+    'all_removed': ('filter_qc_mad', dict(qc_columns=['allna'], directions=['both'], log_columns=[])),
+    'fixed_empty': ('filter_qc_mad', dict(fixed_thresholds={})),
+    'fixed_both_na': ('filter_qc_mad', dict(fixed_thresholds={'score': (None, None)})),
+    'fixed_min_gt_max': ('filter_qc_mad', dict(fixed_thresholds={'score': (3., -3.)})),
+    'fixed_inf': ('filter_qc_mad', dict(fixed_thresholds={'score': (0., float('inf'))})),
+    'fixed_length': ('filter_qc_mad', dict(fixed_thresholds={'score': [0.]})),
+    'fixed_missing_column': ('filter_qc_mad', dict(fixed_thresholds={'nope': (0., 1.)})),
+    'fixed_non_numeric': ('filter_qc_mad', dict(fixed_thresholds={'celltype': (0., 1.)})),
+    'fixed_all_removed': ('filter_qc_mad', dict(fixed_thresholds={'score': (100., None)})),
+    'preview_bad_nmads': ('preview_qc_mad', dict(n_mads=0)),
+    'report_empty_sample': ('run_qc_report', dict(sample_name='', verbose=False)),
 }
 
 R_TEMPLATE = r'''suppressPackageStartupMessages({library(Seurat); library(Matrix); library(jsonlite); library(ggplot2)})
@@ -205,7 +205,7 @@ lay <- function(p) enc(ggplot_build(p)$layout$layout)
 labs_of <- function(p) { l <- get_labs(p); lapply(l[c("title", "x", "y")], function(v) if (is.null(v)) "NULL" else as.character(v)) }
 long_cols <- function(d) intersect(c("cell", "metric", "value", "is_outlier", "orig.ident", "group", ".plot_facet"), names(d))
 preview_full <- function(qc, batch, nmads, dirs, logs) {
-  prep <- prepare_seurat_qc(s, qc, batch, dirs, logs)
+  prep <- prepare_qc(s, qc, batch, dirs, logs)
   b <- if (is.null(batch)) rep("all_cells", nrow(prep$qc_df)) else prep$qc_df[[batch]]
   out <- list()
   for (i in seq_along(qc)) for (bb in unique(b)) {
@@ -238,23 +238,23 @@ writeLines(toJSON(res, auto_unbox = FALSE, null = "null", digits = NA), "out.jso
 def _r_body():
     lines = []
     for name, kw in FILTER.items():
-        lines.append(f'r <- suppressWarnings(suppressMessages({_call("filter_seurat_qc", kw)}))')
+        lines.append(f'r <- suppressWarnings(suppressMessages({_call("filter_qc_mad", kw)}))')
         lines.append(f'res$filter[["{name}"]] <- list(qc_table = enc(r$qc_table), outlier_cells = as.character(r$outlier_cells), '
                      'kept = as.character(colnames(r$obj_filtered)), thresholds = enc(r$thresholds))')
     lines.append('o <- suppressWarnings(suppressMessages(' +
-                 _call('filter_seurat_qc', dict(DESIGN, return_table=False)) + '))')
+                 _call('filter_qc_mad', dict(DESIGN, return_table=False)) + '))')
     lines.append('res$filter_object <- list(class = class(o)[1], kept = as.character(colnames(o)))')
     for name, kw in PREVIEW.items():
         args = {k: kw.get(k, d) for k, d in (('qc_columns', ['nFeature_RNA', 'nCount_RNA', 'pct_mt']),
                                                ('batch_column', 'orig.ident'), ('n_mads', 4),
                                                ('directions', ['both', 'both', 'higher']),
                                                ('log_columns', ['nFeature_RNA', 'nCount_RNA']))}
-        lines.append(f'txt <- capture.output(suppressWarnings({_call("preview_seurat_qc", kw)}))')
+        lines.append(f'txt <- capture.output(suppressWarnings({_call("preview_qc_mad", kw)}))')
         lines.append(f'res$preview[["{name}"]] <- list(text = txt, full = preview_full('
                      f'{_r(args["qc_columns"])}, {_r(args["batch_column"])}, {_r(args["n_mads"])}, '
                      f'{_r(args["directions"])}, {_r(args["log_columns"])}))')
     for name, kw in REPORT.items():
-        lines.append(f'r <- suppressWarnings(suppressMessages({_call("run_seurat_qc_report", dict(kw, verbose=False))}))')
+        lines.append(f'r <- suppressWarnings(suppressMessages({_call("run_qc_report", dict(kw, verbose=False))}))')
         lines.append(f'''x <- {_r(kw.get("scatter_x", "nCount_RNA"))}; y <- {_r(kw.get("scatter_y", "nFeature_RNA"))}
 sc_cols <- intersect(c("cell", x, y, "is_outlier", ".plot_facet"), names(r$plots$scatter[[1]]$data))
 res$report[["{name}"]] <- list(sample_name = r$sample_name,
@@ -354,7 +354,7 @@ def _num(values):
 
 
 def _check_overview(fig, want, label):
-    """plot_seurat_qc_overview vs R: top-panel titles, subtitles (cutoffs and
+    """plot_qc_overview vs R: top-panel titles, subtitles (cutoffs and
     outside counts), dashed cutoff positions and shared axis limits."""
     from plotnine import geom_vline
     from plotnine import ggplot
@@ -395,7 +395,7 @@ def test_boundary_design_is_discriminating():
 def test_filter_seurat_qc_matches_r(oracle, name):
     a, want = oracle
     before = a.obs.copy(deep=True)
-    got = _quiet(filter_seurat_qc, a, **_py_kw(FILTER[name]))
+    got = _quiet(filter_qc_mad, a, **_py_kw(FILTER[name]))
     w = want['filter'][name]
     assert list(got) == ['obj_filtered', 'qc_table', 'outlier_cells', 'thresholds']
     _check_frame(got['qc_table'], w['qc_table'], name)
@@ -418,11 +418,11 @@ def test_filter_seurat_qc_matches_r(oracle, name):
 
 def test_filter_seurat_qc_object_only_and_inplace(oracle):
     a, want = oracle
-    obj = _quiet(filter_seurat_qc, a, **_py_kw(DESIGN), return_table=False)
+    obj = _quiet(filter_qc_mad, a, **_py_kw(DESIGN), return_table=False)
     assert isinstance(obj, ad.AnnData)
     assert obj.obs_names.tolist() == want['filter_object']['kept']
     b = a.copy()
-    same = _quiet(filter_seurat_qc, b, **_py_kw(DESIGN), return_table=False, inplace=True)
+    same = _quiet(filter_qc_mad, b, **_py_kw(DESIGN), return_table=False, inplace=True)
     assert same is b and b.obs_names.tolist() == want['filter_object']['kept']
 
 
@@ -447,7 +447,7 @@ def _shown(value):
 @pytest.mark.parametrize('name', list(PREVIEW))
 def test_preview_seurat_qc_matches_r(oracle, name):
     a, want = oracle
-    got = _quiet(preview_seurat_qc, a, **_py_kw(PREVIEW[name]))
+    got = _quiet(preview_qc_mad, a, **_py_kw(PREVIEW[name]))
     w = want['preview'][name]
     printed = _preview_rows(w['text'])
     assert len(printed) == len(got) == len(w['full'])
@@ -496,7 +496,7 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
     a, want = oracle
     kw = _py_kw(REPORT[name])
     before = a.obs.copy(deep=True)
-    got = _quiet(run_seurat_qc_report, a, **kw)
+    got = _quiet(run_qc_report, a, **kw)
     w = want['report'][name]
     assert list(got) == ['sample_name', 'params', 'obj_filtered', 'qc_table', 'outlier_cells', 'thresholds',
                          'summary_table', 'metric_summary_table', 'batch_summary_table', 'plots']
@@ -591,8 +591,8 @@ def test_r_errors_are_python_errors(oracle, name):
     a, want = oracle
     assert want['errors'][name] == [True], name
     fn, kw = ERRORS[name]
-    func = {'filter_seurat_qc': filter_seurat_qc, 'preview_seurat_qc': preview_seurat_qc,
-            'run_seurat_qc_report': run_seurat_qc_report}[fn]
+    func = {'filter_qc_mad': filter_qc_mad, 'preview_qc_mad': preview_qc_mad,
+            'run_qc_report': run_qc_report}[fn]
     kw = {k: v for k, v in kw.items() if k != 'verbose'}
     with pytest.raises((ValueError, TypeError)):
         _quiet(func, a, **kw)

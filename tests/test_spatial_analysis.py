@@ -196,7 +196,7 @@ def test_graph_validation_and_empty_annotation():
 def test_native_h5ad_and_plot(tmp_path):
     import matplotlib
     matplotlib.use('Agg')
-    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_seurat_spatial
+    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
     a = graph(k=1)
     path = tmp_path / 'graph.h5ad'
     a.write_h5ad(path)
@@ -204,7 +204,7 @@ def test_native_h5ad_and_plot(tmp_path):
     assert (a.obsp['s_connectivities'] != b.obsp['s_connectivities']).nnz == 0
     assert a.uns['s'] == b.uns['s']
     np.testing.assert_array_equal(a.layers['counts'].toarray(), b.layers['counts'].toarray())
-    p = plot_seurat_spatial(prepare_seurat_spatial(b, coordinate_key='xy', features=['gradient'], source='X'), y_direction='down')
+    p = plot_spatial(prepare_seurat_spatial(b, coordinate_key='xy', features=['gradient'], source='X'), y_direction='down')
     assert p.draw().axes
     p.save(tmp_path / 'plot.png', verbose=False)
     assert (tmp_path / 'plot.png').stat().st_size > 0

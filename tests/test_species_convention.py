@@ -66,23 +66,23 @@ def test_mouse_like_heuristic():
 
 
 def test_seurat_qc_metrics_guard_both_directions():
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     mouse, human = adata(MOUSE), adata(HUMAN)
-    with pytest.warns(UserWarning, match=r"add_seurat_qc_metrics: species was not given.*species='mouse'") as caught:
-        default = add_seurat_qc_metrics(mouse, source='X')
+    with pytest.warns(UserWarning, match=r"add_qc_metrics: species was not given.*species='mouse'") as caught:
+        default = add_qc_metrics(mouse, source='X')
     assert all(w.filename == __file__ for w in guard_warnings(caught))
     # never switched: the default still uses the human patterns (no MT- genes here)
     assert (default.obs['pct_mt'] == 0).all()
     with warnings.catch_warnings():
         warnings.filterwarnings('error', message='.*look mouse-like')
-        explicit = add_seurat_qc_metrics(mouse, source='X', species='mouse')
-        human_explicit = add_seurat_qc_metrics(mouse, source='X', species='human')
-        human_default = add_seurat_qc_metrics(human, source='X')
+        explicit = add_qc_metrics(mouse, source='X', species='mouse')
+        human_explicit = add_qc_metrics(mouse, source='X', species='human')
+        human_default = add_qc_metrics(human, source='X')
     assert (explicit.obs['pct_mt'] > 0).all()
     pd.testing.assert_frame_equal(human_explicit.obs, default.obs)
     assert (human_default.obs['pct_mt'] > 0).all()
     with pytest.raises(ValueError, match="use species='human'"):
-        add_seurat_qc_metrics(human, source='X', species='hsa')
+        add_qc_metrics(human, source='X', species='hsa')
 
 
 def test_split_by_ident_guard():

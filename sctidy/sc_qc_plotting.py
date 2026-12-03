@@ -8,7 +8,7 @@ from sctidy._threads import single_threaded
 
 
 @single_threaded
-def prepare_seurat_qc_plots(metadata, qc_table=None):
+def prepare_qc_plots(metadata, qc_table=None):
     """Return metadata with exact barcode-aligned saved flags; no QC detection.
 
     qc_table columns: cell_id, is_outlier (bool/nullable bool). Missing flag rows
@@ -21,7 +21,7 @@ def prepare_seurat_qc_plots(metadata, qc_table=None):
         not already contain ``cell_id`` or ``is_outlier``.
     qc_table : default None
         Optional DataFrame with columns ``cell_id`` and boolean (or nullable boolean)
-        ``is_outlier``, for example the ``qc_table`` from ``filter_seurat_qc``. ``None`` sets all
+        ``is_outlier``, for example the ``qc_table`` from ``filter_qc_mad``. ``None`` sets all
         flags to ``False``.
 
     Returns
@@ -31,8 +31,8 @@ def prepare_seurat_qc_plots(metadata, qc_table=None):
 
     Examples
     --------
-    >>> from sctidy.sc_qc_plotting import prepare_seurat_qc_plots
-    >>> qc_plot_table = prepare_seurat_qc_plots(adata.obs, qc_table=qc_result['qc_table'])
+    >>> from sctidy.sc_qc_plotting import prepare_qc_plots
+    >>> qc_plot_table = prepare_qc_plots(adata.obs, qc_table=qc_result['qc_table'])
     """
     if not isinstance(metadata,pd.DataFrame) or not metadata.columns.is_unique:
         raise TypeError('metadata must be a DataFrame with unique columns')
@@ -83,7 +83,7 @@ def _plot_facet(table,facet_column):
 
 
 @single_threaded
-def plot_seurat_qc_scatter(table, *, x='nCount_RNA',y='nFeature_RNA',point_size=.8,point_alpha=.7,
+def plot_qc_scatter(table, *, x='nCount_RNA',y='nFeature_RNA',point_size=.8,point_alpha=.7,
         facet_column=None):
     """Before/after comparison without actually removing cells from input.
 
@@ -94,7 +94,7 @@ def plot_seurat_qc_scatter(table, *, x='nCount_RNA',y='nFeature_RNA',point_size=
     Parameters
     ----------
     table : required
-        DataFrame from ``prepare_seurat_qc_plots`` (needs ``is_outlier`` and the metric columns).
+        DataFrame from ``prepare_qc_plots`` (needs ``is_outlier`` and the metric columns).
     x : default 'nCount_RNA'
         Numeric column for the x axis.
     y : default 'nFeature_RNA'
@@ -112,8 +112,8 @@ def plot_seurat_qc_scatter(table, *, x='nCount_RNA',y='nFeature_RNA',point_size=
 
     Examples
     --------
-    >>> from sctidy.sc_qc_plotting import plot_seurat_qc_scatter
-    >>> fig = plot_seurat_qc_scatter(qc_plot_table, x='nCount_RNA', y='nFeature_RNA')
+    >>> from sctidy.sc_qc_plotting import plot_qc_scatter
+    >>> fig = plot_qc_scatter(qc_plot_table, x='nCount_RNA', y='nFeature_RNA')
     """
     _columns(table,[x,y]);size,alpha=_style(point_size,point_alpha)
     if facet_column is not None:labels,levels=_plot_facet(table,facet_column)
@@ -134,7 +134,7 @@ def plot_seurat_qc_scatter(table, *, x='nCount_RNA',y='nFeature_RNA',point_size=
 
 
 @single_threaded
-def plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pct_mt'),
+def plot_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pct_mt'),
         batch_column=None,plot_type='violin',facet_n_columns=None,point_size=.2,point_alpha=.7,random_seed=0,
         facet_column=None):
     """QC metrics, grouped by existing flags; never normalize or detect outliers.
@@ -150,7 +150,7 @@ def plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pc
     Parameters
     ----------
     table : required
-        DataFrame from ``prepare_seurat_qc_plots``.
+        DataFrame from ``prepare_qc_plots``.
     qc_columns : default ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
         Sequence (not a string) of unique numeric metric columns.
     batch_column : default None
@@ -178,8 +178,8 @@ def plot_seurat_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pc
 
     Examples
     --------
-    >>> from sctidy.sc_qc_plotting import plot_seurat_qc_metrics
-    >>> fig = plot_seurat_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
+    >>> from sctidy.sc_qc_plotting import plot_qc_metrics
+    >>> fig = plot_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
     """
     if isinstance(qc_columns,str):raise ValueError('qc_columns must be a sequence')
     columns=list(_ids(qc_columns,'qc_columns'));_columns(table,columns)
@@ -279,11 +279,11 @@ def _fmt(v):
 
 
 @single_threaded
-def plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'),
+def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'),
         log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None,
         scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None,
         metric_limits=None, bins=50, point_size=.3, point_alpha=.5):
-    """R plot_seurat_qc_overview: QC distributions with cutoffs plus scatters in one figure.
+    """R plot_qc_overview: QC distributions with cutoffs plus scatters in one figure.
 
     Top row: one panel per QC metric with a histogram and density curve (one
     density curve per batch with ``batch_column``) and dashed cutoff lines;
@@ -305,9 +305,8 @@ def plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', '
     log_columns : default ('nFeature_RNA', 'nCount_RNA')
         Columns drawn on log10(x + 1).
     thresholds : default None
-        ``None`` (no lines), the ``thresholds`` table returned by ``filter_seurat_qc`` /
-        ``run_seurat_qc_report``, or ``{metric: (min, max)}`` on the raw scale (``None`` = no
-        bound).
+        ``None`` (no lines), the ``thresholds`` table returned by ``filter_qc_mad`` /
+        ``run_qc_report``, or ``{metric: (min, max)}`` on the raw scale (``None`` = no bound).
     batch_column : default None
         Optional obs column; one density curve (and cutoff line colour) per batch.
     scatter_x : default 'nCount_RNA'
@@ -336,8 +335,8 @@ def plot_seurat_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', '
 
     Examples
     --------
-    >>> from sctidy.sc_qc_plotting import plot_seurat_qc_overview
-    >>> fig = plot_seurat_qc_overview(adata, thresholds={'pct_mt': (None, 20)}, title='before QC')
+    >>> from sctidy.sc_qc_plotting import plot_qc_overview
+    >>> fig = plot_qc_overview(adata, thresholds={'pct_mt': (None, 20)}, title='before QC')
     """
     from functools import reduce
     from sctidy.sc_qc_filter import _r_native

@@ -79,7 +79,7 @@ def rss_gib():
 def main(D, OUT, SEED):
     fp_start = sctidy_fingerprint()
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-    from sctidy.sc_qc import add_seurat_qc_metrics
+    from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca, build_neighbors, run_umap
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
@@ -108,7 +108,7 @@ def main(D, OUT, SEED):
                                  for k, v in _rec['libraries'].items()})
     assert dbr_record['rate_mode'] == 'explicit' and all(v['expected_rate'] == DBR for v in dbr_record['libraries'].values())
     a = remove_doublets(a, method='scdblfinder', unassessed='keep')
-    a = add_seurat_qc_metrics(a, source='layer:counts', species='mouse')
+    a = add_qc_metrics(a, source='layer:counts', species='mouse')
     stage('doublets_pctmt', t)
 
     t = time.time()

@@ -428,7 +428,7 @@ def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, dir
 
 
 # ---------------------------------------------------------------------------
-# R run_seurat_qc_report.R entry points (preview / filter / report).
+# R run_qc_report.R entry points (preview / filter / report).
 # ---------------------------------------------------------------------------
 _R_QC_COLUMNS = ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
 _R_DIRECTIONS = ('both', 'both', 'higher')
@@ -436,7 +436,7 @@ _R_LOG_COLUMNS = ('nFeature_RNA', 'nCount_RNA')
 
 
 def _r_qc_options(qc_columns, batch_column, directions, log_columns):
-    """R prepare_seurat_qc argument contract -> (metrics, directions dict, logs).
+    """R prepare_qc argument contract -> (metrics, directions dict, logs).
 
     A length-1 ``directions`` (or a plain string) is recycled as in R.
     Duplicated log_columns (R would log-transform twice) and QC/batch names that
@@ -536,7 +536,7 @@ def _r_columns(a, metrics, batch_column):
 
 
 def _r_qc_table(frame, report, metrics):
-    """R filter_seurat_qc qc_table: cell_id, QC (+batch) columns, outlier_*, missing_*, is_outlier.
+    """R filter_qc_mad qc_table: cell_id, QC (+batch) columns, outlier_*, missing_*, is_outlier.
 
     outlier_<m> is TRUE for a MAD outlier or a missing value (R fills NA flags
     with TRUE); missing_<m> marks the missing value itself.
@@ -555,7 +555,7 @@ def _r_qc_table(frame, report, metrics):
 
 
 def _r_thresholds(report, logs, batch_column, fixed):
-    """R filter_seurat_qc ``thresholds``: metric, batch, method, scale, lower, upper.
+    """R filter_qc_mad ``thresholds``: metric, batch, method, scale, lower, upper.
 
     MAD: one row per metric x batch (first-appearance order; batch NA without
     batch_column), bounds back-transformed ``10^t - 1`` for log10(x+1) metrics.
@@ -599,9 +599,9 @@ def _r_levels(series):
 
 @single_threaded
 @single_cell_only
-def preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4,
+def preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4,
                       directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS):
-    """R preview_seurat_qc as a table instead of printed text; read-only.
+    """R preview_qc_mad as a table instead of printed text; read-only.
 
     One row per metric x batch (metrics in qc_columns order, batches in
     first-appearance order; ``all_cells`` without batch_column). Columns:
@@ -639,8 +639,8 @@ def preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id
 
     Examples
     --------
-    >>> from sctidy.sc_qc_filter import preview_seurat_qc
-    >>> qc_preview = preview_seurat_qc(adata, batch_column='sample', n_mads=4)
+    >>> from sctidy.sc_qc_filter import preview_qc_mad
+    >>> qc_preview = preview_qc_mad(adata, batch_column='sample', n_mads=4)
     """
     _positive_real(n_mads, 'n_mads')
     a = _r_native(data)
@@ -681,10 +681,10 @@ def preview_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id
 
 @single_threaded
 @single_cell_only
-def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,
+def filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,
                      directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True,
                      fixed_thresholds=None, overwrite=False, inplace=False):
-    """R filter_seurat_qc: per-batch scuttle MAD filter (or fixed thresholds) on obs metrics.
+    """R filter_qc_mad: per-batch scuttle MAD filter (or fixed thresholds) on obs metrics.
 
     log10(x+1) for log_columns; strict bounds (boundary cells kept); a missing
     metric value removes the cell; a batch whose metric is entirely missing is
@@ -701,7 +701,7 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
         ``AnnData`` or ``ScTidyObject`` with the metrics in ``obs``.
     qc_columns : default _R_QC_COLUMNS
         Obs metric columns; default ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``. Same collision
-        rules as ``preview_seurat_qc``.
+        rules as ``preview_qc_mad``.
     batch_column : default None
         Obs column defining batches, or ``None`` for one batch.
     n_mads : default 4
@@ -737,9 +737,9 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
 
     Examples
     --------
-    >>> from sctidy.sc_qc_filter import filter_seurat_qc
-    >>> qc_result = filter_seurat_qc(adata, batch_column='sample', n_mads=4)
-    >>> fixed = filter_seurat_qc(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
+    >>> from sctidy.sc_qc_filter import filter_qc_mad
+    >>> qc_result = filter_qc_mad(adata, batch_column='sample', n_mads=4)
+    >>> fixed = filter_qc_mad(adata, fixed_thresholds={'nFeature_RNA': (200, 6000), 'pct_mt': (None, 20)})
     """
     if type(return_table) is not bool:
         raise TypeError('return_table must be Python bool')
@@ -777,11 +777,11 @@ def filter_seurat_qc(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mad
 
 @single_threaded
 @single_cell_only
-def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
+def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
                          batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS,
                          log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA',
                          facet_column=None, fixed_thresholds=None, overwrite=False):
-    """R run_seurat_qc_report's returned list as one dict; input unchanged.
+    """R run_qc_report's returned list as one dict; input unchanged.
 
     Keys: sample_name, params (qc_cols, batch_col, nmads, directions as given,
     log_cols, fixed_thresholds), obj_filtered, qc_table, outlier_cells, thresholds,
@@ -790,7 +790,7 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
     overview_after} (plotnine; the overviews share axes so the QC change is
     visible). R's printed preview
     (``verbose``) and file outputs (output_directory/prefix/save_plot/
-    save_table/plot size) are not part of this API: use preview_seurat_qc and
+    save_table/plot size) are not part of this API: use preview_qc_mad and
     save explicitly.
 
     Parameters
@@ -820,10 +820,10 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
         Optional categorical obs column used as an additional facet in all three plots.
     fixed_thresholds : default None
         ``None`` keeps MAD filtering. A mapping ``{metric: (min, max)}`` switches to inclusive
-        fixed thresholds (see ``filter_seurat_qc``); ``qc_columns`` then become its names,
+        fixed thresholds (see ``filter_qc_mad``); ``qc_columns`` then become its names,
         ``log_columns`` empty and ``directions`` ``'both'``, as in R.
     overwrite : default False
-        Forwarded to ``filter_seurat_qc``; must be ``True`` when a ``qc_filter`` record already
+        Forwarded to ``filter_qc_mad``; must be ``True`` when a ``qc_filter`` record already
         exists.
 
     Returns
@@ -831,18 +831,18 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
     ``dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
     ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
     ``None`` for an open side), ``obj_filtered``, ``qc_table``, ``outlier_cells``, ``thresholds``
-    (as in ``filter_seurat_qc``), ``summary_table``, ``metric_summary_table``,
-    ``batch_summary_table`` (``None`` without ``batch_column``) and ``plots`` (dict with plotnine
-    ``scatter``, ``violin``, ``density`` and the ``plot_seurat_qc_overview`` compositions
-    ``overview_before``/``overview_after`` on shared axes).
+    (as in ``filter_qc_mad``), ``summary_table``, ``metric_summary_table``, ``batch_summary_table``
+    (``None`` without ``batch_column``) and ``plots`` (dict with plotnine ``scatter``, ``violin``,
+    ``density`` and the ``plot_qc_overview`` compositions ``overview_before``/``overview_after`` on
+    shared axes).
 
     Examples
     --------
-    >>> from sctidy.sc_qc_filter import run_seurat_qc_report
-    >>> qc_report = run_seurat_qc_report(adata, sample_name='pbmc', batch_column='sample')
+    >>> from sctidy.sc_qc_filter import run_qc_report
+    >>> qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
     """
-    from sctidy.sc_qc_plotting import (prepare_seurat_qc_plots, plot_seurat_qc_scatter, plot_seurat_qc_metrics,
-                                       plot_seurat_qc_overview, _overview_limits)
+    from sctidy.sc_qc_plotting import (prepare_qc_plots, plot_qc_scatter, plot_qc_metrics,
+                                       plot_qc_overview, _overview_limits)
     if not isinstance(sample_name, str) or not sample_name:
         raise ValueError('sample_name must be one non-empty string')
     _positive_real(n_mads, 'n_mads')
@@ -855,7 +855,7 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
         qc_columns, log_columns = list(fixed), []
         directions = ['both'] * len(fixed)
     given_dirs = [directions] if isinstance(directions, str) else list(directions)
-    res = filter_seurat_qc(data, qc_columns=qc_columns, batch_column=batch_column, n_mads=n_mads,
+    res = filter_qc_mad(data, qc_columns=qc_columns, batch_column=batch_column, n_mads=n_mads,
                            directions=directions, log_columns=log_columns, return_table=True,
                            fixed_thresholds=fixed, overwrite=overwrite)
     table, outliers = res['qc_table'], res['outlier_cells']
@@ -888,12 +888,12 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
         if isinstance(values.dtype, pd.CategoricalDtype):
             batch_summary[batch_column] = pd.Categorical(batch_summary[batch_column],
                                                          categories=values.cat.categories)
-    plot_table = prepare_seurat_qc_plots(a.obs, table[['cell_id', 'is_outlier']])
+    plot_table = prepare_qc_plots(a.obs, table[['cell_id', 'is_outlier']])
     plots = {
-        'scatter': plot_seurat_qc_scatter(plot_table, x=scatter_x, y=scatter_y, facet_column=facet_column),
-        'violin': plot_seurat_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
+        'scatter': plot_qc_scatter(plot_table, x=scatter_x, y=scatter_y, facet_column=facet_column),
+        'violin': plot_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
                                          plot_type='violin', facet_column=facet_column),
-        'density': plot_seurat_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
+        'density': plot_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
                                           plot_type='density', facet_column=facet_column),
     }
     # QC overview before/after on shared axes. nCount_*/nFeature_* are drawn on
@@ -906,8 +906,8 @@ def run_seurat_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS
     overview_args = dict(qc_columns=metrics, log_columns=overview_log, thresholds=thresholds,
                          batch_column=batch_column, scatter_x=scatter_x, scatter_y=scatter_y,
                          metric_limits=_overview_limits(a.obs, overview_columns, overview_log, thresholds))
-    plots['overview_before'] = plot_seurat_qc_overview(a, title=f'{sample_name}: before QC', **overview_args)
-    plots['overview_after'] = plot_seurat_qc_overview(res['obj_filtered'], title=f'{sample_name}: after QC',
+    plots['overview_before'] = plot_qc_overview(a, title=f'{sample_name}: before QC', **overview_args)
+    plots['overview_after'] = plot_qc_overview(res['obj_filtered'], title=f'{sample_name}: after QC',
                                                       **overview_args)
     params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
               'directions': given_dirs, 'log_cols': list(log_columns), 'fixed_thresholds': fixed}

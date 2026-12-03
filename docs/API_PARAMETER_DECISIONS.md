@@ -70,8 +70,8 @@ R 仅指参数标识更名，默认值、算法、返回类型及随机流不因
 | `convert_bulk_gene_ids_to_symbol`, `convert_anndata_gene_ids_to_symbol` | `gene_annotation_db.convert_gene_ids_to_symbol`：DataFrame → `{'bulk_data','mapping'}`；AnnData/ScTidyObject → 同类型对象 |
 | `paired_differential_expression.run_paired_pseudobulk_de` | `differential_expression.run_pseudobulk_de(..., design_mode='subject_fixed_effect')`；该模式不接受额外 covariates，默认 `design_mode='independent'` 与原独立设计逐值相同 |
 | `run_bulk_limma_counts` 与 `run_bulk_limma(reference=, contrast=)` | `bulk_limma.run_bulk_limma(counts, samples, comparisons, *, condition, biological_unit, ...)` |
-| `sc_markers.plot_marker_dotplot`, `visualization.plot_expression_dotplot` | `sc_dotplot.prepare_seurat_dotplot` → `plot_seurat_dotplot` |
-| `sc_cluster_visualization.plot_seurat_clustree_overlay` 及 `sc_clustree_plotting` 的数据直绘形式 | `sc_clustree_plotting.prepare_clustree_overlay(data, *, prefix, reduction, components)` → `plot_seurat_clustree_overlay(prepared, ...)` |
+| `sc_markers.plot_marker_dotplot`, `visualization.plot_expression_dotplot` | `sc_dotplot.prepare_seurat_dotplot` → `plot_dotplot` |
+| `sc_cluster_visualization.plot_clustree_overlay` 及 `sc_clustree_plotting` 的数据直绘形式 | `sc_clustree_plotting.prepare_clustree_overlay(data, *, prefix, reduction, components)` → `plot_clustree_overlay(prepared, ...)` |
 | `sc_regulon_heatmap.prepare_pyscenic_auc_heatmap` / 其 `plot_pyscenic_auc` | `sc_regulon_auc_plotting.prepare_pyscenic_auc` + `plot_pyscenic_auc` |
 | `monocle3_trajectory.learn_monocle3_graph_anndata` / `order_monocle3_cells_anndata` | 同模块 `learn_monocle3_graph(data, *, reduction=None, ...)` / `order_monocle3_cells`（接受嵌入 DataFrame 或 AnnData/ScTidyObject） |
 | `spatial_fastq.execute_visium_hd_workflow` | `spatial_fastq.execute_visium_workflow(plan, *, platform, ...)` |
@@ -133,7 +133,7 @@ R 仅指参数标识更名，默认值、算法、返回类型及随机流不因
 
 | 概念 | 旧名 | 新名 | 涉及函数（另含同名 `ScTidyObject` 方法） |
 | --- | --- | --- | --- |
-| 第一参数 | `object` | `data` | `add_seurat_qc_metrics`、`add_ucell_score`、`annotate_seurat_clusters`、`add_monocle2_custom_group`、`map_seurat_umap_to_monocle3`、`plot_expression_violin`（REPORT §7 的 6 个） |
+| 第一参数 | `object` | `data` | `add_qc_metrics`、`add_ucell_score`、`annotate_clusters`、`add_monocle2_custom_group`、`map_umap_to_monocle3`、`plot_expression_violin`（REPORT §7 的 6 个） |
 | 第一参数 | `object` | `query` | `run_seurat_label_transfer(reference, reference_label_column, query, ...)`：第一参数是 reference，`query` 与 `reference` 对称 |
 | 第一参数 | `target` | `data` | `transfer_cell_labels`（接受 AnnData/ScTidyObject） |
 | 第一参数 | `adata` | `data` | 接受 AnnData 或 ScTidyObject 的函数，如 `run_pca`、`build_neighbors`、`run_umap`、`cluster_leiden(_multiresolution)`、`run_diffusion_map`、`normalize_log1p`、`select_highly_variable`、`scale_data`、`mark_low_expression`、`calculate_scanpy_qc`、`find_all_markers`、`find_cluster_markers`、`score_markers`、`summarize_marker_consistency`、`prepare_seurat_dotplot`、`prepare_seurat_violin`、`prepare_seurat_spatial` 及 `monocle3_*` |
@@ -166,7 +166,7 @@ R 仅指参数标识更名，默认值、算法、返回类型及随机流不因
 | `rng='numpy'/'r'` | `downsample_cells`、`prepare_trajectory_input` 及方法 | 字符串选择抽样算法（NumPy 或 R 复刻），不是种子；种子是 `random_seed` |
 | `coordinate_key` | `prepare_seurat_spatial`、`build_spatial_neighbors`、`run_rctd`、`find_spatially_variable_features` | 空间坐标（`obsm['spatial']` 等），不是降维 |
 | `organism`、`tissue` | `plan_stereoseq_workflow` | SAW 8.3 CLI 参数 `--organism`/`--tissue` 的原样文本（单个 token），不是 `'human'`/`'mouse'` 物种约定 |
-| `UMAP_1`/`UMAP_2` CSV 列 | `map_seurat_umap_to_monocle3` | 读取外部 Seurat 导出的 CSV，列名由该文件决定 |
+| `UMAP_1`/`UMAP_2` CSV 列 | `map_umap_to_monocle3` | 读取外部 Seurat 导出的 CSV，列名由该文件决定 |
 | `Component 1/2` 轴标签 | monocle2 轨迹图 | 与 R monocle2 `plot_cell_trajectory` 标签一致 |
 | `sc_qc.calculate_qc` | `sc_qc` | 与 `scanpy_workflow.calculate_scanpy_qc` 是不同方法 |
 
@@ -232,7 +232,7 @@ R 仅指参数标识更名，默认值、算法、返回类型及随机流不因
 | QC obs | `pct_counts_mt/ribo/hb`（及 `_unknown`） | `pct_mt/pct_rb/pct_hb`（及 `_unknown`） | 同上 |
 | QC 记录 | `total_counts_formula`, `n_genes_formula` | `nCount_formula`, `nFeature_formula`；另记 `qc['assay']` | `sc_qc` |
 | scanpy QC | `qc:total_counts`, `qc:n_genes_by_counts`, `qc:pct_counts_{mt,ribo,hb}` | `qc:nCount_{assay}`, `qc:nFeature_{assay}`, `qc:pct_{mt,rb,hb}`；未知 qc_var → `qc:pct_{name}` | `scanpy_workflow.calculate_scanpy_qc`（`qc:total_counts_{name}`、`qc:pct_counts_in_top_{N}_genes` 与 var 指标不变） |
-| QC 不变 | — | `add_seurat_qc_metrics` 输出不变 | `sc_qc` |
+| QC 不变 | — | `add_qc_metrics` 输出不变 | `sc_qc` |
 | Seurat 导入 | meta.data / feature metadata 列中的 `.` | `_`；固定名 `percent.mt` → `pct_mt`、`orig.ident` → `orig_ident`；冲突抛 ValueError；映射记于 `uns['sctidy']['import']['renamed_columns'] = {'obs': ..., 'var': ...}` | `r_object_bridge` |
 | 样本列默认 | `sample_column`/`batch_column`/`groupby`/`identity_column='orig.ident'` | `'sample_id'`（不自动从 `orig_ident` 复制） | `sc_qc_filter`, `sc_sample_split`, `sc_composition_plotting`, `sc_embedding_plotting`, `sc_spatial_plotting`, `sc_regulon_{conditions,elastic_net,pseudotime,specificity}`, `sc_tidy_object` |
 | 样本拆分输出 | `orig.ident` | `orig_ident`（`SEURAT_OUTPUT_COLUMNS`） | `sc_sample_split` |
@@ -308,7 +308,7 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 |---|---|
 | sample 级 AUC 汇总 | `sc_regulon_specificity.summarize_pyscenic_auc(level='sample')`；消费者 `sc_regulon_plotting.plot_pyscenic_sample_diagnostics`（旧 `sample` 列报错提示） |
 | 拟时序 sample 表 | `sc_regulon_pseudotime.analyze_pyscenic_pseudotime_by_sample(level='sample')`, `summarize_pyscenic_pseudotime(level='sample')`, `analyze_pyscenic_pseudotime_r` 的 per-sample profile |
-| QC 报告 summary | `sc_qc_filter.run_seurat_qc_report`（`sample_name` 参数保留） |
+| QC 报告 summary | `sc_qc_filter.run_qc_report`（`sample_name` 参数保留） |
 | QC 审计 | `sc_qc_flags.filter_flagged_cells` 批次 summary；`summarize_cell_retention` 的 `cells`/`summary` |
 | 细胞类型 QC 支持表 | `sc_annotation.summarize_celltype_qc`（`sample_id, celltype, n_cells, ...`） |
 | marker 样本一致性 detail | `sc_markers.summarize_marker_consistency`（`cluster, gene_id, sample_id, ...`） |
@@ -1339,7 +1339,7 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `monocle3_trajectory.fit_monocle3_simpleppt` | `embedding` [K], `initial_centers` [K], `*`, `max_iter` [K], `tolerance` [K], `gamma` [K], `sigma` [K] |
-| `monocle3_trajectory.map_seurat_umap_to_monocle3` | `data` [R], `umap_coordinates_file` [K], `*`, `overwrite` [B], `inplace` [B] |
+| `monocle3_trajectory.map_umap_to_monocle3` | `data` [R], `umap_coordinates_file` [K], `*`, `overwrite` [B], `inplace` [B] |
 | `monocle3_trajectory.learn_monocle3_graph` | `data` [K], `*`, `reduction` [K], `partitions` [K], `clusters` [K], `n_centers` [K], `random_seed` [R], `max_iter` [K], `tolerance` [K], `gamma` [K], `sigma` [K], `close_loop` [K], `prune_graph` [K], `minimal_branch_len` [K], `euclidean_distance_ratio` [K], `geodesic_distance_ratio` [K], `fdr_cutoff` [R], `nn_k` [K], `orthogonal_proj_tip` [K], `inplace` [B], `overwrite` [B] |
 | `monocle3_trajectory.order_monocle3_cells` | `data` [K], `*`, `root_cells` [K], `root_pr_nodes` [K], `inplace` [B], `overwrite` [B] |
 | `monocle3_trajectory.plot_monocle3_graph` | `graph` [K], `ordering` [K] |
@@ -1470,7 +1470,7 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
-| `sc_annotation.annotate_seurat_clusters` | `data` [R], `cluster_column` [K], `cluster_annotations` [K], `*`, `annotation_column` [K], `unmatched_value` [K], `overwrite` [B], `inplace` [B] |
+| `sc_annotation.annotate_clusters` | `data` [R], `cluster_column` [K], `cluster_annotations` [K], `*`, `annotation_column` [K], `unmatched_value` [K], `overwrite` [B], `inplace` [B] |
 | `sc_annotation.annotate_cells_manual` | `data` [K], `*`, `groupby` [U], `mapping` [K], `column` [K], `evidence` [K], `unmapped` [K], `uncertain_label` [K], `overwrite` [B], `inplace` [B] |
 | `sc_annotation.summarize_celltype_qc` | `data` [K], `*`, `sample_column` [R], `cell_type_column` [R], `qc_flag_column` [K], `qc_review_column` [K], `qc_missing_column` [K], `doublet_column` [K], `missing` [K] |
 
@@ -1535,21 +1535,21 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `sc_clustree_plotting.prepare_clustree_overlay` | `data` [K], `*`, `prefix` [K], `reduction` [K], `components` [K], `library_column` [U] |
-| `sc_clustree_plotting.plot_seurat_clustree_overlay` | `prepared` [K], `*`, `point_alpha` [K], `point_size` [K], `prop_filter` [K], `label_nodes` [K], `label_size` [K], `node_size_range` [K], `edge_width` [K], `title` [K], `base_size` [K], `stretch` [K] |
+| `sc_clustree_plotting.plot_clustree_overlay` | `prepared` [K], `*`, `point_alpha` [K], `point_size` [K], `prop_filter` [K], `label_nodes` [K], `label_size` [K], `node_size_range` [K], `edge_width` [K], `title` [K], `base_size` [K], `stretch` [K] |
 
 ### `sc_composition_plotting.py`
 
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `sc_composition_plotting.prepare_seurat_cell_type_percentage` | `metadata` [K], `groupby` [R], `cell_type_column` [K], `*`, `group_order` [K], `cell_type_order` [K], `facet_column` [K] |
-| `sc_composition_plotting.plot_seurat_cell_type_percentage` | `prepared` [K], `*`, `color_values` [K], `show_value` [K], `show_line` [K], `bar_width` [K], `legend_position` [K], `title` [K] |
+| `sc_composition_plotting.plot_cell_type_percentage` | `prepared` [K], `*`, `color_values` [K], `show_value` [K], `show_line` [K], `bar_width` [K], `legend_position` [K], `title` [K] |
 
 ### `sc_dotplot.py`
 
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `sc_dotplot.prepare_seurat_dotplot` | `data` [R], `*`, `source` [B], `cell_type_column` [K], `features` [U], `additional_features` [K], `group_order` [K], `input_scale` [B], `scale` [K], `scale_min` [K], `scale_max` [K], `sort_by_percent` [K], `facet_column` [K], `feature_label` [K] |
-| `sc_dotplot.plot_seurat_dotplot` | `table` [K], `*`, `point_size` [K], `legend_position` [K], `x_axis_text_angle` [K], `title` [K], `color_values` [K] |
+| `sc_dotplot.plot_dotplot` | `table` [K], `*`, `point_size` [K], `legend_position` [K], `x_axis_text_angle` [K], `title` [K], `color_values` [K] |
 
 ### `sc_doublets.py`
 
@@ -1564,7 +1564,7 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `sc_embedding_plotting.prepare_seurat_umap` | `adata` [K], `*`, `reduction` [R], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `split_levels` [K], `filter_unassigned` [K], `order` [K], `facet_column` [K] |
-| `sc_embedding_plotting.plot_seurat_umap` | `prepared` [K], `*`, `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `label_repel` [K], `show_counts` [K], `count_position` [K], `axis_labels` [K], `facet_n_columns` [K], `legend_position` [K], `plot_n_columns` [K] |
+| `sc_embedding_plotting.plot_umap` | `prepared` [K], `*`, `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `label_repel` [K], `show_counts` [K], `count_position` [K], `axis_labels` [K], `facet_n_columns` [K], `legend_position` [K], `plot_n_columns` [K] |
 
 ### `sc_expression_comparison.py`
 
@@ -1640,16 +1640,16 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 | `sc_qc.calculate_gene_qc` | `data` [K], `*`, `source` [B], `overwrite` [B], `inplace` [B] |
 | `sc_qc.calculate_qc_metrics` | `data` [K], `*`, `source` [B], `overwrite` [B], `inplace` [B] |
 | `sc_qc.preview_qc` | `data` [K], `*`, `method` [K], `thresholds` [K], `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `min_cells` [K], `missing` [K] |
-| `sc_qc.add_seurat_qc_metrics` | `data` [R], `*`, `source` [B], `species` [K], `mitochondrial_column` [K], `hemoglobin_column` [K], `ribosomal_column` [K], `preserve_existing_mitochondrial` [K], `overwrite` [B], `inplace` [B] |
+| `sc_qc.add_qc_metrics` | `data` [R], `*`, `source` [B], `species` [K], `mitochondrial_column` [K], `hemoglobin_column` [K], `ribosomal_column` [K], `preserve_existing_mitochondrial` [K], `overwrite` [B], `inplace` [B] |
 
 ### `sc_qc_filter.py`
 
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `sc_qc_filter.filter_qc` | `data` [K], `*`, `method` [K], `thresholds` [K], `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `min_cells` [K], `missing` [K], `overwrite` [B], `inplace` [B], `return_type` [K] |
-| `sc_qc_filter.preview_seurat_qc` | `data` [K], `*`, `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K] |
-| `sc_qc_filter.filter_seurat_qc` | `data` [K], `*`, `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `return_table` [K], `overwrite` [B], `inplace` [B] |
-| `sc_qc_filter.run_seurat_qc_report` | `data` [K], `*`, `sample_name` [K], `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `scatter_x` [K], `scatter_y` [K], `facet_column` [K], `overwrite` [B] |
+| `sc_qc_filter.preview_qc_mad` | `data` [K], `*`, `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K] |
+| `sc_qc_filter.filter_qc_mad` | `data` [K], `*`, `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `return_table` [K], `overwrite` [B], `inplace` [B] |
+| `sc_qc_filter.run_qc_report` | `data` [K], `*`, `sample_name` [K], `qc_columns` [K], `batch_column` [K], `n_mads` [R], `directions` [K], `log_columns` [K], `scatter_x` [K], `scatter_y` [K], `facet_column` [K], `overwrite` [B] |
 
 ### `sc_qc_flags.py`
 
@@ -1663,9 +1663,9 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
-| `sc_qc_plotting.prepare_seurat_qc_plots` | `metadata` [K], `qc_table` [K] |
-| `sc_qc_plotting.plot_seurat_qc_scatter` | `table` [K], `*`, `x` [K], `y` [K], `point_size` [K], `point_alpha` [K], `facet_column` [K] |
-| `sc_qc_plotting.plot_seurat_qc_metrics` | `table` [K], `*`, `qc_columns` [K], `batch_column` [K], `plot_type` [K], `facet_n_columns` [K], `point_size` [K], `point_alpha` [K], `random_seed` [R], `facet_column` [K] |
+| `sc_qc_plotting.prepare_qc_plots` | `metadata` [K], `qc_table` [K] |
+| `sc_qc_plotting.plot_qc_scatter` | `table` [K], `*`, `x` [K], `y` [K], `point_size` [K], `point_alpha` [K], `facet_column` [K] |
+| `sc_qc_plotting.plot_qc_metrics` | `table` [K], `*`, `qc_columns` [K], `batch_column` [K], `plot_type` [K], `facet_n_columns` [K], `point_size` [K], `point_alpha` [K], `random_seed` [R], `facet_column` [K] |
 
 ### `sc_regulon_annotation.py`
 
@@ -1805,7 +1805,7 @@ schema：`gsea_plotting` 原读取调用者提供的 `p.adjust`，Naming batch 2
 | 顶层函数 | 全部当前参数（逐参数状态） |
 | --- | --- |
 | `sc_spatial_plotting.prepare_seurat_spatial` | `data` [R], `*`, `coordinate_key` [K], `coordinate_columns` [K], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `max_cell_count` [K], `random_seed` [R], `order` [K], `library_column` [U], `image_mapping` [K], `facet_column` [K], `visium` [K] |
-| `sc_spatial_plotting.plot_seurat_spatial` | `prepared` [K], `*`, `y_direction` [K], `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `plot_n_columns` [K], `title` [K], `image` [K], `image_extent` [K] |
+| `sc_spatial_plotting.plot_spatial` | `prepared` [K], `*`, `y_direction` [K], `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `plot_n_columns` [K], `title` [K], `image` [K], `image_extent` [K] |
 
 ### `sc_subcluster.py`
 

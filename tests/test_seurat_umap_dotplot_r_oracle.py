@@ -1,6 +1,6 @@
-"""R oracle: sc_embedding_plotting (prepare/plot_seurat_umap) and sc_dotplot
-(prepare/plot_seurat_dotplot) vs the unchanged r_scripts/plot_seurat_umap.R and
-plot_seurat_dotplot.R (Seurat 6.0.1 / ggplot2 4.0.4 in the reference R environment, R 4.6.2; tmp files only).
+"""R oracle: sc_embedding_plotting (prepare/plot_umap) and sc_dotplot
+(prepare/plot_dotplot) vs the unchanged r_scripts/plot_umap.R and
+plot_dotplot.R (Seurat 6.0.1 / ggplot2 4.0.4 in the reference R environment, R 4.6.2; tmp files only).
 
 Plot parity means the COMPUTED plot data and specification, not pixels. For
 each case the R side extracts ggplot_build() layer data (x, y, colour, size,
@@ -15,12 +15,10 @@ LC_ALL=C (sort()/factor() code-point collation; stringr::str_sort uses ICU and
 is locale-independent here). No randomised layers exist in these scripts
 (ggrepel moves labels only at draw time; its layer data are the medians).
 
-Documented deviations from plot_seurat_umap.R (verified R behaviour, not
+Documented deviation from plot_umap.R (verified R behaviour, not
 copied; asserted against R's own values in test_documented_umap_deviations):
 (a) multi-feature + facet_column: R's recursion drops facet_column, so its
     panels follow first appearance; Python keeps the facet level order.
-(b) count labels: R steps y over the whole-plot Dim_2 range; Python applies the
-    same formula to each facet panel's own drawn cells (x unchanged).
 """
 import _paths
 import copy
@@ -38,12 +36,12 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_dotplot import plot_seurat_dotplot, prepare_seurat_dotplot
-from sctidy.sc_embedding_plotting import plot_seurat_umap, prepare_seurat_umap
+from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
+from sctidy.sc_embedding_plotting import plot_umap, prepare_seurat_umap
 
 RSCRIPT = _paths.RSCRIPT
-R_UMAP = _paths.r_script('plot_seurat_umap.R')
-R_DOT = _paths.r_script('plot_seurat_dotplot.R')
+R_UMAP = _paths.r_script('plot_umap.R')
+R_DOT = _paths.r_script('plot_dotplot.R')
 pytestmark = pytest.mark.skipif(not (os.path.exists(RSCRIPT) and R_UMAP.exists() and R_DOT.exists()),
                                 reason='reference R or r_scripts missing')
 
@@ -226,7 +224,7 @@ writeLines(toJSON(res, auto_unbox = FALSE, null = "null", digits = NA), "out.jso
 def _r_body():
     lines = []
     for name, kw in UMAP.items():
-        lines.append(f'p <- suppressWarnings(suppressMessages({_call("plot_seurat_umap", kw)}))')
+        lines.append(f'p <- suppressWarnings(suppressMessages({_call("plot_umap", kw)}))')
         if isinstance(kw.get('features'), list):
             lines.append(f'res$umap[["{name}"]] <- list(multi = TRUE, ncol = p$patches$layout$ncol, '
                          'panels = lapply(seq_along(p$patches$plots) , function(i) build(p[[i]])), '
@@ -234,10 +232,10 @@ def _r_body():
         else:
             lines.append(f'res$umap[["{name}"]] <- build(p)')
     for name, kw in DOT.items():
-        lines.append(f'p <- suppressWarnings(suppressMessages({_call("plot_seurat_dotplot", kw)}))')
+        lines.append(f'p <- suppressWarnings(suppressMessages({_call("plot_dotplot", kw)}))')
         lines.append(f'res$dot[["{name}"]] <- c(build(p), list(data = enc(p$data)))')
     for name, (kind, kw) in ERRORS.items():
-        fn = 'plot_seurat_umap' if kind == 'umap' else 'plot_seurat_dotplot'
+        fn = 'plot_umap' if kind == 'umap' else 'plot_dotplot'
         lines.append(f'res$errors[["{name}"]] <- err({_call(fn, kw)})')
     return '\n'.join(lines)
 
@@ -378,21 +376,7 @@ def _py_umap(a, kw):
         prepared = {'feature_panels': panels}
     else:
         prepared = _quiet(prepare_seurat_umap, a, **prep)
-    return prepared, _quiet(plot_seurat_umap, prepared, **plot)
-
-
-def _count_label_y(pts_r, cr):
-    """R's count-label y formula, max(y) - (i - 1) * diff(range(y)) / max(n - 1, 1),
-    over R's drawn points: (whole-plot range = R, each label's own PANEL = Python)."""
-    ys, panels = _floats(pts_r.y), np.asarray(pts_r.PANEL)
-    whole, own = np.empty(len(cr)), np.empty(len(cr))
-    for panel in pd.unique(cr.PANEL):
-        rows = np.flatnonzero(np.asarray(cr.PANEL) == panel)
-        steps = np.arange(len(rows)) / max(len(rows) - 1, 1)
-        mine = ys[panels == panel]
-        whole[rows] = ys.max() - steps * (ys.max() - ys.min())
-        own[rows] = mine.max() - steps * (mine.max() - mine.min())
-    return whole, own
+    return prepared, _quiet(plot_umap, prepared, **plot)
 
 
 def _check_umap_plot(p, prepared, w, kw, label, split_order=None):
@@ -442,12 +426,7 @@ def _check_umap_plot(p, prepared, w, kw, label, split_order=None):
         assert [str(v) for v in cp.label] == want_counts, f'{label}.counts'
         assert [str(v) for v in cp.PANEL] == list(cr.PANEL), f'{label}.counts.PANEL'
         _close(cp.x, cr.x, f'{label}.counts.x')
-        # Deviation (b): R's y uses the whole-plot Dim_2 range, Python's each panel's own range.
-        whole, own = _count_label_y(pts_r, cr)
-        _close(whole, cr.y, f'{label}.counts.y R = whole-plot range')
-        np.testing.assert_allclose(cp.y, own, rtol=1e-10, atol=0, err_msg=f'{label}.counts.y Python = panel range')
-        if prepared['split_by'] is None:
-            _close(cp.y, cr.y, f'{label}.counts.y (one panel: identical to R)')
+        _close(cp.y, cr.y, f'{label}.counts.y')
         assert set(cr.hjust) == {'0'} and set(cp.ha) == {'left'}
         k += 1
     assert k == n_r, label
@@ -505,51 +484,9 @@ def test_plot_seurat_umap_matches_r(oracle, name):
     pd.testing.assert_frame_equal(a.obsm['X_umap'], obsm)
 
 
-COUNT_SPLIT_CASES = ['cat_split_unnamed', 'cat_split_levels', 'cat_facet', 'cat_facet_band']
-
-
 def test_documented_umap_deviations(oracle):
-    """R value vs Python value for the two documented plot_seurat_umap.R deviations."""
+    """R value vs Python value for the documented plot_umap.R deviation."""
     a, want = oracle
-    # (b) Count-label y. R: max(Dim_2) - (i - 1) * diff(range(Dim_2)) / max(n - 1, 1) over
-    # the whole plot, so labels in a panel can sit outside that panel's cells.
-    # Python: the same formula over each panel's own drawn cells. x stays R's.
-    for name in COUNT_SPLIT_CASES:
-        w = want['umap'][name]
-        _, p = _py_umap(a, UMAP[name])
-        b = _built(p)
-        pts_r, cr, cp = _frame(w['layers'][0]), _frame(w['layers'][-1]), _py_layer(b, len(b.layers) - 1)
-        assert 'label' in cr and 'label' in cp, name
-        whole, own = _count_label_y(pts_r, cr)
-        r_y = _floats(cr.y)
-        np.testing.assert_allclose(r_y, whole, rtol=1e-10, atol=0, err_msg=f'{name}: R uses the whole-plot range')
-        np.testing.assert_allclose(cp.y, own, rtol=1e-10, atol=0, err_msg=f'{name}: Python uses each panel range')
-        _close(cp.x, cr.x, f'{name}: x unchanged')
-        assert not np.allclose(cp.y, r_y), f'{name}: deviation must change at least one label'
-    # The band case has disjoint panel ranges: in every panel all labels move except at
-    # most the one end shared with the whole-plot range (upper: top, lower: bottom).
-    w = want['umap']['cat_facet_band']
-    pts_r, cr = _frame(w['layers'][0]), _frame(w['layers'][-1])
-    ys, panel = _floats(pts_r.y), np.asarray(pts_r.PANEL)
-    for k in pd.unique(panel):
-        mine = ys[panel == k]
-        assert (mine.min(), mine.max()) != (ys.min(), ys.max())
-    whole, own = _count_label_y(pts_r, cr)
-    for k in pd.unique(cr.PANEL):
-        rows = np.asarray(cr.PANEL) == k
-        moved = ~np.isclose(whole[rows], own[rows])
-        assert moved.sum() >= rows.sum() - 1 and moved.any(), f'band panel {k}'
-    # Python labels start at each panel's own top cell (R: the global top).
-    _, p = _py_umap(a, UMAP['cat_facet_band'])
-    b = _built(p)
-    cp, lay = _py_layer(b, len(b.layers) - 1), _layout(b)
-    split_of = dict(zip(lay.PANEL.astype(str), lay.Split.astype(str)))
-    emb = a.obsm['X_umap'].to_numpy()
-    finite = np.isfinite(emb).all(axis=1)
-    for k, part in cp.groupby(cp.PANEL.astype(str), observed=True):
-        cells = finite & (a.obs.band.to_numpy() == split_of[k])
-        assert part.y.iloc[0] == pytest.approx(emb[cells, 1].max(), rel=1e-12)
-        assert part.y.iloc[-1] == pytest.approx(emb[cells, 1].min(), rel=1e-12)
     # (a) Multiple features + facet_column. R recursion drops facet_column and orders the
     # panels by first appearance; Python keeps the facet column's (categorical) levels.
     w = want['umap']['cont_multi_facet']
@@ -585,7 +522,7 @@ def test_plot_seurat_dotplot_matches_r(oracle, name):
     obs, before = a.obs.copy(deep=True), a.X.copy()
     prep, plot = _dot_args(kw)
     table = _quiet(prepare_seurat_dotplot, a, **prep)
-    p = _quiet(plot_seurat_dotplot, table, **plot)
+    p = _quiet(plot_dotplot, table, **plot)
     w = want['dot'][name]
     # 1. DotPlot summaries keyed by (feature, group[, facet]).
     rd = _frame(w['data'])
@@ -649,10 +586,10 @@ def _py_error(a, kind, kw):
     if kind == 'umap':
         prep, plot = _umap_args(kw, a)
         if 'color_values' in kw and 'features' in kw:
-            return plot_seurat_umap(prepare_seurat_umap(a, **prep), **plot)
-        return plot_seurat_umap(prepare_seurat_umap(a, **prep), **plot)
+            return plot_umap(prepare_seurat_umap(a, **prep), **plot)
+        return plot_umap(prepare_seurat_umap(a, **prep), **plot)
     prep, plot = _dot_args(kw)
-    return plot_seurat_dotplot(prepare_seurat_dotplot(a, **prep), **plot)
+    return plot_dotplot(prepare_seurat_dotplot(a, **prep), **plot)
 
 
 @pytest.mark.parametrize('name', list(ERRORS))
