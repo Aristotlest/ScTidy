@@ -87,10 +87,12 @@ class TestScoreComparison(unittest.TestCase):
         y.iloc[0:5, 0] = np.nan
         y.iloc[5:10, 5] = np.nan
         result = self.call(y=y)
-        np.testing.assert_allclose(result['parameters']['prior']['df_prior'], 3.73486474876503, rtol=1e-12)
-        np.testing.assert_allclose(result['parameters']['prior']['s2_prior'], 0.284103243524787, rtol=1e-12)
+        # rtol 1e-10: df_prior comes from an iterative trigamma inversion whose last
+        # bits vary with the CPU (1.03e-12 relative seen on a GitHub runner).
+        np.testing.assert_allclose(result['parameters']['prior']['df_prior'], 3.73486474876503, rtol=1e-10)
+        np.testing.assert_allclose(result['parameters']['prior']['s2_prior'], 0.284103243524787, rtol=1e-10)
         np.testing.assert_allclose(result['statistics'].t.iloc[:3], [4.883469906737, 0.459462071943943, 2.16804977346989],
-                                   rtol=1e-12)
+                                   rtol=1e-10)
 
     def test_paired_direction_df_missing_pairs(self):
         m = self.m.copy()

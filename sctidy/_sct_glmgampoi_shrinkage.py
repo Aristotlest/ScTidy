@@ -309,8 +309,13 @@ def _fit_variance_prior(s2, df, covariate=None, abundance_trend=None):
     value, gradient = _spline_objective(fit.x, logs, design, df)
     out.update(spline=meta, objective=float(value), gradient=gradient,
                iterations=int(fit.nit), trend_status='natural_cubic_mle')
-    if abs(fit.x[4]) > 12:
-        if fit.x[4] > 12:
+    interior_ok = (abs(fit.x[4]) <= 12 and np.isfinite(value)
+                   and np.max(np.abs(gradient)) <= 1e-6*len(logs))
+    if not interior_ok and (abs(fit.x[4]) > 12 or fit.x[4] > 0):
+        # BFGS drifts along the flat df0 -> inf direction and its stopping
+        # point is sensitive to last-bit rounding (CPU/SIMD), so a stop just
+        # below the cut-off must not decide the outcome; the score test does.
+        if fit.x[4] > 0:
             # Scaled chi-square limit: fit log scale with the SAME spline
             # space, not moments or a constant-trend fallback.
             def limit(beta):
@@ -329,7 +334,8 @@ def _fit_variance_prior(s2, df, covariate=None, abundance_trend=None):
                     return dict(out, variance0=scale, df0=np.inf,
                                 var_post=_posterior_ql(s2, df, scale, np.inf),
                                 converged=True, status='prior_df_infinite_boundary')
-        return fail('spline_prior_df_boundary_unresolved')
+        if abs(fit.x[4]) > 12:
+            return fail('spline_prior_df_boundary_unresolved')
     if not np.isfinite(value) or np.max(np.abs(gradient)) > 1e-6*len(logs):
         return fail('spline_prior_fit_failure')
     scale = out['variance0'].copy()

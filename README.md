@@ -8,6 +8,8 @@ You do not need R to use it.
 
 > Status: pre-release (0.1.1). Linux, Python 3.12.
 
+![ScTidy architecture: inputs, the tidy core on AnnData/Scanpy, single-cell, spatial and downstream modules, and the recommended single-cell run](docs/images/architecture.png)
+
 ## Install
 
 ```bash
