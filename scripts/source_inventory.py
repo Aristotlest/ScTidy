@@ -39,6 +39,7 @@ R_MODULES = {
     'find_all_cluster_markers': ('sc_markers',),
     'integrate_pyscenic_evidence': ('sc_regulon_evidence',),
     'load_rdata': ('r_object_bridge', 'object_io'),
+    'load_visium_spatial': ('spatial_io',),
     'load_scripts_to_env': (),
     'map_seurat_subcluster_annotations': ('sc_annotation_transfer',),
     'plot_expression_violin': ('expression_violin',),
@@ -84,7 +85,7 @@ NOT_APPLICABLE = {'load_scripts_to_env', 'export_seurat_for_cellphonedb', 'write
                   'read_pyscenic_regulon_activity'}
 R_NOTES = {
     'run_singler_annotation': "sc_singler.run_singler 在 dense log-expression 上复刻 SingleR 2.16.0 SingleR(test, ref, labels, de.method='classic', de.n, quantile, fine.tune, tune.thresh, prune, clusters)；R oracle（tests/test_singler_r_oracle.py，固定种子合成数据 13 例：默认、de_n、no_fine_tune、字符/因子 clusters、并列、多轮 fine-tune、quantile 0/1、缺失标签与基因顺序、de_n=0、单标签、dgCMatrix 稀疏输入）下每标签对 marker 数、labels/pruned_labels/cluster 名逐字一致，dense scores 与 delta_next 逐位一致，稀疏输入绝对误差 ≤1e-13。未移植：de.method 'wilcox'/'t'、aggr.ref、restrict（features）显式 NotImplementedError；不写 Seurat 对象或文件；R 脚本的绘图/保存步骤未组合。",
-    'load_visium_spatial': 'R 的多样本 named-list 包装（species、filename、assay、filter_matrix、sample_column、add_qc_metrics）尚未单函数移植；单库读取由 spatial_io.read_visium/read_visium_hd 覆盖（默认保留全部 spot，tissue_only=True 对应 filter.matrix=TRUE，图像 opt-in，坐标保持全分辨率像素），QC 百分比由 sc_qc.add_qc_metrics 提供，多样本当前为逐样本读取后 concat。',
+    'load_visium_spatial': 'spatial_io.read_visium_list 对应 R load_visium_spatial：每目录以 read_visium 独立读取（保留各自坐标与图像），样品 ID 取自 mapping 名或目录 basename、要求唯一非空且不含冒号；tissue_only 对应 filter.matrix，add_qc_metrics 调 sc_qc.add_qc_metrics 添加 pct_mt/pct_hb/pct_rb，sample_column 写入样品 ID，返回 {sample_id: AnnData} named list，不合并、不归一化；matrix_file/load_images/image_resolution 为显式参数而非 R 的 filename/assay。tests/test_spatial_io.py 覆盖命名、QC、tissue_only 与报错分支；未与真实 Space Ranger 输出逐值对拍，不宣称与 Seurat 对象等价。',
     'compare_monocle2_groups': 'compare_monocle2_groups/compare_monocle2_states（新增）/identify_monocle2_branch_genes/prepare_monocle2_branch_volcano/add_monocle2_custom_group 与 R（source 未修改原脚本，monocle 2.34.0/VGAM 1.1.14，仅会话内 igraph nei→.nei 适配）对拍：groups 3 例、states 2 例、branch 2 例在 diff_test_helper epsilon=1e-12 下 p/q abs 2e-7+rel 1e-7（实测 ≤3.6e-12）、均值/FC rel 1e-12，字符串/顺序/NA/逻辑及 FAIL→p=q=1 一致；源默认 epsilon=0.1 仅记录差距（q ≤0.046，非逐值等价）；volcano 图层数据 3 例、custom group 2 例、31 个错误分支一致；未复现 cds_subset S4（以 subset_cell_ids 代替）、gene_short_name、verbose/多核及 ggrepel 像素。',
     'select_pyscenic_elastic_net': "sc_regulon_elastic_net.select_pyscenic_elastic_net(backend='glmnet') 复刻 R cv.glmnet one-vs-rest（_glmnet_binomial 路径驱动 + clean-room _glmnet_irls IRLS-WLS 求解器，当前参考 glmnet 5.2 / R 4.6.2，仅作黑盒 oracle，fixture 数值与早先 glmnet 4.1.10 版逐字节相同；R set.seed 流移植使样本折号逐位一致；lambda 相对误差 ≤1.6e-15，入选/方向/频率一致）；默认 backend='sklearn' 为 saga 近似，不等价。",
     'run_seurat_subcluster_workflow': "sc_subcluster.rerun_subclustering(hvg_flavor='seurat_v3') 对 Seurat 5.4.0 FindVariableFeatures(vst) 对拍（统计量相对误差 ≤5e-14，top-200 集合一致，近并列可换序）；默认 hvg_flavor='seurat' 为 dispersion 法，非 vst；其余步骤为文档对应。",
