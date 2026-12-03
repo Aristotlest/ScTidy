@@ -10757,7 +10757,44 @@ clustered = cluster_monocle3_cells(adata, reduction='monocle3_umap', k=20, rando
 
 ### `sctidy.monocle3_trajectory`
 
-Native Monocle3 SimplePPT principal-graph learning on an explicitly supplied embedding, cell ordering by multi-source shortest paths, Seurat UMAP import and a minimal graph plot (modified source provenance in `licenses/monocle3`; no monocle3-python dependency). It is not an automatic preprocessing/clustering workflow.
+Native Monocle3 SimplePPT principal-graph learning on an explicitly supplied embedding, cell ordering by multi-source shortest paths, Seurat UMAP import, a minimal graph plot and a one-call trajectory workflow composed from the preprocessing, clustering and graph-test ports (modified source provenance in `licenses/monocle3`; no monocle3-python dependency).
+
+#### `run_monocle3_trajectory`
+
+```python
+run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
+```
+
+Ports R `run_monocle3_trajectory` natively: detection filtering on the counts layer (>10 cells, relaxed to >5 with a warning when fewer than 100 genes pass), `preprocess_monocle3_cds`, `reduce_monocle3_dimension`, optional `map_umap_to_monocle3`, Leiden CPM clustering at resolution 1e-3, partition-specific `learn_monocle3_graph` with the R center count `max(50, min(200, cells // 10))`, `order_monocle3_cells` and the principal-graph test. Root precedence follows R: `root_cell_ids` (intersected with the data) > `root_cell_type_label` > the most frequent cell type with a warning. Deviations: umap-learn replaces uwot with a different RNG stream, `n_centers` counts principal nodes per partition, BH `fdr` replaces monocle3 `q_value`, and unrooted disconnected partitions keep `Inf` pseudotime. No R runtime or monocle3 dependency.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | In-memory AnnData or `ScTidyObject` with `counts_layer`. |
+| `counts_layer` | — | Existing layer of raw nonnegative integer counts; tested for trajectory-associated genes. |
+| `cell_type_column` | `'celltype'` | `obs` column of cell-type labels, used only to resolve the root. |
+| `root_cell_type_label` | `None` | Label whose cells seed pseudotime; ignored when `root_cell_ids` is given. |
+| `root_cell_ids` | `None` | Cell IDs used as roots, intersected with `obs_names`; no match is an error. |
+| `umap_coordinates_file` | `None` | Optional `cell_id`/`UMAP_1`/`UMAP_2` CSV replacing the computed UMAP and subsetting to shared cells; rejected with `inplace=True`. |
+| `n_dims` | `50` | PCA components; must be below both cells and retained genes. |
+| `n_centers` | `None` | Principal nodes per partition; `None` uses the R formula. |
+| `n_neighbors` | `15` | UMAP neighbor count. |
+| `k` | `20` | kNN count for clustering. |
+| `resolution` | `0.001` | Leiden CPM resolution. |
+| `graph_test_k` | `25` | Neighbor count for the principal-graph test. |
+| `adjusted_p_value_cutoff` | `0.05` | BH `fdr` cutoff defining the ordering genes; in (0, 1]. |
+| `add_pseudotime` | `True` | Keep `obs['monocle3_pseudotime']`; `False` drops the column while `uns['monocle3_ordering']` keeps the values. |
+| `random_seed` | `42` | Seed for PCA, UMAP, Leiden and principal-node initialization. |
+| `inplace` | `False` | If `True`, edit and return `data`; otherwise return a copy. |
+| `overwrite` | `False` | If `True`, replace this workflow's existing `obs`/`obsm`/`uns` keys; otherwise their presence raises an error. |
+
+**Returns:** AnnData (or `ScTidyObject`) with `obs['monocle3_size_factor']`, `obs['monocle3_clusters']`, `obs['monocle3_partitions']`, `obs['monocle3_pseudotime']` (unless `add_pseudotime=False`), `obsm['X_monocle3_pca']`, `obsm['X_monocle3_umap']`, and `uns` entries `monocle3_preprocessing`, `monocle3_umap`, `monocle3_clustering`, `monocle3_graph`, `monocle3_ordering` and `monocle3_trajectory` (graph test table, ordering genes, parameters and schema version). With `umap_coordinates_file` the UMAP is `obsm['X_umap']` and the result is subset to the shared cells.
+
+**Example:**
+
+```python
+from sctidy.monocle3_trajectory import run_monocle3_trajectory
+trajectory = run_monocle3_trajectory(adata, counts_layer='counts', cell_type_column='celltype', root_cell_type_label='stem')
+```
 
 #### `fit_monocle3_simpleppt`
 

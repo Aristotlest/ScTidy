@@ -8,6 +8,7 @@ import warnings
 import numpy as np
 import pandas as pd
 import igraph as ig
+from scipy import sparse
 from sctidy._monocle3_core import (_calc_principal_graph, _kmeans_with_init,
     search_nn_matrix, _connect_tips, _prune_tree, _project2mst)
 from sctidy._threads import single_threaded
@@ -522,6 +523,232 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
     target.obs['monocle3_pseudotime'] = result['pseudotime']['pseudotime']
     target.uns['monocle3_ordering'] = result
     return _return(data, target, inplace)
+
+
+@single_threaded
+def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
+                            root_cell_type_label=None, root_cell_ids=None,
+                            umap_coordinates_file=None, n_dims=50, n_centers=None,
+                            n_neighbors=15, k=20, resolution=1e-3, graph_test_k=25,
+                            adjusted_p_value_cutoff=0.05, add_pseudotime=True,
+                            random_seed=42, inplace=False, overwrite=False):
+    """One-call native Monocle3 trajectory workflow on a raw counts layer.
+
+    Composes the native ports: detection filtering (>10 cells, relaxed to >5
+    with a warning when fewer than 100 genes pass), PCA, UMAP
+    (``reduce_monocle3_dimension``), optional ``map_umap_to_monocle3``,
+    Leiden CPM clustering at resolution 1e-3, partition-specific principal
+    graph learning (R center count ``max(50, min(200, n_cells // 10))`` unless
+    ``n_centers`` is given), ordering, and the principal-graph test. Root
+    precedence follows R: ``root_cell_ids`` (intersected with the data) >
+    ``root_cell_type_label`` > the most frequent cell type with a warning.
+
+    Deviations from R: UMAP is umap-learn (not uwot) with a different RNG
+    stream; ``n_centers`` is forwarded to the port, where it counts principal
+    nodes per partition; BH ``fdr`` stands in for monocle3 ``q_value``; and
+    disconnected partitions keep Inf pseudotime instead of NA. No R runtime or
+    monocle3 dependency.
+
+    Parameters
+    ----------
+    data : required
+        In-memory AnnData or ``ScTidyObject`` with ``counts_layer``.
+    counts_layer : required
+        Existing layer of raw nonnegative integer counts; tested for trajectory-associated genes.
+    cell_type_column : default 'celltype'
+        ``obs`` column of cell-type labels, used only to resolve the root.
+    root_cell_type_label : default None
+        Label whose cells seed pseudotime; ignored when ``root_cell_ids`` is given.
+    root_cell_ids : default None
+        Cell IDs used as roots, intersected with ``obs_names``; no match is an error.
+    umap_coordinates_file : default None
+        Optional ``cell_id``/``UMAP_1``/``UMAP_2`` CSV replacing the computed UMAP and subsetting
+        to shared cells; rejected with ``inplace=True``.
+    n_dims : default 50
+        PCA components; must be below both cells and retained genes.
+    n_centers : default None
+        Principal nodes per partition; ``None`` uses the R formula.
+    n_neighbors : default 15
+        UMAP neighbor count.
+    k : default 20
+        kNN count for clustering.
+    resolution : default 0.001
+        Leiden CPM resolution.
+    graph_test_k : default 25
+        Neighbor count for the principal-graph test.
+    adjusted_p_value_cutoff : default 0.05
+        BH ``fdr`` cutoff defining the ordering genes; in (0, 1].
+    add_pseudotime : default True
+        Keep ``obs['monocle3_pseudotime']``; ``False`` drops the column while
+        ``uns['monocle3_ordering']`` keeps the values.
+    random_seed : default 42
+        Seed for PCA, UMAP, Leiden and principal-node initialization.
+    inplace : default False
+        If ``True``, edit and return ``data``; otherwise return a copy.
+    overwrite : default False
+        If ``True``, replace this workflow's existing ``obs``/``obsm``/``uns`` keys; otherwise
+        their presence raises an error.
+
+    Returns
+    -------
+    AnnData (or ``ScTidyObject``) with ``obs['monocle3_size_factor']``,
+    ``obs['monocle3_clusters']``, ``obs['monocle3_partitions']``, ``obs['monocle3_pseudotime']``
+    (unless ``add_pseudotime=False``), ``obsm['X_monocle3_pca']``, ``obsm['X_monocle3_umap']``, and
+    ``uns`` entries ``monocle3_preprocessing``, ``monocle3_umap``, ``monocle3_clustering``,
+    ``monocle3_graph``, ``monocle3_ordering`` and ``monocle3_trajectory`` (graph test table,
+    ordering genes, parameters and schema version). With ``umap_coordinates_file`` the UMAP is
+    ``obsm['X_umap']`` and the result is subset to the shared cells.
+
+    Examples
+    --------
+    >>> from sctidy.monocle3_trajectory import run_monocle3_trajectory
+    >>> trajectory = run_monocle3_trajectory(adata, counts_layer='counts', cell_type_column='celltype', root_cell_type_label='stem')
+    """
+    for name, value in (('add_pseudotime', add_pseudotime), ('inplace', inplace),
+                        ('overwrite', overwrite)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be bool')
+    if not isinstance(cell_type_column, str) or not cell_type_column.strip():
+        raise ValueError('cell_type_column must be a nonempty string')
+    if root_cell_type_label is not None and (not isinstance(root_cell_type_label, str)
+                                             or not root_cell_type_label.strip()):
+        raise ValueError('root_cell_type_label must be a nonempty string')
+    if not np.isscalar(adjusted_p_value_cutoff) or not np.isfinite(adjusted_p_value_cutoff) \
+            or not 0 < adjusted_p_value_cutoff <= 1:
+        raise ValueError('adjusted_p_value_cutoff must be in (0, 1]')
+    wanted = None
+    if root_cell_ids is not None:
+        if isinstance(root_cell_ids, (str, bytes)):
+            raise ValueError('root_cell_ids must be a sequence, not a string')
+        wanted = list(root_cell_ids)
+        if not wanted:
+            raise ValueError('root_cell_ids must be nonempty')
+        if any(not isinstance(cell, str) or not cell.strip() for cell in wanted):
+            raise ValueError('root_cell_ids must contain nonempty string IDs')
+    for value, name in ((n_dims, 'n_dims'), (n_neighbors, 'n_neighbors'), (k, 'k'),
+                        (graph_test_k, 'graph_test_k')):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) \
+                or value < 1:
+            raise ValueError(f'{name} must be a positive integer')
+    if n_centers is not None:
+        _positive(n_centers, 'n_centers', integer=True)
+    _positive(resolution, 'resolution')
+    if umap_coordinates_file is not None and inplace:
+        raise ValueError('inplace cannot be combined with umap_coordinates_file; '
+                         'mapping may subset cells')
+    from sctidy.monocle3_preprocessing import (preprocess_monocle3_cds,
+        reduce_monocle3_dimension, _prepare, _collision, _target)
+    from sctidy.monocle3_clustering import cluster_monocle3_cells
+    from sctidy.monocle3_graph_test import run_monocle3_graph_test
+    a = _adata(data)
+    _prepare(a, inplace)
+    if not isinstance(counts_layer, str) or counts_layer not in a.layers:
+        raise ValueError('counts_layer must explicitly name an existing layer')
+    if cell_type_column not in a.obs:
+        raise ValueError(f'cell_type_column not found in obs: {cell_type_column}')
+    if a.n_obs < 10:
+        raise ValueError('Too few cells to build a Monocle3 trajectory.')
+    raw = a.layers[counts_layer]
+    detected = (np.asarray((raw > 0).sum(axis=0)).ravel() if sparse.issparse(raw)
+                else np.asarray(raw > 0).sum(axis=0))
+    keep = detected > 10
+    gene_filter = '>10 cells'
+    if int(np.count_nonzero(keep)) < 100:
+        warnings.warn('Too few genes passed the default expression threshold. '
+                      'Relaxing to >5 cells.', UserWarning, stacklevel=2)
+        keep = detected > 5
+        gene_filter = '>5 cells (relaxed)'
+    use_genes = list(a.var_names[keep])
+    if len(use_genes) < 100:
+        raise ValueError('Too few genes to build a Monocle3 trajectory.')
+    if n_dims >= min(a.n_obs, len(use_genes)):
+        raise ValueError('n_dims must be < min(cells, retained genes)')
+    obs_keys = ['monocle3_size_factor', 'monocle3_clusters', 'monocle3_partitions',
+                'monocle3_pseudotime']
+    obsm_keys = ['X_monocle3_pca', 'X_monocle3_umap']
+    uns_keys = ['monocle3_preprocessing', 'monocle3_umap', 'monocle3_clustering',
+                'monocle3_graph', 'monocle3_ordering', 'monocle3_trajectory']
+    if not overwrite:
+        _collision(a, obs=obs_keys, obsm=obsm_keys, uns=uns_keys)
+    work = _target(a, inplace)
+    if overwrite:
+        for key in obs_keys:
+            if key in work.obs:
+                del work.obs[key]
+        for key in obsm_keys:
+            if key in work.obsm:
+                del work.obsm[key]
+        for key in uns_keys:
+            if key in work.uns:
+                del work.uns[key]
+    preprocess_monocle3_cds(work, counts_layer=counts_layer, use_genes=use_genes,
+                            n_dims=n_dims, random_seed=random_seed, inplace=True)
+    reduce_monocle3_dimension(work, reduction='monocle3_pca', n_neighbors=n_neighbors,
+                              random_seed=random_seed, inplace=True)
+    embedding = 'monocle3_umap'
+    if umap_coordinates_file is not None:
+        work = map_umap_to_monocle3(work, umap_coordinates_file, inplace=False)
+        embedding = 'umap'
+    cluster_monocle3_cells(work, reduction=embedding, k=k, resolution=resolution,
+                           random_seed=random_seed, inplace=True)
+    centers = n_centers if n_centers is not None else max(50, min(200, work.n_obs // 10))
+    learn_monocle3_graph(work, reduction=embedding, partitions='monocle3_partitions',
+                         clusters='monocle3_clusters', n_centers=int(centers),
+                         random_seed=random_seed, inplace=True)
+    labels = work.obs[cell_type_column]
+    root_ids = None
+    if wanted is not None:
+        present = set(work.obs_names)
+        root_cells = []
+        seen = set()
+        for cell in wanted:
+            if cell in present and cell not in seen:
+                root_cells.append(cell)
+                seen.add(cell)
+        if not root_cells:
+            raise ValueError('No requested root_cell_ids are present in cds.')
+        root_label = None
+        root_source = 'root_cell_ids'
+        root_ids = root_cells
+    elif root_cell_type_label is not None:
+        mask = labels.eq(root_cell_type_label)
+        if not mask.any():
+            raise ValueError(f'root_cell_type_label not found in obs: {root_cell_type_label}')
+        root_cells = list(work.obs_names[mask.to_numpy()])
+        root_label = root_cell_type_label
+        root_source = 'root_cell_type_label'
+    else:
+        counts = labels.value_counts()
+        if counts.empty:
+            raise ValueError('cell_type_column has no nonmissing labels for the default root')
+        top = counts[counts == counts.max()]
+        root_label = sorted(top.index, key=lambda value: str(value))[0]
+        warnings.warn('No root specified; using the most frequent cell type as the Monocle3 '
+                      f'root: {root_label}. Set root_cell_type_label or root_cell_ids explicitly.',
+                      UserWarning, stacklevel=2)
+        root_cells = list(work.obs_names[labels.eq(root_label).to_numpy()])
+        root_source = 'most_frequent_cell_type'
+    order_monocle3_cells(work, root_cells=root_cells, inplace=True)
+    if work.obs['monocle3_pseudotime'].isna().all():
+        raise ValueError('Pseudotime calculation failed.')
+    table = run_monocle3_graph_test(work, counts_layer=counts_layer, reduction=embedding,
+                                    neighbor_graph='principal_graph', k=graph_test_k)
+    ordering_genes = list(table.index[table['fdr'] < adjusted_p_value_cutoff])
+    if not add_pseudotime:
+        del work.obs['monocle3_pseudotime']
+    work.uns['monocle3_trajectory'] = {
+        'graph_test': table,
+        'ordering_genes': ordering_genes,
+        'parameters': dict(counts_layer=counts_layer, cell_type_column=cell_type_column,
+                           root_source=root_source, root_cell_type_label=root_label,
+                           root_cell_ids=root_ids, embedding=embedding,
+                           umap_coordinates_file=umap_coordinates_file, n_dims=n_dims,
+                           n_centers=int(centers), n_neighbors=n_neighbors, k=k,
+                           resolution=resolution, graph_test_k=graph_test_k,
+                           adjusted_p_value_cutoff=adjusted_p_value_cutoff,
+                           gene_filter=gene_filter, random_seed=random_seed),
+        'schema_version': '1.0'}
+    return _return(data, work, inplace)
 
 
 @single_threaded

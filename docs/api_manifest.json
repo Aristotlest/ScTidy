@@ -3515,6 +3515,7 @@
       "map_umap_to_monocle3": "data, umap_coordinates_file, *, overwrite=True, inplace=False",
       "learn_monocle3_graph": "data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False",
       "order_monocle3_cells": "data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False",
+      "run_monocle3_trajectory": "data, *, counts_layer, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False",
       "plot_monocle3_graph": "graph, ordering=None"
     },
     "private": [
@@ -3543,10 +3544,18 @@
       "_threads": [
         "single_threaded"
       ],
+      "monocle3_clustering": [
+        "cluster_monocle3_cells"
+      ],
+      "monocle3_graph_test": [
+        "run_monocle3_graph_test"
+      ],
       "monocle3_preprocessing": [
         "_collision",
         "_prepare",
-        "_target"
+        "_target",
+        "preprocess_monocle3_cds",
+        "reduce_monocle3_dimension"
       ],
       "sc_annotation_transfer": [
         "_candidate"
@@ -3565,6 +3574,7 @@
       "map_umap_to_monocle3": "map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)",
       "learn_monocle3_graph": "learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)",
       "order_monocle3_cells": "order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)",
+      "run_monocle3_trajectory": "run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)",
       "plot_monocle3_graph": "plot_monocle3_graph(graph, ordering=None)"
     }
   },

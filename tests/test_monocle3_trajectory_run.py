@@ -1,0 +1,145 @@
+"""run_monocle3_trajectory: one-call native Monocle3 workflow on counts."""
+import os
+import tempfile
+import unittest
+import warnings
+
+import numpy as np
+import pandas as pd
+import anndata as ad
+import scipy.sparse as sp
+
+from sctidy.monocle3_trajectory import run_monocle3_trajectory
+
+
+def fixture(n=60, g=120, seed=0):
+    rng = np.random.default_rng(seed)
+    types = np.array(['a', 'b', 'c'] * (n // 3), dtype=object)[:n]
+    counts = rng.poisson(1.0, size=(n, g)) + 1
+    for j in range(g):
+        rows = np.flatnonzero(types == ['a', 'b', 'c'][j % 3])
+        counts[rows, j] += rng.poisson(4.0, size=len(rows))
+    obs = pd.DataFrame({'type': pd.Categorical(types)}, index=[f'c{i}' for i in range(n)])
+    var = pd.DataFrame(index=[f'g{j}' for j in range(g)])
+    a = ad.AnnData(sp.csr_matrix(counts), obs=obs, var=var)
+    a.layers['counts'] = a.X.copy()
+    return a
+
+
+def run(data, **kwargs):
+    options = dict(counts_layer='counts', cell_type_column='type', n_dims=5,
+                  n_neighbors=10, k=10, graph_test_k=10, random_seed=7)
+    options.update(kwargs)
+    return run_monocle3_trajectory(data, **options)
+
+
+class Monocle3TrajectoryRunTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = fixture()
+        cls.before = cls.data.copy()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            cls.out = run(cls.data)
+        cls.warnings = [str(item.message) for item in caught]
+
+    def test_end_to_end_outputs(self):
+        out = self.out
+        self.assertIsInstance(out, ad.AnnData)
+        for key in ('monocle3_size_factor', 'monocle3_clusters', 'monocle3_partitions',
+                    'monocle3_pseudotime'):
+            self.assertIn(key, out.obs)
+        for key in ('X_monocle3_pca', 'X_monocle3_umap'):
+            self.assertIn(key, out.obsm)
+        entry = out.uns['monocle3_trajectory']
+        self.assertEqual(entry['schema_version'], '1.0')
+        self.assertEqual(entry['parameters']['root_source'], 'most_frequent_cell_type')
+        self.assertEqual(entry['parameters']['root_cell_type_label'], 'a')
+        self.assertEqual(entry['parameters']['gene_filter'], '>10 cells')
+        table = entry['graph_test']
+        self.assertIsInstance(table, pd.DataFrame)
+        self.assertEqual(len(table), self.data.n_vars)
+        self.assertTrue({'morans_I', 'p_value', 'fdr'}.issubset(table.columns))
+        self.assertTrue(set(entry['ordering_genes']).issubset(set(table.index)))
+        pseudotime = out.obs['monocle3_pseudotime'].to_numpy(dtype=float)
+        self.assertTrue(np.isfinite(pseudotime).any())
+        self.assertIn('root_nearest_cells', out.uns['monocle3_ordering'])
+
+    def test_default_root_warns(self):
+        self.assertTrue(any('most frequent cell type' in text for text in self.warnings))
+
+    def test_input_is_not_mutated(self):
+        self.assertEqual(list(self.data.obs.columns), list(self.before.obs.columns))
+        self.assertEqual(list(self.data.obsm), list(self.before.obsm))
+        self.assertEqual(set(self.data.uns), set(self.before.uns))
+
+    def test_root_ids_and_pseudotime_flag(self):
+        out = run(self.data.copy(), root_cell_ids=['c0', 'c59', 'c3'],
+                  add_pseudotime=False)
+        entry = out.uns['monocle3_trajectory']
+        self.assertEqual(entry['parameters']['root_source'], 'root_cell_ids')
+        self.assertEqual(entry['parameters']['root_cell_ids'], ['c0', 'c59', 'c3'])
+        self.assertIsNone(entry['parameters']['root_cell_type_label'])
+        self.assertNotIn('monocle3_pseudotime', out.obs)
+        values = out.uns['monocle3_ordering']['pseudotime']['pseudotime'].to_numpy(float)
+        self.assertTrue(np.isfinite(values).any())
+
+    def test_collision_overwrite_and_inplace(self):
+        with self.assertRaisesRegex(ValueError, 'output already exists'):
+            run(self.out.copy())
+        work = self.out.copy()
+        out = run(work, overwrite=True, inplace=True)
+        self.assertIs(out, work)
+        self.assertIn('monocle3_pseudotime', work.obs)
+
+    def test_umap_coordinates_file(self):
+        rng = np.random.default_rng(1)
+        ids = list(self.data.obs_names[::2])
+        table = pd.DataFrame({'cell_id': ids, 'UMAP_1': rng.normal(size=len(ids)),
+                              'UMAP_2': rng.normal(size=len(ids))})
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'umap.csv')
+            table.to_csv(path, index=False)
+            out = run(self.data.copy(), umap_coordinates_file=path)
+        self.assertEqual(out.n_obs, len(ids))
+        self.assertEqual(list(out.obs_names), ids)
+        entry = out.uns['monocle3_trajectory']
+        self.assertEqual(entry['parameters']['embedding'], 'umap')
+        self.assertEqual(entry['parameters']['umap_coordinates_file'], path)
+        np.testing.assert_allclose(out.obsm['X_umap'],
+                                   table[['UMAP_1', 'UMAP_2']].to_numpy(), atol=1e-12)
+
+    def test_validation(self):
+        data = self.data
+        with self.assertRaisesRegex(ValueError, 'counts_layer'):
+            run(data, counts_layer='raw')
+        with self.assertRaisesRegex(ValueError, 'cell_type_column not found'):
+            run(data, cell_type_column='cell_type')
+        with self.assertRaisesRegex(ValueError, 'Too few cells'):
+            run(fixture(n=6))
+        with self.assertRaisesRegex(ValueError, 'Too few genes'):
+            run(fixture(g=90))
+        with self.assertRaisesRegex(ValueError, 'n_dims must be < min'):
+            run(data, n_dims=120)
+        with self.assertRaisesRegex(ValueError, 'adjusted_p_value_cutoff'):
+            run(data, adjusted_p_value_cutoff=0)
+        with self.assertRaisesRegex(ValueError, 'root_cell_ids must be a sequence'):
+            run(data, root_cell_ids='c0')
+        with self.assertRaisesRegex(ValueError, 'root_cell_ids must be nonempty'):
+            run(data, root_cell_ids=[])
+        with self.assertRaisesRegex(ValueError, 'must be a positive integer'):
+            run(data, k=0)
+        with self.assertRaisesRegex(ValueError, 'inplace cannot be combined'):
+            run(data, inplace=True, umap_coordinates_file='umap.csv')
+        with self.assertRaisesRegex(TypeError, 'add_pseudotime must be bool'):
+            run(data, add_pseudotime=1)
+
+    def test_unknown_root_errors(self):
+        with self.assertRaisesRegex(ValueError, 'No requested root_cell_ids'):
+            run(self.data.copy(), root_cell_ids=['nope'])
+        with self.assertRaisesRegex(ValueError, 'root_cell_type_label not found'):
+            run(self.data.copy(), root_cell_type_label='missing')
+
+
+if __name__ == '__main__':
+    unittest.main()
