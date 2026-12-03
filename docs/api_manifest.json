@@ -4473,6 +4473,29 @@
       "summarize_cellchat_network": "summarize_cellchat_network(result)"
     }
   },
+  "sc_cellchat_plotting": {
+    "public": {
+      "plot_cellchat_communication_dotplot": "communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8"
+    },
+    "private": [
+      "_labels"
+    ],
+    "internal_from_imports": {
+      "_threads": [
+        "SKIP_PACKAGE_FRAMES",
+        "single_threaded"
+      ],
+      "sc_regulon_io": [
+        "_numeric"
+      ],
+      "visualization": [
+        "_real"
+      ]
+    },
+    "top_level_functions": {
+      "plot_cellchat_communication_dotplot": "plot_cellchat_communication_dotplot(communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8)"
+    }
+  },
   "sc_cellphonedb": {
     "public": {
       "run_cellphonedb_statistical": "data, *, source, groupby, species=DEFAULT_SPECIES, counts_data, database_zip, n_permutations=1000, threshold=0.1, p_value_cutoff=0.05, n_jobs=1, random_seed=42, memory_budget_mb=None",

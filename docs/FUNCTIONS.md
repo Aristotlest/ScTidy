@@ -13211,6 +13211,42 @@ from sctidy.sc_cellchat import summarize_cellchat_network
 network = summarize_cellchat_network(cellchat_res)
 ```
 
+### `sctidy.sc_cellchat_plotting`
+
+Dot plot of an existing long ligand-receptor communication table; no inference, filtering by significance or saving.
+
+#### `plot_cellchat_communication_dotplot`
+
+```python
+plot_cellchat_communication_dotplot(communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8)
+```
+
+One row is one source -> target communication. The x axis is the ordered source -> target pair, the y axis the interaction, point colour the communication probability and point area -log10(p-value) capped at `max_neg_log10_p`; p = 0 is floored at the smallest positive double before the log. Rows with a missing probability or p-value are dropped with a warning. The function plots an existing table and does not infer communications, filter by significance, or save the figure.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `communication_table` | — | DataFrame of communications, for example the long table from `infer_cellchat_communication` or `CellChat::subsetCommunication()`. Column names must be unique; missing values are allowed in any column. |
+| `source_column` | `'source'` | Column holding the source cell group. |
+| `target_column` | `'target'` | Column holding the target cell group. |
+| `interaction_column` | `'interaction_name'` | Column holding the ligand-receptor interaction label; levels are shown in alphabetical order. |
+| `probability_column` | `'prob'` | Numeric column with the communication probability (real numeric dtype). |
+| `p_value_column` | `'pval'` | Numeric column with the communication p-value; the size is `min(-log10(max(pval, float64 min)), max_neg_log10_p)`. |
+| `color_low` | `'blue'` | Colour at and below `color_midpoint` of the probability gradient. |
+| `color_mid` | `'white'` | Colour at `color_midpoint`. |
+| `color_high` | `'red'` | Colour at the maximum plotted probability. |
+| `color_midpoint` | `0` | Finite real midpoint of the probability gradient, or `None` for the median of the plotted probabilities (default 0 keeps non-negative probabilities on the mid-high arm). |
+| `max_neg_log10_p` | `100` | Positive cap of the size scale; -log10(p) above it is drawn at the cap. |
+| `point_alpha` | `0.8` | Point transparency in (0, 1]. |
+
+**Returns:** plotnine `ggplot` object (not drawn).
+
+**Example:**
+
+```python
+from sctidy.sc_cellchat_plotting import plot_cellchat_communication_dotplot
+fig = plot_cellchat_communication_dotplot(communication_table, interaction_column='interaction_name_2')
+```
+
 ### `sctidy.sc_cellphonedb`
 
 Human CellPhoneDB statistical analysis through an in-process port of CellPhoneDB 5.0.1 `statistical_analysis` (MIT), plus helpers that tidy and plot the significant interactions. No normalization is applied and no result files are saved.

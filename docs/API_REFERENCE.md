@@ -28,6 +28,11 @@ Wilcoxon branch on declared natural-log1p expression, with gene/LR evidence audi
 `infer_cellchat_native(data, *, selection, source, groupby, species, **kwargs)`
 bridges selected native LR/cofactor groups to the existing RNA score path while
 scaling by all DB signaling genes. Existing flattened estimator is unchanged.
+`sc_cellchat_plotting.plot_cellchat_communication_dotplot(communication_table, ...)`
+draws such a long table as source -> target x interaction dots (colour = probability,
+area = -log10(p) capped at `max_neg_log10_p`, p = 0 floored at the smallest double);
+rows with missing probability or p-value are dropped with a warning. It plots an
+existing table and does not infer, filter by significance or save.
 Pinned schemas, versions, unsupported branches, budget and source/installed example
 boundaries: [CELLCHAT.md](CELLCHAT.md). Not full CellChat compatibility.
 

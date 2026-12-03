@@ -4,7 +4,7 @@
 
 ## 范围与复现
 
-- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **197** 个模块、**666** 个非下划线顶层函数定义。
+- Python：`sctidy/` 包内 `*.py`（不含 `__init__.py`），共 **198** 个模块、**667** 个非下划线顶层函数定义。
 - 不递归进入 build、benchmarks、tests、examples、docs、scripts；不导入科学模块。
 - 公开定义按 AST module.body 判定；nested helper、类方法、导入符号不混作顶层函数。
 - 私有模块仍列出以保证完整；其非下划线定义不意味着稳定受支持公共 API。
@@ -51,7 +51,7 @@ python -B scripts/source_inventory.py \
 | `load_visium_spatial.R` | — | gap | R 的多样本 named-list 包装（species、filename、assay、filter_matrix、sample_column、add_qc_metrics）尚未单函数移植；单库读取由 spatial_io.read_visium/read_visium_hd 覆盖（默认保留全部 spot，tissue_only=True 对应 filter.matrix=TRUE，图像 opt-in，坐标保持全分辨率像素），QC 百分比由 sc_qc.add_qc_metrics 提供，多样本当前为逐样本读取后 concat。 |
 | `map_seurat_subcluster_annotations.R` | [sc_annotation_transfer.py](../sctidy/sc_annotation_transfer.py) | 已有对应（有边界） | sc_annotation_transfer.transfer_cell_labels(output_column, fallback_column, source_only="ignore") 对应 R 映射：重叠、子集独有细胞忽略、无重叠回退及 NA 子集标签报错与 R 一致；空串子集标签（missing_labels="error"）与 R 一样报错、空白串保留（R oracle 对拍）。 |
 | `plot_cell_type_percentage.R` | [sc_composition_plotting.py](../sctidy/sc_composition_plotting.py) | 已有对应（有边界） | sc_composition_plotting.prepare_seurat_cell_type_percentage/plot_cell_type_percentage 与 R 原脚本（source 未修改，Seurat 5.4.0/ggplot2 4.0.1，LC_ALL=C）对拍 10 例（tests/test_cell_type_percentage_r_oracle.py：默认；group/cell_type 顺序+bar_width+图例位置+标题；命名部分配色；无名配色+不显示数值；无边界线；空白串标签；单组；factor/字符 facet；facet 单组）：p$data 与 ggplot_build 柱（x/xmin/xmax/ymin/ymax/fill/colour）、边界线段、数值标签、PANEL 布局、fill 图例（breaks/标题/颜色/反向）、y 刻度/标签/范围、每面板 x 标签、标题与图例位置一致，浮点 rtol 1e-10；14 个报错分支同样报错。默认配色 scales::hue_pal，命名配色部分覆盖并告警未匹配名；未观测的 order 名被忽略（同 R）。R 缺陷：长双精度 cumsum 使 100% 堆叠顶端为 100.00000000000001 时被 limits=c(0,100) 删除该段，Python squish 到 100 保留；像素未比较。 |
-| `plot_cellchat_communication_dotplot.R` | — | gap | 文档对应；不宣称全参数、数值或绘图像素等价。 |
+| `plot_cellchat_communication_dotplot.R` | [sc_cellchat_plotting.py](../sctidy/sc_cellchat_plotting.py) | 已有对应（有边界） | sc_cellchat_plotting.plot_cellchat_communication_dotplot 对应 R 原脚本（source 未修改）的长表点图：校验列名、丢弃 prob/pval 缺失行并告警、按 source/target 排序生成 "source → target" 有序因子、-log10(p) 以 .Machine$double.xmin 为下限并按 max_neg_log10_p 截顶、color_midpoint NULL 取已绘制概率中位数、scale_size_area(max_size=6) 与 scale_fill_gradient2 及 theme_bw 对齐；tests/test_cellchat_dotplot.py 覆核行序、数值、色阶中点与报错分支；未与 R 绘图对象逐层对拍，不宣称像素等价（shape=21 以 shape="o"+黑色描边近似）。 |
 | `plot_clustree_overlay.R` | [sc_clustree_plotting.py](../sctidy/sc_clustree_plotting.py) | 已有对应（有边界） | sc_clustree_plotting.prepare_clustree_overlay/plot_clustree_overlay 与 R 原脚本（source 未修改，clustree 0.5.1/Seurat 5.4.0/ggplot2 4.0.1，LC_ALL=C）对拍 6 例（tests/test_clustree_overlay_r_oracle.py：默认；全部显示参数+dims；数值列+指数后缀；整数/字符混合列 format() 补齐；prop_filter 恰好并列；无保留边）：ggplot_build 各图层 x/y/xend/yend/colour/fill/size/alpha/shape/stroke/linewidth/label、geom 与箭头、scale limits、标签、coord/ratio、面板范围及重设主题项一致，浮点 rtol 1e-10；聚类按 R sort(unique(as.matrix())) 排序（全数值按数值，否则码点序），节点名 r<res>C<cluster> 复刻 R as.character 数字格式，边按 expand.grid 顺序且严格 > prop_filter；18 个报错分支同样报错。R 缺陷（clustree 按位置重标边的 from 分辨率水平，低分辨率无保留边时边着色错位）未复刻，Python 按真实来源分辨率着色。ggrepel 标签位置与像素未比较；components 为 0 起（R dims 1 起）。 |
 | `plot_dotplot.R` | [sc_dotplot.py](../sctidy/sc_dotplot.py) | 已有对应（有边界） | sc_dotplot.prepare_seurat_dotplot/plot_dotplot 与 R 原脚本+Seurat 5.4.0 DotPlot（ggplot2 4.0.1，LC_ALL=C）对拍 8 例（tests/test_seurat_umap_dotplot_r_oracle.py：平铺+additional+缺失基因+常数基因+sort；scale_min=-1（R col.min）+group_order 过滤+不排序；命名面板+'' 面板；facet_column 平铺/面板/group_order；单组不缩放）：avg.exp/pct.exp/avg.exp.scaled/feature.groups、点 x/y/size/颜色（hex 逐字）、面板布局与每面板轴标签、size/colour limits、图例标题一致，浮点 rtol 1e-10；4 个报错分支同样报错。R mean/scale 算术（长双精度）已复刻；dot.min/scale.min/scale.max 未由 R 包装暴露；不支持 assay 切换（显式 source）。 |
 | `plot_expression_violin.R` | [expression_violin.py](../sctidy/expression_violin.py) | 已有对应（有边界） | expression_violin.plot_expression_violin（及 prepare_*/test_seurat_violin_comparisons/plot_*）与 R 原脚本（source 未修改，Seurat 5.4.0/ggplot2 4.0.1，LC_ALL=C）对拍 13 例（tests/test_expression_violin_r_oracle.py：Seurat 5 例含中文/空白组、单细胞组、并列与常数基因、元数据特征、命名/无名配色、多特征 patchwork；faceted Seurat 3 例；bulk 3 例含 log、alias、缺失/常数/样本不足基因、矩阵输入；faceted bulk 2 例）：ggplot_build 小提琴（density/scaled/violinwidth 与 ggplot2 4.0 分位数行，StatYdensity nrd0+FFT 原生移植）、箱线五数/notch/离群点、中位数点、比较括号与 p 值文本、PANEL 布局与分面条标签、每面板 x 标签与 y 范围、fill 映射、标题/轴标题/caption、图例位置及 stats 表逐列一致（p/BH rtol 1e-10，标签逐字：bulk format.pval、Seurat/faceted signif(.,3)），浮点 rtol 1e-10（FFT 密度另加 1e-12×组最大值绝对下限）；18 个报错分支同样报错；jitter 图层不比较（R RNG）。bulk log_transform 默认 TRUE 与 R 一致（2026-11-22 起；输入应为 TPM 等线性尺度，已 log 数据须显式 False；细胞忽略该参数同 R），默认对拍例不传该参数。保留差异：Seurat 多特征返回逐特征图组合（非单个分面 ggplot）；Python 需显式 source（R FetchData 默认 assay）。未覆盖：包缺失报错、Seurat 全特征常数 y 范围回退、无有效观测报错；像素未比较。 |
@@ -1637,6 +1637,14 @@ summarize_cellchat_pathways(result)
 summarize_cellchat_network(result)
 ```
 
+### `sc_cellchat_plotting.py`
+
+源码：[sc_cellchat_plotting.py](../sctidy/sc_cellchat_plotting.py)；包内模块。
+
+```python
+plot_cellchat_communication_dotplot(communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8)
+```
+
 ### `sc_cellphonedb.py`
 
 源码：[sc_cellphonedb.py](../sctidy/sc_cellphonedb.py)；包内模块。
@@ -2530,7 +2538,7 @@ pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fill=No
 源码：[visualization.py](../sctidy/visualization.py)；包内模块。
 
 ```python
-summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error')
+summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False)
 plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None)
 plot_feature(adata, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None)
 plot_expression_summary(summary, *, feature, groupby=None)
