@@ -1,88 +1,144 @@
 # ScTidy
 
-ScTidy contains tidy-style facades and analysis helpers for AnnData workflows.
-Modules live in the `sctidy` package and are imported explicitly, e.g.
-`from sctidy.sc_qc import calculate_qc`. The wheel is a pre-release (0.1.1).
+ScTidy is a Python toolkit for single-cell and spatial transcriptomics.
+It works directly on [AnnData](https://anndata.readthedocs.io) objects and
+provides Python versions of widely used R methods (Seurat, SoupX, scDblFinder,
+Monocle, CellChat, limma, ...), each tested against the original R output.
+You do not need R to use it.
 
-## Installation
+> Status: pre-release (0.1.1). Linux, Python 3.12.
+
+## Install
 
 ```bash
-# from a source checkout (builds the bundled Annoy C++ extension; needs a C++14 compiler)
-pip install .                 # core dependencies only
-pip install ".[scanpy,plotting]"   # add feature extras as needed; ".[all]" for all
-# development: run tests from the checkout after building the extension in place
-python setup.py build_ext --inplace
-pip install ".[test]"
-python -B -m pytest -q tests/
-ruff check sctidy tests scripts examples   # static checks used by CI (ruff==0.17.6; rules in pyproject.toml)
+conda create -n sctidy python=3.12
+conda activate sctidy
+pip install "sctidy[scanpy,plotting] @ git+https://github.com/Aristotlest/ScTidy.git"
 ```
 
-R is not required at runtime; R oracle tests are skipped when `Rscript` is not
-available or `SCTIDY_SKIP_R_ORACLES=1` is set. A few slow or extra-library R
-oracles are opt-in; `SCTIDY_RUN_R_ORACLES=1` enables all of them (see
-`tests/r_oracle_switch.py` and `docs/DEPENDENCIES.md`). Tests that download live KEGG
-data (KEGG is not redistributed in this repository) run only with
-`SCTIDY_RUN_NETWORK_TESTS=1`. Gene annotation SQLite databases
-are not distributed; see `docs/GENE_ANNOTATION_DB.md` (search order: explicit
-path, `SCTIDY_ANNOTATION_DIR`, `$XDG_CACHE_HOME/sctidy/annotations`, then the
-checkout's `annotations/`).
+A C++ compiler is needed (it builds a small bundled extension).
+Use `".[all]"` from a source checkout to install every optional feature.
 
-R/Seurat users can work with cell metadata through dplyr-style verbs on
-`ScTidyObject` (`filter`, `select`, `mutate`, `subset`, `fetch`, `count`,
-`group_by`/`summarise`, also as `>>>` pipeline functions in `sctidy.verbs`);
-see the [R → ScTidy cheat sheet](docs/TIDY_VERBS.md).
+## Quick start
 
-Every public function and class, with the purpose of each parameter and its
-return value, is listed in the [function reference](docs/FUNCTIONS.md).
+A standard workflow: QC → normalisation → PCA → clustering → marker genes.
+Each function returns a new object; your input is never changed in place.
 
-Capabilities have different optional dependencies. See `docs/DEPENDENCIES.md`
-and the files in `requirements/`; they are capability lists, not a complete
-resolver lock. Reference implementations, versions and tolerances used by the
-tests are listed in [docs/VALIDATION.md](docs/VALIDATION.md). Some modules require external programs or user-supplied resources.
+```python
+import scanpy as sc
+from sctidy.sc_qc import calculate_qc
+from sctidy.sc_qc_flags import flag_sc_qc, filter_flagged_cells
+from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
+from sctidy.dimensionality import run_pca
+from sctidy.sc_clustering import run_clustering
+from sctidy.sc_markers import find_all_markers
 
-License and redistribution status is mixed and requires review before conveying
-a combined distribution. In particular, see `licenses/scdblfinder/NOTICE.md`,
-`licenses/scdblfinder/COPYING`, `NOTICE.md`, and the license files under `sctidy/_vendor/`. This
-project does not make a blanket claim that every module can be redistributed
-under one permissive license.
+adata = sc.read_10x_h5("filtered_feature_bc_matrix.h5")
+adata.var_names_make_unique()
+adata.layers["counts"] = adata.X.copy()
+adata.obs["sample"] = "sample1"
 
-Raw unfiltered droplets can be tested with the [native multinomial
-emptyDrops-based subset](docs/DROPLET_CELL_CALLING.md), with explicit capture
-libraries, separate selection, and disclosed Good-Turing/retention limitations.
+# Mark mitochondrial, ribosomal and haemoglobin genes (human gene symbols)
+adata.var["qc_mt"] = adata.var_names.str.startswith("MT-")
+adata.var["qc_ribo"] = adata.var_names.str.startswith(("RPS", "RPL"))
+adata.var["qc_hb"] = adata.var_names.str.match(r"^HB[AB]")
 
-The [native CellChat communication core](docs/CELLCHAT.md) accepts caller-curated
-flattened resources; see its runnable synthetic example, GPL source attribution,
-and cell-label inference boundaries.
+# 1. Quality control
+qc = calculate_qc(adata, source="layer:counts")
+flagged = flag_sc_qc(qc, method="fixed", thresholds={
+    "nCount_RNA": (500, None), "nFeature_RNA": (200, None), "pct_mt": (None, 20)})
+cells = filter_flagged_cells(flagged, sample_column="sample")
 
-The [native ambient RNA subtraction module](docs/AMBIENT_RNA.md) provides
-capture-separated SoupX-style capped subtraction with explicit rho, curated
-known negatives or an automatic marker-based estimate, and sparse output; it is a
-clean-room reimplementation (see `docs/cleanroom/soupx/`).
+# 2. Normalise, select variable genes, scale, PCA
+norm = normalize_log1p(cells, source="layer:counts", layer="lognorm")
+hvg = select_highly_variable(norm, source="layer:lognorm", flavor="seurat", n_top_genes=2000)
+scaled = scale_data(hvg, source="layer:lognorm", mask_var="highly_variable",
+                    allow_dense=True, max_value=10)
+pca = run_pca(scaled, source="layer:scaled", mask_var="highly_variable",
+              n_comps=30, random_seed=0)
 
-## Scoped replacement of selected R computations
+# 3. Clustering (Leiden) and UMAP
+clustered = run_clustering(pca, reduction="pca", n_pcs=30, resolutions=[0.5], random_seed=0)
 
-Two-signature UCell scoring and descriptive cell/sample correlations are
-available through `calculate_gene_score_correlation`; existing score tables use
-`correlate_gene_scores`. Plotnine plotting is separate. See the
-[usage, runnable example and statistical boundaries](docs/GENE_SCORE_CORRELATION.md).
+# 4. Marker genes per cluster
+markers = find_all_markers(clustered, source="layer:lognorm",
+                           groupby="scanpy_leiden_res_0_5", method="scanpy")
+```
 
-Regulon analysis also supports [descriptive four-condition AUC responses and
-sample-grouped elastic-net selection](docs/REGULON_RESPONSE_AND_ENET.md), without
-altering the HC+pseudotime evidence tiers.
+ScTidy prints warnings when it has to assume something about your data, such
+as whether a layer really contains raw counts. Read them.
 
-Monocle2-compatible trajectory migration is tracked in
-[the Python trajectory-core contract](docs/MONOCLE2_PYTHON_CORE.md). The first
-native core is business-equivalent and explicitly does not claim bitwise DDRTree
-reproduction.
+A complete runnable tutorial on synthetic data:
+[examples/basic_mainline_workflow.ipynb](examples/basic_mainline_workflow.ipynb)
+([step-by-step notes](docs/BASIC_MAINLINE.md)). More notebooks and scripts are in
+[examples/](examples/).
 
-ScTidy provides a bounded native Python GAM subset: a Gaussian single-smooth
-cubic-shrinkage model with optional precision weights. The validated public
-range is k=3..30. The pseudotime trend plot uses this Gaussian GAM.
-Runtime fitting uses internal NumPy/SciPy implementations; it does not use
-mssm, call R or load fitted reference results.
+### Coming from R / Seurat?
 
-See [GAM scope and limits](docs/VALIDATION.md#gam-scope) and the
-[GAM replacement notes](docs/ALGORITHMIC_REPLACEMENT_GAM.md).
-The earlier Poisson and joint-smooth research fitters are not part of the
-package. This is bounded business-scope validation, not full `mgcv` replacement,
-arbitrary-GAM support, release-wide acceptance or real-data validation.
+`ScTidyObject` gives you dplyr-style verbs on cell metadata:
+
+```python
+from sctidy.sc_tidy_object import ScTidyObject
+obj = ScTidyObject(clustered)
+obj.filter("nCount_RNA > 1000").count("scanpy_leiden_res_0_5", prop=True)
+```
+
+See the [R → ScTidy cheat sheet](docs/TIDY_VERBS.md).
+
+## What it can do
+
+Each row links to the ScTidy guide and to the paper describing the original method.
+
+| Task | ScTidy guide | Original method |
+| --- | --- | --- |
+| QC metrics and filtering | [CALCULATE_QC](docs/CALCULATE_QC.md), [FILTER_QC](docs/FILTER_QC.md) | Seurat ([Hao et al. 2024](https://doi.org/10.1038/s41587-023-01767-y)) |
+| Empty-droplet calling | [DROPLET_CELL_CALLING](docs/DROPLET_CELL_CALLING.md) | EmptyDrops ([Lun et al. 2019](https://doi.org/10.1186/s13059-019-1662-y)) |
+| Ambient RNA removal | [AMBIENT_RNA](docs/AMBIENT_RNA.md) | SoupX ([Young & Behjati 2020](https://doi.org/10.1093/gigascience/giaa151)) |
+| Doublet detection | [SCRUBLET](docs/SCRUBLET.md), [SCDBLFINDER](docs/SCDBLFINDER.md) | Scrublet ([Wolock et al. 2019](https://doi.org/10.1016/j.cels.2018.11.005)); scDblFinder ([Germain et al. 2022](https://doi.org/10.12688/f1000research.73600.2)) |
+| Normalisation (SCTransform) | [SPATIAL_SCT](docs/SPATIAL_SCT.md) | sctransform ([Hafemeister & Satija 2019](https://doi.org/10.1186/s13059-019-1874-1); [Choudhary & Satija 2022](https://doi.org/10.1186/s13059-021-02584-9)) |
+| Batch integration | [HARMONY_INTEGRATION](docs/HARMONY_INTEGRATION.md), [SEURAT_INTEGRATION](docs/SEURAT_INTEGRATION.md), [FASTMNN](docs/FASTMNN.md) | Harmony ([Korsunsky et al. 2019](https://doi.org/10.1038/s41592-019-0619-0)); Seurat CCA ([Stuart et al. 2019](https://doi.org/10.1016/j.cell.2019.05.031)); MNN ([Haghverdi et al. 2018](https://doi.org/10.1038/nbt.4091)) |
+| Clustering and UMAP | [CLUSTERING_WORKFLOW](docs/CLUSTERING_WORKFLOW.md) | Leiden ([Traag et al. 2019](https://doi.org/10.1038/s41598-019-41695-z)); UMAP ([McInnes et al. 2018](https://arxiv.org/abs/1802.03426)) |
+| Marker genes | [MARKERS](docs/MARKERS.md) | Seurat `FindAllMarkers`; Scanpy ([Wolf et al. 2018](https://doi.org/10.1186/s13059-017-1382-0)) |
+| Cell-type annotation | [SINGLER](docs/SINGLER.md), [REFERENCE_MAPPING](docs/REFERENCE_MAPPING.md) | SingleR ([Aran et al. 2019](https://doi.org/10.1038/s41590-018-0276-y)) |
+| Trajectories | [MONOCLE2_PYTHON_CORE](docs/MONOCLE2_PYTHON_CORE.md), [MONOCLE3_STATISTICS](docs/MONOCLE3_STATISTICS.md) | Monocle 2 ([Qiu et al. 2017](https://doi.org/10.1038/nmeth.4402)); Monocle 3 ([Cao et al. 2019](https://doi.org/10.1038/s41586-019-0969-x)) |
+| Gene regulatory networks | [REGULON_ANALYSIS](docs/REGULON_ANALYSIS.md) | SCENIC ([Aibar et al. 2017](https://doi.org/10.1038/nmeth.4463); [Van de Sande et al. 2020](https://doi.org/10.1038/s41596-020-0336-2)) |
+| Cell–cell communication | [CELLCHAT](docs/CELLCHAT.md), [CELLPHONEDB](docs/CELLPHONEDB.md), [NICHENET](docs/NICHENET.md) | CellChat ([Jin et al. 2021](https://doi.org/10.1038/s41467-021-21246-9)); CellPhoneDB ([Efremova et al. 2020](https://doi.org/10.1038/s41596-020-0292-x)); NicheNet ([Browaeys et al. 2020](https://doi.org/10.1038/s41592-019-0667-5)) |
+| Differential abundance | [MILO](docs/MILO.md) | Milo ([Dann et al. 2022](https://doi.org/10.1038/s41587-021-01033-z)) |
+| Pseudobulk differential expression | [PSEUDOBULK_DESIGN](docs/PSEUDOBULK_DESIGN.md), [BULK_LIMMA](docs/BULK_LIMMA.md), [EDGER_QL](docs/EDGER_QL.md) | limma ([Ritchie et al. 2015](https://doi.org/10.1093/nar/gkv007)); edgeR ([Chen et al. 2025](https://doi.org/10.1093/nar/gkaf018)); DESeq2 ([Love et al. 2014](https://doi.org/10.1186/s13059-014-0550-8)) |
+| Gene-set scoring and enrichment | [GSVA](docs/GSVA.md), [PRERANKED_GSEA](docs/PRERANKED_GSEA.md) | GSVA ([Hänzelmann et al. 2013](https://doi.org/10.1186/1471-2105-14-7)); fgsea ([Korotkevich et al. 2016](https://doi.org/10.1101/060012)) |
+| Spatial deconvolution | [SPATIAL_RCTD](docs/SPATIAL_RCTD.md), [SPATIAL_WORKFLOW](docs/SPATIAL_WORKFLOW.md) | RCTD ([Cable et al. 2022](https://doi.org/10.1038/s41587-021-00830-w)) |
+| FASTQ processing plans | [FASTQ_WORKFLOW](docs/FASTQ_WORKFLOW.md) | Cell Ranger / Space Ranger and other vendor tools (run externally) |
+
+Every public function, its parameters and its return value:
+[docs/FUNCTIONS.md](docs/FUNCTIONS.md).
+How each port was checked against the original, with versions and tolerances:
+[docs/VALIDATION.md](docs/VALIDATION.md).
+Optional dependencies per feature: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
+ScTidy builds on [Scanpy](https://doi.org/10.1186/s13059-017-1382-0) and
+[anndata](https://doi.org/10.21105/joss.04371) from the
+[scverse](https://doi.org/10.1038/s41587-023-01733-8) ecosystem.
+
+## Citing
+
+A paper describing ScTidy is in preparation. Until then, please cite this
+repository (https://github.com/Aristotlest/ScTidy, with the version you used)
+**and** the original papers of the methods you ran, listed in the table above.
+
+## For developers
+
+```bash
+git clone https://github.com/Aristotlest/ScTidy.git && cd ScTidy
+pip install ".[test,scanpy,plotting]"
+python setup.py build_ext --inplace
+python -B -m pytest -q tests/
+```
+
+R is only used by the tests that compare ScTidy with R; they are skipped when
+`Rscript` is not available. Details: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
+## License
+
+GPL-3.0-or-later. Some bundled components carry their own licenses; see
+[NOTICE.md](NOTICE.md), [licenses/](licenses/) and `sctidy/_vendor/` before
+redistributing.
