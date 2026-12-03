@@ -36,7 +36,7 @@ expr = obj.fetch("CD3E", "umap_1", "umap_2", "celltype", layer="lognorm")
 | `select(celltype, everything())` | `obj.select("celltype", everything())` | `obj >>> select("celltype", everything())` |
 | `obj[["RNA"]][[]] %>% select(...)` (feature metadata) | `obj.select_features("gene_symbol", "highly_variable")` | `obj >>> select_features(...)` |
 | `mutate(log_umi = log10(nCount_RNA), big = log_umi > 3)` | `obj.mutate(log_umi="log10(nCount_RNA)", big="log_umi > 3")` | `obj >>> mutate(log_umi="log10(nCount_RNA)", big="log_umi > 3")` |
-| `mutate(batch = "A")` | `obj.mutate(batch="'A'")` or `obj.mutate(batch=lambda m: "A")` | same |
+| `mutate(batch = "A")` | `obj.mutate(batch="'A'")` or `obj.mutate(batch=tv.lit("A"))` or `obj.mutate(batch=lambda m: "A")` | same |
 | `FetchData(obj, c("CD3E", "umap_1", "celltype"), layer = "data")` | `obj.fetch("CD3E", "umap_1", "celltype", layer="data")` | `obj >>> fetch("CD3E", "umap_1", "celltype", layer="data")` |
 | `count(sample, celltype)` | `obj.count("sample", "celltype")` | `obj >>> count("sample", "celltype")` |
 | `count(sample, celltype) %>% group_by(sample) %>% mutate(prop = n / sum(n))` | `obj.count("sample", "celltype", prop=True)` | `obj >>> count("sample", "celltype", prop=True)` |
@@ -179,6 +179,13 @@ obj.subset(cells=tv.col.sample == 's1', features=tv.col.highly_variable)
 - Prefer the module-qualified `tv.col`: a loop variable such as
   `for col in df.columns:` replaces a bare `from sctidy.verbs import col` in
   the same scope, and polars/PySpark also export a `col`.
+- **String literals need `lit` inside a computed value.** In
+  `mutate(batch="A")` the string is a column expression, so it reads column
+  `A`; `tv.lit("A")` marks it as the value instead, as in tidyr
+  `mutate(batch = "A")` (query strings quote it: `"batch = 'A'"`). Non-string
+  scalars are already literal and pass through `lit` unchanged; a list or
+  tuple gives a literal sequence, e.g. `tv.col.sample.isin(tv.lit(keep))`.
+  Column expressions and selectors inside `lit` raise `TypeError`.
 - Unknown columns raise `KeyError` naming the expression; callables
   (`lambda meta: ...`) keep their existing behaviour.
 

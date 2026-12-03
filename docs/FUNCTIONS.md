@@ -4538,12 +4538,12 @@ table = bind_rows({'ctrl': ctrl_df, 'treated': treated_df}, id_column='condition
 pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to=None, drop_na=False)
 ```
 
-Turns `columns` into rows (row-major, as tidyr). `names_to` is categorical with the pivoted columns as levels; pivoted columns must share a value kind.
+Turns `columns` into rows (row-major, as tidyr). `names_to` is categorical with the pivoted columns as levels; pivoted columns must share a value kind. A single list, tuple or `Index` of names is accepted as `columns` too (`pivot_longer(df, ["CD3E", "MS4A1"])`).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `DataFrame`. |
-| `*columns` | — | Column names or selectors to pivot (at least one). |
+| `*columns` | — | Column names or selectors to pivot (at least one; a single list/tuple of names also works). |
 | `names_to` | `'name'` | New column holding the former column names. |
 | `values_to` | `'value'` | New column holding the values. |
 | `index_to` | `None` | Name of a column keeping the original row labels; the result always has a `RangeIndex`. |

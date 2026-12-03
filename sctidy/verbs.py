@@ -1749,7 +1749,7 @@ def pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to
     data : required
         ``DataFrame``.
     *columns
-        Column names or selectors to pivot (at least one).
+        Column names or selectors to pivot (at least one; a single list/tuple of names also works).
     names_to : default 'name'
         New column holding the former column names.
     values_to : default 'value'
