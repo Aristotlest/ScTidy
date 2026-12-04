@@ -8,7 +8,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from plotnine import ggplot, aes, geom_point, theme_bw
 from sctidy.monocle2_reduction import prepare_monocle2_expression, reduce_monocle2_dimension
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
+from sctidy.monocle2_trajectory import fit_monocle2_trajectory
 
 
 def run_example():
@@ -25,7 +25,7 @@ def run_example():
         asympt_disp=.2,extra_pois=.8,residual_formula='~C(batch)',scaling=True)
     reps = {method:reduce_monocle2_dimension(prepared,method=method,max_iter=750,
             perplexity=10,n_dims=8) for method in ['PCA','ICA','tSNE']}
-    trajectory = run_monocle2_trajectory(counts,meta,ordering_genes=counts.index,
+    trajectory = fit_monocle2_trajectory(counts,meta,ordering_genes=counts.index,
         min_cells=1,remove_outliers=False,n_principal_points=8,max_iter=3,
         normalization_method='VST',asympt_disp=.2,extra_pois=.8,residual_formula='~C(batch)')
     plots = {}

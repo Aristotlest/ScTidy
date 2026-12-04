@@ -41,7 +41,7 @@ The following seven parameters were unified (defaults, algorithms, return types 
 | `ddrtree.ddrtree` | `lambda_` → `lambda_value` |
 | `sc_regulon_elastic_net.select_pyscenic_elastic_net` | `Cs` → `cs` |
 | `sc_cellchat.infer_cellchat_communication` | `Kh` → `kh` |
-| `monocle2_trajectory.run_monocle2_trajectory` | `lambda_` → `lambda_value` |
+| `monocle2_trajectory.fit_monocle2_trajectory` | `lambda_` → `lambda_value` |
 
 The old parameter names are no longer the canonical signature or runtime keyword aliases of these functions. Passing an old keyword raises TypeError,
 and no catch-all kwargs were added. The `ddrtree_options` forwarding grid likewise accepts only `lambda_value` and rejects `lambda_`.

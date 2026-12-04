@@ -3,7 +3,7 @@ LC_ALL=C, synthetic fixed-seed data in tmp only) vs the Python Monocle
 trajectory/plot/composition functions.
 
 Covered (one R run per engine, module fixtures):
-- run_monocle_trajectory(trajectory_method = "monocle2") == run_monocle2_trajectory:
+- run_monocle_trajectory(trajectory_method = "monocle2") == fit_monocle2_trajectory:
   HVGs, DE gene order, q values, ordering genes and summary, with monocle's
   diff_test_helper VGAM epsilon patched 0.1 -> 1e-12 (the Python fit is the
   converged one; the default epsilon gap, ~1e-9 in q here, is documented,
@@ -59,7 +59,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.monocle2_trajectory import order_monocle2_cells, run_monocle2_trajectory
+from sctidy.monocle2_trajectory import order_monocle2_cells, fit_monocle2_trajectory
 from sctidy.monocle3_trajectory import map_umap_to_monocle3
 from sctidy.monocle_trajectory_plotting import (plot_monocle2_trajectory, plot_monocle3_trajectory,
                                          plot_monocle_trajectory, prepare_monocle_trajectory)
@@ -444,7 +444,7 @@ def test_monocle2_run_selection_summary_and_dispatch(m2):
     run = m2['want']['run']
     assert run['names'] == ['cds', 'differential_test', 'ordering_genes', 'highly_variable_genes', 'state',
                             'pseudotime', 'summary']
-    got = _quiet(run_monocle2_trajectory, m2['counts'], m2['meta'])
+    got = _quiet(fit_monocle2_trajectory, m2['counts'], m2['meta'])
     assert got['highly_variable_genes'] == run['hvg']
     de = got['differential_test']
     assert de.index.tolist() == run['de_genes']
@@ -478,9 +478,9 @@ def test_monocle2_end_to_end_at_r_ddrtree_stop(m2):
     # the PCA initialisation's eigenvector convention (ddrtree.py) and are
     # not fixed by R, so each axis is compared up to sign.
     run = m2['want']['run']
-    default = _quiet(run_monocle2_trajectory, m2['counts'], m2['meta'])
+    default = _quiet(fit_monocle2_trajectory, m2['counts'], m2['meta'])
     assert default['ddrtree']['n_iter'] > 3
-    got = _quiet(run_monocle2_trajectory, m2['counts'], m2['meta'], max_iter=3)
+    got = _quiet(fit_monocle2_trajectory, m2['counts'], m2['meta'], max_iter=3)
     cells = got['cells'].loc[run['cells']]
     z = np.vstack([cells.x, cells.y])
     y = np.vstack([got['nodes'].x, got['nodes'].y])

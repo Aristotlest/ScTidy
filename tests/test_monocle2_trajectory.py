@@ -267,14 +267,14 @@ M2_OPTIONS = dict(min_expression=.1, min_cells=2, max_variable_genes_for_de_test
 
 def test_run_monocle2_equals_trajectory_input_then_ordering():
     from scipy import sparse
-    from sctidy.monocle2_trajectory import run_monocle2, run_monocle2_trajectory
+    from sctidy.monocle2_trajectory import run_monocle2_trajectory, fit_monocle2_trajectory
     from sctidy.sc_trajectory_input import prepare_trajectory_input
     a = _anndata_counts()
     before = a.copy()
-    out = run_monocle2(a, source='layer:counts', min_cells_expressed=3, min_mean_counts=.1, **M2_OPTIONS)
+    out = run_monocle2_trajectory(a, source='layer:counts', min_cells_expressed=3, min_mean_counts=.1, **M2_OPTIONS)
     prepared = prepare_trajectory_input(a, source='layer:counts', groupby='celltype',
                                         min_cells_expressed=3, min_mean_counts=.1, random_seed=42)
-    manual = run_monocle2_trajectory(
+    manual = fit_monocle2_trajectory(
         sparse.csr_matrix(prepared.layers['counts'].T), prepared.obs.copy(),
         gene_ids=list(prepared.var_names), cell_ids=list(prepared.obs_names),
         cell_type_column='celltype', **M2_OPTIONS)
@@ -291,14 +291,14 @@ def test_run_monocle2_equals_trajectory_input_then_ordering():
 
 
 def test_run_monocle2_samples_cells_when_asked_and_plots_directly():
-    from sctidy.monocle2_trajectory import run_monocle2
+    from sctidy.monocle2_trajectory import run_monocle2_trajectory
     from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory
     options = dict(M2_OPTIONS, root_cell=None)
-    out = run_monocle2(_anndata_counts(), source='layer:counts', target_cells=30, **options)
+    out = run_monocle2_trajectory(_anndata_counts(), source='layer:counts', target_cells=30, **options)
     assert len(out['cells']) == out['trajectory_input']['n_cells'] == 30
     assert out['trajectory_input']['sampling']['mode'] != 'keep-all'
     figure = plot_monocle2_trajectory(out, 'State').draw()
     import matplotlib.pyplot as plt
     plt.close(figure)
     with pytest.raises(ValueError):
-        run_monocle2(_anndata_counts(), source='raw', **options)
+        run_monocle2_trajectory(_anndata_counts(), source='raw', **options)

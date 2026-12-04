@@ -60,7 +60,7 @@ def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_f
     Parameters
     ----------
     trajectory : required
-        ``order_monocle2_cells`` / ``run_monocle2_trajectory`` result.
+        ``order_monocle2_cells`` / ``fit_monocle2_trajectory`` result.
     counts : default None
         Raw counts passed to ``build_monocle2_branch_dataset``; ``None`` uses the trajectory
         preprocessing counts.

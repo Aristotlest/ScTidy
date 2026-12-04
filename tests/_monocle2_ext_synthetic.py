@@ -44,21 +44,21 @@ def noise(seed=0):
 @lru_cache(maxsize=None)
 def clean_trajectory():
     """Rooted at the State holding most trunk cells (replicated BEAM needs a root-State leaf)."""
-    from sctidy.monocle2_trajectory import run_monocle2_trajectory
+    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
     counts, meta = tree()
     genes = list(counts.index)
-    first = run_monocle2_trajectory(counts, meta, ordering_genes=genes, **TRAJECTORY_KWARGS)
+    first = fit_monocle2_trajectory(counts, meta, ordering_genes=genes, **TRAJECTORY_KWARGS)
     root_state = pd.crosstab(first['cells'].State, first['cells'].celltype)['trunk'].idxmax()
-    result = run_monocle2_trajectory(counts, meta, ordering_genes=genes, root_state=root_state,
+    result = fit_monocle2_trajectory(counts, meta, ordering_genes=genes, root_state=root_state,
                                      **TRAJECTORY_KWARGS)
     return counts, meta, result
 
 
 @lru_cache(maxsize=None)
 def noise_trajectory():
-    from sctidy.monocle2_trajectory import run_monocle2_trajectory
+    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
     counts, meta = noise()
-    result = run_monocle2_trajectory(counts, meta, ordering_genes=list(counts.index), **TRAJECTORY_KWARGS)
+    result = fit_monocle2_trajectory(counts, meta, ordering_genes=list(counts.index), **TRAJECTORY_KWARGS)
     return counts, meta, result
 
 

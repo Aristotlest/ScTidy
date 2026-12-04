@@ -14,7 +14,7 @@ import pandas as pd
 from scipy.spatial.distance import cdist
 from sctidy._threads import single_threaded
 
-__all__ = ["order_monocle2_cells", "run_monocle2", "run_monocle2_trajectory"]
+__all__ = ["fit_monocle2_trajectory", "order_monocle2_cells", "run_monocle2_trajectory"]
 
 
 def _ids(values, name):
@@ -222,7 +222,7 @@ def _topology(adjacency, root, edges, node_ids):
 
 
 @single_threaded
-def run_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
+def fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
                             gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10,
                             lower_detection_limit=0.5, dispersion_min_cells=1,
                             remove_outliers=True, count_mode='integer',
@@ -344,8 +344,8 @@ def run_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
 
     Examples
     --------
-    >>> from sctidy.monocle2_trajectory import run_monocle2_trajectory
-    >>> trajectory = run_monocle2_trajectory(counts_df, metadata, ordering_genes=ordering_genes, root_state='1')
+    >>> from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+    >>> trajectory = fit_monocle2_trajectory(counts_df, metadata, ordering_genes=ordering_genes, root_state='1')
     """
     from sctidy.monocle2_preprocessing import prepare_monocle2, calculate_monocle2_n_centers
     from sctidy.ddrtree import ddrtree, _memory_estimate, _integer
@@ -419,7 +419,7 @@ def run_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
                   ordering_selection=selection,
                   differential_test=None if selection is None else selection['differential_test'],
                   highly_variable_genes=None if selection is None else selection['highly_variable_genes'])
-    # R run_monocle2_trajectory summary (unique() counts NA as one cell type).
+    # R fit_monocle2_trajectory summary (unique() counts NA as one cell type).
     result['summary'] = dict(n_cells=len(prepared['cell_ids']), n_genes=len(prepared['gene_ids']),
                              n_cell_types=int(prepared['metadata'][cell_type_column].nunique(dropna=False))
                              if cell_type_column in prepared['metadata'] else None,
@@ -433,23 +433,24 @@ def run_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
 
 
 @single_threaded
-def run_monocle2(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None,
-                 balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20,
-                 min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10,
-                 lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True,
-                 count_mode='integer', relative_expression=True, pseudo_expression=1.,
-                 scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=1e-3,
-                 lambda_value=None, gamma=10., tol=1e-3, random_seed=42, root_cell=None,
-                 root_state=None, reverse=False, max_memory_bytes=1024**3,
-                 mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.,
-                 max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05,
-                 normalization_method='log', residual_formula=None, asympt_disp=None,
-                 extra_pois=None):
+def run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target_cells=None,
+                            fraction=None, balance_samples=False, sample_column=None, rng='numpy',
+                            min_cells_expressed=20, min_mean_counts=0.1, ordering_genes=None,
+                            min_expression=0.1, min_cells=10, lower_detection_limit=0.5,
+                            dispersion_min_cells=1, remove_outliers=True, count_mode='integer',
+                            relative_expression=True, pseudo_expression=1., scaling=True,
+                            dimensions=2, n_principal_points=None, max_iter=20, sigma=1e-3,
+                            lambda_value=None, gamma=10., tol=1e-3, random_seed=42, root_cell=None,
+                            root_state=None, reverse=False, max_memory_bytes=1024**3,
+                            mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.,
+                            max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05,
+                            normalization_method='log', residual_formula=None, asympt_disp=None,
+                            extra_pois=None):
     """Monocle 2 trajectory from an AnnData count source: trajectory input, then ordering.
 
     Runs ``prepare_trajectory_input`` (optional stratified cell sampling, then the gene
     pre-filter) and passes the selected genes x cells counts and ``obs`` to
-    ``run_monocle2_trajectory``; the result equals that manual chain with the same arguments.
+    ``fit_monocle2_trajectory``; the result equals that manual chain with the same arguments.
     As in r_scripts ``build_trajectory_input_from_seurat`` -> ``run_monocle_trajectory``, the
     gene pre-filter is on by default and Monocle 2's own ``min_expression``/``min_cells``
     filter is applied after it. Cells are not sampled unless ``target_cells`` or ``fraction``
@@ -562,13 +563,13 @@ def run_monocle2(data, *, source, cell_type_column='celltype', target_cells=None
 
     Returns
     -------
-    dict with every key of ``run_monocle2_trajectory``, plus ``trajectory_input`` (``source``,
+    dict with every key of ``fit_monocle2_trajectory``, plus ``trajectory_input`` (``source``,
     ``sampling`` and ``gene_filter`` records, ``n_cells``, ``n_genes`` of the prepared counts).
 
     Examples
     --------
-    >>> from sctidy.monocle2_trajectory import run_monocle2
-    >>> trajectory = run_monocle2(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
+    >>> from sctidy.monocle2_trajectory import run_monocle2_trajectory
+    >>> trajectory = run_monocle2_trajectory(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
     """
     import warnings
     from scipy import sparse
@@ -596,7 +597,7 @@ def run_monocle2(data, *, source, cell_type_column='celltype', target_cells=None
         id_options = {}
     metadata = adata.obs.copy(deep=True)
     metadata.index = pd.Index(cell_ids)
-    result = run_monocle2_trajectory(
+    result = fit_monocle2_trajectory(
         counts, metadata, **id_options, ordering_genes=ordering_genes,
         min_expression=min_expression, min_cells=min_cells,
         lower_detection_limit=lower_detection_limit, dispersion_min_cells=dispersion_min_cells,

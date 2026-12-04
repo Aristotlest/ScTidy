@@ -7,22 +7,22 @@ Arbitrary formulas and full R CellDataSet are not accepted. The separate `monocl
 The end-to-end entry point only calls the existing `ddrtree.py` and `order_monocle2_cells()` algorithms and does not modify them.
 Stability, QC, AnnData write-back, BEAM at multiple branch points and the sample-level pseudotime trend test are ScTidy extensions, outside the port scope; see [MONOCLE2_EXTENSIONS.md](MONOCLE2_EXTENSIONS.md).
 
-## From an AnnData count source: `run_monocle2`
+## From an AnnData count source: `run_monocle2_trajectory`
 
 ```python
-from sctidy.monocle2_trajectory import run_monocle2
-result = run_monocle2(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
+from sctidy.monocle2_trajectory import run_monocle2_trajectory
+result = run_monocle2_trajectory(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
 fig = plot_monocle2_trajectory(result, 'State')   # sctidy.monocle_trajectory_plotting
 ```
 
-`run_monocle2` joins data preparation and analysis, as R `build_trajectory_input_from_seurat` followed by
+`run_monocle2_trajectory` joins data preparation and analysis, as R `build_trajectory_input_from_seurat` followed by
 `run_monocle_trajectory(engine = "monocle2")` does: `prepare_trajectory_input` (see
-[TRAJECTORY_INPUT.md](TRAJECTORY_INPUT.md)), then `run_monocle2_trajectory` below on the prepared counts
+[TRAJECTORY_INPUT.md](TRAJECTORY_INPUT.md)), then `fit_monocle2_trajectory` below on the prepared counts
 (genes x cells; sparse input stays sparse) with `obs` as metadata. The gene pre-filter is on by default
 (`min_cells_expressed=20`, `min_mean_counts=0.1`, the R defaults); no cells are sampled unless `target_cells` or
 `fraction` is given (R samples 6000 cells; for R's cell selection pass `rng='r'`, `random_seed=123`,
 `target_cells=6000`). One `random_seed` seeds both the sampling and DDRTree. `cell_type_column` gives the sampling
-strata and the groups of the automatic ordering-gene test. The result is the `run_monocle2_trajectory` dict plus a
+strata and the groups of the automatic ordering-gene test. The result is the `fit_monocle2_trajectory` dict plus a
 `trajectory_input` record (source, sampling and gene-filter records, prepared shape); it equals the manual chain.
 The input is not modified and nothing is saved. Plot functions take the result directly (prepared internally with
 `prepare_monocle_trajectory(result)`).
@@ -30,8 +30,8 @@ The input is not modified and nothing is saved. Plot functions take the result d
 ## Native end-to-end entry point
 
 ```python
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
-result = run_monocle2_trajectory(
+from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+result = fit_monocle2_trajectory(
     counts, metadata, ordering_genes=["gene_a", "gene_b", "gene_c"],
     min_expression=0.1, min_cells=10, root_cell="barcode",
     n_principal_points=None, random_seed=42, max_memory_bytes=1024**3,
@@ -117,7 +117,7 @@ selection = select_monocle2_ordering_genes(
     stats, cell_type_column='celltype', mean_expression_cutoff=0.1,
     dispersion_threshold_multiplier=1, max_variable_genes_for_de_test=2000,
     adjusted_p_value_cutoff=0.05)
-result = run_monocle2_trajectory(
+result = fit_monocle2_trajectory(
     counts, metadata, ordering_genes=None, cell_type_column='celltype',
     min_cells=2, max_variable_genes_for_de_test=2000, random_seed=42)
 # Standalone single-test API: sf is a barcode-indexed Series; trend accepts a scalar raw-rounded mean.
@@ -149,7 +149,7 @@ de = run_monocle2_differential_gene_test(counts, metadata, cell_type_column='cel
   the cap does not change the original HVG table. Genes with q < cutoff are selected; if none is significant, the **first 1000 in original HVG order** are taken.
   With a single group or when all tests are unavailable, a warning is given and all HVGs are used (the DE table stays NA); success is not falsely reported.
   An unavailable trend is an explicit failure; no usable genes after the transform or too few dimensions still raise clear errors in the original entry point.
-- The `run_monocle2_trajectory` result also contains `summary`, named as in R: `n_cells`, `n_genes`, `n_cell_types`
+- The `fit_monocle2_trajectory` result also contains `summary`, named as in R: `n_cells`, `n_genes`, `n_cell_types`
   (R `length(unique())`, NA counts as one type), `n_ordering_genes`. The R oracle
   (`tests/test_monocle_trajectory_r_oracle.py`, monocle `diff_test_helper` epsilon 0.1->1e-12)
   checks HVG order, DE gene order, q values (rtol 1e-10), the ordering gene set and summary;
@@ -420,7 +420,7 @@ Chi-square and BH are cell-level model inference and are not guaranteed to be ex
 
 ```python
 from sctidy.monocle2_beam import build_monocle2_branch_dataset, run_monocle2_branch_test
-# trajectory is an existing order_monocle2_cells or run_monocle2_trajectory result
+# trajectory is an existing order_monocle2_cells or fit_monocle2_trajectory result
 branch_data = build_monocle2_branch_dataset(
     trajectory, counts, size_factors=size_factors,
     branch_point="Y_3", progenitor_method="duplicate",
@@ -758,7 +758,7 @@ the seed is passed to the backend, n_jobs=1; perplexity is not silently lowered;
 Representation results have principal_graph=None and cannot be used for DDRTree ordering/BEAM.
 SimplePPT/L1-graph/SGL-tree appear in the R parameters but have no body branch, so they are explicitly rejected; DDRTree uses the original entry point.
 
-The old `run_monocle2_trajectory` only adds opt-in forwarding of normalization_method/residual_formula/asympt_disp/extra_pois;
+The old `fit_monocle2_trajectory` only adds opt-in forwarding of normalization_method/residual_formula/asympt_disp/extra_pois;
 the default log/no-residual path is unchanged, and the real DDRTree/ordering algorithm was not modified.
 Opt-in first runs the old statistics-only step and then the new transform, so that pre-filtering with the old log does not wrongly remove VST genes.
 Without explicit VST coefficients it tries the real coefficients of the old dispersion_fit; when that fit failed, no substitute is faked.

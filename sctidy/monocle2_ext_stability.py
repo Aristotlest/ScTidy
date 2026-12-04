@@ -1,7 +1,7 @@
 """ScTidy extension: resampling stability of a Monocle 2 DDRTree trajectory.
 
 Not Monocle 2 behaviour and not validated against an R oracle. Each resample
-re-runs the unchanged replicated pipeline (:func:`run_monocle2_trajectory`) on
+re-runs the unchanged replicated pipeline (:func:`fit_monocle2_trajectory`) on
 a random cell subset (and optionally a random subset of the reference ordering
 genes), then compares pseudotime, State and topology with the reference run.
 Nothing is filtered, refitted in place or saved; the reference is not changed.
@@ -47,12 +47,12 @@ def _state_mapping(run_states, reference_states):
 
 
 def _one_run(task):
-    from sctidy.monocle2_trajectory import run_monocle2_trajectory
+    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
     out = dict(run=task['run'], status='ok', reason='', n_cells=len(task['cells']),
                n_ordering_genes=len(task['genes']), ddrtree_seed=task['seed'],
                root_cell=task['root_cell'], root_policy=task['root_policy'])
     try:
-        result = run_monocle2_trajectory(task['counts'], task['metadata'], ordering_genes=task['genes'],
+        result = fit_monocle2_trajectory(task['counts'], task['metadata'], ordering_genes=task['genes'],
                                          gene_ids=task['gene_ids'], cell_ids=task['cell_ids'],
                                          root_cell=task['root_cell'], random_seed=task['seed'],
                                          **task['kwargs'])
@@ -75,7 +75,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     """Resample cells (and optionally ordering genes) and re-run the replicated trajectory.
 
     ScTidy extension, not Monocle 2 behaviour. ``reference`` is the
-    :func:`run_monocle2_trajectory` result being assessed; ``counts``/``metadata``
+    :func:`fit_monocle2_trajectory` result being assessed; ``counts``/``metadata``
     are the inputs it was built from. ``trajectory_kwargs`` must repeat the
     non-default runner arguments used for the reference (for example
     ``min_cells``); ordering genes, IDs, root and seed are set here.
@@ -105,7 +105,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     metadata : required
         Cell metadata DataFrame indexed by cell ID; must contain all reference cells.
     reference : required
-        ``run_monocle2_trajectory`` result being assessed.
+        ``fit_monocle2_trajectory`` result being assessed.
     gene_ids : default None
         Gene IDs for sparse or array counts (not allowed with a DataFrame).
     cell_ids : default None
@@ -122,7 +122,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     random_seed : default 0
         Seed for cell/gene/seed draws (integer >= 0).
     trajectory_kwargs : default None
-        Dict repeating non-default ``run_monocle2_trajectory`` arguments used for the reference;
+        Dict repeating non-default ``fit_monocle2_trajectory`` arguments used for the reference;
         cannot set ``ordering_genes``, ``gene_ids``, ``cell_ids``, ``root_cell``, ``root_state``,
         ``reverse`` or ``random_seed``.
     max_pseudotime_iqr : default 0.1
@@ -151,7 +151,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     from sklearn.metrics import adjusted_rand_score
     ref_cells = check_trajectory(reference)
     if 'ordering_genes' not in reference or 'parameters' not in reference:
-        raise ValueError('reference must be a run_monocle2_trajectory result')
+        raise ValueError('reference must be a fit_monocle2_trajectory result')
     if not isinstance(metadata, pd.DataFrame):
         raise ValueError('metadata must be a DataFrame indexed by cell ID')
     matrix, genes, cells = _matrix(counts, gene_ids, cell_ids)

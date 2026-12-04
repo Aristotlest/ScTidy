@@ -7,7 +7,7 @@ from scipy import sparse
 
 from sctidy.monocle2_preprocessing import (prepare_monocle2, select_monocle2_hvgs,
                                     calculate_monocle2_n_centers, _parametric_fit)
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
+from sctidy.monocle2_trajectory import fit_monocle2_trajectory
 
 
 def fixture_counts(n=30, g=160):
@@ -153,7 +153,7 @@ def test_filtered_zero_cell_and_budget():
     with pytest.raises(ValueError, match='memory'):
         prepare(frame, meta, max_memory_bytes=20)
     with pytest.raises(ValueError, match='DDRTree/ordering estimated memory'):
-        run_monocle2_trajectory(frame, meta, ordering_genes=frame.index[:10], min_cells=0,
+        fit_monocle2_trajectory(frame, meta, ordering_genes=frame.index[:10], min_cells=0,
                                 max_memory_bytes=1100000)
 
 
@@ -222,14 +222,14 @@ def test_ncenter_and_missing_automatic_selection():
     assert calculate_monocle2_n_centers(1000) == 120
     frame, meta = fixture_counts()
     with pytest.raises(ValueError, match='cell_type_column must exist'):
-        run_monocle2_trajectory(frame, meta)
+        fit_monocle2_trajectory(frame, meta)
 
 
 def test_real_counts_to_ddrtree_order_and_plotnine():
     from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
     frame, meta = fixture_counts()
     original = copy.deepcopy(meta)
-    out = run_monocle2_trajectory(frame, meta.iloc[::-1], ordering_genes=frame.index[10:90],
+    out = fit_monocle2_trajectory(frame, meta.iloc[::-1], ordering_genes=frame.index[10:90],
                                   min_cells=1, n_principal_points=6, max_iter=5, root_cell='c0')
     assert out['diagnostics']['backend'] == 'native_DDRTree_joint_optimization'
     assert len(out['nodes']) == 6 and len(out['edges']) == 5

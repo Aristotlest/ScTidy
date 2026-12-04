@@ -18,7 +18,7 @@ CASES = [
      (.01, .1, 1., 10.), (None, None), {}),
     ('sc_cellchat', 'infer_cellchat_communication', 'Kh', 'kh', .5, (None,),
      {'source': 'X', 'groupby': 'group', 'species': 'human', 'resource': None}),
-    ('monocle2_trajectory', 'run_monocle2_trajectory', 'lambda_', 'lambda_value',
+    ('monocle2_trajectory', 'fit_monocle2_trajectory', 'lambda_', 'lambda_value',
      None, (None, None), {}),
 ]
 

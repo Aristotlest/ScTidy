@@ -63,7 +63,7 @@ End-to-end R evidence (2026-11-22, `tests/test_monocle_trajectory_r_oracle.py`):
 on a 90-cell / 160-gene branched synthetic fixture, R `run_monocle_trajectory(
 trajectory_method = "monocle2")` (monocle 2.34.0, DDRTree 0.1.5, K = N) stops after
 3 updates, while the Python default converges after more. With
-`run_monocle2_trajectory(..., max_iter=3)` Python reproduces R's Z and Y to
+`fit_monocle2_trajectory(..., max_iter=3)` Python reproduces R's Z and Y to
 rtol 1e-10 (observed ~5e-14) up to a per-axis sign (here Component 2 is
 mirrored; the sign is the PCA eigenvector convention, which R does not fix),
 and the downstream Pseudotime, State, root cell and branch points exactly.

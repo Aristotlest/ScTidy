@@ -46,7 +46,7 @@ Based on the rename scope already recorded in [API_CONVENTIONS.md](API_CONVENTIO
 | `ddrtree.ddrtree` | `lambda_` → `lambda_value` |
 | `sc_regulon_elastic_net.select_pyscenic_elastic_net` | `Cs` → `cs` |
 | `sc_cellchat.infer_cellchat_communication` | `Kh` → `kh` |
-| `monocle2_trajectory.run_monocle2_trajectory` | `lambda_` → `lambda_value` |
+| `monocle2_trajectory.fit_monocle2_trajectory` | `lambda_` → `lambda_value` |
 
 R only means the parameter identifier was renamed. Defaults, algorithms, return types and random streams did not change in this batch. The old names are not runtime keyword aliases for these functions. The existing metadata keys `set_X`, `explicitCluster`, `lambda_`, `Cs` and `Kh` are kept; they are not parameter aliases. The class method `ScTidyObject.NormalizeData(set_X=...)` is outside the scope of this list and keeps its own facade contract.
 
@@ -483,7 +483,7 @@ Continues batch 4: no old-name aliases are kept, and old keywords raise `TypeErr
 | `tune_thresh` | `tune_threshold` | `run_singler` |
 | `min_size`/`max_size`, `min_gs_size`/`max_gs_size` | `min_gene_set_size`/`max_gene_set_size` | `fgsea_multilevel`, `run_fgsea_gsea`, `run_gsva`, `enrich_gene_sets`, `run_preranked_gsea`, `annotate_pyscenic_regulons` (consistent with the existing `run_overrepresentation_analysis`) |
 | `minimum_cells_per_group` | `min_cells_per_group` | `infer_cellchat_communication` |
-| `normalization` / `norm_method` | `normalization_method` | `summarize_state_expression`, `summarize_celltype_state_expression`, `generate_sample_object` / `prepare_monocle2_expression`, `run_monocle2_trajectory`, `monocle3_preprocess_cds`, `monocle3_aggregate_gene_expression` (consistent with the existing `find_transfer_anchors`, `run_seurat_integration`) |
+| `normalization` / `norm_method` | `normalization_method` | `summarize_state_expression`, `summarize_celltype_state_expression`, `generate_sample_object` / `prepare_monocle2_expression`, `fit_monocle2_trajectory`, `monocle3_preprocess_cds`, `monocle3_aggregate_gene_expression` (consistent with the existing `find_transfer_anchors`, `run_seurat_integration`) |
 | `top_n_genes` | `top_n` | `run_overrepresentation_analysis` |
 | `num` | `n_grid_points` | `calculate_monocle2_abcs`, `calculate_monocle2_ilrs`, `prepare_monocle2_pseudotime_heatmap`, `prepare_monocle2_branched_heatmap` |
 | `resolution_parameter` | `resolution` | `cluster_monocle2_cells` |
@@ -661,6 +661,17 @@ In `select_cellchat_resource` (re-exported from `sc_cellchat`), names copied fro
 ### Result record keys named the same as public parameters (2026-12-01, user approved)
 
 The record keys below still used retired parameter names and were renamed to the matching public parameter names; the old keys are not kept: `diagnostics['num_clusters']` -> `n_clusters` in the monocle2 heatmaps (`prepare_monocle2_pseudotime_heatmap`, `prepare_monocle2_branched_heatmap`) (the private `_prepare` parameter updated to match); `parameters['num_iter']` -> `n_iter` in the `monocle3_cluster_cells` record; `parameters['resolution_parameter']` -> `resolution` in the `cluster_monocle2_cells` record. All three were added to `RETIRED_RECORD_KEYS`.
+
+## Monocle entry names (2026-12-04)
+
+The one-call trajectory entries of Monocle 2 and Monocle 3 now share the `run_<engine>_trajectory` name and both take an AnnData / `ScTidyObject`:
+
+| Old | New | Meaning |
+| --- | --- | --- |
+| `monocle2_trajectory.run_monocle2_trajectory(counts, metadata, ...)` | `monocle2_trajectory.fit_monocle2_trajectory(counts, metadata, ...)` | Monocle 2 on a genes x cells count matrix plus metadata (unchanged behaviour and parameters). |
+| — (new) | `monocle2_trajectory.run_monocle2_trajectory(data, *, source, ...)` | `prepare_trajectory_input` then `fit_monocle2_trajectory`; counterpart of `monocle3_trajectory.run_monocle3_trajectory(data, *, counts_layer, ...)`. |
+
+No alias is kept for the old meaning of `run_monocle2_trajectory`: a call with a count matrix and metadata now fails at the `source` keyword. The source parameter keeps each module's contract (`source='layer:counts'` here, `counts_layer='counts'` in Monocle 3); it is not renamed mechanically (see `API_CONVENTIONS.md`).
 
 ## Current parameters per module (AST)
 
@@ -1279,8 +1290,8 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `monocle2_trajectory.run_monocle2_trajectory` | `counts` [K], `metadata` [K], `*`, `ordering_genes` [K], `gene_ids` [K], `cell_ids` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `cell_type_column` [K], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
-| `monocle2_trajectory.run_monocle2` | `data` [K], `*`, `source` [B], `cell_type_column` [K], `target_cells` [K], `fraction` [K], `balance_samples` [K], `sample_column` [K], `rng` [U], `min_cells_expressed` [K], `min_mean_counts` [K], `ordering_genes` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
+| `monocle2_trajectory.fit_monocle2_trajectory` | `counts` [K], `metadata` [K], `*`, `ordering_genes` [K], `gene_ids` [K], `cell_ids` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `cell_type_column` [K], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
+| `monocle2_trajectory.run_monocle2_trajectory` | `data` [K], `*`, `source` [B], `cell_type_column` [K], `target_cells` [K], `fraction` [K], `balance_samples` [K], `sample_column` [K], `rng` [U], `min_cells_expressed` [K], `min_mean_counts` [K], `ordering_genes` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
 | `monocle2_trajectory.order_monocle2_cells` | `ddrtree_result` [K], `metadata` [K], `*`, `cell_ids` [K], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B] |
 
 ### `monocle2_volcano_plotting.py`

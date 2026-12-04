@@ -51,7 +51,8 @@ def parallel_map(function, items, n_jobs):
 
 def check_trajectory(trajectory, *, need=('cells', 'nodes', 'edges', 'trajectory_graph')):
     if not isinstance(trajectory, dict) or not set(need) <= trajectory.keys():
-        raise ValueError('trajectory must be an order_monocle2_cells / run_monocle2_trajectory result')
+        raise ValueError('trajectory must be an order_monocle2_cells / fit_monocle2_trajectory / '
+                         'run_monocle2_trajectory result')
     cells = trajectory['cells']
     for column in ('pseudotime', 'State'):
         if column not in cells:

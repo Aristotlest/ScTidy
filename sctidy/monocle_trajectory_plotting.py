@@ -40,7 +40,7 @@ def _trajectory_parts(result):
     """(coordinates, metadata, nodes, edges, root_nodes) from a Monocle trajectory result."""
     from collections.abc import Mapping
     if isinstance(result, Mapping) and {'cells', 'nodes', 'edges', 'ddrtree'} <= set(result):
-        frame = result['cells']        # run_monocle2 / run_monocle2_trajectory
+        frame = result['cells']        # run_monocle2_trajectory / fit_monocle2_trajectory
         if not isinstance(frame, pd.DataFrame) or not {'x', 'y'} <= set(frame):
             raise ValueError("the Monocle 2 result needs 'cells' with x/y (dimensions >= 2)")
         metadata = frame.drop(columns=[c for c in ('x', 'y', 'cell_id') if c in frame])
@@ -71,7 +71,7 @@ def _trajectory_parts(result):
         ordering = uns.get('monocle3_ordering')
         roots = None if ordering is None else list(ordering['root_pr_nodes'])
         return coordinates, metadata, nodes, graph['edges'], roots
-    raise ValueError('coordinates must be a DataFrame, a run_monocle2/run_monocle2_trajectory '
+    raise ValueError('coordinates must be a DataFrame, a run_monocle2_trajectory/fit_monocle2_trajectory '
                      "result, or an AnnData/ScTidyObject with uns['monocle3_graph']")
 
 
@@ -91,7 +91,7 @@ def prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=
     them and excludes them from branch/leaf labels.
 
     ``coordinates`` may instead be a trajectory result, with ``metadata``, ``nodes``, ``edges``
-    and ``root_nodes`` left ``None``: a ``run_monocle2``/``run_monocle2_trajectory`` dict
+    and ``root_nodes`` left ``None``: a ``run_monocle2_trajectory``/``fit_monocle2_trajectory`` dict
     (DDRTree cell coordinates, principal points and MST edges), or an AnnData/``ScTidyObject``
     from ``run_monocle3_trajectory`` (first two graph-embedding dimensions, ``obs``, principal
     graph and ordering roots; ``obs['monocle3_pseudotime']`` is copied to ``pseudotime`` with
@@ -304,8 +304,8 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
     Parameters
     ----------
     prepared : required
-        Result of ``prepare_monocle_trajectory`` with nodes and edges, or a ``run_monocle2`` /
-        ``run_monocle2_trajectory`` result (prepared internally).
+        Result of ``prepare_monocle_trajectory`` with nodes and edges, or a
+        ``run_monocle2_trajectory`` / ``fit_monocle2_trajectory`` result (prepared internally).
     color_column : required
         Cell column used for colour.
     color_order : default None

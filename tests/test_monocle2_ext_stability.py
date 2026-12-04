@@ -76,7 +76,7 @@ def test_sparse_counts_match_dataframe():
 
 def test_failed_resamples_are_reported(monkeypatch):
     clean_trajectory()  # build the cached reference before patching
-    original = trajectory_module.run_monocle2_trajectory
+    original = trajectory_module.fit_monocle2_trajectory
     calls = []
 
     def flaky(*args, **kwargs):
@@ -85,7 +85,7 @@ def test_failed_resamples_are_reported(monkeypatch):
             raise ValueError('synthetic failure')
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(trajectory_module, 'run_monocle2_trajectory', flaky)
+    monkeypatch.setattr(trajectory_module, 'fit_monocle2_trajectory', flaky)
     out = _run()
     assert out['summary']['n_failed'] == 1 and out['summary']['n_succeeded'] == 4
     failed = out['runs'].loc[1]
@@ -99,7 +99,7 @@ def test_all_failed_raises(monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError('no tree')
 
-    monkeypatch.setattr(trajectory_module, 'run_monocle2_trajectory', broken)
+    monkeypatch.setattr(trajectory_module, 'fit_monocle2_trajectory', broken)
     with pytest.raises(RuntimeError, match='every resample failed.*no tree'):
         _run()
 

@@ -3,7 +3,7 @@
 The five functions on this page are features that ScTidy **adds on top of** the Monocle 2 port. They are kept separate from the ported part:
 
 - The code lives in separate `sctidy/monocle2_ext_*.py` modules (shared helpers are in `sctidy/_monocle2_ext_common.py`).
-- They only call ported functions (`run_monocle2_trajectory`, `build_monocle2_branch_dataset`, `run_monocle2_branch_test`; the sample-level test calls the same edgeR/limma port as `run_bulk_limma`). They do not modify the ported algorithms and do not change the defaults or outputs of the ported functions.
+- They only call ported functions (`fit_monocle2_trajectory`, `build_monocle2_branch_dataset`, `run_monocle2_branch_test`; the sample-level test calls the same edgeR/limma port as `run_bulk_limma`). They do not modify the ported algorithms and do not change the defaults or outputs of the ported functions.
 - They have **no R oracle**: Monocle 2 has no matching feature. Tests use only synthetic data with known truth (`tests/_monocle2_ext_synthetic.py`: a negative binomial count tree with two bifurcations, plus a signal-free noise dataset of the same shape).
 - `diagnostics['extension']` of each result (`uns[key]['extension']` in AnnData) carries the same statement: this is a ScTidy extension; the diagnostic values describe only this run and cannot prove that a biological trajectory exists.
 
@@ -22,10 +22,10 @@ Every parallel parameter `n_jobs` must be an explicit positive integer, at most 
 ## Resampling stability
 
 ```python
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
+from sctidy.monocle2_trajectory import fit_monocle2_trajectory
 from sctidy.monocle2_ext_stability import assess_monocle2_trajectory_stability
 
-ref = run_monocle2_trajectory(counts, metadata, ordering_genes=genes, min_cells=5, dimensions=3,
+ref = fit_monocle2_trajectory(counts, metadata, ordering_genes=genes, min_cells=5, dimensions=3,
                               root_state='3')
 stab = assess_monocle2_trajectory_stability(
     counts, metadata, ref, n_resamples=20, cell_fraction=0.8,

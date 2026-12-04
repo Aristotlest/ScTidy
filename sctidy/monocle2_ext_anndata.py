@@ -26,7 +26,7 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
 
     ScTidy extension, not Monocle 2 behaviour. ``data`` is AnnData or a
     ScTidyObject; ``trajectory`` an order_monocle2_cells /
-    run_monocle2_trajectory result whose cell IDs are all in ``obs_names``.
+    fit_monocle2_trajectory result whose cell IDs are all in ``obs_names``.
     Writes ``obs['<key>_pseudotime']``, ``obs['<key>_State']`` and
     ``obs['<key>_branch']`` (categorical), ``obsm['X_<key>']`` (cells x
     DDRTree dimensions) and ``uns['<key>']`` (principal nodes and edges tables
@@ -42,7 +42,7 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
     data : required
         AnnData or ``ScTidyObject``.
     trajectory : required
-        ``order_monocle2_cells`` / ``run_monocle2_trajectory`` result whose cell IDs are all in
+        ``order_monocle2_cells`` / ``fit_monocle2_trajectory`` result whose cell IDs are all in
         ``obs_names`` and whose ``cells`` table has ``pseudotime``, ``State`` and coordinates
         (``x``/``y``/``dim_*``).
     key_added : default 'monocle2'

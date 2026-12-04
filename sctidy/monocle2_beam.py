@@ -77,7 +77,7 @@ def build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None,
                                    count_mode='integer'):
     """Build a native named dict using nearest-principal-vertex source membership.
 
-    trajectory is an order_monocle2_cells/run_monocle2_trajectory result. The
+    trajectory is an order_monocle2_cells/fit_monocle2_trajectory result. The
     runner supplies counts/IDs/size_factors through preprocessing by default.
     All supplied genes (including undetected genes) are retained, in input order.
     Select either branch_point (local 1-based ordinal OR explicit node ID), or
@@ -91,7 +91,7 @@ def build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None,
     Parameters
     ----------
     trajectory : required
-        ``order_monocle2_cells`` or ``run_monocle2_trajectory`` result (needs ``cells`` with
+        ``order_monocle2_cells`` or ``fit_monocle2_trajectory`` result (needs ``cells`` with
         ``pseudotime`` and ``State``, ``nodes``, ``edges``, ``projections``, ``trajectory_graph``).
     counts : default None
         Raw genes x cells counts (DataFrame or sparse with IDs). ``None`` uses

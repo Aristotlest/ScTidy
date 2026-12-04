@@ -127,11 +127,11 @@ def test_nonconvergence_and_unsupported():
 
 @pytest.mark.parametrize('as_sparse', [False, True])
 def test_legacy_entry_vst_residual(as_sparse):
-    from sctidy.monocle2_trajectory import run_monocle2_trajectory
+    from sctidy.monocle2_trajectory import fit_monocle2_trajectory
     c, m, sf = fixture()
     x = sparse.csr_matrix(c.to_numpy()) if as_sparse else c
     ids = dict(gene_ids=c.index, cell_ids=c.columns) if as_sparse else {}
-    result = run_monocle2_trajectory(x, m, ordering_genes=c.index,
+    result = fit_monocle2_trajectory(x, m, ordering_genes=c.index,
         min_cells=1, remove_outliers=False, n_principal_points=6, max_iter=2,
         normalization_method='VST', residual_formula='~C(batch)', asympt_disp=.2, extra_pois=.8, **ids)
     assert len(result['cells']) == len(m)

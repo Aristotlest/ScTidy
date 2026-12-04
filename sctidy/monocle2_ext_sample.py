@@ -109,7 +109,7 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
     """Test pseudotime trends with biological samples as replicates (pseudobulk limma-voom).
 
     ScTidy extension, not Monocle 2 behaviour. ``trajectory`` is an
-    order_monocle2_cells / run_monocle2_trajectory result (``states``
+    order_monocle2_cells / fit_monocle2_trajectory result (``states``
     restricts it to a set of State labels, e.g. one lineage) or a
     barcode-indexed pseudotime Series. ``counts`` are raw integer counts,
     genes x cells (DataFrame, or sparse with ``gene_ids``/``cell_ids``); only
@@ -138,7 +138,7 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
     Parameters
     ----------
     trajectory : required
-        ``order_monocle2_cells`` / ``run_monocle2_trajectory`` result, or a barcode-indexed
+        ``order_monocle2_cells`` / ``fit_monocle2_trajectory`` result, or a barcode-indexed
         pseudotime Series.
     counts : required
         Raw integer counts, genes x cells: DataFrame, or sparse matrix with

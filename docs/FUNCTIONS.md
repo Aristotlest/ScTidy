@@ -9322,13 +9322,13 @@ ica_ordering = order_monocle2_ica_cells(ica_reduction, root_cell='AAACCTGAGCATCA
 
 Native Monocle 2 DDRTree trajectory: an end-to-end runner (counts, preprocessing, explicit or automatic ordering genes, DDRTree, ordering) and an ordering step for an already fitted DDRTree result, independently reimplementing monocle-release `order_cells.R` (`extract_ddrtree_ordering`, `select_root_cell`, `orderCells`, `project2MST`). No R runtime, BEAM or file writing.
 
-#### `run_monocle2`
+#### `run_monocle2_trajectory`
 
 ```python
-run_monocle2(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None, balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20, min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
+run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None, balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20, min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
 ```
 
-Data preparation and Monocle 2 analysis in one call, mirroring R `build_trajectory_input_from_seurat` followed by `run_monocle_trajectory(engine = "monocle2")`: `prepare_trajectory_input` (optional stratified cell sampling, then the gene pre-filter, on by default with 20 cells / mean 0.1), then `run_monocle2_trajectory` on the prepared counts (genes x cells, sparse kept sparse) with `obs` as metadata. No cells are sampled by default. The result equals the manual chain; the input is not modified and nothing is saved. Plot it with `plot_monocle2_trajectory(result, ...)`.
+Data preparation and Monocle 2 analysis in one call, mirroring R `build_trajectory_input_from_seurat` followed by `run_monocle_trajectory(engine = "monocle2")`: `prepare_trajectory_input` (optional stratified cell sampling, then the gene pre-filter, on by default with 20 cells / mean 0.1), then `fit_monocle2_trajectory` on the prepared counts (genes x cells, sparse kept sparse) with `obs` as metadata. No cells are sampled by default. The result equals the manual chain; the input is not modified and nothing is saved. Plot it with `plot_monocle2_trajectory(result, ...)`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -9373,19 +9373,19 @@ Data preparation and Monocle 2 analysis in one call, mirroring R `build_trajecto
 | `asympt_disp` | `None` | VST dispersion-trend intercept; `None` takes `asymptDisp` from the fitted dispersion trend when available. |
 | `extra_pois` | `None` | VST dispersion-trend slope; `None` takes `extraPois` from the fitted dispersion trend when available. |
 
-**Returns:** dict with every key of `run_monocle2_trajectory`, plus `trajectory_input` (`source`, `sampling` and `gene_filter` records, `n_cells`, `n_genes` of the prepared counts).
+**Returns:** dict with every key of `fit_monocle2_trajectory`, plus `trajectory_input` (`source`, `sampling` and `gene_filter` records, `n_cells`, `n_genes` of the prepared counts).
 
 **Example:**
 
 ```python
-from sctidy.monocle2_trajectory import run_monocle2
-trajectory = run_monocle2(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
+from sctidy.monocle2_trajectory import run_monocle2_trajectory
+trajectory = run_monocle2_trajectory(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
 ```
 
-#### `run_monocle2_trajectory`
+#### `fit_monocle2_trajectory`
 
 ```python
-run_monocle2_trajectory(counts, metadata, *, ordering_genes=None, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
+fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
 ```
 
 Runs `prepare_monocle2`, optional automatic ordering-gene selection (`select_monocle2_ordering_genes`, a fixed-size categorical NB test, not BEAM), `ddrtree` and `order_monocle2_cells` on raw counts (genes x cells). Inputs are not modified and nothing is saved; the memory budget is checked separately for each stage (estimate, not an RSS limit).
@@ -9433,8 +9433,8 @@ Runs `prepare_monocle2`, optional automatic ordering-gene selection (`select_mon
 **Example:**
 
 ```python
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
-trajectory = run_monocle2_trajectory(counts_df, metadata, ordering_genes=ordering_genes, root_state='1')
+from sctidy.monocle2_trajectory import fit_monocle2_trajectory
+trajectory = fit_monocle2_trajectory(counts_df, metadata, ordering_genes=ordering_genes, root_state='1')
 ```
 
 #### `order_monocle2_cells`
@@ -9799,7 +9799,7 @@ Selects a binary branch point of a native Monocle 2 trajectory, assigns cells to
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `trajectory` | — | `order_monocle2_cells` or `run_monocle2_trajectory` result (needs `cells` with `pseudotime` and `State`, `nodes`, `edges`, `projections`, `trajectory_graph`). |
+| `trajectory` | — | `order_monocle2_cells` or `fit_monocle2_trajectory` result (needs `cells` with `pseudotime` and `State`, `nodes`, `edges`, `projections`, `trajectory_graph`). |
 | `counts` | `None` | Raw genes x cells counts (DataFrame or sparse with IDs). `None` uses `trajectory['preprocessing']['counts']` (filtered counts from the runner). |
 | `size_factors` | `None` | Positive barcode-indexed Series; `None` uses the trajectory's size factors. |
 | `gene_ids` | `None` | Gene IDs for sparse counts; defaults to the preprocessing IDs when counts come from the trajectory. |
@@ -10374,7 +10374,7 @@ Writes `obs['<key>_pseudotime']`, `obs['<key>_State']` and `obs['<key>_branch']`
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | AnnData or `ScTidyObject`. |
-| `trajectory` | — | `order_monocle2_cells` / `run_monocle2_trajectory` result whose cell IDs are all in `obs_names` and whose `cells` table has `pseudotime`, `State` and coordinates (`x`/`y`/`dim_*`). |
+| `trajectory` | — | `order_monocle2_cells` / `fit_monocle2_trajectory` result whose cell IDs are all in `obs_names` and whose `cells` table has `pseudotime`, `State` and coordinates (`x`/`y`/`dim_*`). |
 | `key_added` | `'monocle2'` | Non-blank key prefix without slash or whitespace; all derived keys must be new. |
 | `stability` | `None` | Optional `assess_monocle2_trajectory_stability` result; adds `obs['<key>_stability_flagged']` and `obs['<key>_pseudotime_iqr']`. |
 | `inplace` | `False` | Boolean; if true, modify and return `data`. |
@@ -10402,7 +10402,7 @@ Calls `build_monocle2_branch_dataset` and `run_monocle2_branch_test` for each br
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `trajectory` | — | `order_monocle2_cells` / `run_monocle2_trajectory` result. |
+| `trajectory` | — | `order_monocle2_cells` / `fit_monocle2_trajectory` result. |
 | `counts` | `None` | Raw counts passed to `build_monocle2_branch_dataset`; `None` uses the trajectory preprocessing counts. |
 | `dispersion_function` | — | Required keyword. Callable mapping raw rounded mean to dispersion alpha; passed to `run_monocle2_branch_test`. |
 | `branch_points` | `None` | List of unique principal branch node IDs; `None` uses every node in `trajectory_graph['principal_branch_nodes']`, in that order. |
@@ -10441,7 +10441,7 @@ Collects DDRTree convergence, topology counts, State sizes, projection-error out
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `trajectory` | — | `run_monocle2_trajectory` result (or ordering-only `order_monocle2_cells` result). |
+| `trajectory` | — | `fit_monocle2_trajectory` result (or ordering-only `order_monocle2_cells` result). |
 | `stability` | `None` | Optional `assess_monocle2_trajectory_stability` result. |
 | `gene_tests` | `None` | Optional dict of named per-gene DataFrames with a `status` or `p_value` column (`reason` used when present), e.g. the trajectory's `differential_test` or a BEAM table. |
 | `n_neighbors` | `15` | Integer >= 1; neighbours per cell in the expression kNN graph (capped at n_cells - 1). |
@@ -10475,7 +10475,7 @@ Bins trajectory cells on global pseudotime quantiles, sums raw counts per (sampl
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `trajectory` | — | `order_monocle2_cells` / `run_monocle2_trajectory` result, or a barcode-indexed pseudotime Series. |
+| `trajectory` | — | `order_monocle2_cells` / `fit_monocle2_trajectory` result, or a barcode-indexed pseudotime Series. |
 | `counts` | — | Raw integer counts, genes x cells: DataFrame, or sparse matrix with `gene_ids`/`cell_ids`; only trajectory cells are used. |
 | `metadata` | — | Cell metadata indexed by barcode containing `sample_column` (and `condition_column`). |
 | `sample_column` | — | Required keyword. Metadata column of the biological sample (replicate unit). |
@@ -10504,7 +10504,7 @@ sample_test = run_monocle2_sample_pseudotime_test(trajectory, counts_df, metadat
 
 ### `sctidy.monocle2_ext_stability`
 
-ScTidy extension (not Monocle 2 behaviour, not validated against an R oracle): resampling stability of a Monocle 2 DDRTree trajectory. Each resample re-runs the unchanged `run_monocle2_trajectory` pipeline on a random cell subset (optionally a random subset of reference ordering genes) and compares pseudotime, State and topology with the reference; the reference is not changed.
+ScTidy extension (not Monocle 2 behaviour, not validated against an R oracle): resampling stability of a Monocle 2 DDRTree trajectory. Each resample re-runs the unchanged `fit_monocle2_trajectory` pipeline on a random cell subset (optionally a random subset of reference ordering genes) and compares pseudotime, State and topology with the reference; the reference is not changed.
 
 #### `assess_monocle2_trajectory_stability`
 
@@ -10518,7 +10518,7 @@ Draws `round(cell_fraction * n_cells)` reference cells without replacement per r
 | --- | --- | --- |
 | `counts` | — | Counts the reference was built from, genes x cells: DataFrame, or sparse/array with `gene_ids`/`cell_ids`. |
 | `metadata` | — | Cell metadata DataFrame indexed by cell ID; must contain all reference cells. |
-| `reference` | — | `run_monocle2_trajectory` result being assessed. |
+| `reference` | — | `fit_monocle2_trajectory` result being assessed. |
 | `gene_ids` | `None` | Gene IDs for sparse or array counts (not allowed with a DataFrame). |
 | `cell_ids` | `None` | Cell IDs for sparse or array counts (not allowed with a DataFrame). |
 | `n_resamples` | `20` | Number of resamples (integer >= 2). |
@@ -10526,7 +10526,7 @@ Draws `round(cell_fraction * n_cells)` reference cells without replacement per r
 | `gene_fraction` | `1.0` | Fraction of reference ordering genes drawn per resample, in (0, 1] (at least 2 genes; 1 uses all). |
 | `vary_ddrtree_seed` | `True` | Draw a new DDRTree seed per resample; `False` reuses the reference seed. |
 | `random_seed` | `0` | Seed for cell/gene/seed draws (integer >= 0). |
-| `trajectory_kwargs` | `None` | Dict repeating non-default `run_monocle2_trajectory` arguments used for the reference; cannot set `ordering_genes`, `gene_ids`, `cell_ids`, `root_cell`, `root_state`, `reverse` or `random_seed`. |
+| `trajectory_kwargs` | `None` | Dict repeating non-default `fit_monocle2_trajectory` arguments used for the reference; cannot set `ordering_genes`, `gene_ids`, `cell_ids`, `root_cell`, `root_state`, `reverse` or `random_seed`. |
 | `max_pseudotime_iqr` | `0.1` | Cells with normalized pseudotime IQR above this are flagged `unstable_pseudotime` (non-negative). |
 | `min_state_agreement` | `0.8` | Cells with State agreement below this are flagged `unstable_state` (in [0, 1]). |
 | `min_inclusions` | `5` | Cells drawn fewer times are flagged `insufficient_inclusions` (integer in [1, `n_resamples`]). |
@@ -10553,7 +10553,7 @@ prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None
 
 Validates and aligns cell coordinates, metadata and an optional principal graph into the input used by the plot functions. Coordinate and metadata barcodes must match exactly; metadata must not contain `x`, `y` or `cell_id`.
 
-`coordinates` may instead be a trajectory result, with the other arguments left at `None`: the `run_monocle2` / `run_monocle2_trajectory` dict (cells from `cells`, DDRTree nodes and MST edges from `nodes`/`edges`) or the `run_monocle3_trajectory` AnnData/`ScTidyObject` (the first two embedding columns of `uns['monocle3_graph']`, principal graph nodes/edges, `root_pr_nodes` and a `pseudotime` column with infinite values as NA).
+`coordinates` may instead be a trajectory result, with the other arguments left at `None`: the `run_monocle2_trajectory` / `fit_monocle2_trajectory` dict (cells from `cells`, DDRTree nodes and MST edges from `nodes`/`edges`) or the `run_monocle3_trajectory` AnnData/`ScTidyObject` (the first two embedding columns of `uns['monocle3_graph']`, principal graph nodes/edges, `root_pr_nodes` and a `pseudotime` column with infinite values as NA).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -10582,7 +10582,7 @@ Python counterpart of R `plot_monocle2_trajectory` on prepared DDRTree coordinat
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Result of `prepare_monocle_trajectory` with nodes and edges, or a `run_monocle2` / `run_monocle2_trajectory` result (prepared internally). |
+| `prepared` | — | Result of `prepare_monocle_trajectory` with nodes and edges, or a `run_monocle2_trajectory` / `fit_monocle2_trajectory` result (prepared internally). |
 | `color_column` | — | Cell column used for colour. |
 | `color_order` | `None` | Level order; makes the column discrete (unlisted values become NA). |
 | `color_values` | `None` | Colours as a sequence (by level position, at least one per level) or a dict keyed by level; R grey names are accepted. Not allowed for numeric colour. |

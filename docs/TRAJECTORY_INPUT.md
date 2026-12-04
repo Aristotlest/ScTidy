@@ -16,7 +16,7 @@ result = prepare_trajectory_input(
 )
 ```
 
-For Monocle 2, `monocle2_trajectory.run_monocle2(adata, source=..., ...)` runs this preparation and the trajectory in one call (see [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_CORE.md)).
+For Monocle 2, `monocle2_trajectory.run_monocle2_trajectory(adata, source=..., ...)` runs this preparation and the trajectory in one call (see [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_CORE.md)).
 
 `source` is an explicit same-axis `X` or `layer:name` source. `raw` is rejected because its feature axis may differ. Counts are validated before any filtering or sampling; they must be finite, non-negative integer-valued, and numeric. Sparse matrices are handled without whole-matrix densification; duplicate coordinates are summed semantically and explicit zeros are not detections.
 

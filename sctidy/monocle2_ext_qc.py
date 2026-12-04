@@ -39,7 +39,7 @@ def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None,
     """Collect convergence, topology, local-consistency, stability and fit-failure checks.
 
     ScTidy extension, not Monocle 2 behaviour. ``trajectory`` is a
-    :func:`run_monocle2_trajectory` result (an ordering-only result skips the
+    :func:`fit_monocle2_trajectory` result (an ordering-only result skips the
     DDRTree and expression-space checks, reported as not available).
     ``stability`` is an :func:`assess_monocle2_trajectory_stability` result and
     ``gene_tests`` a dict of named per-gene result tables (``status`` or
@@ -58,7 +58,7 @@ def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None,
     Parameters
     ----------
     trajectory : required
-        ``run_monocle2_trajectory`` result (or ordering-only ``order_monocle2_cells`` result).
+        ``fit_monocle2_trajectory`` result (or ordering-only ``order_monocle2_cells`` result).
     stability : default None
         Optional ``assess_monocle2_trajectory_stability`` result.
     gene_tests : default None
