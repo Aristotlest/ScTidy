@@ -91,7 +91,7 @@ def _synthetic_nested_tree():
     near = ['j', 'c', 'r', 'f', 'r', 'd', 'a', 'e', 'r', 'b']
     pt = [7., 20., 2., 14., 2., 9., 4., 15., 3., 8.]
     state = [1, 2, 1, 4, 1, 3, 1, 3, 1, 2]
-    meta = pd.DataFrame({'pseudotime': pt, 'State': state,
+    meta = pd.DataFrame({'Pseudotime': pt, 'State': state,
                          'unused_NA': np.nan, 'unused_zero': 0,
                          'sample': 'synthetic'}, index=ids)
     vertices = ['r', 'a', 'j', 'b', 'c', 'f', 'd', 'e']
@@ -116,7 +116,9 @@ def real_r_oracle(tmp_path_factory):
     p.mkdir(parents=True, exist_ok=True)
     t, x, sf = _synthetic_nested_tree()
     x.to_csv(p / 'input-counts.csv')
-    t['cells'].assign(Size_Factor=sf, nearest_vertex=t['projections'].nearest_vertex).to_csv(p / 'input-cells.csv', na_rep='NA')
+    # R input keeps a lowercase copy: the oracle sets m$Pseudotime <- m$pseudotime and BEAM mutates Pseudotime.
+    t['cells'].assign(Size_Factor=sf, nearest_vertex=t['projections'].nearest_vertex,
+                      pseudotime=t['cells'].Pseudotime).to_csv(p / 'input-cells.csv', na_rep='NA')
     t['edges'].to_csv(p / 'input-edges.csv', index=False)
     script = p / 'oracle.R'
     script.write_text(R_ORACLE)
@@ -192,10 +194,11 @@ def test_nested_real_r_branch_construction(real_r_oracle, selection, method, str
     np.testing.assert_allclose(psf, r.Size_Factor, rtol=0, atol=1e-14)
     np.testing.assert_allclose(py.beam_pseudotime, r.Pseudotime, rtol=0, atol=1e-12)
     np.testing.assert_array_equal(py.State, r.State)
-    for col in ['unused_NA', 'unused_zero', 'sample', 'pseudotime']:
+    for col in ['unused_NA', 'unused_zero', 'sample']:
         pd.testing.assert_series_equal(py[col], r[col], check_dtype=False, check_names=False)
+    pd.testing.assert_series_equal(py['Pseudotime'], r['pseudotime'], check_dtype=False, check_names=False)
     # Source Pseudotime is mutated; Python preserves original PT in metadata.
-    np.testing.assert_array_equal(py.pseudotime, t['cells'].loc[py.index.get_level_values(0)].pseudotime)
+    np.testing.assert_array_equal(py.Pseudotime, t['cells'].loc[py.index.get_level_values(0)].Pseudotime)
     assert py.unused_NA.isna().all() and py.unused_zero.eq(0).all()
     assert py.beam_weight.eq(1).all()
     pd.testing.assert_series_equal(py.groupby(level=0).size(), r.groupby(level=0).size())

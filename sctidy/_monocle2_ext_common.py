@@ -54,7 +54,7 @@ def check_trajectory(trajectory, *, need=('cells', 'nodes', 'edges', 'trajectory
         raise ValueError('trajectory must be an order_monocle2_cells / fit_monocle2_trajectory / '
                          'run_monocle2_trajectory result')
     cells = trajectory['cells']
-    for column in ('pseudotime', 'State'):
+    for column in ('Pseudotime', 'State'):
         if column not in cells:
             raise ValueError(f'trajectory cells table lacks {column}')
     return cells

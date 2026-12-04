@@ -28,8 +28,8 @@ def main():
     prepared = prepare_monocle_trajectory(result['cells'][['x', 'y']],
         result['cells'].drop(columns=['x', 'y', 'cell_id']),
         nodes=result['nodes'][['x', 'y']], edges=result['edges'])
-    plot = plot_monocle2_trajectory(prepared, 'pseudotime')
-    print(result['cells'][['cell_id', 'pseudotime', 'State', 'branch', 'metadata:State']].head())
+    plot = plot_monocle2_trajectory(prepared, 'Pseudotime')
+    print(result['cells'][['cell_id', 'Pseudotime', 'State', 'branch', 'metadata:State']].head())
     print('fit converged:', fitted['converged'], 'iterations:', fitted['n_iter'])
     print('root:', result['trajectory_graph']['cell_root'],
           'reroot:', rerooted['trajectory_graph']['cell_root'])

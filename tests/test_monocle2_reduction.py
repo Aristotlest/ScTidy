@@ -135,7 +135,7 @@ def test_legacy_entry_vst_residual(as_sparse):
         min_cells=1, remove_outliers=False, n_principal_points=6, max_iter=2,
         normalization_method='VST', residual_formula='~C(batch)', asympt_disp=.2, extra_pois=.8, **ids)
     assert len(result['cells']) == len(m)
-    assert np.isfinite(result['cells'].pseudotime).all()
+    assert np.isfinite(result['cells'].Pseudotime).all()
     transformed = result['preprocessing']['reduction_preparation']
     assert transformed['parameters']['normalization_method'] == 'VST'
     assert transformed['design'] is not None

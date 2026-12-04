@@ -7,7 +7,7 @@ from sctidy.monocle2_smooth import NaturalSplineBasis
 
 
 def curves(times=(2., 3., 5.), a=(1., 4., 2.), b=(2., 1., 2.)):
-    return pd.DataFrame([dict(gene_id='g', group=branch, pseudotime=t, fitted_mean=v)
+    return pd.DataFrame([dict(gene_id='g', group=branch, Pseudotime=t, fitted_mean=v)
         for branch, vals in [('A', a), ('B', b)] for t, v in zip(times, vals)])
 
 
@@ -39,7 +39,7 @@ def test_ilr_raw_clipped_normalization_swap():
 
 def test_asymmetric_common_grid_no_positional_subtraction():
     p = pd.DataFrame(dict(gene_id=['g']*6, group=['A']*3+['B']*3,
-        pseudotime=[1., 3., 5., 2., 4., 8.], fitted_mean=[1., 3., 5., 2., 4., 8.]))
+        Pseudotime=[1., 3., 5., 2., 4., 8.], fitted_mean=[1., 3., 5., 2., 4., 8.]))
     r = calculate_monocle2_ilrs(p, n_grid_points=7)
     np.testing.assert_allclose(r['raw_ilr'], 0)
     np.testing.assert_allclose(r['branch_a'].columns, np.linspace(2, 5, 7))
@@ -65,10 +65,10 @@ def test_peak_zero_threshold_semantics(cross):
     t = [0., 2., 4., 6., 8., 10., 12.]
     x = pd.DataFrame([[0, .5, -.2, 0, .05, .3, .9]], index=['g'], columns=t)
     r = detect_monocle2_bifurcation_points(x, threshold=.1, return_cross_point=cross)
-    assert r.pseudotime.iloc[0] == (6 if cross else 10)
+    assert r.Pseudotime.iloc[0] == (6 if cross else 10)
     assert r.direction.iloc[0] == 1
     s = detect_monocle2_bifurcation_points(-x, threshold=.1, return_cross_point=cross)
-    assert s.pseudotime.iloc[0] == r.pseudotime.iloc[0]
+    assert s.Pseudotime.iloc[0] == r.Pseudotime.iloc[0]
     assert s.direction.iloc[0] == -1
 
 
@@ -79,13 +79,13 @@ def test_ties_never_crossing_zero_na_and_detect_all():
     r = detect_monocle2_bifurcation_points(x)
     assert r.loc['tie', 'tied_peak']
     assert r.loc['tie', 'peak_time'] == 3
-    assert r.loc['tie', 'pseudotime'] == 0
-    assert r.loc[['never', 'zero', 'missing', 'partial'], 'pseudotime'].isna().all()
+    assert r.loc['tie', 'Pseudotime'] == 0
+    assert r.loc[['never', 'zero', 'missing', 'partial'], 'Pseudotime'].isna().all()
     r = detect_monocle2_bifurcation_points(x, return_cross_point=False)
-    assert r.loc['below', 'pseudotime'] == 12
-    assert np.isnan(r.loc['equal', 'pseudotime'])
+    assert r.loc['below', 'Pseudotime'] == 12
+    assert np.isnan(r.loc['equal', 'Pseudotime'])
     r = detect_monocle2_bifurcation_points(x, return_cross_point=False, detect_all=False)
-    assert np.isnan(r.loc['below', 'pseudotime'])
+    assert np.isnan(r.loc['below', 'Pseudotime'])
 
 
 def test_frozen_basis_explicit_linear_extrapolation():

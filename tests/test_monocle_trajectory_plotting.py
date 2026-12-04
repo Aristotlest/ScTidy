@@ -11,7 +11,7 @@ def data():
     theta=np.linspace(0,2*np.pi,12,endpoint=False)
     xy=pd.DataFrame({'x':np.cos(theta),'y':np.sin(theta)},index=ids)
     meta=pd.DataFrame({'celltype':pd.Categorical(['A']*4+['B']*4+['C']*4,categories=['C','B','A']),
-        'State':['1']*6+['2']*6,'pseudotime':np.linspace(0,1,12)},index=ids)
+        'State':['1']*6+['2']*6,'Pseudotime':np.linspace(0,1,12)},index=ids)
     nodes=pd.DataFrame({'x':[-.7,0,.7],'y':[0,0,0]},index=['n0','n1','n2'])
     edges=pd.DataFrame({'source':['n0','n1'],'target':['n1','n2']})
     return xy,meta,nodes,edges
@@ -27,7 +27,7 @@ def test_monocle2_modes_and_real_render():
     xy,m,n,e=data();p=prepare_monocle_trajectory(xy,m,nodes=n,edges=e)
     plots=[plot_monocle2_trajectory(p,'celltype',facet_by_color_column=True),
         plot_monocle2_trajectory(p,'celltype',facet_by_color_column=False,facet_column='State',color_order=['A','B','C']),
-        plot_monocle3_trajectory(p,'pseudotime',facet_column='State',show_trajectory_graph=False)]
+        plot_monocle3_trajectory(p,'Pseudotime',facet_column='State',show_trajectory_graph=False)]
     for i,plot in enumerate(plots):
         plot.draw()
         with tempfile.TemporaryDirectory() as d:
@@ -38,9 +38,9 @@ def test_boundaries():
     xy,m,n,e=data()
     with pytest.raises(ValueError):plot_monocle3_trajectory(prepare_monocle_trajectory(xy,m),show_trajectory_graph=True)
     # R plot_monocle3_trajectory passes label_cell_groups = FALSE for pseudotime.
-    p=plot_monocle3_trajectory(prepare_monocle_trajectory(xy,m),'pseudotime',label_cell_groups=True,show_trajectory_graph=False)
+    p=plot_monocle3_trajectory(prepare_monocle_trajectory(xy,m),'Pseudotime',label_cell_groups=True,show_trajectory_graph=False)
     assert len(p.layers)==2
-    with pytest.raises(ValueError):plot_monocle2_trajectory(prepare_monocle_trajectory(xy,m),'pseudotime',color_order=['A'])
+    with pytest.raises(ValueError):plot_monocle2_trajectory(prepare_monocle_trajectory(xy,m),'Pseudotime',color_order=['A'])
 
 def test_group_labels_are_global_medians_repeated_per_facet():
     # monocle3 plot_cells computes label positions before facet_wrap is added,
@@ -65,7 +65,7 @@ def monocle2_result():
 def monocle3_result():
     import anndata as ad
     xy,m,n,e=data()
-    a=ad.AnnData(np.zeros((12,1)),obs=m.drop(columns='pseudotime').assign(
+    a=ad.AnnData(np.zeros((12,1)),obs=m.drop(columns='Pseudotime').assign(
         monocle3_pseudotime=[np.inf]+list(np.linspace(0,1,11))))
     a.obs_names=xy.index
     a.uns['monocle3_graph']={'embedding':xy.rename(columns={'x':'UMAP_1','y':'UMAP_2'}).iloc[::-1],
@@ -84,9 +84,9 @@ def test_trajectory_results_are_prepared_directly():
     a=monocle3_result();before=a.obs.copy(deep=True)
     p3=prepare_monocle_trajectory(a)
     assert p3['root_nodes']==['n0'] and p3['cells'].cell_id.tolist()==xy.index[::-1].tolist()
-    assert np.isnan(p3['cells'].set_index('cell_id').loc['c0','pseudotime'])
+    assert np.isnan(p3['cells'].set_index('cell_id').loc['c0','Pseudotime'])
     assert len(p3['segments'])==2;assert_frame_equal(a.obs,before)
-    plot_monocle3_trajectory(a,'pseudotime').draw()
+    plot_monocle3_trajectory(a,'Pseudotime').draw()
     with pytest.raises(ValueError):prepare_monocle_trajectory(monocle2_result(),m)
     with pytest.raises(ValueError):prepare_monocle_trajectory({'cells':xy})
     with pytest.raises(ValueError):prepare_monocle_trajectory(xy)

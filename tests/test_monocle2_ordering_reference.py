@@ -16,7 +16,7 @@ def test_independent_right_angle_projection_and_cell_mst():
     np.testing.assert_allclose(out['projections'][['x', 'y']], [[0, 0], [1, .3], [1, 2]])
     first = np.sqrt(1.09)
     # Unique MST: a-b length sqrt(1.09), b-c length 1.7.
-    np.testing.assert_allclose(out['cells'].pseudotime, [0, 2*first, 3*first + 1.7])
+    np.testing.assert_allclose(out['cells'].Pseudotime, [0, 2*first, 3*first + 1.7])
     assert out['cells'].State.nunique() == 1
 
 

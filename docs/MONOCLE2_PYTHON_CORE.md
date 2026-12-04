@@ -268,7 +268,7 @@ without vendoring or translating large blocks of the R implementation. The sourc
 ## Output contract: one named dict of multiple results, no automatic saving
 
 - `cells`: the original metadata columns, plus `cell_id`, Z coordinates x/y (extra dimensions dim_3…),
-  `pseudotime`, `State`, `initial_State`, `cell_tree_State`, `branch`, `parent`,
+  `Pseudotime`, `State`, `initial_State`, `cell_tree_State`, `branch`, `parent`,
   `projection_error`, `geometric_pseudotime`. State follows the source two-graph rule above; cell_tree_State is explicitly the DFS counter of the final cell graph.
 - When metadata conflicts with generated fields, the original column is moved to `metadata:<column name>`; further conflicts keep adding the prefix,
   and `diagnostics.metadata_renames` records the mapping. Original NA, 0 and categorical columns are not overwritten and lost.
@@ -369,9 +369,9 @@ Groups are strings or explicit categoricals; unused categories do not count as g
 Returns a named dict:
 - `statistics`: all input genes, mean/raw_rounded_mean/dispersion/size/LR/df/p_value/fdr/reason,
   full/reduced convergence and loglik. BH is done after all successful finite p values; failed NA rows are kept.
-- `predictions`: `gene_id/pseudotime/group/fitted_mean` long table, the NB full-model predictions of this run,
+- `predictions`: `gene_id/Pseudotime/group/fitted_mean` long table, the NB full-model predictions of this run,
   only within the training range; group predictions are further limited to each group's actual observed coverage. No extrapolation or confidence intervals.
-- `observations`: `gene_id/cell_id/pseudotime/group/raw_count/response` long table; real zeros are not removed.
+- `observations`: `gene_id/cell_id/Pseudotime/group/raw_count/response` long table; real zeros are not removed.
 - `models`: full/reduced parameters and diagnostics per gene; `basis`: frozen knots/boundary/QR transform;
   `design`: the actual full/reduced matrices and barcode order; `parameters/diagnostics` state the model and policies.
 
@@ -456,7 +456,7 @@ predictions = statistics.attrs["beam_details"]["predictions"]
   it is not a random half and not copying only the junction.
 - stretch anchor=max(common PT); the maximum PT of the two paths are M_i, and the common M=max(M_i):
   distal PT=(PT-anchor)*(M-anchor)/(M_i-anchor)+anchor, then the PT of all selected cells is multiplied by 100/M.
-  **The root PT is not subtracted**; a non-zero start does not become zero. The original `pseudotime` is kept untouched, and the model reads only `beam_pseudotime`.
+  **The root PT is not subtracted**; a non-zero start does not become zero. The original `Pseudotime` is kept untouched, and the model reads only `beam_pseudotime`.
   No progenitors, no terminal-branch cells, M_i<=anchor and non-finite values are explicitly rejected. The original State / root are not changed.
 - Returns a native named dict: CSR counts, full metadata, size_factors, gene_ids/cell_ids,
   original_cell_mapping, topology (paths / branch points / progenitors), parameters (actual parameters / anchor / maxima) and diagnostics.
@@ -542,7 +542,7 @@ pt = prepare_monocle2_pseudotime_heatmap(counts, metadata,
   The internal prediction helper of the new module rebuilds the existing basis parameters and does not change the existing `NaturalSplineBasis.transform` default of refusing extrapolation.
 - `branches=[original second label, original first label]` can swap the order; the original group coding is still used in the design matrix, and the sign corresponds strictly to the labels.
   The default order follows the model `group_levels`, not inferred from gene expression or alphabetical order.
-- A prediction long table with `gene_id/group/pseudotime/fitted_mean` is also accepted as explicit curve input:
+- A prediction long table with `gene_id/group/Pseudotime/fitted_mean` is also accepted as explicit curve input:
   piecewise linear interpolation within the shared coverage, NA kept, duplicate gene/branch/PT rejected; this is not refitting NB.
   Reference extrapolation accepts only real models/basis; natural boundaries cannot be invented from a long table.
 - `calculate_monocle2_abcs()` returns a DataFrame: `signed_abc` is the round(3) trapezoidal integral of A−B;
@@ -573,7 +573,7 @@ Input is an ILR result dict (the clipped values are used) or a gene × numeric r
    When a value only equals the threshold without strictly exceeding it, the source takes max of an empty set and gets −Inf; this implementation returns NA/reason.
 4. No pre-peak crossing (including all zeros, a peak at the start, or the same sign throughout) gives NA; the source `all(empty)` here also excludes it.
    With partial NA, R max/if raise an error; this implementation keeps NA/reason for that gene without affecting other genes; all-missing likewise.
-5. Returns the actual `pseudotime` and a separate `direction` (cross mode sign(sum of whole row), threshold mode sign(sum of segment)),
+5. Returns the actual `Pseudotime` and a separate `direction` (cross mode sign(sum of whole row), threshold mode sign(sum of segment)),
    plus `peak_time/cross_time/tied_peak/reason`. `signed_source_index` only helps check the signed 1-based column index of R;
    the actual time never encodes the branch in its sign, so PT=0 does not conflict with branch direction.
    The source Inf for no threshold crossing with detect_all=False is converted to an unavailable NA; no finite bifurcation point is faked.

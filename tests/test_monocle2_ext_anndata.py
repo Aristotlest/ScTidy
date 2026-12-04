@@ -27,7 +27,7 @@ def test_default_returns_copy_with_trajectory_values():
     assert out is not adata and list(adata.obs.columns) == [] and 'monocle2' not in adata.uns
     cells = ref['cells']
     obs = out.obs.loc[cells.index]
-    np.testing.assert_array_equal(obs.monocle2_pseudotime.to_numpy(), cells.pseudotime.to_numpy(float))
+    np.testing.assert_array_equal(obs.monocle2_pseudotime.to_numpy(), cells.Pseudotime.to_numpy(float))
     assert (obs.monocle2_State.astype(str) == cells.State.astype(str)).all()
     assert isinstance(out.obs.monocle2_State.dtype, pd.CategoricalDtype)
     assert out.obs.loc[EXTRA, 'monocle2_pseudotime'].isna().all()

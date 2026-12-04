@@ -60,7 +60,7 @@ def _one_run(task):
         out.update(status='failed', reason=f'{type(error).__name__}: {error}')
         return out
     cells = result['cells']
-    out.update(pseudotime=pd.Series(_normalized(cells.pseudotime), index=cells.index),
+    out.update(Pseudotime=pd.Series(_normalized(cells.Pseudotime), index=cells.index),
                State=cells.State.copy(),
                n_branch_points=len(result['trajectory_graph']['principal_branch_nodes']),
                converged=bool(result['ddrtree']['converged']), n_iter=int(result['ddrtree']['n_iter']))
@@ -176,7 +176,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     ref_ids = pd.Index(ref_cells.index)
     if not ref_ids.isin(cells).all() or not ref_ids.isin(metadata.index).all():
         raise ValueError('reference cells must all be present in counts and metadata')
-    ref_pt = pd.Series(_normalized(ref_cells.pseudotime), index=ref_ids)
+    ref_pt = pd.Series(_normalized(ref_cells.Pseudotime), index=ref_ids)
     ref_state = ref_cells.State
     ordering = list(reference['ordering_genes'])
     root = reference['trajectory_graph']['cell_root']
@@ -215,7 +215,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
         row = {k: out[k] for k in ('run', 'status', 'reason', 'n_cells', 'n_ordering_genes',
                                     'ddrtree_seed', 'root_cell', 'root_policy')}
         if out['status'] == 'ok':
-            pt, state = out['pseudotime'], out['State']
+            pt, state = out['Pseudotime'], out['State']
             shared = pt.index.intersection(ref_ids)
             samples.loc[shared, out['run']] = pt.loc[shared].to_numpy()
             mapping = _state_mapping(state.loc[shared], ref_state.loc[shared])

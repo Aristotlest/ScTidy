@@ -665,7 +665,7 @@ def order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None,
 
     Returns
     -------
-    dict with ``cells`` (metadata plus ``cell_id``, coordinates, ``pseudotime``, ``State``,
+    dict with ``cells`` (metadata plus ``cell_id``, coordinates, ``Pseudotime``, ``State``,
     ``initial_State``, ``cell_tree_State``, ``branch``, ``projection_error``, ``parent``,
     ``geometric_pseudotime``), ``nodes``, ``edges``, ``projections``, ``cell_tree``, ``branches``,
     ``lineage_membership``, ``trajectory_graph``, ``parameters`` and ``diagnostics``.
@@ -792,7 +792,7 @@ def order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None,
         branches.append(branch)
         membership.extend((ids[c], node_ids[leaf]) for leaf in sorted(descendants[member_node]))
     cells = metadata.loc[ids].copy(deep=True)
-    generated = {'cell_id': ids.to_numpy(), 'pseudotime': pt, 'State': states,
+    generated = {'cell_id': ids.to_numpy(), 'Pseudotime': pt, 'State': states,
                  'initial_State': initial_states, 'cell_tree_State': cell_states,
                  'branch': branches, 'projection_error': errors,
                  'parent': [None if p < 0 else ids[p] for p in cell_parents],

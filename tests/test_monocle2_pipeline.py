@@ -29,12 +29,12 @@ def test_auto_counts_ddrtree_order_plot():
     assert a['cells']['optional'].isna().all()
     assert (a['cells']['metadata:State'] == 0).all()
     assert a['parameters']['random_seed'] == 42
-    assert np.isfinite(a['cells'].pseudotime).all()
+    assert np.isfinite(a['cells'].Pseudotime).all()
     from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
     frame = a['cells']
     obj = prepare_monocle_trajectory(frame[['x', 'y']], frame.drop(columns=['x', 'y', 'cell_id']),
                                      nodes=a['nodes'], edges=a['edges'])
-    figure = plot_monocle_trajectory(obj, color_column='pseudotime').draw()
+    figure = plot_monocle_trajectory(obj, color_column='Pseudotime').draw()
     import matplotlib.pyplot as plt
     plt.close(figure)
 

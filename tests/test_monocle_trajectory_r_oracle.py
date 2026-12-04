@@ -462,7 +462,7 @@ def test_monocle2_ordering_from_r_ddrtree_is_exact(m2):
     meta = m2['meta'].loc[run['cells']]
     o = order_monocle2_cells({'Z': m2['z'], 'Y': m2['y'], 'edges': edges}, meta, cell_ids=run['cells'])
     cells = o['cells'].loc[run['cells']]
-    _close(cells.pseudotime.to_numpy(), run['pt'], 'Pseudotime')
+    _close(cells.Pseudotime.to_numpy(), run['pt'], 'Pseudotime')
     assert cells.State.astype(str).tolist() == run['state']
     graph = o['trajectory_graph']
     assert graph['cell_root'] == run['root'][0]
@@ -488,7 +488,7 @@ def test_monocle2_end_to_end_at_r_ddrtree_stop(m2):
         sign = np.sign(z[axis] @ m2['z'][axis])
         np.testing.assert_allclose(sign * z[axis], m2['z'][axis], rtol=1e-10, atol=1e-11 * np.abs(m2['z'][axis]).max())
         np.testing.assert_allclose(sign * y[axis], m2['y'][axis], rtol=1e-10, atol=1e-11 * np.abs(m2['y'][axis]).max())
-    _close(cells.pseudotime.to_numpy(), run['pt'], 'Pseudotime')
+    _close(cells.Pseudotime.to_numpy(), run['pt'], 'Pseudotime')
     assert cells.State.astype(str).tolist() == run['state']
     graph = got['trajectory_graph']
     assert graph['cell_root'] == run['root'][0]
@@ -695,7 +695,7 @@ def _m3_prepared(m3, with_pseudotime=True):
     coords = pd.DataFrame(mapped.obsm['X_umap'], index=mapped.obs_names, columns=['x', 'y'])
     meta = mapped.obs[['celltype', 'batch']].astype(object).copy()
     if with_pseudotime:
-        meta['pseudotime'] = m3['meta'].loc[mapped.obs_names, 'pseudotime'].to_numpy()
+        meta['Pseudotime'] = m3['meta'].loc[mapped.obs_names, 'pseudotime'].to_numpy()
         return prepare_monocle_trajectory(coords, meta, nodes=m3['nodes'], edges=m3['edges'],
                                           root_nodes=m3['roots'])
     return prepare_monocle_trajectory(coords, meta)
@@ -717,7 +717,7 @@ def test_monocle3_plots(m3):
     prepared = _m3_prepared(m3)
     cases = {
         'default': dict(),
-        'pseudotime': dict(color_column='pseudotime', label_branch_points=True, label_leaves=True, point_size=1.2,
+        'pseudotime': dict(color_column='Pseudotime', label_branch_points=True, label_leaves=True, point_size=1.2,
                            trajectory_graph_color='steelblue', graph_label_size=3),
         'styled': dict(color_column='celltype', color_order=['C', 'A', 'B'], color_values=TYPE_COLOURS,
                        label_cell_groups=True, facet_column='batch', facet_n_columns=1),
@@ -740,5 +740,5 @@ def test_monocle3_plots(m3):
     assert _message(plot_monocle3_trajectory, prepared, 'nope') == w['errors']['color'][0]
     # Deviation (b): R's pseudotime check is unreachable; monocle3 errors first.
     assert w['no_pseudotime'][0].startswith('No pseudotime calculated for reduction_method = UMAP')
-    assert _message(plot_monocle3_trajectory, _m3_prepared(m3, False), 'pseudotime') == \
+    assert _message(plot_monocle3_trajectory, _m3_prepared(m3, False), 'Pseudotime') == \
         'Pseudotime was not found. Run order_cells() first.'

@@ -39,10 +39,10 @@ def main():
         pred = result['predictions'].copy()
         obs['group'] = obs.group.fillna('all')
         pred['group'] = pred.group.fillna('all')
-        plot = (ggplot(obs, aes('pseudotime', 'response', color='group'))
+        plot = (ggplot(obs, aes('Pseudotime', 'response', color='group'))
                 + geom_point(alpha=.2)
                 # Already-fitted fixed-size NB means, not geom_smooth/Gaussian GAM.
-                + geom_line(data=pred, mapping=aes('pseudotime', 'fitted_mean', color='group'))
+                + geom_line(data=pred, mapping=aes('Pseudotime', 'fitted_mean', color='group'))
                 + facet_wrap('~gene_id', scales='free_y') + theme_bw())
         figure = plot.draw()
         print('plotnine.draw:', type(figure).__name__, 'panels:', len(figure.axes))

@@ -116,7 +116,7 @@ def test_condition_interaction_calibrated_and_powered():
 def test_trajectory_states_unit_exclusion_and_linear_spline():
     counts, meta, pt, _ = simulate(seed=5, n_samples=4, cells=200)
     state = pd.Series(np.where(pt < 0.5, '1', '2'), index=pt.index)
-    trajectory = dict(cells=pd.DataFrame({'pseudotime': pt, 'State': state}), nodes=None, edges=None,
+    trajectory = dict(cells=pd.DataFrame({'Pseudotime': pt, 'State': state}), nodes=None, edges=None,
                       trajectory_graph=None)
     sub = run(trajectory, counts, meta, sample_column='sample', states=['1'], n_bins=3, min_cells_per_unit=15,
               spline_df=1)

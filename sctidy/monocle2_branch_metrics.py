@@ -56,7 +56,7 @@ def _curves(source, *, num=100, grid=None, mode='observed', branches=None,
     d = _details(source, dispersion_function)
     is_long = isinstance(d, pd.DataFrame)
     pred = d if is_long else d['predictions']
-    required = {'gene_id', 'group', 'pseudotime', 'fitted_mean'}
+    required = {'gene_id', 'group', 'Pseudotime', 'fitted_mean'}
     if not isinstance(pred, pd.DataFrame) or not required <= set(pred):
         raise ValueError('predictions require gene_id/group/pseudotime/fitted_mean')
     levels = list(pd.unique(pred.group)) if is_long else list(d['parameters']['group_levels'])
@@ -68,7 +68,7 @@ def _curves(source, *, num=100, grid=None, mode='observed', branches=None,
     obs = pred if is_long else d['observations']
     coverage = []
     for label in labels:
-        times = np.asarray(obs.loc[obs.group == label, 'pseudotime'], float)
+        times = np.asarray(obs.loc[obs.group == label, 'Pseudotime'], float)
         if not len(times) or not np.isfinite(times).all():
             raise ValueError('nonfinite or empty branch time coverage')
         coverage.append((float(times.min()), float(times.max())))
@@ -98,14 +98,14 @@ def _curves(source, *, num=100, grid=None, mode='observed', branches=None,
             G = _design(B, np.full(len(t), levels.index(label)), 2)
         for i, gene in enumerate(genes):
             if is_long:
-                p = pred.loc[(pred.gene_id == gene) & (pred.group == label)].sort_values('pseudotime')
-                if p.pseudotime.duplicated().any():
+                p = pred.loc[(pred.gene_id == gene) & (pred.group == label)].sort_values('Pseudotime')
+                if p.Pseudotime.duplicated().any():
                     raise ValueError('duplicate gene/branch/pseudotime predictions')
                 y = np.asarray(p.fitted_mean, float)
                 if np.any(y < 0) or np.isinf(y).any():
                     raise ValueError('fitted means must be nonnegative finite or NA')
                 if len(p) >= 2:
-                    matrix[i] = np.interp(t, p.pseudotime, y, left=np.nan, right=np.nan)
+                    matrix[i] = np.interp(t, p.Pseudotime, y, left=np.nan, right=np.nan)
             else:
                 fit = d['models'][gene]['full']
                 gene_obs = obs.loc[obs.gene_id == gene, 'response']
@@ -145,7 +145,7 @@ def calculate_monocle2_abcs(source, *, n_grid_points=5000, grid=None, mode='obse
     source : required
         ``run_monocle2_branch_test`` result (uses ``attrs['beam_details']``), the details dict, a
         branch dataset (refitted with ``dispersion_function``), or a long prediction table with
-        ``gene_id``, ``group``, ``pseudotime``, ``fitted_mean`` (interpolated; ``'observed'``
+        ``gene_id``, ``group``, ``Pseudotime``, ``fitted_mean`` (interpolated; ``'observed'``
         only). Exactly two branches required.
     n_grid_points : default 5000
         Number of evenly spaced grid points (integer >= 2) when ``grid`` is ``None``.
@@ -306,7 +306,7 @@ def detect_monocle2_bifurcation_points(ilrs, *, threshold=.1, detect_all=True,
 
     Returns
     -------
-    DataFrame indexed by ``gene_id`` with ``pseudotime``, ``direction``, ``peak_time``,
+    DataFrame indexed by ``gene_id`` with ``Pseudotime``, ``direction``, ``peak_time``,
     ``cross_time``, ``signed_source_index``, ``tied_peak``, ``reason``; diagnostics in
     ``.attrs['diagnostics']``.
 
@@ -332,7 +332,7 @@ def detect_monocle2_bifurcation_points(ilrs, *, threshold=.1, detect_all=True,
     rows = []
     for gene, series in m.iterrows():
         x = series.to_numpy(dtype=float)
-        row = dict(gene_id=gene, pseudotime=np.nan, direction=np.nan, peak_time=np.nan,
+        row = dict(gene_id=gene, Pseudotime=np.nan, direction=np.nan, peak_time=np.nan,
                    cross_time=np.nan, signed_source_index=np.nan, tied_peak=False, reason=None)
         if len(x) < 2:
             row['reason'] = 'insufficient_grid'
@@ -365,11 +365,11 @@ def detect_monocle2_bifurcation_points(ilrs, *, threshold=.1, detect_all=True,
                         row['reason'] = 'threshold_equal_only' if np.any(np.abs(segment) == threshold) else 'threshold_not_exceeded'
                 row['direction'] = direction
                 if chosen is not None:
-                    row.update(pseudotime=float(t[chosen]),
+                    row.update(Pseudotime=float(t[chosen]),
                                signed_source_index=float((positions[chosen]+1)*direction))
         rows.append(row)
     out = pd.DataFrame(rows).set_index('gene_id') if rows else pd.DataFrame(
-        columns=['pseudotime', 'direction', 'peak_time', 'cross_time', 'signed_source_index', 'tied_peak', 'reason'],
+        columns=['Pseudotime', 'direction', 'peak_time', 'cross_time', 'signed_source_index', 'tied_peak', 'reason'],
         index=pd.Index([], name='gene_id'))
     out.attrs['diagnostics'] = dict(threshold=threshold, detect_all=detect_all,
         return_cross_point=return_cross_point, time_units='actual grid pseudotime',

@@ -45,7 +45,7 @@ def run_example():
     frame = trajectory['cells']
     obj = prepare_monocle_trajectory(frame[['x','y']],frame.drop(columns=['x','y','cell_id']),
                                      nodes=trajectory['nodes'],edges=trajectory['edges'])
-    plot = plot_monocle_trajectory(obj,color_column='pseudotime')
+    plot = plot_monocle_trajectory(obj,color_column='Pseudotime')
     plt.close(plot.draw())
     plots['DDRTree'] = plot
     pd.testing.assert_frame_equal(counts,before)

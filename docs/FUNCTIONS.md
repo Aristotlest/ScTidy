@@ -1675,7 +1675,7 @@ Delegates to `sctidy.monocle3_trajectory.order_monocle3_cells`.
 | `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
 | `overwrite` | `False` | Object input only: if `True`, replace existing `obs['monocle3_pseudotime']`/`uns['monocle3_ordering']`. |
 
-**Returns:** for dict input, a dict with `pseudotime` (DataFrame), `root_pr_nodes`, `root_nearest_cells`; for object input, AnnData/`ScTidyObject` with `obs['monocle3_pseudotime']` and that dict in `uns['monocle3_ordering']`.
+**Returns:** for dict input, a dict with `pseudotime` (DataFrame with column `Pseudotime`), `root_pr_nodes`, `root_nearest_cells`; for object input, AnnData/`ScTidyObject` with `obs['monocle3_pseudotime']` and that dict in `uns['monocle3_ordering']`.
 
 **Example:**
 
@@ -9455,7 +9455,7 @@ Orders cells on a fitted DDRTree tree: projects cells onto the principal tree, b
 | `reverse` | `False` | Boolean; if true, use the other endpoint of the principal-graph diameter. Only allowed with automatic root selection. |
 | `max_memory_bytes` | `1024 ** 3` | Positive integer byte budget for the ordering memory estimate; exceeded budgets raise `ValueError`. |
 
-**Returns:** dict with `cells` (metadata plus `cell_id`, coordinates, `pseudotime`, `State`, `initial_State`, `cell_tree_State`, `branch`, `projection_error`, `parent`, `geometric_pseudotime`), `nodes`, `edges`, `projections`, `cell_tree`, `branches`, `lineage_membership`, `trajectory_graph`, `parameters` and `diagnostics`.
+**Returns:** dict with `cells` (metadata plus `cell_id`, coordinates, `Pseudotime`, `State`, `initial_State`, `cell_tree_State`, `branch`, `projection_error`, `parent`, `geometric_pseudotime`), `nodes`, `edges`, `projections`, `cell_tree`, `branches`, `lineage_membership`, `trajectory_graph`, `parameters` and `diagnostics`.
 
 **Example:**
 
@@ -9799,7 +9799,7 @@ Selects a binary branch point of a native Monocle 2 trajectory, assigns cells to
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `trajectory` | — | `order_monocle2_cells` or `fit_monocle2_trajectory` result (needs `cells` with `pseudotime` and `State`, `nodes`, `edges`, `projections`, `trajectory_graph`). |
+| `trajectory` | — | `order_monocle2_cells` or `fit_monocle2_trajectory` result (needs `cells` with `Pseudotime` and `State`, `nodes`, `edges`, `projections`, `trajectory_graph`). |
 | `counts` | `None` | Raw genes x cells counts (DataFrame or sparse with IDs). `None` uses `trajectory['preprocessing']['counts']` (filtered counts from the runner). |
 | `size_factors` | `None` | Positive barcode-indexed Series; `None` uses the trajectory's size factors. |
 | `gene_ids` | `None` | Gene IDs for sparse counts; defaults to the preprocessing IDs when counts come from the trajectory. |
@@ -9896,7 +9896,7 @@ Computes, per gene, the signed trapezoid integral of branch A minus branch B fit
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `source` | — | `run_monocle2_branch_test` result (uses `attrs['beam_details']`), the details dict, a branch dataset (refitted with `dispersion_function`), or a long prediction table with `gene_id`, `group`, `pseudotime`, `fitted_mean` (interpolated; `'observed'` only). Exactly two branches required. |
+| `source` | — | `run_monocle2_branch_test` result (uses `attrs['beam_details']`), the details dict, a branch dataset (refitted with `dispersion_function`), or a long prediction table with `gene_id`, `group`, `Pseudotime`, `fitted_mean` (interpolated; `'observed'` only). Exactly two branches required. |
 | `n_grid_points` | `5000` | Number of evenly spaced grid points (integer >= 2) when `grid` is `None`. |
 | `grid` | `None` | Explicit strictly increasing finite pseudotime grid (at least two points) inside the permitted range. |
 | `mode` | `'observed'` | `'observed'` or `'reference'` (see above; requires fitted models). |
@@ -9957,7 +9957,7 @@ Finds, per gene, the first maximum of `abs(ILR)` and the last zero crossing (`x[
 | `return_cross_point` | `True` | Boolean; if true, return the zero-crossing time itself; otherwise apply the threshold search. |
 | `ancestor_anchor` | `None` | Optional pseudotime; only grid columns >= this value are searched. |
 
-**Returns:** DataFrame indexed by `gene_id` with `pseudotime`, `direction`, `peak_time`, `cross_time`, `signed_source_index`, `tied_peak`, `reason`; diagnostics in `.attrs['diagnostics']`.
+**Returns:** DataFrame indexed by `gene_id` with `Pseudotime`, `direction`, `peak_time`, `cross_time`, `signed_source_index`, `tied_peak`, `reason`; diagnostics in `.attrs['diagnostics']`.
 
 **Example:**
 
@@ -10115,7 +10115,7 @@ Tests each gene's pseudotime trend, `~sm.ns(PT, df)` against `~1`, with a fixed 
 | `max_iter` | `100` | Maximum Newton iterations per fit. |
 | `tol` | `1e-09` | Positive convergence tolerance. |
 
-**Returns:** dict with `statistics` (all genes: means, dispersion, size, `LR`, `df`, `p_value`, `fdr`, `reason`, convergence and log-likelihoods), `predictions` (long `pseudotime`, `group`, `gene_id`, `fitted_mean`), `observations`, `models`, `basis`, `design`, `parameters` and `diagnostics`.
+**Returns:** dict with `statistics` (all genes: means, dispersion, size, `LR`, `df`, `p_value`, `fdr`, `reason`, convergence and log-likelihoods), `predictions` (long `Pseudotime`, `group`, `gene_id`, `fitted_mean`), `observations`, `models`, `basis`, `design`, `parameters` and `diagnostics`.
 
 **Example:**
 
@@ -10228,7 +10228,7 @@ Builds the Monocle 2 branched heatmap layout from BEAM curves: branch A reversed
 | `hclust_method` | `'ward'` | One of `'ward'` (Ward, R `ward.D2`), `'complete'`, `'average'`, `'single'`. |
 | `symbols` | `None` | Optional gene-ID-indexed Series of display labels. |
 
-**Returns:** dict with the same keys as `prepare_monocle2_pseudotime_heatmap`; `column_metadata` holds `pseudotime`, `branch` and `region`.
+**Returns:** dict with the same keys as `prepare_monocle2_pseudotime_heatmap`; `column_metadata` holds `Pseudotime`, `branch` and `region`.
 
 **Example:**
 
@@ -10374,7 +10374,7 @@ Writes `obs['<key>_pseudotime']`, `obs['<key>_State']` and `obs['<key>_branch']`
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | AnnData or `ScTidyObject`. |
-| `trajectory` | — | `order_monocle2_cells` / `fit_monocle2_trajectory` result whose cell IDs are all in `obs_names` and whose `cells` table has `pseudotime`, `State` and coordinates (`x`/`y`/`dim_*`). |
+| `trajectory` | — | `order_monocle2_cells` / `fit_monocle2_trajectory` result whose cell IDs are all in `obs_names` and whose `cells` table has `Pseudotime`, `State` and coordinates (`x`/`y`/`dim_*`). |
 | `key_added` | `'monocle2'` | Non-blank key prefix without slash or whitespace; all derived keys must be new. |
 | `stability` | `None` | Optional `assess_monocle2_trajectory_stability` result; adds `obs['<key>_stability_flagged']` and `obs['<key>_pseudotime_iqr']`. |
 | `inplace` | `False` | Boolean; if true, modify and return `data`. |
@@ -10606,12 +10606,12 @@ fig = plot_monocle2_trajectory(prepared_plot, 'State')
 plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=None, facet_n_columns=2, color_order=None, color_values=None, reduction_method='UMAP', point_size=0.8, show_trajectory_graph=None, trajectory_graph_color='grey40', trajectory_graph_segment_size=0.8, label_cell_groups=False, label_leaves=False, label_branch_points=False, label_principal_points=False, graph_label_size=2, cluster_column=None)
 ```
 
-Python counterpart of R `plot_monocle3_trajectory` (monocle3 `plot_cells`). `color_column='pseudotime'` is continuous (non-finite values shown in grey50) and disables group labels; any other column is converted to character and coloured discretely. Root nodes are always labelled unless `label_principal_points`. Labels are plain text at the ggrepel anchor positions.
+Python counterpart of R `plot_monocle3_trajectory` (monocle3 `plot_cells`). `color_column='Pseudotime'` is continuous (non-finite values shown in grey50) and disables group labels; any other column is converted to character and coloured discretely. Root nodes are always labelled unless `label_principal_points`. Labels are plain text at the ggrepel anchor positions.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `prepared` | — | Result of `prepare_monocle_trajectory`, or a `run_monocle3_trajectory` result (prepared internally). |
-| `color_column` | `'celltype'` | Cell column used for colour (`'pseudotime'` is continuous). |
+| `color_column` | `'celltype'` | Cell column used for colour (`'Pseudotime'` is continuous). |
 | `facet_column` | `None` | Cell column for wrapped facets (warns and is ignored if missing). |
 | `facet_n_columns` | `2` | Number of facet columns (positive integer). |
 | `color_order` | `None` | Discrete level order (default: sorted values). |
@@ -10971,7 +10971,7 @@ Computes pseudotime as the multi-source shortest-path distance on the learned gr
 | `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
 | `overwrite` | `False` | Object input only: if `True`, replace existing `obs['monocle3_pseudotime']`/`uns['monocle3_ordering']`. |
 
-**Returns:** for dict input, a dict with `pseudotime` (DataFrame), `root_pr_nodes`, `root_nearest_cells`; for object input, AnnData/`ScTidyObject` with `obs['monocle3_pseudotime']` and that dict in `uns['monocle3_ordering']`.
+**Returns:** for dict input, a dict with `pseudotime` (DataFrame with column `Pseudotime`), `root_pr_nodes`, `root_nearest_cells`; for object input, AnnData/`ScTidyObject` with `obs['monocle3_pseudotime']` and that dict in `uns['monocle3_ordering']`.
 
 **Example:**
 

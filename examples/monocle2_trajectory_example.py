@@ -41,12 +41,12 @@ def main():
     print('cells/nodes/edges:', len(result['cells']), len(result['nodes']), len(result['edges']))
     print('ordering genes:', len(result['ordering_genes']))
     print('dispersion fit:', result['dispersion_fit'])
-    print(result['cells'][['pseudotime', 'State', 'metadata:State']].head())
+    print(result['cells'][['Pseudotime', 'State', 'metadata:State']].head())
     frame = result['cells']
     prepared = prepare_monocle_trajectory(
         frame[['x', 'y']], frame.drop(columns=['x', 'y', 'cell_id']),
         nodes=result['nodes'], edges=result['edges'])
-    plot = plot_monocle_trajectory(prepared, color_column='pseudotime')
+    plot = plot_monocle_trajectory(prepared, color_column='Pseudotime')
     figure = plot.draw()
     print('plotnine consumer:', type(plot).__name__, '; draw:', type(figure).__name__)
     import matplotlib.pyplot as plt

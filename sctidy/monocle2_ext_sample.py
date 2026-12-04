@@ -64,7 +64,7 @@ def _pseudotime(trajectory, states):
             if not wanted or not wanted <= have:
                 raise ValueError(f'states must be a nonempty subset of {sorted(have)}')
             cells = cells.loc[cells['State'].astype(str).isin(wanted)]
-        pt = cells['pseudotime']
+        pt = cells['Pseudotime']
     if pt.index.has_duplicates or not len(pt):
         raise ValueError('pseudotime cell IDs must be unique and nonempty')
     values = pd.to_numeric(pt, errors='coerce').to_numpy(dtype=float)
@@ -220,7 +220,7 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
 
     edges = np.quantile(pt.to_numpy(), np.linspace(0, 1, n_bins + 1))
     bins = np.searchsorted(edges[1:-1], pt.to_numpy(), side='right') + 1
-    cell_units = pd.DataFrame({'sample_id': samples, 'bin': bins, 'pseudotime': pt.to_numpy()}, index=cells)
+    cell_units = pd.DataFrame({'sample_id': samples, 'bin': bins, 'Pseudotime': pt.to_numpy()}, index=cells)
     if condition_column is not None:
         conditions = np.array([_label(v, condition_column) for v in meta[condition_column]], dtype=object)
         per_sample = pd.Series(conditions).groupby(samples).nunique()
@@ -228,7 +228,7 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
             raise ValueError(f'{condition_column} must be constant within each sample')
         cell_units['condition'] = conditions
     units = (cell_units.groupby(['sample_id', 'bin'], sort=True)
-             .agg(n_cells=('pseudotime', 'size'), mean_pseudotime=('pseudotime', 'mean'))
+             .agg(n_cells=('Pseudotime', 'size'), mean_pseudotime=('Pseudotime', 'mean'))
              .reset_index())
     if condition_column is not None:
         units['condition'] = units['sample_id'].map(dict(zip(samples, conditions)))

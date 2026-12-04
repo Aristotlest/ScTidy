@@ -81,7 +81,7 @@ class Monocle3TrajectoryRunTests(unittest.TestCase):
         self.assertEqual(entry['parameters']['root_cell_ids'], ['c0', 'c59', 'c3'])
         self.assertIsNone(entry['parameters']['root_cell_type_label'])
         self.assertNotIn('monocle3_pseudotime', out.obs)
-        values = out.uns['monocle3_ordering']['pseudotime']['pseudotime'].to_numpy(float)
+        values = out.uns['monocle3_ordering']['pseudotime']['Pseudotime'].to_numpy(float)
         self.assertTrue(np.isfinite(values).any())
 
     def test_collision_overwrite_and_inplace(self):

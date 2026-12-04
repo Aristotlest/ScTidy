@@ -128,10 +128,10 @@ def test_partition_roots_and_shortest_path_oracle():
         d[int(s), int(t)] = d[int(t), int(s)] = min(d[int(s), int(t)], w)
     for j in range(len(d)): d = np.minimum(d, d[:, j, None]+d[None, j, :])
     sources = [k+x.index.get_loc(c) for c in allroots['root_nearest_cells']]
-    np.testing.assert_allclose(allroots['pseudotime']['pseudotime'], d[sources, k:].min(0))
+    np.testing.assert_allclose(allroots['pseudotime']['Pseudotime'], d[sources, k:].min(0))
     assert allroots['root_nearest_cells'][0] in x.index[:10]
     assert allroots['root_nearest_cells'][1] in x.index[10:]
-    assert (allroots['pseudotime']['pseudotime'] > 0).any()
+    assert (allroots['pseudotime']['Pseudotime'] > 0).any()
 
 
 def test_projection_line_numeric_oracle():
@@ -227,7 +227,7 @@ def test_one_function_accepts_frames_and_objects():
     assert isinstance(wrapped, ScTidyObject)
     ordered = order_monocle3_cells(stored, root_cells=['c0'])
     pd.testing.assert_series_equal(ordered.obs['monocle3_pseudotime'],
-        order_monocle3_cells(plain, root_cells=['c0'])['pseudotime']['pseudotime'], check_names=False)
+        order_monocle3_cells(plain, root_cells=['c0'])['pseudotime']['Pseudotime'], check_names=False)
     assert isinstance(order_monocle3_cells(wrapped, root_cells=['c0']), ScTidyObject)
     with pytest.raises(ValueError, match="use reduction='test'"):
         learn_monocle3_graph(a, reduction='X_test')

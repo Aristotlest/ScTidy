@@ -91,14 +91,14 @@ def _prepare(data, pseudotime_column, groupby, sample_column, group_order):
     valid = np.isfinite(pt) & groups.map(lambda x: isinstance(x, str) and bool(x.strip())).to_numpy(dtype=bool)
     if not valid.any():
         raise ValueError('No usable cells have finite pseudotime and nonmissing, nonblank group')
-    cells = pd.DataFrame({'cell_id': metadata.index[valid], 'pseudotime': pt[valid],
+    cells = pd.DataFrame({'cell_id': metadata.index[valid], 'Pseudotime': pt[valid],
                           'group': groups.iloc[np.flatnonzero(valid)].to_numpy()})
-    cells = cells.sort_values(['pseudotime', 'cell_id'], kind='stable').reset_index(drop=True)
+    cells = cells.sort_values(['Pseudotime', 'cell_id'], kind='stable').reset_index(drop=True)
     observed = set(cells['group'])
     levels = [v for v in order if v in observed] + sorted(observed.difference(order))
     # Store raw source values, including excluded rows, not just their usable normalization.
     identity = _copy_metadata(metadata[[pseudotime_column, groupby]])
-    identity.columns = ['pseudotime', 'group']
+    identity.columns = ['Pseudotime', 'group']
     identity = identity.sort_index()
     if sample_column is not None:
         for v in metadata[sample_column]:
@@ -120,7 +120,7 @@ def _sample_missing(value):
 
 def _seed(cells, levels, k):
     n = len(cells)
-    pt = cells.pseudotime.to_numpy()
+    pt = cells.Pseudotime.to_numpy()
     targets = (np.arange(1, k, dtype=np.int64) * n) // k
     ends = np.flatnonzero(np.r_[pt[:-1] != pt[1:], True]) + 1
     cuts = np.unique(ends[np.searchsorted(ends, np.maximum(1, targets))])
@@ -180,7 +180,7 @@ def _tables(metadata, cells, levels, initial, cuts, sample_column):
         count = sub['group'].value_counts().reindex(levels, fill_value=0).to_numpy(dtype=int)
         props = count / len(sub)
         proportions.append(props)
-        low, high = float(sub.pseudotime.min()), float(sub.pseudotime.max())
+        low, high = float(sub.Pseudotime.min()), float(sub.Pseudotime.max())
         present = tuple(v for v, x in zip(levels, count) if x > 0)
         dominant = tuple(v for v, x in zip(levels, props) if x == props.max())
         regions.append(dict(bin=b, pseudotime_min=low, pseudotime_max=high, n_cells=len(sub),
@@ -354,7 +354,7 @@ def select_pseudotime_composition_bins(data, *, pseudotime_column, groupby,
     table = pd.DataFrame(rows)
     for col in ('minimum_seed_cells', 'maximum_seed_cells', 'effective_initial_bin_count', 'n_segments'):
         table[col] = table[col].astype('Int64')
-    zero_span = cells.pseudotime.max() == cells.pseudotime.min()
+    zero_span = cells.Pseudotime.max() == cells.Pseudotime.min()
     success = table[table.evaluation_status == 'success']
     available = not zero_span and not success.empty
     status = ('unassessable_zero_pseudotime_span' if zero_span else

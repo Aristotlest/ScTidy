@@ -74,7 +74,7 @@ def _fixture():
     counts[6, 30] = 1
     x = pd.DataFrame(counts, index=GENES, columns=ids)
     sf = pd.Series(np.round(rng.uniform(.5, 1.8, len(ids)), 3), index=ids, name='Size_Factor')
-    cells = pd.DataFrame({'pseudotime': pt, 'State': state, 'celltype': celltype}, index=ids)
+    cells = pd.DataFrame({'Pseudotime': pt, 'State': state, 'celltype': celltype}, index=ids)
     t = dict(cells=cells, nodes=pd.DataFrame(index=vertex),
              edges=pd.DataFrame([('r', 'a'), ('a', 'j'), ('j', 'b'), ('b', 'c'),
                                  ('j', 'd'), ('d', 'e')], columns=['source', 'target']),
@@ -264,7 +264,9 @@ writeLines(toJSON(list(info = info, default = default, tight = tight, static = s
 def _write_inputs(path):
     t, x, sf = _fixture()
     x.to_csv(path / 'counts.csv')
-    t['cells'].assign(Size_Factor=sf, nearest_vertex=t['projections'].nearest_vertex).to_csv(
+    # R input keeps a lowercase copy for the oracle's m$Pseudotime <- m$pseudotime.
+    t['cells'].assign(Size_Factor=sf, nearest_vertex=t['projections'].nearest_vertex,
+                      pseudotime=t['cells'].Pseudotime).to_csv(
         path / 'cells.csv', float_format='%.17g')
     t['edges'].to_csv(path / 'edges.csv', index=False)
     # R reads the monocle column name qval; ScTidy calls it fdr.

@@ -1062,8 +1062,8 @@ class ScTidyObject:
 
         Returns
         -------
-        for dict input, a dict with ``pseudotime`` (DataFrame), ``root_pr_nodes``,
-        ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
+        for dict input, a dict with ``pseudotime`` (DataFrame with column ``Pseudotime``),
+        ``root_pr_nodes``, ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
         ``obs['monocle3_pseudotime']`` and that dict in ``uns['monocle3_ordering']``.
 
         Examples

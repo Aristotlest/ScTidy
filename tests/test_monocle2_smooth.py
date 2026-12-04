@@ -127,8 +127,8 @@ def test_groups_model_distinction_and_coverage(data):
     pred = overall['predictions']
     for g in ['A', 'B']:
         pt = data[1].loc[data[1].group == g, 'Pseudotime']
-        assert pred.loc[pred.group == g, 'pseudotime'].min() == pt.min()
-        assert pred.loc[pred.group == g, 'pseudotime'].max() == pt.max()
+        assert pred.loc[pred.group == g, 'Pseudotime'].min() == pt.min()
+        assert pred.loc[pred.group == g, 'Pseudotime'].max() == pt.max()
     assert pred.fitted_mean.gt(0).all()
 
 
@@ -331,7 +331,7 @@ def test_plotnine_actual_draw(data):
     for r in [trend(data),groups(data)]:
         obs=r['observations'].copy(); pred=r['predictions'].copy()
         obs['group']=obs.group.fillna('all'); pred['group']=pred.group.fillna('all')
-        p=(ggplot(obs,aes('pseudotime','response',color='group'))+geom_point(alpha=.15)
-           +geom_line(data=pred,mapping=aes('pseudotime','fitted_mean',color='group'))
+        p=(ggplot(obs,aes('Pseudotime','response',color='group'))+geom_point(alpha=.15)
+           +geom_line(data=pred,mapping=aes('Pseudotime','fitted_mean',color='group'))
            +facet_wrap('~gene_id',scales='free_y'))
         fig=p.draw(); assert len(fig.axes)==len(data[0]); plt.close(fig)

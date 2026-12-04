@@ -263,25 +263,25 @@ def plot_monocle2_pseudotime_composition_breakpoints(
         if facet_by_color_column and color_column == 'celltype':
             raise ValueError('`mark_boundary_cells` is not supported with the stacked celltype layout.')
         assigned = analysis['assignments'][['cell_id', 'bin']].copy()
-        assigned['pseudotime'] = metadata.loc[assigned.cell_id, pseudotime_column].to_numpy(float)
+        assigned['Pseudotime'] = metadata.loc[assigned.cell_id, pseudotime_column].to_numpy(float)
         assigned['cell_type'] = metadata.loc[assigned.cell_id, color_column].astype(object).to_numpy()
         rows = []
         for b in boundary.itertuples(index=False):
             cand = assigned.loc[assigned.bin.isin([b.before_bin, b.after_bin])].copy()
             if not len(cand):
                 continue
-            cand['_distance'] = (cand.pseudotime - b.breakpoint_pseudotime).abs()
+            cand['_distance'] = (cand.Pseudotime - b.breakpoint_pseudotime).abs()
             # order(distance, cell_id, method = "radix"): byte order on IDs.
             chosen = cand.sort_values(['_distance', 'cell_id'], kind='stable',
                                       key=lambda s: s if s.name == '_distance' else s.map(lambda v: v.encode())).iloc[0]
             rows.append(dict(boundary_id=int(b.boundary_id), cell_id=chosen.cell_id, cell_type=chosen.cell_type,
-                             bin=int(chosen.bin), pseudotime=float(chosen.pseudotime),
+                             bin=int(chosen.bin), Pseudotime=float(chosen.Pseudotime),
                              boundary_role='before' if int(chosen.bin) == int(b.before_bin) else 'after'))
         if rows:
             markers = pd.DataFrame(rows)
             xy = cells.loc[markers.cell_id, ['x', 'y']].to_numpy(float)
             markers['data_dim_1'], markers['data_dim_2'] = xy[:, 0], xy[:, 1]
-            markers['marker_label'] = [f'B{i}* (PT={v:.3f})' for i, v in zip(markers.boundary_id, markers.pseudotime)]
+            markers['marker_label'] = [f'B{i}* (PT={v:.3f})' for i, v in zip(markers.boundary_id, markers.Pseudotime)]
             merged = _cluster_markers(markers, cells[['x', 'y']], float(marker_merge_distance))
             if facet_column is not None and not stacked:
                 facets = trajectory.data['_facet']
@@ -294,11 +294,11 @@ def plot_monocle2_pseudotime_composition_breakpoints(
             lookup = composition.set_index(['bin', 'cell_type']).proportion
             markers['proportion'] = [float(lookup.loc[(b, t)]) for b, t in zip(markers.bin, markers.cell_type)]
             comp_markers = pd.DataFrame({
-                'pseudotime': markers.pseudotime, 'proportion': markers.proportion,
-                'boundary_label': [f'B{i} (PT={v:.3f})' for i, v in zip(markers.boundary_id, markers.pseudotime)]})
-            p += geom_point(comp_markers, aes('pseudotime', 'proportion'), inherit_aes=False, shape='o',
+                'Pseudotime': markers.Pseudotime, 'proportion': markers.proportion,
+                'boundary_label': [f'B{i} (PT={v:.3f})' for i, v in zip(markers.boundary_id, markers.Pseudotime)]})
+            p += geom_point(comp_markers, aes('Pseudotime', 'proportion'), inherit_aes=False, shape='o',
                             fill='none', color='#000000', size=2, stroke=.8)
-            p += geom_text(comp_markers, aes('pseudotime', 'proportion', label='boundary_label'), inherit_aes=False,
+            p += geom_text(comp_markers, aes('Pseudotime', 'proportion', label='boundary_label'), inherit_aes=False,
                            va='bottom', ha='center', size=3 * _PT, color=R_COLOURS['grey20'])
 
     table = boundary[_CORE_BOUNDARY].copy()
@@ -306,7 +306,7 @@ def plot_monocle2_pseudotime_composition_breakpoints(
         by_id = markers.set_index('boundary_id')
         ids = table.boundary_id
         table['marker_cell_id'] = ids.map(by_id.cell_id).astype(object)
-        table['marker_observed_pseudotime'] = ids.map(by_id.pseudotime).astype(float)
+        table['marker_observed_pseudotime'] = ids.map(by_id.Pseudotime).astype(float)
         table['marker_boundary_role'] = ids.map(by_id.boundary_role).astype(object)
         table['marker_cell_type'] = ids.map(by_id.cell_type).astype(object)
         table['draw_group'] = [int(next(g for g, members in zip(merged.group, merged.boundary_ids) if i in members))

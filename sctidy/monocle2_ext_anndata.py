@@ -43,7 +43,7 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
         AnnData or ``ScTidyObject``.
     trajectory : required
         ``order_monocle2_cells`` / ``fit_monocle2_trajectory`` result whose cell IDs are all in
-        ``obs_names`` and whose ``cells`` table has ``pseudotime``, ``State`` and coordinates
+        ``obs_names`` and whose ``cells`` table has ``Pseudotime``, ``State`` and coordinates
         (``x``/``y``/``dim_*``).
     key_added : default 'monocle2'
         Non-blank key prefix without slash or whitespace; all derived keys must be new.
@@ -73,7 +73,7 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
     axes = _axes(cells)
     if not axes:
         raise ValueError('trajectory cells table has no DDRTree coordinates (x/y/dim_*)')
-    names = {'pseudotime': f'{key_added}_pseudotime', 'State': f'{key_added}_State',
+    names = {'Pseudotime': f'{key_added}_pseudotime', 'State': f'{key_added}_State',
              'branch': f'{key_added}_branch'}
     if stability is not None:
         if not isinstance(stability, dict) or 'cells' not in stability:
@@ -85,10 +85,10 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
     _check_outputs(adata, key_added, families)
 
     obs = adata.obs_names
-    pseudotime = cells.pseudotime.astype(float).reindex(obs)
+    pseudotime = cells.Pseudotime.astype(float).reindex(obs)
     state = cells.State.astype(str).reindex(obs)
     state_levels = sorted(cells.State.astype(str).unique(), key=lambda v: (len(v), v))
-    outputs = [('obs', names['pseudotime'], pseudotime.to_numpy()),
+    outputs = [('obs', names['Pseudotime'], pseudotime.to_numpy()),
                ('obs', names['State'], pd.Categorical(state.to_numpy(), categories=state_levels))]
     if 'branch' in cells:
         branch = cells.branch.astype(str).reindex(obs)

@@ -27,7 +27,7 @@ def run_example():
     fitted = dict(Z=z, Y=y, edges=np.array([[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 6]]), cell_ids=ids)
     trajectory = order_monocle2_cells(fitted, metadata, root_cell=ids[0])
     sf = pd.Series(np.linspace(.9, 1.1, len(ids)), index=ids)
-    pt = trajectory['cells'].pseudotime.to_numpy()
+    pt = trajectory['cells'].Pseudotime.to_numpy()
     mu = np.vstack([15+pt, 12+10*pt*(near >= 5), 20+np.zeros(len(ids))])
     counts = pd.DataFrame(rng.negative_binomial(8, 8/(8+mu*sf.to_numpy())),
                           index=['trend', 'branch', 'flat'], columns=ids)
@@ -41,7 +41,7 @@ def run_example():
     details = statistics.attrs['beam_details']
     predictions = details['predictions']
     from plotnine import ggplot, aes, geom_line, facet_wrap, theme_bw
-    plot = (ggplot(predictions, aes('pseudotime', 'fitted_mean', color='group')) +
+    plot = (ggplot(predictions, aes('Pseudotime', 'fitted_mean', color='group')) +
             geom_line() + facet_wrap('~gene_id', scales='free_y') + theme_bw())
     figure = plot.draw()  # actual rendering, not merely object construction
     states = trajectory['cells'].groupby('source_label').State.first()

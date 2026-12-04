@@ -19,7 +19,7 @@ def fixture():
 def test_scale_independent_oracle_modules_and_bad_rows():
     x = pd.DataFrame([[0, 1, 3, 7], [7, 3, 1, 0], [0, 2, 4, 8], [2]*4,
                       [np.nan]*4, [0]*4], index=['a', 'b', 'c', 'constant', 'missing', 'zero'], columns=['x','y','z','w'])
-    cm = pd.DataFrame(dict(pseudotime=[2,3,4,5], branch='trajectory', region='trajectory'), index=pd.Index(x.columns, name='column_id'))
+    cm = pd.DataFrame(dict(Pseudotime=[2,3,4,5], branch='trajectory', region='trajectory'), index=pd.Index(x.columns, name='column_id'))
     r = _prepare(x, cm, genes=x.index.tolist(), n_clusters=2,
         symbols=pd.Series(['dup', 'dup', 'c', 'd', 'e', 'f'], index=x.index))
     z = np.log10(x.loc[['a', 'b', 'c']].to_numpy()+1)
@@ -55,12 +55,12 @@ def test_sparse_selected_first_no_mutation_reuse_and_draw():
 
 def test_branched_layout_true_anchor_and_draw():
     t = [2., 3., 5., 9.]
-    p = pd.DataFrame([dict(gene_id=g, group=b, pseudotime=v,
+    p = pd.DataFrame([dict(gene_id=g, group=b, Pseudotime=v,
         fitted_mean=(v if g == 'up' else 12-v)*(1 if b == 'A' else 2))
         for g in ['up','down'] for b in ['A','B'] for v in t])
     r = prepare_monocle2_branched_heatmap(p, genes=['up','down'], grid=t,
         ancestor_anchor=3., n_clusters=2)
-    np.testing.assert_allclose(r['column_metadata'].pseudotime, [9,5,3,2,2,3,5,9])
+    np.testing.assert_allclose(r['column_metadata'].Pseudotime, [9,5,3,2,2,3,5,9])
     assert r['column_metadata'].region.tolist() == ['A','A','Pre-branch','Pre-branch','Pre-branch','Pre-branch','B','B']
     np.testing.assert_allclose(r['smoothed_matrix'].loc['up'], [9,5,3,2,4,6,10,18])
     import matplotlib.pyplot as plt

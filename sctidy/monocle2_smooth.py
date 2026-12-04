@@ -595,7 +595,7 @@ def _run(counts, metadata, *, size_factors, dispersion_function, gene_ids, cell_
         for j, label in enumerate(levels):
             mask = np.ones(len(pt), bool) if codes is None else codes == j
             t = np.linspace(pt[mask].min(), pt[mask].max(), grid_points)
-            grids.append(pd.DataFrame({'pseudotime': t, 'group': [label]*len(t)}))
+            grids.append(pd.DataFrame({'Pseudotime': t, 'group': [label]*len(t)}))
             grid_design.append(_design(basis.transform(t), None if codes is None else
                                        np.full(len(t), j), n_groups))
     rows, predictions, observations, models = [], [], [], {}
@@ -609,7 +609,7 @@ def _run(counts, metadata, *, size_factors, dispersion_function, gene_ids, cell_
                    LR=np.nan, df=test_df, p_value=np.nan, fdr=np.nan, reason=structural_reason,
                    full_converged=False, reduced_converged=False,
                    full_loglik=np.nan, reduced_loglik=np.nan)
-        obs = pd.DataFrame({'gene_id': gene, 'cell_id': cells, 'pseudotime': pt,
+        obs = pd.DataFrame({'gene_id': gene, 'cell_id': cells, 'Pseudotime': pt,
                             'group': [None]*len(pt) if codes is None else np.asarray(levels)[codes],
                             'raw_count': x, 'response': y})
         observations.append(obs)
@@ -674,7 +674,7 @@ def _run(counts, metadata, *, size_factors, dispersion_function, gene_ids, cell_
     reduced_formula = '~1' if codes is None else f'~sm.ns(PT,df={df})'+('' if test == 'overall' else '+group')
     return dict(statistics=statistics,
                 predictions=pd.concat(predictions, ignore_index=True) if predictions else
-                    pd.DataFrame(columns=['pseudotime', 'group', 'gene_id', 'fitted_mean']),
+                    pd.DataFrame(columns=['Pseudotime', 'group', 'gene_id', 'fitted_mean']),
                 observations=pd.concat(observations, ignore_index=True), models=models,
                 basis=None if basis is None else basis.parameters(),
                 design=dict(full=None if full is None else full.copy(),
@@ -741,7 +741,7 @@ def fit_monocle2_gene_trends(counts, metadata, *, size_factors, dispersion_funct
     Returns
     -------
     dict with ``statistics`` (all genes: means, dispersion, size, ``LR``, ``df``, ``p_value``,
-    ``fdr``, ``reason``, convergence and log-likelihoods), ``predictions`` (long ``pseudotime``,
+    ``fdr``, ``reason``, convergence and log-likelihoods), ``predictions`` (long ``Pseudotime``,
     ``group``, ``gene_id``, ``fitted_mean``), ``observations``, ``models``, ``basis``, ``design``,
     ``parameters`` and ``diagnostics``.
 

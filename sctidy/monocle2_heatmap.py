@@ -216,7 +216,7 @@ def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
     if not set(genes) <= set(d['models']):
         raise ValueError('unknown requested genes')
     obs = d['observations']
-    lo, hi = obs.pseudotime.min(), obs.pseudotime.max()
+    lo, hi = obs.Pseudotime.min(), obs.Pseudotime.max()
     t = np.linspace(lo, hi, n_grid_points) if grid is None else np.asarray(grid)
     if (t.ndim != 1 or t.dtype.kind not in 'iuf' or len(t) < 2 or not np.isfinite(t).all()
             or np.any(np.diff(t) <= 0) or t[0] < lo or t[-1] > hi):
@@ -233,7 +233,7 @@ def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
                 values[i] = np.exp(G @ fit['coefficients'])
     ids = pd.Index([f'pt_{i}' for i in range(len(t))], name='column_id')
     matrix = pd.DataFrame(values, index=genes, columns=ids)
-    columns = pd.DataFrame(dict(pseudotime=t, branch='trajectory', region='trajectory'), index=ids)
+    columns = pd.DataFrame(dict(Pseudotime=t, branch='trajectory', region='trajectory'), index=ids)
     return _prepare(matrix, columns, genes=genes, symbols=symbols, pseudocount=pseudocount,
         scale_min=scale_min, scale_max=scale_max, cluster_rows=cluster_rows,
         n_clusters=n_clusters, hclust_method=hclust_method,
@@ -293,7 +293,7 @@ def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None
     Returns
     -------
     dict with the same keys as ``prepare_monocle2_pseudotime_heatmap``; ``column_metadata`` holds
-    ``pseudotime``, ``branch`` and ``region``.
+    ``Pseudotime``, ``branch`` and ``region``.
 
     Examples
     --------
@@ -322,7 +322,7 @@ def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None
     ids = pd.Index([f'branch_{i}' for i in range(len(times))], name='column_id')
     matrix = pd.DataFrame(np.c_[a.loc[genes].to_numpy()[:, ::-1], b.loc[genes].to_numpy()],
                           index=genes, columns=ids)
-    columns = pd.DataFrame(dict(pseudotime=times, branch=branch,
+    columns = pd.DataFrame(dict(Pseudotime=times, branch=branch,
         region=np.where(times <= anchor, 'Pre-branch', branch)), index=ids)
     diag.update(ancestor_anchor=anchor, layout='reversed A + forward B; duplicated progenitor region',
                 ancestor_label='actual model PT <= anchor; source floor/index annotation corrected')
@@ -373,7 +373,7 @@ def plot_monocle2_heatmap(prepared, *, show_gene_names=True):
     for start, end in zip(starts, ends):
         for i in dict.fromkeys([int(start), int((start+end)//2), int(end)]):
             breaks.append(i)
-            labels.append(f'{cm.iloc[i].region}\n{cm.iloc[i].branch}: {cm.iloc[i].pseudotime:.3g}')
+            labels.append(f'{cm.iloc[i].region}\n{cm.iloc[i].branch}: {cm.iloc[i].Pseudotime:.3g}')
     p += scale_x_continuous(breaks=breaks, labels=labels)
     modules = gm.module.to_numpy()
     bounds = np.flatnonzero(modules[1:] != modules[:-1])+.5

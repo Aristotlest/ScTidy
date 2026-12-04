@@ -225,7 +225,7 @@ def _order_cells(graph, *, root_cells=None, root_pr_nodes=None):
         distances = np.asarray(aug.distances(source=[k+i for i in source_cells], weights=e['weight'].tolist()))
     pt = distances[:, k:].min(axis=0)
     if np.isinf(pt).any(): warnings.warn('Unrooted disconnected partitions have Inf pseudotime (R semantics).', UserWarning)
-    return {'pseudotime': pd.DataFrame({'pseudotime': pt}, index=index),
+    return {'pseudotime': pd.DataFrame({'Pseudotime': pt}, index=index),
             'root_pr_nodes': list(roots), 'root_nearest_cells': index[source_cells].tolist()}
 
 
@@ -494,8 +494,8 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
 
     Returns
     -------
-    for dict input, a dict with ``pseudotime`` (DataFrame), ``root_pr_nodes``,
-    ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
+    for dict input, a dict with ``pseudotime`` (DataFrame with column ``Pseudotime``),
+    ``root_pr_nodes``, ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
     ``obs['monocle3_pseudotime']`` and that dict in ``uns['monocle3_ordering']``.
 
     Examples
@@ -520,7 +520,7 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
     if not graph['embedding'].index.equals(a.obs_names): raise ValueError('graph cell index is stale')
     result = _order_cells(graph, root_cells=root_cells, root_pr_nodes=root_pr_nodes)
     target = _target(a, inplace)
-    target.obs['monocle3_pseudotime'] = result['pseudotime']['pseudotime']
+    target.obs['monocle3_pseudotime'] = result['pseudotime']['Pseudotime']
     target.uns['monocle3_ordering'] = result
     return _return(data, target, inplace)
 
@@ -786,8 +786,8 @@ def plot_monocle3_graph(graph, ordering=None):
         edges[col] = edges[endpoint].map(nodes.iloc[:, dim])
     p = ggplot(x, aes('x', 'y'))
     if ordering is not None:
-        values = ordering['pseudotime'].reindex(x.index)['pseudotime']
-        x['pseudotime'] = values.where(np.isfinite(values))
-        p = ggplot(x, aes('x', 'y', color='pseudotime'))
+        values = ordering['pseudotime'].reindex(x.index)['Pseudotime']
+        x['Pseudotime'] = values.where(np.isfinite(values))
+        p = ggplot(x, aes('x', 'y', color='Pseudotime'))
     return (p + geom_point() + geom_segment(data=edges,
         mapping=aes(x='x', y='y', xend='xend', yend='yend'), inherit_aes=False) + theme_bw())

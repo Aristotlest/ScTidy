@@ -121,7 +121,7 @@ def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None,
     else:
         add('ddrtree_converged', 'not_available', note='ordering-only result')
 
-    pt = cells.pseudotime.to_numpy(float)
+    pt = cells.Pseudotime.to_numpy(float)
     state = cells.State
     sizes = state.value_counts()
     graph = trajectory['trajectory_graph']
@@ -131,7 +131,7 @@ def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None,
     add('min_state_size', int(sizes.min()), min_state_cells, bool(sizes.min() < min_state_cells),
         f'smallest State: {sizes.idxmin()}')
 
-    table = pd.DataFrame({'pseudotime': pt, 'State': state.to_numpy()}, index=cells.index)
+    table = pd.DataFrame({'Pseudotime': pt, 'State': state.to_numpy()}, index=cells.index)
     if 'projection_error' in cells:
         error = cells.projection_error.to_numpy(float)
         median = np.median(error)

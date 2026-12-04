@@ -15,7 +15,7 @@ def fixture():
     pt = np.concatenate([np.linspace(lo, hi, 6) for lo, hi in
                          [(2, 3), (4, 5), (6, 7), (8, 12), (13, 20), (8, 10), (11, 15)]])
     states = np.repeat([1, 1, 1, 2, 2, 3, 3], 6)
-    meta = pd.DataFrame({'pseudotime': pt, 'State': states, 'sample': 'synthetic',
+    meta = pd.DataFrame({'Pseudotime': pt, 'State': states, 'sample': 'synthetic',
                          'unused': np.nan}, index=ids)
     t = dict(cells=meta, nodes=pd.DataFrame(index=vertex),
              edges=pd.DataFrame([('r', 'a'), ('a', 'j'), ('j', 'b'), ('b', 'c'),
@@ -48,7 +48,7 @@ def test_duplicate_membership_stretch_and_metadata():
     np.testing.assert_array_equal(d['counts'].toarray(), x.loc[:, d['original_cell_mapping']].to_numpy())
     np.testing.assert_array_equal(d['size_factors'], sf.loc[d['original_cell_mapping']])
     m = d['metadata']
-    np.testing.assert_array_equal(m.pseudotime, t['cells'].loc[m.original_cell_id].pseudotime)
+    np.testing.assert_array_equal(m.Pseudotime, t['cells'].loc[m.original_cell_id].Pseudotime)
     assert m.beam_weight.eq(1).all() and m.unused.isna().all()
     assert m.beam_pseudotime.min() == 10  # no root subtraction
     assert m.groupby('Branch', observed=True).beam_pseudotime.max().eq(100).all()
@@ -65,7 +65,7 @@ def test_sequential_split():
     assert len(m) == 43 and m.index[-1] == 'duplicate_root'
     assert m.original_cell_id.iloc[-1] == 'c0' and m.Branch.iloc[-1] == 'd'
     assert m.Branch.iloc[:18].tolist() == ['b', 'd']*9
-    np.testing.assert_array_equal(m.pseudotime, m.beam_pseudotime)
+    np.testing.assert_array_equal(m.Pseudotime, m.beam_pseudotime)
 
 
 def test_states_paths_and_swap_invariance():
@@ -125,7 +125,7 @@ def test_structural_rejections():
     t, x, sf = fixture()
     def check():
         return build_monocle2_branch_dataset(t, x, size_factors=sf)
-    t['cells'].loc[x.columns[:18], 'pseudotime'] = 100
+    t['cells'].loc[x.columns[:18], 'Pseudotime'] = 100
     with pytest.raises(ValueError, match='coverage'): check()
     t, x, sf = fixture()
     t['projections'].loc[x.columns[:18], 'nearest_vertex'] = 'b'
@@ -180,7 +180,7 @@ def test_linear_root_unknown_and_nonfinite():
         build_monocle2_branch_dataset(t, x, size_factors=sf)
     for value in [np.nan, True, 2+1j]:
         t, x, sf = fixture()
-        t['cells']['pseudotime'] = value
+        t['cells']['Pseudotime'] = value
         with pytest.raises(ValueError):
             build_monocle2_branch_dataset(t, x, size_factors=sf)
     for value in [0, np.nan, True, 1+2j]:

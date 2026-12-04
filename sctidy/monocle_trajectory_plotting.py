@@ -55,17 +55,17 @@ def _trajectory_parts(result):
         coordinates = pd.DataFrame(embedding.iloc[:, :2].to_numpy(), index=embedding.index,
                                    columns=['x', 'y'])
         metadata = adata.obs.loc[embedding.index].copy(deep=True)
-        if 'pseudotime' not in metadata:
+        if 'Pseudotime' not in metadata:
             # monocle3 pseudotime(cds); R reports unreachable cells as NA (here Inf).
             if 'monocle3_pseudotime' in metadata:
                 values = metadata['monocle3_pseudotime']
             elif 'monocle3_ordering' in uns:
-                values = uns['monocle3_ordering']['pseudotime']['pseudotime'].reindex(metadata.index)
+                values = uns['monocle3_ordering']['pseudotime']['Pseudotime'].reindex(metadata.index)
             else:
                 values = None
             if values is not None:
                 values = pd.to_numeric(values).astype(float)
-                metadata['pseudotime'] = values.where(np.isfinite(values))
+                metadata['Pseudotime'] = values.where(np.isfinite(values))
         nodes = pd.DataFrame(graph['nodes'].iloc[:, :2].to_numpy(), index=graph['nodes'].index,
                              columns=['x', 'y'])
         ordering = uns.get('monocle3_ordering')
@@ -442,7 +442,7 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
                              graph_label_size=2, cluster_column=None):
     """R plot_monocle3_trajectory (monocle3 plot_cells) on prepared coordinates.
 
-    ``color_column='pseudotime'`` is continuous (viridis option C); any other
+    ``color_column='Pseudotime'`` is continuous (viridis option C); any other
     column is converted to character and coloured discretely, levels
     ``color_order`` or sorted values. Root nodes in ``prepared`` are always
     labelled (plot_cells label_roots = TRUE) unless label_principal_points.
@@ -457,7 +457,7 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
         Result of ``prepare_monocle_trajectory``, or a ``run_monocle3_trajectory`` result (prepared
         internally).
     color_column : default 'celltype'
-        Cell column used for colour (``'pseudotime'`` is continuous).
+        Cell column used for colour (``'Pseudotime'`` is continuous).
     facet_column : default None
         Cell column for wrapped facets (warns and is ignored if missing).
     facet_n_columns : default 2
@@ -512,7 +512,7 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
     if isinstance(facet_n_columns, (bool, np.bool_)) or not isinstance(facet_n_columns, (int, np.integer)) or facet_n_columns < 1:
         raise ValueError('facet_n_columns must be a positive integer')
     frame = prepared['cells'].copy(deep=True)
-    if color_column == 'pseudotime' and color_column not in frame:
+    if color_column == 'Pseudotime' and color_column not in frame:
         # The R wrapper's intended message; monocle3::pseudotime() itself
         # errors first in R ("No pseudotime calculated ..."), see the oracle.
         raise ValueError('Pseudotime was not found. Run order_cells() first.')
@@ -525,7 +525,7 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
         if explicit_graph:
             raise ValueError('requested graph requires explicit saved nodes and edges')
         show = False                                         # plot_cells: "No trajectory to plot"
-    pseudotime = color_column == 'pseudotime'
+    pseudotime = color_column == 'Pseudotime'
     if pseudotime:
         # monocle3 pseudotime(): unreachable cells are Inf (shown in na.value).
         if not _is_numeric(frame[color_column]):

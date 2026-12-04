@@ -92,7 +92,7 @@ def build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None,
     ----------
     trajectory : required
         ``order_monocle2_cells`` or ``fit_monocle2_trajectory`` result (needs ``cells`` with
-        ``pseudotime`` and ``State``, ``nodes``, ``edges``, ``projections``, ``trajectory_graph``).
+        ``Pseudotime`` and ``State``, ``nodes``, ``edges``, ``projections``, ``trajectory_graph``).
     counts : default None
         Raw genes x cells counts (DataFrame or sparse with IDs). ``None`` uses
         ``trajectory['preprocessing']['counts']`` (filtered counts from the runner).
@@ -155,7 +155,7 @@ def build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None,
         size_factors = trajectory.get('size_factors', prepared.get('size_factors'))
     raw, genes, cells, meta, pt, sf, _ = _inputs(
         counts, trajectory['cells'], size_factors, lambda m: 1., gene_ids, cell_ids,
-        'pseudotime', True, count_mode)
+        'Pseudotime', True, count_mode)
     if np.any(pt < 0):
         raise ValueError('pseudotime must be nonnegative')
     adj, parent, near, root, table = _topology(trajectory, meta)
@@ -451,7 +451,7 @@ def identify_monocle2_branch_genes(trajectory, counts=None, *, state_values,
         gids = cids = None
     raw, all_genes, cells, meta, _, factors, _ = _inputs(
         original, trajectory['cells'], sf, dispersion_function, gids, cids,
-        'pseudotime', True, count_mode)
+        'Pseudotime', True, count_mode)
     masks = [_match_metadata_value(meta[state_column], s) for s in states]
     if not masks[0].any() or not masks[1].any():
         raise ValueError('No cells were found for one or both requested states.')

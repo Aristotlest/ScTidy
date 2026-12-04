@@ -30,17 +30,17 @@ def run(f=None, **kwargs):
 def test_linear_predictable_projection_offset_pt_reroot():
     out = run(root_cell='c0')
     np.testing.assert_allclose(out['projections'].x, [-.5, .25, .75, 1.25, 2.5])
-    np.testing.assert_allclose(out['cells'].pseudotime, [0, 1.25, 2.25, 3.25, 5])
+    np.testing.assert_allclose(out['cells'].Pseudotime, [0, 1.25, 2.25, 3.25, 5])
     np.testing.assert_allclose(out['cells'].geometric_pseudotime, [0, .75, 1.25, 1.75, 3])
     assert out['cells'].State.nunique() == 1
     assert out['parameters']['distance_offset'] == .5
     assert out['projections'].iloc[0].alpha < 0
     assert out['projections'].iloc[-1].alpha > 1
     reroot = run(root_cell='c4')
-    np.testing.assert_allclose(reroot['cells'].pseudotime, 5 - out['cells'].pseudotime)
+    np.testing.assert_allclose(reroot['cells'].Pseudotime, 5 - out['cells'].Pseudotime)
     pd.testing.assert_frame_equal(out['projections'], reroot['projections'])
     pd.testing.assert_frame_equal(out['cell_tree'], reroot['cell_tree'])
-    assert reroot['cells'].pseudotime.min() == 0
+    assert reroot['cells'].Pseudotime.min() == 0
 
 
 def bifurcation():
@@ -73,7 +73,7 @@ def test_multifurcation_and_internal_root():
     assert out['cells'].State.nunique() == 5
     assert len(out['branches']) == 4
     assert len(out['lineage_membership'].query("cell_id == 'c0'")) == 4
-    assert out['cells'].loc['c0', 'pseudotime'] == 0
+    assert out['cells'].loc['c0', 'Pseudotime'] == 0
 
 
 def test_source_global_dfs_counter_not_parent_state():
@@ -106,7 +106,7 @@ def test_duplicate_vertices_and_duplicate_projections():
     assert len(out['cell_tree']) == 3
     assert (out['cell_tree'].length == 0).any()
     assert (out['cell_tree'].ordering_distance > 0).all()
-    assert out['cells'].pseudotime.min() == 0
+    assert out['cells'].Pseudotime.min() == 0
     f[0]['Z'][:] = 0
     with pytest.raises(ValueError, match='all projections coincide'):
         run(f)
@@ -136,11 +136,11 @@ def test_root_state_uses_initial_ordering_not_metadata():
     state = int(baseline['cells'].loc['c4', 'initial_State'])
     out = run(f, root_state=state)
     np.testing.assert_array_equal(out['cells'].State, baseline['cells'].initial_State)
-    assert out['cells'].pseudotime.min() == 0
+    assert out['cells'].Pseudotime.min() == 0
     assert out['diagnostics']['selected_root_state_cell'] in f[2]
     f[1]['State'] = 9999
     out2 = run(f, root_state=state)
-    np.testing.assert_allclose(out['cells'].pseudotime, out2['cells'].pseudotime)
+    np.testing.assert_allclose(out['cells'].Pseudotime, out2['cells'].Pseudotime)
     with pytest.raises(ValueError, match='selects no cells'):
         run(f, root_state=9999)
     auto, rev = run(f), run(f, reverse=True)
@@ -154,7 +154,7 @@ def test_edge_direction_permutation_and_coordinate_isometries():
     f[0]['Y'] = -f[0]['Y'][::-1]
     f[0]['Z'] = -f[0]['Z'][::-1]
     after = run(f, root_cell='c0')
-    np.testing.assert_allclose(before['cells'].pseudotime, after['cells'].pseudotime)
+    np.testing.assert_allclose(before['cells'].Pseudotime, after['cells'].Pseudotime)
     np.testing.assert_array_equal(before['cells'].State, after['cells'].State)
     # Principal-node permutation with remapped edges, away from tie boundaries.
     result, meta, ids = bifurcation()
@@ -163,7 +163,7 @@ def test_edge_direction_permutation_and_coordinate_isometries():
     result['Y'] = result['Y'][:, permutation]
     result['edges'] = inverse[result['edges']]
     changed = order_monocle2_cells(result, meta, cell_ids=ids, root_cell='c0')
-    np.testing.assert_allclose(before['cells'].pseudotime, changed['cells'].pseudotime)
+    np.testing.assert_allclose(before['cells'].Pseudotime, changed['cells'].Pseudotime)
     a = before['cells'].State.to_numpy()
     b = changed['cells'].State.to_numpy()
     np.testing.assert_array_equal(a[:, None] == a, b[:, None] == b)
@@ -233,12 +233,12 @@ def test_ddrtree_end_to_end_and_real_plot_consumer():
     meta = pd.DataFrame({'celltype': ['synthetic'] * len(t)}, index=ids)
     original = deepcopy(fitted)
     out = order_monocle2_cells(fitted, meta, cell_ids=ids, root_cell=ids[0])
-    assert out['cells'].pseudotime.min() == 0
+    assert out['cells'].Pseudotime.min() == 0
     assert len(out['cell_tree']) == len(t)-1
     np.testing.assert_array_equal(fitted['Z'], original['Z'])
     prepared = prepare_monocle_trajectory(out['cells'][['x', 'y']],
         out['cells'].drop(columns=['x', 'y', 'cell_id']), nodes=out['nodes'][['x', 'y']], edges=out['edges'])
-    plot = plot_monocle2_trajectory(prepared, 'pseudotime')
+    plot = plot_monocle2_trajectory(prepared, 'Pseudotime')
     figure = plot.draw()
     assert len(figure.axes) > 0
     import matplotlib.pyplot as plt

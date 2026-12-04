@@ -233,15 +233,15 @@ def test_real_counts_to_ddrtree_order_and_plotnine():
                                   min_cells=1, n_principal_points=6, max_iter=5, root_cell='c0')
     assert out['diagnostics']['backend'] == 'native_DDRTree_joint_optimization'
     assert len(out['nodes']) == 6 and len(out['edges']) == 5
-    assert out['cells'].loc['c0', 'pseudotime'] == 0
-    assert np.isfinite(out['cells'].pseudotime).all()
+    assert out['cells'].loc['c0', 'Pseudotime'] == 0
+    assert np.isfinite(out['cells'].Pseudotime).all()
     assert out['cells']['metadata:State'].eq(0).all()
     assert out['cells']['missing'].isna().all()
     pd.testing.assert_frame_equal(meta, original)
     cells = out['cells']
     prepared = prepare_monocle_trajectory(cells[['x', 'y']], cells.drop(columns=['x', 'y', 'cell_id']),
                                           nodes=out['nodes'], edges=out['edges'])
-    plot = plot_monocle_trajectory(prepared, color_column='pseudotime')
+    plot = plot_monocle_trajectory(prepared, color_column='Pseudotime')
     fig = plot.draw()
     assert fig is not None
     import matplotlib.pyplot as plt
