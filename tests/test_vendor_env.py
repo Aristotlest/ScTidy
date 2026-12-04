@@ -105,7 +105,8 @@ def test_martian_log_and_archive_redaction(tmp_path, monkeypatch):
     monkeypatch.setenv('SCTIDY_TEST_API_KEY', FAKE_SECRET)
     run = tmp_path / 'S1'; run.mkdir()
     text = _martian_log('S1'); (run / '_log').write_text(text); _write_mri(run, 'S1', text)
-    n_env = len(os.environ)
+    # Multi-line values (e.g. exported bash functions) add continuation lines, which are redacted too.
+    n_env = sum(len(v.split('\n')) for v in os.environ.values())
     recs = ve.redact_martian_logs(run, 'S1')
     expected = {'exists': True, 'environ_lines': n_env, 'secret_value_lines': 1, 'redacted_lines': n_env + 1}
     assert recs[0] == {'path': str(run / '_log'), **expected}
