@@ -26,8 +26,8 @@ annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')
   - Terms such as `a:b` or `C(x)` are rejected, because upstream finds covariates by splitting on `+`/`*` only.
 - **Test target.** Without `model_contrasts`, the last design coefficient is tested (upstream). With `model_contrasts` (R-style, e.g. `'conditionB - conditionA'`), the intercept is dropped, as upstream.
 - **Solver.** Without random intercepts, `solver='pydeseq2'` (default) or `solver='edger'`; the mixed model ignores `solver`.
-  - `'pydeseq2'` needs `pydeseq2` (`sctidy[de]`).
-  - `'edger'` reproduces R miloR 2.10.0 `testNhoods` with its defaults on the vendored edgeR 5.0.0 port and needs only `formulaic` (`sctidy[de]`); R is not used. With `model_contrasts`, every term must name a design column: a reference level raises `ValueError` ("Failed to build contrast ..."), as limma `makeContrasts` fails in R. The PyDESeq2 path instead gives reference levels weight zero (upstream).
+  - `'pydeseq2'` needs `pydeseq2` (included in `sctidy[all]`).
+  - `'edger'` reproduces R miloR 2.10.0 `testNhoods` with its defaults on the vendored edgeR 5.0.0 port and needs only `formulaic` (included in `sctidy[all]`); R is not used. With `model_contrasts`, every term must name a design column: a reference level raises `ValueError` ("Failed to build contrast ..."), as limma `makeContrasts` fails in R. The PyDESeq2 path instead gives reference levels weight zero (upstream).
   - The mixed model needs only `formulaic`. Building neighbourhoods and annotation need only core dependencies.
 - **Subsetting.** Upstream `subset_samples` is not exposed: pertpy 1.1.0 deprecated it as "buggy in edge cases" and scheduled its removal. Subset cells to the samples of interest before `build_milo_nhoods`.
 - **Annotation inputs.**

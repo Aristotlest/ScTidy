@@ -8,20 +8,34 @@ You do not need R to use it.
 
 > Status: pre-release (0.1.1). Linux, Python 3.12.
 
-![ScTidy architecture: inputs, the tidy core on AnnData/Scanpy, single-cell, spatial and downstream modules, and the recommended single-cell run](docs/images/architecture.png)
+![ScTidy architecture: the path from fq.gz to AnnData and the recommended single-cell run, the tidy core on AnnData/Scanpy, and the single-cell, spatial and downstream modules](docs/images/architecture.png)
+
+| What you get | Why it matters |
+| --- | --- |
+| One interface for every module | Every function takes an AnnData and returns a new AnnData, so steps chain without conversion code. |
+| R methods without R | Seurat, Monocle, CellChat and other R workflows run natively in Python, checked against the R output. |
+| A record of every call | `methods_text()` writes the Methods paragraph from the calls you actually made. |
 
 ## Install
 
 ```bash
 conda create -n sctidy python=3.12
 conda activate sctidy
-pip install "sctidy[scanpy,plotting] @ git+https://github.com/Aristotlest/ScTidy.git"
+pip install "sctidy[all] @ git+https://github.com/Aristotlest/ScTidy.git"
 ```
 
-A C++ compiler is needed (it builds a small bundled extension).
-Use `".[all]"` from a source checkout to install every optional feature.
+One command installs every feature; there are no per-module installs to
+remember. A C++ compiler is needed during installation (it builds a small
+bundled extension).
 
 ## Quick start
+
+Import the package once. The main workflow functions are available from the
+package root:
+
+```python
+import sctidy as st
+```
 
 ScTidy is built from **modules** (load → doublets → QC → normalise →
 integrate → cluster → markers). Each module takes an AnnData and returns a new
@@ -32,21 +46,54 @@ the Methods paragraph for you.
 ### The 13 steps
 
 Both quick starts below run the same modules in this order. Each step takes an
-AnnData and returns a new one, so any step can be swapped or skipped:
+AnnData and returns a new one, so any step can be swapped or skipped.
 
-1. **Load** — `find_10x_sample_paths` + `load_10x_samples`, or `read_sc_object` for h5ad/RDS
-2. **Doublets** — `run_scdblfinder` + `remove_doublets`
-3. **QC** — `run_qc_report` (per-sample MAD thresholds, before/after tables)
-4. **Normalise** — `normalize_log1p`, or `run_sctransform`
-5. **Variable genes** — `select_highly_variable`
-6. **Scale** — `scale_data`
-7. **PCA** — `run_pca`
-8. **Integrate** — `run_harmony`, `run_seurat_integration` or `run_fastmnn`
-9. **Graph** — `build_snn_graph`
-10. **Cluster** — `find_snn_clusters`
-11. **Embed** — `run_seurat_umap`
-12. **Markers** — `find_all_markers`
-13. **Provenance** — `methods_text` writes the Methods paragraph from the recorded calls
+| # | Step | Function | Result |
+| --- | --- | --- | --- |
+| 1 | Load | `find_10x_sample_paths` + `load_10x_samples`, or `read_sc_object` for h5ad/RDS | AnnData with raw counts |
+| 2 | Remove doublets | `run_scdblfinder` + `remove_doublets` | doublet scores and a filtered object |
+| 3 | QC report | `run_qc_report` | before/after tables and overview plots |
+| 4 | Normalise | `normalize_log1p` or `run_sctransform` | a log-normalised layer |
+| 5 | Variable genes | `select_highly_variable` | `var['highly_variable']` |
+| 6 | Scale | `scale_data` | a scaled layer for PCA |
+| 7 | PCA | `run_pca` | `obsm['pca']` |
+| 8 | Integrate | `run_harmony`, `run_seurat_integration` or `run_fastmnn` | a corrected embedding |
+| 9 | Neighbor graph | `build_snn_graph` | an SNN graph |
+| 10 | Cluster | `find_snn_clusters` | cluster labels in `obs` |
+| 11 | Embed | `run_seurat_umap` | `obsm['X_umap']` |
+| 12 | Markers | `find_all_markers` | a marker table per cluster |
+| 13 | Methods text | `methods_text` | a Methods paragraph from the recorded calls |
+
+### Start from FASTQ (optional)
+
+If you start from `fq.gz` files instead of a count matrix, ScTidy plans and
+runs the vendor counting tool and reads its output into AnnData. The platform
+is always stated explicitly; ScTidy does not guess it from file names.
+
+```python
+import sctidy as st
+
+upstream = st.run_omics_workflow(
+    platform="single_cell",
+    sample_id="donorA",
+    output_dir="runs/",
+    fastq_dir="fastq/donorA/",
+    transcriptome="refdata-gex-GRCh38-2024-A",
+    run=True,
+    return_result=True,
+)
+adata = upstream["result"].adata
+```
+
+| `platform` | Tool run by ScTidy | Result in AnnData |
+| --- | --- | --- |
+| `"single_cell"` | Cell Ranger (or STARsolo via `fastq_to_object`) | counts; STARsolo adds spliced/unspliced layers |
+| `"visium"`, `"visium_hd"` | Space Ranger | counts, spot/bin coordinates, images |
+| `"stereoseq"` | SAW | counts per bin, coordinates |
+
+With `run=False` (the default) you get the plan only, without running anything.
+The vendor tools are installed separately; STAR-based runs need at least 32 GB
+of memory. Details: [FASTQ_WORKFLOW](docs/FASTQ_WORKFLOW.md).
 
 ### Quick start 1 — one sample
 
@@ -54,35 +101,67 @@ Save this as `analysis.pyp` next to `data/donorA/outs/filtered_feature_bc_matrix
 and run `python -m sctidy.pipeline analysis.pyp`:
 
 ```python
-from sctidy.object_io import find_10x_sample_paths, load_10x_samples
-from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-from sctidy.sc_qc_filter import run_qc_report
-from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-from sctidy.dimensionality import run_pca
-from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
-from sctidy.sc_markers import find_all_markers
-from sctidy.history import methods_text
+import sctidy as st
 
-samples = load_10x_samples(find_10x_sample_paths("data"), species="human")
+samples = st.load_10x_samples(
+    st.find_10x_sample_paths("data"),
+    species="human",
+)
 adata = next(iter(samples.values()))
 
-adata = (adata
-         >>> run_scdblfinder(source="layer:counts", library_column="sample_id")
-         >>> remove_doublets())
-qc = run_qc_report(adata)
+adata = (
+    adata
+    >>> st.run_scdblfinder(
+        source="layer:counts",
+        library_column="sample_id",
+    )
+    >>> st.remove_doublets()
+)
+qc = st.run_qc_report(adata)
 cells = qc["obj_filtered"]
 
-result = (cells
-    >>> normalize_log1p(source="layer:counts", layer="lognorm")
-    >>> select_highly_variable(source="layer:lognorm", flavor="seurat", n_top_genes=2000)
-    >>> scale_data(source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
-    >>> run_pca(source="layer:scaled", mask_var="highly_variable", n_comps=30)
-    >>> build_snn_graph(reduction="pca", n_dims=30)
-    >>> find_snn_clusters(resolutions=0.5)
-    >>> run_seurat_umap(reduction="pca", dims=30))
+result = (
+    cells
+    >>> st.normalize_log1p(
+        source="layer:counts",
+        target_sum=10000.0,
+        layer="lognorm",
+    )
+    >>> st.select_highly_variable(
+        source="layer:lognorm",
+        flavor="seurat",
+        n_top_genes=2000,
+    )
+    >>> st.scale_data(
+        source="layer:lognorm",
+        mask_var="highly_variable",
+        allow_dense=True,
+        max_value=10,
+    )
+    >>> st.run_pca(
+        source="layer:scaled",
+        mask_var="highly_variable",
+        n_comps=30,
+    )
+    >>> st.build_snn_graph(
+        reduction="pca",
+        n_dims=30,
+    )
+    >>> st.find_snn_clusters(
+        resolutions=0.5,
+    )
+    >>> st.run_seurat_umap(
+        reduction="pca",
+        dims=30,
+    )
+)
 
-markers = find_all_markers(result, source="layer:lognorm", groupby="seurat_louvain_res_0_5")
-print(methods_text(result))
+markers = st.find_all_markers(
+    result,
+    source="layer:lognorm",
+    groupby="seurat_louvain_res_0_5",
+)
+print(st.methods_text(result))
 ```
 
 ### Quick start 2 — several samples
@@ -93,48 +172,91 @@ output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...), and run
 
 ```python
 import anndata as ad
-from sctidy.object_io import find_10x_sample_paths, load_10x_samples
-from sctidy.sc_doublets import run_scdblfinder, remove_doublets
-from sctidy.sc_qc_filter import run_qc_report
-from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-from sctidy.dimensionality import run_pca
-from sctidy.sc_integration import run_harmony
-from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
-from sctidy.sc_markers import find_all_markers
-from sctidy.history import methods_text
+import sctidy as st
 
-# Module 1 - Load: every sample under data/ -> {sample_id: AnnData}
-samples = load_10x_samples(find_10x_sample_paths("data"), species="human")
+# 1 - Load: every sample under data/ becomes one {sample_id: AnnData} dict
+samples = st.load_10x_samples(
+    st.find_10x_sample_paths("data"),
+    species="human",
+)
 
-# Module 2 - Doublets: the same chain applied to each sample (batch processing)
+
+# 2 - Remove doublets: run the same chain on each sample
 def remove_sample_doublets(adata):
-    return (adata
-            >>> run_scdblfinder(source="layer:counts", library_column="sample_id")
-            >>> remove_doublets())
+    return (
+        adata
+        >>> st.run_scdblfinder(
+            source="layer:counts",
+            library_column="sample_id",
+        )
+        >>> st.remove_doublets()
+    )
+
 
 cleaned = {sample: remove_sample_doublets(a) for sample, a in samples.items()}
-merged = ad.concat(cleaned, index_unique="_", uns_merge="first")
+merged = ad.concat(
+    cleaned,
+    index_unique="_",
+    uns_merge="first",
+)
 
-# Module 3 - QC: per-sample MAD thresholds, before/after overview plots
-qc = run_qc_report(merged, batch_column="sample_id")
+# 3 - QC: per-sample MAD thresholds, before/after plots
+qc = st.run_qc_report(
+    merged,
+    batch_column="sample_id",
+)
 cells = qc["obj_filtered"]
 
-# Modules 4-6 - Normalise -> Harmony integration -> clustering, one >>> chain
-result = (cells
-    >>> normalize_log1p(source="layer:counts", layer="lognorm")
-    >>> select_highly_variable(source="layer:lognorm", flavor="seurat", n_top_genes=2000)
-    >>> scale_data(source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
-    >>> run_pca(source="layer:scaled", mask_var="highly_variable", n_comps=30)
-    >>> run_harmony(batch_column="sample_id", backend="harmony_r", epsilon_harmony=1e-2)
-    >>> build_snn_graph(reduction="pca_harmony", n_dims=30)
-    >>> find_snn_clusters(resolutions=0.5)
-    >>> run_seurat_umap(reduction="pca_harmony", dims=30))
+# 4-11 - Normalise, integrate, cluster and embed in one chain
+result = (
+    cells
+    >>> st.normalize_log1p(
+        source="layer:counts",
+        layer="lognorm",
+    )
+    >>> st.select_highly_variable(
+        source="layer:lognorm",
+        flavor="seurat",
+        n_top_genes=2000,
+    )
+    >>> st.scale_data(
+        source="layer:lognorm",
+        mask_var="highly_variable",
+        allow_dense=True,
+        max_value=10,
+    )
+    >>> st.run_pca(
+        source="layer:scaled",
+        mask_var="highly_variable",
+        n_comps=30,
+    )
+    >>> st.run_harmony(
+        batch_column="sample_id",
+        backend="harmony_r",
+        epsilon_harmony=1e-2,
+    )
+    >>> st.build_snn_graph(
+        reduction="pca_harmony",
+        n_dims=30,
+    )
+    >>> st.find_snn_clusters(
+        resolutions=0.5,
+    )
+    >>> st.run_seurat_umap(
+        reduction="pca_harmony",
+        dims=30,
+    )
+)
 
-# Module 7 - Marker genes per cluster
-markers = find_all_markers(result, source="layer:lognorm", groupby="seurat_louvain_res_0_5")
+# 12 - Marker genes per cluster
+markers = st.find_all_markers(
+    result,
+    source="layer:lognorm",
+    groupby="seurat_louvain_res_0_5",
+)
 
-# Methods paragraph with versions, parameters and references, from the recorded calls
-print(methods_text(result))
+# 13 - Methods paragraph with versions, parameters and references
+print(st.methods_text(result))
 ```
 
 - `run_harmony(backend="harmony_r", epsilon_harmony=1e-2)` uses the Python port
@@ -142,7 +264,7 @@ print(methods_text(result))
 - `a >>> f(x=1)` means `f(a, x=1)`. In Jupyter/IPython, turn it on with
   `from sctidy.pipeline_interactive import enable_pipeline; enable_pipeline()`.
   In plain Python, write the calls nested or one per line instead.
-- Swap a module by changing one line, e.g. `run_seurat_integration(...)` for
+- Swap a module by changing one line, e.g. `st.run_seurat_integration(...)` for
   Seurat CCA/RPCA instead of Harmony.
 - ScTidy prints warnings when it has to assume something about your data, such
   as whether a layer really contains raw counts. Read them.
@@ -157,8 +279,9 @@ A complete runnable tutorial on synthetic data:
 `ScTidyObject` gives you dplyr-style verbs on cell metadata:
 
 ```python
-from sctidy.sc_tidy_object import ScTidyObject
-obj = ScTidyObject(result)
+import sctidy as st
+
+obj = st.ScTidyObject(result)
 obj.filter("nCount_RNA > 1000").count("sample_id", "seurat_louvain_res_0_5", prop=True)
 ```
 
@@ -192,7 +315,7 @@ Every public function, its parameters and its return value:
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md).
 How each port was checked against the original, with versions and tolerances:
 [docs/VALIDATION.md](docs/VALIDATION.md).
-Optional dependencies per feature: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+Packages used by each feature: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ScTidy builds on [Scanpy](https://doi.org/10.1186/s13059-017-1382-0) and
 [anndata](https://doi.org/10.21105/joss.04371) from the
@@ -208,7 +331,7 @@ repository (https://github.com/Aristotlest/ScTidy, with the version you used)
 
 ```bash
 git clone https://github.com/Aristotlest/ScTidy.git && cd ScTidy
-pip install ".[test,scanpy,plotting]"
+pip install ".[all]"
 python setup.py build_ext --inplace
 python -B -m pytest -q tests/
 ```

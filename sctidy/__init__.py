@@ -1,13 +1,44 @@
 """ScTidy: tidy scientific analysis facades for native AnnData workflows.
 
-Submodules are imported explicitly, e.g. ``from sctidy.sc_qc import ...``.
-Importing the package itself is lightweight; heavy scientific dependencies are
-loaded only when a submodule (or a lazily exported name) is accessed.
+The package itself is lightweight. Mainline functions are lazy exports, so
+``import sctidy as st`` gives one entry point (``st.normalize_log1p(...)``),
+while ``from sctidy import <submodule>`` still imports submodules explicitly;
+heavy scientific dependencies load only when a name is first used.
 """
 
 __version__ = '0.1.1'
 
-_LAZY_EXPORTS = {'ScTidyObject': 'sctidy.sc_tidy_object'}
+# Single entry point for the documented mainline; every name resolves lazily.
+_LAZY_EXPORTS = {
+    'ScTidyObject': 'sctidy.sc_tidy_object',
+    # Object input/output
+    'run_omics_workflow': 'sctidy.fastq_workflow',
+    'fastq_to_object': 'sctidy.fastq_workflow',
+    'find_10x_sample_paths': 'sctidy.object_io',
+    'load_10x_samples': 'sctidy.object_io',
+    'read_sc_object': 'sctidy.object_io',
+    # Doublets and QC
+    'run_scdblfinder': 'sctidy.sc_doublets',
+    'run_scrublet': 'sctidy.sc_doublets',
+    'remove_doublets': 'sctidy.sc_doublets',
+    'run_qc_report': 'sctidy.sc_qc_filter',
+    # Normalisation, features, embedding and integration
+    'normalize_log1p': 'sctidy.scanpy_workflow',
+    'run_sctransform': 'sctidy.sc_sctransform',
+    'select_highly_variable': 'sctidy.scanpy_workflow',
+    'scale_data': 'sctidy.scanpy_workflow',
+    'run_pca': 'sctidy.dimensionality',
+    'run_harmony': 'sctidy.sc_integration',
+    'run_seurat_integration': 'sctidy.sc_seurat_integration',
+    'run_fastmnn': 'sctidy.sc_fastmnn',
+    # Graph, clustering and markers
+    'build_snn_graph': 'sctidy.sc_snn_clustering',
+    'find_snn_clusters': 'sctidy.sc_snn_clustering',
+    'run_seurat_umap': 'sctidy.sc_snn_clustering',
+    'find_all_markers': 'sctidy.sc_markers',
+    # Provenance
+    'methods_text': 'sctidy.history',
+}
 
 __all__ = ['__version__', *_LAZY_EXPORTS]
 
