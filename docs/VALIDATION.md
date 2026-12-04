@@ -175,7 +175,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 
 | Module | Reference (version) | Test | Tolerance |
 | --- | --- | --- | --- |
-| Monocle 2 ports | monocle 2.42.0, VGAM 1.1.14, mgcv 1.9.5, DDRTree 0.1.6 (R 4.6.2) | `tests/test_monocle2_*_r_oracle.py`, `tests/test_monocle_trajectory_r_oracle.py` | rtol 1e-12; p/q values atol 2e-7 |
+| Monocle 2 ports | monocle 2.42.0, VGAM 1.1.14, mgcv 1.9-5, DDRTree 0.1.6 (R 4.6.2) | `tests/test_monocle2_*_r_oracle.py`, `tests/test_monocle_trajectory_r_oracle.py` | rtol 1e-12; p/q values atol 2e-7 |
 | Monocle 3 ports | monocle3 1.4.27 (R 4.6.2) | `tests/test_monocle3_r_oracle.py` | rtol 1e-7 |
 | DDRTree | DDRTree 0.1.5 sources (R and C++ identical to 0.1.6) | `tests/test_ddrtree.py`, `tests/test_ddrtree_reference.py` | analytic and structural checks only |
 | GAM (`cs` smooth, REML) | mgcv 1.9-5, R 4.6.2 (all frozen full-fit references, regenerated 2026-11-30) | `tests/test_gam_*.py` | fit ≤ 1e-5 × sd(y), EDF 1e-4, lambda relative 1e-3 |
