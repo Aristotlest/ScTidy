@@ -1,52 +1,52 @@
-# Patient-aware trajectory statistics（batch5）
+# Patient-aware trajectory statistics (batch5)
 
-## 范围和调用
+## Scope and call
 
-`trajectory_sample_statistics.trajectory_sample_statistics` 是独立、只读的连续表达/调控子 score Gaussian 回归接口。保留逐细胞连续 pseudotime，不计算平均 PT、不重新估计 DDRTree 或轨迹。已有 Monocle2/3 NB、ZIP、ZINB、BEAM 等接口保持不变；这里不是其 count likelihood、完整 VGAM 或 GLMM 替代品。
+`trajectory_sample_statistics.trajectory_sample_statistics` is a standalone, read-only Gaussian regression interface for continuous expression or regulon scores. It keeps the continuous per-cell pseudotime. It does not compute a mean PT and does not re-estimate DDRTree or the trajectory. The existing Monocle2/3 NB, ZIP, ZINB, BEAM and similar interfaces are unchanged; this is not a replacement for their count likelihoods, for full VGAM, or for a GLMM.
 
-完整可执行合成示例：`examples/trajectory_sample_statistics.py`。输入为 cells×features DataFrame（`source='table'`）或 AnnData/ScTidyObject（显式 `X`、`layer:<name>`、`raw`）。raw 使用自己的 feature axis。外部 metadata 必须完整、唯一、精确匹配 barcode，按 ID 重排，绝不按位置猜测。features 保留请求顺序和 exact ID。
+Complete runnable synthetic example: `examples/trajectory_sample_statistics.py`. Input is a cells×features DataFrame (`source='table'`) or AnnData/ScTidyObject (explicit `X`, `layer:<name>`, `raw`). raw uses its own feature axis. External metadata must be complete, unique and match barcodes exactly; it is reordered by ID and never matched by position. features keep the requested order and exact IDs.
 
-必须声明 `response_scale='continuous_expression'` 或 `'continuous_score'`。这是用户对所选尺度适合 Gaussian mean 模型的声明，不是程序科学验证；原始 counts 不受支持，也不偷偷 log/normalize。零有效。实际离散/有界 score 的均值、残差和效应解释仍需用户评估。
+You must declare `response_scale='continuous_expression'` or `'continuous_score'`. This is the user's statement that the chosen scale suits a Gaussian mean model; it is not a scientific check by the program. Raw counts are not supported, and the data are not silently log-transformed or normalized. Zeros are valid. For scores that are in fact discrete or bounded, the user still has to judge how to interpret means, residuals and effects.
 
-必须分别提供 pseudotime_column、donor_column、sample_column；这些角色不得重用同一列。sample 是技术样本/观测来源，不自动等于生物 donor；每个 sample ID 只能映射到一个 donor，一个 donor 可以有多个 sample。独立 n 是 donor 数，不是 cells 或 sample 数。默认 `min_donors=6`（允许明确设置到 3，但不能保证小样本可靠性），并非通用充分功效标准。
+pseudotime_column, donor_column and sample_column must each be given; these roles may not reuse the same column. A sample is a technical sample/source of observations and is not automatically the same as a biological donor. Each sample ID may map to only one donor; one donor may have several samples. The independent n is the number of donors, not the number of cells or samples. The default `min_donors=6` (it can be set explicitly down to 3, but small-sample reliability is not guaranteed) is not a general standard for sufficient power.
 
-## 精确模型与 estimand
+## Exact model and estimand
 
-使用成熟 statsmodels OLS，**cell-weighted** 最小二乘均值投影。cluster robust 修正不改变系数，不使结果成为 patient-balanced；没有 donor-balanced WLS。不同细胞数的 donor 对均值拟合贡献不同。
+Uses the established statsmodels OLS, a **cell-weighted** least-squares mean projection. The cluster-robust correction does not change the coefficients and does not make the result patient-balanced; there is no donor-balanced WLS. Donors with different cell numbers contribute differently to the mean fit.
 
-不提供任意公式执行。numeric_covariates 是显式连续加性项，categorical_covariates 是显式分类加性项（观察到的字符串 levels 排序，首个参考）。无隐式交互。可选 group_column/group_value 仅分析明确 celltype/group；branch_column 必须同时给出有序 branches（首个为参考），其余 branch 被明确限制排除。
+Arbitrary formula execution is not provided. numeric_covariates are explicit continuous additive terms; categorical_covariates are explicit categorical additive terms (observed string levels are sorted, the first is the reference). There are no implicit interactions. The optional group_column/group_value restrict the analysis to one explicit celltype/group. branch_column must be given together with ordered branches (the first is the reference); other branches are explicitly excluded.
 
-冻结现有 `monocle2_smooth.NaturalSplineBasis`：在限制后全部 metadata-valid cells 上一次生成 natural cubic spline，默认 df=3；knots 为 quantile，边界固定。不同 gene 的 NA mask 不重估 basis/levels。元数据缺失或非有限数拒绝整个调用，response NaN 则 feature-local 删除，inf 使该 feature NA。没有 prediction 公共 API，因此不会在 newdata 上重新估计 basis。
+Uses the frozen existing `monocle2_smooth.NaturalSplineBasis`: a natural cubic spline is built once on all metadata-valid cells after restriction, default df=3; knots are at quantiles and boundaries are fixed. NA masks of different genes do not re-estimate the basis/levels. Missing or non-finite metadata rejects the whole call; a response NaN is dropped locally for that feature, and inf makes that feature NA. There is no public prediction API, so the basis is never re-estimated on newdata.
 
-无 branch：`Y = intercept + spline(PT) + numeric + categorical + error`。
-有 branch：再加 branch 主效应与 `spline(PT):branch`。
+Without branch: `Y = intercept + spline(PT) + numeric + categorical + error`.
+With branch: also add the branch main effect and `spline(PT):branch`.
 
-- `trend`：joint spline coefficients=0；有 branch 时是**参考 branch** 的趋势，不是所有 branches 总趋势。
-- `branch_interaction`：所有 spline×branch coefficients=0；仅检验趋势差异，branch 主效应始终是 nuisance，非 BEAM 的主效应+交互联合检验。
-- `branch_trend:<level>`：对应 branch 的 base spline+interaction 系数联合为零（reference 为 base）。不把单个 spline 坐标符号解释为斜率。
+- `trend`: joint spline coefficients=0. With branches, this is the trend of the **reference branch**, not the overall trend across all branches.
+- `branch_interaction`: all spline×branch coefficients=0. It tests only the difference in trends; the branch main effect is always a nuisance term. This is not BEAM's joint test of main effect + interaction.
+- `branch_trend:<level>`: the base spline + interaction coefficients of that branch are jointly zero (the reference is the base). The sign of a single spline coordinate is not interpreted as a slope.
 
-返回 `design` 的 exact X、`contrasts` 的 exact R、`feature_cells` 的 gene-local行 ID、`coefficients`、`covariance` 和 `parameters.spline`（knots/boundary/transform），不重复保存大响应矩阵。多个结果在一个命名 dict。
+Returns the exact X in `design`, the exact R in `contrasts`, gene-local row IDs in `feature_cells`, `coefficients`, `covariance` and `parameters.spline` (knots/boundary/transform). The large response matrix is not stored again. Multiple results are in one named dict.
 
-## 支持、数值边界和不确定性
+## Support, numerical limits and uncertainty
 
-每个 feature-local mask 重新计算支持、design rank 和 residual df。默认至少 20 cells，N>P，design fullrank；每 branch 至少 min_donors 个合格 donor。每个 donor×branch 至少 max(min_cells_per_donor, spline_df+2) cells 且 `[1,spline]` fullrank（因此足够不同 PT），支持表包含 cells、samples、distinct PT、range、rank、eligible。branch 比较还要求在各 branch PT range 交集内，各 branch 至少 min_donors 个合格 donor，避免完全外推比较；这不保证更精细的分布重叠或不存在混杂。分类 covariate 的每 level 至少两个 donor。无法由单个 donor 独占的设计方向通过 unit cluster leverage 检查；这不是对所有未观测混杂的识别证明。
+Support, design rank and residual df are recomputed for each feature-local mask. By default at least 20 cells, N>P, and a full-rank design are required; each branch needs at least min_donors eligible donors. Each donor×branch needs at least max(min_cells_per_donor, spline_df+2) cells and a full-rank `[1,spline]` (so enough distinct PT values). The support table contains cells, samples, distinct PT, range, rank and eligible. Branch comparisons also require that, within the intersection of the branch PT ranges, each branch has at least min_donors eligible donors; this avoids fully extrapolated comparisons. It does not guarantee finer distribution overlap or absence of confounding. Each level of a categorical covariate needs at least two donors. Design directions that a single donor could own alone are checked with unit cluster leverage; this is not a proof of identification against all unobserved confounding.
 
-预检 cell leverage 与 cluster leverage：thin QR Q，max cell row平方和及 max donor `lambda_max(Q_g'Q_g)`；>=1−1e−8 则不推断。常量（含全零）response、数值确定性拟合、too few donors、未复制 covariate、rank-deficient design 都保留 NA 原因，不制造显著 p。确定性阈值为 residual norm <=1e−10 × centered response norm。
+Cell leverage and cluster leverage are pre-checked: thin QR Q, the maximum squared row norm over cells, and the maximum donor `lambda_max(Q_g'Q_g)`; if >=1−1e−8, no inference is made. Constant (including all-zero) responses, numerically deterministic fits, too few donors, unreplicated covariates and rank-deficient designs all keep an NA reason; no significant p is manufactured. The deterministic threshold is residual norm <=1e−10 × centered response norm.
 
-使用 CR1：`V = G/(G-1) * (N-1)/(N-P) * (X'X)^-1 [sum_g s_g s_g'] (X'X)^-1`，`s_g=X_g' residual_g`。来自实际 statsmodels `OLS.fit().get_robustcov_results(cov_type='cluster', use_correction=True, df_correction=True, use_t=True)`。
+Uses CR1: `V = G/(G-1) * (N-1)/(N-P) * (X'X)^-1 [sum_g s_g s_g'] (X'X)^-1`, `s_g=X_g' residual_g`. It comes from the actual statsmodels `OLS.fit().get_robustcov_results(cov_type='cluster', use_correction=True, df_correction=True, use_t=True)`.
 
-joint Wald：`F=(R beta)' solve(R V R', R beta)/r`，参考 `F(r,G-1)`；系数 t/95% CI 使用 G−1，不是 cell residual df。暴露 df_num、df_denom、residual_df、covariance_rank。cluster score sandwich rank <=G−1；不对 rank-deficient 全 covariance 求逆。仅在 tested subspace 满秩、r<G、最小 eigenvalue >最大绝对 eigenvalue×1e−10，且 >`var(Y)*norm(R (X'X)^-1 R',2)*1e−12` 时检验；否则 `singular_or_insufficient_cluster_test` 且 p/q NA。系数也有相应 variance floor。协方差全矩阵可以奇异而某个预先指定 contrast 可估；不强行求其全逆。
+Joint Wald: `F=(R beta)' solve(R V R', R beta)/r`, referred to `F(r,G-1)`. Coefficient t/95% CI use G−1, not the cell residual df. df_num, df_denom, residual_df and covariance_rank are exposed. The cluster score sandwich has rank <=G−1; the rank-deficient full covariance is never inverted. A test is done only when the tested subspace is full rank, r<G, the smallest eigenvalue > largest absolute eigenvalue×1e−10, and > `var(Y)*norm(R (X'X)^-1 R',2)*1e−12`; otherwise the status is `singular_or_insufficient_cluster_test` and p/q are NA. Coefficients have a matching variance floor. The full covariance matrix can be singular while a pre-specified contrast is still estimable; its full inverse is not forced.
 
-`exploratory=True` 是明确的纯描述模式：可保留单 donor 的系数及设计矩阵（X×beta 可用于训练行描述），所有推断 p/q/SE/CI 均 NA，无 covariance。结构不成立时系数仍 NA；有拟合但支持不足时记录具体 reason。不声称普通 OLS SE 消除了 cell pseudoreplication。
+`exploratory=True` is an explicit, purely descriptive mode: coefficients and the design matrix can be kept for a single donor (X×beta can describe the training rows), but all inferential p/q/SE/CI are NA and there is no covariance. When the structure does not hold, coefficients are still NA; when a fit exists but support is insufficient, the specific reason is recorded. It is not claimed that ordinary OLS SE removes cell pseudoreplication.
 
-donor-cluster covariance **conditional on supplied estimated pseudotime**，不传播轨迹/root/branch估计的不确定性，不支持因果推断。G−1 是有限 cluster reference，不是一般小样本精确检验。technical duplicate cells 不增加 G；CR1 中 (N−1)/(N−P) 随 N 变，所以不承诺复制行后 p 精确不变。
+The donor-cluster covariance is **conditional on the supplied estimated pseudotime**. It does not propagate uncertainty from trajectory/root/branch estimation and does not support causal inference. G−1 is a finite-cluster reference, not an exact small-sample test in general. Technical duplicate cells do not increase G; in CR1, (N−1)/(N−P) changes with N, so p is not promised to stay exactly the same after rows are duplicated.
 
-BH family 为**每个 named joint term 内所有 status=OK 的 selected features**；失败/NA 不填 p=1、不参与分母。不跨 term 合并。系数 p 未校正，无 coefficient q；需由用户事先定义额外解释策略。
+The BH family is **all selected features with status=OK within each named joint term**; failures/NA are not filled with p=1 and do not count in the denominator. Terms are not pooled. Coefficient p values are unadjusted and there is no coefficient q; any extra interpretation strategy must be defined by the user in advance.
 
-## 资源和副作用
+## Resources and side effects
 
-在 basis 或 dense gene 提取前检查 selected dimensions 的 dense workspace estimate（默认64 MiB）：X、临时向量、selected-feature covariance/coefficients。不是硬 RSS 上限，不含 Python 对象、输入或稀疏格式转换的全部开销。逐 feature dense 提取，稀疏源不全量 toarray；不支持 backed/lazy，不改变输入、不自动保存。
+Before basis construction or dense gene extraction, the dense workspace estimate for the selected dimensions (default 64 MiB) is checked: X, temporary vectors, selected-feature covariance/coefficients. It is not a hard RSS limit and does not include all overhead from Python objects, the input, or sparse format conversion. Extraction is dense per feature; a sparse source is never fully converted with toarray. backed/lazy is not supported; the input is not changed and nothing is saved automatically.
 
-## 验证边界
+## Validation limits
 
-合成测试包含独立 X/score sandwich、CR1、t/F/CI 与 statsmodels cov_cluster/实际 robust fit 三方数值核对；已知趋势/null/interaction、混杂校正、响应符号反转、barcode重排、raw独立轴、sparse、有效零、NA后支持重检、常量、确定性、few clusters、奇异协方差、缺失branch、支持不足、单 donor exploratory 与重复技术行。以上仅为合成测试，不代表真实患者数据的科学验证。无真实数据、R、安装、联网或保存分析结果。
+Synthetic tests include a three-way numerical check of an independent X/score sandwich, CR1, t/F/CI against statsmodels cov_cluster and the actual robust fit; known trend/null/interaction, confounder adjustment, response sign flip, barcode reordering, independent raw axis, sparse input, valid zeros, support recheck after NA, constant responses, deterministic fits, few clusters, singular covariance, missing branch, insufficient support, single-donor exploratory mode and duplicated technical rows. These are synthetic tests only and do not represent scientific validation on real patient data. No real data, R, installation, network access or saving of analysis results was used.

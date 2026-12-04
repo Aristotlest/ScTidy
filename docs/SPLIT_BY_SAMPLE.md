@@ -1,4 +1,4 @@
-# 按样本拆分（7.2）
+# Split by sample (7.2)
 
 ```python
 from sctidy.sc_sample_split import split_by_sample
@@ -10,15 +10,15 @@ labels = [item.obs['sample'].iloc[0] for item in items]
 # labels = [item.adata.obs['sample'].iloc[0] for item in items]
 ```
 
-返回真正的 Python list；AnnData 输入返回 AnnData 元素，wrapper 输入返回同类 ScTidyObject 元素。按首次出现的样本排序，各子对象保留父级细胞顺序、原样本列、全部 metadata 和未使用 categorical levels；未出现的类别不生成对象。保留 X、layers、raw 自有特征轴、切片后的 obsm/varm 和精确诱导 obsp。
+Returns a real Python list. AnnData input gives AnnData elements; wrapper input gives ScTidyObject elements of the same class. Items are ordered by first appearance of each sample. Each child object keeps the parent's cell order, the original sample column, all metadata and unused categorical levels. Categories that do not occur produce no object. X, layers, the raw object's own feature axis, sliced obsm/varm and the exactly induced obsp are kept.
 
-签名 `split_by_sample(data, *, sample_column, missing='error')`。必须明确提供现存 obs 列名。仅支持 missing='error'；缺失值、空白标签、bool、非有限数值及不支持的类型报错；空输入报错。字符串和有限实数按实际 Python 标量类型及值分组，不把 1、1.0、'1' 合并。pandas 在传入前已进行的类型转换无法逆转。views 返回独立内存对象；backed 明确拒绝，请用户显式 to_memory()。
+Signature `split_by_sample(data, *, sample_column, missing='error')`. You must give the name of an existing obs column. Only missing='error' is supported. Missing values, blank labels, bool, non-finite numbers and unsupported types raise an error; empty input raises an error. Strings and finite real numbers are grouped by their actual Python scalar type and value, so 1, 1.0 and '1' are not merged. Type conversions that pandas made before the call cannot be undone. Views return independent in-memory objects. Backed objects are rejected explicitly; call to_memory() yourself first.
 
-每个结果与父级及兄弟对象隔离，包括普通嵌套 metadata、pandas object cells、raw.var、varm 及 uns 中 registry。任意自定义对象的 deepcopy 副作用不属于隔离保证。无 inplace、写盘、改名、QC、归一化或聚类。每次成功调用警告一次：继承 embedding 仍为整合父级的全局上下文，不能视为取消 Harmony 或独立重算；诱导图和继承 uns 结果须重新评估，函数不认证其对样本内分析有效。
+Each result is isolated from the parent and from its siblings, including ordinary nested metadata, pandas object cells, raw.var, varm and the registry in uns. Side effects of deepcopy on arbitrary custom objects are not covered by this isolation guarantee. There is no inplace mode, no writing to disk, no renaming, no QC, no normalization and no clustering. Each successful call issues one warning: inherited embeddings still carry the global context of the integrated parent. They must not be treated as undoing Harmony or as an independent recomputation. Induced graphs and inherited uns results must be re-evaluated; the function does not certify that they are valid for within-sample analysis.
 
-完整微型合成示例见 `examples/split_by_sample_workflow.ipynb`。7.3 未实现。
+A complete small synthetic example is in `examples/split_by_sample_workflow.ipynb`. 7.3 is not implemented.
 
-## R split_seurat_by_ident 组合
+## R split_seurat_by_ident composition
 
 ```python
 from sctidy.sc_sample_split import split_by_ident, rename_cells_to_barcode, remove_cell_prefix

@@ -1,40 +1,40 @@
-# CalculateQC：仅每细胞 counts QC
+# CalculateQC: per-cell counts QC only
 
-另有 R pattern 入口 `add_qc_metrics(data, *, source, species='human', mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)`。它对显式 counts 源按 human（`^MT-`）/mouse（`^mt-`）大小写敏感基因名 pattern 计算百分比，不使用下述 feature flags。零总量返回 NaN；`preserve_existing_mitochondrial=True` 保留已有 mt 列并将其排除在覆盖碰撞检查之外。False 覆盖策略仅检查实际写入的列，输入默认不变。不保存文件。R `run_qc_report.R` 不计算这些百分比，只读取已有 metadata 列；其 Python 对应 `sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report`（见 [FILTER_QC.md](FILTER_QC.md#r-run_seurat_qc_reportr-入口)）直接使用本函数写入的 `pct_mt` 等列。
+There is also an R pattern entry point `add_qc_metrics(data, *, source, species='human', mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)`. It computes percentages on an explicit counts source from case-sensitive gene-name patterns for human (`^MT-`) / mouse (`^mt-`), and does not use the feature flags described below. A zero total returns NaN. `preserve_existing_mitochondrial=True` keeps an existing mt column and excludes it from the overwrite collision check. With the False overwrite policy only the columns actually written are checked; the input is unchanged by default. No file is saved. R `run_qc_report.R` does not compute these percentages; it only reads existing metadata columns. Its Python counterparts `sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report` (see [FILTER_QC.md](FILTER_QC.md#r-run_qc_reportr-entry-point)) use the `pct_mt` and other columns written by this function directly.
 
-基础第 3 项 CalculateQC 契约。本页只描述 CalculateQC，不覆盖后续独立 FilterQC；FilterQC/MAD 见 [FILTER_QC.md](FILTER_QC.md)。
+Contract for basic item 3, CalculateQC. This page describes only CalculateQC and does not cover the separate, later FilterQC; for FilterQC/MAD see [FILTER_QC.md](FILTER_QC.md).
 
 ```text
 calculate_qc(data, *, source, overwrite=False, inplace=False)
 obj.CalculateQC(*, source, overwrite=False, inplace=False)
 ```
 
-新模块 `sc_qc` 接收 AnnData 或 ScTidyObject，返回同类型；默认完整独立副本，显式 inplace=True 返回同对象。仅接受 Python bool 选项。source 必填 X、layer:<key> 或 raw，不寻找 counts、不推断来源、不改变默认 source。拒绝 backed/lazy、原位 view（默认 view 可复制），空 cell/所选 feature 轴拒绝。全部普通校验与候选构造在提交之前，不承诺内存耗尽、并发或恶意自定义对象事务回滚。
+The new module `sc_qc` accepts AnnData or ScTidyObject and returns the same type. By default it returns a complete independent copy; an explicit inplace=True returns the same object. Options accept only Python bool. source is required and must be X, layer:<key> or raw. It does not search for counts, does not infer the source and does not change the default source. Backed/lazy objects and in-place views are rejected (a view can be copied in the default mode). An empty cell axis or selected feature axis is rejected. All ordinary validation and candidate construction happen before committing. There is no promise of transactional rollback for out-of-memory, concurrency or malicious custom objects.
 
-## 输出与缺失
+## Output and missing values
 
-只写 obs 八列：int64 `nCount_{assay}`, `nFeature_{assay}`；float64 `pct_mt/pct_rb/pct_hb` 与 `pct_mt_unknown/pct_rb_unknown/pct_hb_unknown`。`{assay}` 为 `RNA`（单细胞，默认）或 `Spatial`：仅当 `uns['sctidy']['assay'] == 'Spatial'`（空间 reader 与 assay 名为 Spatial 的 Seurat 导入会写入）时用 `Spatial`，其他情况一律 `RNA`；不按数据形状推断。没有 `qc:` prefix、status 或 per-feature QC。非输出 metadata、旧 qc: 列、矩阵/raw/layers/图保持不变。原位不替换任何矩阵引用；默认复制隔离普通嵌套 obs/var/raw.var、uns 及原生槽（包括类别、NA）。大对象完整复制有内存成本；任意自定义对象不作普遍隔离保证。
+Only eight obs columns are written: int64 `nCount_{assay}`, `nFeature_{assay}`; float64 `pct_mt/pct_rb/pct_hb` and `pct_mt_unknown/pct_rb_unknown/pct_hb_unknown`. `{assay}` is `RNA` (single-cell, default) or `Spatial`. `Spatial` is used only when `uns['sctidy']['assay'] == 'Spatial'` (written by the spatial readers and by Seurat imports whose assay is named Spatial); in all other cases it is `RNA`. It is not inferred from the data shape. There is no `qc:` prefix, status or per-feature QC. Non-output metadata, old qc: columns, matrices/raw/layers/graphs stay unchanged. In-place mode does not replace any matrix reference. The default copy isolates ordinary nested obs/var/raw.var, uns and native slots (including categories and NA). A full copy of a large object costs memory; there is no general isolation guarantee for arbitrary custom objects.
 
-所选源 var 必须含 qc_mt/qc_ribo/qc_hb；raw 仅查 raw.var，不借主 var 补齐或重排。缺列应先对该 feature 轴注释。flag 允许 bool、numeric 0/1/NA，不接受字符串、complex、inf 或其他数。NA 不能视为 0。
+The var of the selected source must contain qc_mt/qc_ribo/qc_hb. For raw only raw.var is checked; the main var is not used to fill in or reorder it. If columns are missing, annotate that feature axis first. Flags may be bool or numeric 0/1/NA; strings, complex, inf and other numbers are not accepted. NA must not be treated as 0.
 
-- nCount_{assay} = 每细胞所有 counts 总和；nFeature_{assay} = 合并稀疏重复条目并去存储零后，正 counts feature 数。
-- pct_{set} = 100 * sum(counts[flag == 1]) / nCount_{assay}（set: mt、rb（qc_ribo）、hb）。
-- pct_{set}_unknown = 100 * sum(counts[isNA(flag)]) / nCount_{assay}。
-- 部分 NA：已确认成员比例是真实集合比例的下界，不是假定完整集合。部分已知但某 cell 只表达 unknown 时，已确认比例 0、unknown 100。
-- 整类全 NA：已确认比例 NA；非零总量时 unknown 100。全已知空集合：两比例为 0。
-- nCount_{assay}=0：全部六个百分比 NA，nFeature_{assay}=0。百分比是 0–100，不是 0–1。
+- nCount_{assay} = sum of all counts per cell; nFeature_{assay} = number of features with positive counts after merging duplicate sparse entries and removing stored zeros.
+- pct_{set} = 100 * sum(counts[flag == 1]) / nCount_{assay} (set: mt, rb (qc_ribo), hb).
+- pct_{set}_unknown = 100 * sum(counts[isNA(flag)]) / nCount_{assay}.
+- Partial NA: the confirmed-member percentage is a lower bound of the true set percentage; it does not assume the set is complete. If some members are known but a cell expresses only unknown features, the confirmed percentage is 0 and unknown is 100.
+- An entire class all NA: the confirmed percentage is NA; with a non-zero total, unknown is 100. A fully known empty set: both percentages are 0.
+- nCount_{assay}=0: all six percentages are NA and nFeature_{assay}=0. Percentages are on 0–100, not 0–1.
 
-复用 sample_analysis._counts：只接受有限非负整数值（非 bool/complex），全部存储值总量不超过 int64 max 的保守上限；CSR/CSC/稀疏 arrays 支持。只在独立计数副本上 sum_duplicates/eliminate_zeros，不全量 todense，不修改源存储。
+Reuses sample_analysis._counts: it accepts only finite non-negative integer values (not bool/complex), with a conservative upper limit that the total of all stored values does not exceed int64 max. CSR/CSC/sparse arrays are supported. sum_duplicates/eliminate_zeros run only on an independent copy of the counts; there is no full todense and the source storage is not modified.
 
-## registry 与覆盖
+## Registry and overwriting
 
-`uns['sctidy']['qc']` 是 latest-only dict，记录 source、declared_kind、metric_version、每集合已知/未知/成员 feature 数、flag 列、公式和 partial interpretation；不存映射表/DataFrame/不支持的 None 值。已有任一输出列或 qc 记录要求 overwrite=True；非 dict namespace 即使覆盖也拒绝。覆盖只替换八列与 qc 记录，其他 uns/source/defaults 和旧 qc: 命名空间均保留。
+`uns['sctidy']['qc']` is a latest-only dict. It records source, declared_kind, metric_version, the known/unknown/member feature counts of each set, the flag columns, the formulas and the partial interpretation. It does not store mapping tables/DataFrames or unsupported None values. If any output column or a qc record already exists, overwrite=True is required; a non-dict namespace is rejected even when overwriting. Overwriting replaces only the eight columns and the qc record; other uns/sources/defaults and the old qc: namespace are all kept.
 
-root/sources/defaults/登记项必须结构合理。所选登记 kind 非 counts/unknown 拒绝；缺失或 unknown 允许显式 source，只发一次 UserWarning：数值检查不证明原始计数。记录 declared_kind='unknown'，不伪造登记或来源。
+root/sources/defaults/registry entries must be structurally valid. A selected registry kind other than counts/unknown is rejected. A missing or unknown kind allows an explicit source and issues one UserWarning: the numeric check does not prove raw counts. declared_kind='unknown' is recorded; no registry entry or source is invented.
 
-## 可直接执行的合成线性示例
+## Directly runnable synthetic linear example
 
-只用真实内部注释库作参考；表达完全合成。无需读取假路径，不保存分析结果。AnnotateScFeatures 仅注释主 var；raw 有独立轴时应先准备该轴自己的 flag。
+Only the real internal annotation database is used as a reference; the expression is fully synthetic. No fake paths are read, and no analysis results are saved. AnnotateScFeatures annotates only the main var; if raw has its own axis, prepare flags for that axis first.
 
 ```python
 import numpy as np
@@ -43,7 +43,7 @@ from sctidy.object_io import create_sc_object
 from sctidy.sc_features import annotate_sc_features
 from sctidy.sc_qc import calculate_qc
 
-# TP53 / MT-CYB / 明确未知 ID；以下 counts 不是科研数据。
+# TP53 / MT-CYB / an explicitly unknown ID; the counts below are not research data.
 obj = create_sc_object(
     np.array([[2, 3, 5], [0, 0, 4], [0, 0, 0]], dtype=np.int64),
     obs_ids=['synthetic_c1', 'synthetic_c2', 'synthetic_zero'],
@@ -58,9 +58,9 @@ assert qc.meta.nFeature_RNA.tolist() == [3, 1, 0]
 np.testing.assert_allclose(qc.meta.pct_mt, [30., 0., np.nan], equal_nan=True)
 np.testing.assert_allclose(qc.meta.pct_mt_unknown, [50., 100., np.nan], equal_nan=True)
 assert 'nCount_RNA' not in annotated.meta
-# 同实现 wrapper 写法（从未写 QC 的 annotated 出发）
+# Same implementation, wrapper style (starting from annotated, which has no QC written)
 qc_wrapper = annotated.CalculateQC(source='X')
 pd.testing.assert_frame_equal(qc.meta, qc_wrapper.meta)
 ```
 
-Scanpy 版本 `scanpy_workflow.calculate_scanpy_qc`（原名 `calculate_qc`，已更名以免与本函数重名）保留其 bool/nonmissing qc_vars、percent_top、copy 与 qc: 输出及 per-feature scope；与本缺失感知八列接口不同。CalculateQC 本身不实现 PreviewQC、MAD、绘图、percent_top、保存或过滤；过滤由独立 FilterQC API 负责。两者不互为别名。
+The Scanpy version `scanpy_workflow.calculate_scanpy_qc` (formerly `calculate_qc`, renamed to avoid clashing with this function) keeps its bool/nonmissing qc_vars, percent_top, copy and qc: output, and its per-feature scope. It differs from this missing-aware eight-column interface. CalculateQC itself does not implement PreviewQC, MAD, plotting, percent_top, saving or filtering; filtering is handled by the separate FilterQC API. The two are not aliases of each other.

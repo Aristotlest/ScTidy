@@ -1,10 +1,10 @@
 # Offline SQLite Gene Annotation
 
-公开低层转换现为 `convert_gene_ids`；同物种默认行为不变，显式 MGI 人鼠转换与本地构建器见 [GENE_HOMOLOGY.md](GENE_HOMOLOGY.md)。高层 feature annotation 始终使用 `target_species=None`，不转换 QC 物种。
+The public low-level conversion is now `convert_gene_ids`. Its default same-species behaviour is unchanged; explicit MGI human-mouse conversion and the local builder are described in [GENE_HOMOLOGY.md](GENE_HOMOLOGY.md). High-level feature annotation always uses `target_species=None` and does not convert the QC species.
 
-日常分析入口是 [annotate_sc_features](SC_FEATURE_ANNOTATION.md)：调用时只传 `species`，自动按 species 使用模块目录下的内部数据库；不要传数据库路径。低层 `build_gene_annotation_db(source_path, db_path, ...)` 是未来随软件/数据 release 定期维护数据库的开发者工具，建库时允许指定本地源与目标路径；`convert_gene_ids(..., db_path=...)` 的显式路径仅用于维护、开发和合成测试，不属于高层分析 API。当前尚未打包，未来打包后再迁移到 package resources。
+The everyday analysis entry point is [annotate_sc_features](SC_FEATURE_ANNOTATION.md): pass only `species`, and the internal database in the module directory is chosen by species automatically; do not pass a database path. The low-level `build_gene_annotation_db(source_path, db_path, ...)` is a developer tool for maintaining the database regularly with software/data releases; it allows a local source and target path when building. The explicit path of `convert_gene_ids(..., db_path=...)` is only for maintenance, development and synthetic tests and is not part of the high-level analysis API. It is not packaged yet; after packaging it will move to package resources.
 
-无在线更新、cron 或自动下载。当前数据库是 OrgDb release snapshot，不保证与生成 counts 的参考版本一致。支持 Entrez、Ensembl、canonical SYMBOL，不做任意 ID 转换或 alias 扩展；候选不会合并 counts 行。高层只接受 hsa/human、mmu/mouse，缺少内部数据库明确报错，不 fallback。
+There are no online updates, cron jobs or automatic downloads. The current database is an OrgDb release snapshot and is not guaranteed to match the reference version used to generate the counts. Entrez, Ensembl and canonical SYMBOL are supported; there is no arbitrary ID conversion or alias expansion, and candidates never merge counts rows. The high level accepts only hsa/human and mmu/mouse. A missing internal database raises an explicit error, with no fallback.
 
 ## Synthetic, executable OrgDb-shaped example
 
@@ -66,11 +66,11 @@ build_gene_annotation_db('<R library>/org.Hs.eg.db/extdata/org.Hs.eg.sqlite', 'a
 build_gene_annotation_db('<R library>/org.Mm.eg.db/extdata/org.Mm.eg.sqlite', 'annotations/mmu.sqlite', species='mouse', source_version='3.20.0')
 ```
 
-日常调用不指定路径：`annotate_sc_features(obj, species='human', strip_ensembl_version=True)`。源代码目录中的内部库随软件/数据 release 更新；不自动联网更新。
+Everyday calls do not give a path: `annotate_sc_features(obj, species='human', strip_ensembl_version=True)`. The internal databases in the source directory are updated with software/data releases; they are not updated online automatically.
 
-`convert_gene_ids` returns native DataFrame with `gene_symbol`, preserves repeated queries/candidates and returns NA for misses. Auto checks canonical symbol first, then species-specific Ensembl prefix and numeric Entrez; it does not guess aliases. Explicit `from_type` is available. Version stripping is Ensembl-only, species-scoped, and union-preserves normalization collisions. Exact lookup remains default. Indexed exact/normalized ID columns and parameterized bounded IN batches avoid repeated full-table scans. The reported 44.46 MiB/25.35 MiB sizes and 0.732 s/0.687 s median times for three 30,000-ID queries are measurements of the old OrgDb 3.20.0 snapshot only, not the current databases. Timings measure database lookup only, not object copying, and are not a general performance guarantee. Source is opened read-only; output is an independent minimal mapping database. `annotate_sc_features` records provenance in the existing feature annotation registry and does not store query results or alter feature IDs/counts. 高层注释只使用内部 SQLite；低层显式路径只供维护和测试。
+`convert_gene_ids` returns native DataFrame with `gene_symbol`, preserves repeated queries/candidates and returns NA for misses. Auto checks canonical symbol first, then species-specific Ensembl prefix and numeric Entrez; it does not guess aliases. Explicit `from_type` is available. Version stripping is Ensembl-only, species-scoped, and union-preserves normalization collisions. Exact lookup remains default. Indexed exact/normalized ID columns and parameterized bounded IN batches avoid repeated full-table scans. The reported 44.46 MiB/25.35 MiB sizes and 0.732 s/0.687 s median times for three 30,000-ID queries are measurements of the old OrgDb 3.20.0 snapshot only, not the current databases. Timings measure database lookup only, not object copying, and are not a general performance guarantee. Source is opened read-only; output is an independent minimal mapping database. `annotate_sc_features` records provenance in the existing feature annotation registry and does not store query results or alter feature IDs/counts. High-level annotation uses only the internal SQLite; the low-level explicit path is only for maintenance and testing.
 
-## `map_gene_ids`：SYMBOL / ENSEMBL / ENTREZID / UNIPROT 互转
+## `map_gene_ids`: converting between SYMBOL / ENSEMBL / ENTREZID / UNIPROT
 
 ```python
 from sctidy.gene_annotation_db import map_gene_ids
@@ -78,21 +78,21 @@ from sctidy.gene_annotation_db import map_gene_ids
 m = map_gene_ids(['TP53', 'EGFR'], from_type='SYMBOL', to_type='UNIPROT', species='human')
 ```
 
-- 所有方向都经 Entrez GeneID 中转：SYMBOL/ENSEMBL/ENTREZID 来自 OrgDb 3.24.6 快照；UNIPROT 只用 reviewed（UniProtKB/Swiss-Prot）条目，取自 UniProt release 2026_04 官方 `by_organism/*_idmapping_selected.tab.gz`。源文件、URL、Last-Modified 与 sha256 记录在 `annotations/uniprot_idmapping.sources.json`，本地副本在 `annotations/releases/20261201-uniprot-2026_04/`（不入库）。两个来源版本不同，少数 UniProt GeneID 不在 OrgDb 中（human 0、mouse 2），其统计写在快照 metadata `uniprot_stats`。
-- 精确、大小写敏感查找；SYMBOL 只认官方符号，不扩展 alias。ENSEMBL 输入总是先去掉末尾 `.版本号` 再查，`from_id` 保留原样。
-- 输出长表 `from_id`、`to_id`，保持输入顺序与输入重复；一对多每个目标一行。未映射的 ID 保留一行、`to_id` 缺失，并给一条汇总 `UserWarning`（`bitr` 则直接丢弃）。
-- 多对多控制：中转后在函数内对每个输入 ID 的目标去重，中间经过多少个 Entrez 都不会让行数相乘；输出行数不超过"输入 ID 数 × 各自不同目标数"。
+- Every direction goes through the Entrez GeneID. SYMBOL/ENSEMBL/ENTREZID come from the OrgDb 3.24.6 snapshot. UNIPROT uses only reviewed (UniProtKB/Swiss-Prot) entries, taken from the official UniProt release 2026_04 `by_organism/*_idmapping_selected.tab.gz`. Source files, URLs, Last-Modified and sha256 are recorded in `annotations/uniprot_idmapping.sources.json`, and the local copies are in `annotations/releases/20261201-uniprot-2026_04/` (not committed). The two sources have different versions, and a few UniProt GeneIDs are not in OrgDb (human 0, mouse 2); these statistics are written in the snapshot metadata `uniprot_stats`.
+- Lookup is exact and case-sensitive. SYMBOL accepts only official symbols, with no alias expansion. ENSEMBL input always has a trailing `.version` removed before lookup; `from_id` keeps the original value.
+- The output is a long table with `from_id` and `to_id`, keeping input order and input duplicates; one-to-many gives one row per target. An unmapped ID keeps one row with a missing `to_id`, and one summary `UserWarning` is issued (`bitr` drops them instead).
+- Many-to-many control: after going through Entrez, targets are de-duplicated per input ID inside the function, so the number of intermediate Entrez IDs never multiplies the rows. The number of output rows is at most "number of input IDs × number of distinct targets of each".
 
-合并到其他表时避免多对多膨胀：
+Avoid many-to-many inflation when merging into other tables:
 
 ```python
-# 输入列表有重复 ID 时去掉重复对
+# Drop duplicate pairs when the input list has duplicate IDs
 m = m.drop_duplicates(['from_id', 'to_id'])
-# 先把一对多折叠为一格（与 ORA genes 列同一 "/" 惯例），合并就是严格多对一
+# First collapse one-to-many into one cell (same "/" convention as the ORA genes column), so the merge is strictly many-to-one
 collapsed = (m.dropna(subset=['to_id']).groupby('from_id', sort=False)['to_id']
               .agg('/'.join).rename('uniprot').reset_index())
 table = de_table.merge(collapsed, left_on='gene', right_on='from_id', how='left',
-                       validate='many_to_one')   # 意外多对多会直接报错
+                       validate='many_to_one')   # an unexpected many-to-many raises an error immediately
 ```
 
-只有数据库带 `xref` 表（`metadata.xref_schema_version = '1'`）时可用；UNIPROT 方向还需建库时传入 `uniprot_path`、`uniprot_reviewed_path`、`uniprot_version`，否则报错并给出重建提示。
+Available only when the database has an `xref` table (`metadata.xref_schema_version = '1'`). The UNIPROT direction also needs `uniprot_path`, `uniprot_reviewed_path` and `uniprot_version` to be passed when building the database; otherwise an error is raised with a hint on how to rebuild.

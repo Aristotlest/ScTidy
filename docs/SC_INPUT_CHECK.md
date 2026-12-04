@@ -1,38 +1,38 @@
-# 基础输入检查
+# Basic input check
 
-这是基础流程第 1 项，唯一职责是对单细胞输入做只读、问题导向的结构检查。它不执行注释、QC、doublet、过滤、物种推断、ID 转换或下游分析。
+This is item 1 of the basic workflow. Its only job is a read-only, problem-oriented structural check of single-cell input. It does not do annotation, QC, doublet detection, filtering, species inference, ID conversion or downstream analysis.
 
-## 接口与问题表
+## Interface and issue table
 
 ```python
 check_sc_input(data, *, source=None, sample_column=None, library_column=None,
                gene_symbol_column=None, species=None, cell_calling='unknown')
 ```
 
-`data` 可以是原生 `anndata.AnnData` 或 `ScTidyObject`。返回原生 `pandas.DataFrame`，列且仅列为：
+`data` can be a native `anndata.AnnData` or a `ScTidyObject`. It returns a native `pandas.DataFrame` with exactly these columns:
 
-| 列 | 含义 |
+| Column | Meaning |
 |---|---|
-| `severity` | `error`、`warning` 或 `info` |
-| `check` | 稳定的检查名称 |
-| `message` | 简洁原因和计数，不放 barcode 或大列表 |
-| `n_affected` | 可定量影响数；未知为 pandas nullable `Int64` 的 `NA`，不以 0 代替 |
+| `severity` | `error`, `warning` or `info` |
+| `check` | a stable check name |
+| `message` | a short reason and count; no barcodes or large lists |
+| `n_affected` | the quantifiable number affected; when unknown it is `NA` of pandas nullable `Int64`, not 0 |
 
-没有问题的检查不会产生成功行；空表只表示本函数没有发现问题，不表示输入通过，也不表示下游 ready。函数不打印、不发 `warnings.warn`，不把问题保存到输入对象。`sc_input.CheckScInput` 是同一函数别名；`ScTidyObject.CheckScInput` 是局部导入转发。
+Checks without problems produce no success rows. An empty table only means this function found no problems; it does not mean the input passed, and it does not mean it is ready for downstream steps. The function does not print, does not call `warnings.warn`, and does not save problems into the input object. `sc_input.CheckScInput` is an alias of the same function; `ScTidyObject.CheckScInput` forwards through a local import.
 
-## 来源与矩阵
+## Source and matrix
 
-`source` 只能是 `X`、`layer:<name>` 或 `raw`。省略时只读取 `uns['sctidy']['defaults']['source']`；缺失或损坏会报告问题，不猜 `X`、counts layer 或文件名。明确 source 即使没有 registry 也可以检查，但 provenance 为 unknown warning。registry 的 `kind='counts'` 只是上游来源声明，不是科学真实性证明；矩阵像整数或层名为 `counts` 都不改变这一点。已登记的非 counts 来源（例如 `log_normalized`）报告 error，不自动 register。
+`source` can only be `X`, `layer:<name>` or `raw`. When omitted, only `uns['sctidy']['defaults']['source']` is read; if that is missing or broken, a problem is reported, and `X`, a counts layer or a file name is never guessed. An explicit source can be checked even without a registry, but provenance gives an unknown warning. `kind='counts'` in the registry is only an upstream declaration of source, not proof of scientific truth; a matrix that looks like integers or a layer named `counts` does not change this. A registered non-counts source (for example `log_normalized`) is reported as an error and is not registered automatically.
 
-只支持内存中的 NumPy 和 SciPy sparse 矩阵。backed 对象报告明确 error，绝不读取或加载矩阵；lazy/Dask/其他矩阵报告 unsupported，绝不隐式 `np.asarray` 或触发计算。稀疏矩阵先复制 COO 检查原始 stored entries，再在复制品中转 CSR、合并重复项并复查；不 dense、不修改输入。检查有限、非负、非 bool/complex/string 的实数计数，整数 float 有效，零有效；不计算总 count、检测基因数或比例，不删除细胞。
+Only in-memory NumPy and SciPy sparse matrices are supported. Backed objects get an explicit error, and the matrix is never read or loaded. lazy/Dask/other matrices are reported as unsupported, and there is never an implicit `np.asarray` or triggered computation. For sparse matrices, a COO copy is made first to check the original stored entries; the copy is then converted to CSR, duplicates are merged, and it is checked again. There is no densifying and no modification of the input. It checks for finite, non-negative real counts that are not bool/complex/string; integer-valued floats are valid, and zero is valid. It does not compute total counts, numbers of detected genes or proportions, and does not remove cells.
 
-观测和所选 source 的 feature ID 必须是唯一、非空、非缺失字符串；检查空轴和 shape mismatch。`raw` 使用 `raw.var`/`raw.var_names`，可以和 `adata.var` 有不同 feature 轴。obs metadata 列名也检查合法、唯一；显式 sample/library/symbol 列缺失或值缺失、空白、非法时报告 error。数值身份值可用且不改值。未提供 sample/library 时只给 info，不把 `orig.ident`、sample、library、donor 互相猜成同一身份；不存在 library 只提示 capture-based doublet 检查需要补充信息。
+Observation IDs and the feature IDs of the selected source must be unique, non-empty, non-missing strings; empty axes and shape mismatches are checked. `raw` uses `raw.var`/`raw.var_names` and may have a different feature axis from `adata.var`. obs metadata column names are also checked to be valid and unique. Explicit sample/library/symbol columns that are missing, or with missing, blank or invalid values, are reported as errors. Numeric identity values are allowed and are not changed. When sample/library are not given, only info is reported; `orig.ident`, sample, library and donor are never guessed to be the same identity. A missing library only gives a hint that capture-based doublet checks need more information.
 
-`species` 只接受 `human`、`mouse` 或 `None`；None 是 unknown info。`gene_symbol_column` 未提供时不猜 `var_names` 是 SYMBOL；提供时只检查所选 var 列，重复 symbol 合法。`cell_calling` 只接受 `unknown`、`filtered`、`raw_droplets`：unknown 给 info，raw droplets 给 warning，filtered 只记录调用者声明，不验证。
+`species` accepts only `human`, `mouse` or `None`; None gives an unknown info. When `gene_symbol_column` is not given, `var_names` are not guessed to be SYMBOL; when it is given, only the selected var column is checked, and duplicate symbols are valid. `cell_calling` accepts only `unknown`, `filtered` or `raw_droplets`: unknown gives info, raw droplets gives a warning, and filtered only records the caller's declaration without verifying it.
 
-## 合成调用
+## Synthetic call
 
-以下示例完整在线性构造输入，不读取真实科研数据：
+The example below builds its input fully and linearly and does not read real research data:
 
 ```python
 import anndata as ad
@@ -70,6 +70,6 @@ issues = check_sc_input(
 print(issues)
 ```
 
-检查结束后 `adata.obs`、`adata.var`、`adata.X`、layers、raw、obsm、obsp 和 uns 都保持调用前内容。后续 QC、注释和 doublet 流程必须获得单独范围确认。
+After the check, `adata.obs`, `adata.var`, `adata.X`, layers, raw, obsm, obsp and uns all keep their content from before the call. Later QC, annotation and doublet steps need a separate scope confirmation.
 
-相关对象与导入契约见 [OBJECT_IMPORT.md](OBJECT_IMPORT.md)，公开 API 索引见 [API_REFERENCE.md](API_REFERENCE.md)。
+For the related object and import contracts see [OBJECT_IMPORT.md](OBJECT_IMPORT.md); the public API index is in [API_REFERENCE.md](API_REFERENCE.md).

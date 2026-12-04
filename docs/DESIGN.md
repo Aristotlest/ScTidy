@@ -46,60 +46,60 @@ External vendor executables (Cell Ranger, STAR, Space Ranger, SAW) run as separa
 
 Parallel execution is planned for a later release. Internal parallel paths (joblib in the GRN and CellPhoneDB ports, the vendored pyUCell chunk executor) are kept but are not reachable from the public API in this release.
 
-## 不破坏的数据契约
+## Data contracts that must not be broken
 
-- AnnData 是当前单细胞原生容器；未来可选 MultiOmics 使用 MuData。可选门面不替代标准容器，不新增自定义异常。
-- obs/var 是权威 metadata；对外表格默认使用原生 pandas.DataFrame，不新增 Tibble/自定义包装容器，不维护第二份数据。
-- ID 必须唯一、非缺失、非空白字符串；symbol 不替代 feature ID。
-- sample、library、patient 不自动等同，生物单位由用户声明。
-- X 不自动代表 counts，raw 不自动代表原始计数且可有不同 feature 轴。
-- source 显式选 X/layer/raw；layer 写入目标与 source 不混用。
-- NA、有效零、未观察组合不同，不能填假零或字符串化缺失。
-- 稀疏矩阵不默认全量 dense；fetch/DE 的预算不是总内存限制。
-- HVG 只标记，不删除 feature。
-- get 只读；set 明确 ID 对齐、覆盖和部分写入策略。
-- inplace=True 的写操作返回同一 AnnData；inplace=False（默认）返回独立对象。构造器和只读 accessor 的 copy 不变。
-- view 原位写拒绝；backed 应显式 to_memory，禁止隐式磁盘加载/写入。
-- subset 返回副本，raw feature 轴遵循 AnnData 例外。
-- 继承图是诱导子图，旧 uns 不自动有效；调用方需重评估。
-- 普通嵌套 metadata 隔离不等于任意自定义对象或全部 uns 保证。
-- 验证/候选提交边界失败不半写，不承诺内存耗尽、并发、磁盘事务或恶意对象副作用回滚。
-- 原生对象可被用户直接修改，无全局保护、全面自动审计或自动失效追踪。
+- AnnData is the current native single-cell container; optional future MultiOmics support will use MuData. The optional facade does not replace the standard containers, and no custom exceptions are added.
+- obs/var are the authoritative metadata. Public tables are native pandas.DataFrame by default; no Tibble or custom wrapper container is added, and no second copy of the data is maintained.
+- IDs must be unique, non-missing, non-blank strings; a symbol does not replace the feature ID.
+- sample, library and patient are not treated as the same thing automatically; the biological unit is declared by the user.
+- X does not automatically mean counts. raw does not automatically mean raw counts and may have a different feature axis.
+- source explicitly selects X/layer/raw; the layer write target and source are not mixed.
+- NA, a real zero and an unobserved combination are different; do not fill in fake zeros or turn missing values into strings.
+- Sparse matrices are not made fully dense by default; the budgets of fetch/DE are not total memory limits.
+- HVG only marks features; it does not delete them.
+- get is read-only; set states its ID alignment, overwrite and partial-write policy explicitly.
+- A write operation with inplace=True returns the same AnnData; inplace=False (default) returns an independent object. The copy behaviour of constructors and read-only accessors is unchanged.
+- In-place writes on views are rejected; backed objects should be converted with an explicit to_memory, and implicit disk loading/writing is forbidden.
+- subset returns a copy; the raw feature axis follows the AnnData exception.
+- Inherited graphs are induced subgraphs, and old uns results are not automatically valid; the caller must re-evaluate them.
+- Isolation of ordinary nested metadata is not a guarantee for arbitrary custom objects or for all of uns.
+- A failure at the validation/candidate commit boundary leaves no partial writes. There is no promise of rollback for out-of-memory, concurrency, disk transactions or side effects of malicious objects.
+- Native objects can be modified directly by the user. There is no global protection, comprehensive automatic audit or automatic invalidation tracking.
 
-## 表格接口
+## Table interface
 
-- pandas 是默认表格底座；轻量 tidy 函数接收/返回原生 DataFrame，配合现有 `>>>`，不另建包装容器。
-- DataFrame 表格操作统一为 `sctidy.verbs`（同时接受 ScTidyObject/AnnData 与 pandas DataFrame）：filter/select/mutate/arrange/distinct/rename/slice_head/slice_sample/count/group_by/summarise/join/separate/unite 及值函数 case_when/recode/coalesce/str_c/n；纯 pandas 核心在私有 `_tidy_frame.py`，对象侧与公开签名在 `verbs.py`。只取 dplyr 中常用且语义明确的部分，并在易出错处收紧（join 默认检查 many-to-one、NA 键不匹配、键类型须一致；recode 检查不存在的键；混合值类型报错）。`tidy_table.py` 只保留共享的元数据拷贝/校验辅助。bind_rows、pivot_longer、pivot_wider 只接受 DataFrame（拼接时值类型须一致、行名须唯一；pivot_wider 重复组合报错），对象先取 `obj.meta` 或 `fetch`。
-- AnnData、稀疏矩阵、Scanpy、DESeq2/edgeR 移植保持原生科研计算；不为表格风格全量 dense 或复制全矩阵。
-- 表格操作须明确 ID 对齐、NA 与有效 0、分类水平、行序、分组 NA 与未观察组合的语义；join 须明确键基数、未匹配项与行数膨胀的检查和处理；写入须显式按 ID 回填，不隐式回写。
-- 后续不把 tidypyrs 引入或保留为项目必需依赖，也不为其专门转换类型。
-- `get_metadata/get_features/get_embedding/fetch_data/summarize_composition` 输出 pandas；前三者没有 `format` 参数，`fetch_data/summarize_composition` 仅接受 `format='pandas'`。写入输入仅接受原生 pandas.DataFrame，其他表格需调用方显式转换。
-- 项目不直接依赖或导入 tidypyrs、polars、pyarrow，不提供兼容转换。第三方依赖内部可选使用 pyarrow 不构成本项目直接依赖。
-- tidy 操作每次返回独立 DataFrame，保留 index、行序及 pandas dtype；普通 object metadata 尽力逐格 deepcopy。pandas `deep=True` 本身不递归复制任意嵌套自定义对象，本 API 同样不承诺此类对象的递归隔离。
+- pandas is the default table foundation. Lightweight tidy functions accept/return native DataFrames and work with the existing `>>>`; no separate wrapper container is built.
+- DataFrame table operations are unified in `sctidy.verbs` (which accepts both ScTidyObject/AnnData and pandas DataFrame): filter/select/mutate/arrange/distinct/rename/slice_head/slice_sample/count/group_by/summarise/join/separate/unite and the value functions case_when/recode/coalesce/str_c/n. The pure pandas core is in the private `_tidy_frame.py`; the object side and public signatures are in `verbs.py`. Only the commonly used, clearly defined parts of dplyr are taken, and they are made stricter where mistakes are easy (join checks many-to-one by default, NA keys do not match, key types must match; recode checks for keys that do not exist; mixed value types raise an error). `tidy_table.py` keeps only shared metadata copy/validation helpers. bind_rows, pivot_longer and pivot_wider accept only DataFrames (when binding, value types must match and row names must be unique; pivot_wider raises an error on duplicate combinations); for objects, take `obj.meta` or `fetch` first.
+- AnnData, sparse matrices, Scanpy and the DESeq2/edgeR ports keep native scientific computation; matrices are not made fully dense or fully copied just for table style.
+- Table operations must state the semantics of ID alignment, NA versus a real 0, categorical levels, row order, NA in groups and unobserved combinations. join must state how key cardinality, unmatched items and row-count inflation are checked and handled. Writes must fill back explicitly by ID; there is no implicit write-back.
+- tidypyrs will not be introduced or kept as a required project dependency, and no type conversions are written specially for it.
+- `get_metadata/get_features/get_embedding/fetch_data/summarize_composition` output pandas. The first three have no `format` parameter; `fetch_data/summarize_composition` accept only `format='pandas'`. Write inputs accept only native pandas.DataFrame; other tables must be converted explicitly by the caller.
+- The project does not depend on or import tidypyrs, polars or pyarrow directly, and provides no compatibility conversion. Optional internal use of pyarrow by third-party dependencies is not a direct dependency of this project.
+- Each tidy operation returns an independent DataFrame and keeps the index, row order and pandas dtypes; ordinary object metadata is deep-copied cell by cell on a best-effort basis. pandas `deep=True` itself does not recursively copy arbitrary nested custom objects, and this API likewise does not promise recursive isolation of such objects.
 
-## 推断与展示边界
+## Limits of inference and display
 
-- 组成仅描述，不把 cells 当独立重复。
-- 设计 full_rank 不是统计充分性或效应可估性的完整证明。
-- 独立 DE 拒绝重复主体；配对 DE 要求每主体每条件恰一个样本。
-- 两重复/两 pair 只是硬下限，不保证功效、因果或真实科学适用性。
-- DE 保留全 source feature、未拟合真实 NA、Cook/独立过滤 NA。
-- BH 只当前 group/contrast 后端可检验及独立过滤集合，不跨组。
-- DESeq2 移植的 parametric trend 失败时按 DESeq2 自动改用 `fitType="local"`（locfit 1.5-9.12 local trend，已移植，`sctidy/_vendor/deseq2/_locfit.py`）并发出 UserWarning；适配器不额外重试。
-- attrs 及最新 uns 配置仅便利，不是永久审计轨迹。
-- UMAP 是探索展示、Leiden 是图 partition，不自动注释细胞类型。
-- 表达阈值比例不等于生物检测率或 marker 推断。
-- 绘图不 show/save，不改生产 backend/rcParams；调用方管理 Figure。
+- Composition is descriptive only; cells are not treated as independent replicates.
+- A full_rank design is not a complete proof of statistical adequacy or of effect estimability.
+- Independent DE rejects repeated subjects; paired DE requires exactly one sample per subject per condition.
+- Two replicates/two pairs is only a hard minimum; it does not guarantee power, causality or real scientific applicability.
+- DE keeps all source features, real NA from unfitted features, and NA from Cook's/independent filtering.
+- BH is applied only to the set that the current group/contrast backend can test and that passes independent filtering; it is not applied across groups.
+- When the parametric trend of the DESeq2 port fails, it switches automatically to `fitType="local"` as DESeq2 does (locfit 1.5-9.12 local trend, ported, `sctidy/_vendor/deseq2/_locfit.py`) and issues a UserWarning; the adapter does not retry further.
+- attrs and the latest uns configuration are only conveniences; they are not a permanent audit trail.
+- UMAP is an exploratory display and Leiden is a graph partition; neither annotates cell types automatically.
+- The fraction above an expression threshold is not a biological detection rate or a marker inference.
+- Plotting does not show/save and does not change the production backend/rcParams; the caller manages the Figure.
 
-## 交互契约
+## Interactive contract
 
-- 启用必须单独一个 cell，然后才可输入 >>>；结束显式 disable。
-- RHS 必须调用，上游默认首参数，单个直接 _ 可定位。
-- 原生 >>、字符串、注释保持原义，可信源码单次顺序求值。
-- 关闭原位恢复可识别自有 guard，保留第三方元素，不恢复旧列表快照。
-- 第三方保留的 wrapper 关闭后仅委托原函数。
-- pipeline_enabled 检查直接 hook 身份，不证明所有扩展/前端行为。
-- shell_futures=False 创建新 compiler，不支持 >>>。
-- 含 >>> 的 cell 优先管道，不能同时依赖 doctest 提示符剥除。
-- IPython 原生 Unicode 分隔符完整性探测限制不由本适配修复。
-- Positron、任意扩展、自定义 compiler 未作普遍兼容承诺。
+- Enabling must be done in a cell of its own, and only then can >>> be typed; finish with an explicit disable.
+- The RHS must be a call. By default the upstream value is the first argument; a single direct _ can set its position.
+- Native >>, strings and comments keep their original meaning; trusted source code is evaluated once, in order.
+- Disabling restores in place the guards it can recognize as its own, keeps third-party elements, and does not restore an old list snapshot.
+- Wrappers that third parties keep only delegate to the original function after disabling.
+- The pipeline_enabled check inspects the identity of the direct hook; it does not prove the behaviour of all extensions/front ends.
+- shell_futures=False creates a new compiler and does not support >>>.
+- In a cell that contains >>>, the pipeline takes precedence; such a cell cannot also rely on doctest prompt stripping.
+- Limits of IPython's native Unicode separator integrity detection are not fixed by this adapter.
+- No general compatibility promise is made for Positron, arbitrary extensions or custom compilers.

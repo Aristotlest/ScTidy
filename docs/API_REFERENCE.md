@@ -1,8 +1,8 @@
-# 当前权威 API 参考
+# Current authoritative API reference
 
-覆盖接口：UCell、manual annotation、exact barcode transfer、RCTD 默认 `overwrite=True`；overwrite 不控制 inplace。新增 `sc_annotation.annotate_clusters`（R original/unassigned 规则）、`monocle2_differential.add_monocle2_custom_group`（State 映射）、`monocle3_trajectory.map_umap_to_monocle3`（cell_id/UMAP_1/UMAP_2 CSV）、`sc_qc.add_qc_metrics`（hsa/mm pattern 百分比），均有 PascalCase 同函数别名。CSV 默认取交集且按输入 cell 顺序；inplace 要求完整覆盖，保留其他 reductions。UMAP/QC/Monocle3 的分面参数为 `facet_n_columns`，UMAP/spatial 拼图参数为 `plot_n_columns`，不保留旧 n_columns 兼容参数。公开签名以 AST [manifest](api_manifest.json) 为准。
+Covered interfaces: UCell, manual annotation, exact barcode transfer, and RCTD default to `overwrite=True`; overwrite does not control inplace. New: `sc_annotation.annotate_clusters` (R original/unassigned rule), `monocle2_differential.add_monocle2_custom_group` (State mapping), `monocle3_trajectory.map_umap_to_monocle3` (cell_id/UMAP_1/UMAP_2 CSV) and `sc_qc.add_qc_metrics` (hsa/mm pattern percentages); each has a PascalCase alias for the same function. CSV input takes the intersection by default and follows the input cell order; inplace requires full coverage and keeps other reductions. The facet parameter for UMAP/QC/Monocle3 is `facet_n_columns`; the panel-grid parameter for UMAP/spatial is `plot_n_columns`. The old n_columns compatibility parameter is not kept. The AST [manifest](api_manifest.json) is the authority for public signatures.
 
-常用入口的 source/尺度、返回类型、默认复制与 inplace 身份、overwrite/异常、seed 传播及后端逐函数核验见 [COMMON_API_SEMANTICS.md](COMMON_API_SEMANTICS.md)；附实际签名与 [线性合成教程](../examples/common_api_semantics_linear.py)。该表为限定入口合同，不代表全仓 API 审查；公开签名未更改。
+For common entry points, per-function checks of source/scale, return type, default copy and inplace identity, overwrite/errors, seed propagation and backend are in [COMMON_API_SEMANTICS.md](COMMON_API_SEMANTICS.md), with actual signatures and a [linear synthetic tutorial](../examples/common_api_semantics_linear.py). That table is a contract for a limited set of entry points; it is not a review of the whole repository API. Public signatures were not changed.
 
 ## Tidy verbs on ScTidyObject metadata
 
@@ -148,45 +148,45 @@ filters and bulk use the sparse matrix, and only spots x marker-genes are made d
 results are bit-identical for every value that does not raise.
 Contract, numerical oracle deviations and runnable example: [SPATIAL_RCTD.md](SPATIAL_RCTD.md).
 
-STARsolo plan/run 接受 `samtools='samtools'`；`fastq_to_object` 的 `samtools` 参数会透传至 STARsolo BAM quickcheck、索引与 idxstats 验证。签名清单与 `docs/api_manifest.json` 使用 `scripts.source_inventory.inventory()` 生成。
+STARsolo plan/run accept `samtools='samtools'`; the `samtools` argument of `fastq_to_object` is passed through to the STARsolo BAM quickcheck, indexing and idxstats checks. The signature list and `docs/api_manifest.json` are generated with `scripts.source_inventory.inventory()`.
 
-独立模块；以下清单按 AST 本地定义生成并由 inspect 回归核对。导入的函数、类（如 get_expression 在 DE 中、check_sample_design 在 paired 中）不是该模块重新导出的 API。私有下划线名称及 HVG_COLUMNS 等实现常量不构成科学 API。
+Independent modules. The lists below are generated from local AST definitions and checked by an inspect regression test. Imported functions and classes (such as get_expression in DE, check_sample_design in paired) are not APIs re-exported by that module. Private underscore names and implementation constants such as HVG_COLUMNS are not scientific APIs.
 
-参数分工：sample_column 是 obs/样本表的列选择，sample_id 是 pseudobulk 样本标识字段；groupby 是细胞分组列，group 是 DE 的一个精确组值；features 是展示请求，feature_ids 是矩阵轴选择；layer 是 normalize 的写入目标，source 是读取来源；reduction 是 neighbors 输入表示（obsm['X_<reduction>']），neighbors_key 是 UMAP/Leiden 输入图配置。
+Parameter roles: sample_column selects a column in obs/the sample table, while sample_id is the pseudobulk sample identifier field; groupby is the cell grouping column, while group is one exact group value for DE; features is a display request, while feature_ids selects along the matrix axis; layer is the write target of normalize, while source is the read source; reduction is the neighbors input representation (obsm['X_<reduction>']), while neighbors_key is the input graph configuration for UMAP/Leiden.
 
-## CellPhoneDB statistical（独立接口）
+## CellPhoneDB statistical (independent interface)
 
 ```python
 run_cellphonedb_statistical(data, *, source, groupby, species, counts_data, database_zip, n_permutations=1000, threshold=0.1, p_value_cutoff=0.05, n_jobs=1, random_seed=42, memory_budget_mb=None)
 ```
 
-定义于 `sc_cellphonedb`，仅 human、本地数据库；source 显式选择 X/layer/raw（raw 使用自身 gene axis），
-要求现有 `log1p_normalized` 登记，不执行 normalization。完整保留 native 返回与四个支持表，
-不接入 facade/pipeline；统计由 CellPhoneDB 5.0.1 的原生移植 `sctidy._cellphonedb_native` 在内存中计算（不导入 cellphonedb，oracle 测试逐位一致；本版本只支持 n_jobs=1），不写临时或最终结果文件。
-CPDB 5.0.1 未提供 active TF 时，两个 CellSign 空结果可能为 `pd.DataFrame` **类对象**哨兵而非实例。
-`memory_budget_mb` 使用 MiB，是扫描前检查的单矩阵下界、不是硬 RSS 限制。
-原生未校正 p 值不是 FDR；细胞标签置换不等于生物学重复推断。categorical shuffle 与上游 RNG 序列一致，
-保留上游警告；不据此声称完整置换分布或生物结论已验证。
-`tidy_cellphonedb_interactions(significant_means, *, separator='|')` 将原生宽表 significant_means 转为显著互作 long DataFrame（丢弃 NaN/0）；`plot_cellphonedb_interactions(interactions, *, top_n=20, ax=None)` 返回 top_n 最大 mean 的条形图 Axes。两者为 py_scripts `tidy_significant_interactions` / `plot_cpdb_interactions` 的移植，不保存、不改输入。
-详见 [CELLPHONEDB.md](CELLPHONEDB.md)。
+Defined in `sc_cellphonedb`; human only, local database only. source explicitly selects X/layer/raw (raw uses its own gene axis).
+An existing `log1p_normalized` registration is required; no normalization is performed. The native return value and the four support tables are kept in full.
+Not connected to the facade/pipeline. Statistics are computed in memory by `sctidy._cellphonedb_native`, a native port of CellPhoneDB 5.0.1 (cellphonedb is not imported; oracle tests match bit for bit; this release supports only n_jobs=1). No temporary or final result files are written.
+When CPDB 5.0.1 has no active TF, the two empty CellSign results can be the `pd.DataFrame` **class object** as a sentinel rather than an instance.
+`memory_budget_mb` is in MiB. It is a lower bound for a single matrix, checked before scanning; it is not a hard RSS limit.
+The native uncorrected p-values are not FDR; permuting cell labels is not inference over biological replicates. The categorical shuffle matches the upstream RNG sequence,
+and upstream warnings are kept. This does not claim that the full permutation distribution or any biological conclusion has been validated.
+`tidy_cellphonedb_interactions(significant_means, *, separator='|')` turns the native wide significant_means table into a long DataFrame of significant interactions (NaN/0 dropped); `plot_cellphonedb_interactions(interactions, *, top_n=20, ax=None)` returns a bar-chart Axes of the top_n interactions with the largest mean. Both are ports of py_scripts `tidy_significant_interactions` / `plot_cpdb_interactions`; they do not save and do not modify their input.
+See [CELLPHONEDB.md](CELLPHONEDB.md).
 
-## Feature CV（只读描述性统计）
+## Feature CV (read-only descriptive statistics)
 
 ```python
 feature_cv(data, *, source, feature_ids=None, max_values=1000000)
 ```
 
-定义于 `feature_statistics`，仅内存 AnnData/ScTidyObject；显式 X/layer/raw（raw 独立 feature axis）。返回 `feature_id/n_observations/n_valid/mean/sd/cv/status` 单表；SciPy variation 使用 ddof=1、忽略 NA，有效 0 计入。零均值及不足两个有效值时 CV 为 NaN，负均值保留 signed CV 并标记 negative_mean。预算在矩阵扫描/复制前校验，CSR/CSC 仅逐 feature 有界 densify；不修改对象，不自动保存或绘图。细胞级结果仅描述异质性，不是生物学重复推断。详见 [FEATURE_STATISTICS.md](FEATURE_STATISTICS.md)。
+Defined in `feature_statistics`; in-memory AnnData/ScTidyObject only; explicit X/layer/raw (raw has its own feature axis). Returns a single table `feature_id/n_observations/n_valid/mean/sd/cv/status`. SciPy variation uses ddof=1 and ignores NA; valid zeros are counted. CV is NaN for zero mean or fewer than two valid values; a negative mean keeps the signed CV and is flagged negative_mean. The budget is checked before any matrix scan/copy; CSR/CSC are densified only one feature at a time within bounds. The object is not modified, and nothing is saved or plotted automatically. Cell-level results only describe heterogeneity; they are not inference over biological replicates. See [FEATURE_STATISTICS.md](FEATURE_STATISTICS.md).
 
-## 基础输入检查
+## Basic input check
 
 ```python
 check_sc_input(data, *, source=None, sample_column=None, library_column=None, gene_symbol_column=None, species=None, cell_calling='unknown')
 ```
 
-`sc_input` 返回原生 pandas 问题表，固定列为 `severity/check/message/n_affected`；只读检查原生 AnnData 或 ScTidyObject，不推断 counts、不执行 QC/注释/doublet。`ScTidyObject.CheckScInput` 是同实现转发。完整问题语义见 [SC_INPUT_CHECK.md](SC_INPUT_CHECK.md)。
+`sc_input` returns a native pandas issue table with fixed columns `severity/check/message/n_affected`. It only reads native AnnData or ScTidyObject; it does not infer counts and does not run QC/annotation/doublet detection. `ScTidyObject.CheckScInput` forwards to the same implementation. Full issue semantics: [SC_INPUT_CHECK.md](SC_INPUT_CHECK.md).
 
-## 离线基因 ID 与 MGI 同源转换
+## Offline gene ID and MGI homology conversion
 
 ```python
 convert_gene_ids(ids, *, db_path=None, species='human', from_type='auto', strip_ensembl_version=False, target_species=None, orthology_db_path=None)
@@ -194,16 +194,16 @@ map_gene_ids(ids, *, from_type, to_type, species='human', db_path=None)
 build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)
 ```
 
-两者定义于 `gene_annotation_db`。`species` 始终表示输入（`'human'` 默认或 `'mouse'`）；`target_species` 为 `None` 或另一物种，与 `species` 相同时报错。默认同物种返回原候选表和 attrs；跨物种返回目标 SYMBOL、原生 SYMBOL、稳定标识、MGI 组键和组内 cardinality，保留重复输入与全部候选，不修改 AnnData。详见 [GENE_HOMOLOGY.md](GENE_HOMOLOGY.md)。原公开查询名称已撤销，无兼容别名。`map_gene_ids` 在 SYMBOL/ENSEMBL/ENTREZID/UNIPROT 之间互转（经 Entrez GeneID 中转；UNIPROT 仅 reviewed/Swiss-Prot），返回 `from_id`/`to_id` 长表；ENSEMBL 输入先去掉 `.版本号` 再查；未映射 ID 保留一行 `to_id` 为缺失并给一条警告。详见 [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md)。
+Both are defined in `gene_annotation_db`. `species` always means the input species (`'human'` by default, or `'mouse'`); `target_species` is `None` or the other species, and an error is raised if it equals `species`. By default (same species) the original candidate table and attrs are returned; across species the function returns the target SYMBOL, native SYMBOL, stable identifier, MGI group key and within-group cardinality, keeps duplicate inputs and all candidates, and does not modify AnnData. See [GENE_HOMOLOGY.md](GENE_HOMOLOGY.md). The old public query names were removed with no compatibility aliases. `map_gene_ids` converts between SYMBOL/ENSEMBL/ENTREZID/UNIPROT (via Entrez GeneID; UNIPROT is reviewed/Swiss-Prot only) and returns a long `from_id`/`to_id` table. ENSEMBL input has its `.version` suffix removed before lookup. An unmapped ID keeps one row with a missing `to_id` and gives one warning. See [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md).
 
-## Feature annotation（基础流程第 2 项）
+## Feature annotation (basic workflow step 2)
 
 ```python
 annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
 
 ```
 
-`sc_features` 返回与输入同类型的 AnnData/ScTidyObject；`ScTidyObject.AnnotateScFeatures` 为同实现转发。只写主 var 五列与最新 provenance；默认独立副本，原位保留 AnnData 引用。仅使用模块目录的内部 SQLite，species 必填；ID 来自原始 var_names，不推断其他列或更改 ID。歧义与多对一 label、float64 QC flags 的 1/0/NA 语义见 [SC_FEATURE_ANNOTATION.md](SC_FEATURE_ANNOTATION.md)。低层建库/query 维护工具见 [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md)。GTF/DataFrame/symbol-column/高层显式数据库路径入口已撤销；不改 CheckScInput 语义，不执行每细胞 QC。
+`sc_features` returns AnnData/ScTidyObject of the same type as the input; `ScTidyObject.AnnotateScFeatures` forwards to the same implementation. It writes only the five main var columns and the latest provenance. By default it returns an independent copy; inplace keeps the AnnData reference. It uses only the internal SQLite in the module directory, and species is required. IDs come from the original var_names; other columns are not inferred and IDs are not changed. Semantics for ambiguous and many-to-one labels and the 1/0/NA meaning of the float64 QC flags are in [SC_FEATURE_ANNOTATION.md](SC_FEATURE_ANNOTATION.md). Low-level database-building/query maintenance tools: [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md). The GTF/DataFrame/symbol-column/high-level explicit database path entry points were removed. CheckScInput semantics are unchanged, and no per-cell QC is run.
 
 ## UCell scoring
 
@@ -284,22 +284,22 @@ run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_component
   - Computed with umap-learn, so coordinates are not uwot's. uwot uses Annoy approximate neighbours for cosine; umap-learn uses exact neighbours below 4096 cells and NN-descent above, and the RNG and SGD details differ.
   - Validation (`tests/test_seurat_umap.py`): on a synthetic 4-cluster embedding, trustworthiness is 0.955 vs Seurat's 0.954 and silhouette 0.920 vs 0.921. The 15-nearest-neighbour overlap between Python and Seurat (0.63) is within Seurat's own seed-42 vs seed-7 overlap (0.62).
 
-## EMT scoring（显式 caller-supplied signature）
+## EMT scoring (explicit caller-supplied signature)
 
 ```python
 score_emt_signed_z(expression, signature, *, expression_scale, memory_budget_mb=512)
 score_emt_ks(expression, signature, *, observation_unit, expression_scale, ks_method, memory_budget_mb=512)
 ```
 
-定义于 `emt_scoring`，只接受 gene × observation DataFrame 和调用者本地显式 signature，无默认基因集。signed-z 为线性非负输入 log2(x+1)、跨 sample 的 ddof=1 标准化和按 gene 键对齐的 signed contribution，共用有效基因分母；常量贡献 NA。KS 不变换输入，六字段直接取 SciPy，按 CDF 方向、严格 .05、原优先级与正 tie 得分。返回 statistics/support/parameters（signed-z 另含 contributions），不保存、不绘图、不写回。MiB 预算为前置估计而非硬 RSS；保留请求 method、SciPy 版本和真实 warnings，不冒充成功算法或 R 逐值等价。不是 EMT/来源/谱系因果证据。详见 [EMT_SCORING.md](EMT_SCORING.md) 与已执行合成 Notebook `notebooks/emt_scoring_validation.ipynb`。
+Defined in `emt_scoring`. It accepts only a gene × observation DataFrame and a local signature given explicitly by the caller; there is no default gene set. signed-z applies log2(x+1) to linear non-negative input, standardizes across samples with ddof=1, and computes signed contributions aligned by gene key, with a shared denominator of valid genes; a constant contribution gives NA. KS does not transform the input; the six fields come directly from SciPy, and scoring follows the CDF direction, a strict .05, the original priority and positive ties. Returns statistics/support/parameters (signed-z also has contributions); nothing is saved, plotted or written back. The MiB budget is an up-front estimate, not a hard RSS limit. The requested method, SciPy version and real warnings are kept; the result does not claim that an algorithm succeeded when it did not, or value-by-value equivalence with R. It is not causal evidence for EMT, origin or lineage. See [EMT_SCORING.md](EMT_SCORING.md) and the executed synthetic notebook `notebooks/emt_scoring_validation.ipynb`.
 
-## Marker similarity（独立描述性接口）
+## Marker similarity (independent descriptive interface)
 
 ```python
 compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10)
 ```
 
-定义于 `marker_similarity`。规范列 `cluster/gene_id/adjusted_p_value/pct_1/pct_2/avg_log2_fc`（`find_all_markers(method='seurat')` 输出列），背景必须为调用者显式声明的共同 tested genes；不猜列、不强行执行 ORA。返回 statistics/support/parameters/diagnostics；保留筛后空组及 signed FC。分项 round3 后均值 round3，无 p 值、无自动注释、无保存/图。前置输入/pairs/MiB 估计是预算而非硬 RSS。公式、NA 原因、稳定 top 与固定分母及数值容差见 [MARKER_SIMILARITY.md](MARKER_SIMILARITY.md)。
+Defined in `marker_similarity`. Canonical columns are `cluster/gene_id/adjusted_p_value/pct_1/pct_2/avg_log2_fc` (the output columns of `find_all_markers(method='seurat')`). The background must be the shared tested genes declared explicitly by the caller; columns are not guessed and ORA is not forced. Returns statistics/support/parameters/diagnostics; groups that are empty after filtering and signed FC are kept. Each component is rounded to 3 decimals, then the mean is rounded to 3 decimals. No p-values, no automatic annotation, no saving/plots. The up-front input/pairs/MiB estimates are a budget, not a hard RSS limit. Formulas, NA reasons, stable top selection, the fixed denominator and numeric tolerances are in [MARKER_SIMILARITY.md](MARKER_SIMILARITY.md).
 
 ## Local ORA
 
@@ -336,12 +336,12 @@ plot_preranked_gsea_gene(curve, *, gene_set_id, gene_id=None, gene_label=None,
                          gene_symbol=None, species='human', show_pvalue=False, symbol_map=None)
 ```
 
-这是 **offline bounded implementation**，不是完整 `clusterProfiler`/`gseaResult` 自动适配。`curve` 是全排名 DataFrame（`gene_id/rank/rank_metric/running_es/is_hit`），`curve.attrs['gene_set_id']` 必须与精确 pathway ID 匹配。prepare 复用现有 GSEApy Rust kernel，稳定降序排名，零 permutations；不计算 NES/FDR/p-value，不能把 kernel placeholder 当统计结果。不改输入 ranking、gene sets、结果表或其 attrs，不联网、不保存。
+This is an **offline bounded implementation**, not a full automatic adapter for `clusterProfiler`/`gseaResult`. `curve` is a full-ranking DataFrame (`gene_id/rank/rank_metric/running_es/is_hit`), and `curve.attrs['gene_set_id']` must match the exact pathway ID. prepare reuses the existing GSEApy Rust kernel with a stable decreasing ranking and zero permutations. It does not compute NES/FDR/p-value; the kernel placeholder must not be used as a statistical result. It does not modify the input ranking, gene sets, result table or their attrs, does not go online and does not save.
 
-- `gsea_result=None` 保留原无结果调用行为，不新增显著性 attrs。`result_format` 无论有无表均必须显式合法，仅支持 `'gseapy'`（默认）或 `'clusterprofiler'`，不猜格式。
-- 可选 `gsea_result` 只接受 pandas DataFrame：`'gseapy'` 使用原生 res2d 精确列 `Term/ES/NES/NOM p-val/FDR q-val`；`'clusterprofiler'` 使用 ScTidy `run_fgsea_gsea` 公共列 `term_id/enrichment_score/nes/p_value/adjusted_p_value`（R 导出的 `ID`/`pvalue`/`p.adjust` 须由调用者显式改名；不接受旧名 `ID`/`Description`/`setSize`/`pvalue`/`p.adjust`/`p_adjust`，报错给出新列名），可选 `term_description`（提供时选中行必须为非空字符串）。不转换 R S4 对象、不用 index 或描述代替 ID。精确 pathway ID 必须恰好选中一行；缺列、重复列、无匹配或所选 ID 重复明确报错。仅校验选中行，不要求其他行的 ID/统计合格。
-- 所选 ES/NES 必须为有限实数、非 bool，不接受数字字符串；raw p 和 adjusted p 同样必须有限、非 bool 且在 `[0,1]`，NA/inf 拒绝。结果 ES 须与曲线 ES 在 `rtol=1e-7, atol=1e-9` 下匹配，否则拒绝。此检查只能防明显不一致，**不能认证完整 ranking 相同**；调用者仍须使用同一 ranking、gene sets 和 weight，也须负责外部统计来源与科学适用性。
-- 绑定只新增标量 `nes/fdr/pvalue`、存在时的 `description` 及 `statistics_source`（`result_format`、所用精确 `schema`、caller-supplied 来源边界和 `es_check` 容差）；不保存整个结果表/表达矩阵、不继承其任意 attrs。既有 `backend/nperm=0` 只描述曲线内核，**不表示外部统计的 permutation 数**；外部推断方法、permutations 和 provenance 不推测或伪造。
+- `gsea_result=None` keeps the original behaviour of a call without a result table and adds no significance attrs. `result_format` must be valid whether or not a table is given; only `'gseapy'` (default) or `'clusterprofiler'` is supported, and the format is not guessed.
+- The optional `gsea_result` accepts only a pandas DataFrame. `'gseapy'` uses the exact native res2d columns `Term/ES/NES/NOM p-val/FDR q-val`; `'clusterprofiler'` uses the ScTidy `run_fgsea_gsea` public columns `term_id/enrichment_score/nes/p_value/adjusted_p_value` (R-exported `ID`/`pvalue`/`p.adjust` must be renamed explicitly by the caller; the old names `ID`/`Description`/`setSize`/`pvalue`/`p.adjust`/`p_adjust` are not accepted, and the error gives the new column names), with optional `term_description` (if given, the selected row must be a non-empty string). R S4 objects are not converted, and the index or description is not used in place of the ID. The exact pathway ID must select exactly one row; missing columns, duplicated columns, no match or a duplicated selected ID raise a clear error. Only the selected row is checked; the IDs/statistics of other rows do not have to be valid.
+- The selected ES/NES must be finite real numbers, not bool; numeric strings are not accepted. raw p and adjusted p must also be finite, not bool, and in `[0,1]`; NA/inf are rejected. The result ES must match the curve ES within `rtol=1e-7, atol=1e-9`, otherwise it is rejected. This check only catches obvious inconsistencies and **cannot verify that the full ranking is the same**; the caller must still use the same ranking, gene sets and weight, and is responsible for the external statistical source and its scientific suitability.
+- Binding only adds the scalars `nes/fdr/pvalue`, `description` when present, and `statistics_source` (`result_format`, the exact `schema` used, the caller-supplied source boundary and the `es_check` tolerance). It does not store the whole result table/expression matrix and does not inherit any of its attrs. The existing `backend/nperm=0` describes only the curve kernel and **does not give the number of permutations of the external statistics**; the external inference method, permutations and provenance are not guessed or invented.
 
 ```python
 import pandas as pd
@@ -359,10 +359,10 @@ p = plot_preranked_gsea_gene(curve, gene_set_id='positive', show_pvalue=True)
 figure = p.draw()  # Caller manages figure lifetime; no attrs editing is needed.
 ```
 
-- `gene_id` 保持任意 namespace 的 exact-ID marker；`gene_label` 仅改显示文本。`gene_symbol` 与 `gene_id` 互斥。提供 `symbol_map`（SYMBOL → ENTREZID 字符串或列表，等价于 R `AnnotationDbi::mapIds(multiVals = "list")` 的结果，例如从 org.Hs.eg.db/org.Mm.eg.db 导出）时只用该映射：symbol 不在其键中即 R 的 "not in the annotation database"。否则使用项目内置 `gene_annotation_db` 离线 SQLite 的 ENTREZID→SYMBOL 查询在当前 ranking 上反查（内置快照版本可能新于 R 环境的 OrgDb，需版本一致时请传入 R 导出的 `symbol_map`），匹配 SYMBOL 后保留原 exact ENTREZID；不将 SYMBOL 字符串直接当 ID、不猜 namespace/物种、不剥离版本、不转换大小写或跨物种。仅 `species='human'`（默认）/`'mouse'`；符号/Ensembl ranking 需要调用者先显式转换，或使用 exact `gene_id`。
-- marker 位置是全排名 1-based rank，与是否属于 pathway 无关。警告文本与 R 相同："Gene symbol is not in the annotation database: ..."、"Gene is absent from the ranked list: ..."（均不画 marker）、"Symbol maps to multiple ranked ENTREZIDs; all positions are marked: ..."（全部标记）。返回 plotnine `Stack`（2026-11-22 起，R patchwork 的三个 gseaplot2 面板：running ES、hits + rank 色带、ranked metric + 红色虚线 marker；`plot.items` 为三个 ggplot；等高，不复现 patchwork heights c(1.5, .5, 1) 与小数 hjust）；`plot.gene_marker` 是独立 DataFrame（R attribute 列 `gene_symbol/entrez_id/rank/statistic/in_pathway`，2026-11-22 前为 `gene_id`），无有效 marker 为 `None`。SYMBOL marker 的 DataFrame attrs 保留数据库路径、版本、物种等查询 provenance；原 exact-ID marker 不伪造 symbol。
-- plot 统计仅取 `curve.attrs['nes']`、`['fdr']` 或 `['adjusted_p_value']`、可选 `['p_value']`：可由上述 prepare 绑定，也可由调用者明确提供。提供任意统计字段时必须同时有 NES 与 adjusted p；`show_pvalue=True` 另外要求 raw `p_value`，缺失明确 `ValueError`；旧键 `pvalue`/`p_adjust` 报错并给出新键名。统计必须是有限实数且非 bool，p/FDR 范围为 `[0,1]`，同时提供 `fdr/adjusted_p_value` 必须一致。不从 ES、数据列、默认值或曲线形状推算统计。`show_pvalue=False` 允许完全没有统计，且不显示 raw p。可选非空字符串 `description` 用作标题，单独 description 不要求统计。
-- `plot.gsea_statistics` 保留实际提供的统计字段，`plot.gsea_stat_label` 保留实际显示文本（R 格式："NES = %.3f"，FDR/p 低于 0.001 显示 "< 0.001"，否则 3 位小数；无统计为 `None`）。attrs 是调用者负责声明并确保与本 pathway/ranking 一致的 provenance 边界，本函数不认证外部推断过程。不导入 R 对象，不实现 enrichment inference，也不承诺像素等价；R 绘图数据一致性由 `tests/test_gsea_gene_trends_r_oracle.py` 验证（见 R_PLOT_MIGRATION.md 2026-11-22 节）。
+- `gene_id` stays an exact-ID marker in any namespace; `gene_label` only changes the display text. `gene_symbol` and `gene_id` are mutually exclusive. When `symbol_map` is given (SYMBOL → ENTREZID string or list, equivalent to the result of R `AnnotationDbi::mapIds(multiVals = "list")`, for example exported from org.Hs.eg.db/org.Mm.eg.db), only that mapping is used: a symbol not among its keys is R's "not in the annotation database". Otherwise the project's built-in offline SQLite `gene_annotation_db` is used to look up ENTREZID→SYMBOL on the current ranking (the built-in snapshot can be newer than the OrgDb in the R environment; pass an R-exported `symbol_map` when versions must match). After matching the SYMBOL, the original exact ENTREZID is kept. A SYMBOL string is never used directly as an ID; namespace/species are not guessed, versions are not stripped, and case or species is not converted. Only `species='human'` (default)/`'mouse'`. Symbol/Ensembl rankings must be converted explicitly by the caller first, or use the exact `gene_id`.
+- The marker position is the 1-based rank in the full ranking, whether or not the gene belongs to the pathway. Warning texts are the same as in R: "Gene symbol is not in the annotation database: ...", "Gene is absent from the ranked list: ..." (neither draws a marker), "Symbol maps to multiple ranked ENTREZIDs; all positions are marked: ..." (all are marked). Returns a plotnine `Stack` (since 2026-11-22; the three gseaplot2 panels of R patchwork: running ES, hits + rank colour band, ranked metric + red dashed marker; `plot.items` are three ggplots; equal heights, the patchwork heights c(1.5, .5, 1) and fractional hjust are not reproduced). `plot.gene_marker` is a separate DataFrame (R attribute columns `gene_symbol/entrez_id/rank/statistic/in_pathway`; before 2026-11-22 it was `gene_id`), or `None` when there is no valid marker. For SYMBOL markers the DataFrame attrs keep the query provenance (database path, version, species and so on); exact-ID markers do not get an invented symbol.
+- Plot statistics are taken only from `curve.attrs['nes']`, `['fdr']` or `['adjusted_p_value']`, and optional `['p_value']`: they can be bound by prepare above or given explicitly by the caller. If any statistics field is given, both NES and adjusted p are required; `show_pvalue=True` also requires raw `p_value`, and a missing value raises a clear `ValueError`. The old keys `pvalue`/`p_adjust` raise an error that gives the new key names. Statistics must be finite real numbers, not bool; p/FDR must be in `[0,1]`, and if both `fdr/adjusted_p_value` are given they must agree. Statistics are never derived from ES, data columns, defaults or the curve shape. `show_pvalue=False` allows no statistics at all and does not show raw p. An optional non-empty string `description` is used as the title; description alone does not require statistics.
+- `plot.gsea_statistics` keeps the statistics fields actually given, and `plot.gsea_stat_label` keeps the text actually shown (R format: "NES = %.3f"; FDR/p below 0.001 are shown as "< 0.001", otherwise with 3 decimals; `None` without statistics). The attrs are a provenance boundary that the caller declares and must keep consistent with this pathway/ranking; this function does not verify the external inference process. It does not import R objects, does not implement enrichment inference, and does not promise pixel equivalence. Consistency of the plot data with R is checked by `tests/test_gsea_gene_trends_r_oracle.py` (see the 2026-11-22 section of R_PLOT_MIGRATION.md).
 
 ## Ordered timecourse fuzzy c-means
 
@@ -370,9 +370,9 @@ figure = p.draw()  # Caller manages figure lifetime; no attrs editing is needed.
 run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-5, max_iter=1000, memory_budget_mb=512)
 ```
 
-定义于 `timecourse_analysis`，独立 genes × ordered timepoints DataFrame；样本 SD（ddof=1）标准化，成熟 scikit-fuzzy 0.5.0 cmeans，m=None 使用 Schwämmle–Jensen 公式。返回单个 named dict，保留全部非恒定基因表达与软 membership，另给严格阈值 argmax core、常量排除表和诊断；标准 FPC 为 sum(u²)/N，明确不沿用参考的错误公式。拒绝 NA/inf/bool/complex，允许零与负数；无 DE、时间权重、自动选 C、绘图、保存或写回。资源估计在 dense copy 前，单位 MiB 而非硬 RSS；到迭代上限显式 warning/未认证收敛。详见 [TIMECOURSE.md](TIMECOURSE.md)。
+Defined in `timecourse_analysis`; takes a standalone genes × ordered timepoints DataFrame. Standardizes with the sample SD (ddof=1) and uses the established scikit-fuzzy 0.5.0 cmeans; m=None uses the Schwämmle–Jensen formula. Returns a single named dict that keeps the expression and soft membership of all non-constant genes, plus the strict-threshold argmax core, a table of excluded constant genes and diagnostics. The standard FPC is sum(u²)/N; the incorrect formula of the reference is deliberately not used. NA/inf/bool/complex are rejected; zeros and negative values are allowed. No DE, time weighting, automatic choice of C, plotting, saving or write-back. The resource estimate is made before the dense copy, in MiB, and is not a hard RSS limit; reaching the iteration limit gives an explicit warning and convergence is not certified. See [TIMECOURSE.md](TIMECOURSE.md).
 
-另有 `calculate_fpc(membership)` 定义于 `timecourse_analysis`：Bezdek FPC = sum(u²)/N，要求行和为 1，1/c 为下界、不跨 c 比较。`timecourse_plotting.plot_mfuzz_clusters` 绘制 core 基因按 membership 着色的标准化 profile 分面图（标签 `Cluster k (n = core genes)`，空簇保留）；`timecourse_plotting.plot_mfuzz_fpc` 对 2..max_cluster_count 逐次聚类给出 FPC 扫描表与图（虚线标记 1/c 与最大值，最大值本身不构成选 C 依据）。绘图函数返回未绘制 ggplot，不写文件。
+Also, `calculate_fpc(membership)` is defined in `timecourse_analysis`: Bezdek FPC = sum(u²)/N; rows must sum to 1; 1/c is the lower bound, and values are not compared across c. `timecourse_plotting.plot_mfuzz_clusters` draws faceted standardized profiles of the core genes coloured by membership (label `Cluster k (n = core genes)`; empty clusters are kept). `timecourse_plotting.plot_mfuzz_fpc` clusters for each of 2..max_cluster_count and gives an FPC scan table and plot (dashed lines mark 1/c and the maximum; the maximum by itself is not a basis for choosing C). The plotting functions return an undrawn ggplot and do not write files.
 
 ## GSVA
 
@@ -396,7 +396,7 @@ Defined in `gsva_analysis` as a port of R `compare_score_conditions`. It fits `~
 compare_score_conditions(scores, *, sample_metadata, condition, biological_unit, reference, contrast, design, descriptive=False, memory_budget_mb=512)
 ```
 
-定义于 `gsva_analysis`。显式 pathways × samples 有符号连续 score；独立生物学重复或完整 subject 配对固定效应，contrast − reference 原 score 差值。使用 vendored limma 移植 `sctidy._vendor.limma` 的 `lm_fit → contrasts_fit → e_bayes`（替代 inmoose），NA mask 完整子集拟合后合并且仅一次共享 prior；finite p 单 contrast family 的成熟 BH。所有 pathway 保留，常数遵循真实统计；含局部 NA（残差 df 不等）时的 prior 已一次性对照 R limma 3.62.2 一致。单个 dict 含 `statistics/support/design/parameters`，无保存或数据库；显式 descriptive 模式保留描述值和 NA 推断，默认拒绝单样本条件。详见 [GSVA.md](GSVA.md)。
+Defined in `gsva_analysis`. Takes explicit signed continuous scores (pathways × samples), with independent biological replicates or a fixed effect for complete subject pairing, and estimates the contrast − reference difference on the original score scale. Uses `lm_fit → contrasts_fit → e_bayes` from the vendored limma port `sctidy._vendor.limma` (replacing inmoose). With an NA mask, fits on complete subsets are merged and a single shared prior is estimated once; mature BH is applied over the finite p-values of a single contrast family. All pathways are kept, and constants follow the actual statistics. With local NA (unequal residual df), the prior has been checked once against R limma 3.62.2 and agrees. A single dict contains `statistics/support/design/parameters`; no saving or database. The explicit descriptive mode keeps descriptive values with NA inference; by default a condition with a single sample is rejected. See [GSVA.md](GSVA.md).
 
 ## Exact cell-label transfer
 
@@ -406,24 +406,24 @@ transfer_cell_labels(data, source, *, columns, overwrite=True, unmatched='keep',
 
 `sc_annotation_transfer` transfers selected labels by exact shared barcode only; AnnData and ScTidyObject may be mixed, and the return type follows target. Wrapper method `ScTidyObject.TransferCellLabels` lazily delegates. Default is an independent copy; inplace commits only target.obs after preparation. Policies, missing values, categorical behavior and ordinary metadata isolation are documented in [ANNOTATION_TRANSFER.md](ANNOTATION_TRANSFER.md). No prediction, ID rewrite, registry or save behavior.
 
-## CalculateQC（基础流程第 3 项）
+## CalculateQC (basic workflow step 3)
 
 ```python
-# sc_qc 模块；Scanpy 版本为 scanpy_workflow.calculate_scanpy_qc
+# sc_qc module; the Scanpy version is scanpy_workflow.calculate_scanpy_qc
 calculate_qc(data, *, source, overwrite=False, inplace=False)
 ```
 
-AnnData 输入返回 AnnData，wrapper 输入返回 wrapper；`ScTidyObject.CalculateQC` 局部导入同实现。默认完整独立副本，显式原位返回同对象；source 必填，不改 default。只写 obs 的 nCount_<assay>/nFeature_<assay>（int64；assay 为 RNA，`uns['sctidy']['assay']=='Spatial'` 时为 Spatial）以及 pct_mt/pct_rb/pct_hb 和对应 _unknown（float64，0–100），不写 per-feature QC。所选源 var 三类 flag 支持 bool/numeric 1/0/NA，raw 只查 raw.var。部分未知时已确认比例是下界，全 NA 已确认比例 NA、零 total 全百分比 NA。latest-only `uns['sctidy']['qc']` 保存公式/集合 feature 数；覆盖仅替八列和记录。缺失/unknown 来源单次警告，明确 non-counts 拒绝。拒绝 backed/lazy/原位 view。完整错误、复制、NA、registry 契约及直接可运行合成示例见 [CALCULATE_QC.md](CALCULATE_QC.md)。不实现 PreviewQC 或绘图；Scanpy 版本为独立的 `scanpy_workflow.calculate_scanpy_qc`，两者不互为别名。FilterQC 是独立模块，见下节。
+AnnData input returns AnnData, and wrapper input returns a wrapper; `ScTidyObject.CalculateQC` imports the same implementation locally. By default a full independent copy is returned; explicit inplace returns the same object. source is required and the default is not changed. It writes only obs columns nCount_<assay>/nFeature_<assay> (int64; assay is RNA, or Spatial when `uns['sctidy']['assay']=='Spatial'`) and pct_mt/pct_rb/pct_hb with the matching _unknown columns (float64, 0–100); no per-feature QC is written. The three var flag types of the selected source support bool/numeric 1/0/NA; raw only looks at raw.var. When some features are unknown, the confirmed percentage is a lower bound; when all are NA, the confirmed percentage is NA; with zero total, all percentages are NA. The latest-only `uns['sctidy']['qc']` stores the formula and per-set feature counts; overwriting replaces only the eight columns and the record. A missing/unknown source gives a single warning; explicit non-counts are rejected. backed/lazy/inplace views are rejected. The full error, copy, NA and registry contract and directly runnable synthetic examples are in [CALCULATE_QC.md](CALCULATE_QC.md). PreviewQC and plotting are not implemented. The Scanpy version is the separate `scanpy_workflow.calculate_scanpy_qc`; the two are not aliases of each other. FilterQC is a separate module; see the next section.
 
-## FilterQC（基础流程第 4 项）
+## FilterQC (basic workflow step 4)
 
 ```python
 filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False)
 ```
 
-独立 `sc_qc_filter` 模块；AnnData/ScTidyObject 同类型返回，wrapper 方法局部导入转发。默认独立过滤子集；原位 wrapper 替换 `_adata`，原生 AnnData 保持身份，使用 AnnData `_inplace_subset_obs`（私有 API 依赖）。只读 obs，不重算 QC/降维/图；保留全部 feature，raw 独立轴不裁 feature。fixed/MAD、缺失、逐细胞 audit、h5ad 约束与可运行示例见 [FILTER_QC.md](FILTER_QC.md)。这是描述性过滤规则，不是统计检验或 doublet 判定；不实现 PreviewQC/doublet/normalize，不改旧 Scanpy API。
+Independent `sc_qc_filter` module; returns the same type for AnnData/ScTidyObject, and the wrapper method imports and forwards locally. By default it returns an independent filtered subset. In inplace mode the wrapper replaces `_adata`, and native AnnData keeps its identity using AnnData `_inplace_subset_obs` (a private API dependency). It only reads obs and does not recompute QC/reductions/graphs. All features are kept; raw has its own axis and its features are not trimmed. fixed/MAD, missing values, per-cell audit, h5ad constraints and runnable examples are in [FILTER_QC.md](FILTER_QC.md). These are descriptive filtering rules, not a statistical test or a doublet call. PreviewQC/doublet/normalize are not implemented, and the old Scanpy API is unchanged.
 
-### R run_qc_report 入口
+### R run_qc_report entry points
 
 ```python
 preview_qc_mad(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id', n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'))
@@ -431,7 +431,7 @@ filter_qc_mad(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batc
 run_qc_report(data, *, sample_name='sample', qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id', n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, overwrite=False)
 ```
 
-`sc_qc_filter` 中复刻 R preview（返回 DataFrame，不打印）、filter（`{'obj_filtered', 'qc_table', 'outlier_cells'}` 或对象）与 report（与 R 列表同键 dict，含 plotnine 图）。引擎为 FilterQC 的 scuttle MAD 规则（C log10、R 运算顺序、全缺失 batch 剔除）；不写文件、无 verbose 打印。R `removed_fraction` 恒为 1/total 的缺陷未复刻。R oracle 范围与差异见 [FILTER_QC.md](FILTER_QC.md#r-run_seurat_qc_reportr-入口)。
+`sc_qc_filter` reproduces the R preview (returns a DataFrame, does not print), filter (`{'obj_filtered', 'qc_table', 'outlier_cells'}` or an object) and report (a dict with the same keys as the R list, including plotnine plots). The engine is the scuttle MAD rule of FilterQC (C log10, R order of operations, removal of batches that are entirely missing). No files are written and there is no verbose printing. The R defect where `removed_fraction` is always 1/total is not reproduced. R oracle scope and differences: [FILTER_QC.md](FILTER_QC.md#r-run_qc_reportr-entry-point).
 
 ## Trajectory input
 
@@ -460,9 +460,9 @@ identify_monocle2_branch_genes(trajectory, counts=None, *, state_values, ..., ge
 prepare_monocle2_branch_volcano(table, *, ..., facet_column=None)
 ```
 
-`compare_monocle2_groups` (monocle2_differential) returns one dict keyed like the R list: `differential_result`, `significant_genes`, `group_info`, `subset_cell_ids` (replaces the R `cds_subset` object), `comparison`, `parameters`. `compare_monocle2_states` (new) and `identify_monocle2_branch_genes` (monocle2_beam) return the flat R table `gene/mean_group1/mean_group2/log2_fc/fdr/preferred_group/significant/color_group`. Groups/states are matched with R `as.character` equality; failed fits follow the monocle FAIL convention (p_value=fdr=1, R p_value=fdr=1, listed in attrs); BH is restricted to the selected `genes` when given. All are pure Python, non-mutating and never save. Parity with the unmodified R script (monocle 2.34.0 / VGAM 1.1.14, tight epsilon) and the default-epsilon gap are documented in [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_CORE.md#compare_monocle2_groupsr-函数级复刻monocle2-groups2026-11-22).
+`compare_monocle2_groups` (monocle2_differential) returns one dict keyed like the R list: `differential_result`, `significant_genes`, `group_info`, `subset_cell_ids` (replaces the R `cds_subset` object), `comparison`, `parameters`. `compare_monocle2_states` (new) and `identify_monocle2_branch_genes` (monocle2_beam) return the flat R table `gene/mean_group1/mean_group2/log2_fc/fdr/preferred_group/significant/color_group`. Groups/states are matched with R `as.character` equality; failed fits follow the monocle FAIL convention (p_value=fdr=1, R p_value=fdr=1, listed in attrs); BH is restricted to the selected `genes` when given. All are pure Python, non-mutating and never save. Parity with the unmodified R script (monocle 2.34.0 / VGAM 1.1.14, tight epsilon) and the default-epsilon gap are documented in [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_CORE.md#function-level-port-of-compare_monocle2_groupsr-monocle2-groups-2026-11-22).
 
-## 对象门面与导入
+## Object facade and import
 
 ### `sc_tidy_object`
 
@@ -470,21 +470,21 @@ prepare_monocle2_branch_volcano(table, *, ..., facet_column=None)
 ScTidyObject(adata, *, copy=False, validate='basic')
 ```
 
-薄 wrapper；`.adata` 是唯一原生 AnnData，`.meta`/`.features` 为原生 obs/var 引用，`.idents` 返回独立 categorical Series。
+Thin wrapper. `.adata` is the only native AnnData; `.meta`/`.features` are references to the native obs/var; `.idents` returns an independent categorical Series.
 
-| 成员 | 契约 |
+| Member | Contract |
 |---|---|
-| `validate(strict=False)` | 返回 `{'cells', 'features', 'registered'}`；basic 检查基础 AnnData/registry 结构，strict 另验证登记 source、reduction、defaults 与物理矩阵/类别身份列，`validate=False` 构造时跳过 wrapper 校验（类型、backed 与基础结构检查仍执行） |
-| `expression(source=None, obs_ids=None, feature_ids=None, copy=True)` | 委托 `single_cell.get_expression`；返回原生 `Expression` NamedTuple，矩阵可 sparse |
-| `embedding(name=None)` | 按登记 reduction/default 或明确 obsm key 返回原生 pandas DataFrame |
-| `results(kind, name=None)` | 从 `uns['sctidy']['analyses']` 取值并 deepcopy 返回 |
-| `SetIdents(column, *, levels=None, ordered=None, inplace=False)` | 转换/登记 obs categorical 身份列；默认复制完整 AnnData 并返回新 wrapper，`inplace=True` 修改并返回自身 |
-| `SetDefaultSource(source, *, inplace=False)` | source 必须有物理 X/raw/layer；登记缺项为 unknown，不推断语义；默认独立复制，原位模式返回自身 |
-| `History()` | 同 `history.get_history(obj)`：返回 analysis history 的 pandas DataFrame（每 step 一行）；只读，不记录自身 |
-| `MethodsText()` | 同 `history.methods_text(obj)`：返回确定性英文 Methods 文本 str；只读，不记录自身 |
-| `repr(obj)` / `_repr_html_()` | 首行保持 `ScTidyObject(cells=…, features=…)`，其后为 metadata、layers、reductions、clusters、sources、defaults 及最近 3 个 history step 的紧凑行；HTML 为 html.escape 后的内联表格，无外部 CSS/JS |
+| `validate(strict=False)` | Returns `{'cells', 'features', 'registered'}`; basic checks the basic AnnData/registry structure; strict also checks registered sources, reductions, defaults and the physical matrices/categorical identity columns. `validate=False` at construction skips wrapper validation (type, backed and basic structure checks still run) |
+| `expression(source=None, obs_ids=None, feature_ids=None, copy=True)` | Delegates to `single_cell.get_expression`; returns the native `Expression` NamedTuple; the matrix can be sparse |
+| `embedding(name=None)` | Returns a native pandas DataFrame for the registered reduction/default or an explicit obsm key |
+| `results(kind, name=None)` | Takes the value from `uns['sctidy']['analyses']` and returns a deepcopy |
+| `SetIdents(column, *, levels=None, ordered=None, inplace=False)` | Converts/registers an obs categorical identity column; by default copies the full AnnData and returns a new wrapper; `inplace=True` modifies and returns itself |
+| `SetDefaultSource(source, *, inplace=False)` | source must exist physically as X/raw/layer; missing registry entries are unknown and semantics are not inferred; by default an independent copy, inplace mode returns itself |
+| `History()` | Same as `history.get_history(obj)`: returns the analysis history as a pandas DataFrame (one row per step); read-only, does not record itself |
+| `MethodsText()` | Same as `history.methods_text(obj)`: returns deterministic English Methods text as str; read-only, does not record itself |
+| `repr(obj)` / `_repr_html_()` | The first line stays `ScTidyObject(cells=…, features=…)`, followed by compact lines for metadata, layers, reductions, clusters, sources, defaults and the last 3 history steps; HTML is an inline table after html.escape, with no external CSS/JS |
 
-`RunVelocity(...)` / `run_velocity` 延迟导入真实 scVelo，返回新 ScTidyObject，`inplace=True` 一律拒绝；`RunCellRankTransition` / `RunCellRankFate`（同名 snake_case）是独立计算薄门面，同样 copy-only。详见 [VELOCITY_ANALYSIS.md](VELOCITY_ANALYSIS.md) 和 [CELLRANK.md](CELLRANK.md)。
+`RunVelocity(...)` / `run_velocity` lazily imports the real scVelo and returns a new ScTidyObject; `inplace=True` is always rejected. `RunCellRankTransition` / `RunCellRankFate` (and the snake_case names) are thin facades for separate computations and are also copy-only. See [VELOCITY_ANALYSIS.md](VELOCITY_ANALYSIS.md) and [CELLRANK.md](CELLRANK.md).
 
 ### `history`
 
@@ -496,7 +496,7 @@ set_history_recording(enabled)
 methods_text(data=None, *, session=False)
 ```
 
-每个 `single_threaded` 公开入口的最外层成功调用记录一个 step（facade 只按 facade 名记一次，失败不记）：写入返回的独立对象（含返回 dict 中的对象）的 `uns['sctidy']['history']`，仅 `inplace=True` 时写入输入；非 inplace 调用从不修改输入，DataFrame 结果不改。params 只存非默认值的无数据摘要，versions 来自 `importlib.metadata`，可经 h5ad 往返。`get_history` 对非 AnnData/ScTidyObject 抛 TypeError；`set_history_recording` 只接受 bool 并返回旧值（进程级开关，默认开启）；`methods_text` 需且仅需 `data` 或 `session=True` 之一。详见 [ANALYSIS_HISTORY.md](ANALYSIS_HISTORY.md)。
+Each successful outermost call of a `single_threaded` public entry point records one step (a facade is recorded once under the facade name; failures are not recorded). The step is written to `uns['sctidy']['history']` of the returned independent object (including objects in a returned dict), and to the input only when `inplace=True`. Non-inplace calls never modify the input, and DataFrame results are not changed. params stores only a data-free summary of non-default values; versions come from `importlib.metadata`; the history survives an h5ad round trip. `get_history` raises TypeError for anything that is not AnnData/ScTidyObject; `set_history_recording` accepts only bool and returns the old value (a process-level switch, on by default); `methods_text` needs exactly one of `data` or `session=True`. See [ANALYSIS_HISTORY.md](ANALYSIS_HISTORY.md).
 
 ### `object_io`
 
@@ -506,25 +506,25 @@ create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None)
 read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120)
 ```
 
-`read_sc_objects` 是 Seurat 批量入口，返回单个 `dict[str, ScTidyObject]`；接受单个可信 RDS/RData 路径、name→path mapping 或无 stem 冲突的路径序列。多文件内部对象使用 `文件别名::对象名`，`object_names` 显式选择最终 key；不合并、不拆 layers、不并行、不保存。任意失败整次 raise，逐对象转换但结果 dict 占据总内存；命名、选择、报告与反序列化边界见 [OBJECT_IMPORT.md](OBJECT_IMPORT.md#批量-seurat-入口)。
+`read_sc_objects` is the Seurat batch entry point and returns a single `dict[str, ScTidyObject]`. It accepts a single trusted RDS/RData path, a name→path mapping, or a sequence of paths without stem collisions. Objects inside multiple files are named `file_alias::object_name`, and `object_names` selects the final keys explicitly. It does not merge, does not split layers, does not run in parallel and does not save. Any failure raises for the whole call; objects are converted one by one, but the result dict holds the total memory. Naming, selection, reporting and deserialization boundaries: [OBJECT_IMPORT.md](OBJECT_IMPORT.md#batch-seurat-entry-point-read_sc_objects).
 
-`read_sc_object` 读到 Seurat 对象时走严格 Seurat 路径（None 参数取 Seurat 默认 `counts_layer='counts'`、`x='counts'`、`reductions=True`、`feature_policy='strict'`、`timeout=120`），复用既有 R 稀疏/typed JSON 桥：DefaultAssay、强制 counts、可选显式 data/scale，默认保留全部现有 embeddings（`reductions=True`），返回单个 ScTidyObject。单/批入口缺精确 Seurat reduction `umap` 时发每对象一次、带文件/对象上下文的 UserWarning 并记入 import report，仍成功读取；不计算降维。名称区分大小写且原样映射 `X_<name>`，不猜自定义名称；barcode 错配仍报错。`reductions=False` 跳过加载及缺 UMAP 提示。单/批 `feature_policy='strict'` 默认要求 split 同 feature 集合；显式 `'union'` 才采用并集零填充的 Seurat-compatible representation，并报告每层覆盖与缺失 feature；这不证明缺失测量为真实零，data/scale 同轴约束不放宽。仅可信文件；split counts、不同 feature 轴 scale 及未转换状态边界详见 [OBJECT_IMPORT.md](OBJECT_IMPORT.md#seurat-专用入口推荐)。旧通用 `read_sc_object` 的 SCE/矩阵及历史 Seurat 行为保持兼容；新 Seurat 导入建议使用专用入口。
+When `read_sc_object` reads a Seurat object it takes the strict Seurat path (None arguments take the Seurat defaults `counts_layer='counts'`, `x='counts'`, `reductions=True`, `feature_policy='strict'`, `timeout=120`) and reuses the existing R sparse/typed JSON bridge: DefaultAssay, required counts, optional explicit data/scale, and by default all existing embeddings are kept (`reductions=True`). It returns a single ScTidyObject. When the exact Seurat reduction `umap` is missing, the single and batch entry points give one UserWarning per object with file/object context and record it in the import report; reading still succeeds, and no reduction is computed. Names are case-sensitive and map unchanged to `X_<name>`; custom names are not guessed; a barcode mismatch still raises. `reductions=False` skips loading and the missing-UMAP notice. For single and batch reads, `feature_policy='strict'` by default requires the same feature set across splits; only an explicit `'union'` uses the zero-filled union Seurat-compatible representation and reports per-layer coverage and missing features. This does not prove that missing measurements are true zeros, and the same-axis constraint for data/scale is not relaxed. Trusted files only. Split counts, scale with a different feature axis and the boundaries of unconverted state are described in [OBJECT_IMPORT.md](OBJECT_IMPORT.md#seurat-input-read_sc_object). The SCE/matrix and historical Seurat behaviour of the old general `read_sc_object` stay compatible; for new Seurat imports the dedicated entry point is recommended.
 
-`read_sc_object` 与 `create_sc_object` 均返回 `ScTidyObject`。创建只接受 obs×features counts，轴 ID 与 metadata 对齐规则详见 [OBJECT_IMPORT.md](OBJECT_IMPORT.md)。读取参数/格式支持、轴方向及 R 报告边界亦见该文档。`r_object_bridge._read_r_adata`/`_read_r_object` 是桥接模块私有实现，不是公开 API。
+`read_sc_object` and `create_sc_object` both return `ScTidyObject`. Creation accepts only obs×features counts; axis ID and metadata alignment rules are in [OBJECT_IMPORT.md](OBJECT_IMPORT.md). Read parameters/format support, axis orientation and R report boundaries are also in that document. `r_object_bridge._read_r_adata`/`_read_r_object` are private implementations of the bridge module, not public APIs.
 
 ## RNA velocity
 
-`velocity_analysis.prepare_velocity_input(data, velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False)` 只进行明确 ID 对齐与计数层准备，按第一个输入类型返回副本；不运行模型、不保存。`ScTidyObject.PrepareVelocityInput` / `prepare_velocity_input` 为对应转发。
+`velocity_analysis.prepare_velocity_input(data, velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False)` only does explicit ID alignment and count-layer preparation, and returns a copy of the type of the first input. It does not run a model and does not save. `ScTidyObject.PrepareVelocityInput` / `prepare_velocity_input` are the matching forwards.
 
-`velocity_analysis.run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False)` 是不同的 CPU stochastic 推断入口。归一化 counts 的临时 log X 上 Seurat HVG、筛基因、输出 log1p X 后 fresh PCA/neighbors/moments/velocity；n_top_genes=None 不选 HVG。只返回副本，不支持 inplace 或 dynamical 训练。冲突和精确来源语义见 [VELOCITY_ANALYSIS.md](VELOCITY_ANALYSIS.md)。
+`velocity_analysis.run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False)` is a separate CPU stochastic inference entry point. It runs Seurat HVG on a temporary log X of normalized counts, filters genes, outputs log1p X and then runs fresh PCA/neighbors/moments/velocity; n_top_genes=None selects no HVG. It returns only a copy and does not support inplace or dynamical training. Conflicts and exact source semantics: [VELOCITY_ANALYSIS.md](VELOCITY_ANALYSIS.md).
 
-`cellrank_analysis.run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)` 从显式 layers 与已有图计算 deterministic transition，写 obsp；不计算 fate。`run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)` 接受明确 name→barcode lists，以 GPCCA direct CPU solver 输出同轴 fate DataFrame 到 obsm。无自动终末推断。见 [CELLRANK.md](CELLRANK.md)。
+`cellrank_analysis.run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)` computes a deterministic transition from explicit layers and an existing graph and writes it to obsp; it does not compute fate. `run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)` accepts explicit name→barcode lists and uses the GPCCA direct CPU solver to write a fate DataFrame on the same axis to obsm. There is no automatic terminal-state inference. See [CELLRANK.md](CELLRANK.md).
 
-`velocity_analysis.run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, output_h5ad=None)` 对显式 dataset_id→对象 dict 串行调用 `run_velocity`，返回同顺序 `{dataset_id: 结果}`；运行前统一校验，默认不写文件，`output_h5ad` 显式 dict 才写新 h5ad（永不覆盖已有文件）。
+`velocity_analysis.run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, output_h5ad=None)` calls `run_velocity` serially on an explicit dataset_id→object dict and returns `{dataset_id: result}` in the same order. All inputs are validated before running. By default no files are written; only an explicit `output_h5ad` dict writes new h5ad files (existing files are never overwritten).
 
-`velocity_analysis.plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0)` 在副本上调用 scVelo/Scanpy 绘图，单个 color 返回 Matplotlib Axes，列表返回 `{color: Axes}`（8×8 英寸，用 `ax.figure.set_size_inches` 调整）。`plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.0, time_cmap='coolwarm')` 按 scvelo/velovi 显示已有指标面板（UniTVelo 后端已删除，`method='unitvelo'` 抛 ValueError）并加注释 stream 图，返回 `{'embedding': Figure, 'stream': Axes}`（10×8 与 8×8 英寸，事后 `set_size_inches` 调整）；指标只显示不计算。`cellrank_analysis.plot_cellrank_result(data)` 绘制 run_cellrank_fate 的终末成员与 fate 概率，返回 `{'terminal_states': Figure, 'fate_probabilities': Figure}`（均 10×8 英寸，constrained layout，事后 `set_size_inches` 调整）。尺寸约定见 [COMMON_API_SEMANTICS.md](COMMON_API_SEMANTICS.md#图尺寸figure-size)。三者均不 show/保存/改输入；ScTidyObject `PlotRnaVelocity`、`PlotVelocityResult`、`PlotCellRankResult`（及 snake_case）仅转发。py_scripts 移植映射与未移植项见 [VELOCITY_ANALYSIS.md](VELOCITY_ANALYSIS.md) 和 [CELLRANK.md](CELLRANK.md)。
+`velocity_analysis.plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0)` calls scVelo/Scanpy plotting on a copy. A single color returns a Matplotlib Axes, and a list returns `{color: Axes}` (8×8 inches; adjust with `ax.figure.set_size_inches`). `plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.0, time_cmap='coolwarm')` shows the existing metric panels for scvelo/velovi (the UniTVelo backend was removed; `method='unitvelo'` raises ValueError) plus an annotated stream plot, and returns `{'embedding': Figure, 'stream': Axes}` (10×8 and 8×8 inches; adjust afterwards with `set_size_inches`); metrics are only shown, not computed. `cellrank_analysis.plot_cellrank_result(data)` draws the terminal-state membership and fate probabilities from run_cellrank_fate and returns `{'terminal_states': Figure, 'fate_probabilities': Figure}` (both 10×8 inches, constrained layout; adjust afterwards with `set_size_inches`). Size conventions: [COMMON_API_SEMANTICS.md](COMMON_API_SEMANTICS.md#figure-size). None of the three shows, saves or modifies the input; the ScTidyObject methods `PlotRnaVelocity`, `PlotVelocityResult`, `PlotCellRankResult` (and snake_case) only forward. The py_scripts port mapping and items not ported are in [VELOCITY_ANALYSIS.md](VELOCITY_ANALYSIS.md) and [CELLRANK.md](CELLRANK.md).
 
-scVelo/CellRank 为可选依赖；测试环境可导入 scVelo 0.3.4、CellRank 2.3.3，UniTVelo/VeloVI 不可导入（绘图入口只读取其结果字段，不需要这两个包）。真实后端合成数值验证使用独立虚拟环境中的 scVelo 0.3.4/CellRank 2.0.7，未向公共 API 注入该依赖路径。不是发表级生物结果验证。
+scVelo/CellRank are optional dependencies. In the test environment scVelo 0.3.4 and CellRank 2.3.3 can be imported; UniTVelo/VeloVI cannot (the plotting entry points only read their result fields and do not need these two packages). Synthetic numeric validation with real backends used scVelo 0.3.4/CellRank 2.0.7 in a separate virtual environment; that dependency path is not injected into the public API. This is not publication-level validation of biological results.
 
 ## Seurat 6 sample-level ports (batch 1)
 
@@ -566,7 +566,7 @@ sc_sample_density.prepare_sample_object(adata, *, source, response, variable_fea
 - `generate_sample_object` (R `GenerateSampleObject`): returns an AnnData with samples × landmarks. `X` holds the normalised values and `layers['counts']` the raw neighbour counts; it also sets `var['landmark']` and `uns['sample_object']`.
 - `prepare_sample_object` (R `PrepareSampleObject`): returns `{'training_cells', 'features', 'cor_test_features', 'landmarks', 'pls', 'embedding', 'neighbors'}`. Pass `neighbors` to `generate_sample_object`.
 
-## 全部本地公开定义与返回
+## All local public definitions and returns
 
 ### `differential_expression`
 
@@ -574,7 +574,7 @@ sc_sample_density.prepare_sample_object(adata, *, source, response, variable_fea
 run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='independent', sample_column='sample_id', groupby='group', categorical_covariates=None, numeric_covariates=None, min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
 ```
 
-pandas.DataFrame；完整 source feature 的八列 DE 结果，未拟合统计 NaN，只读。默认 `method='deseq2'` 运行内置原生 DESeq2 1.54.0 移植（`sctidy._vendor.deseq2`，不导入 PyDESeq2）；`'pydeseq2'` 为已弃用别名（结果逐位相同，发出 FutureWarning，attrs 与 history 记录 `'deseq2'`）。`method='edger_qlf'` 改用原生 edgeR 5.0.0 quasi-likelihood 移植（filterByExpr(design)、TMM、glmQLFit legacy=FALSE、glmQLFTest），多一列 `log_cpm`，见 [EDGER_QL.md](EDGER_QL.md)。
+pandas.DataFrame; the eight-column DE result for all source features; statistics that were not fitted are NaN; read-only. The default `method='deseq2'` runs the built-in native port of DESeq2 1.54.0 (`sctidy._vendor.deseq2`; PyDESeq2 is not imported). `'pydeseq2'` is a deprecated alias (results are bit-for-bit identical; it emits a FutureWarning, and attrs and history record `'deseq2'`). `method='edger_qlf'` uses the native edgeR 5.0.0 quasi-likelihood port instead (filterByExpr(design), TMM, glmQLFit legacy=FALSE, glmQLFTest) and adds a `log_cpm` column; see [EDGER_QL.md](EDGER_QL.md).
 
 ### `dimensionality`
 
@@ -582,31 +582,31 @@ pandas.DataFrame；完整 source feature 的八列 DE 结果，未拟合统计 N
 run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。PCA 输入只复制 `mask_var` 选中的 feature（`mask_var=None` 为全部 feature），交给 Scanpy 的是只含选中 feature 的临时 AnnData；未选中 feature 的 loadings 为精确 0。`scale_data(mask_var=...)` 写出的 CSR scaled layer 只在选中列上稠密化，走 Scanpy 稠密 PCA，与旧稠密 scaled layer 逐位一致；其他稀疏 source 仍走 Scanpy 稀疏 PCA（与之前一致）。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below. The PCA input copies only the features selected by `mask_var` (`mask_var=None` means all features); Scanpy receives a temporary AnnData that holds only the selected features. Loadings of unselected features are exactly 0. The CSR scaled layer written by `scale_data(mask_var=...)` is densified only on the selected columns and goes through Scanpy dense PCA, bit-for-bit identical to the old dense scaled layer; other sparse sources still go through Scanpy sparse PCA (as before).
 
 ```python
 build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；Seurat 6 `RunDiffusionMap`（destiny）原生移植，见 [SEURAT6_SAMPLE_LEVEL.md](SEURAT6_SAMPLE_LEVEL.md)。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Native port of Seurat 6 `RunDiffusionMap` (destiny); see [SEURAT6_SAMPLE_LEVEL.md](SEURAT6_SAMPLE_LEVEL.md).
 
 ### `object_display`
 
@@ -615,7 +615,7 @@ glimpse(obj, *, max_items=5, max_columns=20, width=100)
 peek(obj, *, n=10, max_columns=20, width=100)
 ```
 
-返回 `None`；只打印到当前 stdout，完整契约见下文。
+Returns `None`; prints only to the current stdout. Full contract: see below.
 
 ### `pseudobulk_design`
 
@@ -624,7 +624,7 @@ build_pseudobulk_design(samples, *, condition, biological_unit, design_mode, cat
 run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit, design_mode, design, contrast, sample_column='sample_id', groupby='group', min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
 ```
 
-Builder 返回一个含 `design_matrix`、`column_mapping` 的 dict；runner 返回完整 source feature 的八列原生 DataFrame。显式 exact sample-ID 设计矩阵和完整 named contrast；多条件、协变量、显式 pairwise interactions、可估且满足独立支持下限的不完整主体固定效应设计。不是 mixed model，不建模任意主体内协方差，不提供任意 contrast shrinkage。详见 [PSEUDOBULK_DESIGN.md](PSEUDOBULK_DESIGN.md)。旧独立/完整配对入口不变。`method='edger_qlf'` 与 `run_pseudobulk_de` 相同地使用 edgeR QL 移植（见 [EDGER_QL.md](EDGER_QL.md)）。
+The builder returns a dict with `design_matrix` and `column_mapping`; the runner returns the eight-column native DataFrame for all source features. Supports an explicit exact sample-ID design matrix and complete named contrasts; multiple conditions, covariates, explicit pairwise interactions, and incomplete subject fixed-effect designs that are estimable and meet the independent support minimum. It is not a mixed model, does not model arbitrary within-subject covariance, and does not provide shrinkage for arbitrary contrasts. See [PSEUDOBULK_DESIGN.md](PSEUDOBULK_DESIGN.md). The old independent/complete-pairing entry points are unchanged. `method='edger_qlf'` uses the edgeR QL port in the same way as `run_pseudobulk_de` (see [EDGER_QL.md](EDGER_QL.md)).
 
 ### `pipeline`
 
@@ -632,19 +632,19 @@ Builder 返回一个含 `design_matrix`、`column_mapping` 的 dict；runner 返
 compile_pipeline(source: str, filename='<pipeline>')
 ```
 
-types.CodeType；只编译可信源码，不执行。
+types.CodeType; only compiles trusted source code, does not execute it.
 
 ```python
 exec_pipeline(source, namespace=None, filename='<pipeline>')
 ```
 
-dict；执行并返回传入 namespace identity（None 时新建），会写命名空间，不是沙箱。
+dict; executes and returns the passed namespace (same identity; a new one is created when None). It writes to the namespace and is not a sandbox.
 
 ```python
 main()
 ```
 
-int CLI 状态 0/2；设置 sys.argv/sys.path/__main__，不是科研 API；执行错误可传播。
+int CLI status 0/2; sets sys.argv/sys.path/__main__; not a scientific API; execution errors can propagate.
 
 ### `pipeline_interactive`
 
@@ -652,19 +652,19 @@ int CLI 状态 0/2；设置 sys.argv/sys.path/__main__，不是科研 API；执�
 enable_pipeline(shell=None)
 ```
 
-None；写指定 shell hooks；重复启用幂等。
+None; writes the specified shell hooks; enabling again is idempotent.
 
 ```python
 disable_pipeline(shell=None)
 ```
 
-None；移除本 shell 自有 hooks，保留第三方改动。
+None; removes the hooks owned by this shell and keeps third-party changes.
 
 ```python
 pipeline_enabled(shell=None)
 ```
 
-bool；只检查已知直接 hook 身份。
+bool; only checks the identity of known direct hooks.
 
 ### `sample_analysis`
 
@@ -672,19 +672,19 @@ bool；只检查已知直接 hook 身份。
 summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')
 ```
 
-pandas.DataFrame；只读完整样本×组。
+pandas.DataFrame; read-only, complete samples × groups.
 
 ```python
 aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')
 ```
 
-新原生 AnnData；CSR int64 X，完整 support 审计表，不改输入。
+New native AnnData; CSR int64 X and a complete support audit table; the input is not modified.
 
 ```python
 check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)
 ```
 
-dict：condition_summary/design_matrix/diagnostics/design_info；仅描述性检查。
+dict: condition_summary/design_matrix/diagnostics/design_info; descriptive checks only.
 
 ### `scanpy_workflow`
 
@@ -692,77 +692,77 @@ dict：condition_summary/design_matrix/diagnostics/design_info；仅描述性检
 calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ### `single_cell`
 
-`Expression(matrix: Any, obs_ids: pandas.Index, feature_ids: pandas.Index)`：实际名称为 Expression（不存在 ExpressionResult）；NamedTuple 公开返回容器，不是新 AnnData class。
+`Expression(matrix: Any, obs_ids: pandas.Index, feature_ids: pandas.Index)`: the actual name is Expression (there is no ExpressionResult). It is a public NamedTuple return container, not a new AnnData class.
 
 ```python
 get_metadata(adata, *, columns=None)
 ```
 
-独立 pandas.DataFrame；含显式 ID，只读。
+Independent pandas.DataFrame with explicit IDs; read-only.
 
 ```python
 get_features(adata, *, columns=None)
 ```
 
-独立 pandas.DataFrame；含显式 ID，只读。
+Independent pandas.DataFrame with explicit IDs; read-only.
 
 ```python
 get_embedding(adata, key)
 ```
 
-独立 pandas.DataFrame；含显式 ID，只读。
+Independent pandas.DataFrame with explicit IDs; read-only.
 
 ```python
 get_expression(adata, *, source, obs_ids=None, feature_ids=None, order='original', copy=True)
 ```
 
-Expression；matrix/obs_ids/feature_ids，可保持 sparse，默认独立矩阵 copy；copy=False 不保证零拷贝。
+Expression; matrix/obs_ids/feature_ids; can stay sparse; an independent matrix copy by default; copy=False does not guarantee zero copy.
 
 ```python
 fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None, embeddings=None, max_values=1000000, format='pandas')
 ```
 
-独立 pandas.DataFrame；含显式 ID，只读。
+Independent pandas.DataFrame with explicit IDs; read-only.
 
 ```python
 subset(adata, *, obs_ids=None, feature_ids=None)
 ```
 
-独立原生 AnnData；保持源轴顺序，警告旧表示/图/uns 需重评估。
+Independent native AnnData; keeps the source axis order and warns that old representations/graphs/uns need to be re-evaluated.
 
 ```python
 set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False, allow_partial=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 map_annotations(adata, *, groupby, mapping, column, overwrite=False, unmapped='error', inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)
 ```
 
-原生 AnnData；默认独立副本，inplace=True 返回同一对象并原位修改；写入/overwrite 族见下文。
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ### `visualization`
 
@@ -770,206 +770,206 @@ transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)
 summarize_expression(adata, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False)
 ```
 
-pandas.DataFrame；支持量 + 按请求顺序的统计列，只读。默认仍是七列的支持量/均值/阈值比例；`statistics` 可加 `median`、`sd`、`min`、`max`、`q25`、`q75`、`sum`，`sample_column` 改为亚群 × 样本 × 基因（每个样本一个单位，不再把同组细胞混在一起），`nonzero_only=True` 只在表达该基因的细胞里算数值统计（`pct_expressing` 仍按全部有效细胞计）。零值是真实分布的一部分，默认计入；`source='layer:counts'` 若含负数或非整数会警告该数据可能已标准化/取对数。
+pandas.DataFrame; support counts plus statistics columns in the requested order; read-only. The default is still the seven columns of support/mean/threshold fraction. `statistics` can add `median`, `sd`, `min`, `max`, `q25`, `q75`, `sum`; `sample_column` switches to subgroup × sample × gene (one unit per sample, instead of pooling cells of the same group); `nonzero_only=True` computes the numeric statistics only in cells that express the gene (`pct_expressing` is still computed over all valid cells). Zeros are part of the true distribution and are counted by default. If `source='layer:counts'` contains negative or non-integer values, a warning says that the data may already be normalized/log-transformed.
 
 ```python
 plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None)
 ```
 
-原生 matplotlib.axes.Axes；返回调用方 ax identity 或新图 Axes，不写 AnnData，不 show/save。
+Native matplotlib.axes.Axes; returns the caller's ax (same identity) or the Axes of a new figure; does not write AnnData, does not show/save.
 
 ```python
 plot_feature(adata, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None)
 ```
 
-原生 matplotlib.axes.Axes；返回调用方 ax identity 或新图 Axes，不写 AnnData，不 show/save。
+Native matplotlib.axes.Axes; returns the caller's ax (same identity) or the Axes of a new figure; does not write AnnData, does not show/save.
 
-## dimensionality.py：输出、校验与写入契约
+## dimensionality.py: outputs, validation and write contract
 
-| 函数完整签名（均返回同一原生 AnnData 或独立 copy） | 原生默认输出 | 自定义 `key_added='alt'` 输出 |
+| Full function signature (each returns the same native AnnData or an independent copy) | Native default output | Output with custom `key_added='alt'` |
 | --- | --- | --- |
-| `run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)` | obsm `X_pca`、varm `PCs`、uns `pca` | obsm `X_alt`、varm `alt`、uns `alt` |
-| `build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)` | uns `neighbors`、obsp `distances`/`connectivities` | uns `alt`、obsp `alt_distances`/`alt_connectivities` |
-| `run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)` | obsm `X_umap`、uns `umap` | obsm `X_alt`、uns `alt` |
-| `cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)` | obs 字符串 categorical `scanpy_leiden_res_<r>`（如 `scanpy_leiden_res_1_0`）、uns 同名 | obs categorical `alt`、uns `alt` |
-| `run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)` | obsm `X_diffmap`、uns `diffmap`（`stdev`/`sigma`/`features`/`params`） | obsm `X_alt`、uns `alt` |
+| `run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)` | obsm `X_pca`, varm `PCs`, uns `pca` | obsm `X_alt`, varm `alt`, uns `alt` |
+| `build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)` | uns `neighbors`, obsp `distances`/`connectivities` | uns `alt`, obsp `alt_distances`/`alt_connectivities` |
+| `run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)` | obsm `X_umap`, uns `umap` | obsm `X_alt`, uns `alt` |
+| `cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)` | obs string categorical `scanpy_leiden_res_<r>` (e.g. `scanpy_leiden_res_1_0`), uns with the same name | obs categorical `alt`, uns `alt` |
+| `run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)` | obsm `X_diffmap`, uns `diffmap` (`stdev`/`sigma`/`features`/`params`) | obsm `X_alt`, uns `alt` |
 
-Scanpy 原生 PCA/UMAP 的自定义 key 本身不加 `X_`；本适配显式搬运以保证表中映射。
-结果仍可由原生 AnnData/Scanpy 消费，不引入另一数据模型。
+In native Scanpy PCA/UMAP a custom key does not get `X_`; this adapter moves the results explicitly so that the mapping in the table holds.
+Results can still be consumed by native AnnData/Scanpy; no other data model is introduced.
 
-**共同输入、随机性、提交边界。** 四个操作都只接受显式合法的 AnnData 轴与键；backed 拒绝，view 原位写拒绝，`inplace=False` 返回独立对象。`random_seed` 必须是非 bool 的 uint32 范围整数，默认 0；不接受 None 或 RandomState，不承诺跨版本 bitwise 一致。默认 `inplace=False` 返回独立对象，显式 `inplace=True` 原位返回同一对象；先在临时结果中完成验证和计算，再提交，失败不留下半写入。显式 `inplace=True` 不复制全矩阵；默认完整复制 AnnData，不稠密化整个稀疏矩阵，保留无关矩阵、metadata 和已有结果；这不是并发、内存或磁盘事务保证。键须为非空白且无空白字符的字符串；保留 log1p/hvg/sctidy 与操作专用 pca/neighbors/umap 名称限制，sctidy_kind 防止跨操作覆盖，无标签原生结果也须兼容 schema。输出族有残留任一键时 `overwrite=False` 拒绝，`overwrite=True` 只替换本操作自己的族；非规范但用户引用的图保留并警告，不静默改写。`uns['sctidy']['dimensionality'][operation]` 只保存最近配置，保留未知 dict 键，非 dict 历史节点拒绝，不是完整审计或自动失效追踪。
+**Shared inputs, randomness, commit boundary.** All four operations accept only explicit valid AnnData axes and keys; backed objects are rejected, inplace writes to a view are rejected, and `inplace=False` returns an independent object. `random_seed` must be a non-bool integer in the uint32 range, default 0; None or RandomState are not accepted, and bitwise agreement across versions is not promised. By default `inplace=False` returns an independent object; explicit `inplace=True` returns the same object modified in place. Validation and computation are done first in a temporary result and then committed, so a failure leaves no half-written state. Explicit `inplace=True` does not copy the full matrix. The default makes a full copy of the AnnData without densifying a whole sparse matrix, and keeps unrelated matrices, metadata and existing results; this is not a concurrency, memory or disk transaction guarantee. Keys must be non-blank strings without whitespace. The reserved names log1p/hvg/sctidy and the operation-specific pca/neighbors/umap name rules apply; sctidy_kind prevents overwriting across operations, and unlabelled native results must also have a compatible schema. If any key of the output family remains, `overwrite=False` rejects; `overwrite=True` replaces only the family of this operation. Non-canonical graphs referenced by the user are kept with a warning, not silently rewritten. `uns['sctidy']['dimensionality'][operation]` stores only the latest configuration, keeps unknown dict keys and rejects non-dict history nodes; it is not a full audit or automatic invalidation tracking.
 
-**PCA。** `source` 显式指定 `X` / `layer:<key>` / `raw`；raw 的 feature IDs 与主轴精确一致。输入须为 finite、real、非 bool 的 dense/sparse 矩阵，内部 canonicalize 为 float64；`mask_var=None` 选全部 feature，否则必须是已有非缺失 bool var 列，至少两项。`n_comps` 为正整数且严格小于 `min(n_obs, n_selected_features)`；使用 centered ARPACK，未选 feature 的完整 loadings 为零。退化、非 finite 或 ARPACK 失败明确转 ValueError。
+**PCA.** `source` is given explicitly as `X` / `layer:<key>` / `raw`; the feature IDs of raw must match the main axis exactly. Input must be a finite, real, non-bool dense/sparse matrix, canonicalized internally to float64. `mask_var=None` selects all features; otherwise it must be an existing non-missing bool var column selecting at least two features. `n_comps` is a positive integer strictly less than `min(n_obs, n_selected_features)`. Centered ARPACK is used, and the full loadings of unselected features are zero. Degenerate input, non-finite values or ARPACK failure are converted to a clear ValueError.
 
-**Neighbors。** `reduction` 必须对应现有 `obsm['X_<reduction>']`，不消费 X；表示须为 finite real dense/sparse、行轴对齐且至少 3 cells。`n_neighbors` 满足 `2 <= n_neighbors < n_obs`，`n_pcs` 为 None 或正整数且不超过表示维度；固定 `method='umap'`、`metric='euclidean'`、`knn=True`。计算临时对象只复制所选 embedding；默认返回值仍完整复制 AnnData 并保留来源 X，输出距离/连通图及其明确 uns 链接。
+**Neighbors.** `reduction` must correspond to an existing `obsm['X_<reduction>']`; X is not used. The representation must be finite real dense/sparse, aligned on the row axis, with at least 3 cells. `n_neighbors` must satisfy `2 <= n_neighbors < n_obs`; `n_pcs` is None or a positive integer not larger than the representation dimension. Fixed `method='umap'`, `metric='euclidean'`, `knn=True`. The temporary computation object copies only the selected embedding; the default return value still makes a full copy of the AnnData and keeps the source X, and outputs the distance/connectivity graphs and their explicit uns links.
 
-**图、UMAP、Leiden。** 图必须是由声明键链接的 distinct sparse `n_obs × n_obs` distances/connectivities，finite、非负；connectivities 在 1e-7 容差内对称且至少一条正边，distances 可全零，允许孤立细胞，不宣称生物学有效。UMAP 要求 method=`umap` 的邻居 metadata，固定 `init='random'`、`densmap=False`、`maxiter=200`；`min_dist` finite 非负且不大于 finite 正 `spread`，`n_components` 正整数且不超过 `n_obs-2`。不能覆盖原 neighbors 的 `params.use_rep`，即使 copy/overwrite=True。Leiden 使用 igraph、无向加权图、2 iterations；resolution 为正，输出完整 nonmissing string categorical 标签，不 fallback、不猜 celltype。
+**Graph, UMAP, Leiden.** The graph must be distinct sparse `n_obs × n_obs` distances/connectivities linked by the declared keys, finite and non-negative. connectivities must be symmetric within a 1e-7 tolerance and have at least one positive edge; distances can be all zero; isolated cells are allowed, and no biological validity is claimed. UMAP requires neighbour metadata with method=`umap` and fixes `init='random'`, `densmap=False`, `maxiter=200`. `min_dist` is finite, non-negative and not larger than the finite positive `spread`; `n_components` is a positive integer not larger than `n_obs-2`. The `params.use_rep` of the original neighbors cannot be overwritten, even with copy/overwrite=True. Leiden uses igraph, an undirected weighted graph and 2 iterations; resolution is positive. The output is a complete non-missing string categorical label column; there is no fallback and no guessing of celltype.
 
-可用 `get_embedding(adata, key)` 和
-`get_metadata(adata, *, columns=None)` 读取；图来源键见
-`adata.uns['neighbors']['connectivities_key']` / `distances_key`，不是靠名字猜图。
+Read with `get_embedding(adata, key)` and
+`get_metadata(adata, *, columns=None)`; the graph source keys are in
+`adata.uns['neighbors']['connectivities_key']` / `distances_key`; graphs are not guessed by name.
 
-## 主要错误与警告矩阵
+## Main errors and warnings matrix
 
-类型来自源码及共享 validators，不是跨模块统一承诺。没有本地显式 raise KeyError，但原生 pandas/AnnData/backend 索引仍可能传播 KeyError；不能承诺把所有原生错误包装成 ValueError。
+The types come from the source code and shared validators; they are not a promise that holds uniformly across modules. There is no explicit local raise of KeyError, but native pandas/AnnData/backend indexing can still propagate KeyError; there is no promise that all native errors are wrapped as ValueError.
 
-| 模块 | 主要边界 |
+| Module | Main boundaries |
 |---|---|
-| pipeline | 非字符串 compile 为 TypeError；不合法 RHS/作用域/语法为 SyntaxError；exec 的运行时异常原样传播（含 KeyError）；CLI 文件读取 OSError 转状态2 |
-| pipeline_interactive | 无有效 shell RuntimeError；加载 compiler 可 ImportError；语法路径 SyntaxError；第三方 hooks 原生异常 |
-| single_cell | 非 AnnData/表格/embedding 类型或 deepcopy 失败 TypeError；ID/source/缺列/冲突/预算/view/backed ValueError；subset UserWarning |
-| sample_analysis | 共享 TypeError/ValueError；非法 counts、NA ID、溢出 ValueError；不足设计返回 diagnostics，不当作异常 |
-| scanpy_workflow | 共享 TypeError/ValueError；缺 Scanpy/skmisc ImportError；后端 LOESS 原生错误；零 library/旧下游 UserWarning |
-| dimensionality | TypeError/ValueError，缺后端 ImportError；PCA 特定 ARPACK 失败转 ValueError，其他原生后端异常传播；旧下游/旧非规范图引用警告 |
-| visualization | TypeError/ValueError；缺 Matplotlib 原生 ImportError；排除缺失组 UserWarning；绘制后端异常不保证 Axes 回滚 |
-| 两 DE 模块 | 共享 TypeError/ValueError；DESeq2 路线为内置原生移植，不需 PyDESeq2；最终模型 RuntimeError/KeyError 等原生异常传播；parametric 失败→DESeq2 自动 locfit local trend（已移植）UserWarning |
+| pipeline | Non-string input to compile gives TypeError; invalid RHS/scope/syntax gives SyntaxError; runtime exceptions from exec propagate unchanged (including KeyError); OSError when the CLI reads a file becomes status 2 |
+| pipeline_interactive | No valid shell gives RuntimeError; loading the compiler can give ImportError; the syntax path gives SyntaxError; third-party hooks raise their native exceptions |
+| single_cell | Non-AnnData/table/embedding types or deepcopy failure give TypeError; ID/source/missing column/conflict/budget/view/backed give ValueError; subset gives UserWarning |
+| sample_analysis | Shared TypeError/ValueError; invalid counts, NA IDs and overflow give ValueError; an insufficient design returns diagnostics and is not treated as an exception |
+| scanpy_workflow | Shared TypeError/ValueError; missing Scanpy/skmisc gives ImportError; native LOESS errors from the backend; zero library/stale downstream gives UserWarning |
+| dimensionality | TypeError/ValueError, missing backend gives ImportError; PCA-specific ARPACK failure becomes ValueError, other native backend exceptions propagate; warnings for stale downstream/old non-canonical graph references |
+| visualization | TypeError/ValueError; missing Matplotlib gives a native ImportError; excluding missing groups gives UserWarning; there is no guarantee that Axes are rolled back after plotting backend exceptions |
+| Both DE modules | Shared TypeError/ValueError; the DESeq2 route is the built-in native port and does not need PyDESeq2; native exceptions from the final model such as RuntimeError/KeyError propagate; parametric failure → DESeq2 automatic locfit local trend (ported) with UserWarning |
 
-可执行代表性错误：`python scripts/validate.py tests --pattern test_validation_tools.py`；真实后端故障传播和依赖缺失边界还由旧 DE/dimensionality suite 验证。
+Representative errors that can be run: `python scripts/validate.py tests --pattern test_validation_tools.py`; propagation of real backend failures and missing-dependency boundaries are also checked by the old DE/dimensionality suites.
 
-## 完整当前数据与操作契约
+## Full current data and operation contracts
 
-以下包含当前通用和逐模块契约；与上面的 API 签名/源码共同为权威参考，不以精简 README 删除契约。
+The following includes the current general and per-module contracts. Together with the API signatures/source code above, it is the authoritative reference; contracts are not removed just because the README is shorter.
 
-## visualization.py：只读汇总与展示契约
+## visualization.py: read-only summary and display contract
 
-**只读边界。** 不写 uns/obs/var/矩阵，不自动 copy 整 AnnData；支持 view，不 materialize，backed 明确拒绝并提示调用方 `to_memory()`。
-复用 P1 严格 obs/var ID/columns 校验与既有 source helper；source 只接受显式 `X` / `layer:<key>` / `raw`，
-raw.var 同样校验 IDs/columns，**允许不同 feature 轴**。features 是非空、唯一的精确字符串 ID 序列（不可裸 str），按请求顺序，不猜 symbol/物种/celltype、不聚合重复 symbol。
-只验证所选数值，未选 feature 的 NaN/Inf 不影响请求。dense/sparse 为非 bool 实数，所选 Inf 拒绝、NaN 保留；稀疏先选列再浮点化、合并 duplicates，不改源字节。
-汇总/feature 仅逐 feature 建 n_obs 向量，不稠密化整表达矩阵；embedding 仅选两列再转 dense。
-负表达值合法，无隐式 log/scale/归一化/clipping、抽样或 jitter。
+**Read-only boundary.** Does not write uns/obs/var/matrices and does not automatically copy the whole AnnData. Views are supported and not materialized; backed objects are rejected explicitly, with a hint that the caller should use `to_memory()`.
+Reuses the strict P1 obs/var ID/columns validation and the existing source helper; source accepts only explicit `X` / `layer:<key>` / `raw`;
+raw.var IDs/columns are validated in the same way, and **a different feature axis is allowed**. features is a non-empty sequence of unique exact string IDs (not a bare str), in request order; symbol/species/celltype are not guessed, and duplicate symbols are not aggregated.
+Only the selected values are validated; NaN/Inf in unselected features do not affect the request. dense/sparse must be non-bool real; selected Inf is rejected and NaN is kept. For sparse input, columns are selected first, then converted to float and duplicates are merged; the source bytes are not changed.
+Summaries/features build an n_obs vector one feature at a time and do not densify the whole expression matrix; for embeddings only the two selected columns are converted to dense.
+Negative expression values are valid; there is no implicit log/scale/normalization/clipping, sampling or jitter.
 
-**汇总权威为七列** `group, feature, n_cells, n_valid, n_missing, mean, pct_expressing`，每个 group×feature 唯一一行。
-source/threshold 由显式调用确定，attrs 仅附带便利信息，不作为权威来源。
-groupby 只能是 obs 字符串列或字符串 categorical（允许真实 NA，数值/混合标签拒绝）；
-默认任何 missing group 报错，显式 exclude 时警告排除细胞数量。
-groups=None 按声明 category 顺序保留 unused，普通字符串按 observed 顺序；显式 groups 为唯一非空字符串序列，只能取声明/observed labels，按请求顺序。
-输出 group/feature categorical **显式 ordered=True** 表示输出顺序，不声称继承输入 ordered flag，也不修改输入分类。
-n_cells 为整组支持量，n_valid 为该 feature 非 NaN 数，n_missing 为差；mean 仅非 NA，
-`pct_expressing=100*count(value > expression_threshold)/n_valid`。隐式零有效且在负阈值时正确计入；NA 绝不当 0。
-全 missing/unused 组均值和百分比为 NaN，支持量仍真实（unused 为 0），不填假 0。
-threshold 为有限非 bool real，允许负值；**这只是阈值百分比，scaled 数据尤其不能称为检测率或 marker 生物结论**。
-float64 求和/均值若溢出明确报错，不输出 Inf；无 p 值、DE 或 marker 推断。
+**The authoritative summary has seven columns** `group, feature, n_cells, n_valid, n_missing, mean, pct_expressing`, with exactly one row per group×feature.
+source/threshold are determined by the explicit call; attrs only carry convenience information and are not an authoritative source.
+groupby must be an obs string column or string categorical (real NA allowed; numeric/mixed labels rejected);
+by default any missing group raises an error; with explicit exclude, a warning gives the number of excluded cells.
+groups=None keeps unused categories in declared category order, and plain strings in observed order; explicit groups is a sequence of unique non-empty strings that may only take declared/observed labels, in request order.
+The output group/feature categoricals are **explicitly ordered=True** to represent output order; this does not claim to inherit the input ordered flag, and the input categories are not modified.
+n_cells is the support of the whole group, n_valid is the number of non-NaN values for the feature, and n_missing is the difference; mean uses non-NA values only;
+`pct_expressing=100*count(value > expression_threshold)/n_valid`. Implicit zeros are valid and are counted correctly for negative thresholds; NA is never treated as 0.
+For all-missing/unused groups the mean and percentage are NaN, while the support stays true (0 for unused); no fake 0 is filled in.
+threshold is a finite non-bool real number, and negative values are allowed; **this is only a threshold percentage; for scaled data in particular it must not be called a detection rate or a biological marker conclusion**.
+If a float64 sum/mean overflows, a clear error is raised instead of returning Inf; no p-values, DE or marker inference.
 
-**绘图。** basis 必须是现有 obsm 精确 key，不补 X_；components 为恰好两个不同的 0-based 非 bool 整数。
-embedding 接受 numeric ndarray/sparse，或严格 obs index 对齐且通过 P1 columns/no obs_id 校验的 DataFrame；只验证所选两坐标 finite，不丢细胞。
-轴名如 `X_umap 1`、`X_umap 2`。color 仅 obs 列名：非 bool 实数连续值允许 NaN、拒 Inf；bool 离散标作 True/False；
-字符串 object/stringdtype/categorical 离散，numeric categorical 和混合 object 明确拒绝。
-连续图保留原 obs 顺序及所有点，NA 灰色不参与色条，色条标 color 列名；全 NA 灰图不编造色条范围。
-离散图 legend 只显示 observed 类别并按声明/observed 顺序，NA 仅一次 Missing（若与真实标签冲突用 <NA> 并继续动态消歧）。
-palette=None 使用 Matplotlib tab20；dict 必须**精确覆盖 observed labels，不接受 extra**，验证每个颜色，绝不读写 uns palette；连续图/无 color 图拒绝 palette。
-feature 图只读一个精确 feature，标题为 ID，色条如 `geneA (layer:lognorm)`，零/常数正常，NaN 单独灰色，不进入色条；全 NaN 不建立色条。
+**Plotting.** basis must be an exact existing obsm key; `X_` is not added. components are exactly two different 0-based non-bool integers.
+embedding accepts a numeric ndarray/sparse, or a DataFrame strictly aligned to the obs index that passes the P1 columns/no obs_id checks; only the two selected coordinates are checked for finiteness, and no cells are dropped.
+Axis names are like `X_umap 1`, `X_umap 2`. color is an obs column name only: non-bool real continuous values allow NaN and reject Inf; bool is discrete and labelled True/False;
+string object/stringdtype/categorical are discrete; numeric categorical and mixed object are rejected explicitly.
+Continuous plots keep the original obs order and all points; NA is grey and not part of the colour bar; the colour bar is labelled with the color column name. An all-NA grey plot does not invent a colour bar range.
+In discrete plots the legend shows only observed categories, in declared/observed order; NA appears once as Missing (if that clashes with a real label, <NA> is used and disambiguation continues dynamically).
+palette=None uses Matplotlib tab20; a dict must **cover the observed labels exactly, with no extras**; each colour is validated, and the uns palette is never read or written. Continuous plots/plots without color reject palette.
+A feature plot reads exactly one feature; the title is the ID and the colour bar is like `geneA (layer:lognorm)`. Zero/constant values work normally; NaN is grey and separate, not in the colour bar; all-NaN builds no colour bar.
 
-Dotplot 复用同一汇总：横轴为 feature 请求顺序，纵轴从上到下为 group 声明/请求顺序；颜色=mean，不 z-score；
-**面积=`max_size*(pct_expressing/100)`，0% 真零面积**，因此有有效测量的 0% 位置可无可见点。
-无有效值/空组用灰 x，legend 仅一次 No valid cells；25/50/100% size legend 明示 Fraction above threshold (%)，
-色条仅有有限均值时建立，标签 `Mean (source)`。另调 summary 核对支持量，不在返回值混入额外表。
+The dotplot reuses the same summary: the x axis is the feature request order, and the y axis from top to bottom is the declared/requested group order; colour = mean, without z-score;
+**area = `max_size*(pct_expressing/100)`, and 0% means truly zero area**, so a 0% position with valid measurements can have no visible dot.
+Groups with no valid values/empty groups are drawn as a grey x, with a single No valid cells legend entry; the 25/50/100% size legend is labelled Fraction above threshold (%);
+the colour bar is built only when there are finite means, labelled `Mean (source)`. Call summary separately to check support; no extra table is mixed into the return value.
 
-Matplotlib 仅调用绘图时导入，无 Matplotlib/Scanpy 仍可 import 模块并汇总。
-point_size/max_size 有限正数，alpha 有限 [0,1]，均非 bool；na_color 显式经 Matplotlib 验证，None 拒绝（透明色可用字符串 'none'）。
-cmap 预先验证。ax 若提供必须原生 Axes，返回 identity；不提供仅新建一个 Figure。
-全部可验证输入和数值准备完成后才建图，输入失败不遗留新 Figure；不承诺 Matplotlib 绘制过程中任意异常回滚调用方 Axes。
-不调用 show/save，不改全局 backend/rcParams、不用 seaborn；调用方自行管理 Figure 生命周期。
+Matplotlib is imported only when plotting is called; without Matplotlib/Scanpy the module can still be imported and summaries computed.
+point_size/max_size are finite positive numbers and alpha is finite in [0,1], all non-bool; na_color is validated explicitly through Matplotlib, and None is rejected (for transparent use the string 'none').
+cmap is validated up front. If ax is given it must be a native Axes, and the same object is returned; otherwise exactly one new Figure is created.
+The figure is built only after all verifiable inputs and numeric preparation are done, so an input failure leaves no new Figure behind; there is no promise that the caller's Axes are rolled back for arbitrary exceptions during Matplotlib drawing.
+show/save are not called, the global backend/rcParams are not changed, and seaborn is not used; the caller manages the Figure lifetime.
 
-## tidy_table.py：pandas 元数据辅助（无公开函数）
+## tidy_table.py: pandas metadata helpers (no public functions)
 
-只保留 `_metadata_columns`（列名校验）与 `_copy_metadata`（含 object 单元的深拷贝），供 `single_cell`、`verbs` 与私有 `_tidy_frame` 共用；不导入 AnnData/SciPy。原 `rename_columns`/`mutate_columns`/`arrange_rows`/`distinct_rows` 已删除，改用 `verbs.rename`/`mutate`/`arrange`/`distinct`（均接受 DataFrame，见 [TIDY_VERBS.md](TIDY_VERBS.md)）。
+Only `_metadata_columns` (column-name validation) and `_copy_metadata` (deep copy including object cells) are kept, shared by `single_cell`, `verbs` and the private `_tidy_frame`; AnnData/SciPy are not imported. The old `rename_columns`/`mutate_columns`/`arrange_rows`/`distinct_rows` were removed; use `verbs.rename`/`mutate`/`arrange`/`distinct` instead (all accept a DataFrame; see [TIDY_VERBS.md](TIDY_VERBS.md)).
 
-## single_cell.py：AnnData getters / setters 契约
+## single_cell.py: AnnData getters / setters contract
 
-| 函数 | 契约与默认值 |
+| Function | Contract and defaults |
 | --- | --- |
-| `get_metadata(adata, *, columns=None)` | `obs_id` + 选择的 obs 列；None 为全部 |
-| `get_features(adata, *, columns=None)` | `feature_id` + var 列；symbol 可以重复，不用于矩阵索引 |
-| `get_embedding(adata, key)` | 明确 obsm key；支持二维 ndarray 或对齐 pandas DataFrame；数组坐标为 `key:1` 起，DataFrame 保留列名 |
-| `get_expression(adata, *, source, obs_ids=None, feature_ids=None, order='original', copy=True)` | 返回 `Expression(matrix, obs_ids, feature_ids)`，不是 AnnData；source 必填 `'X'` / `'layer:<key>'` / `'raw'`。raw 使用自己的 var_names；默认独立副本且不稠密化；`copy=False` 不承诺零拷贝 |
-| `fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None, embeddings=None, max_values=1000000, format='pandas')` | 联合宽表 `obs_id`、`obs:<name>`、`gene:<id>`；ndarray 坐标从 `<obsm key>:1` 起，DataFrame 为 `<obsm key>:<原字段名>`；None 的 obs_columns 不提取 metadata。少量表达需显式 source，细胞×所选基因超预算在读取矩阵/稠密化前拒绝；无表达不要求 source。embeddings 为 key 序列；如 `scores:T_cell` / `scores:B_cell` 保留字段语义；最终名称任何碰撞均报错，不覆盖 |
-| `subset(adata, *, obs_ids=None, feature_ids=None)` | 原轴顺序的独立 AnnData；保留完整 metadata/分类 levels，原生 layers/obsm/obsp/varm 同步切片；raw 基因轴不随 var 筛选。警告继承表示、诱导图和 uns 旧结果需重评估，**不**自动删除或重算 |
-| `set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False, allow_partial=False, inplace=False)` | ID 对齐，一次提交 obs；None 的 columns 写所有非 ID 输入列。默认全 ID 覆盖且禁止覆盖既有列；部分写需 allow_partial，未选细胞不动，新列未选位置为 NA；NA 真正写入，所有列验证后才提交 |
-| `map_annotations(adata, *, groupby, mapping, column, overwrite=False, unmapped='error', inplace=False)` | 显式簇→注释；缺失/未映射默认 error，`'na'` 写 NA，`'keep'` 保留分组值（缺失仍 NA），不是保留旧目标注释。缺失 mapping key 拒绝 |
-| `transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)` | child.obs 按 ID 部分回填；未选 parent 不动，child 的 NA 也回填；内部走同一安全 setter，不聚类 |
+| `get_metadata(adata, *, columns=None)` | `obs_id` + the selected obs columns; None means all |
+| `get_features(adata, *, columns=None)` | `feature_id` + var columns; symbols may repeat and are not used for matrix indexing |
+| `get_embedding(adata, key)` | Explicit obsm key; supports a 2-D ndarray or an aligned pandas DataFrame; array coordinates are named from `key:1`, a DataFrame keeps its column names |
+| `get_expression(adata, *, source, obs_ids=None, feature_ids=None, order='original', copy=True)` | Returns `Expression(matrix, obs_ids, feature_ids)`, not AnnData; source is required: `'X'` / `'layer:<key>'` / `'raw'`. raw uses its own var_names; an independent copy by default, without densifying; `copy=False` does not promise zero copy |
+| `fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None, embeddings=None, max_values=1000000, format='pandas')` | A combined wide table with `obs_id`, `obs:<name>`, `gene:<id>`; ndarray coordinates start at `<obsm key>:1`, DataFrames give `<obsm key>:<original field name>`; obs_columns=None extracts no metadata. Small amounts of expression need an explicit source; cells × selected genes over the budget are rejected before reading/densifying the matrix; without expression no source is needed. embeddings is a sequence of keys; e.g. `scores:T_cell` / `scores:B_cell` keep the field meaning; any collision of final names raises an error rather than overwriting |
+| `subset(adata, *, obs_ids=None, feature_ids=None)` | An independent AnnData in the original axis order; keeps full metadata/categorical levels; native layers/obsm/obsp/varm are sliced in sync; the raw gene axis is not filtered with var. Warns that inherited representations, induced graphs and old results in uns need to be re-evaluated; it does **not** delete or recompute them automatically |
+| `set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False, allow_partial=False, inplace=False)` | Aligned by ID, commits obs in one step; columns=None writes all non-ID input columns. By default all IDs must be covered and existing columns may not be overwritten; partial writes need allow_partial; unselected cells are untouched, and new columns are NA at unselected positions; NA is really written; all columns are validated before commit |
+| `map_annotations(adata, *, groupby, mapping, column, overwrite=False, unmapped='error', inplace=False)` | Explicit cluster → annotation; missing/unmapped is an error by default, `'na'` writes NA, `'keep'` keeps the group value (missing stays NA); it does not keep an old target annotation. A missing mapping key is rejected |
+| `transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)` | Partial backfill from child.obs by ID; unselected parent cells are untouched, and NA in child is also backfilled; internally uses the same safe setter; no clustering |
 
-### 有意义的 embedding 字段示例
+### Example of meaningful embedding fields
 
 ```python
-# 假设 adata.obsm['scores'] 是已按 obs_names 对齐、列名为 T_cell/B_cell 的 DataFrame
+# Assume adata.obsm['scores'] is a DataFrame aligned to obs_names with columns T_cell/B_cell
 scores = fetch_data(adata, embeddings=['scores', 'X_umap'], format='pandas')
 # obs_id, scores:T_cell, scores:B_cell, X_umap:1, X_umap:2
-# get_embedding(adata, 'scores') 仍直接返回 T_cell / B_cell，不改其 API。
-# 若同时请求 gene:g1 和 embedding key='gene' 的字段 g1，则 ValueError，不覆盖。
+# get_embedding(adata, 'scores') still returns T_cell / B_cell directly; its API is unchanged.
+# If gene:g1 and field g1 of an embedding with key='gene' are both requested, ValueError is raised; nothing is overwritten.
 ```
 
-### ID、dtype 与修改边界
+### IDs, dtypes and modification boundaries
 
-- 所有对象两轴 ID 均须唯一、非缺失、非空白字符串。显式选择拒绝空列表、重复及未知 ID；None 表示全轴。默认源轴顺序，只有 get_expression 可显式 `order='request'`。不得把布尔、整数、None 或 NaN 强转字符串当 ID。
-- 表格 ID 名与原 metadata 冲突明确报错，联合输出也检查最终列名冲突。重复列名、缺 ID、extra ID、lazy 表写入拒绝；lazy 必须由用户显式 collect。写入接受 原生 pandas.DataFrame。
-- 所有 get 表格为独立结果；pandas 输出保留 pandas 分类 ordered flag、unused levels 和 nullable dtype。pandas 原生保留分类 levels、ordered flag、nullable dtype、NA 与有效零。写回**既有**分类列时保留目标 ordered flag，按输入类别顺序（非分类则首次出现顺序）追加新 levels，不丢原 levels。新分类列以输入表的语义为准。**既有非分类目标 + categorical 输入**：全覆盖按 ID 重排并采用输入 dtype（保留 unused levels 与 ordered）；局部写入先保留输入 levels，再按源轴首次出现顺序追加未选旧非缺失值，ordered 采用输入 flag，不能直接 cast 使旧值变 NA。选中位置的 None/NA 真正写入。
-- 普通 object/string 字符串混合真实 NA、全 NA 字符串列保留字符串与真实缺失，不把缺失字符串化。数值 NaN 保持 NaN，nullable mask 保持 null，合法 0 不变；不擅自 drop NA。混合不可表达类型及非字符串分类 levels 默认报错，指向 pandas 通路；不承诺任意自定义对象的递归复制。
-- pandas metadata 独立边界：obs/var、pandas obsm 的 get 输出、fetch 输出、subset 的 obs/var/raw.var 与 pandas obsm，以及 setter 输入和 candidate 的 object 单元格逐格 `deepcopy`，不只依赖 pandas `deep=True`。保留 index、分类与 nullable dtype；不为此额外复制/稠密化表达矩阵。嵌套 list/dict 或混合类型普通嵌套 metadata 按既有 pandas 隔离边界处理；pandas deep copy 不递归保证任意自定义对象。
-- setter 默认返回独立 AnnData，需接住返回值；显式 `inplace=True` 原位并返回同一对象。`inplace=False` 在原生复制后额外隔离 obs/var/raw.var 与 pandas obsm 的嵌套 object metadata（含未选择的列）；view 原位写拒绝，view+inplace=False 明确复制。backed 写入和表达读取拒绝，先显式 `.to_memory()`；不隐式加载/修改磁盘文件。
-- 对 metadata 的 `deepcopy` 失败报 TypeError 并拒绝提交；不保证任意自定义对象的 `__deepcopy__` 实现、外部引用或任意 uns 内容都能安全隔离，也不能撤销自定义方法自身的外部副作用。失败原子性限本 API 的验证/构建提交边界，不是外部 AnnData 全局保护、磁盘事务或并发安全保证。不能阻止用户直接修改 `.obs`、counts、layers；不推断 X/raw 的生物学含义。原生结果已用小型合成数据直接交给 Scanpy `pp.calculate_qc_metrics(..., percent_top=None)` 验证，不代表真实分析验证。
+- IDs on both axes of every object must be unique, non-missing, non-blank strings. Explicit selection rejects empty lists, duplicates and unknown IDs; None means the whole axis. The default is source axis order; only get_expression can explicitly use `order='request'`. Booleans, integers, None or NaN are never coerced to strings to be used as IDs.
+- A table ID name that clashes with existing metadata raises a clear error, and combined output also checks for final column-name clashes. Duplicate column names, missing IDs, extra IDs and writing lazy tables are rejected; lazy tables must be collected explicitly by the user. Writes accept a native pandas.DataFrame.
+- All get tables are independent results; pandas output keeps the pandas categorical ordered flag, unused levels and nullable dtypes. pandas natively keeps categorical levels, ordered flag, nullable dtype, NA and valid zeros. When writing back to an **existing** categorical column, the target ordered flag is kept and new levels are appended in input category order (first-appearance order for non-categorical input); original levels are not dropped. A new categorical column follows the semantics of the input table. **Existing non-categorical target + categorical input**: a full overwrite reorders by ID and takes the input dtype (keeping unused levels and ordered); a partial write keeps the input levels first, then appends unselected old non-missing values in first-appearance order along the source axis, with the input ordered flag; it cannot just cast, which would turn old values into NA. None/NA at selected positions is really written.
+- Plain object/string columns mixing strings and real NA, and all-NA string columns, keep strings and real missing values; missing values are not turned into strings. Numeric NaN stays NaN, nullable masks stay null, valid 0 is unchanged; NA is not dropped on its own. Mixed types that cannot be represented and non-string categorical levels raise an error by default, pointing to the pandas route; recursive copying of arbitrary custom objects is not promised.
+- Independence boundary for pandas metadata: obs/var, get output of pandas obsm, fetch output, obs/var/raw.var and pandas obsm of subset, as well as setter input and object cells of the candidate are `deepcopy`'d cell by cell, not only relying on pandas `deep=True`. Index, categorical and nullable dtypes are kept; the expression matrix is not copied/densified extra for this. Nested list/dict or mixed-type plain nested metadata are handled by the existing pandas isolation boundary; pandas deep copy does not recursively guarantee arbitrary custom objects.
+- Setters return an independent AnnData by default, so keep the return value; explicit `inplace=True` works in place and returns the same object. `inplace=False`, after the native copy, additionally isolates nested object metadata in obs/var/raw.var and pandas obsm (including unselected columns). Inplace writes to a view are rejected; view + inplace=False copies explicitly. backed writes and expression reads are rejected; call `.to_memory()` explicitly first. Disk files are never loaded/modified implicitly.
+- If `deepcopy` of metadata fails, TypeError is raised and the commit is refused. There is no guarantee that any custom object's `__deepcopy__`, external references or arbitrary uns content can be isolated safely, and side effects of custom methods themselves cannot be undone. Failure atomicity is limited to the validate/build/commit boundary of this API; it is not global protection of external AnnData, a disk transaction or a concurrency guarantee. It cannot stop users from modifying `.obs`, counts or layers directly, and does not infer the biological meaning of X/raw. Native results were checked by passing small synthetic data directly to Scanpy `pp.calculate_qc_metrics(..., percent_top=None)`; this is not validation on a real analysis.
 
-## sample_analysis.py：共用样本和分组契约
+## sample_analysis.py: shared sample and grouping contract
 
-- **sample、library、patient 不自动等同。** `sample_column` 是 obs 列；所有非缺失 ID 必须为非空白字符串，不把数字、bool 或 NA 转成字符串。obs_names / var_names 沿用严格 P1 唯一 ID 验证。
-- `samples=None` 仅取 obs 样本首次出现顺序。显式 samples 接受 pandas / pandas.DataFrame（不收集 lazy）；必须含唯一非空白字符串 `sample_id`，覆盖所有 obs 样本，可以额外声明无细胞样本，保留输入行顺序。不按协变量值猜测配对。
-- 分组只接受非空字符串或字符串 categorical，unused 类别同样验证。`groups=None` 使用完整分类类别顺序（含 unused），否则首次出现。显式 groups 为无重复合法字符串序列，仅可选择观察到或分类声明的组；未知拼写报错，不静默补 0。选组不改分母或样本支持范围；空选择产生空组成表，pseudobulk 因无合格组合报错。
-- sample ID 的 NA 始终拒绝。`missing='error'` 默认拒绝 groupby NA，`'drop'` 只排除缺失组标签，仍计入 n_total/n_missing。非法非缺失值即使 drop 也拒绝。
-- 样本协变量与保留列 `group/n_cells/n_total/n_labeled/n_missing/denominator_n/proportion/included/pseudobulk_id` 冲突拒绝。安全按样本 ID 对齐，pandas/AnnData 保留分类、nullable dtype 与普通嵌套 metadata 的 P1 隔离边界；默认 Tibble 的 dtype 限制同 P1。均不修改输入，不维护新结果容器。
+- **sample, library and patient are not assumed to be the same.** `sample_column` is an obs column; all non-missing IDs must be non-blank strings, and numbers, bool or NA are not converted to strings. obs_names / var_names follow the strict P1 unique-ID validation.
+- `samples=None` only takes obs samples in first-appearance order. Explicit samples accept pandas / pandas.DataFrame (lazy tables are not collected); they must contain a unique non-blank string `sample_id`, cover all obs samples, may additionally declare samples with no cells, and keep the input row order. Pairing is not guessed from covariate values.
+- Groups accept only non-empty strings or string categoricals; unused categories are validated too. `groups=None` uses the full categorical category order (including unused), otherwise first appearance. Explicit groups is a sequence of valid strings without duplicates and may only select observed or categorically declared groups; unknown spellings raise an error instead of silently filling 0. Selecting groups does not change the denominator or the sample support range; an empty selection gives an empty composition table, and pseudobulk raises an error because there are no eligible combinations.
+- NA in sample IDs is always rejected. `missing='error'` rejects groupby NA by default; `'drop'` only excludes missing group labels, which are still counted in n_total/n_missing. Invalid non-missing values are rejected even with drop.
+- Sample covariates that clash with the reserved columns `group/n_cells/n_total/n_labeled/n_missing/denominator_n/proportion/included/pseudobulk_id` are rejected. Alignment by sample ID is safe; pandas/AnnData keep categoricals, nullable dtypes and the P1 isolation boundary for plain nested metadata; the default Tibble dtype limits are the same as P1. None of these modify the input or maintain a new result container.
 
-## sample_analysis.py：组成与设计契约
+## sample_analysis.py: composition and design contract
 
 ### `summarize_composition`
 
-签名：`summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')`。
+Signature: `summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')`.
 
-返回原生 原生 pandas.DataFrame，完整 sample × selected-group 每组合一行，含样本协变量及：
-`sample_id, group, n_cells, n_total, n_labeled, n_missing, denominator_n, proportion`。
-`n_labeled` 为选组前全部非 NA 标签细胞，`n_missing=n_total-n_labeled`。
-`denominator='all'` 除以所有样本细胞数；`'labeled'` 除以所有有标签细胞数，**不随 groups 选择重算**。
-无细胞样本分母 0 → 比例 NA（pandas NaN），而非 0；有细胞且正分母、某组未观察 → 比例有效 0。
-全缺失标签且 labeled 分母同样为 NA；drop + all 时比例和可小于 1。不做细胞伪重复显著性检验。
+Returns a native pandas.DataFrame with one row per combination of the full sample × selected-group grid, including sample covariates and:
+`sample_id, group, n_cells, n_total, n_labeled, n_missing, denominator_n, proportion`.
+`n_labeled` is the number of cells with a non-NA label before group selection, and `n_missing=n_total-n_labeled`.
+`denominator='all'` divides by the number of all cells in the sample; `'labeled'` divides by the number of all labelled cells and **is not recomputed when groups are selected**.
+A sample with no cells has denominator 0 → proportion NA (pandas NaN), not 0; a sample with cells and a positive denominator where a group is not observed → valid proportion 0.
+If all labels are missing, the labeled denominator is also NA; with drop + all the proportions can sum to less than 1. No significance test that treats cells as pseudo-replicates is done.
 
 ### `aggregate_pseudobulk`
 
-签名：`aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')`。
+Signature: `aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')`.
 
-- 返回**原生 AnnData**：X 为 CSR int64 counts 求和，var 继承所选来源轴（raw 可以多 features）。source 必填 `'X'` / `'layer:<key>'` / `'raw'`，不根据名称认 counts；backed 要显式 `to_memory()`。
-- 仅 numpy dense / SciPy sparse；非负、有限、整数值，允许 float 储存整数，不允许 bool/complex、log 小数、NaN/Inf/负数。先验证原始稀疏 stored values（包括 duplicate entries），再 cast/sum。保守 int64 上界为**全部存储 counts 的 Python 整数总和 ≤ int64 max**；即使每个输出单独不溢出，总和越界也明确拒绝。浮点超过可表示的 int64 范围拒绝，不能恢复浮点存储前已经损失的精度。
-- sparse indicator @ counts，不对整个稀疏矩阵调用 toarray，不按组 densify。不平均/标准化、不创建命名 counts layer（AnnData 0.13 原生 layers[None] 是 X 的访问方式，不是本函数复制）。
-- min_cells 是非 bool 正整数，只输出 n_cells ≥ min_cells 组合；不足/空组合不造全 0 伪样本。所有组合不足时明确报错。足够细胞的真实全 0 library 保留。
-- pb.obs 有 sample_id/group/n_cells、样本协变量及样本细胞总数；obs_names 按 sample 表 × groups 顺序分配稳定唯一 `pb000001` 等，不拼接易碰撞的样本/组字符串。
-- 审计路径 **`pb.uns['sctidy']['pseudobulk']['support']`** 是完整支持表 pandas DataFrame，含额外空样本、unused 组和未纳入组合：sample_id/group/n_cells/included/pseudobulk_id/n_total/n_labeled/n_missing 及样本协变量。未纳入的 pseudobulk_id 是 categorical 的真实 missing，不是空字符串。审计字典还记录 source/sample_column/groupby/min_cells/missing。
-- 实际 h5ad 往返已验证审计缺失 ID、分类、nullable Int64、稀疏 counts；不修改 `ad.settings`。不保证任意 metadata 都可序列化：保留的嵌套 Python object、用户输入 pandas StringDtype 等仍受原生 AnnData writer 限制（0.12 的 nullable string 写入需要用户显式选择相应设置或预先准备兼容 dtype）；本函数不暗改设置、丢 dtype 或保存文件。
+- Returns a **native AnnData**: X is the CSR int64 sum of counts, and var is inherited from the selected source axis (raw can have more features). source is required: `'X'` / `'layer:<key>'` / `'raw'`; counts are not recognized by name; backed objects need an explicit `to_memory()`.
+- numpy dense / SciPy sparse only; values must be non-negative, finite integers. Integers stored as float are allowed; bool/complex, log decimals, NaN/Inf/negative values are not. The original sparse stored values (including duplicate entries) are validated first, then cast/summed. The conservative int64 upper bound is **the Python integer sum of all stored counts ≤ int64 max**; even if no single output overflows, a total over the limit is rejected explicitly. Floats beyond the representable int64 range are rejected; precision already lost before float storage cannot be recovered.
+- sparse indicator @ counts; toarray is not called on the whole sparse matrix and nothing is densified per group. No averaging/normalization, and no named counts layer is created (in AnnData 0.13 the native layers[None] is a way to access X, not a copy made by this function).
+- min_cells is a non-bool positive integer; only combinations with n_cells ≥ min_cells are output. Insufficient/empty combinations do not produce all-zero fake samples. If all combinations are insufficient, a clear error is raised. A real all-zero library with enough cells is kept.
+- pb.obs has sample_id/group/n_cells, sample covariates and the total cell count of the sample; obs_names are assigned as stable unique `pb000001` and so on in sample table × groups order, instead of concatenating sample/group strings that can collide.
+- The audit path **`pb.uns['sctidy']['pseudobulk']['support']`** is the full support table as a pandas DataFrame, including extra empty samples, unused groups and combinations not included: sample_id/group/n_cells/included/pseudobulk_id/n_total/n_labeled/n_missing and sample covariates. The pseudobulk_id of a combination not included is a real categorical missing value, not an empty string. The audit dict also records source/sample_column/groupby/min_cells/missing.
+- An actual h5ad round trip has been checked for missing IDs in the audit, categoricals, nullable Int64 and sparse counts; `ad.settings` is not modified. There is no guarantee that arbitrary metadata can be serialized: kept nested Python objects, user-supplied pandas StringDtype and so on are still limited by the native AnnData writer (in 0.12, writing nullable strings needs the user to choose the matching setting explicitly or to prepare a compatible dtype beforehand); this function does not secretly change settings, drop dtypes or save files.
 
 ### `check_sample_design`
 
-签名：`check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)`。
+Signature: `check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)`.
 
-输入为样本表而非 cells 表。必须显式 biological_unit；传 sample_id 代表用户明确声明生物重复就是样本，不默认 patient=sample/library。
-所有请求 ID/设计列 NA 拒绝；condition/categorical/pair 必须非空字符串或字符串 category，numeric 显式指定且为有限实数非 bool。列表重名、与 condition 冲突、跨类型重用拒绝。
-condition 仅用实际观察 levels（分类按类别顺序过滤 observed，否则首次出现），reference 默认首个 observed 或显式选真实 level。
-构建设计：intercept + condition reference dummies + 显式协变量 + pair 固定效应（已在 categorical 列表则只加一次），**不自动加 biological_unit 固定效应**。
+The input is a sample table, not a cell table. biological_unit must be given explicitly; passing sample_id means the user explicitly declares that the biological replicate is the sample. patient=sample/library is not assumed by default.
+NA in any requested ID/design column is rejected; condition/categorical/pair must be non-empty strings or string categories; numeric columns must be given explicitly and be finite non-bool real numbers. Duplicate names in the lists, clashes with condition and reuse across types are rejected.
+condition uses only actually observed levels (categoricals are filtered to observed in category order, otherwise first appearance); reference defaults to the first observed level or an explicitly chosen real level.
+Design construction: intercept + condition reference dummies + explicit covariates + pair fixed effects (added only once if already in the categorical list); **no biological_unit fixed effect is added automatically**.
 
-普通 dict，恰好四个字段：
+A plain dict with exactly four fields:
 
-| 字段 | 内容 |
+| Field | Content |
 | --- | --- |
-| `condition_summary` | pandas，每 condition 的 n_samples / n_biological_units |
-| `design_matrix` | pandas 数值表，以 sample_id 为索引 |
-| `diagnostics` | pandas issue / severity / message，不自动删行、聚合或执行 DE |
-| `design_info` | plain dict：n_samples/n_units/n_columns/rank/residual_df/full_rank/reference |
+| `condition_summary` | pandas; n_samples / n_biological_units per condition |
+| `design_matrix` | pandas numeric table indexed by sample_id |
+| `diagnostics` | pandas issue / severity / message; does not drop rows, aggregate or run DE automatically |
+| `design_info` | plain dict: n_samples/n_units/n_columns/rank/residual_df/full_rank/reference |
 
-rank 使用 `numpy.linalg.matrix_rank`，residual_df = n_samples - rank。
-报告 single condition、每条件独立 unit < 2、重复 unit、设计列线性相关（混杂/秩不足，不擅指哪一效应）、residual_df ≤ 0、pair 缺全部 observed 条件、同 pair × condition 多 sample、跨条件 unit 未声明 pair。
-合法但不足设计保留全部描述性结果；schema/缺失/非法输入才抛错。
-**full_rank 仅描述所构建设计，既不是“可以做 DE”的判断，也不是条件效应 estimability 的完整判定。** 多 cells/多 libraries 不能增加独立生物重复；不推断技术重复或重复测量的随机结构。
+rank uses `numpy.linalg.matrix_rank`, residual_df = n_samples - rank.
+Reports: single condition, fewer than 2 independent units per condition, repeated units, linearly dependent design columns (confounding/rank deficiency, without guessing which effect), residual_df ≤ 0, a pair missing some observed conditions, multiple samples for the same pair × condition, and units across conditions without a declared pair.
+A valid but insufficient design keeps all descriptive results; only schema problems/missing values/invalid input raise errors.
+**full_rank only describes the constructed design; it is neither a judgment that "DE can be done" nor a complete check of the estimability of the condition effect.** Many cells/many libraries do not add independent biological replicates; the random structure of technical replicates or repeated measures is not inferred.
 
-## scanpy_workflow.py：工作流契约
+## scanpy_workflow.py: workflow contract
 
-**共享写入边界。** source 必填 `X` / `layer:<key>` / `raw`，不猜 counts；两轴 IDs/columns 严格验证。backed 拒绝，view 原位拒绝，默认 `inplace=False` 独立复制；显式 `inplace=True` 原位返回同一对象。普通嵌套 metadata 隔离沿用 P1 边界，不保证任意自定义对象。临时计算并准备 candidate 后提交；显式 `inplace=True` 不复制全 layers，默认完整复制 AnnData；不稠密化整个稀疏矩阵；失败原子性不包括内存耗尽、并发、磁盘或外部副作用。counts 使用非负有限非 bool/complex 整数值与全部 stored counts 总和不超过 int64 max 的保守边界。不自动 filter/subset，仅 normalize_log1p(set_x=True) 明确替换 X；保留 counts/raw 和无关结果，警告旧下游未重算。`uns['sctidy']['scanpy_workflow'][operation]` 仅记录每操作最近配置，保留未知 dict 键，非 dict 历史节点拒绝；不是完整历史或自动审计，保留的未知旧 audit 键不代表本次配置。
+**Shared write boundary.** source is required: `X` / `layer:<key>` / `raw`; counts are not guessed; IDs/columns on both axes are validated strictly. backed is rejected, inplace on a view is rejected, and the default `inplace=False` makes an independent copy; explicit `inplace=True` returns the same object modified in place. Isolation of plain nested metadata follows the P1 boundary and does not guarantee arbitrary custom objects. A candidate is computed and prepared temporarily, then committed. Explicit `inplace=True` does not copy all layers; the default makes a full copy of the AnnData; whole sparse matrices are not densified. Failure atomicity does not cover memory exhaustion, concurrency, disk or external side effects. counts use the conservative boundary of non-negative finite non-bool/complex integer values whose stored total does not exceed int64 max. No automatic filter/subset; only normalize_log1p(set_x=True) explicitly replaces X. counts/raw and unrelated results are kept, with a warning that old downstream results were not recomputed. `uns['sctidy']['scanpy_workflow'][operation]` records only the latest configuration per operation, keeps unknown dict keys and rejects non-dict history nodes; it is not a full history or automatic audit, and kept unknown old audit keys do not describe the current configuration.
 
-Scanpy 按需导入；已核实实际 **Scanpy 1.11.3** API，非跨所有版本兼容承诺。
+Scanpy is imported on demand; the API was checked against the actual **Scanpy 1.11.3**; this is not a promise of compatibility across all versions.
 
 ### `calculate_scanpy_qc`
 
@@ -978,12 +978,12 @@ calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None,
                     overwrite=False, inplace=False)
 ```
 
-- 显式 counts source，调用 `sc.pp.calculate_qc_metrics(..., log1p=False)`，只生成自然计数指标，减少冗余。
-- `qc_vars` 为 source var 上**非缺失 bool 列**的唯一列名列表；None / [] 均不额外计算 feature-set 比例。不自动猜物种、线粒体基因名或正则。
-- `percent_top=None` 默认不生成 top-N 指标，避免小数据触发 Scanpy 默认 500 越界。显式序列须唯一正整数、非 bool、每项不超过 source n_vars；[] 也允许。
-- obs 与 feature QC 均加 `qc:` 前缀（如 `qc:nCount_RNA`、`qc:n_cells_by_counts`）。X/layer 来源写 obs + 主 var；**raw 来源始终仅安装当前 obs QC，并清理主 var 旧 QC**，即使恰巧同轴也不写主 var feature QC，并记录 `feature_qc_written=False`；不写或清理 raw.var。本接口不提供 raw feature-QC 返回表。
-- **整个 `qc:` 命名空间保留给本适配器**。`overwrite=False` 时，obs 或主 var 存在任一旧 `qc:` 列即拒绝（包括与本次输出无交集的列及 `qc:` 本身），不提交。`overwrite=True` 时，计算成功后先在独立 candidate 中清理 obs/主 var 的全部 `qc:` 列，再安装当前结果；更换 source、qc_vars 或 percent_top 不残留旧指标，raw 来源也清理主 var 旧 QC。保留前缀外 metadata（如 `user_qc:keep`、`QC:keep`）、分类、nullable dtype 及普通嵌套 metadata，不改任何矩阵。
-- 对非 canonical、含 duplicate 的稀疏 counts，在临时 QC counts 上执行 `sum_duplicates()`，避免同一 feature 的重复 stored entries 导致检出数过计；不改源矩阵及其原始存储。
+- Explicit counts source; calls `sc.pp.calculate_qc_metrics(..., log1p=False)` and produces only natural-count metrics, to reduce redundancy.
+- `qc_vars` is a list of unique column names of **non-missing bool columns** in the source var; None / [] compute no extra feature-set percentages. Species, mitochondrial gene names or regexes are not guessed.
+- `percent_top=None` by default produces no top-N metrics, which avoids the Scanpy default 500 going out of range on small data. An explicit sequence must be unique positive non-bool integers, each not larger than the source n_vars; [] is also allowed.
+- Both obs and feature QC get the `qc:` prefix (e.g. `qc:nCount_RNA`, `qc:n_cells_by_counts`). X/layer sources write obs + main var; **a raw source always installs only the current obs QC and clears old QC from the main var**; even if the axes happen to match, no feature QC is written to the main var, and `feature_qc_written=False` is recorded. raw.var is not written or cleared. This interface does not return a raw feature-QC table.
+- **The whole `qc:` namespace is reserved for this adapter.** With `overwrite=False`, any existing `qc:` column in obs or the main var causes rejection (including columns unrelated to the current output and `qc:` itself), and nothing is committed. With `overwrite=True`, after successful computation all `qc:` columns in obs/main var are first cleared in an independent candidate and then the current results are installed; changing source, qc_vars or percent_top leaves no old metrics behind, and a raw source also clears old QC from the main var. Metadata outside the prefix (e.g. `user_qc:keep`, `QC:keep`), categoricals, nullable dtypes and plain nested metadata are kept, and no matrix is changed.
+- For non-canonical sparse counts with duplicates, `sum_duplicates()` is run on the temporary QC counts so that repeated stored entries of the same feature do not inflate detection counts; the source matrix and its original storage are not changed.
 
 ### `normalize_log1p`
 
@@ -992,12 +992,12 @@ normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
                 set_x=False, flavor='scanpy', overwrite=False, inplace=False)
 ```
 
-- source 为严格 counts；raw **feature IDs 集合及顺序必须与主 var 完全一致**，不同轴明确拒绝，不丢弃/重排 features。
-- `target_sum` 有限正实数、非 bool；layer 为非空白字符串（不能 None）。目标 layer 已存在默认报错；overwrite=True 也**不能覆盖同 source layer**，保护 counts。
-- `set_x` 必须 bool。`source='X', set_x=True` 始终拒绝，即使 overwrite=True；应先由用户保存 counts layer，再明确 source 指该 layer。
-- `flavor='scanpy'`（默认）对临时 float CSR 显式执行 `sc.pp.normalize_total(target_sum=...)`，再 `sc.pp.log1p(base=None)`，输出 CSR 浮点 layer。`flavor='seurat'` 逐位复现 Seurat 6.0.1 `NormalizeData(LogNormalize)`：每个细胞 `log1p(x * (int(target_sum) / library_size))`，用 C 库 `log1p`；`target_sum` 须为整数值（Seurat C++ 将 scale.factor 截为整数）。两者仅差约 1 ulp，但会改变并列，影响 Wilcoxon 等基于秩的 marker p 值。audit 记录 `flavor`。源 data/indices/indptr 字节及非canonical duplicate 存储不变。
-- 默认保留原 X，不将 layer-only 结果误标为 X 已 log。只有 set_x=True 才替换工作 X，并写标准 `uns['log1p']={'base': None}`，其余 uns 保留。
-- 零 library 保持零、警告并记录 `zero_library_cells` 数量，不标 NA、不删除。原生 Scanpy 也可能同时发出 zero-count warning。
+- source must be strict counts; the **set and order of raw feature IDs must match the main var exactly**; a different axis is rejected explicitly, and features are not dropped/reordered.
+- `target_sum` is a finite positive real number, not bool; layer is a non-blank string (not None). An existing target layer raises an error by default; even overwrite=True **cannot overwrite the layer that is the source**, to protect counts.
+- `set_x` must be bool. `source='X', set_x=True` is always rejected, even with overwrite=True; the user should first save a counts layer, then point source explicitly at that layer.
+- `flavor='scanpy'` (default) explicitly runs `sc.pp.normalize_total(target_sum=...)` on a temporary float CSR, then `sc.pp.log1p(base=None)`, and outputs a CSR float layer. `flavor='seurat'` reproduces Seurat 6.0.1 `NormalizeData(LogNormalize)` bit for bit: for each cell `log1p(x * (int(target_sum) / library_size))`, using the C library `log1p`; `target_sum` must be an integer value (Seurat C++ truncates scale.factor to an integer). The two differ by only about 1 ulp, but this changes ties and affects rank-based marker p-values such as Wilcoxon. The audit records `flavor`. The source data/indices/indptr bytes and non-canonical duplicate storage are unchanged.
+- The original X is kept by default; a layer-only result is not mislabelled as if X were logged. Only set_x=True replaces the working X and writes the standard `uns['log1p']={'base': None}`; the rest of uns is kept.
+- Zero libraries stay zero, give a warning and record the number of `zero_library_cells`; they are not marked NA or removed. Native Scanpy may also emit a zero-count warning at the same time.
 
 ### `select_highly_variable`
 
@@ -1007,15 +1007,15 @@ select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None,
                        overwrite=False, inplace=False)
 ```
 
-- 只标记、不 subset，raw 同样要求与主 var 完全同轴。flavor 仅 `'seurat'` / `'seurat_v3'`，不自动切换。
-- seurat：**用户显式声明 source 是非负、有限、自然 log1p normalized 数据**。接口仅做实数数值检查，无法自动证明 normalization 真实性，不能以整数/小数判断归一化。稀疏重复先 copy 转浮点并规范化，再验证逻辑值；不在整矩阵上 dense exp。Scanpy 原生在稀疏 stored values 上做 expm1。
-- seurat_v3：严格 counts 验证，真实调用 skmisc LOESS。缺 `skmisc` 明确 ImportError，不自动安装；LOESS 数值失败原样报错，不换 flavor。
-- `n_top_genes` 正整数非 bool 且 ≤ n_vars，`n_bins` 整数非 bool 且 ≥2，`span` 有限非 bool、在 (0,1]；两 flavor 均验证这些显式参数。
-- batch_key 如提供须为 obs 合法列名，值为非缺失、非空白字符串或字符串 categorical；数值 batch 拒绝，unused levels 在临时副本移除，不作为空 batch，不改原 obs 类别。
-- `batch_combine` 决定有 batch_key 时如何合并各 batch 的选择。`'scanpy'`（默认）为 Scanpy 原规则。`'seurat'`（仅 `flavor='seurat_v3'` 且必须给 batch_key）复现 Seurat 5+/6 split layers 上 `FindVariableFeatures` + `.GetConsensusFeatures`：每个 batch 按 vst 标准化方差降序取前 n_top_genes，再按入选 batch 数降序、batch 内位次中位数升序、特征名字节序（C locale）排序取前 n_top_genes。此时 `highly_variable_nbatches` 为入选 batch 数，`highly_variable_rank` 为 0 起的共识位次（未入选为 NaN），不写 `highly_variable_intersection`；`means`/`variances`/`variances_norm` 仍为 Scanpy 的 batch 汇总。标准化方差在数学上完全相等的特征，Seurat 按末位舍入噪声排序、ScTidy 按输入顺序，可能导致相邻位次对调。
-- 写标准 HVG var 列，以实际 Scanpy 输出为准；`uns['hvg']` 记录 flavor/source/batch_combine/本次参数。
-- **保留字段名（HVG 族）**：`highly_variable`, `means`, `dispersions`, `dispersions_norm`, `variances`, `variances_norm`, `highly_variable_rank`, `highly_variable_nbatches`, `highly_variable_intersection`。
-  已有任一族字段或 uns['hvg']，即使另一 flavor 本次不会生成它，overwrite=False 仍拒绝；overwrite=True 先在 candidate 清除旧族再写新结果，避免误导旧统计。其他真实 var metadata 不盲删。
+- Marks only, does not subset; raw must also share exactly the same axis as the main var. flavor is only `'seurat'` / `'seurat_v3'`, with no automatic switching.
+- seurat: **the user explicitly declares that source is non-negative, finite, natural-log log1p normalized data**. The interface only checks real numeric values; it cannot prove that normalization really happened, and normalization cannot be judged from integers/decimals. Sparse duplicates are first copied, converted to float and canonicalized, then the logical values are validated; dense exp is not done on the whole matrix. Native Scanpy runs expm1 on the sparse stored values.
+- seurat_v3: strict counts validation and a real call to skmisc LOESS. Missing `skmisc` gives a clear ImportError and is not installed automatically; numeric LOESS failures raise unchanged, and the flavor is not switched.
+- `n_top_genes` is a positive non-bool integer ≤ n_vars, `n_bins` is a non-bool integer ≥2, and `span` is finite, non-bool and in (0,1]; both flavors validate these explicit parameters.
+- If batch_key is given it must be a valid obs column name whose values are non-missing, non-blank strings or a string categorical; numeric batches are rejected. Unused levels are removed in a temporary copy, are not treated as empty batches, and the original obs categories are not changed.
+- `batch_combine` decides how the per-batch selections are combined when batch_key is given. `'scanpy'` (default) is the original Scanpy rule. `'seurat'` (only with `flavor='seurat_v3'`, and batch_key is required) reproduces `FindVariableFeatures` + `.GetConsensusFeatures` on Seurat 5+/6 split layers: each batch takes its top n_top_genes by vst standardized variance in decreasing order, then features are sorted by the number of batches that selected them (decreasing), the median within-batch rank (increasing) and the byte order of feature names (C locale), and the top n_top_genes are taken. In this case `highly_variable_nbatches` is the number of selecting batches and `highly_variable_rank` is the 0-based consensus rank (NaN if not selected); `highly_variable_intersection` is not written; `means`/`variances`/`variances_norm` are still Scanpy's batch summaries. For features whose standardized variances are mathematically identical, Seurat orders by last-digit rounding noise and ScTidy by input order, which can swap adjacent ranks.
+- Writes the standard HVG var columns, following the actual Scanpy output; `uns['hvg']` records flavor/source/batch_combine and the parameters of this call.
+- **Reserved field names (HVG family)**: `highly_variable`, `means`, `dispersions`, `dispersions_norm`, `variances`, `variances_norm`, `highly_variable_rank`, `highly_variable_nbatches`, `highly_variable_intersection`.
+  If any field of the family or uns['hvg'] already exists, overwrite=False still rejects, even if the other flavor would not produce that field this time; overwrite=True first clears the old family in the candidate and then writes the new results, so old statistics cannot mislead. Other real var metadata are not deleted blindly.
 
 ### `scale_data`
 
@@ -1036,99 +1036,99 @@ scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None,
 - `max_dense_bytes` (bytes) bounds the allocations actually made (recorded as `dense_bytes`): the dense work array over the selected features plus the output layer (dense over all features, or the CSR data/indices/indptr).
 - ScTidy consumers of a scaled layer (`run_pca`, `run_diffusion_map`, `run_pls`, `add_module_score`/`score_cell_cycle`, `plot_annotated_heatmap`, getters/plots) give bitwise the same results for the CSR layer as for the former dense layer. `get_expression` keeps the stored format, so it returns a CSR slice of this layer.
 
-## sc_expression_comparison.py：描述性表达比较
+## sc_expression_comparison.py: descriptive expression comparison
 
-完整接口：`summarize_celltype_state_expression(data, *, source, group_1, group_2, cell_type_column, state_column, sample_column, expression_scale, normalization, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)` 与 `summarize_state_expression(data, *, source, state_values, state_column, sample_column, expression_scale, normalization, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)`。两者只接受原生 AnnData/ScTidyObject，明确读取 `X`、`layer:<key>` 或 `raw`，通过 `get_expression` 按所选来源 feature ID 对齐；子集结果保持该来源原始 feature 顺序，不按 symbols 合并。
+Full interfaces: `summarize_celltype_state_expression(data, *, source, group_1, group_2, cell_type_column, state_column, sample_column, expression_scale, normalization, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)` and `summarize_state_expression(data, *, source, state_values, state_column, sample_column, expression_scale, normalization, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)`. Both accept only native AnnData/ScTidyObject, read `X`, `layer:<key>` or `raw` explicitly, and align by the feature IDs of the selected source through `get_expression`; subset results keep the original feature order of that source and are not merged by symbols.
 
-仅支持调用者声明的 `linear_nonnegative` 尺度，以及 `normalization_method='none'`（size_factor_column 必须为 None）或显式 `size_factor`（所有输入细胞的因子均须为有限正实数）。无 log 反变换、自动 library scaling、检测过滤或隐含标准化。比较标签保留字符串/数值/布尔类型区别；缺失选择标签不匹配且会诊断。expression 必须为实数、有限、非负值；不修改输入对象。
+Only the caller-declared `linear_nonnegative` scale is supported, with `normalization_method='none'` (size_factor_column must be None) or an explicit `size_factor` (the factors of all input cells must be finite positive real numbers). No log back-transformation, automatic library scaling, detection filtering or implicit standardization. Comparison labels keep the distinction between string/numeric/boolean types; missing selection labels do not match and are diagnosed. expression must be real, finite and non-negative; the input object is not modified.
 
-`statistics` 是按选中细胞加权的组均值及 `log2((mean_1+pseudocount)/(mean_2+pseudocount))`，方向 group_1/group_2；样本表另按每个观测 sample×group 的细胞计算，不将样本均值平均成 pooled mean。`sample_column=None` 明确表示样本标签未知。样本数不证明独立生物学重复。结果只有 statistics、sample_statistics、group_info、diagnostics、parameters 五张表，无 p/q 值、显著性或 Monocle 推断。pseudocount=0 时保留两侧零的 NaN 和单侧零的正负无穷，并给出 effect_status。max_values 约束 pooled 与实际样本/组/feature 输出表的总标量数，不是输入矩阵预算。
+`statistics` holds the group means weighted over the selected cells and `log2((mean_1+pseudocount)/(mean_2+pseudocount))`, with direction group_1/group_2. The sample table is computed separately from the cells of each observed sample×group; sample means are not averaged into a pooled mean. `sample_column=None` states explicitly that sample labels are unknown. The number of samples does not prove independent biological replicates. The result has exactly five tables: statistics, sample_statistics, group_info, diagnostics, parameters; no p/q-values, significance or Monocle inference. With pseudocount=0, NaN for zeros on both sides and positive/negative infinity for a zero on one side are kept, with effect_status given. max_values limits the total number of scalars in the pooled and actual sample/group/feature output tables; it is not an input-matrix budget.
 
-需要跨独立样本进行条件推断时，复用 [aggregate_pseudobulk](#aggregate_pseudobulk)、[check_sample_design](#sample_analysispy-样本设计检查)、[run_pseudobulk_de](#differential_expressionpy-独立-pseudobulk-de-契约)；同一主体的两状态对比应按真实完整配对设计评估并使用 `run_pseudobulk_de(..., design_mode='subject_fixed_effect')`（见[配对设计](#配对-pseudobulk-de-设计design_modesubject_fixed_effect)）。后者的 fitted contrast/reference 系数方向不同于此处描述性 group_1/group_2 效应。它们是样本级计数模型，不是 Monocle2 `differentialGeneTest`/`branchTest` 或 Monocle3 `run_monocle3_graph_test` 的等价物；分支、轨迹依赖检验及原 R 图接口仍未实现。
+For condition inference across independent samples, reuse [aggregate_pseudobulk](#aggregate_pseudobulk), [check_sample_design](#check_sample_design) and [run_pseudobulk_de](#differential_expressionpy-independent-pseudobulk-de-contract). A two-state comparison within the same subjects should be assessed as a real complete paired design with `run_pseudobulk_de(..., design_mode='subject_fixed_effect')` (see [paired design](#paired-pseudobulk-de-design-design_modesubject_fixed_effect)). The fitted contrast/reference coefficient direction there differs from the descriptive group_1/group_2 effect here. They are sample-level count models and are not equivalent to Monocle2 `differentialGeneTest`/`branchTest` or Monocle3 `run_monocle3_graph_test`; branch and trajectory-dependence tests and the original R plotting interfaces are still not implemented.
 
-## differential_expression.py：独立 pseudobulk DE 契约
+## differential_expression.py: independent pseudobulk DE contract
 
-完整签名：`run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='independent', sample_column='sample_id', groupby='group', categorical_covariates=None, numeric_covariates=None, min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)`。`design_mode='independent'`（默认）每个生物学单位一个样本；`'subject_fixed_effect'` 为完整配对设计，见下节。不需要 Scanpy 或开启管道。仅小型 pseudobulk；source 必须是用户声明的原始 counts。
+Full signature: `run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='independent', sample_column='sample_id', groupby='group', categorical_covariates=None, numeric_covariates=None, min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)`. `design_mode='independent'` (default) has one sample per biological unit; `'subject_fixed_effect'` is the complete paired design, see the next section. Scanpy and the pipeline are not needed. Small pseudobulk only; source must be the raw counts declared by the user.
 
-只读原生 AnnData，支持 view、拒绝 backed；复用 P1 严格 IDs/columns 和 P2 counts 验证（非 bool/complex、finite、非负整数、int64 保守总和边界）。raw 可不同轴。只验证精确选中 obs['group'] 的 counts，不会被别组 NaN 影响；不自动选择或合并组。sample_id 合法且组内唯一，biological_unit 在所选组的实际纳入样本间唯一；两 observed condition 必须恰好 reference/contrast，任一至少两个 unit。缺条件、第 3 条件、重复 unit、配对不支持。显式协变量无缺失，check_sample_design 数值矩阵满秩且 residual_df>0；不自动加入 unit fixed effect。接口角色及 sample_id 冲突拒绝；不接受 formula/交互。
+Reads native AnnData only; supports views and rejects backed objects. Reuses the strict P1 IDs/columns and P2 counts validation (non-bool/complex, finite, non-negative integers, conservative int64 total bound). raw can have a different axis. Only the counts of the exactly selected obs['group'] are validated, so NaN in other groups has no effect; groups are not selected or merged automatically. sample_id must be valid and unique within the group, and biological_unit must be unique among the samples actually included for the selected group. The two observed conditions must be exactly reference/contrast, each with at least two units. Missing conditions, a third condition, repeated units and pairing are not supported. Explicit covariates have no missing values, and the check_sample_design numeric matrix must have full rank with residual_df>0; no unit fixed effect is added automatically. Clashes between interface roles and sample_id are rejected; formulas/interactions are not accepted.
 
-min_count/min_samples/max_values 为非 bool 正整数；min_samples 不大于组内样本数；保留至少 min_samples 个样本 counts>=min_count 的基因。全过滤、原始或过滤后任一样本 library 全零均拒绝，不自动删样本。dense 前检查 `n_samples*n_source_features<=max_values`，预算不是总内存上限，不展开细胞表达。alpha 为非 bool 有限 (0,1)。
+min_count/min_samples/max_values are non-bool positive integers; min_samples is not larger than the number of samples in the group; genes are kept if at least min_samples samples have counts>=min_count. If everything is filtered out, or any sample library is all zero before or after filtering, the call is rejected; samples are not dropped automatically. Before going dense, `n_samples*n_source_features<=max_values` is checked; the budget is not a total memory limit, and cell expression is not expanded. alpha is a non-bool finite value in (0,1).
 
-DESeq2 路线（`method='deseq2'`；已弃用别名 `'pydeseq2'` 结果相同并发出 FutureWarning）调用内置原生 DESeq2 1.54.0 移植 `sctidy/_vendor/deseq2`（LGPL (>=3)，含 LICENSE、NOTICE 与记录所读 R 源文件 SHA-256 的 SOURCE_MANIFEST.json；R `optim` L-BFGS-B 驱动移植自 R 4.6.2，GPL (>=2)；local dispersion trend 移植自 locfit 1.5-9.12，GPL (>=2)），运行时不导入 PyDESeq2、不需要 R。固定 `DESeq(test="Wald", fitType="parametric", sfType="poscounts", betaPrior=FALSE, minReplicatesForReplace=7, useT=FALSE, minmu=0.5)` 与 `results(contrast=<数值>, alpha, cooksCutoff 默认, independentFiltering=TRUE, pAdjustMethod="BH")`，设计为数值设计矩阵：poscounts size factors（`sctidy/_deseq2_size_factors.py`：除全零基因外全部基因参与，非零几何均值 `exp(sum(log(x[x>0]))/n)`，逐样本 median 比值后归一到几何均值 1）；gene-wise dispersion（moments/rough 初值、`fitDisp` 线搜索与 `fitDispGrid` 网格回退）；parametric trend 只用 `dispGeneEst > 100*minDisp` 的非全零基因，R `glm.fit` Gamma(identity) IRLS 自 `c(0.1, 1)` 起；prior variance 在残差自由度 m-p>3 时为 `max(varLogDispEsts - trigamma((m-p)/2), 0.25)`（`varLogDispEsts` 用 R `mad`），m-p≤3 时为 DESeq2 KL 模拟（`set.seed(2)`，R Mersenne-Twister/Inversion 逐位一致），m=p 时为 `varLogDispEsts`；MAP dispersion 与 dispersion outlier 规则；`fitNbinomGLMs` IRLS，未收敛或系数越界的行按 DESeq2 改用 R `optim(method="L-BFGS-B")`；Cook 距离、≥7 重复时离群值替换与 refit；`results` 的 Cook cutoff、independent filtering 与 BH。两组 Cook 启发式（≥3 个样本计数超过离群值时保留该基因，DESeq2 results.R 仅对含单个两水平因子的设计公式启用）只在 independent 且无协变量的设计启用；配对、带协变量与 `run_pseudobulk_design_de` 关闭（DESeq2 显式设计矩阵行为）。PyDESeq2 0.5.4 总是启用该启发式，故在这些设计上与旧结果可能不同。DESeq2 parametric 失败时按 DESeq2 自动改用 `fitType="local"`（`localDispersionFit`：对 `dispGeneEst >= 10*minDisp` 的基因 `locfit(log(disp) ~ log(baseMean), weights=baseMean)`，locfit 默认 nn 0.7、二次、tricube、自适应树 cut 0.8；`dispFit = exp(predict())`，Cook refit 时在新 baseMean 上重新求值），该路径已移植（`sctidy/_vendor/deseq2/_locfit.py`，与 R locfit 逐位一致）并发出带 DESeq2 提示的 UserWarning。LFC=contrast/reference，不用 formula 插值、不 shrink、不按显著性删行、不填 NA。attrs 记录 `method='deseq2'`（别名调用同样记录 `'deseq2'`）、`backend`（'native DESeq2 1.54.0 port (sctidy._vendor.deseq2)'）、`backend_version='1.54.0'`、`cooks_two_group_heuristic`、`size_factors_fit_type='poscounts'`、`size_factors_rule`、`alpha`、`dispersion_trend`（type ∈ parametric/local；parametric 含 coefficients；local 含 `requested`/`deseq2_type='local'`/`parametric_error` 与 `locfit` 拟合）、`dispersion_prior`（variance、rule ∈ mad/simulation/no_residual_df、var_log_disp_ests）与 `dispersion_rule`。与 R DESeq2 1.54.0 的一致性：合成数据全流程（含 L-BFGS-B 行、Cook 替换 refit、MAP 离群、零 contrast 组、两组启发式）逐基因各量 rtol 1e-10，测试机实测逐位一致，padj<alpha 选中基因相同（`tests/test_deseq2_native.py`）。后端异常原样传播，不额外重试。
+The DESeq2 route (`method='deseq2'`; the deprecated alias `'pydeseq2'` gives the same results and emits a FutureWarning) calls the built-in native port of DESeq2 1.54.0, `sctidy/_vendor/deseq2` (LGPL (>=3), with LICENSE, NOTICE and SOURCE_MANIFEST.json recording the SHA-256 of the R source files read; the R `optim` L-BFGS-B driver is ported from R 4.6.2, GPL (>=2); the local dispersion trend is ported from locfit 1.5-9.12, GPL (>=2)). PyDESeq2 is not imported at runtime and R is not needed. Fixed `DESeq(test="Wald", fitType="parametric", sfType="poscounts", betaPrior=FALSE, minReplicatesForReplace=7, useT=FALSE, minmu=0.5)` and `results(contrast=<numeric>, alpha, cooksCutoff default, independentFiltering=TRUE, pAdjustMethod="BH")`, with a numeric design matrix as the design: poscounts size factors (`sctidy/_deseq2_size_factors.py`: all genes except all-zero genes take part; the non-zero geometric mean is `exp(sum(log(x[x>0]))/n)`; per-sample median ratios are then normalized to a geometric mean of 1); gene-wise dispersion (moments/rough initial values, `fitDisp` line search and `fitDispGrid` grid fallback); the parametric trend uses only non-all-zero genes with `dispGeneEst > 100*minDisp`, R `glm.fit` Gamma(identity) IRLS starting from `c(0.1, 1)`; the prior variance is `max(varLogDispEsts - trigamma((m-p)/2), 0.25)` when the residual degrees of freedom m-p>3 (`varLogDispEsts` uses R `mad`), the DESeq2 KL simulation when m-p≤3 (`set.seed(2)`, bit-for-bit identical R Mersenne-Twister/Inversion), and `varLogDispEsts` when m=p; MAP dispersion and the dispersion outlier rule; `fitNbinomGLMs` IRLS, where rows that do not converge or whose coefficients go out of bounds switch to R `optim(method="L-BFGS-B")` as in DESeq2; Cook's distances, outlier replacement and refit with ≥7 replicates; the Cook cutoff, independent filtering and BH of `results`. The two-group Cook heuristic (keep a gene when ≥3 samples have counts above the outlier; DESeq2 results.R enables it only for design formulas with a single two-level factor) is enabled only for independent designs without covariates; it is off for paired designs, designs with covariates and `run_pseudobulk_design_de` (DESeq2 behaviour for explicit design matrices). PyDESeq2 0.5.4 always enables this heuristic, so results on these designs can differ from older results. When the DESeq2 parametric fit fails, it switches automatically to `fitType="local"` as DESeq2 does (`localDispersionFit`: for genes with `dispGeneEst >= 10*minDisp`, `locfit(log(disp) ~ log(baseMean), weights=baseMean)`, with locfit defaults nn 0.7, quadratic, tricube, adaptive tree cut 0.8; `dispFit = exp(predict())`, re-evaluated on the new baseMean during the Cook refit). This path is ported (`sctidy/_vendor/deseq2/_locfit.py`, bit-for-bit identical to R locfit) and emits a UserWarning with the DESeq2 message. LFC = contrast/reference; no formula interpolation, no shrinkage, no dropping rows by significance, no filling of NA. attrs record `method='deseq2'` (alias calls also record `'deseq2'`), `backend` ('native DESeq2 1.54.0 port (sctidy._vendor.deseq2)'), `backend_version='1.54.0'`, `cooks_two_group_heuristic`, `size_factors_fit_type='poscounts'`, `size_factors_rule`, `alpha`, `dispersion_trend` (type ∈ parametric/local; parametric includes coefficients; local includes `requested`/`deseq2_type='local'`/`parametric_error` and the `locfit` fit), `dispersion_prior` (variance, rule ∈ mad/simulation/no_residual_df, var_log_disp_ests) and `dispersion_rule`. Agreement with R DESeq2 1.54.0: on the full pipeline with synthetic data (including L-BFGS-B rows, Cook replacement refit, MAP outliers, a zero-contrast group and the two-group heuristic), every per-gene quantity agrees within rtol 1e-10; on the test machine the measured results are bit-for-bit identical, and the genes selected by padj<alpha are the same (`tests/test_deseq2_native.py`). Backend exceptions propagate unchanged, without extra retries.
 
-返回八列 `feature_id, base_mean, log2_fold_change, lfc_se, stat, p_value, fdr, passed_filter`，每个 source feature 一行且顺序不变；未拟合六个统计量为真实 NaN，Cook/独立过滤 NA 保留。BH 仅当前 group+contrast 后端可检验/独立过滤基因，不跨组。attrs 只是便利，不是永久审计。两重复仅硬下限，不保证科学有效或统计充分。
+Returns eight columns `feature_id, base_mean, log2_fold_change, lfc_se, stat, p_value, fdr, passed_filter`, one row per source feature in unchanged order; the six statistics of features that were not fitted are real NaN, and Cook/independent-filtering NA are kept. BH covers only the genes testable/passing independent filtering in the backend for the current group+contrast, not across groups. attrs are only a convenience, not a permanent audit. Two replicates is only a hard minimum; it does not guarantee scientific validity or statistical adequacy.
 
-`method`：`'deseq2'`（默认，即上述原生 DESeq2 1.54.0 移植；`'pydeseq2'` 为已弃用别名，结果逐位相同，发出 FutureWarning，attrs/history 记录 `'deseq2'`）或 `'edger_qlf'`。后者在同一验证、设计与 contrast 上运行原生 edgeR 5.0.0 quasi-likelihood 移植（`sctidy/_vendor/edger`，GPL (>=2)）：filterByExpr(design, min.count=min_count；不使用 min_samples/alpha)、keep.lib.sizes=FALSE、TMM、glmQLFit(legacy=FALSE, robust)、glmQLFTest。log2_fold_change=edgeR logFC，stat=QL F，p_value=QL F p 值，fdr=过滤通过特征上的 BH，lfc_se=NaN，base_mean=counts 除以 TMM 有效文库大小相对其几何均值后的均值；额外列 `log_cpm`=AveLogCPM。`robust` 只在 `method='edger_qlf'` 时允许为 True。attrs 记录 method、backend、filtering、normalization、norm_factors、robust、dispersion、average_ql_dispersion、df_prior，不含 DESeq2 路线专用的 size_factors_fit_type/size_factors_rule/alpha/backend_version/cooks_two_group_heuristic/dispersion_*。数值与 R edgeR 5.0.0 的一致性见 [EDGER_QL.md](EDGER_QL.md)。
+`method`: `'deseq2'` (default, the native DESeq2 1.54.0 port above; `'pydeseq2'` is a deprecated alias with bit-for-bit identical results that emits a FutureWarning, and attrs/history record `'deseq2'`) or `'edger_qlf'`. The latter runs the native edgeR 5.0.0 quasi-likelihood port (`sctidy/_vendor/edger`, GPL (>=2)) on the same validation, design and contrast: filterByExpr(design, min.count=min_count; min_samples/alpha are not used), keep.lib.sizes=FALSE, TMM, glmQLFit(legacy=FALSE, robust), glmQLFTest. log2_fold_change = edgeR logFC, stat = QL F, p_value = QL F p-value, fdr = BH over the features that passed filtering, lfc_se = NaN, base_mean = mean of counts divided by the TMM effective library size relative to its geometric mean; the extra column `log_cpm` = AveLogCPM. `robust` may be True only with `method='edger_qlf'`. attrs record method, backend, filtering, normalization, norm_factors, robust, dispersion, average_ql_dispersion, df_prior, and do not include the DESeq2-route-specific size_factors_fit_type/size_factors_rule/alpha/backend_version/cooks_two_group_heuristic/dispersion_*. Numeric agreement with R edgeR 5.0.0: see [EDGER_QL.md](EDGER_QL.md).
 
-## 配对 pseudobulk DE 设计（design_mode='subject_fixed_effect'）
+## Paired pseudobulk DE design (design_mode='subject_fixed_effect')
 
-调用：`run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='subject_fixed_effect', ...)`；此模式不接受额外 covariates。原独立 paired 模块与入口已合并移除。
+Call: `run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='subject_fixed_effect', ...)`; this mode accepts no extra covariates. The old separate paired module and entry point were merged and removed.
 
-- **完整配对是前提**：选定一个 `obs.group` 后，实际样本的 `obs.sample_id` 必须唯一、非缺失非空字符串，显式 biological_unit 列必须为有效主体字符串；主体重复是配对预期；配对完整性及每主体×条件唯一性检查仅针对所选组实际纳入样本。仅两个 observed 条件，恰为 reference/contrast，每主体恰好各一个样本，至少两个完整独立主体。缺对、同主体同条件技术重复、第三条件、NA/非法 ID 均拒绝；不自动删、合并、补齐。condition/biological_unit/group/sample_id 角色冲突拒绝，`biological_unit='sample_id'` 明确不能组成配对。不从细胞数或列名猜主体。
-- **固定模型**：`subject_fixed_effect + condition`，安全内部 `unit/condition` 调用 `check_sample_design(..., biological_unit='unit', pair_column='unit')`。预先严格检查配对，诊断中的 repeated_biological_units 不机械拒绝。数值设计矩阵满秩，`n_samples=2*n_pairs`，`residual_df=n_pairs-1>0`；numeric contrast 只取 condition dummy，**log2FC=contrast/reference**。不用字符串 formula；用户列名/主体 levels 的标点、公式字符、特殊 Unicode 不参与解析或撞内部列名。无额外协变量、交互、时间序列或跨主体因果解释。接口无法证实调用者声明的独立性；两个 pair 只是硬下限，不是功效/科学有效性保证。
-- **只读与矩阵**：显式 `X` / `layer:<key>` / `raw`，raw 允许不同 feature 轴；严格 finite、非负、非 bool 整数 counts 与 int64 保守溢出界限。只验所选组数值，组外 NaN 不污染所选组。view 支持、backed 拒绝（显式 to_memory）；无整 AnnData copy，不写任何 slot，不自动保存。metadata/dtype/unused categories/普通嵌套数据不变，沿用既有 helper 的非任意自定义对象保证边界。
-- **过滤与预算**：min_count/min_samples/max_values 是非 bool 正整数，alpha 是有限非 bool real `(0,1)`；至少 min_samples 个样本 counts≥min_count 才拟合。原始/过滤后零 library、全过滤拒绝。按组实际样本×完整 source 特征先于 dense 检查 max_values，并非总内存上限。
-- **后端与返回**：内置原生 DESeq2 1.54.0 移植（同上；不导入 PyDESeq2），固定 poscounts、Cook 替换 refit（≥7 重复）、显式 alpha、Cook cutoff 默认、independentFiltering=TRUE、数值 contrast；配对设计不启用两组 Cook 启发式（attrs `cooks_two_group_heuristic=False`）。不 shrink、不填 NA、不按显著性删返回行。dispersion trend/prior 与 attrs `dispersion_trend`/`dispersion_prior`/`dispersion_rule` 同上（parametric 失败时按 DESeq2 自动改用已移植的 locfit local trend 并警告）；最终后端异常原样传播，适配器无额外 fallback。
-  返回原生 pandas DataFrame，严格八列 `feature_id, base_mean, log2_fold_change, lfc_se, stat, p_value, fdr, passed_filter`，保留全部源 feature 顺序；未拟合六统计真 NaN，Cook/独立过滤 NA 原样保留。FDR 只本次 group/contrast 后端可检验及独立过滤集合，不跨组。attrs 含方向、sample 对应主体、n_pairs、design_matrix、模型/范围，仅便利，不是永久审计或新 class。
+- **Complete pairing is required**: after one `obs.group` is selected, the `obs.sample_id` of the actual samples must be unique, non-missing, non-empty strings, and the explicit biological_unit column must hold valid subject strings. Repeated subjects are expected for pairing; checks of pairing completeness and uniqueness per subject×condition apply only to the samples actually included for the selected group. There must be exactly two observed conditions, exactly reference/contrast, exactly one sample per subject per condition, and at least two complete independent subjects. Missing pairs, technical replicates of the same subject and condition, a third condition and NA/invalid IDs are all rejected; nothing is dropped, merged or filled in automatically. Role clashes among condition/biological_unit/group/sample_id are rejected, and `biological_unit='sample_id'` explicitly cannot form pairs. Subjects are not guessed from cell counts or column names.
+- **Fixed model**: `subject_fixed_effect + condition`; safe internal `unit/condition` columns are used to call `check_sample_design(..., biological_unit='unit', pair_column='unit')`. Pairing is checked strictly beforehand, and repeated_biological_units in the diagnostics is not rejected mechanically. The numeric design matrix has full rank, `n_samples=2*n_pairs`, `residual_df=n_pairs-1>0`; the numeric contrast takes only the condition dummy, **log2FC = contrast/reference**. No string formula is used; punctuation, formula characters and special Unicode in user column names/subject levels are not parsed and do not collide with internal column names. No extra covariates, interactions, time series or causal interpretation across subjects. The interface cannot confirm the independence declared by the caller; two pairs is only a hard minimum, not a guarantee of power/scientific validity.
+- **Read-only and matrix**: explicit `X` / `layer:<key>` / `raw`; raw may have a different feature axis. Strict finite, non-negative, non-bool integer counts and the conservative int64 overflow bound. Only values of the selected group are validated, so NaN outside the group does not affect it. Views are supported, backed is rejected (call to_memory explicitly). No whole-AnnData copy, no slot is written, no autosave. metadata/dtypes/unused categories/plain nested data are unchanged, with the same boundary as the existing helpers (no guarantee for arbitrary custom objects).
+- **Filtering and budget**: min_count/min_samples/max_values are non-bool positive integers, and alpha is a finite non-bool real in `(0,1)`; a gene is fitted only if at least min_samples samples have counts≥min_count. Zero libraries before/after filtering and complete filtering are rejected. max_values is checked on actual samples of the group × all source features before going dense; it is not a total memory limit.
+- **Backend and return**: the built-in native DESeq2 1.54.0 port (as above; PyDESeq2 is not imported), with fixed poscounts, Cook replacement refit (≥7 replicates), explicit alpha, default Cook cutoff, independentFiltering=TRUE and a numeric contrast; the paired design does not enable the two-group Cook heuristic (attrs `cooks_two_group_heuristic=False`). No shrinkage, no filling of NA, no dropping of returned rows by significance. dispersion trend/prior and the attrs `dispersion_trend`/`dispersion_prior`/`dispersion_rule` are as above (when the parametric fit fails, it switches automatically to the ported locfit local trend as DESeq2 does, with a warning); final backend exceptions propagate unchanged, and the adapter has no extra fallback.
+  Returns a native pandas DataFrame with exactly eight columns `feature_id, base_mean, log2_fold_change, lfc_se, stat, p_value, fdr, passed_filter`, in the order of all source features; the six statistics of unfitted features are real NaN, and Cook/independent-filtering NA are kept unchanged. FDR covers only the testable and independently filtered set of the backend for this group/contrast, not across groups. attrs contain the direction, sample-to-subject mapping, n_pairs, design_matrix and model/scope; they are only a convenience, not a permanent audit or a new class.
 
-## object_display：轻量只读观察
+## object_display: lightweight read-only inspection
 
-`glimpse(obj, *, max_items=5, max_columns=20, width=100)` 与 R glimpse 用途类似，
-但 Python 返回 `None`，不返回原对象，也不替换默认 display。
-可在已启用的流水线中写 `obj >>> glimpse()` 作末端观察，之后不要再接处理函数。
-`peek(df, *, n=10, max_columns=20, width=100)` 只接受 DataFrame/Series，打印前 n 行，列名下一行给类型标记（`<chr>/<int>/<dbl>/<lgl>/<fct>/<ord>/<dttm>/<drtn>/<cpl>/<obj>`），缺失值按 pandas 原样显示；同样返回 `None`、不修改输入。
-输出为终端/Notebook 通用纯文本，不依赖 HTML、rich 或 Jupyter。
+`glimpse(obj, *, max_items=5, max_columns=20, width=100)` serves a similar purpose to R glimpse,
+but in Python it returns `None`, does not return the original object and does not replace the default display.
+In an enabled pipeline you can write `obj >>> glimpse()` as an end-of-chain inspection; do not chain processing functions after it.
+`peek(df, *, n=10, max_columns=20, width=100)` accepts only DataFrame/Series and prints the first n rows; the line below the column names shows type tags (`<chr>/<int>/<dbl>/<lgl>/<fct>/<ord>/<dttm>/<drtn>/<cpl>/<obj>`), and missing values are shown as pandas shows them. It also returns `None` and does not modify the input.
+The output is plain text that works in terminals and notebooks; it does not depend on HTML, rich or Jupyter.
 
-- 参数必须是正的 Python `int`，拒绝 bool/非整数（TypeError）；非正值或 width < 40 报 ValueError。
-  每行最多 width 个字符（不是终端字体显示单元）；长字符串/行截断。
-  max_items 限制每个值预览，max_columns 限制表格列、MultiIndex 层及 AnnData key。
-  内置容器最多深入三层，检测循环引用，不任意递归；集合预览不保证顺序。
-- 原生 pandas DataFrame 显示行列 shape、索引/列类型，逐位置显示列名、实际 dtype 和少量值，
-  支持重复列名、MultiIndex、空行列。Series/Index/Categorical/ExtensionArray 同样保留实际 dtype；
-  category 显示 ordered 与 categories 有界预览；NA、None、NaT 与有效 0 不合并。
-  不做全列 NA 计数或统计推断，也不兼容 Tibble。
-- NumPy ndarray（含 0D、多维、非连续、masked）显示真实类型、shape、dtype 和少量坐标取值，
-  不 flatten/ravel 整块；mask 显示 `<masked>`。
-  SciPy sparse matrix/array 仅显示 shape、dtype、format、nnz，不 densify 或取全量 repr。
-- AnnData 显示 n_obs/n_vars、shape、isbacked/is_view、obs/var 的有限列名与 dtype、
-  layers/obsm 的有限 key。不访问 X/raw/layer 值，不读取或计算 backed 表达数据。
-- 支持 dict/list/tuple/set/frozenset/range/string、数值、bool、None、日期时间、普通与内置函数。
-  函数显示真实名称和有界参数签名（参数种类/默认值；不求值注解），不可获取签名时明确标注。
-  generator/iterator 不消费，不调用 next。未知自定义对象仅类型摘要，不调用其 repr/property；
-  不承诺覆盖所有第三方类型。repr 仅用于受限的内置/日期时间/NumPy scalar 值预览。
-- 导入仅用标准库；类型分派只查 sys.modules 中已加载的 pandas/numpy/scipy.sparse/anndata。
-  用户提供原生科学对象时相应包自然已加载；普通对象使用不要求安装科学依赖。
-  不修改输入或 pandas/NumPy 全局 options，不注册 display hooks，不自动保存或传输数据。
+- Arguments must be positive Python `int`; bool/non-integers are rejected (TypeError); non-positive values or width < 40 raise ValueError.
+  Each line has at most width characters (not terminal font display cells); long strings/lines are truncated.
+  max_items limits each value preview; max_columns limits table columns, MultiIndex levels and AnnData keys.
+  Built-in containers are explored at most three levels deep; circular references are detected and there is no unbounded recursion; set previews do not guarantee order.
+- A native pandas DataFrame shows the row/column shape and index/column types, and for each position the column name, actual dtype and a few values;
+  duplicate column names, MultiIndex and empty rows/columns are supported. Series/Index/Categorical/ExtensionArray also keep the actual dtype;
+  category shows ordered and a bounded preview of categories; NA, None, NaT and valid 0 are not merged.
+  No full-column NA counts or statistical inference, and no Tibble compatibility.
+- NumPy ndarray (including 0-D, multi-dimensional, non-contiguous, masked) shows the real type, shape, dtype and a few values by coordinate,
+  without flatten/ravel of the whole block; masked values are shown as `<masked>`.
+  SciPy sparse matrix/array shows only shape, dtype, format and nnz; it is not densified and the full repr is not taken.
+- AnnData shows n_obs/n_vars, shape, isbacked/is_view, a limited number of obs/var column names and dtypes,
+  and a limited number of layers/obsm keys. X/raw/layer values are not accessed, and backed expression data are not read or computed.
+- Supports dict/list/tuple/set/frozenset/range/string, numbers, bool, None, date/time, and plain and built-in functions.
+  Functions show their real name and a bounded parameter signature (parameter kinds/defaults; annotations are not evaluated); when the signature cannot be obtained this is stated explicitly.
+  generators/iterators are not consumed, and next is not called. Unknown custom objects get only a type summary; their repr/properties are not called;
+  coverage of all third-party types is not promised. repr is used only for value previews of restricted built-in/date-time/NumPy scalar values.
+- Imports use only the standard library; type dispatch only looks at pandas/numpy/scipy.sparse/anndata already loaded in sys.modules.
+  When the user passes native scientific objects, the matching packages are naturally already loaded; plain objects do not require scientific dependencies to be installed.
+  It does not modify the input or the global pandas/NumPy options, does not register display hooks, and does not save or transfer data automatically.
 
-### FASTQ 上游（单样本 10x GEX）
+### FASTQ upstream (single-sample 10x GEX)
 
-- `run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)`：返回阶段计划/结果字典，含 run_dir、BAM、filtered H5/MTX 路径、步骤与工具。默认 dry-run。
-- `plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)` / `execute_cellranger_workflow(plan, *, run=False)`：仅 Cell Ranger count（固定 `--create-bam true`）；不再规划或运行 velocyto，`gtf`、`repeat_mask`、`velocyto`、`samtools`、`samtools_threads`、`samtools_memory_mb` 已删除。
-- `fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)`：`backend` 必须显式为 `'cellranger'`（仅表达 counts）、`'starsolo'`（counts + spliced/unspliced/ambiguous）或 `'both'`；签名中的 `None` 只是哨兵，缺失/未知值抛出列出选项的 `ValueError`，`'velocyto'` 抛出说明已删除并改用 STARsolo 的 `ValueError`。both 完整预检后顺序运行，返回 `{'cellranger': obj, 'starsolo': obj}`；只有显式 output_h5ad 才保存，both 要求两个独立路径。
-- `fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)`：`fastq_to_object` 薄封装，`output_h5ad` 与 `backend` 必需；`run=True` 返回原生 AnnData（both 为 dict）。
-- 已删除：`run_velocity_quantification`、`merge_cellranger_velocity`、`read_cellranger_velocity`（velocyto/loom 路线）；改用 STARsolo 后端或 `starsolo_workflow.read_starsolo_velocity`。
-- 厂商子进程（Cell Ranger、Space Ranger、SAW、STARsolo/samtools）执行时只获得白名单最小环境（见 [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md)「厂商子进程环境与日志清理」）；SAW `stereo_log` 与 Martian `_log`/`<sample_id>.mri.tgz` 中的 `[environ]` 值在运行结束后（成功或失败）替换为 `<redacted by ScTidy>`，行保留；返回 plan 增加 `log_redaction`（仅路径与计数）。
+- `run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)`: returns a stage plan/result dict with run_dir, BAM, filtered H5/MTX paths, steps and tools. Dry-run by default.
+- `plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)` / `execute_cellranger_workflow(plan, *, run=False)`: Cell Ranger count only (fixed `--create-bam true`); velocyto is no longer planned or run, and `gtf`, `repeat_mask`, `velocyto`, `samtools`, `samtools_threads`, `samtools_memory_mb` were removed.
+- `fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)`: `backend` must be given explicitly as `'cellranger'` (expression counts only), `'starsolo'` (counts + spliced/unspliced/ambiguous) or `'both'`. The `None` in the signature is only a sentinel; a missing/unknown value raises a `ValueError` that lists the options, and `'velocyto'` raises a `ValueError` saying it was removed and STARsolo should be used instead. both runs in sequence after a complete pre-check and returns `{'cellranger': obj, 'starsolo': obj}`; it saves only with an explicit output_h5ad, and both requires two separate paths.
+- `fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)`: a thin wrapper of `fastq_to_object`; `output_h5ad` and `backend` are required; `run=True` returns native AnnData (a dict for both).
+- Removed: `run_velocity_quantification`, `merge_cellranger_velocity`, `read_cellranger_velocity` (the velocyto/loom route); use the STARsolo backend or `starsolo_workflow.read_starsolo_velocity` instead.
+- Vendor subprocesses (Cell Ranger, Space Ranger, SAW, STARsolo/samtools) get only a minimal allowlisted environment when they run (see the "Vendor subprocess environment and log cleanup" section of [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md)). In SAW `stereo_log` and Martian `_log`/`<sample_id>.mri.tgz`, the `[environ]` values are replaced with `<redacted by ScTidy>` after the run ends (success or failure), and the lines are kept; the returned plan gets a `log_redaction` entry (paths and counts only).
 
-以上是 10x Gene Expression 上游计数接口，不支持任意裸 BAM 或其他协议；不运行 QC、归一化或 velocity 模型。详见 [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md)。
+The above are upstream counting interfaces for 10x Gene Expression; arbitrary bare BAM or other protocols are not supported, and QC, normalization or velocity models are not run. See [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md).
 
-STARsolo 新入口（starsolo_workflow.py）：`plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand="Forward", star="STAR", n_jobs=2, memory_gb=64, bam_sort_memory_gb=4)`；`run_starsolo` 同参数加 `run=False`；`read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)` 返回 ScTidyObject。reader 以 Gene/filtered 为目标，优先 Velocyto/filtered、仅在其目录不存在时回退 raw，并严格按 gene/cell ID 对齐。统一入口增加 backend/star/starsolo_genome_dir/starsolo_whitelist/starsolo_chemistry/starsolo_strand/bam_sort_memory_gb；both 预检、返回和保存契约见 [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md)。STAR index 必须兼容运行 binary，工具不会自动重建参考。
+New STARsolo entry points (starsolo_workflow.py): `plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand="Forward", star="STAR", n_jobs=2, memory_gb=64, bam_sort_memory_gb=4)`; `run_starsolo` takes the same parameters plus `run=False`; `read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)` returns a ScTidyObject. The reader targets Gene/filtered, prefers Velocyto/filtered and falls back to raw only when that directory does not exist, and aligns strictly by gene/cell IDs. The unified entry point adds backend/star/starsolo_genome_dir/starsolo_whitelist/starsolo_chemistry/starsolo_strand/bam_sort_memory_gb; the both pre-check, return and save contracts are in [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md). The STAR index must be compatible with the binary being run; the tool does not rebuild the reference automatically.
 
 
 ## Generated API inventory
 
 The canonical public signatures are generated from `scripts.source_inventory.inventory()` and stored in `docs/api_manifest.json`. STARsolo accepts `samtools` for BAM indexing; `fastq_to_object` forwards its top-level `samtools` value to that backend.
 
-## Scrublet doublets（官方薄封装，独立评分/删除）
+## Scrublet doublets (thin wrapper over the official package, separate scoring/removal)
 
-`sc_doublets.run_scrublet` 与 `ScTidyObject.RunScrublet`：
-必须显式 `source`、`library_column`，每捕获库调用官方 Scrublet，默认副本，显式 inplace。
-输出 `scrublet_score` / `scrublet_class`，记录位于 `uns['sctidy']['scrublet']`。
-自动阈值失败保留有限分数与 NA 分类；小库、零 counts 不伪造分类。
-`remove_doublets` 与 wrapper 方法 `RemoveDoublets` 是独立删除入口，
-`unassessed='keep'/'drop'/'error'`，默认 keep。评分应在 QC 后、归一化前执行。
-默认 `expected_doublet_rate=0.1` 是固定先验，不从库大小估计；`n_prin_comps=30`、
-`min_cells=30`、`random_seed=42`。完整签名见生成 inventory，参数及 RNG 边界见
-[SCRUBLET.md](SCRUBLET.md)。旧 scDblFinder 实现与文档为历史保留，不是当前公开评分入口。
+`sc_doublets.run_scrublet` and `ScTidyObject.RunScrublet`:
+`source` and `library_column` must be given explicitly; official Scrublet is called per capture library; a copy by default, explicit inplace.
+Outputs `scrublet_score` / `scrublet_class`; the record is in `uns['sctidy']['scrublet']`.
+If the automatic threshold fails, the finite scores are kept and the class is NA; small libraries and zero counts do not get invented classes.
+`remove_doublets` and the wrapper method `RemoveDoublets` are the separate removal entry point,
+with `unassessed='keep'/'drop'/'error'`, default keep. Scoring should be run after QC and before normalization.
+The default `expected_doublet_rate=0.1` is a fixed prior, not estimated from library size; `n_prin_comps=30`,
+`min_cells=30`, `random_seed=42`. Full signatures are in the generated inventory; parameters and RNG boundaries are in
+[SCRUBLET.md](SCRUBLET.md). The old scDblFinder implementation and documentation are kept for history and are not the current public scoring entry point.
 
 ## Basic mainline additions and recovery contracts
 
@@ -1212,15 +1212,15 @@ matching resolution. Bounds, physical ownership, identity registry, latest
 h5ad-safe config and Seurat scientific differences:
 [CLUSTERING_WORKFLOW.md](CLUSTERING_WORKFLOW.md).
 
-## Clustering resolution overlay（task5）
+## Clustering resolution overlay (task5)
 
-`sc_cluster_visualization` 提供只读 `ClusterTransitions(nodes, edges)` 原生 NamedTuple/pandas 表及原生 plotnine ggplot；不聚类、不选择 resolution、不改变 identity。完整参数、表列、incoming 分母和 R 差异见 [CLUSTREE_OVERLAY.md](CLUSTREE_OVERLAY.md)。
+`sc_cluster_visualization` provides read-only `ClusterTransitions(nodes, edges)` (a native NamedTuple of pandas tables) and a native plotnine ggplot; it does not cluster, does not choose a resolution and does not change identity. Full parameters, table columns, the incoming denominator and differences from R are in [CLUSTREE_OVERLAY.md](CLUSTREE_OVERLAY.md).
 
 ```python
 summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1))
 ```
 
-`ScTidyObject.SummarizeClusterTransitions` 是同参数薄转发；绘图见 `sc_clustree_plotting.plot_clustree`。`run_clustering` 默认列 `scanpy_leiden_res_<r>` 对应 overlay `prefix='scanpy_leiden_res_'`；Seurat 路线为 `seurat_louvain_res_`。只筛 incoming ≥ prop_filter，分母为原始 target 大小；相邻分区允许拆分与合并，箭头不表示轨迹。
+`ScTidyObject.SummarizeClusterTransitions` is a thin forward with the same parameters; for plotting see `sc_clustree_plotting.plot_clustree`. The default `run_clustering` columns `scanpy_leiden_res_<r>` correspond to overlay `prefix='scanpy_leiden_res_'`; the Seurat route uses `seurat_louvain_res_`. Only incoming ≥ prop_filter is kept, and the denominator is the original target size. Adjacent partitions may split and merge; arrows do not represent trajectories.
 
 ### Task6 marker-to-manual-annotation workflow
 
@@ -1242,9 +1242,9 @@ For either method, `sample_column` appends `n_samples_group`/`n_samples_out_grou
 Dot plots use the single entry `sc_dotplot.prepare_seurat_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)` followed by `plot_dotplot(table, ...)`, which returns a native plotnine ggplot (the earlier `plot_marker_dotplot` and `plot_expression_dotplot` were removed). `feature_label='gene_label'` explicitly selects existing source-var display text without changing the table's exact feature IDs. The same optional keyword is available on `visualization.plot_feature`; raw labels come exclusively from raw.var. Missing/blank text falls back to IDs, duplicate text receives ` [ID]`, absent columns/non-string values raise. No automatic annotation, symbol aggregation or user-column overwrite. Existing matplotlib APIs remain separate. See [SC_FEATURE_ANNOTATION.md](SC_FEATURE_ANNOTATION.md) and [linear synthetic example](../examples/feature_labels_linear.py).
 `annotate_cells_manual` retains its existing contract and now rejects output to active identities or an occupied annotation registry without explicit overwrite. Existing composition and expression summaries are reused.
 
-## 子群两路线（7.1）
+## Two subclustering routes (7.1)
 
-独立 child，direct 复用精确诱导已有图；rerun 从显式 counts 重新预处理并可选 Harmony。详见 [SUBCLUSTER_WORKFLOW.md](SUBCLUSTER_WORKFLOW.md)。7.2 见 [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md)；7.3 尚未实现。以下签名由实际 AST 生成。
+Independent child objects. direct reuses the exactly induced subgraph of the existing graph; rerun preprocesses again from explicit counts, with optional Harmony. See [SUBCLUSTER_WORKFLOW.md](SUBCLUSTER_WORKFLOW.md). For 7.2 see [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md); 7.3 is not implemented yet. The signatures below are generated from the actual AST.
 
 ```python
 find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)
@@ -1252,15 +1252,15 @@ rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_
 run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
 ```
 
-`ScTidyObject.RunSubclusterWorkflow` 为薄转发。
+`ScTidyObject.RunSubclusterWorkflow` is a thin forward.
 
-### 7.2 样本列表拆分
+### 7.2 Split into a list by sample
 
 ```python
 split_by_sample(data, *, sample_column, missing='error')
 ```
 
-返回真正 Python list；`ScTidyObject.SplitBySample` 薄转发。样本顺序、缺失值策略与继承整合语义见 [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md)。
+Returns a real Python list; `ScTidyObject.SplitBySample` is a thin forward. Sample order, missing-value policy and inherited integration semantics are in [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md).
 
 ```python
 split_by_ident(data, *, source, identity_column='sample_id', species='human', keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)
@@ -1269,7 +1269,7 @@ remove_cell_prefix(data, *, prefix=None, identity_column='sample_id')
 # ScTidyObject thin wrappers: SplitByIdent / RenameCellsToBarcode / RemoveCellPrefix
 ```
 
-`split_by_ident` reproduces the R `split_seurat_by_ident` composition, including per-sample MAD QC filtering with `run_qc=True`. It returns `{sample_id: child}` (or `{'objects', 'qc_reports'}` with `return_qc_report=True`), and every child has its cells renamed to barcodes, QC percentages added, and metadata cropped. The two renaming functions return copies. See [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md#r-split_seurat_by_ident-组合).
+`split_by_ident` reproduces the R `split_seurat_by_ident` composition, including per-sample MAD QC filtering with `run_qc=True`. It returns `{sample_id: child}` (or `{'objects', 'qc_reports'}` with `return_qc_report=True`), and every child has its cells renamed to barcodes, QC percentages added, and metadata cropped. The two renaming functions return copies. See [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md#r-split_seurat_by_ident-composition).
 
 ## Latest mutation style
 

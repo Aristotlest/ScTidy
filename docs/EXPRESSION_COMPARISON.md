@@ -1,8 +1,8 @@
-# 描述性表达比较
+# Descriptive expression comparison
 
-该模块计算明确线性尺度上的 pooled cell-weighted 均值、描述性 log2 fold change 和可选的 sample×group 均值。它不拟合模型、不产生 p/q 值、不执行检测过滤，也不等价于 Monocle 推断。
+This module computes pooled cell-weighted means on an explicit linear scale, a descriptive log2 fold change, and optional sample×group means. It does not fit a model, does not produce p/q values, does not apply detection filtering, and is not equivalent to Monocle inference.
 
-## 可运行示例
+## Runnable example
 
 ```python
 import anndata as ad
@@ -29,16 +29,16 @@ result = summarize_celltype_state_expression(
 result['statistics']
 ```
 
-第一组归一化表达为 `[2,4]` 与 `[0,2]`，第二组为 `[3,3]` 与 `[2,0]`；所以 pooled means 分别为 3/3 和 1/1，两个描述性效应均为 0。pooled mean 按所选细胞数加权；`sample_statistics` 是各已观测 sample×group 的独立描述表，不是推断输入。
+The normalized expression of the first group is `[2,4]` and `[0,2]`, and of the second group `[3,3]` and `[2,0]`. So the pooled means are 3/3 and 1/1, and both descriptive effects are 0. The pooled mean is weighted by the number of selected cells. `sample_statistics` is a separate descriptive table for each observed sample×group; it is not an input for inference.
 
-## 语义与限制
+## Semantics and limits
 
-`source` 必须显式为 `X`、已存在的 `layer:<key>` 或 `raw`。feature IDs 严格验证未知、重复、空值；输出按选中 source 的 feature 轴顺序，不做 symbol 合并。`expression_scale` 只接受 `linear_nonnegative`。`normalization_method='none'` 要求 `size_factor_column=None`；`size_factor` 要求显式列且所有输入细胞因子均有限、正、实数、非 bool。不会自动反变换 log 数据或估计 library size。
+`source` must be given explicitly as `X`, an existing `layer:<key>`, or `raw`. Feature IDs are strictly checked for unknown, duplicate and empty values. Output follows the feature-axis order of the selected source; symbols are not merged. `expression_scale` accepts only `linear_nonnegative`. `normalization_method='none'` requires `size_factor_column=None`. `size_factor` requires an explicit column, and the factors of all input cells must be finite, positive, real and non-bool. Log data is never back-transformed automatically, and library size is never estimated.
 
-`group_1`/`group_2` 是两个 `(celltype, State)` 标量值；`state_values` 是两个不同的 State 值。支持字符串、bool 和有限实数，类型身份保留，故数值 `0`、字符串 `'0'`、布尔 `False` 是不同标签。缺失状态/细胞类型不匹配并计入诊断。sample 标签可缺失：该细胞仍进入 pooled mean，但不伪造 sample mean 行；`sample_column=None` 表示样本信息未知。样本数不是独立供体数的认证。
+`group_1`/`group_2` are two `(celltype, State)` scalar values; `state_values` are two different State values. Strings, bool and finite real numbers are supported, and type identity is kept, so the number `0`, the string `'0'` and the boolean `False` are different labels. Cells with a missing state or cell type do not match and are counted in the diagnostics. Sample labels may be missing: such a cell still enters the pooled mean, but no sample-mean row is invented for it. `sample_column=None` means sample information is unknown. The number of samples is not a certification of the number of independent donors.
 
-所有被选中的表达项必须为有限、非负的实数非 bool 数值。稀疏数据在验证原始存储项后才规范化重复项，且不将全体 cells×features 转为 dense。五张返回表为 `statistics`、`sample_statistics`、`group_info`、`diagnostics`、`parameters`。`pseudocount=0` 时两组均值为零的效应是 NaN（`undefined_both_zero`）；仅一组为零时为带状态的正/负无穷。没有 epsilon floor。
+All selected expression entries must be finite, non-negative, real, non-bool numbers. For sparse data, duplicate entries are normalized only after the raw stored entries are validated, and the full cells×features matrix is never converted to dense. The five returned tables are `statistics`, `sample_statistics`, `group_info`, `diagnostics` and `parameters`. With `pseudocount=0`, the effect is NaN when both group means are zero (`undefined_both_zero`); when only one group is zero it is positive/negative infinity with a status. There is no epsilon floor.
 
-`max_values` 是返回表总标量字段数量的正整数上限，包含 pooled feature 表和实际有观测的 sample×group×feature 表；不是输入稀疏矩阵的大小上限。
+`max_values` is a positive-integer cap on the total number of scalar fields in the returned tables. It counts the pooled feature table and the sample×group×feature table for observed combinations. It is not a cap on the size of the input sparse matrix.
 
-若目标是条件间样本级推断，应先显式构建 [pseudobulk](API_REFERENCE.md#aggregate_pseudobulk)、核查独立单位/设计，再调用现有 `run_pseudobulk_de`。同主体两状态可考虑完整配对的 `run_pseudobulk_de(..., design_mode='subject_fixed_effect')`，但它估计样本级计数条件效应，contrast/reference 方向与这里的 group_1/group_2 描述效应不同。Monocle2 differentialGeneTest、branchTest/BEAM、Monocle3 run_monocle3_graph_test 和原始 R 绘图接口不在本实现中。
+If the goal is sample-level inference between conditions, first build a [pseudobulk](API_REFERENCE.md#aggregate_pseudobulk) explicitly, check the independent units and the design, then call the existing `run_pseudobulk_de`. For two states within the same subjects, consider the fully paired `run_pseudobulk_de(..., design_mode='subject_fixed_effect')`. It estimates a sample-level count condition effect, and its contrast/reference direction differs from the group_1/group_2 descriptive effect here. Monocle2 differentialGeneTest, branchTest/BEAM, Monocle3 run_monocle3_graph_test and the original R plotting interfaces are not in this implementation.

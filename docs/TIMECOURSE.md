@@ -1,4 +1,4 @@
-# 有序时间轨迹的 fuzzy c-means
+# Fuzzy c-means for ordered time-course data
 
 ```python
 from sctidy.timecourse_analysis import run_mfuzz
@@ -6,44 +6,44 @@ result = run_mfuzz(expression, n_clusters=3, m=None, random_seed=123,
                    min_membership=0.6, memory_budget_mb=512)
 ```
 
-`expression` 是独立 pandas DataFrame，行 genes、列 ordered timepoints。每个时间点一列，严格沿用输入列顺序，不按名称排序，不根据时间间隔加权。ID 必须非空、非缺失且唯一；不接受 MultiIndex。生物学重复须在上游依据设计明确聚合并保留样本支持，本函数不将重复样本当作新时间点，不提供 DE、配对建模或因果推断。
+`expression` is a standalone pandas DataFrame with genes as rows and ordered timepoints as columns. Each timepoint is one column. The input column order is used exactly as given: columns are not sorted by name and not weighted by time interval. IDs must be non-empty, non-missing and unique; MultiIndex is not accepted. Biological replicates must be aggregated upstream, explicitly and according to the design, keeping sample support. This function does not treat replicate samples as new timepoints, and it does not provide DE, paired modeling or causal inference.
 
-零和负值是有效观测。拒绝 NA/inf、bool、complex、非数值列，不插补或将缺失变零。样本 SD (ddof=1) 不大于 `min_std` 的行显式排除，`min_std=0`（默认）即只排除常量行（含全零）；保留行按 `(x - mean(x))/sd(x, ddof=1)` 标准化。至少两个时间点，`2 <= n_clusters < 保留基因数`。
+Zeros and negative values are valid observations. NA/inf, bool, complex and non-numeric columns are rejected; nothing is imputed and missing values are not turned into zero. Rows whose sample SD (ddof=1) is not greater than `min_std` are explicitly excluded; `min_std=0` (the default) excludes only constant rows (including all-zero rows). Kept rows are standardized as `(x - mean(x))/sd(x, ddof=1)`. At least two timepoints are required, and `2 <= n_clusters < number of kept genes`.
 
-## 方法与参考差异
+## Method and differences from the reference
 
-使用成熟 `scikit-fuzzy==0.5.0` 的 `skfuzzy.cluster.cmeans`，不是 k-means，不自研优化器。不扫描或选择最佳 C。`m=None` 使用所供 R 参考的 Schwämmle–Jensen 公式（N 为排除后的基因数，D 为时间点数）：
+Uses the established `skfuzzy.cluster.cmeans` from `scikit-fuzzy==0.5.0`. It is not k-means and not a custom optimizer. It does not scan for or select a best C. `m=None` uses the Schwämmle–Jensen formula from the supplied R reference (N is the number of genes after exclusion, D is the number of timepoints):
 
 ```text
 m = 1 + (1418/N + 22.05) * D^(-2)
       + (12.33/N + 0.243) * D^(-0.0406 * log(N) - 0.1134)
 ```
 
-m 必须有限且 >1。浮点溢出/下溢（含后端 membership power 下溢）报错，不静默 clip 或更换 m。标准 FPC 是 `sum(u**2)/N`，范围 `[1/C, 1]`；**不沿用 R :288–297 的 `mean(max(u))/(C-1)`，该式并非标准 FPC**。实现保留所有保留基因的表达和完整软 membership，不只保留 core。不保证与 R/e1071 逐值、标签一致；cluster 标签为后端顺序的 1-based ID，不具有跨 seed 身份保证。
+m must be finite and > 1. Floating-point overflow/underflow (including underflow of the backend membership power) raises an error; m is never silently clipped or replaced. The standard FPC is `sum(u**2)/N`, with range `[1/C, 1]`; **the R code at :288–297 uses `mean(max(u))/(C-1)`, which is not the standard FPC, and this is not carried over**. The implementation keeps the expression and the full soft membership of all kept genes, not just the core genes. Value-by-value or label agreement with R/e1071 is not guaranteed. Cluster labels are 1-based IDs in backend order and carry no identity guarantee across seeds.
 
-## 单个 named dict
+## One named dict
 
-| key | 内容 |
+| key | contents |
 |---|---|
-| `expression` | 所有保留基因原尺度 float64 表，genes × ordered timepoints |
-| `standardized` | 同轴样本 SD 标准化表 |
-| `membership` | genes × C 完整软隶属度，列为 1-based cluster |
-| `clusters` | 每基因 `cluster/membership/is_core` |
-| `centers` | C × ordered timepoints 标准化空间中心 |
-| `core_genes` | 仅 argmax 所属簇且 membership **严格 >** min_membership 的 `cluster/membership` 表 |
-| `cluster_summary` | 每簇 `cluster/n_genes/n_core_genes` |
-| `excluded_features` | 排除的 feature ID 与 `reason`（`constant` 或 `sd <= min_std`） |
+| `expression` | float64 table of all kept genes on the original scale, genes × ordered timepoints |
+| `standardized` | table on the same axes, standardized by sample SD |
+| `membership` | full soft membership, genes × C, columns are 1-based clusters |
+| `clusters` | per gene `cluster/membership/is_core` |
+| `centers` | centers in the standardized space, C × ordered timepoints |
+| `core_genes` | `cluster/membership` table of genes whose argmax cluster membership is **strictly >** min_membership |
+| `cluster_summary` | per cluster `cluster/n_genes/n_core_genes` |
+| `excluded_features` | excluded feature IDs and `reason` (`constant` or `sd <= min_std`) |
 | `parameters` | `cluster_count/min_std/min_membership/fuzzifier/random_seed` |
-| `diagnostics` | m/来源、标准 FPC、seed、iterations、converged、objective 历史、后端版本、轴和资源估计 |
+| `diagnostics` | m and its source, standard FPC, seed, iterations, converged, objective history, backend version, axes and resource estimate |
 
-argmax 并列固定取后端第一簇。阈值是有限 `[0,1]`，无自动筛基因。membership 有限、位于 `[0,1]` 且逐基因和为 1，否则报错。
+Ties in argmax always take the first backend cluster. The threshold must be finite in `[0,1]`; there is no automatic gene filtering. Membership must be finite, in `[0,1]`, and sum to 1 for each gene; otherwise an error is raised.
 
-## 资源、复现与收敛边界
+## Resources, reproducibility and convergence limits
 
-`random_seed` 为 `[0, 2**32-1]` 整数；实际传给 backend，重复 seed 可复现同输入。后端使用 NumPy 全局 RNG，调用前状态在成功和异常时均恢复；不使用 Python random。并发线程不得同时消费 NumPy 全局 RNG。本函数不修改输入，不创建临时文件，不自动保存、绘图或写回 AnnData；`inplace` 不适用。
+`random_seed` is an integer in `[0, 2**32-1]`. It is passed to the backend, and the same seed reproduces the same input. The backend uses the NumPy global RNG; its state before the call is restored on both success and error. Python `random` is not used. Concurrent threads must not consume the NumPy global RNG at the same time. This function does not modify the input, does not create temporary files, and does not automatically save, plot or write back to AnnData; `inplace` does not apply.
 
-`memory_budget_mb=512` 单位 MiB，可覆盖。密集转换/复制前依据未过滤尺寸估计 float64 数组、FCM 距离/隶属度工作区、输出及 objective 历史：`8*(12*N*D + 24*N*C + 6*C*D + 4*maxiter + 12*N)` bytes。这是合理保守数组估计，不是 RSS 硬上限，不包含 pandas 标签、解释器及依赖开销，不承诺防止 OOM。
+`memory_budget_mb=512` is in MiB and can be overridden. Before dense conversion/copying, it estimates from the unfiltered size the float64 arrays, the FCM distance/membership workspace, the outputs and the objective history: `8*(12*N*D + 24*N*C + 6*C*D + 4*maxiter + 12*N)` bytes. This is a reasonable conservative array estimate, not a hard RSS limit. It does not include pandas labels, the interpreter or dependency overhead, and it does not promise to prevent OOM.
 
-`error=1e-5`、`max_iter=1000`（后端 `maxiter`）原样传递。后端未返回最终停止差值；当 `iterations == max_iter`，保守地设 `converged=False`、`convergence_status='iteration_limit_unverified'` 并发出 RuntimeWarning（即使最后一轮恰好满足容差也不认证成功）。其余原生数值问题直接报错，不返回伪成功。
+`error=1e-5` and `max_iter=1000` (backend `maxiter`) are passed through unchanged. The backend does not return the final stopping difference. When `iterations == max_iter`, it conservatively sets `converged=False` and `convergence_status='iteration_limit_unverified'` and emits a RuntimeWarning (even if the last iteration happens to meet the tolerance, success is not certified). Other native numerical problems raise errors directly; no fake success is returned.
 
-合成线性示例：`notebooks/timecourse_validation.ipynb`。这是软件与数值契约验证，不是真实生物学结果验证。
+Synthetic linear example: `notebooks/timecourse_validation.ipynb`. This validates the software and numerical contract, not real biological results.

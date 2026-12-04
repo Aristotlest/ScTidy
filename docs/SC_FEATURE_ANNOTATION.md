@@ -1,24 +1,24 @@
-# Feature Annotation (基础流程第 2 项)
+# Feature Annotation (basic workflow item 2)
 
-`annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)` 只使用随源码提供的内部 SQLite 数据库。species 必须为 `hsa`/`human` 或 `mmu`/`mouse`。原始 `var_names` 是 ID；不从其他列推断，不重命名 ID，不在线更新。旧 GTF、DataFrame、symbol-column 和显式数据库路径参数已撤销，传入会由 Python 报 `TypeError`。
+`annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)` uses only the internal SQLite database shipped with the source. species must be `hsa`/`human` or `mmu`/`mouse`. The original `var_names` are the IDs; nothing is inferred from other columns, IDs are not renamed, and there are no online updates. The old GTF, DataFrame, symbol-column and explicit database path parameters were removed; passing them makes Python raise `TypeError`.
 
-普通 AnnData 输入默认返回独立 AnnData；ScTidyObject 输入默认返回独立 wrapper。`inplace=True` 原位更新并返回同一输入。仅主 `var` 的 `gene_symbol/gene_label/qc_mt/qc_ribo/qc_hb` 和最新 provenance 更新，counts、layers、raw（含 raw.var）、obs、obsm/obsp、feature ID 与顺序不变。数据库位于模块目录 `annotations/hsa.sqlite` 或 `mmu.sqlite`，与 cwd 无关；缺失时明确 `FileNotFoundError`，不 fallback。查询只读 SQLite，不调用 R、不联网、不下载。
+Plain AnnData input returns an independent AnnData by default; ScTidyObject input returns an independent wrapper by default. `inplace=True` updates in place and returns the same input. Only `gene_symbol/gene_label/qc_mt/qc_ribo/qc_hb` of the main `var` and the latest provenance are updated; counts, layers, raw (including raw.var), obs, obsm/obsp, feature IDs and their order are unchanged. The database is at `annotations/hsa.sqlite` or `mmu.sqlite` in the module directory, independent of cwd. If it is missing, an explicit `FileNotFoundError` is raised, with no fallback. Queries only read SQLite; R is not called, and there is no network access or download.
 
-低层 `convert_gene_ids` 支持 ENSEMBL、ENTREZID 与当前数据库 canonical SYMBOL；auto 先按 canonical SYMBOL、再按符合物种格式的 Ensembl 或数字 Entrez 识别，不做 arbitrary ID 或 alias 扩展。`strip_ensembl_version=True` 仅对物种匹配的 Ensembl gene ID 查询 normalized 索引，不改原 ID；默认精确匹配。碰撞候选按库顺序保留并去重。每个 feature 恰有一个不同候选时 `gene_symbol` 为 SYMBOL，多候选为 NA。未映射 `gene_label` 是原始 ID；歧义为 `旧ID_A;旧ID_B`；若 SYMBOL 被当前另一 feature 使用，标签为 `旧ID_SYMBOL`；其余标签是 SYMBOL。labels 不用于 QC。
+The low-level `convert_gene_ids` supports ENSEMBL, ENTREZID and the canonical SYMBOL of the current database. auto first tries canonical SYMBOL, then Ensembl IDs that match the species format or numeric Entrez IDs; there is no arbitrary ID or alias expansion. `strip_ensembl_version=True` queries the normalized index only for Ensembl gene IDs that match the species, and does not change the original ID; exact matching is the default. Colliding candidates are kept in database order and de-duplicated. When a feature has exactly one distinct candidate, `gene_symbol` is that SYMBOL; with several candidates it is NA. For unmapped features `gene_label` is the original ID; for ambiguous ones it is `oldID_A;oldID_B`; if the SYMBOL is already used by another current feature, the label is `oldID_SYMBOL`; all other labels are the SYMBOL. labels are not used for QC.
 
-## Marker 与绘图显示衔接
+## Connecting to markers and plot labels
 
-原始 `var_names` 始终用于表达匹配、计算与 marker 结果的 `feature` 主键。`gene_symbol` 是注释，`gene_label` 是显示文本，均不代替 ID。`find_all_markers(..., gene_symbol_column='gene_symbol')` 仅显式使用既有 symbol 注释（`method='scanpy'` 时 QC 名称按 symbol 匹配；两种 method 均追加 `gene_symbol` 列），仍要求自然 log1p source；其 raw source 必须与主 feature 轴一致，不能用于独立 raw 轴。
+The original `var_names` are always used for expression matching, computation and as the `feature` primary key of marker results. `gene_symbol` is an annotation and `gene_label` is display text; neither replaces the ID. `find_all_markers(..., gene_symbol_column='gene_symbol')` only uses the existing symbol annotation explicitly (with `method='scanpy'`, QC names are matched by symbol; both methods add a `gene_symbol` column). It still requires a natural log1p source; its raw source must match the main feature axis and cannot be used with an independent raw axis.
 
-`sc_dotplot.prepare_seurat_dotplot` 与 `visualization.plot_feature` 可显式传 `feature_label='gene_label'`（或其他字符串列）；默认 `None` 保持原 ID 显示。标签从所选 source 的 `var` 读取：X/layer 使用主 var，raw 使用 raw.var，绝不借主轴标签填 raw。缺列明确报错；缺失/空白值退回原 ID，非字符串非缺失值拒绝。当前请求内重复显示文本追加 ` [原ID]` 以区分位置，不合并表达或图点，不写回列。中文文本原样保留，实际字形取决于调用方选用的字体，不自动修改全局字体。
+`sc_dotplot.prepare_seurat_dotplot` and `visualization.plot_feature` can be given `feature_label='gene_label'` (or another string column) explicitly; the default `None` keeps showing the original IDs. Labels are read from the `var` of the selected source: X/layer use the main var, and raw uses raw.var; labels from the main axis are never used to fill raw. A missing column raises an explicit error. Missing/blank values fall back to the original ID, and non-string non-missing values are rejected. Duplicate display text within the current request gets ` [original ID]` appended to tell positions apart; expression or plot points are not merged, and the column is not written back. Chinese text is kept as is; the glyphs actually shown depend on the font the caller chooses, and the global font is not changed automatically.
 
-目前仅覆盖上述三个绘图入口；clustree 绘图展示 cluster 而非 feature，未修改。其他绘图不暗示支持该参数。原有注释碰撞保护不变，不自动注释、不猜物种、不覆盖用户列。独立 raw 轴可用于这些表达绘图，但需调用方显式准备自己的 raw.var 注释；高层注释仍只更新主 var。
+Currently only the three plotting entry points above are covered; clustree plots show clusters rather than features and were not changed. Other plots do not imply support for this parameter. The existing annotation collision protection is unchanged: there is no automatic annotation, no species guessing and no overwriting of user columns. An independent raw axis can be used in these expression plots, but the caller must prepare its own raw.var annotation explicitly; high-level annotation still updates only the main var.
 
-线性小教程：[feature_labels_linear.py](../examples/feature_labels_linear.py)。使用合成稀疏 counts → 显式内部 human SQLite 查询 → QC → 明确 log1p 层 → 探索性 marker → 实际 plotnine 渲染，并断言原 ID、counts、原 metadata 保留；不保存图或数据。这不是生物学重复层面的差异推断。
+Short linear tutorial: [feature_labels_linear.py](../examples/feature_labels_linear.py). It uses synthetic sparse counts → an explicit internal human SQLite query → QC → an explicit log1p layer → exploratory markers → actual plotnine rendering, and asserts that the original IDs, counts and original metadata are kept. No plots or data are saved. This is not differential inference at the level of biological replicates.
 
-## 完整合成流程
+## Complete synthetic workflow
 
-以下代码直接使用随源码提供的内部 human SQLite 数据库，不需要路径参数；counts 完全合成，不读写 h5ad。
+The code below uses the internal human SQLite database shipped with the source directly and needs no path parameter; the counts are fully synthetic, and no h5ad is read or written.
 
 ```python
 import pandas as pd
@@ -35,20 +35,20 @@ annotated = annotate_sc_features(obj, species='human')
 print(annotated.features[['gene_symbol', 'gene_label', 'qc_mt', 'qc_ribo', 'qc_hb']])
 ```
 
-`ENSG00000141510` 查询为 TP53；未知 ID 保留原 ID 标签和 NA symbol。wrapper 方法 `ScTidyObject.AnnotateScFeatures` 调用同一实现。
+`ENSG00000141510` is looked up as TP53; the unknown ID keeps its original ID as label and an NA symbol. The wrapper method `ScTidyObject.AnnotateScFeatures` calls the same implementation.
 
-QC flags 为 float64：1.0 命中，0.0 有唯一 symbol 但未命中，NA 未映射。自定义 feature-ID set 优先，按原 ID 精确匹配，空集表示全零；不同集合可重叠。Human/mouse 规则大小写严格，是 symbol 启发式而非 biotype 或参考基因组证明。规则及数据库来源版本写入 registry。
+QC flags are float64: 1.0 is a hit, 0.0 means there is a unique symbol that does not hit, and NA means unmapped. A custom feature-ID set takes precedence and is matched exactly by original ID; an empty set means all zero, and different sets may overlap. The human/mouse rules are strictly case-sensitive; they are symbol heuristics, not proof of biotype or reference genome. The rules and the database source version are written to the registry.
 
-view 原位写、backed 与 lazy 输入拒绝。`overwrite=False` 遇到任一输出列或既有记录即拒绝；原位模式先完成普通校验、内部库查询和输出准备，再提交。输入参数无效（包括 species）在数据库读取前失败。结果可由调用方自行保存；本 API 不保存文件。
+In-place writes on views, and backed and lazy inputs, are rejected. `overwrite=False` rejects as soon as any output column or existing record is found. In-place mode first completes ordinary validation, the internal database query and output preparation, and then commits. Invalid input parameters (including species) fail before the database is read. The caller may save the results; this API does not save files.
 
-参见 [API_REFERENCE.md](API_REFERENCE.md)、[OBJECT_IMPORT.md](OBJECT_IMPORT.md)、[SC_INPUT_CHECK.md](SC_INPUT_CHECK.md) 与 [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md)。
+See [API_REFERENCE.md](API_REFERENCE.md), [OBJECT_IMPORT.md](OBJECT_IMPORT.md), [SC_INPUT_CHECK.md](SC_INPUT_CHECK.md) and [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md).
 
-## 规则与输入约束细节
+## Details of rules and input constraints
 
-规则版本 `symbol-heuristics-2`；物种接受 `human`/`hsa` 或 `mouse`/`mmu`，QC 内部统一 human/mouse。正则大小写严格：human mt `^MT-`，ribo `^(?:RP[SL][0-9]+(?:A(?:L)?|B|C|D)?|RPLP[0-2]|RPSA)$`；mouse mt `^mt-`，ribo `^(?:Rp[sl][0-9]+(?:a(?:l)?|b|c|d)?|Rplp[0-2]|Rpsa)$`。这些是 symbol 启发式，不是权威 biotype 注释。
+Rule version `symbol-heuristics-2`. species accepts `human`/`hsa` or `mouse`/`mmu`; QC uses human/mouse internally. The regular expressions are strictly case-sensitive: human mt `^MT-`, ribo `^(?:RP[SL][0-9]+(?:A(?:L)?|B|C|D)?|RPLP[0-2]|RPSA)$`; mouse mt `^mt-`, ribo `^(?:Rp[sl][0-9]+(?:a(?:l)?|b|c|d)?|Rplp[0-2]|Rpsa)$`. These are symbol heuristics, not authoritative biotype annotation.
 
-Human Hb 清单：HBA1、HBA2、HBB、HBD、HBE1、HBG1、HBG2、HBM、HBQ1、HBZ。Mouse：Hba-a1、Hba-a2、Hbb-bs、Hbb-bt、Hbb-b1、Hbb-b2、Hbb-y、Hbb-bh1、Hbb-bh2、Hbz、Hba-x、Hbq1。清单不保证完整。
+Human Hb list: HBA1, HBA2, HBB, HBD, HBE1, HBG1, HBG2, HBM, HBQ1, HBZ. Mouse: Hba-a1, Hba-a2, Hbb-bs, Hbb-bt, Hbb-b1, Hbb-b2, Hbb-y, Hbb-bh1, Hbb-bh2, Hbz, Hba-x, Hbq1. The lists are not guaranteed to be complete.
 
-`qc_feature_sets` 必须为 dict，键仅 mt/ribo/hb，值为唯一、非缺失、非空白字符串 ID 序列（不能是单个字符串）；未知 ID 拒绝，不同 set 可重叠。自定义 set 不触发删除、重命名或隐式 symbol 填充。`overwrite/inplace/strip_ensembl_version` 必须为 Python bool。registry root 与本项记录必须为 dict；覆盖时只替换五个输出列和本项记录，保留其他 registry/schema/source/defaults/未知键，不伪造 counts 来源。常规预检、SQLite 查询、标签与 QC 构建均发生在 inplace commit 前。
+`qc_feature_sets` must be a dict whose keys are only mt/ribo/hb and whose values are sequences of unique, non-missing, non-blank string IDs (not a single string). Unknown IDs are rejected, and different sets may overlap. A custom set does not trigger deletion, renaming or implicit symbol filling. `overwrite/inplace/strip_ensembl_version` must be Python bool. The registry root and this record must be dicts. Overwriting replaces only the five output columns and this record, keeps the other registry/schema/source/defaults/unknown keys, and does not invent a counts source. The usual pre-checks, the SQLite query, and building labels and QC all happen before the inplace commit.
 
-默认复制通过 AnnData.copy 隔离普通嵌套 uns，并使用既有 metadata helper 隔离 obs/var/raw.var 中的普通嵌套对象；不承诺任意自定义对象的隔离。输出 gene_symbol 为 object 字符串与 np.nan，flags 统一 float64；AnnData h5ad writer 可能将字符串列转为 categorical，读回保留值与缺失。
+The default copy isolates ordinary nested uns through AnnData.copy, and uses the existing metadata helper to isolate ordinary nested objects in obs/var/raw.var; there is no promise of isolation for arbitrary custom objects. The output gene_symbol is object strings with np.nan, and flags are all float64. The AnnData h5ad writer may turn string columns into categorical; reading back keeps the values and missing values.

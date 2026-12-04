@@ -34,4 +34,4 @@ R oracle: SoupX from CRAN is installed into the isolated library `<cleanroom>/rl
   - The blocking ScTidy test that encodes strict `>` for the soup quantile was written against the old GPL-2 port, so update it at integration to assert R's tie behaviour. Note this in the docs.
 - #8 wording: the SoupX help itself says `priorRho` is the prior mode. Only the paper and vignette say mean. Keep the mode semantics and fix the doc note accordingly.
 - maxMarkers: R used 120 markers with maxMarkers=100 under relaxed filters. At integration, characterise this black-box (vary maxMarkers and the filters, record R's marker count). Match R if a simple rule explains it; otherwise document the cap as a deviation.
-- The public PBMC 10k v3 data is user-authorised ("选择常用的公开数据进行真实数据比对"). Run it in the public-data benchmark batch.
+- The public PBMC 10k v3 data is user-authorised ("choose commonly used public data for the real-data comparison"). Run it in the public-data benchmark batch.

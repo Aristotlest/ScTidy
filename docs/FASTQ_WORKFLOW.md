@@ -1,10 +1,10 @@
-# FASTQ → counts + velocity 输入（Cell Ranger / STARsolo）
+# FASTQ -> counts + velocity input (Cell Ranger / STARsolo)
 
-## 推荐：一次执行，原生 AnnData 衔接下游
+## Recommended: one run, native AnnData into downstream analysis
 
-统一入口复用既有后端与 reader，不新增 workflow 或数据容器。`backend` 必须显式指定，无默认值：`'cellranger'`（Cell Ranger count，仅表达 counts，无 velocity 层）、`'starsolo'`（STARsolo `--soloFeatures Gene Velocyto`，counts 加 spliced/unspliced/ambiguous）或 `'both'`。缺失或未知值抛出列出三个选项的 `ValueError`；`'velocyto'` 抛出说明已删除 velocyto/loom 支持、改用 STARsolo 的 `ValueError`。`run=False`（默认）返回计划；`run=True` 的单后端返回一个 `ScTidyObject`，通过 `adata = result.adata` 直接进入当前 QC、聚类、marker 和 plotnine。`backend='both'` 返回 `{'cellranger': obj, 'starsolo': obj}`，各自 `.adata` 独立，不合并后端计数。用户无需手动定位 MTX，也无需为了保存而再次调用 reader 读取大型矩阵。
+The unified entry point reuses the existing backends and readers and adds no new workflow or data container. `backend` must be given explicitly and has no default: `'cellranger'` (Cell Ranger count, expression counts only, no velocity layers), `'starsolo'` (STARsolo `--soloFeatures Gene Velocyto`, counts plus spliced/unspliced/ambiguous) or `'both'`. A missing or unknown value raises a `ValueError` that lists the three options; `'velocyto'` raises a `ValueError` explaining that velocyto/loom support was removed and STARsolo should be used instead. `run=False` (the default) returns a plan. `run=True` with a single backend returns one `ScTidyObject`; `adata = result.adata` goes straight into the current QC, clustering, marker and plotnine steps. `backend='both'` returns `{'cellranger': obj, 'starsolo': obj}`; each `.adata` is independent and the backend counts are not merged. You do not need to locate the MTX by hand, and you do not need to call a reader again to load a large matrix just to save it.
 
-RNA velocity 的 spliced/unspliced 计数只来自 STARsolo Velocyto 矩阵（`Solo.out/Velocyto/filtered|raw`）。ScTidy 不再运行 velocyto，也不读取 velocity loom；Cell Ranger 只负责表达 counts。
+Spliced/unspliced counts for RNA velocity come only from the STARsolo Velocyto matrix (`Solo.out/Velocyto/filtered|raw`). ScTidy no longer runs velocyto and does not read velocity loom files; Cell Ranger only provides expression counts.
 
 ```python
 from pathlib import Path
@@ -29,60 +29,60 @@ if destination.exists():
 adata.write_h5ad(destination)
 ```
 
-默认执行不保存 H5AD；也可在统一入口显式传 `output_h5ad`，其已有无覆盖规则不变。原生 `adata.write_h5ad` 本身可能覆盖，因此示例先检查路径；这不是并发原子无覆盖保证，应使用独占的新输出目录。BAM/BAI 和厂商原生文件不因使用 AnnData/H5AD 而删除。BAM 路径保存在 `uns['sctidy']['fastq_workflow']['bam']`，STARsolo 验证生成的 BAI 路径也登记为 `bai`。
+By default a run does not save H5AD. You can also pass `output_h5ad` explicitly to the unified entry point; its existing no-overwrite rule is unchanged. Native `adata.write_h5ad` itself can overwrite, so the example checks the path first; this is not an atomic no-overwrite guarantee under concurrency, so use a new, exclusive output directory. BAM/BAI and vendor native files are not deleted because you use AnnData/H5AD. The BAM path is stored in `uns['sctidy']['fastq_workflow']['bam']`, and the BAI path created during STARsolo validation is also registered as `bai`.
 
-`X` / `layers['counts']` 为表达原始计数；STARsolo 后端的 `spliced`、`unspliced`、`ambiguous` 三层必需，并按同一双轴对齐。Cell Ranger 后端只有 `counts`，`uns['sctidy']['fastq_workflow']['velocity_layers']` 为 `False`。表达 counts 不要求等于 splice 层之和。QC 显式使用 `source='layer:counts'`；归一化写独立 `lognorm` 层，不覆盖 counts，不猜 species。下游变换沿用默认非变异语义；`.adata` 本身是可写原生引用，不提供额外不可变保证。
+`X` / `layers['counts']` hold raw expression counts. For the STARsolo backend the three layers `spliced`, `unspliced` and `ambiguous` are required and aligned on the same two axes. The Cell Ranger backend has only `counts`, and `uns['sctidy']['fastq_workflow']['velocity_layers']` is `False`. Expression counts are not required to equal the sum of the splice layers. QC uses `source='layer:counts'` explicitly; normalization writes a separate `lognorm` layer, does not overwrite counts and does not guess the species. Downstream transforms keep the default non-mutating semantics; `.adata` itself is a writable native reference, with no extra immutability guarantee.
 
-可执行示例见 [`notebooks/fastq_tiny_validation.ipynb`](../notebooks/fastq_tiny_validation.ipynb)：使用 bundled tiny 软件测试 FASTQ、显式 chemistry 和兼容参考，一次统一调用自动读入，然后完成 counts QC、过滤、lognorm、HVG/PCA、neighbors/UMAP/Leiden、marker 与实际 plotnine 绘制。显式保存直接写已有 AnnData，并做数值回读核对。输入 hash、唯一输出目录、临时 symlink 清理和逐阶段测量保留。统一调用的外部计算、BAM 检查和矩阵读取合并计为 `fastq_to_object_with_children_and_read`，不伪造其内部阶段时间或内存。该 tiny STAR 软件执行不代表真实科研数据或 Cell Ranger/Space Ranger 厂商流程验收；不同后端的合成合同测试也不代表真实厂商执行。以下说明只适用于其原范围。
+Runnable example: [`notebooks/fastq_tiny_validation.ipynb`](../notebooks/fastq_tiny_validation.ipynb). It uses the bundled tiny software-test FASTQ, an explicit chemistry and a compatible reference. One unified call reads the result automatically, followed by counts QC, filtering, lognorm, HVG/PCA, neighbors/UMAP/Leiden, markers and actual plotnine plotting. The explicit save writes the existing AnnData directly and checks the values after reading back. Input hashes, a unique output directory, cleanup of temporary symlinks and per-stage measurements are kept. External computation, the BAM check and matrix reading in the unified call are counted together as `fastq_to_object_with_children_and_read`; internal stage times or memory are not made up. This tiny STAR software run does not represent real research data or acceptance of the Cell Ranger/Space Ranger vendor pipelines; synthetic contract tests of the different backends also do not represent real vendor runs. The notes below apply only to their original scope.
 
-真实厂商执行（2026-11-28，公开数据）：Cell Ranger 10.0.0 经 `fastq_to_object(backend='cellranger', chemistry='SC3Pv3', run=True)` 处理 10x PBMC 1k v3 公开 FASTQ（GRCh38-2024-A），得到 1,221 细胞 × 38,606 基因；读入的 AnnData 与 `scanpy.read_10x_h5` 独立读取同一输出逐值一致。这是公开数据上的厂商工具执行验证，不是科研数据验收。同一 FASTQ 经 `backend='starsolo'`（STAR 2.7.11b、samtools 1.21、同一 GRCh38-2024-A 参考自建索引、`starsolo_chemistry='10x_3prime_v3'`）真实执行：1,229 细胞 × 38,606 基因，counts/spliced/unspliced/ambiguous 四层与直接读取 Solo.out MTX 逐值一致，BAM/BAI 经 samtools 校验；与 Cell Ranger 共有 1,216 细胞（Jaccard 0.985），细胞总 UMI Spearman 0.984。两后端 barcode 原始约定不同（Cell Ranger `AAAC…-1`，STARsolo 无后缀）；ScTidy 读取 STARsolo 时在 obs 名中补 `-1`，`original_barcode` 保留各工具原值，因此两后端 obs 名可直接对齐。SAW 8.3.0 `saw count` 在 ScTidy 之外以相同参数真实执行一次（Stereo-seq 公开小鼠脑芯片 SS200000135TL_D1，`--skip-cellbin --no-bam`）；ScTidy 读取其 `tissue.gef` 与 geftools 导出的 GEM，在 bin 1 与 bin 50 得到完全一致的 AnnData（详见 [SPATIAL_WORKFLOW.md](SPATIAL_WORKFLOW.md#stereo-seq-boundary-saw-83-saw-count)）。`execute_stereoseq_workflow(run=True)` 本身仅由合成 `saw` 替身测试覆盖。
+Real vendor runs (2026-11-28, public data): Cell Ranger 10.0.0, through `fastq_to_object(backend='cellranger', chemistry='SC3Pv3', run=True)`, processed the public 10x PBMC 1k v3 FASTQ (GRCh38-2024-A) and gave 1,221 cells × 38,606 genes; the AnnData read in matched, value by value, an independent `scanpy.read_10x_h5` read of the same output. This is a vendor-tool run validated on public data, not research-data acceptance. The same FASTQ was run for real with `backend='starsolo'` (STAR 2.7.11b, samtools 1.21, an index built in-house from the same GRCh38-2024-A reference, `starsolo_chemistry='10x_3prime_v3'`): 1,229 cells × 38,606 genes; the four layers counts/spliced/unspliced/ambiguous matched a direct read of the Solo.out MTX value by value, and BAM/BAI passed samtools checks. It shares 1,216 cells with Cell Ranger (Jaccard 0.985), and the Spearman correlation of per-cell total UMI is 0.984. The two backends use different native barcode conventions (Cell Ranger `AAAC…-1`, STARsolo without suffix); when reading STARsolo, ScTidy adds `-1` to the obs names and `original_barcode` keeps each tool's original value, so obs names of the two backends can be aligned directly. SAW 8.3.0 `saw count` was run for real once outside ScTidy with the same parameters (Stereo-seq public mouse brain chip SS200000135TL_D1, `--skip-cellbin --no-bam`); ScTidy read its `tissue.gef` and the GEM exported by geftools and got exactly the same AnnData at bin 1 and bin 50 (details in [SPATIAL_WORKFLOW.md](SPATIAL_WORKFLOW.md#stereo-seq-boundary-saw-83-saw-count)). `execute_stereoseq_workflow(run=True)` itself is covered only by tests with a synthetic `saw` stand-in.
 
-`fastq_workflow.py` 提供单样本 10x Gene Expression 编排：Cell Ranger `count` 生成 filtered matrix 与保留的 BAM，并读成仅含表达 counts 的原生 AnnData；`starsolo_workflow.py` 的 STARsolo 后端同时生成 Gene counts 与 Velocyto spliced/unspliced/ambiguous 矩阵。输出是 counts / velocity 输入数据，不是 velocity 模型；不执行 QC、归一化、整合/batch correction、moments 或 velocity model。保存 h5ad 需显式传 `output_h5ad`。
+`fastq_workflow.py` provides single-sample 10x Gene Expression orchestration: Cell Ranger `count` produces the filtered matrix and a kept BAM, which are read into a native AnnData with expression counts only. The STARsolo backend in `starsolo_workflow.py` produces both Gene counts and Velocyto spliced/unspliced/ambiguous matrices. The output is counts / velocity input data, not a velocity model; no QC, normalization, integration/batch correction, moments or velocity model is run. Saving h5ad requires an explicit `output_h5ad`.
 
-旧流程参考一个内部 Snakemake 流程（`sc_workflow.smk`、`rename_fastq4cellranger.py` 与 `sc_workflow.yaml`）。旧脚本针对 SRR 命名/单 lane，rename 脚本直接改名有源文件风险，部分 local 资源参数已过时。本实现只接受 `sample_Sn_Lnnn_R1/2_nnn.fastq[.gz]` 配对，不重命名、不拼接多样本。
+The old workflow refers to an internal Snakemake workflow (`sc_workflow.smk`, `rename_fastq4cellranger.py` and `sc_workflow.yaml`). The old scripts targeted SRR naming/single lane; the rename script renamed files directly, which risks the source files; and some local resource parameters are outdated. This implementation accepts only `sample_Sn_Lnnn_R1/2_nnn.fastq[.gz]` pairs and does not rename or concatenate multiple samples.
 
-此路线不承诺支持通用非 10x、多模态或多样本数据；plate、snRNA、5′ protocol、VDJ、ATAC 或 multiome 需另行验证。`run=False` 仅生成计划，不检查工具可执行性、不运行分析；`run=True` 会实际消耗计算资源。Cell Ranger 后端启动前只要求 `cellranger` 可用；STARsolo 后端要求 STAR、samtools（gzip FASTQ 另需 zcat）。不再需要 velocyto。Cell Ranger 不能通过 pip 安装；若 `cellranger` 不在 PATH，需要显式提供其可执行文件路径。
+This route does not promise support for general non-10x, multimodal or multi-sample data; plate, snRNA, 5′ protocols, VDJ, ATAC or multiome need separate validation. `run=False` only builds a plan; it does not check that tools are executable and does not run any analysis. `run=True` really uses compute resources. Before starting, the Cell Ranger backend only requires `cellranger` to be available; the STARsolo backend requires STAR and samtools (gzip FASTQ also needs zcat). velocyto is no longer needed. Cell Ranger cannot be installed with pip; if `cellranger` is not on PATH, give the path to its executable explicitly.
 
-### 已删除的 velocyto/loom 接口与迁移
+### Removed velocyto/loom interfaces and migration
 
-| 旧接口 | 新做法 |
+| Old interface | New approach |
 | --- | --- |
-| `fastq_to_object(..., backend='velocyto')`（旧默认） | `backend` 必须显式；需要 splice 层用 `backend='starsolo'`，只要表达 counts 用 `backend='cellranger'`。`'velocyto'` 抛 `ValueError`。 |
-| `fastq_to_object(..., gtf=, repeat_mask=, velocyto=, samtools_threads=, samtools_memory_mb=)` | 参数已删除（仅服务 velocyto），传入即 `TypeError`。`samtools` 保留，仅用于 STARsolo BAM 校验/索引。 |
-| `plan_cellranger_workflow` / `execute_cellranger_workflow` 的 velocyto `run10x` 步骤 | 只规划/执行 Cell Ranger count；同样删除上述 velocyto 参数；计划不再含 `gtf`、`repeat_mask`、`loom_dir`、`velocity_enabled`。 |
-| `run_velocity_quantification(...)` | 已删除；用 `fastq_to_object(..., backend='starsolo')` 或 `starsolo_workflow.run_starsolo` 从 FASTQ 计数。 |
-| `merge_cellranger_velocity(...)`、`read_cellranger_velocity(...)` | 已删除；已有 STARsolo 输出用 `starsolo_workflow.read_starsolo_velocity(run_dir, sample_id=...)`；已有 counts 与 splice 两个 AnnData 用 `velocity_analysis.prepare_velocity_input` 对齐。 |
-| `fastq_to_h5ad(...)`（Cell Ranger + loom） | 保留为 `fastq_to_object` 的薄封装：必须显式 `backend` 与 `output_h5ad`，`run=True` 返回原生 AnnData（both 返回按 backend 的 dict）。 |
+| `fastq_to_object(..., backend='velocyto')` (old default) | `backend` must be explicit; for splice layers use `backend='starsolo'`, for expression counts only use `backend='cellranger'`. `'velocyto'` raises `ValueError`. |
+| `fastq_to_object(..., gtf=, repeat_mask=, velocyto=, samtools_threads=, samtools_memory_mb=)` | Parameters removed (they only served velocyto); passing them raises `TypeError`. `samtools` is kept, only for STARsolo BAM checks/indexing. |
+| velocyto `run10x` step of `plan_cellranger_workflow` / `execute_cellranger_workflow` | Only plans/runs Cell Ranger count; the velocyto parameters above are removed here too; the plan no longer contains `gtf`, `repeat_mask`, `loom_dir`, `velocity_enabled`. |
+| `run_velocity_quantification(...)` | Removed; count from FASTQ with `fastq_to_object(..., backend='starsolo')` or `starsolo_workflow.run_starsolo`. |
+| `merge_cellranger_velocity(...)`, `read_cellranger_velocity(...)` | Removed; for existing STARsolo output use `starsolo_workflow.read_starsolo_velocity(run_dir, sample_id=...)`; to align existing counts and splice AnnData objects use `velocity_analysis.prepare_velocity_input`. |
+| `fastq_to_h5ad(...)` (Cell Ranger + loom) | Kept as a thin wrapper of `fastq_to_object`: `backend` and `output_h5ad` must be explicit; `run=True` returns native AnnData (both returns a dict by backend). |
 
 ```python
 from sctidy.fastq_workflow import fastq_to_object
 plan = fastq_to_object("S1", "/data/S1_fastqs", "/refs/cellranger", "/results/count",
-                       backend="cellranger")  # 默认 run=False：只生成 Cell Ranger count 计划
-# result = fastq_to_object(..., backend="cellranger", run=True)  # 仅 counts，无 velocity 层
-# include_introns 是 Cell Ranger 参数，不等价于 spliced + unspliced。
+                       backend="cellranger")  # default run=False: only builds a Cell Ranger count plan
+# result = fastq_to_object(..., backend="cellranger", run=True)  # counts only, no velocity layers
+# include_introns is a Cell Ranger parameter and is not equivalent to spliced + unspliced.
 ```
 
-### Cell Ranger 匹配与输出约定
+### Cell Ranger matching and output conventions
 
-计划仅选取文件名 prefix 与 `sample_id` 完全相同的 FASTQ；其他格式错误的 FASTQ 会拒绝，其他可解析样本不会混入。lane/chunk 按 R1/R2 配对。bcl2fastq / `cellranger mkfastq` 输出的 index read（`_I1_` / `_I2_`，同一命名格式）被容忍：不参与配对，不传给 STARsolo；Cell Ranger / Space Ranger 仍按 `--fastqs` 目录和 `--sample` 自行处理（2026-11-28，由公开 10x FASTQ 目录暴露）。Cell Ranger 后端读取 filtered counts（H5 存在则唯一优先，损坏时报错不回退 MTX），仅保留 Gene Expression features（其他 feature type 警告后排除），obs 为 `sample_id:barcode` 并保留 `original_barcode`，var 保留 Cell Ranger feature 注释；`X` 与 `layer:counts` 记录为 Cell Ranger filtered gene-expression counts。默认不覆盖已有输出，临时文件通过硬链接原子创建目标。运行前拒绝已存在的 Cell Ranger run directory。
+The plan selects only FASTQ files whose file-name prefix is exactly `sample_id`; other malformed FASTQ files are rejected, and other parseable samples are not mixed in. Lanes/chunks are paired by R1/R2. Index reads from bcl2fastq / `cellranger mkfastq` (`_I1_` / `_I2_`, same naming format) are tolerated: they are not paired and not passed to STARsolo; Cell Ranger / Space Ranger still handle them on their own through the `--fastqs` directory and `--sample` (2026-11-28, exposed by a public 10x FASTQ directory). The Cell Ranger backend reads filtered counts (if the H5 exists it is the only choice; if it is corrupt an error is raised with no fallback to MTX). Only Gene Expression features are kept (other feature types are excluded with a warning). obs is `sample_id:barcode` with `original_barcode` kept, and var keeps the Cell Ranger feature annotations; `X` and `layer:counts` are recorded as Cell Ranger filtered gene-expression counts. Existing output is not overwritten by default; the target is created atomically from a temporary file through a hard link. An existing Cell Ranger run directory is rejected before the run.
 
-Cell Ranger 继续固定传 `--create-bam true`。原因：BAM 不再是 velocity 输入，但项目对可产 BAM 的厂商后端（Cell Ranger、Space Ranger、STARsolo）统一保留 BAM 作为原生产物（见 [FASTQ_RESOURCES.md](FASTQ_RESOURCES.md)），供 QC、重比对/基因型拆分等外部分析使用；ScTidy 本身不再读取 Cell Ranger BAM。改为不生成 BAM 属于跨后端策略变更，需要另行决定。
+Cell Ranger still always passes `--create-bam true`. Reason: BAM is no longer a velocity input, but for vendor backends that can produce BAM (Cell Ranger, Space Ranger, STARsolo) the project keeps BAM as a native output in all cases (see [FASTQ_RESOURCES.md](FASTQ_RESOURCES.md)) for external analyses such as QC, re-alignment and genotype demultiplexing; ScTidy itself no longer reads the Cell Ranger BAM. Not producing BAM would be a cross-backend policy change and needs a separate decision.
 
-### 厂商子进程环境与日志清理（2026-11-29）
+### Vendor subprocess environment and log cleanup (2026-11-29)
 
-ScTidy 包装的厂商程序（Cell Ranger、Space Ranger、SAW 8.3、STARsolo 的 STAR 与 samtools）不再继承完整进程环境，启动时只传白名单变量，值原样传递：`PATH`、`HOME`、`USER`、`LOGNAME`、`SHELL`、`LANG`、`LANGUAGE`、`LC_*`、`TZ`、`TMPDIR`/`TMP`/`TEMP`、`LD_LIBRARY_PATH`，以及线程变量 `OMP_NUM_THREADS`、`MKL_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、`NUMEXPR_NUM_THREADS`、`VECLIB_MAXIMUM_THREADS`、`BLIS_NUM_THREADS`；Cell Ranger / Space Ranger 另传 Martian 运行设置 `MRO_*`。白名单内名称若仍匹配凭据模式（KEY、TOKEN、SECRET、PASSW、CREDENTIAL、COOKIE、AUTH、SESSION、PRIVATE，不区分大小写）也会丢弃。线程设置保持原样：Cell Ranger 与 STARsolo 仍把上述 6 个线程变量固定为 1；Space Ranger 与 SAW 只透传调用方已有的线程变量。包装器只用本地 `--localcores/--localmem` 模式，不支持集群模式，因此不传调度器变量；`PYTHONPATH`、`LD_PRELOAD`、`MROFLAGS`、代理变量、conda 激活变量等均不传。`--version` / `count --help` 探测使用同一最小环境。依据：10x 启动器按自带 `env.json` 自行设置 `PATH`/`PYTHONPATH`/`LANG`/`LC_CTYPE` 等并取消 `PYTHONPATH`、`LD_PRELOAD`、`MROPATH`；SAW 8.3 启动器自行设置 `PYTHONPATH`、`LD_LIBRARY_PATH`、`LIBRARY_PATH`；本机 SAW 8.3.0、Space Ranger 4.1.0、Cell Ranger 10.0.0 及其自带 STAR/samtools 在最小环境下 `--version`/`count --help` 均正常返回（2026-11-29，只读探测，不代表完整计数运行）。
+Vendor programs wrapped by ScTidy (Cell Ranger, Space Ranger, SAW 8.3, and STAR and samtools for STARsolo) no longer inherit the full process environment. At start only allowlisted variables are passed, with values unchanged: `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LANGUAGE`, `LC_*`, `TZ`, `TMPDIR`/`TMP`/`TEMP`, `LD_LIBRARY_PATH`, and the thread variables `OMP_NUM_THREADS`, `MKL_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `NUMEXPR_NUM_THREADS`, `VECLIB_MAXIMUM_THREADS`, `BLIS_NUM_THREADS`; Cell Ranger / Space Ranger also get the Martian runtime settings `MRO_*`. Allowlisted names that still match a credential pattern (KEY, TOKEN, SECRET, PASSW, CREDENTIAL, COOKIE, AUTH, SESSION, PRIVATE, case-insensitive) are dropped too. Thread settings are unchanged: Cell Ranger and STARsolo still fix the 6 thread variables above to 1; Space Ranger and SAW only pass through thread variables the caller already has. The wrappers use only the local `--localcores/--localmem` mode and do not support cluster mode, so scheduler variables are not passed; `PYTHONPATH`, `LD_PRELOAD`, `MROFLAGS`, proxy variables, conda activation variables and similar are not passed. The `--version` / `count --help` probes use the same minimal environment. Basis: the 10x launchers set `PATH`/`PYTHONPATH`/`LANG`/`LC_CTYPE` and others themselves from their bundled `env.json` and unset `PYTHONPATH`, `LD_PRELOAD`, `MROPATH`; the SAW 8.3 launcher sets `PYTHONPATH`, `LD_LIBRARY_PATH`, `LIBRARY_PATH` itself; on this machine SAW 8.3.0, Space Ranger 4.1.0, Cell Ranger 10.0.0 and their bundled STAR/samtools all returned normally for `--version`/`count --help` in the minimal environment (2026-11-29, read-only probes; this does not represent a full counting run).
 
-运行后清理（成功或失败都会执行，先于输出验证报错）：
+Cleanup after the run (runs on both success and failure, before output-validation errors):
 
-- Cell Ranger / Space Ranger：Martian（本机观察到 v4.0.14）把一部分环境以 `<时间戳> [environ] NAME=value` 写入流水线目录顶层 `_log`，同一 `_log` 还打包在 `<sample_id>.mri.tgz` 中。两处的每条 `[environ]` 行保留时间戳、标签与 NAME，值替换为 `<redacted by ScTidy>`；`.mri.tgz` 只改写其中的 `_log` 成员，其余成员原样复制。本地真实运行的按名检查未在 `_jobinfo`、`_perf`、`_sitecheck` 等其他文件中发现环境转储。
-- STARsolo：STAR `Log.out` 只记录命令行和参数，samtools 不写环境；仅做启动白名单，不做日志清理。
-- 另外，日志中任何其他行若包含父进程凭据模式变量的完整值（长度 ≥ 8），该值也替换为同一占位符（纵深防御；值本身不记录、不返回）。改写为原子操作（同目录临时文件 + replace），保留文件权限，不删除任何行；符号链接日志拒绝改写。
+- Cell Ranger / Space Ranger: Martian (v4.0.14 observed on this machine) writes part of the environment as `<timestamp> [environ] NAME=value` into the top-level `_log` of the pipeline directory, and the same `_log` is also packed in `<sample_id>.mri.tgz`. In both places each `[environ]` line keeps the timestamp, tag and NAME, and the value is replaced with `<redacted by ScTidy>`; in `.mri.tgz` only the `_log` member is rewritten, and all other members are copied unchanged. A name-by-name check of real local runs found no environment dumps in other files such as `_jobinfo`, `_perf` and `_sitecheck`.
+- STARsolo: STAR `Log.out` records only the command line and parameters, and samtools does not write the environment; only the start-up allowlist applies, with no log cleanup.
+- In addition, if any other log line contains the full value (length >= 8) of a parent-process variable matching a credential pattern, that value is also replaced with the same placeholder (defense in depth; the value itself is not recorded or returned). Rewriting is atomic (temporary file in the same directory + replace), keeps file permissions and deletes no lines; symlinked logs are not rewritten.
 
-运行记录：返回的 plan 增加 `log_redaction`，为逐文件记录列表，每项含 `path`、`exists`、`environ_lines`、`secret_value_lines`、`redacted_lines`（压缩包另有被改写的 `members`），只记录路径和计数，不记录任何值。`run_cellranger_workflow` / `execute_cellranger_workflow` 的返回值带有该字段；失败时报错信息给出被清理的行数。
+Run record: the returned plan gains `log_redaction`, a per-file list of records. Each record has `path`, `exists`, `environ_lines`, `secret_value_lines`, `redacted_lines` (archives also have the rewritten `members`); only paths and counts are recorded, never values. The return values of `run_cellranger_workflow` / `execute_cellranger_workflow` carry this field; on failure the error message gives the number of cleaned lines.
 
-## 分阶段上游接口（10x GEX）
+## Step-by-step upstream interfaces (10x GEX)
 
-`run_cellranger_workflow` 单独规划/运行 Cell Ranger count；`plan_cellranger_workflow` / `execute_cellranger_workflow` 是等价的规划 + 规范重建执行接口（同样仅 count）。默认均为 `run=False`；dry-run 不写文件、不启动子进程，也不检查工具是否可执行。显式 `run=True` 才会启动外部计算。
+`run_cellranger_workflow` plans/runs Cell Ranger count on its own; `plan_cellranger_workflow` / `execute_cellranger_workflow` are the equivalent plan + canonical-rebuild execution interfaces (also count only). All default to `run=False`; a dry run writes no files, starts no subprocesses and does not check whether tools are executable. Only an explicit `run=True` starts external computation.
 
 ```python
 from sctidy.fastq_workflow import run_cellranger_workflow
@@ -91,46 +91,46 @@ fastq_dir = "/data/S1_fastqs"
 transcriptome = "/refs/cellranger"
 output_dir = "/results/count"
 count_plan = run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir)
-# 检查计划后显式执行：
+# After checking the plan, run explicitly:
 # count_result = run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, run=True)
 ```
 
-Cell Ranger 生成的 filtered H5 已包含表达矩阵、barcode 与 feature 注释；读取优先使用它，不需另行导出 MTX 或 `meta.tsv.gz`。Cell Ranger 原生产物（包括它自己生成的 MTX 与 BAM）不会删除。`matrix_path` 优先指向 H5（计划阶段为期望路径），另有 `bam`、`matrix_h5`、`matrix_dir`、`steps` 与 `tools`。
+The filtered H5 produced by Cell Ranger already contains the expression matrix, barcodes and feature annotations; reading prefers it, and there is no need to export MTX or `meta.tsv.gz` separately. Cell Ranger native outputs (including the MTX and BAM it produces itself) are not deleted. `matrix_path` points to the H5 first (the expected path at the planning stage); there are also `bam`, `matrix_h5`, `matrix_dir`, `steps` and `tools`.
 
-已有 STARsolo 输出时，直接读取 counts 与三层 splice 矩阵：
+With existing STARsolo output, read counts and the three splice matrices directly:
 
 ```python
 from sctidy.starsolo_workflow import read_starsolo_velocity
-obj = read_starsolo_velocity("/results/solo/S1", sample_id="S1")  # 只读，不运行外部工具
+obj = read_starsolo_velocity("/results/solo/S1", sample_id="S1")  # read-only; runs no external tools
 adata = obj.adata  # layers: counts, spliced, unspliced, ambiguous
 ```
 
-### 历史验证边界
+### Historical validation limits
 
-已删除的 Cell Ranger + velocyto loom 路线曾有合成测试 `53 passed`，该记录只适用于已删除的旧范围，不代表当前接口。外部工具仅 mock，无真实 FASTQ。
+The removed Cell Ranger + velocyto loom route once had synthetic tests with `53 passed`. That record applies only to the removed old scope and does not represent the current interface. External tools were mocked only; no real FASTQ.
 
 
-## 资源自动解析与手动上限
+## Automatic resource resolution and manual limits
 
-共享 API `fastq_resources.resolve_fastq_resources(...)` 返回 JSON 可序列化命名 dict；Cell Ranger、STARsolo、Space Ranger（Visium/Visium HD）与 SAW（Stereo-seq）计划均通过 `resources` 提供该政策，顶层 `max_concurrent_samples=1` 供调用方队列读取。没有后台线程池，也不能阻止多个独立进程同时运行；调用方必须串行提交重型 FASTQ 样本。32 GB 机器默认绝不建议两个重型任务并发。
+The shared API `fastq_resources.resolve_fastq_resources(...)` returns a JSON-serializable named dict. Cell Ranger, STARsolo, Space Ranger (Visium/Visium HD) and SAW (Stereo-seq) plans all provide this policy through `resources`, with a top-level `max_concurrent_samples=1` for the caller's queue to read. There is no background thread pool, and it cannot stop several independent processes from running at once; the caller must submit heavy FASTQ samples one at a time. On a 32 GB machine, running two heavy jobs at the same time is never recommended by default.
 
-所有这里的 GB 按 1024³ bytes（GiB），samtools MB 按 1024² bytes（MiB）计算；不是每核内存。`memory_gb=None` 自动读取物理内存（不是当前空闲内存）：Linux 优先 `/proc/meminfo`，Darwin 使用系统 `sysctl`，Windows 使用标准库 ctypes 的 GlobalMemoryStatusEx；读取失败明确报错，不回退到假定 64GB。`total_memory_gb` 可注入测试/计划用物理容量，不探测真实机器。
+All GB here are 1024³ bytes (GiB), and samtools MB are 1024² bytes (MiB); they are not memory per core. `memory_gb=None` reads physical memory automatically (not currently free memory): Linux prefers `/proc/meminfo`, Darwin uses the system `sysctl`, and Windows uses GlobalMemoryStatusEx through the standard library ctypes. A read failure raises a clear error, with no fallback to an assumed 64GB. `total_memory_gb` can inject a physical capacity for tests/plans, without probing the real machine.
 
-实测：32 GB 内存是 FASTQ 上游的实际最低配置。自动模式按检测到的物理容量（GiB）分两档，两档统一预留 8 GiB：
+Tested: 32 GB RAM is the practical minimum for FASTQ upstream processing. Auto mode uses two tiers based on the detected physical capacity (GiB), both reserving 8 GiB:
 
-| 检测物理容量 GiB | 档位标签（`tier`） | 任务预算 `memory_gb` | 默认 `n_jobs` |
+| Detected physical capacity GiB | Tier label (`tier`) | Job budget `memory_gb` | Default `n_jobs` |
 | --- | --- | --- | --- |
-| < 28 | 无；`ValueError` | — | — |
-| 28 – < 56 | `'32 GB class'` | min(floor(总容量 − 8), 24) | 4 |
-| ≥ 56 | `'64 GB class (auto ceiling)'` | min(floor(总容量 − 8), 56) | 8 |
+| < 28 | none; `ValueError` | n/a | n/a |
+| 28 to < 56 | `'32 GB class'` | min(floor(total - 8), 24) | 4 |
+| >= 56 | `'64 GB class (auto ceiling)'` | min(floor(total - 8), 56) | 8 |
 
-常量：`MIN_FASTQ_TOTAL_MEMORY_GB=28.0`、`FASTQ_TIER_64_MIN_GB=56.0`、`FASTQ_TIER_BUDGET_CAP_GB={32: 24, 64: 56}`、`MIN_FASTQ_MEMORY_BUDGET_GB=20`。例：29.5 → 21 GiB/`n_jobs=4`；31.3 → 23；48 → 24（档位封顶）；62.5 → 54/`n_jobs=8`；256 → 56/`n_jobs=8`（档位封顶）。28 GiB 下限允许标称 32 GB 机器报告略小于 32 GiB。低于 28 GiB 时报错，信息给出检测到的 GiB，并建议：在更大机器/服务器上运行上游再导入计数矩阵，检测有误时传 `total_memory_gb`，或在 cgroup/调度器限制内显式传 `memory_gb`（≥ 20）。16 GB 个人电脑应在别处运行上游，只在本机导入矩阵。WSL2：Linux 虚拟机必须看到至少 28 GiB；WSL2 默认只分配主机内存的一部分，32 GB Windows 主机因此不适合。预算或默认 `n_jobs` 被档位上限截断时，`reason` 注明（例如 "Auto budget capped at the 64 GB tier; set memory_gb/n_jobs explicitly to use more."）。`n_jobs=None` 时默认值取分档值（manual 模式为 2）与本进程可用 CPU 数（`os.sched_getaffinity(0)`，否则 `os.cpu_count()`，均不可得时用分档值）的较小者；返回 dict 记录 `available_cpus`，触发上限时 `reason` 注明。显式 `n_jobs` 保持不变；返回 dict 与计划均以 `n_jobs` 记录。
+Constants: `MIN_FASTQ_TOTAL_MEMORY_GB=28.0`, `FASTQ_TIER_64_MIN_GB=56.0`, `FASTQ_TIER_BUDGET_CAP_GB={32: 24, 64: 56}`, `MIN_FASTQ_MEMORY_BUDGET_GB=20`. Examples: 29.5 -> 21 GiB/`n_jobs=4`; 31.3 -> 23; 48 -> 24 (tier cap); 62.5 -> 54/`n_jobs=8`; 256 -> 56/`n_jobs=8` (tier cap). The 28 GiB floor lets nominal 32 GB machines that report slightly less than 32 GiB pass. Below 28 GiB an error is raised; the message gives the detected GiB and suggests: run upstream on a larger machine/server and then import the count matrices, pass `total_memory_gb` if detection is wrong, or pass an explicit `memory_gb` (>= 20) within a cgroup/scheduler limit. 16 GB personal computers should run upstream elsewhere and only import the matrices locally. WSL2: the Linux virtual machine must see at least 28 GiB; WSL2 gives the VM only part of host memory by default, so a 32 GB Windows host is not suitable. When the tier ceiling caps the budget or the default `n_jobs`, `reason` says so (for example "Auto budget capped at the 64 GB tier; set memory_gb/n_jobs explicitly to use more."). With `n_jobs=None` the default is the smaller of the tier value (2 in manual mode) and the number of CPUs available to this process (`os.sched_getaffinity(0)`, otherwise `os.cpu_count()`; if neither is available the tier value is used); the returned dict records `available_cpus`, and `reason` says so when the limit applies. An explicit `n_jobs` is kept unchanged; the returned dict and plans record it as `n_jobs`.
 
-显式 `memory_gb=20` 触发 manual 模式，原样给整数 vendor 参数 `--localmem 20`；正有限小数向下取整，绝不超过用户上限。manual 模式要求 `memory_gb >= 20`（低于即 `ValueError`，提示同上，不探测主机），没有上限（如 `memory_gb=112, n_jobs=16` 原样使用）。手动模式不读取物理内存，不被 `total_memory_gb` 覆盖；`total_memory_gb=None` 表示未知，预留为 0，因为用户提供的是任务上限而非机器容量。显式参数如 n_jobs=2、memory_gb=64、bam_sort_memory_gb=4 不被重写。
+An explicit `memory_gb=20` triggers manual mode and is passed unchanged as the integer vendor parameter `--localmem 20`; positive finite decimals are rounded down and never exceed the user limit. Manual mode requires `memory_gb >= 20` (below that, `ValueError` with the same hints, without probing the host) and has no upper limit (for example `memory_gb=112, n_jobs=16` is used as is). Manual mode does not read physical memory and is not overridden by `total_memory_gb`; `total_memory_gb=None` means unknown and the reserve is 0, because the user gave a job limit, not the machine capacity. Explicit parameters such as n_jobs=2, memory_gb=64, bam_sort_memory_gb=4 are not rewritten.
 
-自动与手动模式都必须生成 BAM；ScTidy 已删除 `create_bam` Python 参数，旧关键字调用直接 `TypeError`，无兼容开关。Cell Ranger / Space Ranger 固定传递厂商 `--create-bam true`；STARsolo 固定 `--outSAMtype BAM SortedByCoordinate`，执行 samtools quickcheck、index 和 idxstats。计划中的 `create_bam=True` 只是固定输出描述，不能控制执行；修改计划也不能绕过规范重建。资源不足明确拒绝，不通过跳过 BAM 降低预算。`run_cellranger_workflow`、`plan_cellranger_workflow` / `execute_cellranger_workflow`、统一单细胞入口与 `backend='cellranger'` 均只运行 count；STARsolo 仍生成 Gene/Velocyto 矩阵，不因资源模式改变目标。SAW 8.3 默认 `no_bam=False` 保留 annotated BAM（执行后检查 `outs/bam/annotated_bam/*.bam` 存在，不解析），`no_bam=True` 是显式的 SAW 专用存储豁免，并记录为 `resources['create_bam']=False`。空间 mock 测试只验证软件合同，不代表真实 Space Ranger/SAW 验证。
+Both auto and manual modes must produce BAM. ScTidy removed the `create_bam` Python parameter; old keyword calls raise `TypeError` directly, and there is no compatibility switch. Cell Ranger / Space Ranger always pass the vendor flag `--create-bam true`; STARsolo always uses `--outSAMtype BAM SortedByCoordinate` and runs samtools quickcheck, index and idxstats. `create_bam=True` in the plan only describes the fixed output and cannot control execution; editing the plan also cannot bypass the canonical rebuild. Insufficient resources are clearly rejected; the budget is never lowered by skipping BAM. `run_cellranger_workflow`, `plan_cellranger_workflow` / `execute_cellranger_workflow`, the unified single-cell entry point and `backend='cellranger'` all run count only; STARsolo still produces Gene/Velocyto matrices, and the target does not change with the resource mode. SAW 8.3 defaults to `no_bam=False` and keeps the annotated BAM (after the run it checks that `outs/bam/annotated_bam/*.bam` exists, without parsing it); `no_bam=True` is an explicit SAW-only storage exemption and is recorded as `resources['create_bam']=False`. Spatial mock tests only check the software contract and do not represent real Space Ranger/SAW validation.
 
-`resolve_fastq_resources` 已删除原仅服务 velocyto 步骤的 `samtools_threads` / `samtools_memory_mb` 参数与返回字段，传入即 `TypeError`；FASTQ 入口同样不接受这两个参数。STARsolo 排序默认 min(4, 预算/4) GB，单排序线程，显式值须不超过预算一半。参考预算检查另行计入已知 `Genome+SA+SAindex` 文件总大小、必需的 BAM 排序预算以及 2GB 最低运行工作区；达到任务预算即拒绝。Cell Ranger 仅检查 transcriptome/star 下可见的这三个文件；缺失/其他参考结构的未知开销不能推断。文件大小只是下限，索引/解压/计数的实际 RSS 可能更高。政策不是 cgroup/硬 RSS 保证，也不能保证厂商要求满足；大参考应按厂商要求改用更大主机，而不是静默超配。不会安装工具、重建索引、自动保存或自动检测 FASTQ assay/chemistry。
+`resolve_fastq_resources` removed the `samtools_threads` / `samtools_memory_mb` parameters and return fields that only served the velocyto step; passing them raises `TypeError`, and the FASTQ entry points do not accept these two parameters either. STARsolo sorting defaults to min(4, budget/4) GB with a single sort thread; explicit values must not exceed half the budget. The reference budget check also adds the known total size of the `Genome+SA+SAindex` files, the required BAM sort budget and a 2GB minimum runtime workspace; reaching the job budget means rejection. Cell Ranger checks only these three files visible under transcriptome/star; unknown overhead for missing or other reference structures cannot be inferred. File sizes are only a lower bound; the actual RSS of indexing/decompression/counting can be higher. The policy is not a cgroup/hard RSS guarantee and cannot guarantee that vendor requirements are met; large references should move to a larger host as the vendor requires, instead of silently over-committing. It does not install tools, rebuild indexes, save automatically, or automatically detect FASTQ assay/chemistry.
 
 ```python
 from sctidy.fastq_resources import resolve_fastq_resources
@@ -143,27 +143,27 @@ manual = resolve_fastq_resources(memory_gb=20, n_jobs=2)  # no host memory probe
 # plan = fastq_to_object(..., backend='starsolo', total_memory_gb=32)
 ```
 
-## STARsolo 与统一 backend 契约
+## STARsolo and the unified backend contract
 
-`fastq_to_object` 的 `backend` 无默认值，必须显式为 `'cellranger'`、`'starsolo'` 或 `'both'`。单 backend 执行返回 ScTidyObject；both 先 Cell Ranger 后 STARsolo 顺序执行并返回 `{'cellranger': ScTidyObject, 'starsolo': ScTidyObject}`，不跨 backend 混合 counts 或 splice（只有 STARsolo 对象含 splice 层）。both 使用 `output_dir/cellranger/sample` 和 `output_dir/starsolo/sample`；单 backend 使用 `output_dir/sample`。所有输入、工具、run directory 和显式保存路径均在任何计算前预检。第二路线失败会明确报错，保留第一路线原生产物和已显式保存的对象，不声称事务回滚。
+`backend` of `fastq_to_object` has no default and must be explicitly `'cellranger'`, `'starsolo'` or `'both'`. A single-backend run returns a ScTidyObject; both runs Cell Ranger first and then STARsolo, one after the other, and returns `{'cellranger': ScTidyObject, 'starsolo': ScTidyObject}`, without mixing counts or splice layers across backends (only the STARsolo object has splice layers). both uses `output_dir/cellranger/sample` and `output_dir/starsolo/sample`; a single backend uses `output_dir/sample`. All inputs, tools, run directories and explicit save paths are pre-checked before any computation. If the second route fails, a clear error is raised; the native outputs of the first route and any objects already saved explicitly are kept, and no transactional rollback is claimed.
 
-默认 `run=False` 不写文件、不运行子进程、不要求安装工具。STARsolo 成功产生坐标排序 BAM 后，工作流用顶层 `samtools`（默认 `samtools`）执行 `quickcheck`、`index -@ N -b BAM BAM.bai` 和 `idxstats` 验证；BAI 固定为 `Aligned.sortedByCoord.out.bam.bai`，失败会报错并保留 BAM。索引额外线程按核心预算为 `max(0, n_jobs-1)`。`read_starsolo_velocity` 只读已有结果，不创建索引；历史 BAM 缺少 BAI 时仍可导入。STARsolo 必须显式提供 `starsolo_genome_dir`（不是 Cell Ranger transcriptome，绝不自动推断兼容）、未压缩 `.txt` `starsolo_whitelist`，以及 `starsolo_chemistry='10x_3prime_v2'` 或 `'10x_3prime_v3'`。未知 chemistry 不猜测；5prime 未验证，拒绝。`starsolo_strand` 显式为 Forward（默认）、Reverse 或 Unstranded。STAR 可用 `star` 指定路径；需要支持 Velocyto/EmptyDrops_CR 的现代 STAR，推荐正式 2.7.11b，不使用 Cell Ranger 附带的旧 2.7.2a。STAR genome index 必须与执行的 STAR binary 版本兼容；例如 Cell Ranger 生成的旧 index（versionGenome 2.7.1a）可能被 STAR 2.7.11b 拒绝。工作流不自动重建或修改任何参考索引，须由用户提供兼容索引。
+The default `run=False` writes no files, runs no subprocesses and does not require tools to be installed. After STARsolo successfully produces a coordinate-sorted BAM, the workflow uses the top-level `samtools` (default `samtools`) to run `quickcheck`, `index -@ N -b BAM BAM.bai` and `idxstats` for validation; the BAI is always `Aligned.sortedByCoord.out.bam.bai`, and on failure an error is raised and the BAM is kept. Extra index threads follow the core budget as `max(0, n_jobs-1)`. `read_starsolo_velocity` only reads existing results and does not create an index; a historical BAM without a BAI can still be imported. STARsolo needs an explicit `starsolo_genome_dir` (not the Cell Ranger transcriptome; compatibility is never inferred automatically), an uncompressed `.txt` `starsolo_whitelist`, and `starsolo_chemistry='10x_3prime_v2'` or `'10x_3prime_v3'`. Unknown chemistry is not guessed; 5prime is not validated and is rejected. `starsolo_strand` is explicitly Forward (default), Reverse or Unstranded. The STAR path can be given with `star`; a modern STAR that supports Velocyto/EmptyDrops_CR is required, the release 2.7.11b is recommended, and the old 2.7.2a bundled with Cell Ranger is not used. The STAR genome index must be compatible with the STAR binary version that runs; for example, an old index built by Cell Ranger (versionGenome 2.7.1a) may be rejected by STAR 2.7.11b. The workflow does not automatically rebuild or modify any reference index; the user must provide a compatible index.
 
 ```python
 from sctidy.fastq_workflow import fastq_to_object
 sample_id = "S1"
 fastq_dir = "/data/S1_fastqs"
-transcriptome = None  # STARsolo 不访问 Cell Ranger 参考
+transcriptome = None  # STARsolo does not access the Cell Ranger reference
 output_dir = "/results/solo"
 starsolo_genome_dir = "/refs/STAR-2.7.11b-index"
 starsolo_whitelist = "/refs/3M-february-2018.txt"
-starsolo_chemistry = "10x_3prime_v3"  # 必须由实验信息确认，非自动猜测
+starsolo_chemistry = "10x_3prime_v3"  # must be confirmed from experiment information, not guessed automatically
 plan = fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir,
     backend='starsolo', starsolo_genome_dir=starsolo_genome_dir,
     starsolo_whitelist=starsolo_whitelist,
     starsolo_chemistry=starsolo_chemistry, run=False)
 plan
-# 检查计划后以相同参数显式 run=True 执行；只有 output_h5ad 才保存。
+# After checking the plan, run explicitly with the same arguments and run=True; only output_h5ad saves.
 
 transcriptome = "/refs/cellranger"
 plan_both = fastq_to_object(sample_id, fastq_dir, transcriptome, "/results/both",
@@ -171,16 +171,15 @@ plan_both = fastq_to_object(sample_id, fastq_dir, transcriptome, "/results/both"
     starsolo_whitelist=starsolo_whitelist, starsolo_chemistry=starsolo_chemistry,
     output_h5ad={'cellranger': '/results/cr.h5ad', 'starsolo': '/results/solo.h5ad'},
     run=False)
-# run=True 返回 results；results['cellranger'].adata（仅 counts）与 results['starsolo'].adata 独立。
+# run=True returns results; results['cellranger'].adata (counts only) and results['starsolo'].adata are independent.
 ```
 
-both 的 output_h5ad 必须是恰有两个 backend 键的 mapping（或不保存）；两路径不可相同、不可覆盖。单 backend 可传路径。父目录必须已存在。新模块公开 `plan_starsolo_workflow`、`run_starsolo`（默认仅计划）和 `read_starsolo_velocity`（仅读取，不运行外部工具；可显式保存，overwrite=False）。
+For both, output_h5ad must be a mapping with exactly the two backend keys (or nothing is saved); the two paths may not be the same and may not overwrite. A single backend can take a path. Parent directories must already exist. The new module exposes `plan_starsolo_workflow`, `run_starsolo` (plan only by default) and `read_starsolo_velocity` (read only, runs no external tools; can save explicitly, overwrite=False).
 
-STAR 使用 R2 在前/R1 在后、按 lane/chunk 配对的逗号列表；只允许一致 plain 或 gzip，去除压缩后缀后重复 slot 拒绝。CB 16、UMI v2=10/v3=12、barcode read length 0，Gene+Velocyto、EmptyDrops_CR、坐标排序 BAM、NoSharedMemory。索引须已有 Genome/SA/SAindex/genomeParameters.txt，不建索引。资源按上述共享解析器决定；启用 BAM 时排序为单线程，不超过预算一半。索引主文件大小加排序内存和工作区达到预算会保守拒绝；文件大小不是 RSS，这些参数不是总 RAM 硬限制。子进程 shell=False、流式日志、局部数值库线程 1，环境为上文白名单最小环境（STAR `Log.out` 无环境转储，不做日志清理）。
+STAR uses comma-separated lists with R2 first and R1 second, paired by lane/chunk; files must be consistently plain or gzip, and duplicate slots after removing the compression suffix are rejected. CB 16, UMI v2=10/v3=12, barcode read length 0, Gene+Velocyto, EmptyDrops_CR, coordinate-sorted BAM, NoSharedMemory. The index must already have Genome/SA/SAindex/genomeParameters.txt; no index is built. Resources are decided by the shared resolver above; with BAM enabled, sorting is single-threaded and uses no more than half the budget. If the main index file sizes plus sort memory and workspace reach the budget, the run is conservatively rejected; file size is not RSS, and these parameters are not a hard limit on total RAM. Subprocesses use shell=False, streamed logs and local numeric-library threads of 1, with the minimal allowlisted environment described above (STAR `Log.out` has no environment dump, so there is no log cleanup).
 
-读取以 `Solo.out/Gene/filtered` counts 的细胞和 feature ID 为权威，优先从存在的 `Solo.out/Velocyto/filtered` 三个必需层 spliced/unspliced/ambiguous 按双轴 ID 子集重排；只有整个 filtered 目录不存在才使用 `Solo.out/Velocyto/raw`。filtered 存在但损坏、缺文件或缺目标 ID 会报错，不回退 raw。执行后的输出验证使用相同选择策略，不要求未使用的 raw 存在。支持 gzip MTX/侧表与 2/3 列 features，始终稀疏；严格检查目标 ID，不按 symbol、不剥 barcode/Ensembl 后缀、不造零层，重复 symbol 保留。X/counts 是 Gene counts，不要求等于 splice 层之和。保留原 barcode、sample:barcode obs 与 gene_ids/gene_symbols var；obs 名按 Cell Ranger 约定补 GEM 后缀：STARsolo 原样写出的无后缀 barcode 在 obs 名中追加 `-1`（已有 `-数字` 后缀的不改），`original_barcode` 保留 STARsolo 原值（与 BAM CB 标签一致），追加数记入 provenance `obs_barcode_suffix_added_cells`，因此 `backend='both'` 两个对象可直接按 obs 名对齐。全部 source 注册 counts，splice counting_definition 按实际 filtered/raw scope 描述。
+Reading treats the cell and feature IDs of the `Solo.out/Gene/filtered` counts as authoritative. It first uses the existing `Solo.out/Velocyto/filtered` with the three required layers spliced/unspliced/ambiguous, subset and reordered by IDs on both axes; only when the whole filtered directory is missing is `Solo.out/Velocyto/raw` used. If filtered exists but is corrupt, missing files or missing target IDs, an error is raised with no fallback to raw. Output validation after the run uses the same selection strategy and does not require an unused raw to exist. It supports gzip MTX/side tables and 2/3-column features and always stays sparse. Target IDs are checked strictly: no matching by symbol, no stripping of barcode/Ensembl suffixes, no made-up zero layers; duplicate symbols are kept. X/counts are Gene counts and are not required to equal the sum of the splice layers. It keeps the original barcode, sample:barcode obs and gene_ids/gene_symbols var. obs names get the GEM suffix by the Cell Ranger convention: barcodes that STARsolo writes without a suffix get `-1` appended in the obs names (those that already have a `-digits` suffix are unchanged); `original_barcode` keeps the STARsolo original value (matching the BAM CB tag), and the number of appended suffixes is recorded in provenance as `obs_barcode_suffix_added_cells`, so the two objects from `backend='both'` can be aligned directly by obs name. All sources are registered as counts, and the splice counting_definition describes the actual filtered/raw scope.
 
-provenance 的 `velocity_matrix_scope` 为 `filtered` 或 `raw`；`extra_velocity_cell_count` / `extra_velocity_gene_count` 是所选源中超出 Gene/filtered 目标 ID 的数量，不保存庞大的 extra barcode/feature 字符串列表。版本读取 STAR Log.out 开头可辨识的 `STAR version=...`（或冒号）格式，缺失为 unknown；不额外调用 --version。独立 reader 不从 UMI 长度猜测协议，`protocol='unknown'`；可辨识时仅记录 `observed_umi_length`。统一入口执行时会登记用户显式提供的 starsolo_chemistry。命令/参考/协议/路径/定义保存在 uns['sctidy']['fastq_workflow']，不生成 velocity 模型。
+In provenance, `velocity_matrix_scope` is `filtered` or `raw`; `extra_velocity_cell_count` / `extra_velocity_gene_count` are the numbers of IDs in the selected source beyond the Gene/filtered target IDs; huge lists of extra barcode/feature strings are not stored. The version is read from a recognizable `STAR version=...` (or colon) line at the start of STAR Log.out; if missing it is unknown; --version is not called separately. The standalone reader does not guess the protocol from the UMI length, `protocol='unknown'`; when recognizable it only records `observed_umi_length`. When run through the unified entry point, the user's explicit starsolo_chemistry is registered. Commands/reference/protocol/paths/definitions are stored in uns['sctidy']['fastq_workflow']; no velocity model is produced.
 
-通过统一入口实际运行 STAR 2.7.11b 的验证：使用 tinygex L001230610 FASTQ reads 与独立兼容 tiny reference 成功完成 STARsolo，得到 1088 cells、273 genes 和 195606 条 BAM records；约 103 秒，child RSS 峰值 720360 KiB。输出 h5ad 保存并读回后逐层一致，原 FASTQ hash 不变。该内存数据仅对应 tiny reference，不用于预测人类参考的内存需求。
-
+Validation by actually running STAR 2.7.11b through the unified entry point: using the tinygex L001230610 FASTQ reads and an independent compatible tiny reference, STARsolo completed and gave 1088 cells, 273 genes and 195606 BAM records; about 103 seconds, peak child RSS 720360 KiB. The output h5ad was saved and read back with every layer matching, and the original FASTQ hashes were unchanged. These memory figures apply only to the tiny reference and are not used to predict memory needs for a human reference.

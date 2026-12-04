@@ -626,7 +626,7 @@ def run_cellranger_workflow(
     total_memory_gb=None,
     run=False,
 ):
-    """规划或仅运行 Cell Ranger count；保留原生 H5、MTX 与 BAM。
+    """Plan or run Cell Ranger count only; keep the native H5, MTX and BAM outputs.
 
     Parameters
     ----------

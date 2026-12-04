@@ -1,6 +1,6 @@
 # Regulon reference-resource registry
 
-`sc_regulon_resources.py` 是独立的 SQLite 元数据工具，不是运行/结果数据库；仅依赖 Python 标准库与 pandas，不导入 pySCENIC、ctxcore 或 pyarrow。不接入 facade，不自动建库、下载、选择参考库或保存分析结果。
+`sc_regulon_resources.py` is a standalone SQLite metadata tool, not a run/results database. It depends only on the Python standard library and pandas, and does not import pySCENIC, ctxcore or pyarrow. It is not connected to the facade, and it never builds a database, downloads, selects reference databases or saves analysis results automatically.
 
 ```python
 from sctidy.sc_regulon_resources import create_resource_db, register_resources, query_resources
@@ -16,18 +16,18 @@ resources = query_resources("/explicit/existing/directory/resources.sqlite",
                             species="human", verify_hash=True)
 ```
 
-## 约定
+## Conventions
 
-- `create_resource_db(db_path)`：显式创建新库，父目录须存在；已有文件不覆盖，返回绝对 `Path`。
-- `register_resources(db_path, resources)`：非空 list/tuple，每项为元数据字典；返回 `None`。仅允许 `human/hg38` 和 `mouse/mm10`，kind 为 `ranking`、`motif_annotations` 或 `tf`。必填 `species/assembly/resource_kind/path/version`，ranking 还必填 `window`；其他类型 window 可为 `None`。版本与窗口由调用方明确声明，无科学默认值。
-- `source_url/source_date` 可缺省或为 `None`。日期若已知须为真实来源日期 `YYYY-MM-DD`，不能用本地 mtime 或获取日期冒充官方发布日期。URL 是来源声明，不证明文件的官方身份；未知就留空。
-- 可传 `expected_sha256`（小写64位 hex）：登记仍流式读取真实文件，仅在匹配时写入；调用方摘要不能代替实测。数据库保存绝对原路径、SHA256、字节数和实际校验时间。资源不复制、不转换、不清洗。全部验证先于 SQLite 写入，同批写入使用一个事务。
-- 逻辑身份为 `(species, assembly, resource_kind, window, version)`；同身份、路径、字节及来源完全相同则幂等不写。身份或路径相同但内容/元数据不同会报错，不静默覆盖；独立不同来源集合请明确使用不同 version。
-- 空文件、缺失文件、`.part`、声明的物种/assembly 不匹配及明显矛盾的 assembly 文件名均拒绝。Feather 保留原格式；检查 V2 头尾 envelope 防明显截断，**不等于原生 Arrow/ctxcore 格式、索引或生物学身份验证**。使用前须在独立 backend 环境完成原生预检；本工具不强迫安装该环境。motif `.tbl`/TF 文件只登记，不解析或修改内容。
-- `query_resources(db_path, *, species=None, assembly=None, resource_kind=None, verify_hash=False, limit=None)` 返回单个 DataFrame，按身份/路径确定性排序。只检查选中记录的可读性、大小和 ranking envelope；缺失或不一致报错。`limit=0` 有效，bool 不可冒充整数；`verify_hash` 必须是严格 bool。
-- `available=True` 表示此次可读性/大小检查通过。未重新散列时 `hash_verified` 为 nullable boolean `NA`，不能声称当前字节与旧摘要相同；只有 `verify_hash=True` 当次比较通过才为 True。`hash_checked_at` 是登记时的校验时间，不是最新查询时间。不写缓存或更新数据库；检查之后的外部文件变化不在保证范围内。
-- `license_status` 固定为 `unverified`，不提供许可认证入口；来源 URL/下载校验通过都不等于拥有重新分发许可。资源和登记库均不随代码自动打包。
+- `create_resource_db(db_path)`: explicitly creates a new database; the parent directory must exist. An existing file is not overwritten. Returns an absolute `Path`.
+- `register_resources(db_path, resources)`: a non-empty list/tuple whose items are metadata dicts; returns `None`. Only `human/hg38` and `mouse/mm10` are allowed, and kind is `ranking`, `motif_annotations` or `tf`. `species/assembly/resource_kind/path/version` are required, and ranking also requires `window`; for other kinds window may be `None`. Version and window are declared explicitly by the caller; there are no scientific defaults.
+- `source_url/source_date` may be omitted or `None`. If the date is known, it must be the real source date `YYYY-MM-DD`; a local mtime or download date must not be passed off as the official release date. A URL is a declaration of source and does not prove the official identity of the file; leave it empty if unknown.
+- You can pass `expected_sha256` (lowercase 64-character hex). Registration still streams the real file and writes only on a match; a digest from the caller cannot replace the actual measurement. The database stores the absolute original path, SHA256, byte count and the actual verification time. Resources are not copied, converted or cleaned. All validation happens before writing to SQLite, and one batch is written in one transaction.
+- The logical identity is `(species, assembly, resource_kind, window, version)`. If identity, path, bytes and source are all the same, the call is idempotent and writes nothing. Same identity or path with different content/metadata raises an error and is not overwritten silently; for independent, different source sets, use different versions explicitly.
+- Empty files, missing files, `.part`, mismatches with the declared species/assembly, and assembly file names that clearly contradict it are all rejected. Feather keeps its original format; the V2 header/footer envelope is checked to catch obvious truncation, which **is not a validation of the native Arrow/ctxcore format, the index or the biological identity**. A native pre-check must be done in a separate backend environment before use; this tool does not force that environment to be installed. motif `.tbl`/TF files are only registered; their contents are not parsed or modified.
+- `query_resources(db_path, *, species=None, assembly=None, resource_kind=None, verify_hash=False, limit=None)` returns a single DataFrame, sorted deterministically by identity/path. Only the readability, size and ranking envelope of the selected records are checked; missing or inconsistent files raise an error. `limit=0` is valid, bool cannot stand in for an integer, and `verify_hash` must be a strict bool.
+- `available=True` means the readability/size check passed this time. Without rehashing, `hash_verified` is the nullable boolean `NA`, and it cannot claim that the current bytes match the old digest; it is True only when a comparison with `verify_hash=True` passes in that call. `hash_checked_at` is the verification time at registration, not the latest query time. No cache is written and the database is not updated; external file changes after the check are outside the guarantee.
+- `license_status` is fixed to `unverified`, and there is no license certification entry point. A source URL or a passed download check does not mean you have redistribution rights. Neither the resources nor the registry database are packaged automatically with the code.
 
-## 当前边界
+## Current boundaries
 
-本模块最初版本仅增加资源 registry、合成 unittest 与本文档，未改当时的 API manifest、GRN/CTX/AUC/pipeline/facade；后续 registry API 已纳入 manifest，仍不自动接入分析或 facade。registry 的 Python 3.12 可运行本身不代表 CTX 可运行。后续主环境 Python 3.12.16 的原生合成 GRN → CTX → regulon → AUCell 链已通过 45/45 检查，依赖两项本地兼容补丁：pySCENIC `transform.py` 三处 `np.object` 改为 `object`，ctxcore `__init__.py` 由 `pkg_resources` 改用 `importlib.metadata`；并在导入前显式设置 `DASK_DATAFRAME__QUERY_PLANNING=False`。原 111 个发行包版本保持不变，新增 37 个发行包，兼容修复期间全部 148 个版本不变。这不表示上游未打补丁的软件可直接运行，也不构成真实生物学数据验证。内存预估是运行前估计，不是硬性 RSS 上限；本 registry 本身不执行分析内存保护。
+The first version of this module only added the resource registry, synthetic unittests and this document; it did not change the API manifest or GRN/CTX/AUC/pipeline/facade at that time. The registry API was later added to the manifest, but it is still not connected automatically to analysis or the facade. That the registry runs on Python 3.12 does not by itself mean CTX runs. Later, the native synthetic GRN → CTX → regulon → AUCell chain in the main environment with Python 3.12.16 passed 45/45 checks. It relies on two local compatibility patches: three `np.object` in pySCENIC `transform.py` changed to `object`, and ctxcore `__init__.py` switched from `pkg_resources` to `importlib.metadata`; and `DASK_DATAFRAME__QUERY_PLANNING=False` is set explicitly before import. The versions of the original 111 distribution packages stayed unchanged, 37 distribution packages were added, and all 148 versions stayed unchanged during the compatibility fix. This does not mean the unpatched upstream software runs directly, and it is not a validation on real biological data. The memory estimate is a pre-run estimate, not a hard RSS limit; the registry itself does not provide memory protection for analysis.

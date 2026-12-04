@@ -1,21 +1,21 @@
 # scDblFinder 1.28.0 stage oracles
 
-验证 Python 阶段与真实 scDblFinder 1.28.0（R 4.6.2，Bioconductor 3.24，xgboost 3.4.2.1，BiocNeighbors 2.8.0）的数值一致性。确定性阶段逐点比较；随机阶段用 R 自己的中间结果注入 Python 后比较输出。**不声称端到端 score/call 逐位 parity**；全流程一致性见 `../r128-comparison/`。
+Checks numerical agreement between the Python stages and real scDblFinder 1.28.0 (R 4.6.2, Bioconductor 3.24, xgboost 3.4.2.1, BiocNeighbors 2.8.0). Deterministic stages are compared point by point; for random stages, R's own intermediate results are injected into Python and the outputs are compared. **No end-to-end bitwise score/call parity is claimed**; for whole-pipeline agreement see `../r128-comparison/`.
 
-## 固定输入（`generate_inputs.py`，seed=20261120）
+## Fixed inputs (`generate_inputs.py`, seed=20261120)
 
-- `cxds_counts.csv`：60 genes × 50 cells（R 的 genes×cells 方向），前 40 列为 real，后 10 列为 real 对之和的 artificial；`cxds_meta.json` 记 `nreal=40, ntop=500`。
-- `threshold_input.json`：固定 50 维 score、`include`（仅 real）、共享阈值网格 `ths_grid`，五组 `(dbr, dbr_sd=0.5*dbr+0.025, stringency, importance)` case（importance 1/1/1/0.5/0.25，覆盖 1.28.0 的 `decayDbr`）。
+- `cxds_counts.csv`: 60 genes × 50 cells (R's genes×cells orientation); the first 40 columns are real, the last 10 are artificial, each the sum of a pair of real cells; `cxds_meta.json` records `nreal=40, ntop=500`.
+- `threshold_input.json`: a fixed 50-element score, `include` (real only), a shared threshold grid `ths_grid`, and five `(dbr, dbr_sd=0.5*dbr+0.025, stringency, importance)` cases (importance 1/1/1/0.5/0.25, covering `decayDbr` in 1.28.0).
 
-## 捕获（只读调用安装包，不改包）
+## Capture (read-only calls into the installed package; the package is not changed)
 
-- `exporter.R`：`cxds2(x, whichDbls, ntop)` → `cxds_score.csv`；`.optimThreshold(d, dbr, dbr.sd, ths=grid, stringency, dbr.importance)` → 每阈值 `FNR/FPR/dev/cost`，并记 `optimize()` Brent 最优 `brent_threshold`。单 cluster ⇒ `eFN=0`。
-- `exporter_efn.R`：固定多 cluster 表（60 real / 3 cluster，24 个 `rDbl.*` + 16 个 `dbl.*`，`set.seed(20261121)`），记录 `eFN` 与 stringency 0.5/0.7 全网格代价 → `threshold_efn.json`。
-- `exporter_brent.R`：R `optimize()`（R 4.6.2 `Brent_fmin`）在 9 个固定函数（单峰、多峰、阶梯常数、常数、含 NaN）上依次求值的全部横坐标与最小值（C99 十六进制浮点），以及 `.optimThreshold` 在 `test_scdblfinder_stable_oracle.py` 玩具表上的阈值 → `brent_oracle.json`。
-- `exporter_donorm.R`：确定性整数算术构造的 40 genes × 50001 / 50000 cells 计数矩阵（Python 端逐位重建），调用 `.defaultProcessing(e, dims=10)`，`trace()` 记录 scDblFinder `logNormCounts` 调用次数与 `calculatePCA` 输入是否为原始计数、PC 标准差与前 300 个细胞的 PC → `donorm_oracle.json`。
-- `exporter_pipeline.R`：固定合成矩阵（400 genes，3 型 × 60 cells + 20 个植入异型双细胞），一次原生 `scDblFinder(clusters=NULL, dbr=0.1, nfeatures=100, artificialDoublets=300, dims=20)`，`trace()` 捕获 selFeatures（random/cluster）、人工双细胞、logNormCounts 与 PCA、kNN 特征表、每轮 `.xgbtrain` 训练行/起始分数/importance、每次 `.optimThreshold` 输入与阈值、最终 table → `pipeline_*.csv.gz` 与 `pipeline_oracle.json`。若任一轮未排除细胞或出现 "training iteration failed" 警告则导出失败。当前 fixture：3 轮分别排除 30/28/31 个，298 个人工双细胞，无警告。
+- `exporter.R`: `cxds2(x, whichDbls, ntop)` → `cxds_score.csv`; `.optimThreshold(d, dbr, dbr.sd, ths=grid, stringency, dbr.importance)` → `FNR/FPR/dev/cost` per threshold, and records the `optimize()` Brent optimum `brent_threshold`. Single cluster ⇒ `eFN=0`.
+- `exporter_efn.R`: a fixed multi-cluster table (60 real / 3 clusters, 24 `rDbl.*` + 16 `dbl.*`, `set.seed(20261121)`); records `eFN` and the full-grid costs for stringency 0.5/0.7 → `threshold_efn.json`.
+- `exporter_brent.R`: for R `optimize()` (R 4.6.2 `Brent_fmin`) on 9 fixed functions (unimodal, multimodal, step-constant, constant, containing NaN), all abscissae evaluated in order and the minimum (C99 hexadecimal floats), plus the threshold from `.optimThreshold` on the toy table in `test_scdblfinder_stable_oracle.py` → `brent_oracle.json`.
+- `exporter_donorm.R`: a count matrix of 40 genes × 50001 / 50000 cells built with deterministic integer arithmetic (rebuilt bit-for-bit on the Python side); calls `.defaultProcessing(e, dims=10)`, and `trace()` records the number of scDblFinder `logNormCounts` calls, whether the `calculatePCA` input is raw counts, the PC standard deviations and the PCs of the first 300 cells → `donorm_oracle.json`.
+- `exporter_pipeline.R`: a fixed synthetic matrix (400 genes, 3 types × 60 cells + 20 planted heterotypic doublets); one native `scDblFinder(clusters=NULL, dbr=0.1, nfeatures=100, artificialDoublets=300, dims=20)` run; `trace()` captures selFeatures (random/cluster), artificial doublets, logNormCounts and PCA, the kNN feature table, the training rows/starting scores/importance of each `.xgbtrain` round, the input and threshold of each `.optimThreshold` call, and the final table → `pipeline_*.csv.gz` and `pipeline_oracle.json`. The export fails if any round excludes no cells or a "training iteration failed" warning appears. Current fixture: the 3 rounds exclude 30/28/31 cells, 298 artificial doublets, no warnings.
 
-## 运行（仓库根目录）
+## Run (repository root)
 
 ```bash
 R="$SCTIDY_RSCRIPT"
@@ -33,22 +33,22 @@ python -B -m pytest -q \
   tests/test_scdblfinder_donorm.py tests/test_scdblfinder_stable_oracle.py
 ```
 
-## 断言
+## Assertions
 
-`tests/test_scdblfinder_stage_oracle.py`：
-- `_cxds` ↔ `cxds2`：`rtol=atol=1e-9`。
-- 代价函数 ↔ `.optimThreshold`：五 case × 全网格 `FNR/FPR/cost` 逐点 `abs=1e-12`；产品 `_threshold`（R `optimize()`/`Brent_fmin` 精确移植）返回值与 R `brent_threshold` 逐位相等，该点 FNR/FPR/cost 等于 R 网格对应平台值。
-- eFN>0：`expected_fn` 相对误差 1e-12，阈值与 R 逐位相等，阈值处 FNR/FPR/cost `abs=1e-12`。
+`tests/test_scdblfinder_stage_oracle.py`:
+- `_cxds` ↔ `cxds2`: `rtol=atol=1e-9`.
+- Cost function ↔ `.optimThreshold`: five cases × full grid, `FNR/FPR/cost` point by point at `abs=1e-12`; the value returned by the production `_threshold` (an exact port of R `optimize()`/`Brent_fmin`) is bitwise equal to R `brent_threshold`, and FNR/FPR/cost at that point equal the matching plateau value on the R grid.
+- eFN>0: `expected_fn` relative error 1e-12, threshold bitwise equal to R, FNR/FPR/cost at the threshold `abs=1e-12`.
 
-`tests/test_scdblfinder_donorm.py`：
-- `_brent_fmin` 与 R `optimize()` 的求值序列、最小值逐位相等（默认 `tol = .Machine$double.eps^0.25 = 2^-13`）；阶梯函数上与 R 一样停在局部平台。
-- 尺寸分支：合并行数 50000 → `logNormCounts`，50001 → 原始计数（与 R trace 一致）；PC 标准差 `rtol=1e-10`、前 300 细胞 PC |相关| ≥ 1-1e-10（irlba vs ARPACK，实测约 1e-13）。
-- `_score_library` 在 40000 real + 10001 artificial 时把原始计数送入 PCA。
+`tests/test_scdblfinder_donorm.py`:
+- The evaluation sequence and minimum of `_brent_fmin` are bitwise equal to R `optimize()` (default `tol = .Machine$double.eps^0.25 = 2^-13`); on step functions it stops on a local plateau, as R does.
+- Size branch: 50000 merged rows → `logNormCounts`, 50001 → raw counts (matching the R trace); PC standard deviations `rtol=1e-10`, |correlation| of the PCs of the first 300 cells ≥ 1-1e-10 (irlba vs ARPACK, measured about 1e-13).
+- `_score_library` sends raw counts into PCA with 40000 real + 10001 artificial cells.
 
-`tests/test_scdblfinder_pipeline_oracle.py`：
-- selFeatures random/cluster 顺序完全相同；logNormCounts `≤1e-12`（相对），lsizes/nfeatures/nAbove2 精确，cxds `1e-9`。
-- 以 R 的 PCA 计算 kNN 特征 `rtol=1e-10`（含 R 对 `weighted` 的列主序向量循环，见 `docs/SCDBLFINDER.md`）；PCA 前 10 个成分与 irlba 的 |相关| ≥ 0.999。
-- 每轮：importance、dbr.sd、xgboost 参数、首轮起始分数、校正后 dbr、给定 R 分数与阈值时的排除集合完全相同；给定 R 分数时 Python 阈值与 R 逐位相等。
-- 最终阈值：训练掩码相同、阈值与 R 逐位相等，调用 `score >= threshold`。
+`tests/test_scdblfinder_pipeline_oracle.py`:
+- selFeatures random/cluster order is exactly the same; logNormCounts `≤1e-12` (relative), lsizes/nfeatures/nAbove2 exact, cxds `1e-9`.
+- kNN features computed from R's PCA `rtol=1e-10` (including R's column-major vector recycling for `weighted`, see `docs/SCDBLFINDER.md`); |correlation| of the first 10 PCA components with irlba ≥ 0.999.
+- Per round: importance, dbr.sd, xgboost parameters, first-round starting scores, corrected dbr, and the exclusion set given R scores and threshold are exactly the same; given R scores, the Python threshold is bitwise equal to R.
+- Final threshold: same training mask, threshold bitwise equal to R, calls use `score >= threshold`.
 
-固定装置缺失时测试自动 skip。
+Tests are skipped automatically when the fixtures are missing.

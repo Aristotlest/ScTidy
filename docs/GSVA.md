@@ -27,30 +27,30 @@ comparison = compare_score_conditions(
 statistics = comparison['statistics']
 ```
 
-这里 `scores` 明确为 **pathways × samples** 的样本级有符号连续 GSVA score，
-不是基因表达或细胞级重复。若来自 `run_gsva`，需显式
-`long_scores.pivot(index='Term', columns='Name', values='ES')`，不猜轴。
-metadata 以 sample ID 为索引，与 score 列集合完全一致，可重排；条件及生物学单位列显式指定。
-不转换 ID，不把 literal `'NA'` 或 `'001'` 当缺失或数字，0 和负数有效。
-若从文件读取元数据，应自行明确 `dtype` 和 `keep_default_na=False`，避免读入时损失标签。
-不自动 log/normalize，不修改输入，不写文件或结果数据库。
+Here `scores` is explicitly a sample-level, signed, continuous GSVA score of **pathways × samples**,
+not gene expression or cell-level replicates. If it comes from `run_gsva`, you must explicitly use
+`long_scores.pivot(index='Term', columns='Name', values='ES')`; the axes are not guessed.
+metadata is indexed by sample ID and must have exactly the same set as the score columns (it may be reordered); the condition and biological-unit columns are given explicitly.
+IDs are not converted. Literal `'NA'` or `'001'` are not treated as missing or as numbers, and 0 and negative values are valid.
+If you read the metadata from a file, set `dtype` and `keep_default_na=False` explicitly yourself so labels are not lost on reading.
+There is no automatic log/normalize, the input is not modified, and no files or result databases are written.
 
-- `design='independent'` 要求每个样本对应不同 biological unit，推断每条件至少 2 个单位；拒绝技术重复充当生物学重复。
-- `design='paired'` 要求每个 subject 两条件各恰好 1 个样本；采用 `1 + C(subject) + effect` 固定 subject 设计，至少 2 个完整 subject。路径内缺失时只保留该路径的完整 pairs。不静默修补全局缺对。
-- `reference`/`contrast` 是精确条件值；效应始终为 **contrast − reference**，是原始 score 均值差，不是 log fold change。
-- `descriptive=True` 显式关闭全部推断，允许单样本条件；保留可算均值/差值，t/p/B/BH/df 为 NA。默认推断模式拒绝全局单样本条件；局部不足支持的 pathway 仍保留描述统计及 NA 推断。
-- 使用项目内 vendored limma 移植 `sctidy._vendor.limma`（pylimma，GPL-3，见 `NOTICE.md`）：`lm_fit → contrasts_fit → e_bayes(trend=False, robust=False)`，不再依赖 inmoose，无 R 桥。
-- 按相同有效样本 mask 分组，以完整子集分别 `lm_fit`/`contrasts_fit`；合并所有 eligible pathways 的系数、unscaled SE、sigma、残差 df 后只运行 **一次 eBayes**，共享方差 prior。
-- 局部 NA 使各 pathway 残差 df 不同时，原 inmoose 0.8.1 后端的 prior（`df_prior`/`s2_prior`）与 R limma 不一致；vendored 后端与 R limma 3.62.2 `eBayes` 对同一合并 fit 的结果一致（独立设计 NA 合成用例：`df_prior=3.73486`、`s2_prior=0.284103`，前三个 moderated t 一致到打印精度）。因此含局部 NA 的结果相对旧版本会改变；无 NA 的 basic/paired/single 合成用例新旧后端差异 ≤ 9e-16。该 R 对照为一次性核查，不是自动 oracle 测试。
-- 常数/全零 pathway 不过滤、不强制改为 NA；保留后端的零方差偏移警告和真实统计值，可能得到有限 p 值。全缺失或不足支持的 pathway 保留在结果中。
-- BH 使用 `statsmodels.stats.multitest.multipletests(method='fdr_bh')`，校正单 contrast 下所有 **finite raw p** 的 family；NA 不参与校正。
+- `design='independent'` requires each sample to correspond to a different biological unit, and inference needs at least 2 units per condition; technical replicates are rejected as biological replicates.
+- `design='paired'` requires exactly 1 sample per condition for each subject. It uses the fixed-subject design `1 + C(subject) + effect` and needs at least 2 complete subjects. When values are missing within a pathway, only that pathway's complete pairs are kept. Globally missing pairs are not patched silently.
+- `reference`/`contrast` are exact condition values. The effect is always **contrast − reference**, the difference of raw score means; it is not a log fold change.
+- `descriptive=True` explicitly turns off all inference and allows single-sample conditions; computable means/differences are kept, and t/p/B/BH/df are NA. The default inference mode rejects single-sample conditions globally; pathways with insufficient local support still keep descriptive statistics with NA inference.
+- Uses the in-project vendored limma port `sctidy._vendor.limma` (pylimma, GPL-3, see `NOTICE.md`): `lm_fit → contrasts_fit → e_bayes(trend=False, robust=False)`. It no longer depends on inmoose and has no R bridge.
+- Pathways are grouped by identical valid-sample masks, and each complete subset gets its own `lm_fit`/`contrasts_fit`. The coefficients, unscaled SE, sigma and residual df of all eligible pathways are then combined and **eBayes runs only once**, sharing the variance prior.
+- When local NA makes the residual df differ between pathways, the prior (`df_prior`/`s2_prior`) of the old inmoose 0.8.1 backend does not agree with R limma. The vendored backend agrees with R limma 3.62.2 `eBayes` on the same combined fit (synthetic independent-design NA case: `df_prior=3.73486`, `s2_prior=0.284103`, and the first three moderated t agree to printed precision). So results with local NA change compared with older versions; for the synthetic basic/paired/single cases without NA, the difference between the old and new backends is ≤ 9e-16. This R comparison was a one-off check, not an automatic oracle test.
+- Constant/all-zero pathways are not filtered and not forced to NA; the backend's zero-variance offset warning and the real statistics are kept, and the p value may be finite. Pathways that are fully missing or have insufficient support are kept in the results.
+- BH uses `statsmodels.stats.multitest.multipletests(method='fdr_bh')` and corrects the family of all **finite raw p** values within a single contrast; NA values are not part of the correction.
 
-单个命名 dict 返回 `statistics`（effect、两条件均值、残差 df、moderated t、p_value、fdr、B）、
-`support`（有效样本数、paired 有效 pair 数、eligibility）、`design`（完整输入设计矩阵）、
-`parameters`（对比定义、实际 prior、finite BH family size 等）。局部 NA 的设计按有效 mask 重建。
-`eligible` 表示重复数支持，不等于显著或已经执行推断；descriptive 模式不拟合。
-`memory_budget_mb=512` 按 MiB 在 dense 转换和后端之前检查工作内存估算，不是操作系统 RSS 硬上限。
-验证 notebook：`notebooks/gsva_score_comparison_validation.ipynb`，只用明确标注的合成数据，不代表研究结果。
+A single named dict returns `statistics` (effect, the means of both conditions, residual df, moderated t, p_value, fdr, B),
+`support` (number of valid samples, number of valid pairs for paired, eligibility), `design` (the full input design matrix) and
+`parameters` (contrast definition, the actual prior, finite BH family size and so on). With local NA the design is rebuilt from the valid mask.
+`eligible` means the number of replicates is sufficient; it does not mean significance or that inference was performed. Descriptive mode does not fit.
+`memory_budget_mb=512` checks the estimated working memory in MiB before dense conversion and the backend; it is not a hard operating-system RSS limit.
+Validation notebook: `notebooks/gsva_score_comparison_validation.ipynb`. It uses only clearly labelled synthetic data and does not represent research results.
 
 ## R oracle (run_gsva.R, GSVA 3.0.0, limma 4.0.0)
 

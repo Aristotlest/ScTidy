@@ -1,14 +1,14 @@
-# 基因集评分相关性
+# Gene-set score correlation
 
-## 范围
+## Scope
 
-对应 R 的 `calculate_seurat_gene_score_correlation` 业务合同，但输入为 AnnData／ScTidyObject，不伪装成 Seurat assay 接口。复用现有 `ucell_scoring.add_ucell_score`，一次调用 vendored pyUCell 后端计算两套无方向基因集评分；没有在本模块重写 UCell 排名算法。后端已按 R UCell 打补丁（零值 tie 块排名、float64 评分，见 [UCELL_SCORING.md](UCELL_SCORING.md)）。计算与绘图分开，不改输入对象，不自动保存任何结果。
+This follows the business contract of R `calculate_seurat_gene_score_correlation`, but the input is AnnData/ScTidyObject, and it does not pretend to be a Seurat assay interface. It reuses the existing `ucell_scoring.add_ucell_score` and calls the vendored pyUCell backend once to compute two undirected gene-set scores; the UCell ranking algorithm is not rewritten in this module. The backend is patched to follow R UCell (ranking of zero-value tie blocks, float64 scores; see [UCELL_SCORING.md](UCELL_SCORING.md)). Computation and plotting are separate, the input object is not changed, and no results are saved automatically.
 
-本模块默认 Spearman，也支持 Pearson。可按一个 metadata 列（例如 celltype）分别计算，并按 sample 列计算样本均值及跨样本相关性。没有网络构建、全基因集两两筛选、条件差异或重复测量模型。
+This module uses Spearman by default and also supports Pearson. It can compute separately for each value of one metadata column (for example celltype), and can compute sample means and cross-sample correlation from a sample column. There is no network construction, pairwise screening of all gene sets, condition difference or repeated-measures model.
 
-## 使用
+## Usage
 
-在项目根目录或安装 ScTidy 后运行；依赖沿用已有 anndata、NumPy、pandas、SciPy、pyUCell、plotnine，无新增依赖。
+Run from the project root or after installing ScTidy. It uses the existing anndata, NumPy, pandas, SciPy, pyUCell and plotnine; there are no new dependencies.
 
 ```python
 from sctidy.gene_score_correlation import calculate_gene_score_correlation
@@ -31,59 +31,59 @@ cell_plot = plot_gene_score_correlation(result, plot_n_columns=2)
 sample_plot = plot_gene_score_correlation(result, sample_level=True, plot_n_columns=2)
 ```
 
-基因 ID 必须和所选表达来源的 feature IDs 一致；不自动转换 SYMBOL/Ensembl。
-`source` 使用已有的 `'X'`、`'raw'` 或 `'layer:<key>'`，不是 assay。默认 X 仅适用于有限非负矩阵；若 X 已中心化，应显式选择 counts／非负 lognorm layer。raw 使用自身特征轴。`max_rank` 自动封顶到所选来源的基因数；若基因集大小与 cutoff 造成无效 U 统计量分母，现有 adapter 会明确报错，不返回伪造分数。
+Gene IDs must match the feature IDs of the selected expression source; SYMBOL/Ensembl are not converted automatically.
+`source` uses the existing `'X'`, `'raw'` or `'layer:<key>'`; it is not an assay. The default X is suitable only for a finite non-negative matrix; if X is already centered, explicitly choose a counts or non-negative lognorm layer. raw uses its own feature axis. `max_rank` is capped automatically at the number of genes in the selected source. If the gene-set size and cutoff give an invalid denominator for the U statistic, the existing adapter raises an explicit error and returns no fake scores.
 
-可直接使用薄门面 `obj.CalculateGeneScoreCorrelation(...)`，返回同一个结果合同。启用现有 pipeline compiler 后可使用 `adata >>> calculate_gene_score_correlation([...], [...], ...)`；无需新建 pipeline 框架。
+You can use the thin facade `obj.CalculateGeneScoreCorrelation(...)` directly; it returns the same result contract. With the existing pipeline compiler enabled, you can use `adata >>> calculate_gene_score_correlation([...], [...], ...)`; no new pipeline framework is needed.
 
-已有 GSVA／UCell 等评分无需重算：
+Existing GSVA/UCell or other scores do not need to be recomputed:
 
 ```python
 from sctidy.gene_score_correlation import correlate_gene_scores
 result = correlate_gene_scores(
-    score_table,  # 每行一个细胞；含唯一字符串 barcode、两列评分及 metadata
+    score_table,  # one row per cell; contains unique string barcodes, two score columns and metadata
     score_names=['Program_A', 'Program_B'],
     groupby='celltype', sample_column='sample_id',
     correlation_method='pearson',
 )
 ```
 
-预计算评分允许负值；评分列必须为实数数值型。相关性接口不重新评价评分算法或基因集方向。
+Precomputed scores may be negative; score columns must be real numeric. The correlation interface does not re-evaluate the scoring algorithm or the direction of the gene sets.
 
-完整自包含合成示例：[examples/gene_score_correlation_example.py](../examples/gene_score_correlation_example.py)。从项目根目录执行：
+A complete self-contained synthetic example: [examples/gene_score_correlation_example.py](../examples/gene_score_correlation_example.py). Run it from the project root:
 
 ```bash
 PYTHONPATH=. OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg \
 python -B examples/gene_score_correlation_example.py
 ```
 
-## 结果
+## Results
 
-返回命名 dict：
+Returns a named dict:
 
-- `cell_scores`：barcode、全部原始 metadata 和两列评分，保留原细胞顺序、类别 dtype、缺失值及有效 0；返回的普通嵌套 metadata 也与输入脱离。
-- `correlation`：可选分组列、`n_cells`、`correlation`、`r_squared`、`p_value`、`reason`。
-- `sample_scores`：可选分组、样本、有效配对细胞数、两列样本均值；未传 sample_column 时为 None。
-- `sample_correlation`：以有效样本数 `n_samples` 为支持量的同结构相关性表；未传 sample_column 时为 None。
-- `parameters`：方法、分组、样本和评分列；新评分入口另外记录 source、requested/effective max rank、backend 与固定的 skip/average 语义。
-- `gene_sets`：仅新评分入口返回 requested、used、missing、overlap。基因集内去重；缺失基因排除并警告；两套基因集重叠保留并警告，不偷偷删除。
+- `cell_scores`: barcode, all original metadata and the two score columns. It keeps the original cell order, categorical dtypes, missing values and valid 0 values; the returned ordinary nested metadata is also detached from the input.
+- `correlation`: optional grouping columns, `n_cells`, `correlation`, `r_squared`, `p_value`, `reason`.
+- `sample_scores`: optional grouping, sample, number of valid paired cells, and the two sample-mean columns; None when sample_column is not given.
+- `sample_correlation`: a correlation table with the same structure, using the number of valid samples `n_samples` as the support; None when sample_column is not given.
+- `parameters`: method, grouping, sample and score columns. The new scoring entry point also records source, requested/effective max rank, backend and the fixed skip/average semantics.
+- `gene_sets`: returned only by the new scoring entry point, with requested, used, missing and overlap. Genes are de-duplicated within each gene set. Missing genes are excluded with a warning. Overlap between the two gene sets is kept with a warning and is not removed silently.
 
-没有额外 ok/status 列。成功结果 reason 为 None；少于 3 个有限配对或某一评分恒定时，统计值为 NA，reason 说明原因。
+There is no extra ok/status column. For successful results reason is None. With fewer than 3 finite pairs, or when one score is constant, the statistics are NA and reason explains why.
 
-## 统计与图的读法
+## How to read the statistics and plots
 
-- 只使用两列都有限的同一批细胞计算相关性及样本均值；NaN/inf 不补 0。无有效配对的样本均值为 NA，并保留 n_cells=0。
-- 缺失 group/sample 的细胞保留在完整表中，只从相应汇总中排除，并警告。未观察到的分类水平不人为生成汇总行。
-- 每个样本均值等权，不按细胞数加权；celltype 内不同样本细胞数不平衡不会自动变为样本权重。
-- 样本均值按 R `mean()` 算法计算（long double 顺序累加，再做一次修正），使离散 UCell 评分产生的精确并列（相同样本均值）与 R 一致地保留到 Spearman 样本相关中。`sample_scores` 行顺序与 R 相同：先按分组列、再按样本列，在有效细胞中按首次出现顺序嵌套排列。
-- R oracle（`tests/test_ucell_r_oracle.py`，参考 R 4.6.2 环境的 UCell 2.18.0）：细胞评分、样本均值、细胞级和样本级 correlation/r²/p 均一致（评分 1e-12，相关表 1e-9）。
-- 细胞级 p 只是 nominal 描述性检验，不作为独立生物学重复的证据。样本级解释要求 sample_column 对应适当独立生物学单位；重复患者／配对测量需另用相应模型。
-- Spearman 使用 average ties 和 SciPy 的渐近 t 近似 p，接近 R `cor.test(..., exact=FALSE)` 的业务合同；小样本 p 需谨慎，不宣称完整 R/UCell 逐点等价。p_value 为双侧原始 p，不自动作多重检验校正。
-- `r_squared` 始终为同一批观测的 Pearson r²，即带截距一元线性拟合 R²，**不是 Spearman rho²**。Spearman 图标 rho+p；Pearson 图标 R²+p；原始表保留带方向的 correlation。
-- 灰点是细胞或样本均值；红线只是无置信带线性视觉趋势，不是 Spearman 模型。不可定义组标 NA、不拟合线。绘图读取已有统计量，不重算评分或相关检验。
-- 重叠基因、共享表达排名和细胞群混合本身都可能造成相关性；相关性不代表因果。
+- Correlation and sample means use only the same set of cells where both columns are finite; NaN/inf are not filled with 0. A sample with no valid pairs has an NA mean and keeps n_cells=0.
+- Cells with a missing group/sample stay in the full table and are excluded only from the matching summaries, with a warning. No summary rows are created for categorical levels that are not observed.
+- Each sample mean has equal weight and is not weighted by cell number; imbalanced cell numbers between samples within a celltype do not become sample weights automatically.
+- Sample means are computed with R's `mean()` algorithm (sequential long-double accumulation followed by one correction), so exact ties (identical sample means) produced by discrete UCell scores are kept in the Spearman sample correlation the same way as in R. The row order of `sample_scores` is the same as R: first by the grouping columns, then by the sample column, nested in order of first appearance among valid cells.
+- R oracle (`tests/test_ucell_r_oracle.py`, with UCell 2.18.0 in the reference R 4.6.2 environment): cell scores, sample means, and cell-level and sample-level correlation/r²/p all agree (scores 1e-12, correlation tables 1e-9).
+- The cell-level p is only a nominal descriptive test and is not evidence from independent biological replicates. Sample-level interpretation requires sample_column to correspond to a suitable independent biological unit; repeated patients/paired measurements need an appropriate separate model.
+- Spearman uses average ties and SciPy's asymptotic t approximation for p, which is close to the business contract of R `cor.test(..., exact=FALSE)`. Be careful with p for small samples; no full point-by-point equivalence with R/UCell is claimed. p_value is the two-sided raw p, with no automatic multiple-testing correction.
+- `r_squared` is always the Pearson r² of the same set of observations, that is the R² of a simple linear fit with intercept; it **is not Spearman rho²**. Spearman plots show rho+p; Pearson plots show R²+p; the raw table keeps the signed correlation.
+- Grey points are cells or sample means. The red line is only a visual linear trend without a confidence band; it is not a Spearman model. Groups where the statistic is undefined are labelled NA and get no fitted line. Plotting reads the existing statistics and does not recompute scores or correlation tests.
+- Overlapping genes, shared expression rankings and mixing of cell populations can all create correlation by themselves; correlation does not mean causation.
 
-## 验证边界
+## Validation limits
 
-合成专项覆盖 dense/CSR/CSC、layer/raw、官方 pyUCell 单次调用对照、SciPy 数值和独立秩定义核验、配对缺失、有效 0、不同样本细胞数、恒定／空结果、嵌套 metadata 不变、门面、`>>>` 与实际绘图。
-没有运行真实科研数据，也没有重新运行 R UCell 端到端参考；不是完整项目 suite 或全平台发布验证。
+The synthetic targeted tests cover dense/CSR/CSC, layer/raw, a single-call comparison with official pyUCell, SciPy values and an independent check of the rank definition, missing pairs, valid 0, different cell numbers per sample, constant/empty results, unchanged nested metadata, the facade, `>>>` and actual plotting.
+No real research data was run, and the R UCell end-to-end reference was not rerun; this is not a full project suite or a full-platform release validation.

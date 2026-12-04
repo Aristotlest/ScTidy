@@ -115,7 +115,7 @@ no identical tied-anchor claim is made. Full SVD has sign/basis freedom; tests
 align signs only on fixtures with distinct singular values. No RNG is used by
 native exact mode. Seurat approximate PCA and Annoy have RNG/backend effects.
 
-Python uses exact 代替 R 默认近似，接近 R 而非逐位一致: full PCA and exact
+Python uses exact methods instead of R's default approximations, so results are close to R but not bit-identical: full PCA and exact
 neighbors replace R's default approx.pca=TRUE and nn.method='annoy'.
 `run_seurat_label_transfer` defaults to `features=None`, `k_filter=200`, matching
 the R wrapper; `find_transfer_anchors` keeps its disabled-filter default.

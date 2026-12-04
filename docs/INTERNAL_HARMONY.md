@@ -1,26 +1,26 @@
-# 内置 Harmony 源码闭包
+# Built-in Harmony source closure
 
-## 范围与入口
+## Scope and entry point
 
-生产入口仍为 `sc_integration.run_harmony`（wrapper 方法 `ScTidyObject.RunHarmony`），从 `_vendor.harmony.harmony` 调用固定 **harmonypy 0.0.10** 算法。内部 `UPSTREAM_VERSION` 替代外部 distribution metadata 查询；不再要求能导入外部 `harmonypy`。NumPy、pandas、SciPy、scikit-learn、AnnData 等科学依赖仍保留，未安装、卸载或修改环境。
+The production entry point is still `sc_integration.run_harmony` (wrapper method `ScTidyObject.RunHarmony`). It calls the pinned **harmonypy 0.0.10** algorithm from `_vendor.harmony.harmony`. The internal `UPSTREAM_VERSION` replaces the query of external distribution metadata, and importing an external `harmonypy` is no longer required. Scientific dependencies such as NumPy, pandas, SciPy, scikit-learn and AnnData are still kept; nothing was installed, uninstalled or changed in the environment.
 
-`_vendor/harmony/harmony.py` 与固定归档中的文件逐字节相同，仅包含原四个算法定义 `run_harmony`、`Harmony`、`safe_entropy`、`moe_correct_ridge` 及原 imports/logger。未纳入 lisi 或上游完整包。KMeans、inv、熵、块更新、dtype、收敛及随机化行为均未调整；原 logger 重复加载可增加 handler 的行为也未清理。
+`_vendor/harmony/harmony.py` is byte-for-byte identical to the file in the pinned archive. It contains only the original four algorithm definitions `run_harmony`, `Harmony`, `safe_entropy` and `moe_correct_ridge`, plus the original imports/logger. lisi and the full upstream package are not included. KMeans, inv, entropy, block updates, dtype, convergence and randomization behaviour are not adjusted. The original behaviour where reloading the logger can add handlers has not been cleaned up either.
 
-现有 batch factorization、输入检查、copy/inplace、失败原子性、RNG 恢复与 metadata contracts 均保留。provenance 仍记录 `backend='harmonypy'`、`backend_version='0.0.10'` 及既有字段；归档来源另外记录在 manifest，不更改业务 metadata schema。不提供多线程全局 RNG 隔离保证。
+The existing batch factorization, input checks, copy/inplace, failure atomicity, RNG restoration and metadata contracts are all kept. provenance still records `backend='harmonypy'`, `backend_version='0.0.10'` and the existing fields. The archive source is recorded separately in the manifest, and the business metadata schema is not changed. There is no guarantee of global RNG isolation under multithreading.
 
-## 来源与许可证
+## Source and license
 
-固定来源、归档 hash、源码 hash 和许可证 hash 见 `_vendor/harmony/SOURCE_MANIFEST.json`。
+The pinned source, archive hash, source hash and license hash are in `_vendor/harmony/SOURCE_MANIFEST.json`.
 
 - archive SHA256: `27bd39a6f9ada1708ffa577e46c9b7363d1e2fd62740e477ce11fd61819a54df`
 - harmony.py SHA256: `4ae9995b5425bff9f998b41cd842aa816e4131af69f1251d90b4cd4b728b6105`
 - LICENSE SHA256: `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986`
 
-源码版权头和完整 GPL-3.0-or-later 许可证原样保留在 vendor 目录。项目根许可证未更改。组合分发须满足 GPL 兼容性、对应源码及相关义务；技术验证不等于法律结论。
+The source copyright header and the full GPL-3.0-or-later license are kept as they are in the vendor directory. The project root license is unchanged. Combined distribution must meet GPL compatibility, corresponding-source and related obligations; technical validation is not a legal conclusion.
 
-## 验证与复现
+## Validation and reproduction
 
-仅使用小型合成输入。`tests/test_internal_harmony.py` 的 oracle 按以下顺序解析：(1) `HARMONY_EVIDENCE_DIR` 下的固定 source archive（harmonypy-0.0.10.tar.gz，SHA256 校验）；(2) 否则使用已安装的 harmonypy 发行包，仅当版本恰为 0.0.10 且 `harmonypy/harmony.py` 字节与固定 wheel RECORD 哈希（`sha256=SumZW1Qlv_n5mLQc2EKqgW5BMa9p8SUdkLTNS3KLYQU`，12783 字节）及已安装 RECORD 条目一致时接受；(3) 两者皆无时明确 skip。oracle 源码在独立 namespace 中执行，不 import harmonypy，不下载。adapter 全等价测试以 oracle 替换当前 adapter 导入的 vendored backend 运行，与未替换运行逐项精确比较（history 时间戳以固定时钟消除）。接入前 adapter 备份 `sc_integration.py.before` 的历史源码比对与历史 adapter 分支已在版本统一 U1（2026-11-26）退役。
+Only small synthetic inputs are used. The oracle of `tests/test_internal_harmony.py` is resolved in this order: (1) the pinned source archive under `HARMONY_EVIDENCE_DIR` (harmonypy-0.0.10.tar.gz, checked by SHA256); (2) otherwise the installed harmonypy distribution, accepted only if its version is exactly 0.0.10 and the bytes of `harmonypy/harmony.py` match both the pinned wheel RECORD hash (`sha256=SumZW1Qlv_n5mLQc2EKqgW5BMa9p8SUdkLTNS3KLYQU`, 12783 bytes) and the installed RECORD entry; (3) if neither is available, an explicit skip. The oracle source runs in a separate namespace; harmonypy is not imported and nothing is downloaded. The full adapter equivalence test runs with the oracle replacing the vendored backend imported by the current adapter, and compares every item exactly with an unreplaced run (history timestamps are removed with a fixed clock). The historical source comparison with the pre-integration adapter backup `sc_integration.py.before` and the historical adapter branch were retired in version unification U1 (2026-11-26).
 
 ```bash
 # HARMONY_EVIDENCE_DIR=<directory with the pinned archive> is optional (see above)
@@ -28,10 +28,10 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREA
 timeout 110s python -B tests/test_internal_harmony.py
 ```
 
-生产测试比较 archive namespace oracle 全状态、输出和 shape/dtype，包括多 seed、默认/显式 nclust、参数、受限迭代及默认迭代/收敛设置。覆盖 AnnData/ScTidyObject、copy/inplace、轴、嵌套 metadata、失败/RNG/输入边界。fresh process 在实际正式入口运行前阻断外部 harmonypy import 与版本查询，并确认模块来自生产路径。测试 mock 已改指内部模块，固定版本拒绝分支也保留测试。
+Production tests compare the full state, outputs and shape/dtype against the archive-namespace oracle, including multiple seeds, default/explicit nclust, parameters, limited iterations and the default iteration/convergence settings. They cover AnnData/ScTidyObject, copy/inplace, axes, nested metadata, and failure/RNG/input boundaries. A fresh process blocks external harmonypy imports and version queries before the actual public entry point runs, and confirms that the module comes from the production path. Test mocks now point to the internal module, and the test for the pinned-version rejection branch is also kept.
 
-不运行下游 neighbors/UMAP 或自定义 Scanpy PCA 链；未使用真实数据，不声明生物学有效性、跨硬件/依赖版本一致性、性能或 R Harmony parity。官方直接输入带未观测类别的 categorical batch 的 shape bug 保留（archive 与生产实现同样失败）；adapter 原有 factorization 不受此输入形式影响。
+Downstream neighbors/UMAP and custom Scanpy PCA chains are not run. No real data is used, and there is no claim of biological validity, consistency across hardware/dependency versions, performance, or R Harmony parity. The official shape bug when a categorical batch with unobserved categories is passed directly is kept (the archive and the production implementation fail in the same way); the adapter's existing factorization is not affected by this input form.
 
-## 边界
+## Boundaries
 
-只内置 Harmony 固定最小闭包。GSVA 等依赖 R/Bioconductor 对象语义、方法选择或大型依赖链的组件不适合按此方式直接内置，继续使用显式外部后端与版本/输入合同。
+Only the pinned minimal closure of Harmony is built in. Components such as GSVA that depend on R/Bioconductor object semantics, method choices or large dependency chains are not suitable for direct built-in inclusion this way; they continue to use explicit external backends with version/input contracts.

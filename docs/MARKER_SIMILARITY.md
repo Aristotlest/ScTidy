@@ -7,40 +7,40 @@ result = compare_marker_sets(query, reference, background=common_tested_genes,
                              min_shared_genes=3)
 ```
 
-这是两张 marker 表的**描述性相似度**，不做自动细胞注释、不返回 p 值/FDR，不作患者、细胞重复或来源推断。不调用 ORA，不修改输入、不保存文件、不绘图。
+This is a **descriptive similarity** between two marker tables. It does not annotate cells automatically, does not return p values/FDR, and does not make inferences about patients, cell replicates or origin. It does not call ORA, does not modify the input, does not save files and does not plot.
 
-## 输入和背景
+## Input and background
 
-两侧均为 pandas DataFrame，必需规范列为 `cluster, gene_id, adjusted_p_value, pct_1, pct_2, avg_log2_fc`，与 `find_all_markers(method='seurat')` 输出列同名，可直接传入；额外元数据不参与计算且不修改。不会猜测列名。其他来源的表须由调用者明确 rename 到上述列名；两种 method 的数值定义不同（见 [MARKERS.md](MARKERS.md)），比较时须注明所用 method。若只传 top 截断表，必须披露，不能称为完整 marker 集。
+Both sides are pandas DataFrames. The required canonical columns are `cluster, gene_id, adjusted_p_value, pct_1, pct_2, avg_log2_fc`, the same names as the output columns of `find_all_markers(method='seurat')`, so that output can be passed in directly. Extra metadata does not enter the calculation and is not modified. Column names are never guessed. Tables from other sources must be renamed explicitly to the column names above by the caller. The two methods define the values differently (see [MARKERS.md](MARKERS.md)), so state which method was used when comparing. If you pass only a top-truncated table, you must disclose it; it cannot be called a complete marker set.
 
-`cluster/gene_id` 是非空字符串；字面 `NA`、`001` 原样保留。每侧 `cluster×gene_id` 重复直接拒绝（即使最终会过滤）。数值字段须为实数；adjusted_p_value/pct_1/pct_2 在 [0,1]，avg_log2_fc 允许负数和有效 0。bool、complex、Inf、数字字符串拒绝；数值 NA 行排除，支持表明确逐字段原因，不填 0。
+`cluster/gene_id` are non-empty strings; literal `NA` and `001` are kept as they are. A duplicate `cluster×gene_id` on either side is rejected immediately (even if it would be filtered out later). Numeric fields must be real numbers; adjusted_p_value/pct_1/pct_2 are in [0,1], and avg_log2_fc allows negative values and a valid 0. bool, complex, Inf and numeric strings are rejected. Rows with numeric NA are excluded, the support table gives the reason field by field, and nothing is filled with 0.
 
-`background` 必须显式提供两次 marker 检测**共同可检验基因**的有限、有长度集合，非空字符串 ID，重复去重，精确匹配，不转换大小写或物种。拒绝单个字符串、字典、无长度生成器。背景来源由调用者负责，函数不能验证真实 tested-gene 来源；不把 marker 并集冒充背景，也不将背景用作推断分母。先限制背景，再按严格 `p_val_adj < adjusted_p_value_cutoff` 和 `pct_1 > min_fraction` 筛选，不附加正 FC 筛选。
+`background` must be given explicitly as a finite collection with a length, containing the **genes that could be tested in both marker runs**. IDs are non-empty strings; duplicates are removed; matching is exact, with no case or species conversion. A single string, a dict or a generator without a length is rejected. The caller is responsible for the source of the background; the function cannot verify the real tested-gene source. The union of markers is never presented as the background, and the background is not used as a denominator for inference. The background restriction is applied first, then filtering by strict `p_val_adj < adjusted_p_value_cutoff` and `pct_1 > min_fraction`; no extra positive-FC filter is added.
 
-## 定义与边界
+## Definitions and limits
 
-每个原始 query group × reference group 均输出，筛后空组保留。query 按首次出现顺序；每个 query 内 composite 降序、NA 末尾，同分保持 reference 首次出现顺序。空输入表（零原始组）得到零行 Cartesian 结果，仍有固定列。
+Every original query group × reference group pair is output, and groups that are empty after filtering are kept. Queries are in order of first appearance. Within each query, rows are sorted by composite descending with NA last, and ties keep the order of first appearance of the reference. An empty input table (zero original groups) gives a zero-row Cartesian result that still has the fixed columns.
 
-- `jaccard_raw = intersection / union`。一侧空或零交集为合法 0；两侧空为 NaN，`jaccard_reason=both_empty`。
-- `spearman` 使用 SciPy `spearmanr`，先按 gene_id 键匹配共同基因 avg_log2_fc；`weighted_raw = spearman × common/min(query_size,reference_size)`。common < `min_shared_genes`（默认 3，须为正整数）时 `weighted` 为 0、`spearman` 为 NaN，原因 `shared_below_minimum`；不能解释为支持零相关。任一侧共同基因 FC 常量时 `spearman` 为 NaN、`weighted` 为 0（R `cor()` 对常量向量给 NA，helper 保留 0），原因 `constant_common_log2fc`；其他非有限 rho 为 0，原因 `nonfinite_correlation`。真实负相关、零相关保留。
-- `top_match_raw`：按 `abs(pct_1-pct_2)` 降序，同分按各侧原始输入顺序稳定取前 top_n。两侧 top 的交集数除以**固定 top_n**，不是实际集合大小；默认 10，空集给 0。
-- `jaccard/weighted/top_match` 各自先 round 到 3 位，再对三项均值 round 到 3 位，得到 `composite_score`。任一项 NA 则 composite NA，不删除 NA 求均值。
+- `jaccard_raw = intersection / union`. One side empty or a zero intersection is a valid 0; both sides empty is NaN with `jaccard_reason=both_empty`.
+- `spearman` uses SciPy `spearmanr`, first matching the avg_log2_fc of common genes by gene_id key; `weighted_raw = spearman × common/min(query_size,reference_size)`. When common < `min_shared_genes` (default 3, must be a positive integer), `weighted` is 0 and `spearman` is NaN with reason `shared_below_minimum`; this must not be read as support for zero correlation. When the FC of common genes is constant on either side, `spearman` is NaN and `weighted` is 0 (R `cor()` gives NA for a constant vector, and the helper keeps 0), with reason `constant_common_log2fc`. Other non-finite rho values become 0 with reason `nonfinite_correlation`. Real negative and zero correlations are kept.
+- `top_match_raw`: sorted by `abs(pct_1-pct_2)` descending; ties keep the original input order of each side (stable), and the first top_n are taken. The size of the intersection of the two top sets is divided by the **fixed top_n**, not by the actual set size. Default 10; an empty set gives 0.
+- `jaccard/weighted/top_match` are each rounded to 3 digits first, and then the mean of the three is rounded to 3 digits to give `composite_score`. If any term is NA, composite is NA; NA values are not dropped before taking the mean.
 
-舍入使用 NumPy ties-to-even；提供 raw 三项用于审计。参考 `r_scripts/havent_revised/marker_similarity_.R` 第 3–77 行，保留其公式但明确修正空组保留和无效值行为。没有执行 R oracle，不宣称 R/Python 逐位一致：非 tie 原语测试绝对容差 1e-12；3 位舍入在十进制半值/浮点邻域允许跨实现差 0.001（包括 composite），需用 raw 值核查，不能用此容差掩盖定义变化。
+Rounding uses NumPy ties-to-even; the three raw terms are provided for audit. The reference is lines 3–77 of `r_scripts/havent_revised/marker_similarity_.R`. Its formulas are kept, but the behaviour for keeping empty groups and for invalid values is explicitly corrected. No R oracle was run, and there is no claim of bit-identical R/Python results. Non-tie primitive tests use an absolute tolerance of 1e-12. Rounding to 3 digits may differ by 0.001 between implementations near decimal half values/floating-point neighbours (including composite); check against the raw values, and do not use this tolerance to hide a change of definition.
 
-## 返回值
+## Return value
 
-普通 named dict：
+A plain named dict:
 
-- `statistics`：pair、两侧 size、intersection/union、top_intersection、spearman、两个分量 reason、raw 三项、舍入三项、composite_score。intersection 同时是 common 支持量，不重复加列。
-- `support`：每个原始输入行的 side、row_position（0-based 位置，不是原 index）、cluster、gene_id、in_background、included、reason。多个排除原因以分号串联。
-- `parameters`：实际阈值、top_n、min_shared_genes、去重背景大小及未验证的来源声明、公式、方向和舍入规则。
-- `diagnostics`：group_counts 的 raw/background/filtered 数量、pairs、estimated_working_mib 和预算说明。
+- `statistics`: pair, the size of each side, intersection/union, top_intersection, spearman, the reasons of the two components, the three raw terms, the three rounded terms and composite_score. intersection is also the common support count, so no duplicate column is added.
+- `support`: for each original input row, side, row_position (0-based position, not the original index), cluster, gene_id, in_background, included and reason. Several exclusion reasons are joined by semicolons.
+- `parameters`: the actual thresholds, top_n, min_shared_genes, the de-duplicated background size and the unverified source declaration, the formulas, directions and rounding rules.
+- `diagnostics`: raw/background/filtered counts from group_counts, pairs, estimated_working_mib and a note on the budget.
 
-## 规模与验证
+## Scale and validation
 
-只适用于小规模 marker 表。合计输入最多 1,000,000 行；背景最多 1,000,000 个输入 ID；Cartesian 最多 100,000 pairs。复制/构造结果前拒绝超限。额外预估：规范列 deep memory × 4 + 每输入行 512 bytes + 每 pair 2048 bytes，不得超过 512 MiB（1 MiB=2²⁰ bytes）。这是工作/输出前置估计，**不是硬 RSS 限制**，不覆盖无关 metadata、解释器、SciPy 内部开销或所有 Python 对象开销；原表已由调用者分配。无法依赖它作严格内存隔离。
+Suitable only for small marker tables. Combined input is at most 1,000,000 rows; the background is at most 1,000,000 input IDs; the Cartesian product is at most 100,000 pairs. Inputs over the limits are rejected before results are copied/built. Additional estimate: deep memory of the canonical columns × 4 + 512 bytes per input row + 2048 bytes per pair, which must not exceed 512 MiB (1 MiB=2²⁰ bytes). This is an up-front estimate of working/output memory, **not a hard RSS limit**. It does not cover unrelated metadata, the interpreter, SciPy internal overhead or all Python object overhead; the original tables are already allocated by the caller. It cannot be relied on for strict memory isolation.
 
-合成测试：`tests/test_marker_similarity.py`，包含成熟 SciPy 直接 oracle、已知算例、严格边界/NA/背景计数、空组、常量/负值/零相关、feature 重排、stable top、固定分母、舍入排序、拒绝无效输入、前置预算、输入不变/无 IO，以及两项增量 inventory 检查。
+Synthetic tests: `tests/test_marker_similarity.py`. They include a direct oracle from mature SciPy, known worked examples, strict boundaries/NA/background counts, empty groups, constant/negative/zero correlation, feature reordering, stable top, the fixed denominator, rounding and sorting, rejection of invalid input, the up-front budget, unchanged input/no IO, and two incremental inventory checks.
 
-Notebook：`notebooks/marker_similarity_validation.ipynb`，仅线性合成验证，主解释器实际执行。EMT signed-z 的真实签名与 EMT KS 的签名/方向/ties/有限样本语义仍是独立未关闭缺口，不在本函数内实现，也不等待它们才使用本函数。
+Notebook: `notebooks/marker_similarity_validation.ipynb`, linear synthetic validation only, actually executed with the main interpreter. The real signature for EMT signed-z, and the signature/direction/ties/finite-sample semantics of EMT KS, are still separate open gaps. They are not implemented in this function, and using this function does not need to wait for them.

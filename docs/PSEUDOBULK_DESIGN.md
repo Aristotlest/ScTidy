@@ -1,8 +1,8 @@
-# 显式复杂设计 pseudobulk DE
+# Explicit complex-design pseudobulk DE
 
-`pseudobulk_design` 是独立薄适配层，DESeq2 路线（`method='deseq2'`；已弃用别名 `'pydeseq2'` 结果相同并发出 FutureWarning）调用内置原生 DESeq2 1.54.0 移植 `sctidy._vendor.deseq2`（不导入 PyDESeq2，见 [API_REFERENCE.md](API_REFERENCE.md) differential_expression 一节）。`run_pseudobulk_de`（含 `design_mode='subject_fixed_effect'` 配对设计）是独立入口，本模块不改变它。仅合成数据自测，不等于真实科研数据验证或因果证据。
+`pseudobulk_design` is a separate thin adapter layer. Its DESeq2 route (`method='deseq2'`; the deprecated alias `'pydeseq2'` gives the same results and issues a FutureWarning) calls the built-in native DESeq2 1.54.0 port `sctidy._vendor.deseq2` (PyDESeq2 is not imported; see the differential_expression section of [API_REFERENCE.md](API_REFERENCE.md)). `run_pseudobulk_de` (including the paired design `design_mode='subject_fixed_effect'`) is a separate entry point, and this module does not change it. Self-tests use only synthetic data; this is not validation on real research data and not causal evidence.
 
-## API 与数据边界
+## API and data boundaries
 
 ```python
 build_pseudobulk_design(samples, *, condition, biological_unit, design_mode,
@@ -14,21 +14,21 @@ run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit,
     min_count=10, min_samples=2, alpha=0.05, max_values=1000000)
 ```
 
-- `pb` 是原生内存 AnnData，已按 sample×group 聚合的非负整数 counts；不是 cells 当作重复。`source` 显式选择 `X`、现有 `layer:<key>` 或 `raw`，不推断计数来源、不自动登记或改登记。来源声明不替代计数合法性验证。`raw` 保留独立原始 feature 轴。
-- `group` 是所选 group 的 exact string 值；`condition`、`biological_unit`、`sample_column`、`groupby` 是互异的 metadata 列名。所选 group 内 sample ID 必须唯一，角色列必须是非缺失非空字符串。biological_unit 必须来自真实实验设计；接口无法识破把技术库/细胞重新命名成“独立主体”的错误声明。
-- `design` 是实数非 bool DataFrame，**index 是 exact sample_id 值**（或显式 sample_column 值），不是 AnnData obs_names 或行位置。必须覆盖所选 group 的全部样本且没有额外样本；允许顺序不同，内部按 ID 对齐，不静默丢弃行。列名为唯一非空字符串，支持标点和 Unicode，不解释为公式。列不能重复，值不能 NA/非有限/复数/字符串。
-- `contrast` 仅接受 named numeric Series/dict，必须将每个 design column **恰好命名一次，包括显式零**。不将缺省项补零、不接收位置向量、不模糊匹配。正 LFC 为 `contrast @ log2(coefficients)`；反转整个向量反转 LFC 和 Wald stat，不改变 SE/p/padj。
-- `design_mode` 必须显式为 `independent` 或 `subject_fixed_effect`。独立模式禁止重复 biological_unit。每个观察条件至少有两个不同 biological units；这是硬下限，不是充分功效。
+- `pb` is a native in-memory AnnData of non-negative integer counts already aggregated by sample×group; cells are not treated as replicates. `source` explicitly selects `X`, an existing `layer:<key>` or `raw`. The counts source is not inferred, and the registry is not filled in or changed automatically. A source declaration does not replace validation that the counts are valid. `raw` keeps its own original feature axis.
+- `group` is the exact string value of the selected group. `condition`, `biological_unit`, `sample_column` and `groupby` are distinct metadata column names. Within the selected group, sample IDs must be unique, and the role columns must be non-missing, non-empty strings. biological_unit must come from the real experimental design; the interface cannot detect a false declaration that renames technical libraries/cells as "independent subjects".
+- `design` is a real, non-bool DataFrame whose **index is the exact sample_id values** (or the explicit sample_column values), not AnnData obs_names or row positions. It must cover all samples of the selected group with no extra samples. The order may differ; rows are aligned internally by ID and none are dropped silently. Column names are unique non-empty strings; punctuation and Unicode are supported, and they are not interpreted as a formula. Columns must not repeat, and values must not be NA/non-finite/complex/strings.
+- `contrast` accepts only a named numeric Series/dict, which must name every design column **exactly once, including explicit zeros**. Omitted entries are not filled with zero, positional vectors are not accepted, and there is no fuzzy matching. A positive LFC is `contrast @ log2(coefficients)`. Reversing the whole vector reverses the LFC and the Wald stat, and does not change SE/p/padj.
+- `design_mode` must be given explicitly as `independent` or `subject_fixed_effect`. Independent mode forbids repeated biological_unit values. Each observed condition needs at least two different biological units; this is a hard minimum, not sufficient power.
 
-## Builder：有界编码，不执行 formula
+## Builder: bounded encoding, no formula execution
 
-`samples` 必须已经显式选成单个 group，一行一个 sample，包含上述四个角色。返回一个命名 dict，仅含两个不同表：`design_matrix` 和 `column_mapping`。不返回 counts 副本。
+`samples` must already be explicitly selected to a single group, with one row per sample and the four roles above. It returns a named dict with only two different tables: `design_matrix` and `column_mapping`. No copy of the counts is returned.
 
-`categorical_references` 是 term→observed reference 的映射，必须包含 condition。每个分类 term 都必须显式给 reference；其余**已观察** levels 按 exact string 排序，不依赖输入行顺序或未使用 categorical levels。`numeric_terms` 是明确列名列表，保留原数值、不中心化/标准化。所有 term 主效应加 intercept。常数或共线项显式失败，不自动移除。
+`categorical_references` is a term→observed reference mapping and must include condition. Every categorical term must be given a reference explicitly; the other **observed** levels are sorted by exact string, independent of input row order or unused categorical levels. `numeric_terms` is an explicit list of column names; the original numeric values are kept, with no centering/standardization. All term main effects are added with an intercept. Constant or collinear terms fail explicitly and are not removed automatically.
 
-`interactions=[('condition', 'batch'), ('condition', 'age')]` 只支持两个不同已声明非主体 term 的乘积；两侧所有编码列两两相乘。禁止重复/反向重复、未知 term、自交互、主体交互与高阶式。分类/数值 term 不能与 sample/group/biological_unit 角色冲突，subject 只由重复模式显式添加。
+`interactions=[('condition', 'batch'), ('condition', 'age')]` supports only the product of two different declared non-subject terms; every encoded column on one side is multiplied by every encoded column on the other. Duplicates/reversed duplicates, unknown terms, self-interactions, subject interactions and higher-order terms are forbidden. Categorical/numeric terms must not conflict with the sample/group/biological_unit roles; subject is added explicitly only by the repeated mode.
 
-内部列名 `intercept`、`c0_0`、`n0`、`i0_0_0` 等避免用户名字碰撞。mapping 的 `term/level/reference` 保留原名/水平，interaction 的 `left/right` 指向 mapping 中的主效应编码列。不要凭位置猜 contrast；检查 mapping 再明确赋权。可直接绕过 builder 提交自己验证过的 numeric design。
+Internal column names such as `intercept`, `c0_0`, `n0` and `i0_0_0` avoid collisions with user names. In the mapping, `term/level/reference` keep the original names/levels, and `left/right` of an interaction point to the main-effect encoded columns in the mapping. Do not guess the contrast from positions; check the mapping and then assign weights explicitly. You can bypass the builder and pass in a numeric design that you have validated yourself.
 
 ```python
 built = build_pseudobulk_design(
@@ -44,29 +44,29 @@ result = run_pseudobulk_design_de(
     design_mode='independent', design=design, contrast=contrast)
 ```
 
-对 A/B/C reference=A 的 builder，mapping 若确认 `c0_0=B-A, c0_1=C-A`，则 `C-(A+B)/2` 的权重为 `c0_0=-0.5, c0_1=1`，其余列为零。含交互的条件主效应是另一分类 term 参考水平/数值 term=0 处的条件效应，不自动解释为 marginal effect。
+For a builder with A/B/C and reference=A, if the mapping confirms `c0_0=B-A, c0_1=C-A`, then the weights for `C-(A+B)/2` are `c0_0=-0.5, c0_1=1`, with all other columns zero. With interactions, the condition main effect is the condition effect at the reference level of the other categorical term / at numeric term=0; it is not automatically interpreted as a marginal effect.
 
-## 主体固定效应与 incomplete repeated designs
+## Subject fixed effects and incomplete repeated designs
 
-重复模式 builder 要求 `subject_reference` 是已观察主体 ID，加入 reference-coded subject 主效应。不能通过 flag 把一个独立设计冒称主体固定效应：runner 验证**每个主体 indicator 都在 supplied design column space 中**（lstsq 重构，rtol/atol=1e-8）；因此允许等价的可逆重参数化，而非依赖列名猜主体。contrast 必须对纯主体 nuisance shifts 不敏感，不能检验主体差异本身。
+The repeated-mode builder requires `subject_reference` to be an observed subject ID, and adds reference-coded subject main effects. A flag cannot turn an independent design into a claimed subject fixed effect: the runner checks that **every subject indicator is in the supplied design column space** (lstsq reconstruction, rtol/atol=1e-8). So equivalent invertible reparameterizations are allowed, instead of guessing subjects from column names. The contrast must be insensitive to pure subject nuisance shifts; it cannot test the subject differences themselves.
 
-同一 biological_unit×condition 多行视为未解决的技术/重复测量结构，拒绝；不自动聚合或选择一行。至少两个主体在不同条件重复测量。允许不完整条件覆盖，**不要求 complete pairs，也不补伪零或删主体**，但必须通过以下全部检验：
+Several rows for the same biological_unit×condition are treated as an unresolved technical/repeated-measurement structure and rejected; they are not aggregated automatically and no single row is picked. At least two subjects must be measured repeatedly under different conditions. Incomplete condition coverage is allowed: **complete pairs are not required, no fake zeros are filled in, and no subjects are dropped**. But all of the following checks must pass:
 
-1. 设计 full column rank、residual_df=n_samples-n_columns>0、列空间包含 intercept。
-2. contrast finite、nonzero、长度/命名精确并在 row space 可估。
-3. 每个观察条件至少两个不同主体。
-4. 删除任意**一个完整 biological_unit**后的设计仍能估计该 contrast。这是保守的最小独立支持检查，拒绝“整体 full rank 但效应只由一个主体/唯一 bridge 支撑”的伪重复；不是 jackknife 推断或功效估计。某些数学可估但独立支持不足的 incomplete designs 会被明确拒绝。
+1. The design has full column rank, residual_df=n_samples-n_columns>0, and the column space contains the intercept.
+2. The contrast is finite, non-zero, has the exact length/names, and is estimable in the row space.
+3. Each observed condition has at least two different subjects.
+4. After removing any **one complete biological_unit**, the design can still estimate the contrast. This is a conservative minimum check of independent support. It rejects pseudo-replication where "the design has full rank overall but the effect is supported by only one subject/a single bridge". It is not jackknife inference or a power estimate. Some incomplete designs that are mathematically estimable but lack independent support are rejected explicitly.
 
-主体固定效应是负二项均值模型中的 nuisance effects，**不是 mixed/random effects，不建模任意主体内协方差**。残余相关、时间结构、携带效应、个体斜率或方差异质性不由此自动解决；不适合时应另选有依据的方法，而非使用此接口声称已控制。subject-level 不随条件变化的 covariate 与主体固定效应共线时拒绝；condition 完全与主体/批次混淆同样拒绝。对 ill-conditioned 矩阵的 rank 判断使用 NumPy 数值容差，不保证所有极端尺度稳定性，调用方需合理选择单位。
+Subject fixed effects are nuisance effects in the negative binomial mean model; they **are not mixed/random effects and do not model arbitrary within-subject covariance**. Residual correlation, time structure, carryover effects, individual slopes or heterogeneous variance are not solved automatically by this. When it does not fit, choose another well-founded method instead of using this interface to claim they are controlled. A subject-level covariate that does not change with condition is collinear with the subject fixed effects and is rejected; a condition fully confounded with subject/batch is rejected as well. The rank decision for ill-conditioned matrices uses NumPy numerical tolerances and does not guarantee stability at every extreme scale; the caller should choose sensible units.
 
-## 后端、结果与资源
+## Backend, results and resources
 
-runner 返回**单个** DataFrame：`feature_id, base_mean, log2_fold_change, lfc_se, stat, p_value, fdr, passed_filter`，按原 source feature 顺序，保留原 ID。未通过 min_count/min_samples 的 feature 仍在结果中，六个统计量为真实缺失 NaN。通过 count filter 不代表后端可检验或显著；Cook/independent filtering 引入的 NA 保留。BH 范围仅当前 group/contrast 后端可检验/独立过滤集合，不跨多次调用。
+The runner returns a **single** DataFrame: `feature_id, base_mean, log2_fold_change, lfc_se, stat, p_value, fdr, passed_filter`, in the original source feature order and with the original IDs. Features that fail min_count/min_samples stay in the result, with the six statistics as real missing NaN. Passing the count filter does not mean the backend can test the feature or that it is significant; NA introduced by Cook's/independent filtering is kept. BH covers only the set that the current group/contrast backend can test and that passes independent filtering; it does not span multiple calls.
 
-严格复用现有整数/非有限/非负/int64 overflow 验证（含非规范 sparse 重复存储保守总和上限），原 library 和过滤后 library 全零均失败。`max_values` 在访问/稠密化选中 counts 前按 selected samples×**全部 source features** 检查，不是进程总内存/RSS 上限；过滤后矩阵才 dense 交给后端。设计矩阵本身是用户提供的 dense 小表，不在该 counts 元素预算中。
+The existing integer/non-finite/non-negative/int64 overflow validation is reused strictly (including the conservative total upper limit for non-canonical sparse duplicate storage). Both an all-zero original library and an all-zero library after filtering fail. `max_values` is checked as selected samples × **all source features** before the selected counts are accessed/densified; it is not a limit on total process memory/RSS. Only the filtered matrix is made dense and passed to the backend. The design matrix itself is a small dense table provided by the user and is not part of this counts element budget.
 
-原生参数固定：`DESeq(full=<设计矩阵>, test="Wald", fitType="parametric", sfType="poscounts", betaPrior=FALSE, minReplicatesForReplace=7, useT=FALSE, minmu=0.5)` 与 `results(contrast=<数值>, alpha, cooksCutoff 默认, independentFiltering=TRUE, pAdjustMethod="BH")`，alpha 显式可调；poscounts size factors 与 `run_pseudobulk_de` 相同（attrs 记录 `size_factors_fit_type='poscounts'` 与 `size_factors_rule`）。显式设计矩阵不启用 DESeq2 两组 Cook 启发式（attrs `cooks_two_group_heuristic=False`；PyDESeq2 0.5.4 总是启用）。attrs `backend`/`backend_version` 记录原生移植。dispersion trend 与 prior 按 DESeq2 1.54.0 规则（与 `run_pseudobulk_de` 相同：parametric trend 只用 `dispGeneEst > 100*minDisp` 的基因；prior variance 为 MAD 规则或残差自由度 ≤3 时的 DESeq2 KL 模拟；attrs 记录 `dispersion_trend`/`dispersion_prior`/`dispersion_rule`）；DESeq2 parametric 失败时按 DESeq2 自动改用 locfit 1.5-9.12 local trend（`fitType="local"`，已移植）并发出 UserWarning；适配器不额外重试/掩盖异常。SE/stat/p/padj 均来自该原生 unshrunken contrast，而不是对 coefficient 误标。移植范围为 `betaPrior=FALSE`，不含 `lfcShrink`，任意向量 contrast 无可靠收缩保证，因此**此接口不提供 shrinkage 参数**。
+Native parameters are fixed: `DESeq(full=<design matrix>, test="Wald", fitType="parametric", sfType="poscounts", betaPrior=FALSE, minReplicatesForReplace=7, useT=FALSE, minmu=0.5)` and `results(contrast=<numeric>, alpha, cooksCutoff default, independentFiltering=TRUE, pAdjustMethod="BH")`; alpha can be set explicitly. poscounts size factors are the same as in `run_pseudobulk_de` (attrs record `size_factors_fit_type='poscounts'` and `size_factors_rule`). An explicit design matrix does not enable DESeq2's two-group Cook heuristic (attrs `cooks_two_group_heuristic=False`; PyDESeq2 0.5.4 always enables it). attrs `backend`/`backend_version` record the native port. The dispersion trend and prior follow DESeq2 1.54.0 rules (the same as `run_pseudobulk_de`: the parametric trend uses only genes with `dispGeneEst > 100*minDisp`; the prior variance uses the MAD rule, or DESeq2's KL simulation when residual degrees of freedom ≤3; attrs record `dispersion_trend`/`dispersion_prior`/`dispersion_rule`). When DESeq2 parametric fails, it switches automatically to the locfit 1.5-9.12 local trend (`fitType="local"`, ported) as DESeq2 does and issues a UserWarning; the adapter does not retry further or hide exceptions. SE/stat/p/padj all come from this native unshrunken contrast, not from a mislabelled coefficient. The port covers `betaPrior=FALSE` and does not include `lfcShrink`; there is no reliable shrinkage guarantee for an arbitrary vector contrast, so **this interface provides no shrinkage parameter**.
 
-不改输入（包括 design/contrast）、不设置全局 RNG、无自动 normalize/remove/save、无后台任务或新依赖。backend 内部 size factor estimation 是 DE 模型所需步骤，不写回 pb。attrs 仅便利 metadata（设计、contrast、sample→unit、范围等），不是永久审计，不包含重复大矩阵。
+The input (including design/contrast) is not changed, the global RNG is not set, and there is no automatic normalize/remove/save, no background task and no new dependency. Size factor estimation inside the backend is a required step of the DE model and is not written back to pb. attrs are only convenience metadata (design, contrast, sample→unit, ranges and so on), not a permanent audit, and contain no duplicated large matrices.
 
-完整可执行合成示例：`examples/pseudobulk_design.py`。数值测试以同 counts/design/contrast 调用 R DESeq2 1.54.0（`DESeq(full=<设计矩阵>)`，测试 oracle）比较 LFC/SE/stat/p/padj（rtol 1e-10，选中基因相同），含 additive、DID、三条件（该合成数据 parametric trend 失败，与 R DESeq2 自动改用的 `fitType="local"` 对照）、incomplete repeated、complete paired 等价、反向、ID 重排及 raw 轴；只是本任务有限实现验证。
+A complete runnable synthetic example: `examples/pseudobulk_design.py`. Numerical tests call R DESeq2 1.54.0 (`DESeq(full=<design matrix>)`, test oracle) on the same counts/design/contrast and compare LFC/SE/stat/p/padj (rtol 1e-10, same selected genes). They cover additive, DID, three conditions (on this synthetic data the parametric trend fails, and the comparison is against the `fitType="local"` that R DESeq2 switches to automatically), incomplete repeated, equivalence with complete paired, reversal, ID reordering and the raw axis. This is only a limited implementation validation for this task.

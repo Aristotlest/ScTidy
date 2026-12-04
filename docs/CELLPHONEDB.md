@@ -1,4 +1,4 @@
-# CellPhoneDB 独立统计接口
+# CellPhoneDB standalone statistical interface
 
 ```python
 from sctidy.sc_cellphonedb import run_cellphonedb_statistical
@@ -12,104 +12,104 @@ result["means"]
 result["provenance"]
 ```
 
-返回一个 named dict，不强包为单表。当前不接入 facade/pipeline；公开签名与内部导入已增量登记到 API manifest。
-统计方法是 CellPhoneDB 5.0.1 `cpdb_statistical_analysis_method` 及其 helper 的直接移植
-（`sctidy/_cellphonedb_native.py`，MIT，来源与修改见 `NOTICE.md`、`licenses/cellphonedb/`）；
-运行时不再导入 `cellphonedb`，也不需要 geosketch、fbpca、ktplotspy、pyCirclize、biopython、numpy-groupies。
-未移植：subsampling（geosketch）、score_interactions、active TF/CellSign 分析、结果文件写出。参考了
-原 Python 处理脚本 `cellphonedb_process.py` 的参数验证、TSV 保真检查和稠密内存下界估计。
-不做 normalization/log1p/采样、ID 大小写转换、Ensembl 版本剥离或同源映射。
-CellPhoneDB 不是 CellChat；组对顺序不是通路或因果方向。
+Returns one named dict; it is not forced into a single table. It is not connected to the facade/pipeline yet; the public signature and internal imports have been registered incrementally in the API manifest.
+The statistical method is a direct port of CellPhoneDB 5.0.1 `cpdb_statistical_analysis_method` and its helpers
+(`sctidy/_cellphonedb_native.py`, MIT; source and modifications are described in `NOTICE.md` and `licenses/cellphonedb/`).
+At runtime `cellphonedb` is no longer imported, and geosketch, fbpca, ktplotspy, pyCirclize, biopython and numpy-groupies are not needed.
+Not ported: subsampling (geosketch), score_interactions, active TF/CellSign analysis, writing result files. The parameter validation, TSV fidelity checks and dense-memory lower-bound estimate
+follow the original Python processing script `cellphonedb_process.py`.
+No normalization/log1p/sampling, ID case conversion, Ensembl version stripping or ortholog mapping is done.
+CellPhoneDB is not CellChat; the order of a group pair is not a pathway or causal direction.
 
-## 输入与尺度
+## Input and scale
 
-- 接收内存 AnnData 或 ScTidyObject。source 必填：`X`、`layer:<key>` 或 `raw`。
-- 复用 `adata.uns['sctidy']['sources'][source]['kind']` 登记接口，要求
-  `log1p_normalized`（已有对象测试使用的值）。仅当数据确为非负 log1p
-  normalized 表达时由调用方登记；登记是声明，不是数值验证证明。
-  `normalized`、`log_normalized`、`counts` 或未知登记均不被猜测为等价。
-- raw 使用自身 var 轴；非 raw 来源使用主 var 轴。barcode、gene ID 唯一且非空字面字符串；
-  groupby 是非缺失非空字符串列或字符串分类列，不自动字符串化数字。至少两组是适配器范围限制。
-- 首批只支持 human；mouse 明确拒绝。`counts_data` 必填 `ensembl/gene_name/hgnc_symbol`，
-  精确匹配本地数据库 gene_table，零匹配报错，全部输入基因匹配状态返回 `gene_coverage`。
-- barcode/group 含 `|`、tab、换行、纯数字样式（如 `001`），或 pandas 默认 TSV 推断不能保真
-  （如 `NA`）时明确拒绝。尚未实现覆盖全部原生结果的可逆映射，绝不静默改标签。
-  `id_mapping` 因而是原样 identity 映射；基因 ID 不经过 metadata TSV。
-- 拒绝空轴、全零、非有限、负值、bool/complex 表达，以及 backed/lazy 矩阵。
+- Accepts in-memory AnnData or ScTidyObject. source is required: `X`, `layer:<key>` or `raw`.
+- Reuses the `adata.uns['sctidy']['sources'][source]['kind']` registry interface and requires
+  `log1p_normalized` (the value used by the existing object tests). The caller registers it only when the data really is non-negative log1p
+  normalized expression; registration is a declaration, not proof by numerical validation.
+  `normalized`, `log_normalized`, `counts` or an unknown registration are never guessed to be equivalent.
+- raw uses its own var axis; non-raw sources use the main var axis. Barcodes and gene IDs must be unique, non-empty literal strings.
+  groupby must be a string column or string categorical column with no missing or empty values; numbers are not converted to strings automatically. Requiring at least two groups is a limit of the adapter's scope.
+- The first batch supports only human; mouse is rejected explicitly. `counts_data` is required and must be `ensembl/gene_name/hgnc_symbol`.
+  It is matched exactly against the local database gene_table; zero matches raise an error, and the match status of all input genes is returned in `gene_coverage`.
+- Barcodes/groups that contain `|`, tab, newline, or look purely numeric (such as `001`), or that pandas default TSV inference cannot keep faithfully
+  (such as `NA`), are rejected explicitly. A reversible mapping covering all native results is not yet implemented, so labels are never changed silently.
+  `id_mapping` is therefore an identity mapping as given; gene IDs do not pass through the metadata TSV.
+- Empty axes, all-zero, non-finite, negative, bool/complex expression, and backed/lazy matrices are rejected.
 
-## 参数、内存与文件
+## Parameters, memory and files
 
-`random_seed=42, n_jobs=1` 默认；本版本只支持 `n_jobs=1`，其他值（含 bool）报 ValueError
-（见 [DESIGN.md](DESIGN.md) 的 Threading 一节）。整数参数拒绝 bool。CPDB 5.0.1 `shuffled_analysis` 单线程路径以
-`round(iterations/100, 0)` 作进度步长，少于51次必报错；为保持与上游合同一致，入口继续明确拒绝，
-不静默改 iterations。Notebook smoke 使用60次；这是兼容测试，不足以可靠推断显著性。
-置换 RNG 与上游一致：`np.random.seed(debug_seed)` 后每次迭代对 `cell_type.values` 的副本执行全局
-`np.random.shuffle`。移植版内部保留了 joblib 分块路径（父进程按块快照全局 RNG 状态，worker 以
-`RandomState.set_state` 复现同一序列，结果与单线程逐位相同），但本版本公开入口只允许 `n_jobs=1`，
-该路径不经公开 API 启用；并行计划在后续版本开放。组均值使用 float32 顺序累加的 numba kernel，
-与 numpy-groupies 单线程（`NUMBA_NUM_THREADS=1`）结果相同。原生 CPDB 会将标签转为 pandas
-Categorical 后用 NumPy shuffle 并发出“Categorical shuffle 不保证正确”的警告；移植版保留此行为与警告。
-`shuffle_meta`（移植自 `cpdb_statistical_analysis_helper.shuffle_meta`）复制 metadata，
-再对 `cell_type.values` 执行 `np.random.shuffle`。对组大小 `(12,12)`、`(1,3,8)`、
-`(2,5,9,1)`，分别使用 seed `0,1,2,7,42,123,2026,2**32-1`，
-在含未使用类别的 categorical 与 object 对照上共48次独立调用：每次标签 multiset/组计数保持、
-原输入不变、标签顺序变化；相同 seed 的 categorical 与 object 输出完全一致。
-这些小样本回归没有复现标签损坏，不构成对完整置换分布均匀性的证明，也不能外推到其他依赖版本；
-警告本身与 seed 可重复性均不被单独当作统计正确性的证据。
-移植后端以 `debug_seed=random_seed` 调用；subsampling、score_interactions 与 debug 输出不在移植范围。finally 恢复 NumPy 全局 RNG；同步调用不提供
-并发线程修改全局 RNG 的隔离承诺。
+`random_seed=42, n_jobs=1` are the defaults. This version supports only `n_jobs=1`; other values (including bool) raise ValueError
+(see the Threading section of [DESIGN.md](DESIGN.md)). Integer parameters reject bool. The single-thread path of CPDB 5.0.1 `shuffled_analysis` uses
+`round(iterations/100, 0)` as the progress step, so fewer than 51 iterations always fail. To stay consistent with the upstream contract, the entry point keeps rejecting them explicitly
+and does not change iterations silently. The notebook smoke test uses 60 iterations; this is a compatibility test and is not enough to infer significance reliably.
+The permutation RNG matches upstream: after `np.random.seed(debug_seed)`, each iteration runs a global
+`np.random.shuffle` on a copy of `cell_type.values`. The port keeps the joblib chunked path internally (the parent process snapshots the global RNG state per chunk, and workers
+reproduce the same sequence with `RandomState.set_state`, giving results bit-identical to single-thread), but the public entry point of this version allows only `n_jobs=1`,
+so that path is not enabled through the public API; parallelism is planned for a later version. Group means use a numba kernel with sequential float32 accumulation,
+giving the same results as single-thread numpy-groupies (`NUMBA_NUM_THREADS=1`). Native CPDB converts the labels to a pandas
+Categorical, shuffles them with NumPy and issues a warning that "Categorical shuffle is not guaranteed to be correct"; the port keeps this behaviour and warning.
+`shuffle_meta` (ported from `cpdb_statistical_analysis_helper.shuffle_meta`) copies the metadata
+and then runs `np.random.shuffle` on `cell_type.values`. For group sizes `(12,12)`, `(1,3,8)`,
+`(2,5,9,1)`, with seeds `0,1,2,7,42,123,2026,2**32-1` respectively,
+48 independent calls were made on categorical input with unused categories and on an object control. In every call the label multiset/group counts were kept,
+the original input was unchanged and the label order changed; for the same seed the categorical and object outputs were identical.
+These small-sample regressions did not reproduce label corruption. They do not prove uniformity of the full permutation distribution and cannot be extrapolated to other dependency versions.
+Neither the warning itself nor seed reproducibility is taken on its own as evidence of statistical correctness.
+The ported backend is called with `debug_seed=random_seed`; subsampling, score_interactions and debug output are outside the port's scope. A finally block restores the NumPy global RNG; synchronous calls give no
+isolation guarantee against concurrent threads modifying the global RNG.
 
-稀疏输入保持到后端边界，移植后端按上游 `to_df().T` 稠密化。
-`memory_budget_mb=None` 不施加限制；沿用参数名，但单位统一为 **MiB（2**20 bytes）**，
-与 module 6 同名参数一致。提供正有限值时，已知 shape/dtype 后、在表达矩阵的
-`np.isfinite`/正负值扫描和后端稠密化之前比较
-`cells × genes × max(input dtype bytes, 4) / 2**20`，等于预算时允许继续。
-`provenance.estimated_dense_mb` 与 `memory_budget_mb` 同用 MiB，另以 `memory_unit` 明示。
-这是单矩阵下界，不是峰值 RSS 或硬限制；后端及隔离拷贝可能需要更多内存。
-隔离 AnnData 仅传所选 gene axis，不深拷贝无关 var 列；后端 counts 读取仅使用 `to_df().T`。
+Sparse input stays sparse up to the backend boundary; the ported backend densifies it with upstream `to_df().T`.
+`memory_budget_mb=None` applies no limit. The parameter name is kept, but the unit is **MiB (2**20 bytes)**,
+consistent with the parameter of the same name in module 6. When a positive finite value is given, after shape/dtype are known and before the
+`np.isfinite`/sign scan of the expression matrix and the backend densification, the function compares
+`cells × genes × max(input dtype bytes, 4) / 2**20`; a value equal to the budget is allowed to continue.
+`provenance.estimated_dense_mb` uses MiB like `memory_budget_mb`, and `memory_unit` states this explicitly.
+This is a lower bound for a single matrix, not peak RSS or a hard limit; the backend and isolation copies may need more memory.
+The isolated AnnData passes only the selected gene axis and does not deep-copy unrelated var columns; the backend reads counts only through `to_df().T`.
 
-数据库必须为显式本地只读 ZIP；无查找、下载、重建或覆盖。验证使用本地 v5.0.0 `cellphonedb.zip`，SHA256
-`b726745421b6c8f091f9b464e1d20fc676908d18a6669a969eb08877f6dff07f`。
-目录名并不证明数据库发行来源；数据库来源与许可尚未核实，不据此授权分发。
-CellPhoneDB 5.0.1 代码为 MIT，其 LICENSE 原文保存在 `licenses/cellphonedb/LICENSE`；数据库 ZIP 的许可与本代码许可分开，仍需使用者自行核实。
+The database must be an explicit local read-only ZIP; there is no lookup, download, rebuild or overwrite. Validation uses the local v5.0.0 `cellphonedb.zip`, SHA256
+`b726745421b6c8f091f9b464e1d20fc676908d18a6669a969eb08877f6dff07f`.
+The directory name does not prove the release source of the database. The database source and license have not been verified, and this does not authorize redistribution.
+The CellPhoneDB 5.0.1 code is MIT, and its original LICENSE text is stored in `licenses/cellphonedb/LICENSE`. The license of the database ZIP is separate from the code license and must still be verified by the user.
 
-移植后端完全在内存中计算，不创建临时目录或结果文件。不接受 output_dir，不自动保存最终结果。原 AnnData、obs/var/uns 和所选矩阵不被修改。
+The ported backend computes entirely in memory and creates no temporary directory or result file. output_dir is not accepted, and final results are not saved automatically. The original AnnData, obs/var/uns and the selected matrix are not modified.
 
-## 返回及科学边界
+## Return value and scientific limits
 
-原样保留后端全部实际键（包括未来新增键），不截断 DataFrame。
-常见键：`means`、`pvalues`、`significant_means`、`deconvoluted`、`deconvoluted_percents`、
-`CellSign_active_interactions`、`CellSign_active_interactions_deconvoluted`。
-**CPDB 5.0.1 在未提供 active TF 时，两个 CellSign 空结果实际为 `pd.DataFrame` 类对象，
-不是空 DataFrame 实例；移植版保持此行为（oracle 测试核对），不伪造空表。** 使用前检查 `isinstance(value, pd.DataFrame)`。
-另返回 `provenance`、`group_sizes`、`id_mapping`、`gene_coverage` 四个支持表；原生键重名时报错。
-显著性 long 表与条形图见下文 helper；完整原生表仍原样返回。
+All keys actually returned by the backend (including keys added in the future) are kept as they are, and DataFrames are not truncated.
+Common keys: `means`, `pvalues`, `significant_means`, `deconvoluted`, `deconvoluted_percents`,
+`CellSign_active_interactions`, `CellSign_active_interactions_deconvoluted`.
+**In CPDB 5.0.1, when no active TF is given, the two empty CellSign results are actually the `pd.DataFrame` class object,
+not an empty DataFrame instance. The port keeps this behaviour (checked by the oracle test) and does not invent empty tables.** Check `isinstance(value, pd.DataFrame)` before use.
+Four supporting tables are also returned: `provenance`, `group_sizes`, `id_mapping` and `gene_coverage`; a name clash with a native key raises an error.
+For a long significance table and bar plot, see the helpers below; the full native tables are still returned as they are.
 
-pvalues 是原生未校正置换 p 值，不是 FDR。统计单位是细胞标签置换，不是独立生物学重复。
-合成 smoke 与 oracle 只能支持移植统计实现与上游一致及适配器合同，不能验证真实生物结论、数据库完备性或 CellSign 分析。
+pvalues are the native uncorrected permutation p values, not FDR. The statistical unit is the permutation of cell labels, not independent biological replicates.
+The synthetic smoke test and the oracle can only support that the ported statistics match upstream and that the adapter contract holds. They cannot validate real biological conclusions, database completeness or the CellSign analysis.
 
-## 验证
+## Validation
 
-仅使用主环境：
+Use only the main environment:
 
 ```bash
 python -m pytest tests/test_sc_cellphonedb.py tests/test_cellphonedb_native_oracle.py -q
 ```
 
-`tests/test_cellphonedb_native_oracle.py` 在子进程中运行已安装的 CellPhoneDB 5.0.1
-（`NUMBA_NUM_THREADS=1`、`threads=1`，仅作测试 oracle），与移植版在同一合成输入上比较：
-真实 v5.0.0 数据库中45条互作（≥10条含复合物，其中一个复合物缺失一个亚基）、一个全零基因与两个诱饵基因；
-两个用例 `symbols_4groups`（hgnc_symbol，120次置换）与 `ensembl_3groups`（ensembl，77次置换，
-threshold 0.25，pvalue 0.2），移植版以 n_jobs=1 运行（n_jobs=2 断言报 ValueError）。`means`、`pvalues`、`significant_means`、
-`deconvoluted`、`deconvoluted_percents` 以 `check_exact=True` 完全相等（最大绝对差 0），
-两个 CellSign 键均为 `pd.DataFrame` 类对象。未安装 cellphonedb 或无数据库 ZIP 时跳过
-（可用 `SCTIDY_CELLPHONEDB_ZIP` 指定）。
+`tests/test_cellphonedb_native_oracle.py` runs the installed CellPhoneDB 5.0.1 in a subprocess
+(`NUMBA_NUM_THREADS=1`, `threads=1`, used only as a test oracle) and compares it with the port on the same synthetic input:
+45 interactions from the real v5.0.0 database (≥10 involve complexes, one of which is missing a subunit), one all-zero gene and two decoy genes.
+Two cases, `symbols_4groups` (hgnc_symbol, 120 permutations) and `ensembl_3groups` (ensembl, 77 permutations,
+threshold 0.25, pvalue 0.2); the port runs with n_jobs=1 (n_jobs=2 is asserted to raise ValueError). `means`, `pvalues`, `significant_means`,
+`deconvoluted` and `deconvoluted_percents` are exactly equal with `check_exact=True` (maximum absolute difference 0),
+and both CellSign keys are the `pd.DataFrame` class object. The test is skipped when cellphonedb is not installed or there is no database ZIP
+(it can be given with `SCTIDY_CELLPHONEDB_ZIP`).
 
-`notebooks/cellphonedb_validation.ipynb` 线性构造合成数据，从真实库选取直接分泌配体/受体边，
-每组12细胞，执行60次置换并重复 seed。没有使用远程科研数据或官方 fixture。
-单元测试的桩只用于边界/错误注入，不替代原生实现验证。
+`notebooks/cellphonedb_validation.ipynb` builds synthetic data linearly, picks direct secreted ligand/receptor edges from the real database,
+uses 12 cells per group, runs 60 permutations and repeats the seed. No remote research data or official fixtures are used.
+The stubs in the unit tests are used only for boundary/error injection and do not replace validation of the native implementation.
 
-## 显著互作整理与绘图（py_scripts 移植）
+## Tidying and plotting significant interactions (py_scripts port)
 
 ```python
 from sctidy.sc_cellphonedb import tidy_cellphonedb_interactions, plot_cellphonedb_interactions
@@ -117,8 +117,8 @@ long = tidy_cellphonedb_interactions(result["significant_means"], separator="|")
 ax = plot_cellphonedb_interactions(long, top_n=20, ax=None)
 ```
 
-`tidy_cellphonedb_interactions` 移植 `tidy_significant_interactions`：含 separator 的 `cell_a|cell_b` 列 melt 为 `cell_pair`/`means`，其余列按原顺序保留在前；`interacting_pair` 仅在索引时恢复为列。`means` 经 `pd.to_numeric(errors='coerce')`，非数值、NaN（不显著）与 0 被丢弃；行序为 melt 顺序（cell pair 主序），索引重置。输入已有 `cell_pair`/`means` 列时明确报错（旧函数会产生重复列或 pandas 错误）。返回新 DataFrame，不改输入。
+`tidy_cellphonedb_interactions` ports `tidy_significant_interactions`. Columns `cell_a|cell_b` that contain the separator are melted into `cell_pair`/`means`; the other columns are kept in front in their original order. `interacting_pair` is restored as a column only when it is in the index. `means` goes through `pd.to_numeric(errors='coerce')`; non-numeric values, NaN (not significant) and 0 are dropped. Rows are in melt order (cell pair first) and the index is reset. If the input already has `cell_pair`/`means` columns, an explicit error is raised (the old function would produce duplicate columns or a pandas error). A new DataFrame is returned and the input is not changed.
 
-`plot_cellphonedb_interactions` 移植 `plot_cpdb_interactions`：对每个 interacting_pair 取跨 cell pair 的最大显著 mean，pandas `nlargest(top_n)` 后水平条形图（最大者在顶部）。只返回 Matplotlib `Axes`（旧函数返回 `(figure, ax)`；figure 可由 `ax.figure` 取得），可传入现有 `ax`；不 show、不保存。未传 `ax` 时图高随 pair 数自动确定（宽 9 英寸、高 `max(3, 0.35 × pair 数)`），可事后 `ax.figure.set_size_inches(w, h)` 覆盖，或传入自定尺寸的 `ax`。条长是描述性平均表达，不是检验统计量或 FDR。
+`plot_cellphonedb_interactions` ports `plot_cpdb_interactions`. For each interacting_pair it takes the maximum significant mean across cell pairs, applies pandas `nlargest(top_n)` and draws a horizontal bar plot (largest at the top). It returns only a Matplotlib `Axes` (the old function returned `(figure, ax)`; the figure is available as `ax.figure`), and an existing `ax` can be passed in. It does not show or save. When no `ax` is given, the figure height follows the number of pairs (width 9 inches, height `max(3, 0.35 × number of pairs)`); override it afterwards with `ax.figure.set_size_inches(w, h)`, or pass an `ax` of your own size. Bar length is a descriptive mean expression, not a test statistic or FDR.
 
-`validate_cpdb_adata` 未移植：`run_cellphonedb_statistical` 已覆盖其全部检查（ID 唯一非空、标签非缺失、至少两组、表达有限非负且非全零、counts_data 取值），并且更严格（显式 source 尺度登记、TSV 保真）。合成验证 `tests/test_sc_cellphonedb_tidy.py` 以路径导入 py_scripts 原函数，比较同一合成宽表的 long 表（逐列/逐行相等）与条形标签、宽度、图尺寸。
+`validate_cpdb_adata` is not ported: `run_cellphonedb_statistical` already covers all of its checks (unique non-empty IDs, non-missing labels, at least two groups, finite non-negative not-all-zero expression, counts_data values) and is stricter (explicit source scale registration, TSV fidelity). The synthetic validation `tests/test_sc_cellphonedb_tidy.py` imports the original py_scripts functions by path and compares the long table (equal column by column and row by row) and the bar labels, widths and figure size on the same synthetic wide table.

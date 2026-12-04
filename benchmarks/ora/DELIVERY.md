@@ -1,29 +1,29 @@
-# ORA 本批交付记录
+# ORA delivery record for this batch
 
-> 历史记录（2026-11-19，clusterProfiler 4.14.6 / OrgDb·GO.db 3.20）。2026-11-27 起 ORA 复刻 clusterProfiler 4.22 / enrichit 0.2.7，GO 快照为 `annotations/go_3.24.sqlite`，见 README.md 与 docs/OVERREPRESENTATION.md。
+> Historical record (2026-11-19, clusterProfiler 4.14.6 / OrgDb·GO.db 3.20). Since 2026-11-27, ORA reproduces clusterProfiler 4.22 / enrichit 0.2.7, and the GO snapshot is `annotations/go_3.24.sqlite`; see README.md and docs/OVERREPRESENTATION.md.
 
-已完成 marker 表入口、实时 KEGG、离线 GOALL 3.20、Wang simplify，以及有界 R 对照。
-本记录只描述当前批次；未做全仓测试、安装依赖、提交或推送。
-指定 7 个 validation 历史快照已按授权撤回；不纳入变更清单。
-`add_enrichment_gene_symbols` 实现未改，原本地集合内核只改公开名称为 `enrich_gene_sets`。
+Done: marker-table entry point, live KEGG, offline GOALL 3.20, Wang simplify, and a bounded R comparison.
+This record describes only the current batch; no full-repository tests, dependency installs, commits or pushes were done.
+The 7 specified historical validation snapshots were withdrawn as authorized; they are not part of the change list.
+The `add_enrichment_gene_symbols` implementation was not changed; the original local gene-set kernel only had its public name changed to `enrich_gene_sets`.
 
-## GO 来源与包体积
+## GO source and package size
 
-选择方案 (a)：org.Hs.eg.db / org.Mm.eg.db / GO.db 均为 3.20.0，包含 GOALL 祖先传播；
-跨证据码去重而不筛证据码。Wang 使用 GOSemSim 2.32.0 导出的原始有序关系图，祖先数量来自 GO.db。
-运行时只读 Python SQLite，不依赖 R，不联网获取 GO。源版本和 SHA256 在 SQLite metadata 表中。
-选择理由是与本机 R 参考数据库语义对齐，且压缩后体积可控。
-GO SQLite 为 **25,370,624 字节**；单个标准 ZIP_DEFLATED wheel 数据成员为 **13,491,811 字节**。
-后者是单文件压缩实测，未构建完整 wheel，不冒称完整 wheel 大小差。
-源码新增量即使不压缩也小于 80 MB 限制；fixture 实际文件总和为 **410,646 字节**。
+Option (a) was chosen: org.Hs.eg.db / org.Mm.eg.db / GO.db are all 3.20.0, including GOALL ancestor propagation;
+duplicates across evidence codes are removed, but evidence codes are not filtered. Wang uses the raw ordered relation graph exported by GOSemSim 2.32.0, and ancestor counts come from GO.db.
+At runtime it only reads SQLite from Python, does not depend on R, and does not fetch GO from the network. Source versions and SHA256 are in the SQLite metadata table.
+The reason for this choice is semantic alignment with the local R reference databases, with a manageable compressed size.
+The GO SQLite is **25,370,624 bytes**; as a single standard ZIP_DEFLATED wheel data member it is **13,491,811 bytes**.
+The latter is a measured single-file compression; no full wheel was built, so no full-wheel size difference is claimed.
+The added source size is below the 80 MB limit even uncompressed; the actual fixture files total **410,646 bytes**.
 
-## 同时段 R 对照
+## Same-time R comparison
 
-R：2026-11-19 11:19:35–11:21:41 UTC；Python：11:20:16–11:20:46 UTC。
-独立下载的 hsa/mmu KEGG term–ENTREZID 配对集合对称差均为 0。
-以下 term 集合以 (cluster, ID) 为键；简化前后分别比较。
+R: 2026-11-19 11:19:35–11:21:41 UTC; Python: 11:20:16–11:20:46 UTC.
+For the independently downloaded hsa/mmu KEGG term–ENTREZID pair sets, the symmetric difference is 0 in both cases.
+The term sets below are keyed by (cluster, ID); before and after simplification are compared separately.
 
-| 项目 | 交集 | 仅 R | 仅 Python | p 最大相对差 | p.adjust 最大相对差 | qvalue 最大相对差 |
+| Item | Intersection | R only | Python only | Max relative diff, p | Max relative diff, p.adjust | Max relative diff, qvalue |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | hsa_go_all | 1340 | 0 | 0 | 8.457e-13 | 6.981e-14 | 7.11e-13 |
 | hsa_go_significant | 664 | 0 | 0 | 8.457e-13 | 6.981e-14 | 7.11e-13 |
@@ -33,15 +33,15 @@ R：2026-11-19 11:19:35–11:21:41 UTC；Python：11:20:16–11:20:46 UTC。
 | mmu_kegg_all | 108 | 0 | 0 | 9.378e-15 | 9.714e-15 | 8.283e-15 |
 | mmu_kegg_significant | 49 | 0 | 0 | 9.378e-15 | 9.714e-15 | 8.283e-15 |
 
-所有比较项的 Count、GeneRatio、BgRatio、Description 及 geneID 成员集合均一致，qvalue NA 位置无差异。
-显著 hsa KEGG 44、mmu KEGG 49、hsa GO BP 664；GO simplify 后均为 204 条。
-完整每项绝对/相对误差记录在本地 `comparison.json`（含 KEGG 派生数据，不随仓库发布）。
+For all compared items, Count, GeneRatio, BgRatio, Description and the geneID member sets agree, and the qvalue NA positions do not differ.
+Significant: hsa KEGG 44, mmu KEGG 49, hsa GO BP 664; after GO simplify, 204 in each case.
+The full per-item absolute/relative errors are recorded in the local `comparison.json` (contains KEGG-derived data, not shipped with the repository).
 
-## 验证命令及真实结果
+## Verification commands and actual results
 
-改前命令（统一线程环境，指定 sctidy Python -B）：
-`-m pytest tests/test_overrepresentation.py -q`：退出码 0，7 passed，11 subtests passed，14 warnings。
-最终限定命令：
+Command before the change (same thread environment, the specified sctidy Python with -B):
+`-m pytest tests/test_overrepresentation.py -q`: exit code 0, 7 passed, 11 subtests passed, 14 warnings.
+Final bounded command:
 
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 CONDA_NO_PLUGINS=true \
@@ -51,27 +51,27 @@ python -B -m pytest \
   -o 'markers=network: live KEGG REST integration'
 ```
 
-最终退出码 **0**：**73 passed、0 failed、11 subtests passed、14 warnings，47.20 秒**。
-两项 hsa/mmu KEGG network 测试实际运行。warnings 全部为上游 Matplotlib/Pyparsing 弃用提示。
-网络 marker 通过本命令配置覆盖注册，遵循最后要求，pyproject 仅新增模块/数据条目。
-包装测试为静态模块登记检查；另已检查 GO 数据登记与 pyproject 无其他语义改动。
-R oracle、Python live、快照构建均真实完成；没有重跑这些已完成的长任务。
+Final exit code **0**: **73 passed, 0 failed, 11 subtests passed, 14 warnings, 47.20 seconds**.
+The two hsa/mmu KEGG network tests actually ran. All warnings are upstream Matplotlib/Pyparsing deprecation notices.
+The network marker is registered by override in this command's configuration, following the last request; pyproject only gains module/data entries.
+The packaging test is a static module-registration check; the GO data registration was also checked, and pyproject has no other semantic changes.
+The R oracle, the Python live run and the snapshot build were all actually completed; these finished long jobs were not re-run.
 
-## 与 R 仍不同的点
+## Points that still differ from R
 
-- SYMBOL 映射复用原 human 3.23.1 / mouse 3.23.0 快照，R oracle 用 3.20.0；未覆盖基因可能不同。
-- KEGG 随时间更新，进程内缓存而非持续刷新；静态 category/subcategory 仅为 4.14.6 展示标签。
-- SciPy 与 R 浮点算法、pandas 行索引及部分输入校验/警告不同；不声称逐位 parity。
-- qvalue 的 pi0/q 算法与常见失败一致；不计算无用的 lfdr 密度/样条，不保证额外病态平滑失败一致。
-- 显式 universe 保留 R 的注释 query 分母行为；n>N 时 Python 清楚报错，不传播 R 的未定义概率。
-- 不复刻 R 非默认全局选项 enrichment_force_universe=TRUE；仅合成验证，未使用真实科研数据。
+- SYMBOL mapping reuses the original human 3.23.1 / mouse 3.23.0 snapshots, while the R oracle uses 3.20.0; uncovered genes may differ.
+- KEGG is updated over time; it is cached in-process rather than refreshed continuously; the static category/subcategory are display labels from 4.14.6 only.
+- SciPy and R floating-point algorithms, pandas row indexes, and some input checks/warnings differ; no bitwise parity is claimed.
+- The qvalue pi0/q algorithm matches R, including its behaviour in common failure cases; the unused lfdr density/spline is not computed, and matching R in additional ill-conditioned smoothing failures is not guaranteed.
+- An explicit universe keeps R's annotated-query denominator behavior; when n>N, Python raises a clear error instead of propagating R's undefined probability.
+- The non-default R global option enrichment_force_universe=TRUE is not reproduced; synthetic validation only, no real research data were used.
 
-## 文件清单与 diff
+## File list and diff
 
-下表基于开工隔离备份逐文件文本比较，不使用 git 查询；二进制按实际字节列出。
-本报告自身也是新增文件；完整最终数量由交付消息记录。
+The table below is based on a file-by-file text comparison against the isolated backup taken at the start, not on git queries; binary files are listed by actual byte size.
+This report itself is also a new file; the complete final count is recorded in the delivery message.
 
-| 路径 | 文本 + / − 或二进制大小 |
+| Path | Text + / − or binary size |
 | --- | ---: |
 | `_ora_data.py` | +96 / −0 |
 | `_ora_go.py` | +63 / −0 |
@@ -117,13 +117,13 @@ R oracle、Python live、快照构建均真实完成；没有重跑这些已完�
 | `tests/test_overrepresentation_clusterprofiler.py` | +136 / −0 |
 | `tests/test_overrepresentation_oracle.py` | +66 / −0 |
 
-| `benchmarks/ora/DELIVERY.md` | 新增，本报告 |
+| `benchmarks/ora/DELIVERY.md` | new, this report |
 
-## 执行身份与证据限制
+## Execution identity and evidence limits
 
-实际执行端 Codex，单 writer，无子任务派发；交付时停止写入。
-会话审计 01a1f37c-b568-7853-a4fc-995033971776 的请求模型为 `gpt-6.1-sol`，
-session metadata 的 model_provider 标识为 `qiuqiu`。这是请求/路由标识证据，不能据此声称底层服务商。
-当前可读本次审计未给出实际请求 host、底层 provider、上游返回模型或回退链，故这些身份项无法核验；
-不把系统角色声明、配置默认值或模型自称当作实际返回证据。
-本次为实现端自检与数值 oracle 对照，不冒称另一主控的独立验收。
+The actual executor was Codex, single writer, no subtasks dispatched; it stopped writing at delivery.
+The requested model in session audit 01a1f37c-b568-7853-a4fc-995033971776 is `gpt-6.1-sol`,
+and the model_provider identifier in the session metadata is `qiuqiu`. This is evidence of the request/routing identifier; it cannot be used to claim the underlying service provider.
+The readable audit for this run does not give the actual request host, underlying provider, upstream returned model or fallback chain, so these identity items cannot be verified;
+system role statements, configuration defaults and model self-reports are not treated as evidence of what was actually returned.
+This was an implementer self-check and numerical oracle comparison; it does not claim to be another coordinator's independent acceptance.

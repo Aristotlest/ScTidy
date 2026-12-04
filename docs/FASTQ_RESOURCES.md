@@ -1,6 +1,6 @@
 # FASTQ resource budgets and mandatory BAM
 
-`resolve_fastq_resources` shares one single-sample budget policy between Cell Ranger, STARsolo, Space Ranger (Visium, Visium HD) and SAW (Stereo-seq). See [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md#资源自动解析与手动上限) for vendor boundaries.
+`resolve_fastq_resources` shares one single-sample budget policy between Cell Ranger, STARsolo, Space Ranger (Visium, Visium HD) and SAW (Stereo-seq). See [FASTQ_WORKFLOW.md](FASTQ_WORKFLOW.md#automatic-resource-resolution-and-manual-limits) for vendor boundaries.
 
 Tested: 32 GB RAM is the practical minimum for FASTQ upstream processing. Auto mode reads physical memory (GiB) and uses two tiers, both reserving a flat 8 GiB:
 

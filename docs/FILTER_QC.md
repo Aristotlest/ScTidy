@@ -1,6 +1,6 @@
-# FilterQC：描述性细胞过滤
+# FilterQC: descriptive cell filtering
 
-本模块仅实现 FilterQC，不实现 PreviewQC、doublet、normalize，不迁移旧 Scanpy API。它按用户明确提供的 QC 指标执行固定阈值或 MAD 规则，属于描述性 QC，不是正式统计检验、质量概率或 doublet 判定；结果不应解释为显著性。
+This module implements only FilterQC. It does not implement PreviewQC, doublet detection or normalize, and does not port the old Scanpy API. It applies fixed-threshold or MAD rules to QC metrics that the user provides explicitly. This is descriptive QC, not a formal statistical test, a quality probability or a doublet call; the results should not be read as significance.
 
 ## API
 
@@ -10,36 +10,36 @@ filter_qc(data, *, method='mad', thresholds=None, qc_columns=None,
           min_cells=3, missing='drop', overwrite=False, inplace=False)
 ```
 
-从 `sc_qc_filter` 导入 `filter_qc`；对象方法为 `obj.FilterQC(...)`。
+Import `filter_qc` from `sc_qc_filter`; the object method is `obj.FilterQC(...)`.
 
-原生 AnnData 输入返回 AnnData，ScTidyObject 输入返回 ScTidyObject。`ScTidyObject.FilterQC` 使用局部导入转发同一实现。默认返回独立子集；`inplace=True` 返回原输入。wrapper 原位操作把 `_adata` 替换为已准备的子集；native AnnData 保持对象身份，通过 AnnData `_inplace_subset_obs(mask)` 更新 cell 軸。该原位路径依赖 AnnData 私有 API，需由定向兼容测试持续验证。普通参数、候选对象和报告在原位提交前完成；任意 resource/custom object 异常不承诺事务回滚。
+Native AnnData input returns AnnData, and ScTidyObject input returns ScTidyObject. `ScTidyObject.FilterQC` forwards to the same implementation through a local import. By default an independent subset is returned; `inplace=True` returns the original input. In-place mode on the wrapper replaces `_adata` with the prepared subset. Native AnnData keeps its object identity and updates the cell axis through AnnData `_inplace_subset_obs(mask)`. This in-place path depends on a private AnnData API and must be checked continuously by targeted compatibility tests. Ordinary parameters, the candidate object and the report are all completed before the in-place commit. There is no promise of transactional rollback for exceptions from arbitrary resources or custom objects.
 
-过滤只读 obs，不读取表达矩阵值、不加载 backed/lazy 数据，不计算 QC、降维或图。默认拒绝 backed/lazy；原位 view 拒绝，非原位 view 产生独立结果。保留所有原始 feature；X/layers 只选 cell 行，obsm/obsp 子集相应 cell 轴，varm/varp 保持完整，raw 只选 cell、不裁剪 raw feature。obs/var 分类 levels 与普通嵌套 metadata 隔离保留。旧图成为 induced graph，继承的 uns 分析结果应重新评估；每次过滤发一次 UserWarning。零保留细胞是合法输出。
+Filtering reads only obs. It does not read expression matrix values, does not load backed/lazy data, and does not compute QC, dimensionality reduction or graphs. Backed/lazy objects are rejected by default. In-place views are rejected; non-in-place views produce an independent result. All original features are kept. X/layers select only cell rows, obsm/obsp are subset on the cell axis, varm/varp stay complete, and raw selects only cells without trimming raw features. obs/var categorical levels and ordinary nested metadata are kept and isolated. Old graphs become induced graphs, and inherited uns analysis results should be re-evaluated; each filtering call issues one UserWarning. Keeping zero cells is a valid output.
 
-## 规则
+## Rules
 
-`method='fixed'` 要求非空 `thresholds={metric: (lower, upper)}`。metric 顺序保留；界限可单侧 None，但不可两侧均 None，必须为 finite real 且非 bool，lower 不得大于 upper。两端 inclusive，仅严格小于 lower 或大于 upper 才是异常。fixed 要求 `qc_columns`、`directions`、`log_columns` 均为 None；`n_mads`、`min_cells` 仍检查类型/范围，但不影响固定阈值判定，二者仅适用于 MAD。可选 batch 只用于按实际 batch 汇总，所有 batch 用同一固定规则。
+`method='fixed'` requires a non-empty `thresholds={metric: (lower, upper)}`. The metric order is kept. A bound may be None on one side but not on both. Bounds must be finite real and non-bool, and lower must not be greater than upper. Both ends are inclusive: only values strictly less than lower or greater than upper are outliers. fixed requires `qc_columns`, `directions` and `log_columns` all to be None. `n_mads` and `min_cells` are still checked for type/range but do not affect fixed-threshold decisions; both apply only to MAD. The optional batch is used only to summarize by actual batch; all batches use the same fixed rule.
 
-`method='mad'` 要求 `thresholds=None`。默认指标是 `nFeature_{assay}`、`nCount_{assay}`、`pct_mt`（`{assay}` 为 RNA，`uns['sctidy']['assay'] == 'Spatial'` 时为 Spatial）；不会自动从 sample_id 或其他列分 batch。请求的指标若缺失且是 2026-11-25 前的旧名（如 `total_counts`），报错信息给出新名（如 `nCount_RNA`），旧名不作别名。显式 qc_columns 必须非空、唯一、字符串序列。所选 obs 指标需为 real numeric 非 bool/complex；NaN 是 missing，正负无穷拒绝。默认对前两个 count 指标使用 `both`，其他使用 `higher`。directions 可为统一 scalar，或精确覆盖全部指标的 dict；log_columns 默认仅对已选择的 count 指标作 log10(x+1)，显式值必须是所选指标子集。变换列含非缺失值 <= -1 时拒绝。变换为 R `log10(x + 1)`：逐元素调用 C 库 log10（与 R 逐位一致；numpy 向量化 log10/log1p 有末位差异，会翻转恰在阈值上的细胞）。FlagSCQC 使用同一变换与界限函数。
+`method='mad'` requires `thresholds=None`. The default metrics are `nFeature_{assay}`, `nCount_{assay}` and `pct_mt` (`{assay}` is RNA, or Spatial when `uns['sctidy']['assay'] == 'Spatial'`). Batches are never formed automatically from sample_id or any other column. If a requested metric is missing and is an old name from before 2026-11-25 (for example `total_counts`), the error message gives the new name (for example `nCount_RNA`); old names are not aliases. Explicit qc_columns must be a non-empty sequence of unique strings. The selected obs metrics must be real numeric, not bool/complex. NaN is missing; positive and negative infinity are rejected. By default the first two count metrics use `both` and the others use `higher`. directions may be a single scalar or a dict that covers all metrics exactly. log_columns by default applies log10(x+1) only to the selected count metrics; explicit values must be a subset of the selected metrics. A transformed column with non-missing values <= -1 is rejected. The transform is R `log10(x + 1)`: the C library log10 is called element by element (bit-identical to R; numpy vectorized log10/log1p differs in the last digit and would flip cells that lie exactly on the threshold). FlagSCQC uses the same transform and bound function.
 
-MAD 对每 batch、每指标分别计算非缺失值。有效数少于 `min_cells` 时明确报错，不静默丢弃 batch 或退回 pooled cutoff。评估界限为 median ± `nmads * (1.4826 * median(abs(x - median)))`（运算顺序同 R `nmads * mad()`），按 direction 选用一侧或双侧；严格超界为异常，边界保留。log 尺度 raw cutoff 以 `10**t - 1` 反变换，溢出可为无穷；未启用边界记录为无穷。MAD=0 不加 epsilon、不 pooling，真实 collapsed cutoff 会记录并产生敏感性警告。界限、严格比较与缺失剔除已与 R `run_qc_report.R`（scuttle::isOutlier）在 batch/无 batch、log/raw、恰在阈值与超 1 ulp 的细胞上对拍一致（见下节）；R 允许的非 log 指标 ±Inf 在此拒绝。
+MAD is computed separately for each batch and each metric on non-missing values. If the number of valid values is less than `min_cells`, an explicit error is raised; the batch is not dropped silently and there is no fallback to a pooled cutoff. The evaluated bounds are median ± `nmads * (1.4826 * median(abs(x - median)))` (same order of operations as R `nmads * mad()`), using one side or both sides according to direction. Values strictly beyond a bound are outliers; values on the bound are kept. On the log scale the raw cutoff is back-transformed with `10**t - 1` and may overflow to infinity; disabled bounds are recorded as infinity. MAD=0 gets no epsilon and no pooling: the real collapsed cutoff is recorded and a sensitivity warning is issued. The bounds, strict comparison and removal of missing values were cross-checked against R `run_qc_report.R` (scuttle::isOutlier) with and without batch, on log and raw scales, and on cells exactly at the threshold and 1 ulp beyond it, and they agree (see the next section). ±Inf in non-log metrics, which R allows, is rejected here.
 
-`missing='drop'`（默认）把缺失按 `missing:metric` 原因排除；`keep` 不因缺失排除，但完整记录 missing 原因；`error` 在提交前遇到缺失即失败。缺失不会算作 outlier，不填零、不修改原始指标。任一有效指标的 lower/upper 超界即可排除。
+`missing='drop'` (default) excludes missing values with the reason `missing:metric`. `keep` does not exclude because of missingness but records the missing reason fully. `error` fails before committing as soon as a missing value is found. Missing values are never counted as outliers, never filled with zero, and the original metrics are not modified. A cell is excluded if any valid metric exceeds its lower/upper bound.
 
-## 报告与 metadata
+## Report and metadata
 
-最新报告写入 `result.adata.uns['sctidy']['qc_filter']`，schema 为 1；存在记录必须 `overwrite=True`，非 dict 的 sctidy root 即使 overwrite 也拒绝。其他 root/sources/defaults/qc/uns 键保留，不写冗余 `qc_pass` obs。报告包含：
+The latest report is written to `result.adata.uns['sctidy']['qc_filter']` with schema 1. If a record exists, `overwrite=True` is required; a non-dict sctidy root is rejected even with overwrite. Other root/sources/defaults/qc/uns keys are kept, and no redundant `qc_pass` obs column is written. The report contains:
 
-- `config`：可 h5ad 保存的实际选项与 n_before/n_kept/n_removed，不写 None。
-- `thresholds`：每指标、每 batch 一行，保存原生 batch 值、metric、raw/log10p1 scale、direction、valid/missing n、评估 median/MAD/界限及 raw 界限。fixed 的 median/MAD 为 NaN。
-- `cells`：index 为全部原始 cell ID（名为 cell_id），保存原始 batch/metric 值、keep、有效值 outlier、has_missing、分号连接 reasons，并含可核查的逐指标 lower/upper/missing flags。
-- `summary`：每个 observed batch 的 before/kept/removed。未分组时 batch 值为 `all_cells`；真实 batch 不字符串化，category 未用 levels 只在 obs 保留、不进入 summary。
+- `config`: the actual options, saveable to h5ad, plus n_before/n_kept/n_removed; None is not written.
+- `thresholds`: one row per metric and batch. It stores the native batch value, metric, raw/log10p1 scale, direction, valid/missing n, the evaluated median/MAD/bounds and the raw bounds. For fixed, median/MAD are NaN.
+- `cells`: the index is all original cell IDs (named cell_id). It stores the original batch/metric values, keep, outlier for valid values, has_missing and semicolon-joined reasons, and includes checkable per-metric lower/upper/missing flags.
+- `summary`: before/kept/removed for each observed batch. Without grouping the batch value is `all_cells`. Real batch values are not converted to strings; unused category levels are kept only in obs and do not enter summary.
 
-所选 percentage metric 若存在对应 `pct_{mt,rb,hb}_unknown` 且有正数，发一次提示：确认成员百分比是未知计数未自动排除的 lower bound，可对 unknown metric 另设 fixed threshold。不会自动调用 CalculateQC、注释或推断指标来源。输入列名重复、空白、类型非法或 metric/report 列冲突均明确拒绝；报告 metric 统一以前缀字段保存以避免覆盖控制列。
+If a selected percentage metric has a matching `pct_{mt,rb,hb}_unknown` with positive values, one notice is issued: the confirmed-member percentage is a lower bound because unknown counts are not excluded automatically, and you can set a separate fixed threshold on the unknown metric. CalculateQC, annotation or inference of the metric source are never called automatically. Duplicate, blank or invalid-type input column names and metric/report column conflicts are all rejected explicitly. Report metrics are always stored as prefixed fields so they do not overwrite control columns.
 
-## 合成示例
+## Synthetic example
 
-完整可执行例子：创建小型合成 counts，明确指定 fixed 规则并检查阈值、剔除 cell 与 summary。它不访问参考库或真实数据。
+A complete runnable example: create small synthetic counts, specify a fixed rule explicitly, and check the thresholds, the removed cells and the summary. It does not access the reference database or real data.
 
 ```python
 import numpy as np
@@ -60,7 +60,7 @@ assert report['thresholds'].loc[0, 'raw_lower'] == 2
 assert report['summary']['removed'].sum() == 1
 ```
 
-## R run_qc_report.R 入口
+## R run_qc_report.R entry point
 
 ```text
 preview_qc_mad(data, *, qc_columns=('nFeature_RNA','nCount_RNA','pct_mt'), batch_column='sample_id',
@@ -72,11 +72,11 @@ run_qc_report(data, *, sample_name='sample', qc_columns=..., batch_column='sampl
                      facet_column=None, overwrite=False)
 ```
 
-三者位于 `sc_qc_filter`，默认值除命名外与 R 相同（R 的 preview/report 默认 `batch_column='orig.ident'`，Python 为 `'sample_id'`，不会把 `orig_ident` 自动复制为 `sample_id`；filter 默认 `None`），只读已有 obs 指标（mt/ribo 百分比由 `sc_qc.add_qc_metrics` 预先计算，R 脚本本身不算），决策引擎即 `filter_qc(method='mad', missing='drop')`，但不设 min_cells：某 batch 的某指标全缺失时这些细胞被剔除（R：scuttle 缺失→TRUE），不报错。`directions` 长度 1 时循环（字符串等同长度 1）。重复 `log_columns`（R 会重复取对数）、与 qc_table 冲突的列名（`cell_id`、`is_outlier`、`outlier_*`、`missing_*`）明确拒绝。
+All three live in `sc_qc_filter`. Their defaults are the same as R except for naming (R preview/report default to `batch_column='orig.ident'`, Python uses `'sample_id'` and never copies `orig_ident` to `sample_id` automatically; filter defaults to `None`). They only read existing obs metrics (mt/ribo percentages are computed beforehand by `sc_qc.add_qc_metrics`; the R script itself does not compute them). The decision engine is `filter_qc(method='mad', missing='drop')`, but without min_cells: when a metric is fully missing in a batch, those cells are removed (R: scuttle missing→TRUE) and no error is raised. `directions` of length 1 is recycled (a string counts as length 1). Duplicate `log_columns` (R would take the log repeatedly) and column names that clash with qc_table (`cell_id`, `is_outlier`, `outlier_*`, `missing_*`) are rejected explicitly.
 
-- `preview_qc_mad` 返回 DataFrame 而非打印：每指标 × batch（batch 按首次出现序；无 batch 为 `all_cells`）一行，列 metric、direction、scale（`log10(x+1)`/`raw`）、batch、min/median/mean/max（非缺失原值；mean 为 R long-double 算法）、lower/upper（R 显示尺度：log 指标 `10^t - 1`，未启用侧 ±inf）、lower_n/upper_n（Int64）、missing、eval_lower/eval_upper。全缺失 batch 为 NaN/NA，对应 R 打印 NA。
-- `filter_qc_mad` 默认返回 `{'obj_filtered', 'qc_table', 'outlier_cells'}`；`return_table=False` 只返回对象。qc_table 列为 cell_id（R 为 `cell`）、QC 列（含 batch 列，去重）、`outlier_<m>`（MAD 越界或缺失）、`missing_<m>`、`is_outlier`，行序同输入；outlier_cells 为 list。对象携带 `uns['sctidy']['qc_filter']` audit（已有需 `overwrite=True`）。全部细胞被剔除时报错（R Seurat subset 报 No cells found）；`inplace=True` 时先只读判定再提交。
-- `run_qc_report` 返回与 R 列表同键的 dict：sample_name、params（qc_cols、batch_col、nmads、directions 原样、log_cols）、obj_filtered、qc_table、outlier_cells、summary_table、metric_summary_table（n_outliers 含缺失、missing_cells、valid_cells、valid_outliers、fraction，计数为 int）、batch_summary_table（无 batch 为 None；factor 按水平序、字符按 C/码点序、数值升序，同 dplyr group_by）、plots（plotnine：scatter/violin/density，由 `sc_qc_plotting` 生成）。输入不变。R 的 `verbose` 打印及 output_directory/prefix/save_plot/save_table/尺寸参数不提供（不隐式写文件）；需要时显式调用 preview_qc_mad 并自行保存。
-- 与 R 的已知差异：R `summary_table$removed_fraction` 因 tibble 内 `length(outlier_cells)` 指向刚建的单行列而恒为 `1/total_cells`，Python 输出 `outlier_cells / total_cells`（与 R batch 汇总一致）；小提琴/密度图长表为 metric-major（R pivot_longer 为 cell-major），每指标内细胞顺序一致，绘制无差别。字符 batch 的图分面顺序按码点排序，等同 R 在 `LC_COLLATE=C` 下的 ggplot2 排序（其他 locale 可能不同）。
+- `preview_qc_mad` returns a DataFrame instead of printing. One row per metric × batch (batches in order of first appearance; `all_cells` without batch), with columns metric, direction, scale (`log10(x+1)`/`raw`), batch, min/median/mean/max (non-missing original values; mean uses R's long-double algorithm), lower/upper (R display scale: `10^t - 1` for log metrics, ±inf on a disabled side), lower_n/upper_n (Int64), missing, eval_lower/eval_upper. A fully missing batch gives NaN/NA, matching the NA that R prints.
+- `filter_qc_mad` returns `{'obj_filtered', 'qc_table', 'outlier_cells'}` by default; `return_table=False` returns only the object. The qc_table columns are cell_id (R: `cell`), the QC columns (including the batch column, de-duplicated), `outlier_<m>` (beyond the MAD bound or missing), `missing_<m>` and `is_outlier`, in input row order; outlier_cells is a list. The object carries a `uns['sctidy']['qc_filter']` audit (an existing one needs `overwrite=True`). An error is raised when all cells are removed (R Seurat subset reports No cells found). With `inplace=True` the decision is made read-only first and then committed.
+- `run_qc_report` returns a dict with the same keys as the R list: sample_name, params (qc_cols, batch_col, nmads, directions as given, log_cols), obj_filtered, qc_table, outlier_cells, summary_table, metric_summary_table (n_outliers including missing, missing_cells, valid_cells, valid_outliers, fraction; counts are int), batch_summary_table (None without batch; factors in level order, characters in C/code-point order, numbers ascending, as in dplyr group_by), plots (plotnine: scatter/violin/density, generated by `sc_qc_plotting`). The input is unchanged. R's `verbose` printing and the output_directory/prefix/save_plot/save_table/size parameters are not provided (no implicit file writing); when needed, call preview_qc_mad explicitly and save the results yourself.
+- Known differences from R: R `summary_table$removed_fraction` is always `1/total_cells`, because inside the tibble `length(outlier_cells)` refers to the just-created one-row column. Python outputs `outlier_cells / total_cells` (consistent with R's batch summary). The long table for the violin/density plots is metric-major (R pivot_longer is cell-major); the cell order within each metric is the same, so the plots do not differ. For character batches the facet order of the plots is code-point order, which equals ggplot2's ordering in R under `LC_COLLATE=C` (other locales may differ).
 
-R oracle：`tests/test_seurat_qc_report_r_oracle.py`（legacy Rscript --vanilla，source 未修改脚本；合成 Seurat 对象含 MT-/RPS/RPL 基因、零 counts 细胞、全缺失 batch、恰在阈值上的细胞）。
+R oracle: `tests/test_seurat_qc_report_r_oracle.py` (legacy Rscript --vanilla, sources the unmodified script; the synthetic Seurat object contains MT-/RPS/RPL genes, zero-count cells, a fully missing batch, and cells exactly on the threshold).

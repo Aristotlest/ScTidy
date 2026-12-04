@@ -1,6 +1,6 @@
 # EMT expression-pattern scoring
 
-本模块只有两个独立公开函数，不接入 facade/pipeline，不内置或下载 signature，不写回输入，不自动保存科研结果，也不绘图。
+This module has only two standalone public functions. It is not connected to the facade/pipeline, does not bundle or download signatures, does not write back to the input, does not save research results automatically, and does not plot.
 
 ```python
 score_emt_signed_z(expression, signature, *, expression_scale, memory_budget_mb=512)
@@ -8,68 +8,68 @@ score_emt_ks(expression, signature, *, observation_unit, expression_scale, ks_me
              memory_budget_mb=512)
 ```
 
-## 输入与责任
+## Input and responsibilities
 
-`expression` 必须是 **gene × observation pandas DataFrame**。不隐式转 AnnData/稀疏对象。两轴 ID 为唯一、非空字符串；精确键匹配，不改大小写、不猜轴、不聚合重复。整个矩阵必须为有限、非负、实数 numeric dtype；拒绝 bool/complex/NA/NaN/Inf，合法 0 不是缺失。
+`expression` must be a **gene × observation pandas DataFrame**. It is not implicitly converted to AnnData/sparse objects. IDs on both axes must be unique, non-empty strings. Matching is by exact key: case is not changed, axes are not guessed and duplicates are not aggregated. The whole matrix must be a finite, non-negative, real numeric dtype; bool/complex/NA/NaN/Inf are rejected, and a valid 0 is not missing.
 
-`signature` 必须由调用者在本地显式读入为 DataFrame，非空且每个 gene 只出现一次（同类重复也拒绝）。signed-z 使用 `gene,sign`，sign 仅实数非布尔 -1/+1；KS 使用 `gene,class`，class 仅 Epi/Mes。不由 sign 推断 Epi/Mes。额外列不进入计算或返回支持表。调用者必须在分析记录中保存 signature 的真实出处、版本、物种和 gene namespace，并确认与表达匹配。API 只验证结构，不能认证签名的生物学权威性。
+`signature` must be read locally and explicitly by the caller as a DataFrame. It must be non-empty, and each gene may appear only once (duplicates within the same class are also rejected). signed-z uses `gene,sign`, where sign is only a real non-boolean -1/+1. KS uses `gene,class`, where class is only Epi/Mes. Epi/Mes is not inferred from sign. Extra columns do not enter the calculation or the returned support tables. The caller must record the true origin, version, species and gene namespace of the signature in the analysis record, and confirm that they match the expression. The API only checks structure; it cannot certify the biological authority of a signature.
 
-`memory_budget_mb` 是可覆盖的正有限 MiB 预算（默认 512）。在数值扫描和工作数组复制之前，估计最多 1024 行扫描工作区、匹配签名数组、结果表及支持表开销；超预算报 MemoryError。扫描全输入时分块，不制作整个矩阵的无界副本。估计不是硬 RSS 上限，也不包括已存在输入、Python/pandas/BLAS/SciPy 的全部内部开销。
+`memory_budget_mb` is a positive finite MiB budget that can be overridden (default 512). Before the numeric scan and the copying of work arrays, it estimates the overhead of a scan workspace of at most 1024 rows, the matched signature arrays, the result table and the support tables; going over the budget raises MemoryError. The full input is scanned in chunks, with no unbounded copy of the whole matrix. The estimate is not a hard RSS limit and does not include the existing input or all internal overhead of Python/pandas/BLAS/SciPy.
 
-## signed-z：跨样本标准化
+## signed-z: standardization across samples
 
-仅接受 `expression_scale="linear_nonnegative"`；至少两个 **sample**，恰好计算一次 `y=log2(x+1)`。不支持把 cell 解释为独立样本的用法。
+Only `expression_scale="linear_nonnegative"` is accepted. At least two **samples** are needed, and `y=log2(x+1)` is computed exactly once. Treating cells as independent samples is not supported.
 
-对测到的签名基因 g：
+For each measured signature gene g:
 
-- `sd_g = SD(y_g., ddof=1)`；`z_gs=(y_gs-mean(y_g.))/sd_g`。
-- 按 gene 键连接 sign；`contribution_gs=sign_g*z_gs`，绝不按行位置乘 sign。
-- 仅非常量且 `sd_g>0` 的基因 effective；不使用任意 epsilon 删除低方差基因。
-- `score_s=sum_effective(contribution_gs)/n_effective`。
-- `positive_contribution` 和 `negative_contribution` 分别累加正/负 sign 的 **signed** contribution，均除以同一个 `n_effective`，两项相加等于 score。不是分别除以两侧大小，也不是独立 enrichment，更不默认表示 Mes−Epi。
+- `sd_g = SD(y_g., ddof=1)`; `z_gs=(y_gs-mean(y_g.))/sd_g`.
+- sign is joined by gene key; `contribution_gs=sign_g*z_gs`. sign is never multiplied by row position.
+- Only non-constant genes with `sd_g>0` are effective; no arbitrary epsilon is used to drop low-variance genes.
+- `score_s=sum_effective(contribution_gs)/n_effective`.
+- `positive_contribution` and `negative_contribution` sum the **signed** contributions of positive and negative sign respectively. Both are divided by the same `n_effective`, and the two add up to the score. They are not divided by the size of each side, they are not independent enrichments, and they do not mean Mes−Epi by default.
 
-缺失基因 status=missing，不填表达 0、不进入分母。没有任何测到的签名基因时报错。常量基因（包括全 0）status=constant，其贡献为 NA、不贡献 0、不进入分母。全部常量时每个样本 score 及两侧贡献均 NA，n_effective=0，status=all_constant。总分母>0但某符号侧无有效基因时，该侧贡献为 0。表达 0、标准化后 0、正负抵消的 score=0 都合法。
+Missing genes get status=missing; they are not filled with expression 0 and do not enter the denominator. If no signature gene is measured, an error is raised. Constant genes (including all-0) get status=constant; their contribution is NA, they do not contribute 0 and do not enter the denominator. If all genes are constant, every sample's score and both side contributions are NA, n_effective=0, and status=all_constant. When the total denominator is >0 but one sign side has no effective genes, that side's contribution is 0. A score of 0 from expression 0, from 0 after standardization, or from positive and negative contributions cancelling out is valid.
 
-返回普通 dict：
+Returns a plain dict:
 
-- `statistics`：observation、score、n_effective、status、n_positive/n_negative、positive_contribution/negative_contribution。
-- `support`：gene、sign、present、status，保留原签名顺序和 missing/constant 的显式理由。
-- `contributions`：测到的签名 gene × sample；constant 行 NA，missing 不伪造行。
-- `parameters`：声明的 scale、transform、ddof、分母定义、sample 单位及内存估计。
+- `statistics`: observation, score, n_effective, status, n_positive/n_negative, positive_contribution/negative_contribution.
+- `support`: gene, sign, present, status; keeps the original signature order and explicit reasons for missing/constant.
+- `contributions`: measured signature genes × samples; constant rows are NA, and no rows are invented for missing genes.
+- `parameters`: the declared scale, transform, ddof, denominator definition, sample unit and memory estimate.
 
-样本集合决定标准化；更换 cohort 必须重算，不能把不同 cohort 的分数当共同绝对标尺。修正 legacy R 的 genes/gene 字段不一致与 sweep 位置错配；公式对齐不代表已经得到 R oracle 逐值证明。
+The set of samples determines the standardization. Changing the cohort requires recomputing; scores from different cohorts must not be treated as one shared absolute scale. The legacy R mismatch between the genes/gene fields and the misplaced sweep are corrected. Matching the formula does not mean an R oracle has proven it value by value.
 
-## KS：单 observation 内的两个基因分布
+## KS: two gene distributions within one observation
 
-必须显式指定 `observation_unit="sample"|"cell"`、`expression_scale="linear_nonnegative"|"log_nonnegative"` 和 `ks_method="exact"|"asymp"|"auto"`。函数内不变换尺度，method 原样传给 `scipy.stats.ks_2samp`。每个 observation 的测到 Epi/Mes 都至少 1 个，允许两侧大小不同；一侧无支持即报错。
+You must specify `observation_unit="sample"|"cell"`, `expression_scale="linear_nonnegative"|"log_nonnegative"` and `ks_method="exact"|"asymp"|"auto"` explicitly. The function does not transform the scale, and method is passed unchanged to `scipy.stats.ks_2samp`. Each observation needs at least 1 measured Epi gene and 1 measured Mes gene; the two sides may differ in size. If one side has no support, an error is raised.
 
-`statistics` 六个 SciPy 原生字段：
+`statistics` has six native SciPy fields:
 
-| 字段 | SciPy 调用 |
+| Field | SciPy call |
 |---|---|
 | D_two / two_sided_p_value | KS(Mes,Epi,two-sided) |
 | D_mes_epi_greater / mes_epi_greater_p_value | KS(Mes,Epi,greater) |
 | D_epi_mes_greater / epi_mes_greater_p_value | KS(Epi,Mes,greater) |
 
-**greater 指 CDF 而非表达更高**：`D_me=sup(F_mes−F_epi)`，`D_em=sup(F_epi−F_mes)`。Mes 表达整体更高时 F_epi 较大，D_em 较大，最终倾向正分。
+**greater refers to the CDF, not to higher expression**: `D_me=sup(F_mes−F_epi)`, `D_em=sup(F_epi−F_mes)`. When Mes expression is higher overall, F_epi is larger, D_em is larger, and the final score tends to be positive.
 
-严格保留 legacy 分支优先级：
+The legacy branch priority is kept strictly:
 
-1. 若 `p_me < .05`，score=`-D_me`，branch=mes_cdf_greater_significant。
-2. 否则若 `p_em < .05`，score=`+D_em`，branch=epi_cdf_greater_significant。
-3. 否则若 `D_em >= D_me`，score=`+D_em`，branch=nonsignificant_positive_or_tie。
-4. 否则 score=`-D_me`，branch=nonsignificant_negative。
+1. If `p_me < .05`, score=`-D_me`, branch=mes_cdf_greater_significant.
+2. Otherwise, if `p_em < .05`, score=`+D_em`, branch=epi_cdf_greater_significant.
+3. Otherwise, if `D_em >= D_me`, score=`+D_em`, branch=nonsignificant_positive_or_tie.
+4. Otherwise score=`-D_me`, branch=nonsignificant_negative.
 
-恰好 .05 不进入显著分支；同时满足时第一分支优先；D 相等取正，全 0 是有效 score=0。非显著分支的非零分数不代表统计显著。
+Exactly .05 does not enter a significant branch. When both conditions hold, the first branch wins. Equal D values give the positive score, and all-0 is a valid score=0. A non-zero score from a non-significant branch does not mean statistical significance.
 
-另返回 observation、score、branch、n_epi/n_mes、mean_epi/mean_mes、ties、scipy_warnings。mean 只是输入尺度上的表达摘要，不是 enrichment。ties 表示合并两向量内存在重复值。support 保留 gene/class/present/status（effective 或 missing）。parameters 保留 SciPy 版本、`method_requested`、scale/unit、固定阈值与资源估计。SciPy 不暴露成功使用的 algorithm，所以 `algorithm_used="not exposed by scipy"`；不会把请求 method 当作已证实成功路径。捕获的警告逐 observation 记录，并以原 category 重新发出，调用者自己的 warning filter 仍生效。
+It also returns observation, score, branch, n_epi/n_mes, mean_epi/mean_mes, ties and scipy_warnings. mean is only an expression summary on the input scale, not an enrichment. ties means there are repeated values in the two vectors combined. support keeps gene/class/present/status (effective or missing). parameters keeps the SciPy version, `method_requested`, scale/unit, the fixed threshold and the resource estimate. SciPy does not expose which algorithm was actually used, so `algorithm_used="not exposed by scipy"`; the requested method is never treated as a confirmed successful path. Captured warnings are recorded per observation and re-issued with their original category, so the caller's own warning filters still apply.
 
-exact 是连续分布零假设下的计算，不是 tie-aware permutation oracle。auto 切换、exact 失败回退及警告、R 版本和 ties 处理都可能影响 p 与最终分支。本实现明确为 **SciPy-backed descriptive score**，没有 R 逐值等价声明。
+exact is a computation under the null hypothesis of continuous distributions; it is not a tie-aware permutation oracle. The auto switch, the fallback and warning when exact fails, the R version and ties handling can all affect p and the final branch. This implementation is explicitly a **SciPy-backed descriptive score**, with no claim of value-by-value equivalence to R.
 
-## 验证与读法
+## Validation and interpretation
 
-`tests/test_emt_scoring.py` 使用人工 ID/数值，含手算 log2 与 ddof=1、共同分母、无支持/常量/0、输入与签名不变性、重排与拒绝路径；KS 六字段用直接 SciPy 对照（接线 oracle，不是独立 p 算法证明），D 用经验 CDF 独立检查。另测不等签名大小、小样本真实非显著向量、严格 .05/优先级/正 tie 的人工统计量，以及 **窄 mock warning 透传**（不声称真实回退已经发生）。
+`tests/test_emt_scoring.py` uses artificial IDs/values. It covers hand-computed log2 and ddof=1, the shared denominator, no support/constant/0, invariance of input and signature, reordering and rejection paths. The six KS fields are compared directly with SciPy (a wiring oracle, not a proof of an independent p algorithm), and D is checked independently with the empirical CDF. It also tests unequal signature sizes, real non-significant small-sample vectors, artificial statistics for strict .05/priority/positive tie, and **narrow mock warning pass-through** (it does not claim that a real fallback has happened).
 
-`notebooks/emt_scoring_validation.ipynb` 是已执行的线性合成示例，签名表仅为算法演示标签，不是真实 EMT 签名；包含两个函数、支持/贡献读法与不变性检查。未使用真实数据，无科研结论。
+`notebooks/emt_scoring_validation.ipynb` is an executed linear synthetic example. Its signature table contains only algorithm demonstration labels, not a real EMT signature. It includes both functions, how to read support/contributions, and invariance checks. No real data is used and there are no research conclusions.
 
-这是表达模式评分，**不是 EMT 发生、来源、谱系转换或 CAF 来源证据**。单 observation 内的 KS p 不是患者组间检验，基因不保证独立；细胞不能当患者生物学重复。两个估计量也不能与 GSVA/UCell 互换。测量与签名交集只是支持范围，不发明 matched-null 背景或控制基因抽样。
+This is expression-pattern scoring. It is **not evidence of EMT occurring, of origin, of lineage conversion or of CAF origin**. The KS p within one observation is not a test between patient groups, and genes are not guaranteed to be independent; cells cannot be treated as patient biological replicates. The two estimators cannot be swapped with GSVA/UCell either. The intersection of measured genes and the signature is only the support range; no matched-null background or control-gene sampling is invented.
