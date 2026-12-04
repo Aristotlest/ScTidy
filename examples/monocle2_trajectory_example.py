@@ -1,5 +1,8 @@
 """Synthetic native counts -> automatic NB genes -> DDRTree -> plotnine, no saves.
 
+Also shows the one-call AnnData route: run_monocle2 (trajectory input + Monocle 2)
+followed by a plot made directly from its result.
+
 Run from the project root with the production interpreter and threads set to 1:
 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
 MKL_NUM_THREADS=1 python -B \
@@ -13,7 +16,9 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.monocle2_trajectory import run_monocle2_trajectory
+import anndata as ad
+
+from sctidy.monocle2_trajectory import run_monocle2, run_monocle2_trajectory
 from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory, plot_monocle_trajectory
 
 
@@ -45,6 +50,19 @@ def main():
     figure = plot.draw()
     print('plotnine consumer:', type(plot).__name__, '; draw:', type(figure).__name__)
     import matplotlib.pyplot as plt
+    plt.close(figure)
+
+    # AnnData route: cells x genes counts in a layer, cell metadata in obs.
+    adata = ad.AnnData(sparse.csr_matrix(counts.T),
+                       obs=metadata.drop(columns=['State', 'optional']), var=pd.DataFrame(index=genes))
+    adata.layers['counts'] = adata.X.copy()
+    one_call = run_monocle2(
+        adata, source='layer:counts', cell_type_column='celltype', min_cells_expressed=2,
+        min_mean_counts=0.1, min_expression=.1, min_cells=2, max_variable_genes_for_de_test=100,
+        n_principal_points=7, max_iter=10, root_cell='cell_0', random_seed=42)
+    print('run_monocle2 input:', one_call['trajectory_input']['n_cells'], 'cells,',
+          one_call['trajectory_input']['n_genes'], 'genes after the pre-filter')
+    figure = plot_monocle_trajectory(one_call, color_column='State').draw()
     plt.close(figure)
     # Explicit user-side persistence is optional; this example never writes files.
     return result, plot

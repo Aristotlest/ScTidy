@@ -115,12 +115,21 @@ def _model_inherited(a):
 def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
                  min_shared_counts=20, n_top_genes=2000, n_pcs=30,
                  n_neighbors=30, dynamical=False, counts_source='layer:counts',
-                 overwrite=False, inplace=False):
+                 velocity_data=None, spliced_source=None, unspliced_source=None,
+                 barcode_map=None, cell_policy='exact', gene_policy='exact',
+                 add_metrics=True, overwrite=False, inplace=False):
     """Fit CPU stochastic scVelo on a detached copy; never save, plot or train dynamics.
 
     Seurat HVGs are selected on a logged temporary copy of normalized X. Output X
     is logged once after selection; splice layers are normalized, backups are counts.
     ``n_jobs``: only 1 is supported in this release.
+
+    With ``velocity_data`` the splice counts are first attached by ``prepare_velocity_input``
+    (``counts_source`` is then the target count matrix it copies to X); the result equals
+    ``run_velocity(prepare_velocity_input(data, velocity_data, source=counts_source, ...),
+    counts_source='X')``. ``add_metrics`` computes ``velocity_confidence`` and
+    ``velocity_pseudotime`` after the velocity graph, as py_scripts ``run_rna_velocity``
+    does, so the result can be passed directly to ``plot_velocity_result``.
 
     Parameters
     ----------
@@ -147,6 +156,28 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     counts_source : default 'layer:counts'
         ``'X'`` or ``'layer:<key>'`` holding raw integer counts written (filtered, normalized,
         log1p) to output X; cannot be a spliced/unspliced or model output layer.
+    velocity_data : default None
+        Optional donor AnnData or ``ScTidyObject`` with the splice counts; when given,
+        ``prepare_velocity_input`` runs first. ``None`` expects ``spliced``/``unspliced`` layers in
+        ``data``.
+    spliced_source : default None
+        Donor spliced counts (``'X'`` or ``'layer:<key>'``); required with ``velocity_data``,
+        otherwise must be ``None``.
+    unspliced_source : default None
+        Donor unspliced counts (``'X'`` or ``'layer:<key>'``); required with ``velocity_data``,
+        otherwise must be ``None``.
+    barcode_map : default None
+        Passed to ``prepare_velocity_input``; only with ``velocity_data``.
+    cell_policy : default 'exact'
+        Passed to ``prepare_velocity_input`` (``'exact'`` or ``'intersection'``); only with
+        ``velocity_data``.
+    gene_policy : default 'exact'
+        Passed to ``prepare_velocity_input`` (``'exact'`` or ``'intersection'``); only with
+        ``velocity_data``.
+    add_metrics : default True
+        Bool; compute ``velocity_confidence`` (with ``velocity_length``,
+        ``velocity_confidence_transition``) and ``velocity_pseudotime`` (with ``root_cells``,
+        ``end_points``) in ``obs``.
     overwrite : default False
         Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces.
     inplace : default False
@@ -157,13 +188,30 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     AnnData (or ``ScTidyObject``) restricted to the retained genes, with log1p X, layers ``Ms``,
     ``Mu``, ``velocity``, ``variance_velocity``, normalized ``spliced``/``unspliced`` and raw
     ``spliced_counts``/``unspliced_counts``, ``obsm['X_pca']``, neighbors graphs,
-    ``uns['velocity_graph']``, and a record in ``uns['sctidy']['analyses']['velocity']``.
+    ``uns['velocity_graph']``, the ``add_metrics`` columns in ``obs``, and a record in
+    ``uns['sctidy']['analyses']['velocity']``.
 
     Examples
     --------
     >>> from sctidy.velocity_analysis import run_velocity
     >>> velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts')
     """
+    if not isinstance(add_metrics, (bool, np.bool_)):
+        raise TypeError('add_metrics must be bool')
+    if velocity_data is not None:
+        if spliced_source is None or unspliced_source is None:
+            raise ValueError('velocity_data requires spliced_source and unspliced_source')
+        if inplace is not False:
+            raise ValueError('inplace=True is not supported; run_velocity is copy-only')
+        data = prepare_velocity_input(
+            data, velocity_data, source=counts_source, spliced_source=spliced_source,
+            unspliced_source=unspliced_source, barcode_map=barcode_map, cell_policy=cell_policy,
+            gene_policy=gene_policy, overwrite=overwrite, inplace=False)
+        counts_source = 'X'
+    elif any(value is not None for value in (spliced_source, unspliced_source, barcode_map)) \
+            or cell_policy != 'exact' or gene_policy != 'exact':
+        raise ValueError('spliced_source, unspliced_source, barcode_map, cell_policy and '
+                         'gene_policy apply only with velocity_data')
     a = _model_input(data, overwrite, inplace)
     if not isinstance(dynamical, (bool, np.bool_)):
         raise TypeError('dynamical must be bool')
@@ -187,7 +235,8 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     conflicts = [f'{slot}:{key}' for slot, keys in outputs.items() for key in keys if key in getattr(a, slot)]
     var_keys = [k for k in a.var if k.startswith(('velocity_', 'fit_')) or k in
                 ('highly_variable', 'means', 'dispersions', 'dispersions_norm', 'n_counts', 'gene_count_corr')]
-    obs_keys = [k for k in a.obs if k.startswith(('velocity_', 'initial_size')) or k == 'n_counts']
+    obs_keys = [k for k in a.obs if k.startswith(('velocity_', 'initial_size'))
+                or k in ('n_counts', 'root_cells', 'end_points')]
     reg = _preparation_registry(a)
     if conflicts or var_keys or obs_keys or 'velocity' in reg.get('analyses', {}):
         if not overwrite:
@@ -238,6 +287,9 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
         scv.pp.moments(work, n_pcs=n_pcs, n_neighbors=n_neighbors)
         scv.tl.velocity(work, mode='stochastic')
         scv.tl.velocity_graph(work, n_jobs=n_jobs, show_progress_bar=False)
+        if add_metrics:
+            scv.tl.velocity_confidence(work)
+            scv.tl.velocity_pseudotime(work)
     for key in ('Ms', 'Mu', 'velocity'):
         values = work.layers[key]
         if not np.isfinite(values.data if sparse.issparse(values) else values).all():
@@ -274,6 +326,7 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
         'filtered_features': a.n_vars - result.n_vars, 'random_seed': seed, 'n_jobs': n_jobs,
         'min_shared_counts': threshold, 'n_top_genes': 'none' if n_top_genes is None else n_top_genes,
         'n_pcs': n_pcs, 'n_neighbors': n_neighbors, 'graph_key': 'uns:velocity_graph',
+        'metrics': ['velocity_confidence', 'velocity_pseudotime'] if add_metrics else [],
         'preprocessing': 'filter shared counts; per-cell median normalization; temporary log1p X Seurat HVG; subset; log1p X; PCA; neighbors; moments',
         'hvg_input': 'temporary natural-log1p normalized X; seurat internally expm1 for dispersion',
         'scvelo_version': version('scvelo'), 'scanpy_version': version('scanpy'),
@@ -833,7 +886,7 @@ def _batch_write_h5ad(adata, destination):
 def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1,
                        random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30,
                        n_neighbors=30, dynamical=False, counts_source='layer:counts',
-                       overwrite=False, output_h5ad=None):
+                       add_metrics=True, overwrite=False, output_h5ad=None):
     """Run ``run_velocity`` sequentially on explicit datasets; return {dataset_id: result}.
 
     ``datasets`` is a nonempty dict of dataset_id -> AnnData/ScTidyObject that
@@ -873,6 +926,9 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
         Forwarded to ``run_velocity`` (only ``False`` supported).
     counts_source : default 'layer:counts'
         Forwarded to ``run_velocity``.
+    add_metrics : default True
+        Forwarded to ``run_velocity``: compute ``velocity_confidence`` and ``velocity_pseudotime``
+        in each result.
     overwrite : default False
         Forwarded to ``run_velocity`` (field overwrite); existing files are never replaced.
     output_h5ad : default None
@@ -940,7 +996,8 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
             result = run_velocity(value, method=method, n_jobs=n_jobs, random_seed=random_seed,
                                   min_shared_counts=min_shared_counts, n_top_genes=n_top_genes,
                                   n_pcs=n_pcs, n_neighbors=n_neighbors, dynamical=dynamical,
-                                  counts_source=counts_source, overwrite=overwrite, inplace=False)
+                                  counts_source=counts_source, add_metrics=add_metrics,
+                                  overwrite=overwrite, inplace=False)
             source = value.adata if isinstance(value, ScTidyObject) else value
             out = result.adata if isinstance(result, ScTidyObject) else result
             if not out.obs_names.equals(source.obs_names):

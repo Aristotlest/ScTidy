@@ -16,6 +16,14 @@ def _labels(values, name):
     return values.astype(object).where(values.notna(), 'NA').astype(str).to_numpy()
 
 
+def _is_cellchat_result(value):
+    """True for the dict returned by ``infer_cellchat_communication``."""
+    return (isinstance(value, dict) and isinstance(value.get('interactions'), pd.DataFrame)
+            and isinstance(value.get('provenance'), dict)
+            and {'source', 'target', 'interaction_id', 'prob', 'p_value', 'significant'}
+            <= set(value['interactions']))
+
+
 @single_threaded
 def plot_cellchat_communication_dotplot(communication_table, *, source_column='source',
                                         target_column='target',
@@ -34,12 +42,19 @@ def plot_cellchat_communication_dotplot(communication_table, *, source_column='s
     warning. The function plots an existing table and does not infer
     communications, filter by significance, or save the figure.
 
+    The ``infer_cellchat_communication`` result dict can be passed directly: its
+    ``interactions`` rows with ``significant`` true (prob > 0 and p < the inference
+    ``threshold``, the rows ``CellChat::subsetCommunication()`` returns by default) are
+    plotted with ``interaction_id`` as the interaction and ``p_value`` as the p-value; the
+    column arguments must then keep their defaults.
+
     Parameters
     ----------
     communication_table : required
-        DataFrame of communications, for example the long table from
-        ``infer_cellchat_communication`` or ``CellChat::subsetCommunication()``. Column names must
-        be unique; missing values are allowed in any column.
+        DataFrame of communications, or an ``infer_cellchat_communication`` result dict (see
+        above); for example the long table from ``infer_cellchat_communication`` or
+        ``CellChat::subsetCommunication()``. Column names must be unique; missing values are
+        allowed in any column.
     source_column : default 'source'
         Column holding the source cell group.
     target_column : default 'target'
@@ -75,6 +90,23 @@ def plot_cellchat_communication_dotplot(communication_table, *, source_column='s
     >>> from sctidy.sc_cellchat_plotting import plot_cellchat_communication_dotplot
     >>> fig = plot_cellchat_communication_dotplot(communication_table, interaction_column='interaction_name_2')
     """
+    if _is_cellchat_result(communication_table):
+        import inspect
+        defaults = {name: parameter.default for name, parameter in
+                    inspect.signature(plot_cellchat_communication_dotplot).parameters.items()
+                    if name.endswith('_column')}
+        given = dict(source_column=source_column, target_column=target_column,
+                     interaction_column=interaction_column, probability_column=probability_column,
+                     p_value_column=p_value_column)
+        changed = sorted(name for name, value in given.items() if value != defaults[name])
+        if changed:
+            raise ValueError('column arguments are fixed for an infer_cellchat_communication '
+                             'result; pass its interactions table to choose columns: '
+                             + ', '.join(changed))
+        interactions = communication_table['interactions']
+        # CellChat::subsetCommunication() default: prob > 0 and p-value < thresh.
+        communication_table = interactions.loc[interactions['significant'].astype(bool)]
+        interaction_column, p_value_column = 'interaction_id', 'p_value'
     if not isinstance(communication_table, pd.DataFrame):
         raise TypeError('communication_table must be a data frame')
     if not communication_table.columns.is_unique:

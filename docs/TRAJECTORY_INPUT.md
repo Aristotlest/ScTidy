@@ -16,6 +16,8 @@ result = prepare_trajectory_input(
 )
 ```
 
+For Monocle 2, `monocle2_trajectory.run_monocle2(adata, source=..., ...)` runs this preparation and the trajectory in one call (see [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_CORE.md)).
+
 `source` is an explicit same-axis `X` or `layer:name` source. `raw` is rejected because its feature axis may differ. Counts are validated before any filtering or sampling; they must be finite, non-negative integer-valued, and numeric. Sparse matrices are handled without whole-matrix densification; duplicate coordinates are summed semantically and explicit zeros are not detections.
 
 `downsample_cells` supports global proportional allocation, R-compatible per-group fractions, and balanced per-sample caps. A balanced `target_cells` is a cap per sample, limited by the smallest observed sample, and allocation is stratified within each sample. Balanced sampling does not make samples biological replicates. With neither target nor fraction, `prepare_trajectory_input` keeps all cells.

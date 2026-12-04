@@ -36,19 +36,75 @@ def _colour(value, name):
     return to_hex(value, keep_alpha=False).upper()
 
 
+def _trajectory_parts(result):
+    """(coordinates, metadata, nodes, edges, root_nodes) from a Monocle trajectory result."""
+    from collections.abc import Mapping
+    if isinstance(result, Mapping) and {'cells', 'nodes', 'edges', 'ddrtree'} <= set(result):
+        frame = result['cells']        # run_monocle2 / run_monocle2_trajectory
+        if not isinstance(frame, pd.DataFrame) or not {'x', 'y'} <= set(frame):
+            raise ValueError("the Monocle 2 result needs 'cells' with x/y (dimensions >= 2)")
+        metadata = frame.drop(columns=[c for c in ('x', 'y', 'cell_id') if c in frame])
+        return frame[['x', 'y']], metadata, result['nodes'], result['edges'], None
+    adata = getattr(result, 'adata', result)  # ScTidyObject -> AnnData
+    uns = getattr(adata, 'uns', None)
+    if uns is not None and hasattr(adata, 'obs') and 'monocle3_graph' in uns:
+        graph = uns['monocle3_graph']     # run_monocle3_trajectory / learn_monocle3_graph
+        embedding = graph['embedding']
+        if embedding.shape[1] < 2:
+            raise ValueError('the Monocle 3 graph embedding needs two dimensions')
+        coordinates = pd.DataFrame(embedding.iloc[:, :2].to_numpy(), index=embedding.index,
+                                   columns=['x', 'y'])
+        metadata = adata.obs.loc[embedding.index].copy(deep=True)
+        if 'pseudotime' not in metadata:
+            # monocle3 pseudotime(cds); R reports unreachable cells as NA (here Inf).
+            if 'monocle3_pseudotime' in metadata:
+                values = metadata['monocle3_pseudotime']
+            elif 'monocle3_ordering' in uns:
+                values = uns['monocle3_ordering']['pseudotime']['pseudotime'].reindex(metadata.index)
+            else:
+                values = None
+            if values is not None:
+                values = pd.to_numeric(values).astype(float)
+                metadata['pseudotime'] = values.where(np.isfinite(values))
+        nodes = pd.DataFrame(graph['nodes'].iloc[:, :2].to_numpy(), index=graph['nodes'].index,
+                             columns=['x', 'y'])
+        ordering = uns.get('monocle3_ordering')
+        roots = None if ordering is None else list(ordering['root_pr_nodes'])
+        return coordinates, metadata, nodes, graph['edges'], roots
+    raise ValueError('coordinates must be a DataFrame, a run_monocle2/run_monocle2_trajectory '
+                     "result, or an AnnData/ScTidyObject with uns['monocle3_graph']")
+
+
+def _as_prepared(prepared):
+    """Accept a prepare_monocle_trajectory result or a trajectory result it can be built from."""
+    from collections.abc import Mapping
+    if isinstance(prepared, Mapping) and 'segments' in prepared:
+        return prepared
+    return prepare_monocle_trajectory(prepared)
+
+
 @single_threaded
-def prepare_monocle_trajectory(coordinates, metadata, *, nodes=None, edges=None, root_nodes=None):
+def prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None):
     """Align coordinates, metadata and an optional principal graph.
 
     ``root_nodes`` (Monocle3 ``root_pr_nodes``) are node IDs; plot_cells labels
     them and excludes them from branch/leaf labels.
 
+    ``coordinates`` may instead be a trajectory result, with ``metadata``, ``nodes``, ``edges``
+    and ``root_nodes`` left ``None``: a ``run_monocle2``/``run_monocle2_trajectory`` dict
+    (DDRTree cell coordinates, principal points and MST edges), or an AnnData/``ScTidyObject``
+    from ``run_monocle3_trajectory`` (first two graph-embedding dimensions, ``obs``, principal
+    graph and ordering roots; ``obs['monocle3_pseudotime']`` is copied to ``pseudotime`` with
+    Inf shown as missing, as monocle3 reports unreachable cells as NA).
+
     Parameters
     ----------
     coordinates : required
-        Barcode-indexed DataFrame with finite ``x``/``y`` columns.
-    metadata : required
-        Barcode-indexed cell metadata DataFrame with unique columns.
+        Barcode-indexed DataFrame with finite ``x``/``y`` columns, or a Monocle 2/3 trajectory
+        result (see above).
+    metadata : default None
+        Barcode-indexed cell metadata DataFrame with unique columns; required with a coordinate
+        DataFrame, must be ``None`` with a trajectory result.
     nodes : default None
         Node-ID-indexed DataFrame with finite ``x``/``y`` (principal points); supply together with
         ``edges``.
@@ -68,6 +124,14 @@ def prepare_monocle_trajectory(coordinates, metadata, *, nodes=None, edges=None,
     >>> from sctidy.monocle_trajectory_plotting import prepare_monocle_trajectory
     >>> prepared_plot = prepare_monocle_trajectory(coordinates_df, metadata, nodes=nodes_df, edges=edges_df)
     """
+    if not isinstance(coordinates, pd.DataFrame):
+        if any(value is not None for value in (metadata, nodes, edges, root_nodes)):
+            raise ValueError('with a trajectory result, metadata/nodes/edges/root_nodes are taken '
+                             'from the result and must be None')
+        coordinates, metadata, nodes, edges, root_nodes = _trajectory_parts(coordinates)
+    elif metadata is None:
+        raise ValueError('metadata is required with a coordinates DataFrame')
+
     def xy(table, name):
         if not isinstance(table, pd.DataFrame) or not table.columns.is_unique or not {'x', 'y'} <= set(table):
             raise ValueError(name + ' must have unique columns including x/y')
@@ -240,7 +304,8 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
     Parameters
     ----------
     prepared : required
-        Result of ``prepare_monocle_trajectory`` with nodes and edges.
+        Result of ``prepare_monocle_trajectory`` with nodes and edges, or a ``run_monocle2`` /
+        ``run_monocle2_trajectory`` result (prepared internally).
     color_column : required
         Cell column used for colour.
     color_order : default None
@@ -269,6 +334,7 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
     """
     from plotnine import aes, geom_point, coord_cartesian, labs, theme_bw, theme, element_blank, element_text
     from sctidy._plotnine_compat import free_facet_grid, stacked_plots
+    prepared = _as_prepared(prepared)
     if color_column not in prepared['cells']:
         raise ValueError(f'color_column not found in pData(cds): {color_column}')
     if facet_column is not None and facet_column not in prepared['cells']:
@@ -388,7 +454,8 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
     Parameters
     ----------
     prepared : required
-        Result of ``prepare_monocle_trajectory``.
+        Result of ``prepare_monocle_trajectory``, or a ``run_monocle3_trajectory`` result (prepared
+        internally).
     color_column : default 'celltype'
         Cell column used for colour (``'pseudotime'`` is continuous).
     facet_column : default None
@@ -436,6 +503,7 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
                           element_text, element_rect, scale_color_manual)
     from sctidy._plotnine_compat import free_facet_wrap
     from sctidy.visualization import _real
+    prepared = _as_prepared(prepared)
     _real(point_size, 'point_size', positive=True)
     _real(trajectory_graph_segment_size, 'trajectory_graph_segment_size', positive=True)
     _real(graph_label_size, 'graph_label_size', positive=True)
@@ -552,7 +620,8 @@ def plot_monocle_trajectory(prepared, *, method='monocle2', color_column='cellty
     Parameters
     ----------
     prepared : required
-        Result of ``prepare_monocle_trajectory``.
+        Result of ``prepare_monocle_trajectory``, or a Monocle 2/3 trajectory result matching
+        ``method``.
     method : default 'monocle2'
         ``'monocle2'`` (``plot_monocle2_trajectory``) or ``'monocle3'``
         (``plot_monocle3_trajectory``).

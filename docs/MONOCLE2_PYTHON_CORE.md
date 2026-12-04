@@ -7,6 +7,26 @@ Arbitrary formulas and full R CellDataSet are not accepted. The separate `monocl
 The end-to-end entry point only calls the existing `ddrtree.py` and `order_monocle2_cells()` algorithms and does not modify them.
 Stability, QC, AnnData write-back, BEAM at multiple branch points and the sample-level pseudotime trend test are ScTidy extensions, outside the port scope; see [MONOCLE2_EXTENSIONS.md](MONOCLE2_EXTENSIONS.md).
 
+## From an AnnData count source: `run_monocle2`
+
+```python
+from sctidy.monocle2_trajectory import run_monocle2
+result = run_monocle2(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
+fig = plot_monocle2_trajectory(result, 'State')   # sctidy.monocle_trajectory_plotting
+```
+
+`run_monocle2` joins data preparation and analysis, as R `build_trajectory_input_from_seurat` followed by
+`run_monocle_trajectory(engine = "monocle2")` does: `prepare_trajectory_input` (see
+[TRAJECTORY_INPUT.md](TRAJECTORY_INPUT.md)), then `run_monocle2_trajectory` below on the prepared counts
+(genes x cells; sparse input stays sparse) with `obs` as metadata. The gene pre-filter is on by default
+(`min_cells_expressed=20`, `min_mean_counts=0.1`, the R defaults); no cells are sampled unless `target_cells` or
+`fraction` is given (R samples 6000 cells; for R's cell selection pass `rng='r'`, `random_seed=123`,
+`target_cells=6000`). One `random_seed` seeds both the sampling and DDRTree. `cell_type_column` gives the sampling
+strata and the groups of the automatic ordering-gene test. The result is the `run_monocle2_trajectory` dict plus a
+`trajectory_input` record (source, sampling and gene-filter records, prepared shape); it equals the manual chain.
+The input is not modified and nothing is saved. Plot functions take the result directly (prepared internally with
+`prepare_monocle_trajectory(result)`).
+
 ## Native end-to-end entry point
 
 ```python

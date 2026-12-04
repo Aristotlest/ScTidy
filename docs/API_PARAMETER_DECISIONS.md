@@ -1280,6 +1280,7 @@ No top-level public (non-underscore) functions.
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle2_trajectory.run_monocle2_trajectory` | `counts` [K], `metadata` [K], `*`, `ordering_genes` [K], `gene_ids` [K], `cell_ids` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `cell_type_column` [K], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
+| `monocle2_trajectory.run_monocle2` | `data` [K], `*`, `source` [B], `cell_type_column` [K], `target_cells` [K], `fraction` [K], `balance_samples` [K], `sample_column` [K], `rng` [U], `min_cells_expressed` [K], `min_mean_counts` [K], `ordering_genes` [K], `min_expression` [K], `min_cells` [K], `lower_detection_limit` [K], `dispersion_min_cells` [K], `remove_outliers` [K], `count_mode` [B], `relative_expression` [K], `pseudo_expression` [K], `scaling` [K], `dimensions` [K], `n_principal_points` [K], `max_iter` [K], `sigma` [K], `lambda_value` [R], `gamma` [K], `tol` [K], `random_seed` [U], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B], `mean_expression_cutoff` [K], `dispersion_threshold_multiplier` [K], `max_variable_genes_for_de_test` [K], `adjusted_p_value_cutoff` [K], `normalization_method` [R], `residual_formula` [K], `asympt_disp` [K], `extra_pois` [K] |
 | `monocle2_trajectory.order_monocle2_cells` | `ddrtree_result` [K], `metadata` [K], `*`, `cell_ids` [K], `root_cell` [K], `root_state` [K], `reverse` [K], `max_memory_bytes` [B] |
 
 ### `monocle2_volcano_plotting.py`
@@ -1961,11 +1962,11 @@ No top-level public (non-underscore) functions (since 2026-12-01; the former fou
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `velocity_analysis.run_velocity` | `data` [K], `*`, `method` [K], `n_jobs` [U], `random_seed` [U], `min_shared_counts` [K], `n_top_genes` [K], `n_pcs` [K], `n_neighbors` [K], `dynamical` [K], `counts_source` [B], `overwrite` [B], `inplace` [B] |
+| `velocity_analysis.run_velocity` | `data` [K], `*`, `method` [K], `n_jobs` [U], `random_seed` [U], `min_shared_counts` [K], `n_top_genes` [K], `n_pcs` [K], `n_neighbors` [K], `dynamical` [K], `counts_source` [B], `velocity_data` [K], `spliced_source` [K], `unspliced_source` [K], `barcode_map` [K], `cell_policy` [K], `gene_policy` [K], `add_metrics` [K], `overwrite` [B], `inplace` [B] |
 | `velocity_analysis.prepare_velocity_input` | `data` [K], `velocity_data` [K], `*`, `source` [B], `spliced_source` [K], `unspliced_source` [K], `obs_ids` [K], `feature_ids` [U], `barcode_map` [K], `cell_policy` [K], `gene_policy` [K], `overwrite` [B], `inplace` [B] |
 | `velocity_analysis.plot_rna_velocity` | `data` [K], `*`, `color` [K], `plot` [K], `reduction` [R], `smooth` [K], `min_mass` [K] |
 | `velocity_analysis.plot_velocity_result` | `data` [K], `*`, `method` [K], `annotation_column` [K], `smooth` [K], `min_mass` [K], `time_cmap` [K] |
-| `velocity_analysis.run_velocity_batch` | `datasets` [K], `*`, `method` [K], `annotation_column` [K], `n_jobs` [U], `random_seed` [U], `min_shared_counts` [K], `n_top_genes` [K], `n_pcs` [K], `n_neighbors` [K], `dynamical` [K], `counts_source` [B], `overwrite` [B], `output_h5ad` [K] |
+| `velocity_analysis.run_velocity_batch` | `datasets` [K], `*`, `method` [K], `annotation_column` [K], `n_jobs` [U], `random_seed` [U], `min_shared_counts` [K], `n_top_genes` [K], `n_pcs` [K], `n_neighbors` [K], `dynamical` [K], `counts_source` [B], `add_metrics` [K], `overwrite` [B], `output_h5ad` [K] |
 
 ### `verbs.py`
 

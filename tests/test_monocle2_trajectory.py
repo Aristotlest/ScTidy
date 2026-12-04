@@ -243,3 +243,62 @@ def test_ddrtree_end_to_end_and_real_plot_consumer():
     assert len(figure.axes) > 0
     import matplotlib.pyplot as plt
     plt.close(figure)
+
+
+def _anndata_counts():
+    import anndata as ad
+    from scipy import sparse
+    rng = np.random.default_rng(173)
+    genes = [f'gene_{i}' for i in range(160)]
+    cells = [f'cell_{i}' for i in range(36)]
+    means = np.geomspace(.3, 60, len(genes))[:, None]
+    size = 1 / (.12 + 1.5 / means)
+    mu = means * np.linspace(.6, 1.8, len(cells))
+    counts = rng.negative_binomial(size, size / (size + mu)).T.astype(float)
+    obs = pd.DataFrame({'celltype': ['early'] * 18 + ['late'] * 18}, index=cells)
+    a = ad.AnnData(sparse.csr_matrix(counts), obs=obs, var=pd.DataFrame(index=genes))
+    a.layers['counts'] = a.X.copy()
+    return a
+
+
+M2_OPTIONS = dict(min_expression=.1, min_cells=2, max_variable_genes_for_de_test=100,
+                  n_principal_points=7, max_iter=10, root_cell='cell_0', random_seed=42)
+
+
+def test_run_monocle2_equals_trajectory_input_then_ordering():
+    from scipy import sparse
+    from sctidy.monocle2_trajectory import run_monocle2, run_monocle2_trajectory
+    from sctidy.sc_trajectory_input import prepare_trajectory_input
+    a = _anndata_counts()
+    before = a.copy()
+    out = run_monocle2(a, source='layer:counts', min_cells_expressed=3, min_mean_counts=.1, **M2_OPTIONS)
+    prepared = prepare_trajectory_input(a, source='layer:counts', groupby='celltype',
+                                        min_cells_expressed=3, min_mean_counts=.1, random_seed=42)
+    manual = run_monocle2_trajectory(
+        sparse.csr_matrix(prepared.layers['counts'].T), prepared.obs.copy(),
+        gene_ids=list(prepared.var_names), cell_ids=list(prepared.obs_names),
+        cell_type_column='celltype', **M2_OPTIONS)
+    pd.testing.assert_frame_equal(out['cells'], manual['cells'])
+    pd.testing.assert_frame_equal(out['nodes'], manual['nodes'])
+    assert list(out['ordering_genes']) == list(manual['ordering_genes'])
+    record = out['trajectory_input']
+    assert record['source'] == 'layer:counts' and record['sampling']['mode'] == 'keep-all'
+    assert (record['n_cells'], record['n_genes']) == prepared.shape and prepared.n_vars < a.n_vars
+    # The input AnnData is not modified.
+    assert (a.layers['counts'] != before.layers['counts']).nnz == 0
+    pd.testing.assert_frame_equal(a.obs, before.obs)
+    assert 'sctidy' not in a.uns
+
+
+def test_run_monocle2_samples_cells_when_asked_and_plots_directly():
+    from sctidy.monocle2_trajectory import run_monocle2
+    from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory
+    options = dict(M2_OPTIONS, root_cell=None)
+    out = run_monocle2(_anndata_counts(), source='layer:counts', target_cells=30, **options)
+    assert len(out['cells']) == out['trajectory_input']['n_cells'] == 30
+    assert out['trajectory_input']['sampling']['mode'] != 'keep-all'
+    figure = plot_monocle2_trajectory(out, 'State').draw()
+    import matplotlib.pyplot as plt
+    plt.close(figure)
+    with pytest.raises(ValueError):
+        run_monocle2(_anndata_counts(), source='raw', **options)

@@ -14,7 +14,7 @@ import pandas as pd
 from scipy.spatial.distance import cdist
 from sctidy._threads import single_threaded
 
-__all__ = ["order_monocle2_cells", "run_monocle2_trajectory"]
+__all__ = ["order_monocle2_cells", "run_monocle2", "run_monocle2_trajectory"]
 
 
 def _ids(values, name):
@@ -429,6 +429,197 @@ def run_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
     result['diagnostics'].update(backend='native_DDRTree_joint_optimization',
                                  preprocessing=prepared['diagnostics'],
                                  estimated_ddrtree_memory_bytes=fit_memory)
+    return result
+
+
+@single_threaded
+def run_monocle2(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None,
+                 balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20,
+                 min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10,
+                 lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True,
+                 count_mode='integer', relative_expression=True, pseudo_expression=1.,
+                 scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=1e-3,
+                 lambda_value=None, gamma=10., tol=1e-3, random_seed=42, root_cell=None,
+                 root_state=None, reverse=False, max_memory_bytes=1024**3,
+                 mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.,
+                 max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05,
+                 normalization_method='log', residual_formula=None, asympt_disp=None,
+                 extra_pois=None):
+    """Monocle 2 trajectory from an AnnData count source: trajectory input, then ordering.
+
+    Runs ``prepare_trajectory_input`` (optional stratified cell sampling, then the gene
+    pre-filter) and passes the selected genes x cells counts and ``obs`` to
+    ``run_monocle2_trajectory``; the result equals that manual chain with the same arguments.
+    As in r_scripts ``build_trajectory_input_from_seurat`` -> ``run_monocle_trajectory``, the
+    gene pre-filter is on by default and Monocle 2's own ``min_expression``/``min_cells``
+    filter is applied after it. Cells are not sampled unless ``target_cells`` or ``fraction``
+    is given. ``data`` is not modified and nothing is saved. The result can be passed directly
+    to ``prepare_monocle_trajectory`` or the Monocle plot functions.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``ScTidyObject`` with raw counts in ``source``; ``obs`` is the cell metadata.
+    source : required
+        Count matrix: ``'X'`` or ``'layer:<name>'``.
+    cell_type_column : default 'celltype'
+        ``obs`` column of cell groups: strata for cell sampling (``prepare_trajectory_input``
+        ``groupby``) and the groups of the automatic ordering-gene test.
+    target_cells : default None
+        Cells to keep, forwarded to ``downsample_cells``; ``None`` with ``fraction=None`` keeps all
+        cells (R ``build_trajectory_input_from_seurat`` uses 6000).
+    fraction : default None
+        Forwarded to ``downsample_cells``.
+    balance_samples : default False
+        Forwarded to ``downsample_cells``; requires ``target_cells``.
+    sample_column : default None
+        Forwarded to ``downsample_cells``.
+    rng : default 'numpy'
+        Forwarded to ``downsample_cells``: ``'numpy'`` or ``'r'``.
+    min_cells_expressed : default 20
+        Gene pre-filter: genes need counts > 0 in at least this many cells (R default 20);
+        forwarded to ``build_trajectory_input``.
+    min_mean_counts : default 0.1
+        Gene pre-filter: minimum mean count (R default 0.1); forwarded to
+        ``build_trajectory_input``.
+    ordering_genes : default None
+        Explicit ordering-gene IDs (skips differential testing). ``None`` selects genes
+        automatically with ``select_monocle2_ordering_genes``.
+    min_expression : default 0.1
+        Detection threshold (``count > min_expression``) for gene filtering; see
+        ``prepare_monocle2``.
+    min_cells : default 10
+        Genes detected in fewer cells are removed.
+    lower_detection_limit : default 0.5
+        Rounded-count detection threshold used for dispersion-fit eligibility.
+    dispersion_min_cells : default 1
+        A gene is eligible for dispersion fitting when its rounded-count detection count exceeds
+        this value.
+    remove_outliers : default True
+        If true, Cook's-distance outlier genes are removed and the dispersion trend refitted.
+    count_mode : default 'integer'
+        ``'integer'`` or ``'rounded_reference'`` (accepts non-integer counts, rounded for size
+        factors and dispersion). Also passed to the automatic DE step.
+    relative_expression : default True
+        If true, divide by size factors before transformation (and in the automatic DE response).
+    pseudo_expression : default 1.0
+        Pseudocount added before the log transform.
+    scaling : default True
+        If true, centre and scale each ordering gene (sample SD).
+    dimensions : default 2
+        Number of DDRTree reduced dimensions (integer from 1 to the smaller expression-matrix
+        axis).
+    n_principal_points : default None
+        Number of DDRTree principal points (integer from 2 to the number of cells); ``None`` uses
+        ``calculate_monocle2_n_centers(n_cells)``.
+    max_iter : default 20
+        Maximum DDRTree iterations.
+    sigma : default 0.001
+        DDRTree entropy (soft-assignment bandwidth) scale.
+    lambda_value : default None
+        DDRTree tree-length penalty; ``None`` uses the DDRTree default (``5 * N``).
+    gamma : default 10.0
+        DDRTree soft-clustering weight.
+    tol : default 0.001
+        DDRTree relative objective-change tolerance.
+    random_seed : default 42
+        Integer seed for both cell sampling (``downsample_cells``) and DDRTree center
+        initialisation.
+    root_cell : default None
+        Barcode used as the cell-tree root; see ``order_monocle2_cells``.
+    root_state : default None
+        Positive integer State from the initial ordering used to choose the root; mutually
+        exclusive with ``root_cell``.
+    reverse : default False
+        If true, use the other end of the principal-graph diameter as root (automatic root only).
+    max_memory_bytes : default 1024 ** 3
+        Positive integer byte budget applied to each stage's memory estimate (preprocessing,
+        DDRTree, ordering); exceeded budgets raise ``ValueError`` (``MemoryError`` from the
+        ``prepare_monocle2_expression`` step used when ``normalization_method != 'log'`` or
+        ``residual_formula`` is set).
+    mean_expression_cutoff : default 0.1
+        Automatic selection: minimum mean expression for highly variable genes.
+    dispersion_threshold_multiplier : default 1.0
+        Automatic selection: genes need empirical dispersion >= multiplier x fitted trend.
+    max_variable_genes_for_de_test : default 2000
+        Automatic selection: maximum number of HVGs (highest empirical dispersion) passed to the DE
+        test.
+    adjusted_p_value_cutoff : default 0.05
+        Automatic selection: genes with BH q below this value are selected.
+    normalization_method : default 'log'
+        Expression transform. ``'log'`` with no ``residual_formula`` keeps the ``prepare_monocle2``
+        log path; other values (``'none'``, ``'VST'``, ``'vstExprs'``) route through
+        ``prepare_monocle2_expression``.
+    residual_formula : default None
+        Optional metadata formula whose effects are regressed out via
+        ``prepare_monocle2_expression`` before DDRTree.
+    asympt_disp : default None
+        VST dispersion-trend intercept; ``None`` takes ``asymptDisp`` from the fitted dispersion
+        trend when available.
+    extra_pois : default None
+        VST dispersion-trend slope; ``None`` takes ``extraPois`` from the fitted dispersion trend
+        when available.
+
+    Returns
+    -------
+    dict with every key of ``run_monocle2_trajectory``, plus ``trajectory_input`` (``source``,
+    ``sampling`` and ``gene_filter`` records, ``n_cells``, ``n_genes`` of the prepared counts).
+
+    Examples
+    --------
+    >>> from sctidy.monocle2_trajectory import run_monocle2
+    >>> trajectory = run_monocle2(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
+    """
+    import warnings
+    from scipy import sparse
+    from sctidy.sc_trajectory_input import prepare_trajectory_input, _adata, _matrix
+
+    with warnings.catch_warnings():
+        # Only the counts and obs of the intermediate subset are used; its inherited
+        # embeddings/graphs are discarded, so the subset reassessment warning does not apply.
+        warnings.filterwarnings('ignore', message='subset inherits representations and induced graphs;',
+                                category=UserWarning)
+        prepared = prepare_trajectory_input(
+            data, source=source, groupby=cell_type_column, target_cells=target_cells,
+            fraction=fraction, balance_samples=balance_samples, sample_column=sample_column,
+            random_seed=random_seed, min_cells_expressed=min_cells_expressed,
+            min_mean_counts=min_mean_counts, rng=rng)
+    adata, _ = _adata(prepared)
+    matrix = _matrix(adata, source)
+    gene_ids = adata.var_names.astype(str).tolist()
+    cell_ids = adata.obs_names.astype(str).tolist()
+    if sparse.issparse(matrix):
+        counts = sparse.csr_matrix(matrix.T)
+        id_options = dict(gene_ids=gene_ids, cell_ids=cell_ids)
+    else:
+        counts = pd.DataFrame(np.asarray(matrix).T, index=gene_ids, columns=cell_ids)
+        id_options = {}
+    metadata = adata.obs.copy(deep=True)
+    metadata.index = pd.Index(cell_ids)
+    result = run_monocle2_trajectory(
+        counts, metadata, **id_options, ordering_genes=ordering_genes,
+        min_expression=min_expression, min_cells=min_cells,
+        lower_detection_limit=lower_detection_limit, dispersion_min_cells=dispersion_min_cells,
+        remove_outliers=remove_outliers, count_mode=count_mode,
+        relative_expression=relative_expression, pseudo_expression=pseudo_expression,
+        scaling=scaling, dimensions=dimensions, n_principal_points=n_principal_points,
+        max_iter=max_iter, sigma=sigma, lambda_value=lambda_value, gamma=gamma, tol=tol,
+        random_seed=random_seed, root_cell=root_cell, root_state=root_state, reverse=reverse,
+        max_memory_bytes=max_memory_bytes, cell_type_column=cell_type_column,
+        mean_expression_cutoff=mean_expression_cutoff,
+        dispersion_threshold_multiplier=dispersion_threshold_multiplier,
+        max_variable_genes_for_de_test=max_variable_genes_for_de_test,
+        adjusted_p_value_cutoff=adjusted_p_value_cutoff,
+        normalization_method=normalization_method, residual_formula=residual_formula,
+        asympt_disp=asympt_disp, extra_pois=extra_pois)
+    record = adata.uns['sctidy']
+    result['trajectory_input'] = {
+        'source': source,
+        'sampling': dict(record['sampling']),
+        'gene_filter': dict(record['trajectory_input']),
+        'n_cells': int(adata.n_obs),
+        'n_genes': int(adata.n_vars),
+    }
     return result
 
 

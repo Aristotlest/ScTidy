@@ -2283,7 +2283,7 @@ obj = obj.PrepareVelocityInput(velocity_adata, source='layer:counts', spliced_so
 ##### `ScTidyObject.RunVelocity`
 
 ```python
-ScTidyObject.RunVelocity(*, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False)
+ScTidyObject.RunVelocity(*, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', velocity_data=None, spliced_source=None, unspliced_source=None, barcode_map=None, cell_policy='exact', gene_policy='exact', add_metrics=True, overwrite=False, inplace=False)
 ```
 
 Delegate copy-only stochastic velocity; inplace=True is always rejected; only `n_jobs=1` is supported in this release.
@@ -2301,10 +2301,17 @@ Delegates to `sctidy.velocity_analysis.run_velocity`.
 | `n_neighbors` | `30` | Neighbor count (integer >= 2, smaller than the number of cells) for neighbors and moments. |
 | `dynamical` | `False` | Only `False`; `True` raises `NotImplementedError`. |
 | `counts_source` | `'layer:counts'` | `'X'` or `'layer:<key>'` holding raw integer counts written (filtered, normalized, log1p) to output X; cannot be a spliced/unspliced or model output layer. |
+| `velocity_data` | `None` | Optional donor AnnData or `ScTidyObject` with the splice counts; when given, `prepare_velocity_input` runs first. `None` expects `spliced`/`unspliced` layers in `data`. |
+| `spliced_source` | `None` | Donor spliced counts (`'X'` or `'layer:<key>'`); required with `velocity_data`, otherwise must be `None`. |
+| `unspliced_source` | `None` | Donor unspliced counts (`'X'` or `'layer:<key>'`); required with `velocity_data`, otherwise must be `None`. |
+| `barcode_map` | `None` | Passed to `prepare_velocity_input`; only with `velocity_data`. |
+| `cell_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
+| `gene_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
+| `add_metrics` | `True` | Bool; compute `velocity_confidence` (with `velocity_length`, `velocity_confidence_transition`) and `velocity_pseudotime` (with `root_cells`, `end_points`) in `obs`. |
 | `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces. |
 | `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
 
-**Returns:** AnnData (or `ScTidyObject`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, and a record in `uns['sctidy']['analyses']['velocity']`.
+**Returns:** AnnData (or `ScTidyObject`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, the `add_metrics` columns in `obs`, and a record in `uns['sctidy']['analyses']['velocity']`.
 
 **Example:**
 
@@ -9315,6 +9322,66 @@ ica_ordering = order_monocle2_ica_cells(ica_reduction, root_cell='AAACCTGAGCATCA
 
 Native Monocle 2 DDRTree trajectory: an end-to-end runner (counts, preprocessing, explicit or automatic ordering genes, DDRTree, ordering) and an ordering step for an already fitted DDRTree result, independently reimplementing monocle-release `order_cells.R` (`extract_ddrtree_ordering`, `select_root_cell`, `orderCells`, `project2MST`). No R runtime, BEAM or file writing.
 
+#### `run_monocle2`
+
+```python
+run_monocle2(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None, balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20, min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
+```
+
+Data preparation and Monocle 2 analysis in one call, mirroring R `build_trajectory_input_from_seurat` followed by `run_monocle_trajectory(engine = "monocle2")`: `prepare_trajectory_input` (optional stratified cell sampling, then the gene pre-filter, on by default with 20 cells / mean 0.1), then `run_monocle2_trajectory` on the prepared counts (genes x cells, sparse kept sparse) with `obs` as metadata. No cells are sampled by default. The result equals the manual chain; the input is not modified and nothing is saved. Plot it with `plot_monocle2_trajectory(result, ...)`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | AnnData or `ScTidyObject` with raw counts in `source`; `obs` is the cell metadata. |
+| `source` | — | Count matrix: `'X'` or `'layer:<name>'`. |
+| `cell_type_column` | `'celltype'` | `obs` column of cell groups: strata for cell sampling (`prepare_trajectory_input` `groupby`) and the groups of the automatic ordering-gene test. |
+| `target_cells` | `None` | Cells to keep, forwarded to `downsample_cells`; `None` with `fraction=None` keeps all cells (R `build_trajectory_input_from_seurat` uses 6000). |
+| `fraction` | `None` | Forwarded to `downsample_cells`. |
+| `balance_samples` | `False` | Forwarded to `downsample_cells`; requires `target_cells`. |
+| `sample_column` | `None` | Forwarded to `downsample_cells`. |
+| `rng` | `'numpy'` | Forwarded to `downsample_cells`: `'numpy'` or `'r'`. |
+| `min_cells_expressed` | `20` | Gene pre-filter: genes need counts > 0 in at least this many cells (R default 20); forwarded to `build_trajectory_input`. |
+| `min_mean_counts` | `0.1` | Gene pre-filter: minimum mean count (R default 0.1); forwarded to `build_trajectory_input`. |
+| `ordering_genes` | `None` | Explicit ordering-gene IDs (skips differential testing). `None` selects genes automatically with `select_monocle2_ordering_genes`. |
+| `min_expression` | `0.1` | Detection threshold (`count > min_expression`) for gene filtering; see `prepare_monocle2`. |
+| `min_cells` | `10` | Genes detected in fewer cells are removed. |
+| `lower_detection_limit` | `0.5` | Rounded-count detection threshold used for dispersion-fit eligibility. |
+| `dispersion_min_cells` | `1` | A gene is eligible for dispersion fitting when its rounded-count detection count exceeds this value. |
+| `remove_outliers` | `True` | If true, Cook's-distance outlier genes are removed and the dispersion trend refitted. |
+| `count_mode` | `'integer'` | `'integer'` or `'rounded_reference'` (accepts non-integer counts, rounded for size factors and dispersion). Also passed to the automatic DE step. |
+| `relative_expression` | `True` | If true, divide by size factors before transformation (and in the automatic DE response). |
+| `pseudo_expression` | `1.0` | Pseudocount added before the log transform. |
+| `scaling` | `True` | If true, centre and scale each ordering gene (sample SD). |
+| `dimensions` | `2` | Number of DDRTree reduced dimensions (integer from 1 to the smaller expression-matrix axis). |
+| `n_principal_points` | `None` | Number of DDRTree principal points (integer from 2 to the number of cells); `None` uses `calculate_monocle2_n_centers(n_cells)`. |
+| `max_iter` | `20` | Maximum DDRTree iterations. |
+| `sigma` | `0.001` | DDRTree entropy (soft-assignment bandwidth) scale. |
+| `lambda_value` | `None` | DDRTree tree-length penalty; `None` uses the DDRTree default (`5 * N`). |
+| `gamma` | `10.0` | DDRTree soft-clustering weight. |
+| `tol` | `0.001` | DDRTree relative objective-change tolerance. |
+| `random_seed` | `42` | Integer seed for both cell sampling (`downsample_cells`) and DDRTree center initialisation. |
+| `root_cell` | `None` | Barcode used as the cell-tree root; see `order_monocle2_cells`. |
+| `root_state` | `None` | Positive integer State from the initial ordering used to choose the root; mutually exclusive with `root_cell`. |
+| `reverse` | `False` | If true, use the other end of the principal-graph diameter as root (automatic root only). |
+| `max_memory_bytes` | `1024 ** 3` | Positive integer byte budget applied to each stage's memory estimate (preprocessing, DDRTree, ordering); exceeded budgets raise `ValueError` (`MemoryError` from the `prepare_monocle2_expression` step used when `normalization_method != 'log'` or `residual_formula` is set). |
+| `mean_expression_cutoff` | `0.1` | Automatic selection: minimum mean expression for highly variable genes. |
+| `dispersion_threshold_multiplier` | `1.0` | Automatic selection: genes need empirical dispersion >= multiplier x fitted trend. |
+| `max_variable_genes_for_de_test` | `2000` | Automatic selection: maximum number of HVGs (highest empirical dispersion) passed to the DE test. |
+| `adjusted_p_value_cutoff` | `0.05` | Automatic selection: genes with BH q below this value are selected. |
+| `normalization_method` | `'log'` | Expression transform. `'log'` with no `residual_formula` keeps the `prepare_monocle2` log path; other values (`'none'`, `'VST'`, `'vstExprs'`) route through `prepare_monocle2_expression`. |
+| `residual_formula` | `None` | Optional metadata formula whose effects are regressed out via `prepare_monocle2_expression` before DDRTree. |
+| `asympt_disp` | `None` | VST dispersion-trend intercept; `None` takes `asymptDisp` from the fitted dispersion trend when available. |
+| `extra_pois` | `None` | VST dispersion-trend slope; `None` takes `extraPois` from the fitted dispersion trend when available. |
+
+**Returns:** dict with every key of `run_monocle2_trajectory`, plus `trajectory_input` (`source`, `sampling` and `gene_filter` records, `n_cells`, `n_genes` of the prepared counts).
+
+**Example:**
+
+```python
+from sctidy.monocle2_trajectory import run_monocle2
+trajectory = run_monocle2(adata, source='layer:counts', cell_type_column='celltype', root_state=1)
+```
+
 #### `run_monocle2_trajectory`
 
 ```python
@@ -10481,15 +10548,17 @@ Displays exported Monocle 2/Monocle 3 cell coordinates and principal graphs as p
 #### `prepare_monocle_trajectory`
 
 ```python
-prepare_monocle_trajectory(coordinates, metadata, *, nodes=None, edges=None, root_nodes=None)
+prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None)
 ```
 
 Validates and aligns cell coordinates, metadata and an optional principal graph into the input used by the plot functions. Coordinate and metadata barcodes must match exactly; metadata must not contain `x`, `y` or `cell_id`.
 
+`coordinates` may instead be a trajectory result, with the other arguments left at `None`: the `run_monocle2` / `run_monocle2_trajectory` dict (cells from `cells`, DDRTree nodes and MST edges from `nodes`/`edges`) or the `run_monocle3_trajectory` AnnData/`ScTidyObject` (the first two embedding columns of `uns['monocle3_graph']`, principal graph nodes/edges, `root_pr_nodes` and a `pseudotime` column with infinite values as NA).
+
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `coordinates` | — | Barcode-indexed DataFrame with finite `x`/`y` columns. |
-| `metadata` | — | Barcode-indexed cell metadata DataFrame with unique columns. |
+| `coordinates` | — | Barcode-indexed DataFrame with finite `x`/`y` columns, or a Monocle 2/3 trajectory result (see above). |
+| `metadata` | `None` | Barcode-indexed cell metadata DataFrame with unique columns; required with a coordinate DataFrame, must be `None` with a trajectory result. |
 | `nodes` | `None` | Node-ID-indexed DataFrame with finite `x`/`y` (principal points); supply together with `edges`. |
 | `edges` | `None` | DataFrame with `source`/`target` node IDs; supply together with `nodes`. |
 | `root_nodes` | `None` | Sequence of node IDs (Monocle 3 `root_pr_nodes`); requires `nodes`/`edges`. Labelled by `plot_cells` and excluded from branch/leaf labels. |
@@ -10513,7 +10582,7 @@ Python counterpart of R `plot_monocle2_trajectory` on prepared DDRTree coordinat
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Result of `prepare_monocle_trajectory` with nodes and edges. |
+| `prepared` | — | Result of `prepare_monocle_trajectory` with nodes and edges, or a `run_monocle2` / `run_monocle2_trajectory` result (prepared internally). |
 | `color_column` | — | Cell column used for colour. |
 | `color_order` | `None` | Level order; makes the column discrete (unlisted values become NA). |
 | `color_values` | `None` | Colours as a sequence (by level position, at least one per level) or a dict keyed by level; R grey names are accepted. Not allowed for numeric colour. |
@@ -10541,7 +10610,7 @@ Python counterpart of R `plot_monocle3_trajectory` (monocle3 `plot_cells`). `col
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Result of `prepare_monocle_trajectory`. |
+| `prepared` | — | Result of `prepare_monocle_trajectory`, or a `run_monocle3_trajectory` result (prepared internally). |
 | `color_column` | `'celltype'` | Cell column used for colour (`'pseudotime'` is continuous). |
 | `facet_column` | `None` | Cell column for wrapped facets (warns and is ignored if missing). |
 | `facet_n_columns` | `2` | Number of facet columns (positive integer). |
@@ -10578,7 +10647,7 @@ Dispatcher mirroring R `plot_monocle_trajectory`: `method` corresponds to R `eng
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Result of `prepare_monocle_trajectory`. |
+| `prepared` | — | Result of `prepare_monocle_trajectory`, or a Monocle 2/3 trajectory result matching `method`. |
 | `method` | `'monocle2'` | `'monocle2'` (`plot_monocle2_trajectory`) or `'monocle3'` (`plot_monocle3_trajectory`). |
 | `color_column` | `'celltype'` | Cell column used for colour. |
 | `**kwargs` | — | Passed to the selected plot function (Monocle 3-only arguments are not accepted for Monocle 2). |
@@ -11710,10 +11779,12 @@ RNA velocity on native AnnData: alignment of spliced/unspliced counts, a CPU scV
 #### `run_velocity`
 
 ```python
-run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False)
+run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', velocity_data=None, spliced_source=None, unspliced_source=None, barcode_map=None, cell_policy='exact', gene_policy='exact', add_metrics=True, overwrite=False, inplace=False)
 ```
 
-Fits scVelo stochastic velocity on a detached copy built from raw counts: `filter_and_normalize` (shared-count filter, per-cell median normalization of spliced/unspliced), Seurat-flavor HVG on a temporary log1p copy, log1p of X, seeded PCA and neighbors, moments, velocity and velocity graph. Requires integer counts in `counts_source`, `layers['spliced']` and `layers['unspliced']`. RNG and thread settings are restored afterwards.
+Fits scVelo stochastic velocity on a detached copy built from raw counts: `filter_and_normalize` (shared-count filter, per-cell median normalization of spliced/unspliced), Seurat-flavor HVG on a temporary log1p copy, log1p of X, seeded PCA and neighbors, moments, velocity and velocity graph, then (`add_metrics`) `scv.tl.velocity_confidence` and `scv.tl.velocity_pseudotime`, as py_scripts `run_rna_velocity` does, so the result can be passed to `plot_velocity_result` once a UMAP is present. Requires integer counts in `counts_source`, `layers['spliced']` and `layers['unspliced']`. RNG and thread settings are restored afterwards. `velocity_pseudotime` comes from an ARPACK eigenvector solve with its own random start and reproduces only to about 1e-6.
+
+With `velocity_data`, the splice counts are first attached by `prepare_velocity_input` (`counts_source` is then the target count matrix it copies to X); the result equals `run_velocity(prepare_velocity_input(data, velocity_data, source=counts_source, ...), counts_source='X')`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -11727,10 +11798,17 @@ Fits scVelo stochastic velocity on a detached copy built from raw counts: `filte
 | `n_neighbors` | `30` | Neighbor count (integer >= 2, smaller than the number of cells) for neighbors and moments. |
 | `dynamical` | `False` | Only `False`; `True` raises `NotImplementedError`. |
 | `counts_source` | `'layer:counts'` | `'X'` or `'layer:<key>'` holding raw integer counts written (filtered, normalized, log1p) to output X; cannot be a spliced/unspliced or model output layer. |
+| `velocity_data` | `None` | Optional donor AnnData or `ScTidyObject` with the splice counts; when given, `prepare_velocity_input` runs first. `None` expects `spliced`/`unspliced` layers in `data`. |
+| `spliced_source` | `None` | Donor spliced counts (`'X'` or `'layer:<key>'`); required with `velocity_data`, otherwise must be `None`. |
+| `unspliced_source` | `None` | Donor unspliced counts (`'X'` or `'layer:<key>'`); required with `velocity_data`, otherwise must be `None`. |
+| `barcode_map` | `None` | Passed to `prepare_velocity_input`; only with `velocity_data`. |
+| `cell_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
+| `gene_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
+| `add_metrics` | `True` | Bool; compute `velocity_confidence` (with `velocity_length`, `velocity_confidence_transition`) and `velocity_pseudotime` (with `root_cells`, `end_points`) in `obs`. |
 | `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces. |
 | `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
 
-**Returns:** AnnData (or `ScTidyObject`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, and a record in `uns['sctidy']['analyses']['velocity']`.
+**Returns:** AnnData (or `ScTidyObject`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, the `add_metrics` columns in `obs`, and a record in `uns['sctidy']['analyses']['velocity']`.
 
 **Example:**
 
@@ -11826,7 +11904,7 @@ figures = plot_velocity_result(velocity_adata, method='scvelo', annotation_colum
 #### `run_velocity_batch`
 
 ```python
-run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', overwrite=False, output_h5ad=None)
+run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', add_metrics=True, overwrite=False, output_h5ad=None)
 ```
 
 Validates every dataset first, then runs `run_velocity` on each sequentially (no parallelism across datasets). On failure the original exception is re-raised with the dataset ID noted; files already written for earlier datasets remain.
@@ -11844,6 +11922,7 @@ Validates every dataset first, then runs `run_velocity` on each sequentially (no
 | `n_neighbors` | `30` | Forwarded to `run_velocity`. |
 | `dynamical` | `False` | Forwarded to `run_velocity` (only `False` supported). |
 | `counts_source` | `'layer:counts'` | Forwarded to `run_velocity`. |
+| `add_metrics` | `True` | Forwarded to `run_velocity`: compute `velocity_confidence` and `velocity_pseudotime` in each result. |
 | `overwrite` | `False` | Forwarded to `run_velocity` (field overwrite); existing files are never replaced. |
 | `output_h5ad` | `None` | Optional dict of dataset ID -> new `.h5ad` path (existing directory, file must not exist, distinct paths); results are written atomically. `None` writes nothing. |
 
@@ -13260,9 +13339,11 @@ plot_cellchat_communication_dotplot(communication_table, *, source_column='sourc
 
 One row is one source -> target communication. The x axis is the ordered source -> target pair, the y axis the interaction, point colour the communication probability and point area -log10(p-value) capped at `max_neg_log10_p`; p = 0 is floored at the smallest positive double before the log. Rows with a missing probability or p-value are dropped with a warning. The function plots an existing table and does not infer communications, filter by significance, or save the figure.
 
+The `infer_cellchat_communication` result dict can be passed directly: its `interactions` rows with `significant` true (prob > 0 and p < the inference `threshold`, the rows `CellChat::subsetCommunication()` returns by default) are plotted with `interaction_id` as the interaction and `p_value` as the p-value; the column arguments must then keep their defaults.
+
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `communication_table` | — | DataFrame of communications, for example the long table from `infer_cellchat_communication` or `CellChat::subsetCommunication()`. Column names must be unique; missing values are allowed in any column. |
+| `communication_table` | — | DataFrame of communications, or an `infer_cellchat_communication` result dict (see above); for example the long table from `infer_cellchat_communication` or `CellChat::subsetCommunication()`. Column names must be unique; missing values are allowed in any column. |
 | `source_column` | `'source'` | Column holding the source cell group. |
 | `target_column` | `'target'` | Column holding the target cell group. |
 | `interaction_column` | `'interaction_name'` | Column holding the ligand-receptor interaction label; levels are shown in alphabetical order. |

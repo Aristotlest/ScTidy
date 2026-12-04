@@ -2079,7 +2079,10 @@ class ScTidyObject:
     @single_threaded
     def RunVelocity(self, *, method='scvelo', n_jobs=1, random_seed=42,
                     min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30,
-                    dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False):
+                    dynamical=False, counts_source='layer:counts', velocity_data=None,
+                    spliced_source=None, unspliced_source=None, barcode_map=None,
+                    cell_policy='exact', gene_policy='exact', add_metrics=True,
+                    overwrite=False, inplace=False):
         """Delegate copy-only stochastic velocity; inplace=True is always rejected; only ``n_jobs=1`` is supported in this release.
 
         Parameters
@@ -2106,6 +2109,28 @@ class ScTidyObject:
         counts_source : default 'layer:counts'
             ``'X'`` or ``'layer:<key>'`` holding raw integer counts written (filtered, normalized,
             log1p) to output X; cannot be a spliced/unspliced or model output layer.
+        velocity_data : default None
+            Optional donor AnnData or ``ScTidyObject`` with the splice counts; when given,
+            ``prepare_velocity_input`` runs first. ``None`` expects ``spliced``/``unspliced``
+            layers in ``data``.
+        spliced_source : default None
+            Donor spliced counts (``'X'`` or ``'layer:<key>'``); required with ``velocity_data``,
+            otherwise must be ``None``.
+        unspliced_source : default None
+            Donor unspliced counts (``'X'`` or ``'layer:<key>'``); required with ``velocity_data``,
+            otherwise must be ``None``.
+        barcode_map : default None
+            Passed to ``prepare_velocity_input``; only with ``velocity_data``.
+        cell_policy : default 'exact'
+            Passed to ``prepare_velocity_input`` (``'exact'`` or ``'intersection'``); only with
+            ``velocity_data``.
+        gene_policy : default 'exact'
+            Passed to ``prepare_velocity_input`` (``'exact'`` or ``'intersection'``); only with
+            ``velocity_data``.
+        add_metrics : default True
+            Bool; compute ``velocity_confidence`` (with ``velocity_length``,
+            ``velocity_confidence_transition``) and ``velocity_pseudotime`` (with ``root_cells``,
+            ``end_points``) in ``obs``.
         overwrite : default False
             Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output
             namespaces.
@@ -2117,7 +2142,8 @@ class ScTidyObject:
         AnnData (or ``ScTidyObject``) restricted to the retained genes, with log1p X, layers
         ``Ms``, ``Mu``, ``velocity``, ``variance_velocity``, normalized ``spliced``/``unspliced``
         and raw ``spliced_counts``/``unspliced_counts``, ``obsm['X_pca']``, neighbors graphs,
-        ``uns['velocity_graph']``, and a record in ``uns['sctidy']['analyses']['velocity']``.
+        ``uns['velocity_graph']``, the ``add_metrics`` columns in ``obs``, and a record in
+        ``uns['sctidy']['analyses']['velocity']``.
 
         Examples
         --------
@@ -2127,7 +2153,9 @@ class ScTidyObject:
         return run_velocity(self, method=method, n_jobs=n_jobs, random_seed=random_seed,
             min_shared_counts=min_shared_counts, n_top_genes=n_top_genes, n_pcs=n_pcs,
             n_neighbors=n_neighbors, dynamical=dynamical, counts_source=counts_source,
-            overwrite=overwrite, inplace=inplace)
+            velocity_data=velocity_data, spliced_source=spliced_source,
+            unspliced_source=unspliced_source, barcode_map=barcode_map, cell_policy=cell_policy,
+            gene_policy=gene_policy, add_metrics=add_metrics, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
     def PlotRnaVelocity(self, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0):

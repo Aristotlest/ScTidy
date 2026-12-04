@@ -141,5 +141,29 @@ class DotplotTests(unittest.TestCase):
         plt.close(fig)
 
 
+
+class ResultInputTests(unittest.TestCase):
+    def result(self):
+        interactions = table().rename(columns={'interaction_name': 'interaction_id', 'pval': 'p_value'})
+        interactions['significant'] = [True, True, False, True, False]
+        return {'interactions': interactions, 'provenance': {}}
+
+    def test_result_dict_plots_its_significant_rows(self):
+        result = self.result()
+        before = result['interactions'].copy()
+        direct = plot_cellchat_communication_dotplot(result)
+        rows = result['interactions'].loc[result['interactions']['significant']]
+        manual = plot_cellchat_communication_dotplot(rows, interaction_column='interaction_id',
+                                                     p_value_column='p_value')
+        self.assertIsInstance(direct, ggplot)
+        pd.testing.assert_frame_equal(direct.data, manual.data)
+        self.assertEqual(len(direct.data), 3)
+        pd.testing.assert_frame_equal(result['interactions'], before)
+
+    def test_result_dict_keeps_default_columns(self):
+        with self.assertRaisesRegex(ValueError, 'column arguments are fixed.*p_value_column'):
+            plot_cellchat_communication_dotplot(self.result(), p_value_column='p_value')
+
+
 if __name__ == '__main__':
     unittest.main()

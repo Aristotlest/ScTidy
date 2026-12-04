@@ -214,3 +214,48 @@ def test_no_hvg_explicit_log_and_small_pca():
         run_velocity(a, min_shared_counts=1, n_top_genes=40, n_pcs=40, n_neighbors=15)
     with pytest.raises(ValueError, match='fewer than two'):
         run_velocity(a, min_shared_counts=10**9, n_top_genes=None, n_pcs=10, n_neighbors=15)
+
+
+def test_preparation_arguments_need_velocity_data():
+    a = model_fixture()
+    for options in ({'spliced_source': 'X'}, {'unspliced_source': 'X'}, {'barcode_map': {}},
+                    {'cell_policy': 'intersection'}, {'gene_policy': 'intersection'}):
+        with pytest.raises(ValueError, match='only with velocity_data'):
+            model_run(a, **options)
+    with pytest.raises(ValueError, match='requires spliced_source and unspliced_source'):
+        model_run(a, velocity_data=a, spliced_source='layer:spliced')
+    with pytest.raises(TypeError, match='add_metrics'):
+        model_run(a, add_metrics=1)
+
+
+def test_velocity_data_and_metrics_in_one_call():
+    pytest.importorskip('scvelo')
+    import pandas as pd
+    from sctidy.velocity_analysis import prepare_velocity_input
+    a = model_fixture()
+    target = ad.AnnData(a.layers['counts'].copy(), obs=pd.DataFrame(index=a.obs_names),
+                        var=pd.DataFrame(index=a.var_names))
+    donor = ad.AnnData(a.layers['spliced'].copy(), obs=pd.DataFrame(index=a.obs_names[::-1]).iloc[::-1],
+                       var=pd.DataFrame(index=a.var_names))
+    donor.layers['u'] = a.layers['unspliced'].copy()
+    before = target.copy()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        one = model_run(target, velocity_data=donor, counts_source='X', spliced_source='X',
+                        unspliced_source='layer:u')
+        two = model_run(prepare_velocity_input(target, donor, source='X', spliced_source='X',
+                                               unspliced_source='layer:u'), counts_source='X')
+        bare = model_run(a, add_metrics=False)
+    for key in ('Ms', 'Mu', 'velocity'):
+        np.testing.assert_array_equal(dense(one.layers[key]), dense(two.layers[key]))
+    metrics = ['velocity_length', 'velocity_confidence', 'velocity_confidence_transition',
+               'velocity_pseudotime', 'root_cells', 'end_points']
+    assert set(metrics) <= set(one.obs) and not set(metrics) & set(bare.obs)
+    np.testing.assert_array_equal(one.obs['velocity_confidence'], two.obs['velocity_confidence'])
+    # scVelo's terminal-state eigenvector solve (ARPACK) has a random start: ~1e-6 run to run.
+    np.testing.assert_allclose(one.obs['velocity_pseudotime'], two.obs['velocity_pseudotime'], atol=1e-5)
+    assert one.uns['sctidy']['analyses']['velocity']['metrics'] == ['velocity_confidence', 'velocity_pseudotime']
+    assert bare.uns['sctidy']['analyses']['velocity']['metrics'] == []
+    assert 'spliced' not in target.layers and (target.X != before.X).nnz == 0
+    with pytest.raises(FileExistsError):
+        model_run(one, counts_source='layer:spliced_counts')

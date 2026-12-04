@@ -104,6 +104,12 @@ parameters, pinned upstream commit and inference unit).
 return copies of their tables. Input expression, metadata and resource are preserved;
 nothing is automatically saved to files or written into AnnData.
 
+`plot_cellchat_communication_dotplot(result)` accepts this dictionary directly. It
+plots the `interactions` rows with `significant` true (prob > 0 and p below the
+inference `threshold`, the rows `CellChat::subsetCommunication()` returns by default),
+with `interaction_id` as the interaction label and `p_value` as the p-value. The column
+arguments must then keep their defaults; to choose columns or rows, pass a table instead.
+
 Runtime grows with nboot, interactions, cells and group pairs. A full cells × nboot
 integer permutation plan is allocated, with temporary plan copies; result grids
 also grow quadratically in groups. `memory_budget_mb` checks a conservative planned

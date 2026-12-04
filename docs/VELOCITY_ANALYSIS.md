@@ -17,10 +17,17 @@ This entry point only prepares counts. It does not train or fit, does not save f
 ```python
 run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
              min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30,
-             dynamical=False, counts_source='layer:counts', overwrite=False, inplace=False)
+             dynamical=False, counts_source='layer:counts', velocity_data=None,
+             spliced_source=None, unspliced_source=None, barcode_map=None,
+             cell_policy='exact', gene_policy='exact', add_metrics=True,
+             overwrite=False, inplace=False)
 ```
 
-Accepts native AnnData / ScTidyObject and returns a separate copy of the same type; `ScTidyObject.RunVelocity` / `run_velocity` only forward the call. Every `inplace=True` is rejected (including same shape). There is no saving, plotting, UMAP or automatic cell/gene alignment; align first with the validated preparation entry point. Only scVelo stochastic is available; other methods and dynamical=True raise a clear NotImplementedError. Training, dense-budget, work_dir, annotation and verbose parameters that the old interface did not use are not kept.
+Accepts native AnnData / ScTidyObject and returns a separate copy of the same type; `ScTidyObject.RunVelocity` / `run_velocity` only forward the call. Every `inplace=True` is rejected (including same shape). There is no saving, plotting, UMAP or automatic cell/gene alignment.
+
+Preparation and analysis can run in one call: with `velocity_data` (plus `spliced_source` / `unspliced_source` and optionally `barcode_map`, `cell_policy`, `gene_policy`), `prepare_velocity_input(data, velocity_data, source=counts_source, ...)` runs first and the model then fits the prepared X. The result equals running the two calls by hand. Without `velocity_data`, `data` must already carry `spliced`/`unspliced` layers and the preparation-only arguments must stay at their defaults.
+
+With `add_metrics=True` (default), `scv.tl.velocity_confidence` and `scv.tl.velocity_pseudotime` run after the velocity graph, as in py_scripts `run_rna_velocity`, writing `velocity_length`, `velocity_confidence`, `velocity_confidence_transition`, `velocity_pseudotime`, `root_cells` and `end_points` to `obs`; the record lists them under `metrics`. Errors from these steps propagate (the old script only warned). The result then goes to `plot_velocity_result(..., method='scvelo')` once a UMAP has been added. `velocity_pseudotime` comes from scVelo's `terminal_states` ARPACK eigenvector solve, which uses its own random start, so repeated runs agree only to about 1e-6 (all other outputs are exactly reproducible). Only scVelo stochastic is available; other methods and dynamical=True raise a clear NotImplementedError. Training, dense-budget, work_dir, annotation and verbose parameters that the old interface did not use are not kept.
 
 ### Explicit preprocessing
 
@@ -32,7 +39,7 @@ Checks of the original dtype, pre-consolidation sparse entries, duplicate sums a
 
 ### Conflicts, copies and evidence limits
 
-By default it rejects existing model layers/backups, velocity_/fit_ feature columns, velocity_/initial_size/n_counts cell columns, the default X_pca/PCs/pca, neighbors/connectivities/distances, HVG/log1p, and velocity graph/params or velocity analysis records. The prepared spliced/unspliced inputs do not count as output conflicts. overwrite=True allows replacing only these explicit namespaces; arbitrary user graphs/analyses are not deleted. Inherited results are kept and marked requires_reassessment in a bounded key/status table; there is no automatic scientific revalidation. obs/var/raw.var, nested uns and DataFrame metadata are isolated. The model audit can be serialized to h5ad; arbitrary user object metadata that is itself not serializable is not rewritten automatically.
+By default it rejects existing model layers/backups, velocity_/fit_ feature columns, velocity_/initial_size/n_counts/root_cells/end_points cell columns, the default X_pca/PCs/pca, neighbors/connectivities/distances, HVG/log1p, and velocity graph/params or velocity analysis records. The prepared spliced/unspliced inputs do not count as output conflicts. overwrite=True allows replacing only these explicit namespaces; arbitrary user graphs/analyses are not deleted. Inherited results are kept and marked requires_reassessment in a bounded key/status table; there is no automatic scientific revalidation. obs/var/raw.var, nested uns and DataFrame metadata are isolated. The model audit can be serialized to h5ad; arbitrary user object metadata that is itself not serializable is not rewritten automatically.
 
 NumPy/Python RNG and Scanpy n_jobs are restored in finally, and threadpoolctl limits supported thread pools. This version supports only `n_jobs=1` (other values raise ValueError); BLAS/OpenMP and numba are limited to a single thread during the call (see the Threading section in [DESIGN.md](DESIGN.md)). Limiting the GPU is not promised. It records actual versions, source declarations, shapes, filtered-out features, parameters and preprocessing. Finite outputs and passing synthetic oracles do not prove that the experimental direction, steady-state assumption, batch merging or real fate are reasonable.
 
@@ -43,7 +50,8 @@ Example: `examples/velocity_model_workflow.ipynb`; for the separate CellRank ent
 ```python
 run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42,
                    min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30,
-                   dynamical=False, counts_source='layer:counts', overwrite=False, output_h5ad=None)
+                   dynamical=False, counts_source='layer:counts', add_metrics=True,
+                   overwrite=False, output_h5ad=None)
 ```
 
 `datasets` is an explicit non-empty dict: dataset_id (non-empty string) -> AnnData / ScTidyObject that already has spliced/unspliced layers (the same object may not appear twice). It calls `run_velocity` above **serially**, one dataset at a time in dict order, and returns `{dataset_id: result}` with the same order and container types as the input. Datasets are not run in parallel; `n_jobs` (this version supports only 1) is passed unchanged to each `run_velocity` call. All model parameters, defaults, copy-only and conflict semantics are decided by `run_velocity`; this entry point does no extra computation. Before running any model it checks the type/registry and splice layers of all datasets and, when `annotation_column` is given, that this obs column has no missing/blank labels in every dataset (the same up-front check as the old script; the column is not used in the computation).

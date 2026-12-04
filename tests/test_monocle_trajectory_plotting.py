@@ -56,3 +56,37 @@ def test_group_labels_are_global_medians_repeated_per_facet():
     with tempfile.TemporaryDirectory() as d:
         f=Path(d)/'groups.png';p.save(f,dpi=70,verbose=False);assert f.stat().st_size>1000
     assert_frame_equal(prepared['cells'],before)
+
+def monocle2_result():
+    xy,m,n,e=data()
+    cells=pd.concat([xy,m],axis=1);cells.insert(0,'cell_id',cells.index)
+    return {'cells':cells,'nodes':n,'edges':e,'ddrtree':{}}
+
+def monocle3_result():
+    import anndata as ad
+    xy,m,n,e=data()
+    a=ad.AnnData(np.zeros((12,1)),obs=m.drop(columns='pseudotime').assign(
+        monocle3_pseudotime=[np.inf]+list(np.linspace(0,1,11))))
+    a.obs_names=xy.index
+    a.uns['monocle3_graph']={'embedding':xy.rename(columns={'x':'UMAP_1','y':'UMAP_2'}).iloc[::-1],
+                            'nodes':n.rename(columns={'x':'UMAP_1','y':'UMAP_2'}),'edges':e}
+    a.uns['monocle3_ordering']={'root_pr_nodes':['n0']}
+    return a
+
+def test_trajectory_results_are_prepared_directly():
+    xy,m,n,e=data()
+    manual=prepare_monocle_trajectory(xy,m,nodes=n,edges=e)
+    direct=prepare_monocle_trajectory(monocle2_result())
+    assert_frame_equal(direct['cells'],manual['cells']);assert_frame_equal(direct['segments'],manual['segments'])
+    for plot in (plot_monocle2_trajectory(monocle2_result(),'State'),
+                 plot_monocle_trajectory(monocle2_result(),method='monocle2',color_column='State')):
+        assert_frame_equal(plot.data,plot_monocle2_trajectory(manual,'State').data)
+    a=monocle3_result();before=a.obs.copy(deep=True)
+    p3=prepare_monocle_trajectory(a)
+    assert p3['root_nodes']==['n0'] and p3['cells'].cell_id.tolist()==xy.index[::-1].tolist()
+    assert np.isnan(p3['cells'].set_index('cell_id').loc['c0','pseudotime'])
+    assert len(p3['segments'])==2;assert_frame_equal(a.obs,before)
+    plot_monocle3_trajectory(a,'pseudotime').draw()
+    with pytest.raises(ValueError):prepare_monocle_trajectory(monocle2_result(),m)
+    with pytest.raises(ValueError):prepare_monocle_trajectory({'cells':xy})
+    with pytest.raises(ValueError):prepare_monocle_trajectory(xy)

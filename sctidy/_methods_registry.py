@@ -334,7 +334,7 @@ _MEMBERS = {
                          'ScTidyObject.ApplyCellLabelPrediction'),
     'paga': ('run_paga', 'ScTidyObject.RunPAGA'),
     'dpt': ('run_dpt', 'ScTidyObject.RunDPT'),
-    'monocle2': ('run_monocle2_trajectory', 'order_monocle2_cells', 'ddrtree'),
+    'monocle2': ('run_monocle2', 'run_monocle2_trajectory', 'order_monocle2_cells', 'ddrtree'),
     'monocle3': ('run_monocle3_trajectory', 'learn_monocle3_graph', 'order_monocle3_cells',
                  'fit_monocle3_simpleppt', 'ScTidyObject.LearnMonocle3Graph',
                  'ScTidyObject.OrderMonocle3Cells'),
