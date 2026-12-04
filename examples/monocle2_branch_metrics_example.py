@@ -3,6 +3,11 @@
 Run from project root: PYTHONPATH=. python -B examples/monocle2_branch_metrics_example.py
 No files saved. Branch statistics are descriptive, not BEAM significance.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from examples.monocle2_beam_example import run_example as beam_example
 from sctidy.monocle2_branch_metrics import (calculate_monocle2_abcs, calculate_monocle2_ilrs,
                                      detect_monocle2_bifurcation_points)

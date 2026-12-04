@@ -1,6 +1,11 @@
 """Synthetic examples: saved continuous AUC and precomputed branch results.
 No regulon estimation or differential testing, no automatic file output.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 from sctidy.sc_regulon_group_plotting import prepare_pyscenic_auc_by_group, plot_pyscenic_auc_by_group

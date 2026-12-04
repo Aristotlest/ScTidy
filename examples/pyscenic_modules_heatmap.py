@@ -1,6 +1,11 @@
 """Synthetic linear module-heatmap example; run from the ScTidy source root.
 No automatic saving. A module is a regulon cluster, not a cell type.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import pandas as pd
 from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
 from sctidy.sc_regulon_module_plotting import (

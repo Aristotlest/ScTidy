@@ -3,6 +3,11 @@ Run from the repository root with the sctidy environment:
 python -m examples.monocle3_preprocessing_linear
 (Module execution avoids shadowing by examples/monocle3_trajectory.py.)
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 import anndata as ad

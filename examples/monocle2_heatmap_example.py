@@ -1,4 +1,9 @@
 """Synthetic NB pseudotime + branched heatmaps, true plotnine draw, no saving."""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from examples.monocle2_branch_metrics_example import run_example as metrics_example
 from sctidy.monocle2_heatmap import (prepare_monocle2_pseudotime_heatmap,
     prepare_monocle2_branched_heatmap, plot_monocle2_heatmap)

@@ -3,6 +3,11 @@
 Run from repository root: PYTHONPATH=. python -B examples/monocle2_ordering_example.py
 Nothing is automatically saved. No R or real research data are used.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 

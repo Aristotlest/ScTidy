@@ -4,6 +4,11 @@ Run from the project root with the prescribed Python environment. No real data,
 R runtime, file output or trajectory refit. The principal tree is an explicit
 synthetic fixture; NB dispersion is a declared synthetic mean-dependent hint.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 from sctidy.monocle2_trajectory import order_monocle2_cells

@@ -1,4 +1,9 @@
 """Synthetic runnable example; no real data and no automatic file output."""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import anndata as ad
 import numpy as np
 import pandas as pd

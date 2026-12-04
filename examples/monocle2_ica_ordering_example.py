@@ -1,8 +1,12 @@
 """Synthetic fixed ICA-space PQ reconstruction; no expression/real data used."""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import os
 os.environ.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1', MKL_NUM_THREADS='1')
 import argparse
-from pathlib import Path
 import pandas as pd
 from plotnine import ggplot, aes, geom_segment, geom_point, theme_bw, labs
 from sctidy.monocle2_ica_ordering import order_monocle2_ica_cells

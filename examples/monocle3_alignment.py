@@ -3,6 +3,11 @@
 Run from repository root: python -m examples.monocle3_alignment
 No real data, downloads, R production runtime or automatic file output.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 import anndata as ad
