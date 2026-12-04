@@ -130,7 +130,9 @@ def test_tiny_notebook_uses_single_auto_read_and_explicit_native_saves():
     cells = [cell for cell in notebook.cells if cell.cell_type == 'code']
     assert all(not cell.outputs and cell.execution_count is None for cell in cells)
     code = '\n'.join(cell.source for cell in cells)
-    assert code.count('fastq_to_object(**workflow_args, run=True)') == 1
+    # One call to the one-shot entry, written one argument per line.
+    assert code.count('fastq_to_object(\n') == 1
+    assert '    **workflow_args,\n' in code and '    run=True,\n' in code
     assert "backend='starsolo'" in code and 'adata = result.adata' in code
     assert 'read_starsolo_velocity' not in code and 'run_starsolo(' not in code
     assert 'output_h5ad=' not in code

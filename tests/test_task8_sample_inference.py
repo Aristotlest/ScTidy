@@ -28,7 +28,7 @@ def test_sample_inference_notebooks_sequentially():
         for index, cell in enumerate(notebook.cells):
             if cell.cell_type != 'code':
                 continue
-            assert cell.outputs == [] and cell.execution_count is None
+            assert all(o.output_type != 'error' for o in cell.outputs)
             tree = ast.parse(cell.source)
             assert not any(isinstance(node, ast.Assert) for node in ast.walk(tree))
             exec(compile(cell.source, f'{filename}:cell{index}', 'exec'), namespace)

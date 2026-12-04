@@ -32,7 +32,7 @@ def fixture():
 
 
 class Sources(unittest.TestCase):
-    def test_notebooks_are_output_free_named_containers_without_saves(self):
+    def test_notebooks_are_named_containers_without_saves(self):
         forbidden = {'open', 'save', 'savefig', 'dump', 'dumps', 'write', 'write_text',
                      'write_bytes', 'to_csv', 'to_pickle', 'to_parquet', 'to_excel',
                      'to_hdf', 'to_feather', 'to_json', 'to_loom', 'write_loom'}
@@ -42,8 +42,8 @@ class Sources(unittest.TestCase):
             code = []
             for cell in nb['cells']:
                 if cell['cell_type'] == 'code':
-                    self.assertIsNone(cell['execution_count'])
-                    self.assertEqual(cell['outputs'], [])
+                    # Saved outputs are allowed (executed tutorials); errors are not.
+                    self.assertFalse([o for o in cell['outputs'] if o['output_type'] == 'error'])
                     code.append(''.join(cell['source']))
             tree = ast.parse('\n'.join(code))
             assigned = set()
