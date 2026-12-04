@@ -6,7 +6,7 @@ while ``from sctidy import <submodule>`` still imports submodules explicitly;
 heavy scientific dependencies load only when a name is first used.
 """
 
-__version__ = '0.2.0'
+__version__ = '0.3.0'
 
 # Single entry point for the documented mainline; every name resolves lazily.
 _LAZY_EXPORTS = {
