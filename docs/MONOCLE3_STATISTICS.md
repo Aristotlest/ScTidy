@@ -6,7 +6,7 @@ See `licenses/monocle3/NOTICE.md` and `STATISTICS-SOURCES.json`.
 
 ## APIs and scales
 
-- `monocle3_graph_test.run_monocle3_graph_test`: explicit `counts_layer`, `reduction`,
+- `monocle3_graph_test.run_monocle3_graph_test`: explicit `source` (`'X'` or `'layer:<key>'`), `reduction`,
   `neighbor_graph='knn'|'principal_graph'`, `method='Moran_I'|'Geary_C'`.
   Returns a feature-indexed DataFrame preserving noncolliding var metadata.
   Native graph testing is graph autocorrelation, **not** regression along PT.
@@ -28,7 +28,7 @@ See `licenses/monocle3/NOTICE.md` and `STATISTICS-SOURCES.json`.
 
 ## Expression models
 
-`monocle3_models.fit_monocle3_models(adata, '~ x + C(group)', counts_layer='counts', ...)`
+`monocle3_models.fit_monocle3_models(adata, '~ x + C(group)', source='layer:counts', ...)`
 returns a named dict with `table` (gene-local status/reason and feature metadata),
 `models`, frozen `design_info`, `design`, `metadata`, `offset`, `responses`, and IDs.
 It does not mutate the source AnnData. Model objects/design_info are in-memory

@@ -30,7 +30,7 @@ def test_graph_failures_bh_and_isolates():
     a.layers['counts'] = counts.tocsr()
     w = compute_monocle3_graph_weights(a, reduction='line', k=5)
     np.testing.assert_allclose(np.asarray(w.sum(1)).ravel(), 1)
-    out = run_monocle3_graph_test(a, counts_layer='counts', reduction='line', k=5)
+    out = run_monocle3_graph_test(a, source='layer:counts', reduction='line', k=5)
     assert out.loc['g0', 'reason'] == 'constant_expression'
     assert out.loc['g1', 'reason'] == 'nonfinite_expression'
     assert out.loc[['g0', 'g1'], 'fdr'].isna().all()
@@ -64,7 +64,7 @@ def test_models(family):
     a = fixture()
     if family == 'binomial':
         a.layers['counts'] = sparse.csr_matrix((a.layers['counts'].toarray() > 3).astype(float))
-    kw = dict(counts_layer='counts', expression_family=family, nb_size=3 if family == 'negbinomial' else None)
+    kw = dict(source='layer:counts', expression_family=family, nb_size=3 if family == 'negbinomial' else None)
     full = fit_monocle3_models(a, '~ x + C(group)', **kw)
     reduced = fit_monocle3_models(a, '~ 1', **kw)
     assert (full['table'].status == 'OK').sum() > 15
@@ -88,24 +88,24 @@ def test_model_boundaries():
     a = fixture()
     counts = a.layers['counts'].astype(float).tolil(); counts[:, 0] = 0
     counts[1, 1] = np.nan; a.layers['counts'] = counts.tocsr()
-    fit = fit_monocle3_models(a, '~ x', counts_layer='counts')
+    fit = fit_monocle3_models(a, '~ x', source='layer:counts')
     assert fit['table'].loc[['g0', 'g1'], 'status'].eq('FAIL').all()
     assert predict_monocle3_models(fit)[['g0', 'g1']].isna().all().all()
     with pytest.raises(NotImplementedError):
-        fit_monocle3_models(a, '~ x', counts_layer='counts', expression_family='mixed-negbinomial')
+        fit_monocle3_models(a, '~ x', source='layer:counts', expression_family='mixed-negbinomial')
     with pytest.raises(ValueError):
-        fit_monocle3_models(a, '~ x', counts_layer='counts', expression_family='negbinomial', nb_size=-1)
+        fit_monocle3_models(a, '~ x', source='layer:counts', expression_family='negbinomial', nb_size=-1)
     with pytest.raises(ValueError):
-        fit_monocle3_models(a, '~ x + offset(x)', counts_layer='counts')
+        fit_monocle3_models(a, '~ x + offset(x)', source='layer:counts')
     with pytest.raises(ValueError):
-        fit_monocle3_models(a, '~ x + x', counts_layer='counts', offset=pd.Series([0]))
+        fit_monocle3_models(a, '~ x + x', source='layer:counts', offset=pd.Series([0]))
     b = fixture()
-    xfit = fit_monocle3_models(b, '~ x', counts_layer='counts')
-    gfit = fit_monocle3_models(b, '~ C(group)', counts_layer='counts')
+    xfit = fit_monocle3_models(b, '~ x', source='layer:counts')
+    gfit = fit_monocle3_models(b, '~ C(group)', source='layer:counts')
     with pytest.raises(ValueError):
         compare_monocle3_models(xfit, gfit)
     new = b.obs.iloc[:2].copy(); new['group'] = 'unseen'
-    cats = fit_monocle3_models(b, '~ C(group)', counts_layer='counts')
+    cats = fit_monocle3_models(b, '~ C(group)', source='layer:counts')
     with pytest.raises(Exception):
         predict_monocle3_models(cats, new, offset=pd.Series(0., index=new.index))
 
@@ -113,44 +113,44 @@ def test_model_boundaries():
 def test_frozen_splines_offsets_and_local_separation():
     a = fixture()
     extra = pd.Series(np.linspace(-.1, .1, a.n_obs), index=a.obs_names)
-    fit = fit_monocle3_models(a, '~ ns(x, df=3)', counts_layer='counts', offset=extra)
+    fit = fit_monocle3_models(a, '~ ns(x, df=3)', source='layer:counts', offset=extra)
     new = a.obs.iloc[1::7].copy()
     pred = predict_monocle3_models(fit, new, offset=fit['offset'].loc[new.index])
     np.testing.assert_allclose(pred, predict_monocle3_models(fit).loc[new.index], equal_nan=True)
     bad = new.copy(); bad['x'] = 100.
     with pytest.raises(Exception):
         predict_monocle3_models(fit, bad, offset=fit['offset'].loc[new.index])
-    reduced = fit_monocle3_models(a, '~ 1', counts_layer='counts')
+    reduced = fit_monocle3_models(a, '~ 1', source='layer:counts')
     with pytest.raises(ValueError):
         compare_monocle3_models(fit, reduced)
     data = (a.layers['counts'].toarray() > 3).astype(float)
     data[:, 0] = (a.obs.x > 0).to_numpy()
     a.layers['binary'] = sparse.csr_matrix(data)
-    binary = fit_monocle3_models(a, '~ x', counts_layer='binary', expression_family='binomial')
+    binary = fit_monocle3_models(a, '~ x', source='layer:binary', expression_family='binomial')
     assert binary['table'].loc['g0', 'reason'] == 'complete_or_quasi_separation'
     assert binary['table'].status.eq('OK').sum() > 10
     coef = get_monocle3_coefficient_table(binary)
     assert coef.loc[coef.gene_id == 'g0', 'fdr'].isna().all()
     missing = fixture(); missing.obs.loc[missing.obs_names[0], 'x'] = np.nan
     with pytest.raises(Exception):
-        fit_monocle3_models(missing, '~ x', counts_layer='counts')
+        fit_monocle3_models(missing, '~ x', source='layer:counts')
 
 
 def test_aggregation_sparse_and_support():
     a = fixture()
     gg = pd.Series(np.repeat(['m1', 'm2'], 12), index=a.var_names)
     cg = pd.Series(np.repeat(['c1', 'c2'], 40), index=a.obs_names)
-    out = aggregate_monocle3_gene_expression(a, gg, cg, counts_layer='counts', pseudocount=.3, scale_agg_values=False)
+    out = aggregate_monocle3_gene_expression(a, gg, cg, source='layer:counts', pseudocount=.3, scale_agg_values=False)
     y = np.log2(a.layers['counts'].toarray()/a.obs.monocle3_size_factor.to_numpy()[:, None]+.3)
     expected = np.array([[y[:40, :12].sum(axis=1).mean(), y[40:, :12].sum(axis=1).mean()],
                          [y[:40, 12:].sum(axis=1).mean(), y[40:, 12:].sum(axis=1).mean()]])
     np.testing.assert_allclose(out['expression'], expected)
     assert out['gene_support'].tolist() == [12, 12] and out['cell_support'].tolist() == [40, 40]
     with pytest.raises(MemoryError):
-        aggregate_monocle3_gene_expression(a, gg, cg, counts_layer='counts', max_dense_bytes=1)
+        aggregate_monocle3_gene_expression(a, gg, cg, source='layer:counts', max_dense_bytes=1)
     bad = pd.concat([gg, gg.iloc[:1]])
     with pytest.raises(ValueError):
-        aggregate_monocle3_gene_expression(a, bad, cg, counts_layer='counts')
+        aggregate_monocle3_gene_expression(a, bad, cg, source='layer:counts')
 
 
 def test_linear_end_to_end():
@@ -159,14 +159,14 @@ def test_linear_end_to_end():
     from sctidy.monocle3_trajectory import learn_monocle3_graph, order_monocle3_cells, plot_monocle3_graph
     a = fixture(70, 24)
     del a.obs['monocle3_size_factor']
-    b = preprocess_monocle3_cds(a, counts_layer='counts', n_dims=6, random_seed=17)
+    b = preprocess_monocle3_cds(a, source='layer:counts', n_dims=6, random_seed=17)
     b = reduce_monocle3_dimension(b, reduction='monocle3_pca', n_neighbors=8, random_seed=17)
     b = cluster_monocle3_cells(b, reduction='monocle3_umap', k=8, random_seed=17)
     b = learn_monocle3_graph(b, reduction='monocle3_umap', n_centers=5,
                              close_loop=False, prune_graph=False, random_seed=17)
     b = order_monocle3_cells(b, root_cells=[b.obs_names[0]])
     for method in ('Moran_I', 'Geary_C'):
-        table = run_monocle3_graph_test(b, counts_layer='counts', reduction='monocle3_umap',
+        table = run_monocle3_graph_test(b, source='layer:counts', reduction='monocle3_umap',
                            neighbor_graph='principal_graph', k=8, method=method)
         assert table.status.eq('OK').any()
     one = find_monocle3_gene_modules(b, k=5, umap_n_neighbors=6, random_seed=91)
@@ -174,9 +174,9 @@ def test_linear_end_to_end():
     pd.testing.assert_frame_equal(one, two)
     assert 'monocle3_gene_modules' not in b.uns
     out = aggregate_monocle3_gene_expression(b, one.set_index('id').module,
-        b.obs.monocle3_clusters, counts_layer='counts')
+        b.obs.monocle3_clusters, source='layer:counts')
     assert isinstance(out['expression'], pd.DataFrame)
-    models = fit_monocle3_models(b, '~ x', counts_layer='counts')
+    models = fit_monocle3_models(b, '~ x', source='layer:counts')
     assert predict_monocle3_models(models).shape == b.shape
     plot = plot_monocle3_graph(b.uns['monocle3_graph'], b.uns['monocle3_ordering'])
     fig = plot.draw()
@@ -213,7 +213,7 @@ assert _separated(X, (x > 0).astype(float), np.ones(8))
 assert not _separated(X, np.array([0., 1., 0., 1., 1., 0., 1., 0.]), np.ones(8))
 import test_monocle3_statistics as t
 from sctidy.monocle3_models import fit_monocle3_models
-binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', counts_layer='binary',
+binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', source='layer:binary',
                              expression_family='binomial')
 assert binary['table'].loc['g0', 'reason'] == 'complete_or_quasi_separation', binary['table'].loc['g0', 'reason']
 assert binary['table'].status.eq('OK').sum() > 10
@@ -250,7 +250,7 @@ def test_separation_solver_failure_is_explicit(monkeypatch, status):
     assert out['converged'] is False and out['reason'] == 'separation_check_failure'
     assert f'HiGHS status {status}' in out['solver_error']
     # Monocle3 reports the same visible per-gene failure reason.
-    binary = fit_monocle3_models(_binary_separation_fixture(), '~ x', counts_layer='binary',
+    binary = fit_monocle3_models(_binary_separation_fixture(), '~ x', source='layer:binary',
                                  expression_family='binomial')
     reasons = binary['table'].reason
     assert binary['table'].status.eq('FAIL').all()

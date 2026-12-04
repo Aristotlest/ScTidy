@@ -24,19 +24,19 @@ def run_example():
                          index=[f'cell_{i}' for i in range(100)]),
         var=pd.DataFrame(index=[f'gene_{j}' for j in range(40)]))
     a.layers['counts'] = a.X.copy()
-    b = preprocess_monocle3_cds(a, counts_layer='counts', n_dims=8, random_seed=53)
+    b = preprocess_monocle3_cds(a, source='layer:counts', n_dims=8, random_seed=53)
     b = reduce_monocle3_dimension(b, reduction='monocle3_pca', n_neighbors=10, random_seed=53)
     b = cluster_monocle3_cells(b, reduction='monocle3_umap', k=10, random_seed=53)
     b = learn_monocle3_graph(b, reduction='monocle3_umap',
         n_centers=6, close_loop=False, prune_graph=False, random_seed=53)
     b = order_monocle3_cells(b, root_cells=[b.obs_names[0]])
-    graph = run_monocle3_graph_test(b, counts_layer='counts', reduction='monocle3_umap',
+    graph = run_monocle3_graph_test(b, source='layer:counts', reduction='monocle3_umap',
                        neighbor_graph='principal_graph', k=10)
     modules = find_monocle3_gene_modules(b, k=6, umap_n_neighbors=8, random_seed=53)
     aggregate = aggregate_monocle3_gene_expression(b, modules.set_index('id').module,
-        b.obs.group, counts_layer='counts')
-    full = fit_monocle3_models(b, '~ progress', counts_layer='counts')
-    reduced = fit_monocle3_models(b, '~ 1', counts_layer='counts')
+        b.obs.group, source='layer:counts')
+    full = fit_monocle3_models(b, '~ progress', source='layer:counts')
+    reduced = fit_monocle3_models(b, '~ 1', source='layer:counts')
     plot = plot_monocle3_graph(b.uns['monocle3_graph'], b.uns['monocle3_ordering'])
     return dict(adata=b, graph_statistics=graph, modules=modules, aggregate=aggregate,
         models=full, coefficients=get_monocle3_coefficient_table(full), diagnostics=evaluate_monocle3_fits(full),

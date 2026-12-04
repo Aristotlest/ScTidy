@@ -762,7 +762,7 @@ class ScTidyObject:
         return get_embedding(self._adata,physical)
 
     @single_threaded
-    def PreprocessCDS(self, *, counts_layer, method='PCA', n_dims=50, normalization_method='log',
+    def PreprocessCDS(self, *, source, method='PCA', n_dims=50, normalization_method='log',
                       use_genes=None, scaling=True, random_seed=2016, output_key=None,
                       size_factor_column='monocle3_size_factor',
                       result_key='monocle3_preprocessing', inplace=False):
@@ -770,8 +770,9 @@ class ScTidyObject:
 
         Parameters
         ----------
-        counts_layer : required
-            Name of an existing layer holding raw integer counts; required.
+        source : required
+            Raw integer counts: ``'X'`` or ``'layer:<key>'`` naming an existing layer (``raw``
+            unsupported: its own feature axis); required.
         method : default 'PCA'
             Reduction method: ``'PCA'`` or ``'LSI'``.
         n_dims : default 50
@@ -806,10 +807,10 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.PreprocessCDS(counts_layer='counts', method='PCA', n_dims=50)
+        >>> obj = obj.PreprocessCDS(source='layer:counts', method='PCA', n_dims=50)
         """
         from sctidy.monocle3_preprocessing import preprocess_monocle3_cds
-        return preprocess_monocle3_cds(self, counts_layer=counts_layer, method=method,
+        return preprocess_monocle3_cds(self, source=source, method=method,
             n_dims=n_dims, normalization_method=normalization_method, use_genes=use_genes, scaling=scaling,
             random_seed=random_seed, output_key=output_key,
             size_factor_column=size_factor_column, result_key=result_key, inplace=inplace)

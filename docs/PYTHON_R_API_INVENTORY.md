@@ -1377,7 +1377,7 @@ Source: [monocle3_gene_modules.py](../sctidy/monocle3_gene_modules.py); package 
 
 ```python
 find_monocle3_gene_modules(data, *, preprocessing_key='monocle3_preprocessing', k=20, umap_n_neighbors=15, umap_metric='cosine', umap_min_dist=0.1, resolution=None, leiden_iter=1, partition_adjusted_p_value_cutoff=0.05, random_seed=2016, inplace=False, result_key='monocle3_gene_modules')
-aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts_layer, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
+aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
 ```
 
 ### `monocle3_graph_test.py`
@@ -1387,7 +1387,7 @@ Source: [monocle3_graph_test.py](../sctidy/monocle3_graph_test.py); package modu
 ```python
 compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=25)
 compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alternative='greater')
-run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
+run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
 ```
 
 ### `monocle3_models.py`
@@ -1395,7 +1395,7 @@ run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='knn', 
 Source: [monocle3_models.py](../sctidy/monocle3_models.py); package module.
 
 ```python
-fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
+fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
 get_monocle3_coefficient_table(result)
 evaluate_monocle3_fits(result)
 compare_monocle3_models(full, reduced)
@@ -1407,7 +1407,7 @@ predict_monocle3_models(result, newdata=None, *, offset=None, response_type='res
 Source: [monocle3_preprocessing.py](../sctidy/monocle3_preprocessing.py); package module.
 
 ```python
-preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
+preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
 reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)
 ```
 
@@ -1420,7 +1420,7 @@ fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e
 map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)
 learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
 order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)
-run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
+run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
 plot_monocle3_graph(graph, ordering=None)
 ```
 
@@ -2143,7 +2143,7 @@ Class (not a top-level function): `ScTidyObject`
     "validate": "self, strict=False",
     "expression": "self, source=None, obs_ids=None, feature_ids=None, copy=True",
     "embedding": "self, name=None",
-    "PreprocessCDS": "self, *, counts_layer, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False",
+    "PreprocessCDS": "self, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False",
     "AlignCDS": "self, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False",
     "ReduceDimension": "self, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False",
     "ClusterCells": "self, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1073741824, inplace=False",

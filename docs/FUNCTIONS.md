@@ -1495,7 +1495,7 @@ umap = obj.embedding('umap')
 ##### `ScTidyObject.PreprocessCDS`
 
 ```python
-ScTidyObject.PreprocessCDS(*, counts_layer, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
+ScTidyObject.PreprocessCDS(*, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
 ```
 
 Monocle3 preprocess_cds; see preprocess_monocle3_cds.
@@ -1504,7 +1504,7 @@ Delegates to `sctidy.monocle3_preprocessing.preprocess_monocle3_cds`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `counts_layer` | — | Name of an existing layer holding raw integer counts; required. |
+| `source` | — | Raw integer counts: `'X'` or `'layer:<key>'` naming an existing layer (`raw` unsupported: its own feature axis); required. |
 | `method` | `'PCA'` | Reduction method: `'PCA'` or `'LSI'`. |
 | `n_dims` | `50` | Number of components; must be smaller than both the number of cells and the number of retained genes (no silent truncation). |
 | `normalization_method` | `'log'` | `'log'` (log2(count/SF+1)), `'size_only'` (count/SF) or `'none'`. |
@@ -1521,7 +1521,7 @@ Delegates to `sctidy.monocle3_preprocessing.preprocess_monocle3_cds`.
 **Example:**
 
 ```python
-obj = obj.PreprocessCDS(counts_layer='counts', method='PCA', n_dims=50)
+obj = obj.PreprocessCDS(source='layer:counts', method='PCA', n_dims=50)
 ```
 
 ##### `ScTidyObject.AlignCDS`
@@ -10670,7 +10670,7 @@ Native Monocle3-style preprocessing (derived from the Bio-Babel Monocle3 Python 
 #### `preprocess_monocle3_cds`
 
 ```python
-preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
+preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
 ```
 
 Computes geometric-mean-scaled library size factors from a raw counts layer, normalizes (default `log2(count/SF + 1)`) and reduces with PCA (centered, implicit sparse operator) or LSI (log TF-IDF with scale factor 1e5, uncentered SVD). Counts must be finite nonnegative integers and every cell needs a positive library; `X`, the counts layer and existing results are not modified. Output keys must not already exist (no overwrite).
@@ -10678,7 +10678,7 @@ Computes geometric-mean-scaled library size factors from a raw counts layer, nor
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | AnnData or `ScTidyObject`. |
-| `counts_layer` | — | Name of an existing layer holding raw integer counts; required. |
+| `source` | — | Raw integer counts: `'X'` or `'layer:<key>'` naming an existing layer (`raw` unsupported: its own feature axis); required. |
 | `method` | `'PCA'` | Reduction method: `'PCA'` or `'LSI'`. |
 | `n_dims` | `50` | Number of components; must be smaller than both the number of cells and the number of retained genes (no silent truncation). |
 | `normalization_method` | `'log'` | `'log'` (log2(count/SF+1)), `'size_only'` (count/SF) or `'none'`. |
@@ -10696,7 +10696,7 @@ Computes geometric-mean-scaled library size factors from a raw counts layer, nor
 
 ```python
 from sctidy.monocle3_preprocessing import preprocess_monocle3_cds
-preprocessed = preprocess_monocle3_cds(adata, counts_layer='counts', method='PCA', n_dims=50)
+preprocessed = preprocess_monocle3_cds(adata, source='layer:counts', method='PCA', n_dims=50)
 ```
 
 #### `reduce_monocle3_dimension`
@@ -10831,15 +10831,15 @@ Native Monocle3 SimplePPT principal-graph learning on an explicitly supplied emb
 #### `run_monocle3_trajectory`
 
 ```python
-run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
+run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
 ```
 
 Ports R `run_monocle3_trajectory` natively: detection filtering on the counts layer (>10 cells, relaxed to >5 with a warning when fewer than 100 genes pass), `preprocess_monocle3_cds`, `reduce_monocle3_dimension`, optional `map_umap_to_monocle3`, Leiden CPM clustering at resolution 1e-3, partition-specific `learn_monocle3_graph` with the R center count `max(50, min(200, cells // 10))`, `order_monocle3_cells` and the principal-graph test. Root precedence follows R: `root_cell_ids` (intersected with the data) > `root_cell_type_label` > the most frequent cell type with a warning. Deviations: umap-learn replaces uwot with a different RNG stream, `n_centers` counts principal nodes per partition, BH `fdr` replaces monocle3 `q_value`, and unrooted disconnected partitions keep `Inf` pseudotime. No R runtime or monocle3 dependency.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `data` | — | In-memory AnnData or `ScTidyObject` with `counts_layer`. |
-| `counts_layer` | — | Existing layer of raw nonnegative integer counts; tested for trajectory-associated genes. |
+| `data` | — | In-memory AnnData or `ScTidyObject` holding the `source` counts. |
+| `source` | — | Raw nonnegative integer counts, `'X'` or `'layer:<key>'` (`raw` unsupported); tested for trajectory-associated genes. |
 | `cell_type_column` | `'celltype'` | `obs` column of cell-type labels, used only to resolve the root. |
 | `root_cell_type_label` | `None` | Label whose cells seed pseudotime; ignored when `root_cell_ids` is given. |
 | `root_cell_ids` | `None` | Cell IDs used as roots, intersected with `obs_names`; no match is an error. |
@@ -10862,7 +10862,7 @@ Ports R `run_monocle3_trajectory` natively: detection filtering on the counts la
 
 ```python
 from sctidy.monocle3_trajectory import run_monocle3_trajectory
-trajectory = run_monocle3_trajectory(adata, counts_layer='counts', cell_type_column='celltype', root_cell_type_label='stem')
+trajectory = run_monocle3_trajectory(adata, source='layer:counts', cell_type_column='celltype', root_cell_type_label='stem')
 ```
 
 #### `fit_monocle3_simpleppt`
@@ -11009,7 +11009,7 @@ Native gene-wise Monocle3 `fit_models` equivalents (adapted from Bio-Babel `expr
 #### `fit_monocle3_models`
 
 ```python
-fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
+fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
 ```
 
 Fits one model per gene on raw counts (counts are not divided by size factors; the default total offset is `log(size factor)` for every family). Metadata NA or a rank-deficient design fails globally; invalid responses, separation or nonconvergence fail only that gene (status `FAIL` with a reason). The input object is not modified.
@@ -11018,7 +11018,7 @@ Fits one model per gene on raw counts (counts are not divided by size factors; t
 | --- | --- | --- |
 | `data` | — | AnnData or `ScTidyObject`. |
 | `model_formula_str` | — | One-sided Patsy formula of `obs` covariates (e.g. `'~ x + C(group)'`); only column names, `C()`, `Q()` and `ns(column, df=...)` are allowed, no formula `offset()`. Must give a full-rank design with positive residual df. |
-| `counts_layer` | — | Layer holding the response matrix (raw counts for count families). |
+| `source` | — | Response matrix, `'X'` or `'layer:<key>'` (raw counts for count families; `raw` unsupported). |
 | `expression_family` | `'quasipoisson'` | One of `'quasipoisson'`, `'poisson'`, `'gaussian'`, `'binomial'` (Bernoulli 0/1 only), `'negbinomial'`, `'zipoisson'`, `'zinegbinomial'`; others raise `NotImplementedError`. |
 | `size_factor_column` | `'monocle3_size_factor'` | `obs` column of positive finite size factors used for the `log(SF)` offset. |
 | `use_size_factors` | `None` | Bool; `None` means `True`. `False` gives a zero baseline offset. |
@@ -11028,13 +11028,13 @@ Fits one model per gene on raw counts (counts are not divided by size factors; t
 | `max_iter` | `300` | Positive integer maximum optimizer iterations. |
 | `tol` | `1e-08` | Positive convergence tolerance. |
 
-**Returns:** dict with keys `table` (per-gene status/reason plus var metadata), `models`, `responses`, `design`, `design_info`, `metadata`, `offset`, `cell_ids`, `feature_metadata`, `family`, `formula`, `nb_size`, `use_size_factors`, `counts_layer`, `schema_version`, `inflation_design`, `inflation_design_info`, `inflation_formula`, `fit_diagnostics`.
+**Returns:** dict with keys `table` (per-gene status/reason plus var metadata), `models`, `responses`, `design`, `design_info`, `metadata`, `offset`, `cell_ids`, `feature_metadata`, `family`, `formula`, `nb_size`, `use_size_factors`, `source`, `schema_version`, `inflation_design`, `inflation_design_info`, `inflation_formula`, `fit_diagnostics`.
 
 **Example:**
 
 ```python
 from sctidy.monocle3_models import fit_monocle3_models
-full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', counts_layer='counts', expression_family='quasipoisson')
+full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', source='layer:counts', expression_family='quasipoisson')
 ```
 
 #### `get_monocle3_coefficient_table`
@@ -11180,7 +11180,7 @@ morans_i = compute_monocle3_spatial_statistic(gene_values, graph_weights, method
 #### `run_monocle3_graph_test`
 
 ```python
-run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
+run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
 ```
 
 Runs `compute_monocle3_spatial_statistic` gene by gene on weights from `compute_monocle3_graph_weights`, densifying one gene at a time, and BH-adjusts the evaluable p-values. Failures are gene-local NA, never imputed. Does not modify the input.
@@ -11188,7 +11188,7 @@ Runs `compute_monocle3_spatial_statistic` gene by gene on weights from `compute_
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | AnnData or `ScTidyObject`. |
-| `counts_layer` | — | Layer of raw counts to test. |
+| `source` | — | Raw counts to test, `'X'` or `'layer:<key>'` (`raw` unsupported). |
 | `reduction` | — | Reduction name for the neighbor graph. |
 | `neighbor_graph` | `'knn'` | `'knn'` or `'principal_graph'` (see `compute_monocle3_graph_weights`). |
 | `k` | `25` | Number of neighbors. |
@@ -11203,7 +11203,7 @@ Runs `compute_monocle3_spatial_statistic` gene by gene on weights from `compute_
 
 ```python
 from sctidy.monocle3_graph_test import run_monocle3_graph_test
-graph_test = run_monocle3_graph_test(adata, counts_layer='counts', reduction='monocle3_umap', neighbor_graph='principal_graph')
+graph_test = run_monocle3_graph_test(adata, source='layer:counts', reduction='monocle3_umap', neighbor_graph='principal_graph')
 ```
 
 ### `sctidy.monocle3_gene_modules`
@@ -11245,7 +11245,7 @@ modules = find_monocle3_gene_modules(adata, resolution=0.01)
 #### `aggregate_monocle3_gene_expression`
 
 ```python
-aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts_layer, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
+aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
 ```
 
 Aggregates normalized expression into a gene-group by cell-group matrix with sparse indicator products; only the final matrix is dense. Support counts are features/cells, not biological replicates; results are descriptive. Does not modify the input.
@@ -11255,7 +11255,7 @@ Aggregates normalized expression into a gene-group by cell-group matrix with spa
 | `data` | — | AnnData or `ScTidyObject`. |
 | `gene_groups` | — | Unique gene-ID-indexed Series of group labels (no NA, all IDs in `var_names`); may be a subset of genes. |
 | `cell_groups` | — | Unique cell-ID-indexed Series of group labels (no NA, all IDs in `obs_names`); may be a subset of cells. |
-| `counts_layer` | — | Layer with finite nonnegative counts. |
+| `source` | — | Finite nonnegative counts, `'X'` or `'layer:<key>'` (`raw` unsupported). |
 | `size_factor_column` | `'monocle3_size_factor'` | `obs` column of positive size factors (unused for `normalization_method='none'`). |
 | `normalization_method` | `'log'` | `'log'` (`log2(count/SF + pseudocount)`), `'size_only'` (count/SF) or `'none'`. |
 | `pseudocount` | `1.0` | Positive pseudocount for `'log'`; implicit zeros are included analytically. |
@@ -11272,7 +11272,7 @@ Aggregates normalized expression into a gene-group by cell-group matrix with spa
 
 ```python
 from sctidy.monocle3_gene_modules import aggregate_monocle3_gene_expression
-module_scores = aggregate_monocle3_gene_expression(adata, gene_modules, cell_groups, counts_layer='counts')
+module_scores = aggregate_monocle3_gene_expression(adata, gene_modules, cell_groups, source='layer:counts')
 ```
 
 ### `sctidy.sc_slingshot`

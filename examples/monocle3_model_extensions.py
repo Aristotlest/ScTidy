@@ -21,9 +21,9 @@ obs = pd.DataFrame({'x':x, 'monocle3_size_factor':sf}, index=[f'cell{i}' for i i
 a = AnnData(sparse.csr_matrix(y[:, None]), obs=obs, var=pd.DataFrame(index=['gene']))
 a.layers['counts'] = a.X.copy()
 # nb_size=None estimates NB2 dispersion. Explicit nb_size retains fixed-size GLM.
-nb = fit_monocle3_models(a, '~ x', counts_layer='counts', expression_family='negbinomial')
-full = fit_monocle3_models(a, '~ x', counts_layer='counts', expression_family='zinegbinomial')
-reduced = fit_monocle3_models(a, '~ 1', counts_layer='counts', expression_family='zinegbinomial')
+nb = fit_monocle3_models(a, '~ x', source='layer:counts', expression_family='negbinomial')
+full = fit_monocle3_models(a, '~ x', source='layer:counts', expression_family='zinegbinomial')
+reduced = fit_monocle3_models(a, '~ 1', source='layer:counts', expression_family='zinegbinomial')
 coefficients = get_monocle3_coefficient_table(full)  # component separates inflation/count/alpha
 fit_metrics = evaluate_monocle3_fits(full)
 nested_test = compare_monocle3_models(full, reduced)  # same inflation design, not ZIP-vs-Poisson

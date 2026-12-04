@@ -669,9 +669,11 @@ The one-call trajectory entries of Monocle 2 and Monocle 3 now share the `run_<e
 | Old | New | Meaning |
 | --- | --- | --- |
 | `monocle2_trajectory.run_monocle2_trajectory(counts, metadata, ...)` | `monocle2_trajectory.fit_monocle2_trajectory(counts, metadata, ...)` | Monocle 2 on a genes x cells count matrix plus metadata (unchanged behaviour and parameters). |
-| — (new) | `monocle2_trajectory.run_monocle2_trajectory(data, *, source, ...)` | `prepare_trajectory_input` then `fit_monocle2_trajectory`; counterpart of `monocle3_trajectory.run_monocle3_trajectory(data, *, counts_layer, ...)`. |
+| — (new) | `monocle2_trajectory.run_monocle2_trajectory(data, *, source, ...)` | `prepare_trajectory_input` then `fit_monocle2_trajectory`; counterpart of `monocle3_trajectory.run_monocle3_trajectory(data, *, source, ...)`. |
 
-No alias is kept for the old meaning of `run_monocle2_trajectory`: a call with a count matrix and metadata now fails at the `source` keyword. The source parameter keeps each module's contract (`source='layer:counts'` here, `counts_layer='counts'` in Monocle 3); it is not renamed mechanically (see `API_CONVENTIONS.md`).
+No alias is kept for the old meaning of `run_monocle2_trajectory`: a call with a count matrix and metadata now fails at the `source` keyword.
+
+**Monocle 3 count source renamed `counts_layer` -> `source` (2026-12-04, user request).** This is the compatibility review that `API_CONVENTIONS.md` leaves open for expression sources. In `preprocess_monocle3_cds`, `run_monocle3_trajectory`, `run_monocle3_graph_test`, `fit_monocle3_models`, `aggregate_monocle3_gene_expression` and `ScTidyObject.PreprocessCDS` the parameter only ever chose which same-axis matrix of the AnnData holds the raw counts, which is the single "choose the expression source" concept. It now takes `'X'` or `'layer:<key>'`, as Monocle 2 does (`counts_layer='counts'` becomes `source='layer:counts'`); `'raw'` is rejected because raw has its own feature axis, and a bare layer name is rejected rather than guessed. The record keys follow the parameter (`uns['monocle3_preprocessing']['source']`, `parameters['source']` of the trajectory result, the `source` key of the `fit_monocle3_models` dict). The count checks (nonnegative integers, positive libraries) are unchanged. No alias is kept. The Seurat import parameter `counts_layer` of `read_sc_object` / `read_sc_objects` names a layer inside the Seurat object, a different concept, and is not renamed.
 
 ## Current parameters per module (AST)
 
@@ -1319,7 +1321,7 @@ No top-level public (non-underscore) functions.
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `monocle3_gene_modules.find_monocle3_gene_modules` | `data` [R], `*`, `preprocessing_key` [K], `k` [K], `umap_n_neighbors` [K], `umap_metric` [K], `umap_min_dist` [K], `resolution` [K], `leiden_iter` [K], `partition_adjusted_p_value_cutoff` [R], `random_seed` [R], `inplace` [K], `result_key` [K] |
-| `monocle3_gene_modules.aggregate_monocle3_gene_expression` | `data` [R], `gene_groups` [K], `cell_groups` [K], `*`, `counts_layer` [K], `size_factor_column` [K], `normalization_method` [R], `pseudocount` [K], `gene_agg_fun` [K], `cell_agg_fun` [K], `scale_agg_values` [K], `min_agg_value` [K], `max_agg_value` [K], `max_dense_bytes` [K] |
+| `monocle3_gene_modules.aggregate_monocle3_gene_expression` | `data` [R], `gene_groups` [K], `cell_groups` [K], `*`, `source` [B], `size_factor_column` [K], `normalization_method` [R], `pseudocount` [K], `gene_agg_fun` [K], `cell_agg_fun` [K], `scale_agg_values` [K], `min_agg_value` [K], `max_agg_value` [K], `max_dense_bytes` [K] |
 
 ### `monocle3_graph_test.py`
 
@@ -1327,13 +1329,13 @@ No top-level public (non-underscore) functions.
 | --- | --- |
 | `monocle3_graph_test.compute_monocle3_graph_weights` | `data` [R], `*`, `reduction` [R], `neighbor_graph` [K], `k` [K] |
 | `monocle3_graph_test.compute_monocle3_spatial_statistic` | `values` [K], `weights` [K], `*`, `method` [K], `alternative` [K] |
-| `monocle3_graph_test.run_monocle3_graph_test` | `data` [R], `*`, `counts_layer` [K], `reduction` [R], `neighbor_graph` [K], `k` [K], `method` [K], `alternative` [K], `size_factor_column` [K], `expression_transform` [K] |
+| `monocle3_graph_test.run_monocle3_graph_test` | `data` [R], `*`, `source` [B], `reduction` [R], `neighbor_graph` [K], `k` [K], `method` [K], `alternative` [K], `size_factor_column` [K], `expression_transform` [K] |
 
 ### `monocle3_models.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `monocle3_models.fit_monocle3_models` | `data` [R], `model_formula_str` [K], `*`, `counts_layer` [K], `expression_family` [K], `size_factor_column` [K], `use_size_factors` [K], `offset` [K], `nb_size` [K], `inflation_formula_str` [K], `max_iter` [K], `tol` [K] |
+| `monocle3_models.fit_monocle3_models` | `data` [R], `model_formula_str` [K], `*`, `source` [B], `expression_family` [K], `size_factor_column` [K], `use_size_factors` [K], `offset` [K], `nb_size` [K], `inflation_formula_str` [K], `max_iter` [K], `tol` [K] |
 | `monocle3_models.get_monocle3_coefficient_table` | `result` [K] |
 | `monocle3_models.evaluate_monocle3_fits` | `result` [K] |
 | `monocle3_models.compare_monocle3_models` | `full` [K], `reduced` [K] |
@@ -1343,7 +1345,7 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `monocle3_preprocessing.preprocess_monocle3_cds` | `data` [R], `*`, `counts_layer` [K], `method` [K], `n_dims` [R], `normalization_method` [R], `use_genes` [K], `scaling` [K], `random_seed` [R], `output_key` [K], `size_factor_column` [K], `result_key` [K], `inplace` [K] |
+| `monocle3_preprocessing.preprocess_monocle3_cds` | `data` [R], `*`, `source` [B], `method` [K], `n_dims` [R], `normalization_method` [R], `use_genes` [K], `scaling` [K], `random_seed` [R], `output_key` [K], `size_factor_column` [K], `result_key` [K], `inplace` [K] |
 | `monocle3_preprocessing.reduce_monocle3_dimension` | `data` [R], `*`, `reduction` [R], `output_key` [K], `result_key` [K], `n_neighbors` [K], `min_dist` [K], `metric` [K], `n_dims` [R], `random_seed` [R], `inplace` [K] |
 
 ### `monocle3_trajectory.py`
@@ -1354,6 +1356,7 @@ No top-level public (non-underscore) functions.
 | `monocle3_trajectory.map_umap_to_monocle3` | `data` [R], `umap_coordinates_file` [K], `*`, `overwrite` [B], `inplace` [B] |
 | `monocle3_trajectory.learn_monocle3_graph` | `data` [K], `*`, `reduction` [K], `partitions` [K], `clusters` [K], `n_centers` [K], `random_seed` [R], `max_iter` [K], `tolerance` [K], `gamma` [K], `sigma` [K], `close_loop` [K], `prune_graph` [K], `minimal_branch_len` [K], `euclidean_distance_ratio` [K], `geodesic_distance_ratio` [K], `fdr_cutoff` [R], `nn_k` [K], `orthogonal_proj_tip` [K], `inplace` [B], `overwrite` [B] |
 | `monocle3_trajectory.order_monocle3_cells` | `data` [K], `*`, `root_cells` [K], `root_pr_nodes` [K], `inplace` [B], `overwrite` [B] |
+| `monocle3_trajectory.run_monocle3_trajectory` | `data` [K], `*`, `source` [B], `cell_type_column` [K], `root_cell_type_label` [K], `root_cell_ids` [K], `umap_coordinates_file` [K], `n_dims` [K], `n_centers` [K], `n_neighbors` [K], `k` [K], `resolution` [K], `graph_test_k` [K], `adjusted_p_value_cutoff` [K], `add_pseudotime` [K], `random_seed` [K], `inplace` [B], `overwrite` [B] |
 | `monocle3_trajectory.plot_monocle3_graph` | `graph` [K], `ordering` [K] |
 
 ### `monocle_trajectory_plotting.py`

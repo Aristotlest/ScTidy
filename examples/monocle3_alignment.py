@@ -21,7 +21,7 @@ a = ad.AnnData(counts, obs=pd.DataFrame({'batch': pd.Categorical(batch), 'qc': q
     index=[f'cell{i}' for i in range(96)]),
     var=pd.DataFrame(index=[f'g{i}' for i in range(30)]))
 a.layers['counts'] = counts.copy()
-pca = ScTidyObject(a).PreprocessCDS(counts_layer='counts', n_dims=8)
+pca = ScTidyObject(a).PreprocessCDS(source='layer:counts', n_dims=8)
 aligned = pca.AlignCDS(reduction='monocle3_pca', alignment_group='batch',
     alignment_k=8, residual_model_formula_str='~ qc')
 reduced = aligned.ReduceDimension(reduction='monocle3_aligned', n_neighbors=10)

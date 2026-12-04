@@ -526,7 +526,7 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
 
 
 @single_threaded
-def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
+def run_monocle3_trajectory(data, *, source, cell_type_column='celltype',
                             root_cell_type_label=None, root_cell_ids=None,
                             umap_coordinates_file=None, n_dims=50, n_centers=None,
                             n_neighbors=15, k=20, resolution=1e-3, graph_test_k=25,
@@ -552,9 +552,10 @@ def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` with ``counts_layer``.
-    counts_layer : required
-        Existing layer of raw nonnegative integer counts; tested for trajectory-associated genes.
+        In-memory AnnData or ``ScTidyObject`` holding the ``source`` counts.
+    source : required
+        Raw nonnegative integer counts, ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported); tested
+        for trajectory-associated genes.
     cell_type_column : default 'celltype'
         ``obs`` column of cell-type labels, used only to resolve the root.
     root_cell_type_label : default None
@@ -602,7 +603,7 @@ def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
     Examples
     --------
     >>> from sctidy.monocle3_trajectory import run_monocle3_trajectory
-    >>> trajectory = run_monocle3_trajectory(adata, counts_layer='counts', cell_type_column='celltype', root_cell_type_label='stem')
+    >>> trajectory = run_monocle3_trajectory(adata, source='layer:counts', cell_type_column='celltype', root_cell_type_label='stem')
     """
     for name, value in (('add_pseudotime', add_pseudotime), ('inplace', inplace),
                         ('overwrite', overwrite)):
@@ -637,18 +638,16 @@ def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
         raise ValueError('inplace cannot be combined with umap_coordinates_file; '
                          'mapping may subset cells')
     from sctidy.monocle3_preprocessing import (preprocess_monocle3_cds,
-        reduce_monocle3_dimension, _prepare, _collision, _target)
+        reduce_monocle3_dimension, _prepare, _collision, _target, _source_matrix)
     from sctidy.monocle3_clustering import cluster_monocle3_cells
     from sctidy.monocle3_graph_test import run_monocle3_graph_test
     a = _adata(data)
     _prepare(a, inplace)
-    if not isinstance(counts_layer, str) or counts_layer not in a.layers:
-        raise ValueError('counts_layer must explicitly name an existing layer')
+    raw = _source_matrix(a, source)
     if cell_type_column not in a.obs:
         raise ValueError(f'cell_type_column not found in obs: {cell_type_column}')
     if a.n_obs < 10:
         raise ValueError('Too few cells to build a Monocle3 trajectory.')
-    raw = a.layers[counts_layer]
     detected = (np.asarray((raw > 0).sum(axis=0)).ravel() if sparse.issparse(raw)
                 else np.asarray(raw > 0).sum(axis=0))
     keep = detected > 10
@@ -681,7 +680,7 @@ def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
         for key in uns_keys:
             if key in work.uns:
                 del work.uns[key]
-    preprocess_monocle3_cds(work, counts_layer=counts_layer, use_genes=use_genes,
+    preprocess_monocle3_cds(work, source=source, use_genes=use_genes,
                             n_dims=n_dims, random_seed=random_seed, inplace=True)
     reduce_monocle3_dimension(work, reduction='monocle3_pca', n_neighbors=n_neighbors,
                               random_seed=random_seed, inplace=True)
@@ -731,7 +730,7 @@ def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
     order_monocle3_cells(work, root_cells=root_cells, inplace=True)
     if work.obs['monocle3_pseudotime'].isna().all():
         raise ValueError('Pseudotime calculation failed.')
-    table = run_monocle3_graph_test(work, counts_layer=counts_layer, reduction=embedding,
+    table = run_monocle3_graph_test(work, source=source, reduction=embedding,
                                     neighbor_graph='principal_graph', k=graph_test_k)
     ordering_genes = list(table.index[table['fdr'] < adjusted_p_value_cutoff])
     if not add_pseudotime:
@@ -739,7 +738,7 @@ def run_monocle3_trajectory(data, *, counts_layer, cell_type_column='celltype',
     work.uns['monocle3_trajectory'] = {
         'graph_test': table,
         'ordering_genes': ordering_genes,
-        'parameters': dict(counts_layer=counts_layer, cell_type_column=cell_type_column,
+        'parameters': dict(source=source, cell_type_column=cell_type_column,
                            root_source=root_source, root_cell_type_label=root_label,
                            root_cell_ids=root_ids, embedding=embedding,
                            umap_coordinates_file=umap_coordinates_file, n_dims=n_dims,

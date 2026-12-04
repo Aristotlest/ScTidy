@@ -20,7 +20,7 @@ a = ad.AnnData(sparse.csr_matrix(counts),
     var=pd.DataFrame(index=[f'gene{i}' for i in range(24)]))
 a.layers['counts'] = a.X.copy()
 obj = ScTidyObject(a)
-prepared = obj.PreprocessCDS(counts_layer='counts', method='PCA', n_dims=8)
+prepared = obj.PreprocessCDS(source='layer:counts', method='PCA', n_dims=8)
 reduced = prepared.ReduceDimension(reduction='monocle3_pca', n_neighbors=10)
 clustered = reduced.ClusterCells(reduction='monocle3_umap', k=10)
 learned = clustered.LearnMonocle3Graph(reduction='monocle3_umap',

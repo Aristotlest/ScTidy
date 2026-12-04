@@ -246,7 +246,7 @@ assert _separated(X, (x > 0).astype(float), np.ones(8))
 assert not _separated(X, np.array([0., 1., 0., 1., 1., 0., 1., 0.]), np.ones(8))
 import test_monocle3_statistics as t
 from sctidy.monocle3_models import fit_monocle3_models
-binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', counts_layer='binary',
+binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', source='layer:binary',
                              expression_family='binomial')
 assert binary['table'].loc['g0', 'reason'] == 'complete_or_quasi_separation', binary['table'].loc['g0', 'reason']
 assert binary['table'].status.eq('OK').sum() > 10

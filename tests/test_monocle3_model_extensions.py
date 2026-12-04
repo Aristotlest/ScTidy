@@ -27,7 +27,7 @@ def simulated(seed=17, family='zinegbinomial', alpha=.7, n=800):
 @pytest.mark.parametrize('seed', [17, 38, 91])
 def test_likelihoods(seed, family):
     a, off = simulated(seed, family)
-    kw = dict(counts_layer='counts', expression_family=family, offset=off, max_iter=600)
+    kw = dict(source='layer:counts', expression_family=family, offset=off, max_iter=600)
     if family.startswith('zi'):
         kw['inflation_formula_str'] = '~ z'
     fit = fit_monocle3_models(a, '~ x', **kw)
@@ -62,19 +62,19 @@ def test_likelihoods(seed, family):
 @pytest.mark.parametrize('alpha',[.08, 2.])
 def test_dispersion_range(alpha):
     a, off = simulated(82, 'negbinomial', alpha, n=2000)
-    fit = fit_monocle3_models(a, '~ x',counts_layer='counts',expression_family='negbinomial',offset=off,max_iter=600)
+    fit = fit_monocle3_models(a, '~ x',source='layer:counts',expression_family='negbinomial',offset=off,max_iter=600)
     assert fit['table'].status.eq('OK').all(), fit['table'].reason.tolist()
     assert abs(fit['models']['g'].params[-1]-alpha) < max(.06,.25*alpha)
 
 
 def test_boundaries_and_comparison_guards():
     a, off = simulated()
-    kw = dict(counts_layer='counts',expression_family='zinegbinomial',offset=off,max_iter=600)
+    kw = dict(source='layer:counts',expression_family='zinegbinomial',offset=off,max_iter=600)
     full = fit_monocle3_models(a,'~ x', **kw)
     changed = fit_monocle3_models(a,'~ 1',inflation_formula_str='~ z', **kw)
     with pytest.raises(ValueError,match='inflation'):
         compare_monocle3_models(full,changed)
-    poisson = fit_monocle3_models(a,'~ 1',counts_layer='counts',expression_family='poisson',offset=off)
+    poisson = fit_monocle3_models(a,'~ 1',source='layer:counts',expression_family='poisson',offset=off)
     with pytest.raises(ValueError):
         compare_monocle3_models(full,poisson)
     a.layers['counts'] = sparse.csr_matrix(np.ones((a.n_obs,1)))
@@ -87,7 +87,7 @@ def test_boundaries_and_comparison_guards():
 
 def test_underdispersion_and_comparison_identity():
     a, off = simulated(17, 'negbinomial')
-    kw = dict(counts_layer='counts',expression_family='negbinomial',offset=off,max_iter=600)
+    kw = dict(source='layer:counts',expression_family='negbinomial',offset=off,max_iter=600)
     full = fit_monocle3_models(a,'~ x',**kw)
     fixed = fit_monocle3_models(a,'~ 1',nb_size=2,**kw)
     with pytest.raises(ValueError):
@@ -100,7 +100,7 @@ def test_underdispersion_and_comparison_identity():
     with pytest.raises(ValueError,match='responses'):
         compare_monocle3_models(full,changed)
     a.layers['counts'] = sparse.csr_matrix(np.tile([1,2,3,2],200)[:,None])
-    fail = fit_monocle3_models(a,'~ 1',counts_layer='counts',expression_family='negbinomial',use_size_factors=False,max_iter=600)
+    fail = fit_monocle3_models(a,'~ 1',source='layer:counts',expression_family='negbinomial',use_size_factors=False,max_iter=600)
     assert fail['table'].status.eq('FAIL').all()
     assert evaluate_monocle3_fits(fail).n_parameters.isna().all()
 
@@ -110,9 +110,9 @@ def test_local_failures_and_low_iteration():
     y = np.c_[a.X.toarray(),np.zeros(a.n_obs),np.full(a.n_obs,np.nan)]
     b = AnnData(sparse.csr_matrix(y),obs=a.obs.copy(),var=pd.DataFrame(index=['good','zero','nan']))
     b.layers['counts'] = b.X.copy()
-    fit = fit_monocle3_models(b,'~ x',counts_layer='counts',expression_family='zinegbinomial',offset=off,max_iter=600)
+    fit = fit_monocle3_models(b,'~ x',source='layer:counts',expression_family='zinegbinomial',offset=off,max_iter=600)
     assert fit['table'].status.tolist() == ['OK','FAIL','FAIL']
     coef = get_monocle3_coefficient_table(fit)
     assert coef.loc[coef.gene_id != 'good','fdr'].isna().all()
-    failed = fit_monocle3_models(a,'~ x',counts_layer='counts',expression_family='zinegbinomial',max_iter=1)
+    failed = fit_monocle3_models(a,'~ x',source='layer:counts',expression_family='zinegbinomial',max_iter=1)
     assert failed['table'].status.eq('FAIL').all()

@@ -3,6 +3,11 @@
 ICA PQ ordering is not implemented and is deliberately not demonstrated as MST.
 No files are saved automatically.
 """
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt

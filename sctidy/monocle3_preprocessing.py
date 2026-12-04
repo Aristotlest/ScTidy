@@ -78,9 +78,18 @@ def _svd(x, k, seed, center=False, scaling=False):
                     explained_variance_ratio=(s*s/(n-1))/total if total > 0 else np.zeros(k))
 
 
+def _source_matrix(a, source):
+    """Count matrix named by ``source``: ``'X'`` or ``'layer:<key>'`` (raw has its own feature axis)."""
+    if source == 'X':
+        return a.X
+    if isinstance(source, str) and source.startswith('layer:') and source[6:] in a.layers:
+        return a.layers[source[6:]]
+    raise ValueError("source must be 'X' or 'layer:<key>' naming an existing layer")
+
+
 @single_threaded
 @accepts_sctidy_object
-def preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50,
+def preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50,
                    normalization_method='log', use_genes=None, scaling=True, random_seed=2016,
                    output_key=None, size_factor_column='monocle3_size_factor',
                    result_key='monocle3_preprocessing', inplace=False):
@@ -96,8 +105,9 @@ def preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50,
     ----------
     data : required
         AnnData or ``ScTidyObject``.
-    counts_layer : required
-        Name of an existing layer holding raw integer counts; required.
+    source : required
+        Raw integer counts: ``'X'`` or ``'layer:<key>'`` naming an existing layer (``raw``
+        unsupported: its own feature axis); required.
     method : default 'PCA'
         Reduction method: ``'PCA'`` or ``'LSI'``.
     n_dims : default 50
@@ -133,18 +143,16 @@ def preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50,
     Examples
     --------
     >>> from sctidy.monocle3_preprocessing import preprocess_monocle3_cds
-    >>> preprocessed = preprocess_monocle3_cds(adata, counts_layer='counts', method='PCA', n_dims=50)
+    >>> preprocessed = preprocess_monocle3_cds(adata, source='layer:counts', method='PCA', n_dims=50)
     """
     a = _prepare(data, inplace)
-    if not isinstance(counts_layer, str) or counts_layer not in a.layers:
-        raise ValueError('counts_layer must explicitly name an existing layer')
+    raw = _source_matrix(a, source)
     if method not in ('PCA', 'LSI') or normalization_method not in ('log', 'size_only', 'none'):
         raise ValueError('method PCA/LSI and normalization_method log/size_only/none required')
     _flag(scaling, 'scaling'); random_seed = _integer(random_seed, 'random_seed')
     k = _integer(n_dims, 'n_dims', 1)
     output_key = output_key if output_key is not None else 'X_monocle3_'+method.lower()
     _collision(a, obs=[size_factor_column], obsm=[output_key], uns=[result_key])
-    raw = a.layers[counts_layer]
     values = raw.data if sparse.issparse(raw) else np.asarray(raw)
     if values.dtype.kind not in 'iuf' or not np.isfinite(values).all() or np.any(values < 0) or np.any(values != np.rint(values)):
         raise ValueError('counts must be finite nonnegative integers')
@@ -180,7 +188,7 @@ def preprocess_monocle3_cds(data, *, counts_layer, method='PCA', n_dims=50,
                      tfidf_scale_factor=1e5)
     coords, fitted = _svd(x, k, random_seed, center=method == 'PCA', scaling=method == 'PCA' and scaling)
     model.update(fitted)
-    model.update(method=method, normalization_method=normalization_method, counts_layer=counts_layer,
+    model.update(method=method, normalization_method=normalization_method, source=source,
                  feature_ids=a.var_names[keep].to_numpy(copy=True), seed=random_seed,
                  output_key=output_key, size_factor_column=size_factor_column,
                  pca_centered=method == 'PCA', schema_version='1.0')

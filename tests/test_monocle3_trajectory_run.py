@@ -27,7 +27,7 @@ def fixture(n=60, g=120, seed=0):
 
 
 def run(data, **kwargs):
-    options = dict(counts_layer='counts', cell_type_column='type', n_dims=5,
+    options = dict(source='layer:counts', cell_type_column='type', n_dims=5,
                   n_neighbors=10, k=10, graph_test_k=10, random_seed=7)
     options.update(kwargs)
     return run_monocle3_trajectory(data, **options)
@@ -111,8 +111,8 @@ class Monocle3TrajectoryRunTests(unittest.TestCase):
 
     def test_validation(self):
         data = self.data
-        with self.assertRaisesRegex(ValueError, 'counts_layer'):
-            run(data, counts_layer='raw')
+        with self.assertRaisesRegex(ValueError, "source must be 'X' or 'layer:<key>'"):
+            run(data, source='raw')
         with self.assertRaisesRegex(ValueError, 'cell_type_column not found'):
             run(data, cell_type_column='cell_type')
         with self.assertRaisesRegex(ValueError, 'Too few cells'):

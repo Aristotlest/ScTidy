@@ -14,7 +14,7 @@ See `examples/monocle3_preprocessing_linear.py` for an executable synthetic exam
 from sctidy.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
 from sctidy.monocle3_clustering import cluster_monocle3_cells
 
-prepared = preprocess_monocle3_cds(adata, counts_layer='counts', n_dims=20)
+prepared = preprocess_monocle3_cds(adata, source='layer:counts', n_dims=20)
 reduced = reduce_monocle3_dimension(prepared, reduction='monocle3_pca')
 clustered = cluster_monocle3_cells(reduced, reduction='monocle3_umap', k=20)
 ```

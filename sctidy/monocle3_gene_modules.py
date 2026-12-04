@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.monocle3_preprocessing import _prepare, _collision, reduce_monocle3_dimension
+from sctidy.monocle3_preprocessing import _prepare, _collision, _source_matrix, reduce_monocle3_dimension
 from sctidy.monocle3_clustering import cluster_monocle3_cells
 from sctidy._threads import single_threaded
 
@@ -101,7 +101,7 @@ def _indicator(mapping, ids, name):
 
 
 @single_threaded
-def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts_layer,
+def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source,
                               size_factor_column='monocle3_size_factor', normalization_method='log',
                               pseudocount=1., gene_agg_fun='sum', cell_agg_fun='mean',
                               scale_agg_values=True, min_agg_value=-3., max_agg_value=3.,
@@ -125,8 +125,8 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts
     cell_groups : required
         Unique cell-ID-indexed Series of group labels (no NA, all IDs in ``obs_names``); may be a
         subset of cells.
-    counts_layer : required
-        Layer with finite nonnegative counts.
+    source : required
+        Finite nonnegative counts, ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported).
     size_factor_column : default 'monocle3_size_factor'
         ``obs`` column of positive size factors (unused for ``normalization_method='none'``).
     normalization_method : default 'log'
@@ -156,7 +156,7 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts
     Examples
     --------
     >>> from sctidy.monocle3_gene_modules import aggregate_monocle3_gene_expression
-    >>> module_scores = aggregate_monocle3_gene_expression(adata, gene_modules, cell_groups, counts_layer='counts')
+    >>> module_scores = aggregate_monocle3_gene_expression(adata, gene_modules, cell_groups, source='layer:counts')
     """
     a = _prepare(data, False)
     if normalization_method not in ('log', 'size_only', 'none') or gene_agg_fun not in ('sum', 'mean') or cell_agg_fun not in ('sum', 'mean'):
@@ -169,7 +169,7 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, counts
     C, cl, nc = _indicator(cell_groups, a.obs_names, 'cell_groups')
     if 8*len(gl)*len(cl) > max_dense_bytes:
         raise MemoryError('aggregated output exceeds max_dense_bytes')
-    x = sparse.csr_matrix(a.layers[counts_layer], dtype=float, copy=True)
+    x = sparse.csr_matrix(_source_matrix(a, source), dtype=float, copy=True)
     x.sum_duplicates(); x.eliminate_zeros()
     if not np.isfinite(x.data).all() or np.any(x.data < 0):
         raise ValueError('expression must be finite nonnegative')

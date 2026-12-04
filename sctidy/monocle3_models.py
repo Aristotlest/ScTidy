@@ -104,7 +104,7 @@ def _parameter_layout(result):
     return layout
 from sctidy.monocle2_models import _formula, _separated
 from sctidy._r_stats import p_adjust_bh
-from sctidy.monocle3_preprocessing import _prepare
+from sctidy.monocle3_preprocessing import _prepare, _source_matrix
 
 __all__ = ['fit_monocle3_models', 'get_monocle3_coefficient_table', 'evaluate_monocle3_fits', 'compare_monocle3_models', 'predict_monocle3_models']
 
@@ -120,7 +120,7 @@ def _qvalues(table, column='p_value', group=None):
 
 
 @single_threaded
-def fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_family='quasipoisson',
+def fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson',
                size_factor_column='monocle3_size_factor', use_size_factors=None,
                offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-8):
     """Fit one GLM per gene, returning a named dict with native result tables.
@@ -143,8 +143,9 @@ def fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_fam
         One-sided Patsy formula of ``obs`` covariates (e.g. ``'~ x + C(group)'``); only column
         names, ``C()``, ``Q()`` and ``ns(column, df=...)`` are allowed, no formula ``offset()``.
         Must give a full-rank design with positive residual df.
-    counts_layer : required
-        Layer holding the response matrix (raw counts for count families).
+    source : required
+        Response matrix, ``'X'`` or ``'layer:<key>'`` (raw counts for count families; ``raw``
+        unsupported).
     expression_family : default 'quasipoisson'
         One of ``'quasipoisson'``, ``'poisson'``, ``'gaussian'``, ``'binomial'`` (Bernoulli 0/1
         only), ``'negbinomial'``, ``'zipoisson'``, ``'zinegbinomial'``; others raise
@@ -171,14 +172,13 @@ def fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_fam
     -------
     dict with keys ``table`` (per-gene status/reason plus var metadata), ``models``, ``responses``,
     ``design``, ``design_info``, ``metadata``, ``offset``, ``cell_ids``, ``feature_metadata``,
-    ``family``, ``formula``, ``nb_size``, ``use_size_factors``, ``counts_layer``,
-    ``schema_version``, ``inflation_design``, ``inflation_design_info``, ``inflation_formula``,
-    ``fit_diagnostics``.
+    ``family``, ``formula``, ``nb_size``, ``use_size_factors``, ``source``, ``schema_version``,
+    ``inflation_design``, ``inflation_design_info``, ``inflation_formula``, ``fit_diagnostics``.
 
     Examples
     --------
     >>> from sctidy.monocle3_models import fit_monocle3_models
-    >>> full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', counts_layer='counts', expression_family='quasipoisson')
+    >>> full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', source='layer:counts', expression_family='quasipoisson')
     """
     families = ('quasipoisson', 'poisson', 'gaussian', 'binomial', 'negbinomial') + _ZI
     if expression_family not in families:
@@ -219,7 +219,7 @@ def fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_fam
     family = dict(quasipoisson=sm.families.Poisson, poisson=sm.families.Poisson,
                   gaussian=sm.families.Gaussian, binomial=sm.families.Binomial)
     fam = None if likelihood else (sm.families.NegativeBinomial(alpha=1/nb_size) if expression_family == 'negbinomial' else family[expression_family]())
-    raw = sparse.csc_matrix(a.layers[counts_layer], dtype=float)
+    raw = sparse.csc_matrix(_source_matrix(a, source), dtype=float)
     fits = {}; responses = {}; rows = []; diagnostics = {}
     for j, gene in enumerate(a.var_names):
         y = raw[:, j].toarray().ravel(); reason = None; result = None
@@ -261,7 +261,7 @@ def fit_monocle3_models(data, model_formula_str, *, counts_layer, expression_fam
                 design_info=design.design_info, metadata=metadata, offset=pd.Series(off, index=a.obs_names),
                 cell_ids=a.obs_names.copy(), feature_metadata=a.var.copy(deep=True),
                 family=expression_family, formula=model_formula_str, nb_size=nb_size,
-                use_size_factors=use_sf, counts_layer=counts_layer, schema_version='1.1',
+                use_size_factors=use_sf, source=source, schema_version='1.1',
                 inflation_design=inflation, inflation_design_info=None if inflation is None else inflation.design_info,
                 inflation_formula=inflation_formula_str if inflation is not None else None,
                 fit_diagnostics=diagnostics)

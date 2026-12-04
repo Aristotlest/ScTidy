@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.stats import norm
-from sctidy.monocle3_preprocessing import _prepare, _embedding
+from sctidy.monocle3_preprocessing import _prepare, _embedding, _source_matrix
 from sctidy.monocle3_clustering import _neighbors
 from sctidy.monocle2_preprocessing import _integer
 from sctidy._r_stats import p_adjust_bh
@@ -143,7 +143,7 @@ def compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alt
 
 
 @single_threaded
-def run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='knn', k=25,
+def run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=25,
                method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor',
                expression_transform='log10'):
     """Return gene-indexed DataFrame plus original feature metadata; no mutation.
@@ -155,8 +155,8 @@ def run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='kn
     ----------
     data : required
         AnnData or ``ScTidyObject``.
-    counts_layer : required
-        Layer of raw counts to test.
+    source : required
+        Raw counts to test, ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported).
     reduction : required
         Reduction name for the neighbor graph.
     neighbor_graph : default 'knn'
@@ -182,11 +182,11 @@ def run_monocle3_graph_test(data, *, counts_layer, reduction, neighbor_graph='kn
     Examples
     --------
     >>> from sctidy.monocle3_graph_test import run_monocle3_graph_test
-    >>> graph_test = run_monocle3_graph_test(adata, counts_layer='counts', reduction='monocle3_umap', neighbor_graph='principal_graph')
+    >>> graph_test = run_monocle3_graph_test(adata, source='layer:counts', reduction='monocle3_umap', neighbor_graph='principal_graph')
     """
     a = _prepare(data, False)
     w = compute_monocle3_graph_weights(a, reduction=reduction, neighbor_graph=neighbor_graph, k=k)
-    raw = sparse.csc_matrix(a.layers[counts_layer], dtype=float)
+    raw = sparse.csc_matrix(_source_matrix(a, source), dtype=float)
     sf = a.obs[size_factor_column].to_numpy(dtype=float)
     if not np.isfinite(sf).all() or np.any(sf <= 0):
         raise ValueError('size factors must be positive finite')

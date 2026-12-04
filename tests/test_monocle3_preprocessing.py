@@ -24,8 +24,8 @@ def fixture(sparse_input=False):
 @pytest.mark.parametrize('method', ['PCA', 'LSI'])
 def test_dense_sparse_seed_and_reference(method):
     a, counts = fixture(); b, _ = fixture(True)
-    out = preprocess_monocle3_cds(a, counts_layer='counts', method=method, n_dims=4)
-    other = preprocess_monocle3_cds(b, counts_layer='counts', method=method, n_dims=4)
+    out = preprocess_monocle3_cds(a, source='layer:counts', method=method, n_dims=4)
+    other = preprocess_monocle3_cds(b, source='layer:counts', method=method, n_dims=4)
     key = 'X_monocle3_'+method.lower()
     np.testing.assert_allclose(out.obsm[key], other.obsm[key], atol=1e-8)
     np.testing.assert_array_equal(a.X, -7*np.ones(counts.shape))
@@ -48,7 +48,7 @@ def test_dense_sparse_seed_and_reference(method):
     if method == 'PCA':
         assert out.uns['monocle3_preprocessing']['explained_variance_ratio'].sum() < 1
     with pytest.raises(ValueError, match='exists'):
-        preprocess_monocle3_cds(out, counts_layer='counts', method=method, n_dims=4)
+        preprocess_monocle3_cds(out, source='layer:counts', method=method, n_dims=4)
 
 
 def test_sparse_never_densifies_and_rng_unchanged(monkeypatch):
@@ -59,22 +59,36 @@ def test_sparse_never_densifies_and_rng_unchanged(monkeypatch):
     monkeypatch.setattr(sparse.csr_matrix, 'todense', forbidden)
     np.random.seed(817)
     state = np.random.get_state()
-    preprocess_monocle3_cds(a, counts_layer='counts', n_dims=4)
+    preprocess_monocle3_cds(a, source='layer:counts', n_dims=4)
     after = np.random.get_state()
     np.testing.assert_array_equal(state[1], after[1])
     assert state[2:] == after[2:]
-    preprocess_monocle3_cds(a, counts_layer='counts', method='LSI', n_dims=4)
+    preprocess_monocle3_cds(a, source='layer:counts', method='LSI', n_dims=4)
 
 
 def test_validation_atomic_and_alias():
     a, _ = fixture()
     with pytest.raises(ValueError):
-        preprocess_monocle3_cds(a, counts_layer='absent', inplace=True)
+        preprocess_monocle3_cds(a, source='layer:absent', inplace=True)
     assert 'monocle3_preprocessing' not in a.uns
     a.layers['counts'][0] = 0
     with pytest.raises(ValueError, match='libraries'):
-        preprocess_monocle3_cds(a, counts_layer='counts', n_dims=4, inplace=True)
+        preprocess_monocle3_cds(a, source='layer:counts', n_dims=4, inplace=True)
     assert 'monocle3_size_factor' not in a.obs
+
+
+def test_source_reads_x_or_named_layer_only():
+    a, counts = fixture()
+    layer = preprocess_monocle3_cds(a, source='layer:counts', n_dims=4)
+    b = a.copy()
+    b.X = counts.copy()
+    x = preprocess_monocle3_cds(b, source='X', n_dims=4)
+    np.testing.assert_allclose(x.obsm['X_monocle3_pca'], layer.obsm['X_monocle3_pca'], atol=1e-10)
+    assert x.uns['monocle3_preprocessing']['source'] == 'X'
+    assert layer.uns['monocle3_preprocessing']['source'] == 'layer:counts'
+    for bad in ('counts', 'raw', 'layer:absent', None):
+        with pytest.raises(ValueError, match="source must be 'X' or 'layer:<key>'"):
+            preprocess_monocle3_cds(a, source=bad, n_dims=4)
 
 
 @pytest.mark.parametrize('method', ['leiden', 'louvain'])
@@ -104,7 +118,7 @@ def test_duplicate_coordinates_and_isolated_partitions():
 def test_umap_learn_order_plot():
     from sctidy.monocle3_trajectory import plot_monocle3_graph
     a, _ = fixture(True)
-    obj = ScTidyObject(a).PreprocessCDS(counts_layer='counts', n_dims=5)
+    obj = ScTidyObject(a).PreprocessCDS(source='layer:counts', n_dims=5)
     reduced = obj.ReduceDimension(reduction='monocle3_pca', n_neighbors=7)
     again = reduce_monocle3_dimension(obj.adata, reduction='monocle3_pca', n_neighbors=7)
     np.testing.assert_array_equal(reduced.adata.obsm['X_monocle3_umap'], again.obsm['X_monocle3_umap'])
