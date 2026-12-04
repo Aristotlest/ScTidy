@@ -31,6 +31,8 @@ MAINLINE = {
     'find_snn_clusters': 'sctidy.sc_snn_clustering',
     'run_seurat_umap': 'sctidy.sc_snn_clustering',
     'find_all_markers': 'sctidy.sc_markers',
+    'run_sample_integration': 'sctidy.sc_workflow',
+    'run_seurat_clustering': 'sctidy.sc_workflow',
     'methods_text': 'sctidy.history',
 }
 

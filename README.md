@@ -8,7 +8,7 @@ You do not need R to use it.
 
 > Status: pre-release (0.1.1). Linux, Python 3.12.
 
-![ScTidy architecture: the path from fq.gz to AnnData and the recommended single-cell run, the tidy core on AnnData/Scanpy, and the single-cell, spatial and downstream modules](docs/images/architecture.png)
+![ScTidy architecture: the path from fq.gz to AnnData and the single-cell run as 13 steps or 6 integrated calls, the tidy core on AnnData/Scanpy, and the single-cell, spatial and downstream modules](docs/images/architecture.png)
 
 | What you get | Why it matters |
 | --- | --- |
@@ -45,7 +45,7 @@ the Methods paragraph for you.
 
 ### The 13 steps
 
-Both quick starts below run the same modules in this order. Each step takes an
+The quick starts below run the same modules in this order. Each step takes an
 AnnData and returns a new one, so any step can be swapped or skipped.
 
 | # | Step | Function | Result |
@@ -268,6 +268,53 @@ print(st.methods_text(result))
   Seurat CCA/RPCA instead of Harmony.
 - ScTidy prints warnings when it has to assume something about your data, such
   as whether a layer really contains raw counts. Read them.
+
+### Quick start 3 — six calls for automation
+
+The same run as six module calls, for scripts and pipelines where every step
+should use its standard settings. Each call composes the steps of the table
+above with fixed arguments and records them:
+
+| Call | Runs steps |
+| --- | --- |
+| `load_10x_samples` | 1 |
+| `run_qc_report` (per sample) | 3 |
+| `run_sample_integration` | merge, 2 (optional), 4–8 (Harmony) |
+| `run_seurat_clustering` | 9–11 (resolutions 0.1 to 0.9) |
+| `find_all_markers` | 12 |
+| `methods_text` | 13 |
+
+```python
+import sctidy as st
+
+samples = st.load_10x_samples(
+    st.find_10x_sample_paths("data"),
+    species="human",
+)
+filtered = {
+    sample: st.run_qc_report(adata)["obj_filtered"]
+    for sample, adata in samples.items()
+}
+integrated = st.run_sample_integration(
+    filtered,
+    source="layer:counts",
+    run_doublet_detection=True,
+)
+clustered = st.run_seurat_clustering(
+    integrated,
+    reduction="pca_harmony",
+    dims=30,
+)
+markers = st.find_all_markers(
+    clustered,
+    source="layer:lognorm",
+    groupby="seurat_louvain_res_0_5",
+)
+print(st.methods_text(clustered))
+```
+
+Use the step-by-step version when you want to change a step; use this one when
+the defaults fit and the run should be the same every time.
 
 A complete runnable tutorial on synthetic data:
 [examples/basic_mainline_workflow.ipynb](examples/basic_mainline_workflow.ipynb)
