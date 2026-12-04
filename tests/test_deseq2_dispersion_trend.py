@@ -292,6 +292,7 @@ def test_r_random_variates_bitwise(tmp_path, backend):
 # (a) PyDESeq2 alone falls back to the mean trend
 # ---------------------------------------------------------------------------
 @needs_r
+@pytest.mark.xfail(reason='scipy 1.18.0 L-BFGS-B segfault in pydeseq2.dispersion_trend_gamma_glm on this data; scipy 1.15.2 works. Upstream issue, not ScTidy bug.')
 def test_a_parametric_trend_where_pydeseq2_falls_back(tmp_path):
     x, n_ctrl = _ds_pyfallback()
     pb = _adata(x, n_ctrl)
