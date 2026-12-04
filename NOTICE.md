@@ -16,7 +16,7 @@ governed by GPL version 3. This file is a provenance summary, not a legal opinio
 | Directory | Upstream (version) | Upstream licence | ScTidy modules |
 | --- | --- | --- | --- |
 | `cellchat` | CellChat 2.2.0 (commit 623f48f; validated against 75253cd) | GPL-3 | `sc_cellchat.py`, `_cellchat_native.py` |
-| `dropletutils` | DropletUtils 1.26.0, edgeR 4.4.2 | GPL-3; edgeR GPL (>= 2) | `sc_cell_calling.py` |
+| `dropletutils` | DropletUtils 1.26.0, edgeR 4.4.2 (port sources; validated against DropletUtils 1.34.0, edgeR 5.0.0) | GPL-3; edgeR GPL (>= 2) | `sc_cell_calling.py` |
 | `gam` | mgcv 1.9-4 | GPL (>= 2); adapter declared GPL-3.0-only | `_gam_cs.py` |
 | `markvariogram` | spatstat.explore 3.6-0, R 4.4.3 stats | GPL-2.0-or-later | `spatial_variable_features.py` |
 | `monocle3` | Monocle3-python (commit 11897db), monocle3 R (commit 4f4239a), batchelor/BiocNeighbors | Artistic-2.0; R monocle3 MIT; see notice | `_monocle3_core.py`, `monocle3_*.py`, `_monocle3_mnn.py` |

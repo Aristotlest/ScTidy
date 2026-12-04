@@ -128,7 +128,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | Plots (UMAP, dot plot, violin, spatial, composition, ...) | ggplot2 4.0.4 `ggplot_build()` of the original R scripts (R 4.6.2; Seurat 6.0.1 where loaded) | `tests/test_cell_type_percentage_r_oracle.py`, `tests/test_clustree_overlay_r_oracle.py`, `tests/test_expression_violin_r_oracle.py`, `tests/test_gsea_gene_trends_r_oracle.py`, `tests/test_pseudotime_composition_r_oracle.py`, `tests/test_pyscenic_plots_r_oracle.py`, `tests/test_seurat_spatial_r_oracle.py`, `tests/test_seurat_umap_dotplot_r_oracle.py` | rtol 1e-10 |
 | Script helpers (cluster annotation, gene-ID conversion, marker post-filter, trajectory input sampling) | original R scripts (R 4.6.2; Seurat 6.0.1, OrgDb 3.24.6) | `tests/test_annotation_r_oracle.py`, `tests/test_gene_id_r_oracle.py`, `tests/test_marker_post_filter_r_oracle.py`, `tests/test_trajectory_input_r_oracle.py` | labels, IDs, tables and cell/gene selections exact; marker post-filter scores rtol 1e-13 |
 | Seurat 6 sample-level functions | Seurat 6.0.1, destiny 3.28.0, glmGamPoi 1.26.0, ComplexHeatmap 2.30.0 | `tests/test_seurat6_batch1_r_oracle.py`, `tests/test_seurat6_batch2_r_oracle.py` | rtol 1e-12 / 1e-10 |
-| Seurat `.rds` reader | R 4.6.2 `readRDS` | `tests/test_nichenet_prior_rds_oracle.py` | exact |
+| NicheNet prior `.rds` reader (data only; S4 objects such as Seurat are rejected) | R 4.6.2 `readRDS` | `tests/test_nichenet_prior_rds_oracle.py` | exact |
 
 ### Scoring, ambient RNA, doublets and integration
 
