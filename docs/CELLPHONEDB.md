@@ -107,6 +107,8 @@ and both CellSign keys are the `pd.DataFrame` class object. The test is skipped 
 
 `notebooks/cellphonedb_validation.ipynb` builds synthetic data linearly, picks direct secreted ligand/receptor edges from the real database,
 uses 12 cells per group, runs 60 permutations and repeats the seed. No remote research data or official fixtures are used.
+The saved outputs come from a local run with the CellPhoneDB v5.0.0 database (`SCTIDY_CELLPHONEDB_ZIP`);
+to rerun it, set that variable to your copy of `cellphonedb.zip`.
 The stubs in the unit tests are used only for boundary/error injection and do not replace validation of the native implementation.
 
 ## Tidying and plotting significant interactions (py_scripts port)

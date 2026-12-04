@@ -128,7 +128,9 @@ def test_tiny_notebook_uses_single_auto_read_and_explicit_native_saves():
     notebook = nbformat.read(path, as_version=4)
     nbformat.validate(notebook)
     cells = [cell for cell in notebook.cells if cell.cell_type == 'code']
-    assert all(not cell.outputs and cell.execution_count is None for cell in cells)
+    # Saved from one local run (bundled tiny FASTQ + STAR 2.7.11b); no error outputs.
+    assert [cell.execution_count for cell in cells] == list(range(1, len(cells) + 1))
+    assert all(output.output_type != 'error' for cell in cells for output in cell.outputs)
     code = '\n'.join(cell.source for cell in cells)
     # One call to the one-shot entry, written one argument per line.
     assert code.count('fastq_to_object(\n') == 1
