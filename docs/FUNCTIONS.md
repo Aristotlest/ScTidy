@@ -1165,7 +1165,7 @@ obj = obj.subset(cells="celltype == 'T cell'", features=['CD3E', 'CD3D', 'CD8A']
 ##### `ScTidyObject.fetch`
 
 ```python
-ScTidyObject.fetch(*variables, source=None, layer=None, max_values=1000000)
+ScTidyObject.fetch(variables, *, source=None, layer=None, max_values=1000000)
 ```
 
 Seurat `FetchData`: metadata, features and embedding columns by cell.
@@ -1174,7 +1174,7 @@ Delegates to `sctidy.verbs.fetch`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `*variables` | — | Names (optionally prefixed), lists of names or selectors (matched against obs columns and feature names). |
+| `variables` | — | One name (optionally prefixed) or selector, or a list of them (R `c(...)`); selectors match obs columns and feature names. |
 | `source` | `None` | Expression source for features (`'X'`, `'raw'`, `'layer:<name>'`); `None` uses the registered default source. |
 | `layer` | `None` | Shortcut for `source='layer:<layer>'`; cannot be combined with `source`. |
 | `max_values` | `1000000` | Maximum n_cells x n_features values densified for feature columns; larger requests raise. |
@@ -1184,7 +1184,7 @@ Delegates to `sctidy.verbs.fetch`.
 **Example:**
 
 ```python
-df = obj.fetch('celltype', 'CD3E', 'MS4A1', layer='lognorm')
+df = obj.fetch(['celltype', 'CD3E', 'MS4A1'], layer='lognorm')
 ```
 
 ##### `ScTidyObject.count`
@@ -3630,14 +3630,14 @@ columns = selector.resolve(df.columns)
 #### `col_contains`
 
 ```python
-col_contains(*patterns, ignore_case=True)
+col_contains(patterns, *, ignore_case=True)
 ```
 
 Selects columns whose names contain any of the literal substrings (dplyr `contains`).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `*patterns` | — | One or more non-empty substrings. |
+| `patterns` | — | One non-empty substring or a list of them (R `c(...)`). |
 | `ignore_case` | `True` | Bool; case-insensitive matching. |
 
 **Returns:** `Selector`.
@@ -3652,14 +3652,14 @@ meta = select(obj, 'sample', col_contains('pct'))
 #### `col_starts_with`
 
 ```python
-col_starts_with(*prefixes, ignore_case=True)
+col_starts_with(prefixes, *, ignore_case=True)
 ```
 
 Selects columns whose names start with any of the prefixes (dplyr `starts_with`).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `*prefixes` | — | One or more non-empty prefixes. |
+| `prefixes` | — | One non-empty prefix or a list of them (R `c(...)`). |
 | `ignore_case` | `True` | Bool; case-insensitive matching. |
 
 **Returns:** `Selector`.
@@ -3668,20 +3668,20 @@ Selects columns whose names start with any of the prefixes (dplyr `starts_with`)
 
 ```python
 from sctidy.verbs import col_starts_with, select
-meta = select(obj, 'sample', col_starts_with('pct_'))
+meta = select(obj, 'sample', col_starts_with(['pct_', 'n']))
 ```
 
 #### `col_ends_with`
 
 ```python
-col_ends_with(*suffixes, ignore_case=True)
+col_ends_with(suffixes, *, ignore_case=True)
 ```
 
 Selects columns whose names end with any of the suffixes (dplyr `ends_with`).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `*suffixes` | — | One or more non-empty suffixes. |
+| `suffixes` | — | One non-empty suffix or a list of them (R `c(...)`). |
 | `ignore_case` | `True` | Bool; case-insensitive matching. |
 
 **Returns:** `Selector`.
@@ -3696,14 +3696,14 @@ meta = select(obj, col_ends_with('_RNA'))
 #### `col_matches`
 
 ```python
-col_matches(*patterns, ignore_case=True)
+col_matches(patterns, *, ignore_case=True)
 ```
 
 Selects columns whose names any regular expression matches (`re.search`; dplyr `matches`).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `*patterns` | — | One or more regular expressions. |
+| `patterns` | — | One regular expression or a list of them (R `c(...)`). |
 | `ignore_case` | `True` | Bool; compile with `re.IGNORECASE`. |
 
 **Returns:** `Selector`.
@@ -4081,7 +4081,7 @@ obj = subset(obj, cells="celltype == 'B cell'", features=['CD3E', 'MS4A1', 'CD79
 #### `fetch`
 
 ```python
-fetch(data, /, *variables, source=None, layer=None, max_values=1000000)
+fetch(data, /, variables, *, source=None, layer=None, max_values=1000000)
 ```
 
 Seurat `FetchData`: returns metadata columns, feature expression values and embedding components (named `<reduction>_<k>`, lowercase, 1-based, e.g. `umap_1`) by cell. Ambiguous names must be prefixed with `obs:`, `feature:` or `embedding:`.
@@ -4089,7 +4089,7 @@ Seurat `FetchData`: returns metadata columns, feature expression values and embe
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `ScTidyObject` or `AnnData`. |
-| `*variables` | — | Names (optionally prefixed), lists of names or selectors (matched against obs columns and feature names). |
+| `variables` | — | One name (optionally prefixed) or selector, or a list of them (R `c(...)`); selectors match obs columns and feature names. |
 | `source` | `None` | Expression source for features (`'X'`, `'raw'`, `'layer:<name>'`); `None` uses the registered default source. |
 | `layer` | `None` | Shortcut for `source='layer:<layer>'`; cannot be combined with `source`. |
 | `max_values` | `1000000` | Maximum n_cells x n_features values densified for feature columns; larger requests raise. |
@@ -4100,7 +4100,7 @@ Seurat `FetchData`: returns metadata columns, feature expression values and embe
 
 ```python
 from sctidy.verbs import fetch
-table = fetch(obj, 'celltype', 'CD3E', 'MS4A1', layer='lognorm')
+table = fetch(obj, ['celltype', 'CD3E', 'MS4A1'], layer='lognorm')
 ```
 
 #### `count`
@@ -4535,15 +4535,15 @@ table = bind_rows({'ctrl': ctrl_df, 'treated': treated_df}, id_column='condition
 #### `pivot_longer`
 
 ```python
-pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to=None, drop_na=False)
+pivot_longer(data, /, columns, *, names_to='name', values_to='value', index_to=None, drop_na=False)
 ```
 
-Turns `columns` into rows (row-major, as tidyr). `names_to` is categorical with the pivoted columns as levels; pivoted columns must share a value kind. A single list, tuple or `Index` of names is accepted as `columns` too (`pivot_longer(df, ["CD3E", "MS4A1"])`).
+Turns `columns` into rows (row-major, as tidyr). `names_to` is categorical with the pivoted columns as levels; pivoted columns must share a value kind. Several columns are passed as one list, like R `c(...)` (`pivot_longer(df, ["CD3E", "MS4A1"])`).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `DataFrame`. |
-| `*columns` | — | Column names or selectors to pivot (at least one; a single list/tuple of names also works). |
+| `columns` | — | One column name or selector, or a list of them (R `c(...)`); at least one column. |
 | `names_to` | `'name'` | New column holding the former column names. |
 | `values_to` | `'value'` | New column holding the values. |
 | `index_to` | `None` | Name of a column keeping the original row labels; the result always has a `RangeIndex`. |
@@ -4555,7 +4555,7 @@ Turns `columns` into rows (row-major, as tidyr). `names_to` is categorical with 
 
 ```python
 from sctidy.verbs import pivot_longer
-long_table = pivot_longer(expr_table, 'CD3E', 'MS4A1', names_to='gene', values_to='expression', index_to='cell')
+long_table = pivot_longer(expr_table, ['CD3E', 'MS4A1'], names_to='gene', values_to='expression', index_to='cell')
 ```
 
 #### `pivot_wider`

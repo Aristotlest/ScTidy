@@ -16,10 +16,16 @@ obj = ScTidyObject(adata)
 t_cells = obj.filter("celltype == 'T'", "nCount_RNA > 500")
 composition = obj.count("sample", "celltype", prop=True)
 qc = obj.select("sample", col_starts_with("nCount"), col_contains("percent"))
-expr = obj.fetch("CD3E", "umap_1", "umap_2", "celltype", layer="lognorm")
+expr = obj.fetch(["CD3E", "umap_1", "umap_2", "celltype"], layer="lognorm")
 ```
 
 ## R → ScTidy cheat sheet
+
+Arguments follow R one to one. Where R takes several values as one argument
+with `c(...)`, ScTidy takes one Python list `[...]`
+(`FetchData(obj, c("CD3E", "MS4A1"))` → `obj.fetch(["CD3E", "MS4A1"])`); where R
+takes them as separate arguments (`count(sample, celltype)`), so does ScTidy
+(`obj.count("sample", "celltype")`).
 
 | R (dplyr / Seurat) | ScTidy method | `>>>` pipeline form |
 | --- | --- | --- |
@@ -31,13 +37,14 @@ expr = obj.fetch("CD3E", "umap_1", "umap_2", "celltype", layer="lognorm")
 | `arrange(sample, desc(nCount_RNA))` | `obj.arrange("sample", desc("nCount_RNA"))` | `obj >>> arrange("sample", desc("nCount_RNA"))` |
 | `subset(obj, subset = nFeature_RNA > 200)` | `obj.subset(cells="nFeature_RNA > 200")` | `obj >>> subset("nFeature_RNA > 200")` |
 | `subset(obj, cells = ids, features = genes)` | `obj.subset(cells=ids, features=genes)` | `obj >>> subset(ids, genes)` |
-| `select(sample, col_starts_with("nCount"))` | `obj.select("sample", col_starts_with("nCount"))` | `obj >>> select("sample", col_starts_with("nCount"))` |
-| `select(-orig.ident, -col_contains("RNA_snn"))` | `obj.select(drop=["orig_ident", col_contains("RNA_snn")])` | `obj >>> select(drop=["orig_ident", col_contains("RNA_snn")])` |
+| `select(sample, starts_with("nCount"))` | `obj.select("sample", col_starts_with("nCount"))` | `obj >>> select("sample", col_starts_with("nCount"))` |
+| `select(sample, starts_with(c("nCount", "nFeature")))` | `obj.select("sample", col_starts_with(["nCount", "nFeature"]))` | `obj >>> select("sample", col_starts_with(["nCount", "nFeature"]))` |
+| `select(-orig.ident, -contains("RNA_snn"))` | `obj.select(drop=["orig_ident", col_contains("RNA_snn")])` | `obj >>> select(drop=["orig_ident", col_contains("RNA_snn")])` |
 | `select(celltype, everything())` | `obj.select("celltype", everything())` | `obj >>> select("celltype", everything())` |
 | `obj[["RNA"]][[]] %>% select(...)` (feature metadata) | `obj.select_features("gene_symbol", "highly_variable")` | `obj >>> select_features(...)` |
 | `mutate(log_umi = log10(nCount_RNA), big = log_umi > 3)` | `obj.mutate(log_umi="log10(nCount_RNA)", big="log_umi > 3")` | `obj >>> mutate(log_umi="log10(nCount_RNA)", big="log_umi > 3")` |
 | `mutate(batch = "A")` | `obj.mutate(batch="'A'")` or `obj.mutate(batch=tv.lit("A"))` or `obj.mutate(batch=lambda m: "A")` | same |
-| `FetchData(obj, c("CD3E", "umap_1", "celltype"), layer = "data")` | `obj.fetch("CD3E", "umap_1", "celltype", layer="data")` | `obj >>> fetch("CD3E", "umap_1", "celltype", layer="data")` |
+| `FetchData(obj, c("CD3E", "umap_1", "celltype"), layer = "data")` | `obj.fetch(["CD3E", "umap_1", "celltype"], layer="data")` | `obj >>> fetch(["CD3E", "umap_1", "celltype"], layer="data")` |
 | `count(sample, celltype)` | `obj.count("sample", "celltype")` | `obj >>> count("sample", "celltype")` |
 | `count(sample, celltype) %>% group_by(sample) %>% mutate(prop = n / sum(n))` | `obj.count("sample", "celltype", prop=True)` | `obj >>> count("sample", "celltype", prop=True)` |
 | `group_by(sample) %>% summarise(mean_umi = mean(nCount_RNA), n = n())` | `obj.group_by("sample").summarise(mean_umi=("nCount_RNA", "mean"), n=("nCount_RNA", "size"))` | `obj >>> group_by("sample") >>> summarise(mean_umi=("nCount_RNA", "mean"))` |
@@ -57,7 +64,7 @@ expr = obj.fetch("CD3E", "umap_1", "umap_2", "celltype", layer="lognorm")
 | `separate_wider_delim(id, "_", names = c("sample", "cond"))` | `obj.separate("id", ["sample", "cond"])` | `obj >>> separate("id", ["sample", "cond"])` |
 | `unite(group, sample, cond)` | `obj.unite("group", "sample", "cond")` | `obj >>> unite("group", "sample", "cond")` |
 | `bind_rows(list(a = t1, b = t2), .id = "part")` | `tv.bind_rows({"a": t1, "b": t2}, id_column="part")` (DataFrames) | – |
-| `pivot_longer(df, c(CD3E, MS4A1), names_to = "gene")` | `tv.pivot_longer(df, "CD3E", "MS4A1", names_to="gene")` (DataFrames) | `df >>> pivot_longer("CD3E", "MS4A1", names_to="gene")` |
+| `pivot_longer(df, c(CD3E, MS4A1), names_to = "gene")` | `tv.pivot_longer(df, ["CD3E", "MS4A1"], names_to="gene")` (DataFrames) | `df >>> pivot_longer(["CD3E", "MS4A1"], names_to="gene")` |
 | `pivot_wider(cnt, names_from = celltype, values_from = n, values_fill = 0)` | `tv.pivot_wider(cnt, "celltype", "n", values_fill=0)` (DataFrames) | `cnt >>> pivot_wider("celltype", "n", values_fill=0)` |
 
 `@keep` in the filter rows is a Python variable in the caller's scope (the
@@ -273,9 +280,11 @@ If the active identities column is removed, `obj.idents` will raise until
 
 ### Selectors
 
-`col_contains(*patterns)`, `col_starts_with(*prefixes)`, `col_ends_with(*suffixes)` (literal
-text), `col_matches(*regex)` (`re.search`) and `everything()`. All take
-`ignore_case=True` by default, like tidyselect. Several patterns give the
+`col_contains(patterns)`, `col_starts_with(prefixes)`, `col_ends_with(suffixes)` (literal
+text), `col_matches(patterns)` (`re.search`) and `everything()`. All take
+`ignore_case=True` by default, like tidyselect. Several patterns are one list,
+as R `c(...)`: `starts_with(c("nCount", "nFeature"))` is
+`col_starts_with(["nCount", "nFeature"])`. Several patterns give the
 union; order is by pattern, then table order, de-duplicated. Import them from
 `sctidy.verbs`.
 
@@ -296,10 +305,11 @@ a grouping column cannot be overwritten; an expression must give one value
 per group or one per row of the group. `by` and `inplace` cannot be used as
 new column names.
 
-### `fetch(*variables, source=None, layer=None, max_values=1000000)`
+### `fetch(variables, *, source=None, layer=None, max_values=1000000)`
 
 Seurat `FetchData`: one DataFrame indexed by cell, columns named exactly as
-requested and in request order. Each variable is resolved as:
+requested and in request order. `variables` is one name or a list of names, as
+R `vars = c(...)`: `obj.fetch(["CD3E", "umap_1"])`. Each variable is resolved as:
 
 - an **obs column**;
 - a **feature** of the expression source (`var_names`, or `raw.var_names` for
@@ -531,11 +541,11 @@ labels are kept and must be unique (cell barcodes from two samples often
 collide); duplicates raise with a hint to pass `ignore_index=True`, which
 gives a new `RangeIndex`.
 
-### `pivot_longer(data, /, *columns, names_to="name", values_to="value", index_to=None, drop_na=False)`
+### `pivot_longer(data, /, columns, *, names_to="name", values_to="value", index_to=None, drop_na=False)`
 
 Turn `columns` (names or selectors such as `col_matches(...)`) into rows: one row
-per original row and column, in row-major order as tidyr. `columns` is a
-variadic argument, and a single list or tuple of names is accepted too
+per original row and column, in row-major order as tidyr. `columns` is one
+name or selector, or one list of them, as R `cols = c(...)`
 (`pivot_longer(df, ["CD3E", "MS4A1"])`). The other columns
 are repeated; `names_to` is a categorical with the pivoted columns as levels
 in their order. The result has a `RangeIndex`; `index_to="cell"` keeps the

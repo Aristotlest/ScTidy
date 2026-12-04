@@ -87,7 +87,7 @@ def test_bind_rows_matches_dplyr(r_oracle):
 
 @pytest.mark.parametrize('key,drop_na', [('long', False), ('long_drop', True)])
 def test_pivot_longer_matches_tidyr(r_oracle, key, drop_na):
-    result = tv.pivot_longer(expression(), 'CD3E', 'MS4A1', names_to='gene', values_to='expr',
+    result = tv.pivot_longer(expression(), ['CD3E', 'MS4A1'], names_to='gene', values_to='expr',
                              index_to='id', drop_na=drop_na)
     _assert_frame(result, r_oracle[key])
     assert result.index.equals(pd.RangeIndex(len(result)))
@@ -103,7 +103,7 @@ def test_pivot_wider_several_values_and_round_trip(r_oracle):
     two = tv.pivot_wider(counts(), 'cl', ['n', 'm'])
     assert list(two.columns) == r_oracle['wide_two_names']
     _assert_frame(two, r_oracle['wide_two'])
-    long = tv.pivot_longer(expression(), 'CD3E', 'MS4A1', names_to='gene', values_to='expr', index_to='id')
+    long = tv.pivot_longer(expression(), ['CD3E', 'MS4A1'], names_to='gene', values_to='expr', index_to='id')
     _assert_frame(tv.pivot_wider(long, 'gene', 'expr'), r_oracle['back'])
 
 
@@ -163,9 +163,11 @@ def test_pivot_longer_names_selectors_and_errors():
     with pytest.raises(ValueError, match='distinct and not existing'):
         tv.pivot_longer(e, 'CD3E', names_to='ct')
     with pytest.raises(TypeError, match='incompatible types'):
-        tv.pivot_longer(e, 'CD3E', 'ct')
+        tv.pivot_longer(e, ['CD3E', 'ct'])
     with pytest.raises(TypeError, match='columns to pivot'):
-        tv.pivot_longer(e)
+        tv.pivot_longer(e, [])
+    with pytest.raises(TypeError):   # R c(...): one list, not separate names
+        tv.pivot_longer(e, 'CD3E', 'MS4A1')
     with pytest.raises(KeyError):
         tv.pivot_longer(e, 'CD3')
 

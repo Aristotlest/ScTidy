@@ -152,13 +152,29 @@ class _Selector:
         return list(dict.fromkeys(out))
 
     def __repr__(self):
-        args = ', '.join(repr(p) for p in self.patterns)
+        if self.kind == 'everything':
+            args = ''
+        elif len(self.patterns) == 1:
+            args = repr(self.patterns[0])
+        else:
+            args = repr(list(self.patterns))
         if self.kind != 'everything' and not self.ignore_case:
             args += ', ignore_case=False'
         # Public constructors are col_contains/col_starts_with/... and everything().
         name = self.kind if self.kind == 'everything' else 'col_' + self.kind
         return f'{name}({args})'
 
+
+
+def _spec_list(value, label):
+    """One R ``c(...)`` argument: a single spec or one list/tuple/Index of specs, as a tuple."""
+    if isinstance(value, (list, tuple, pd.Index)):
+        specs = tuple(value)
+        nested = [v for v in specs if isinstance(v, (list, tuple, pd.Index))]
+        if nested:
+            raise TypeError(f'{label} takes one flat list, not nested lists')
+        return specs
+    return (value,)
 
 
 def _flatten(specs):

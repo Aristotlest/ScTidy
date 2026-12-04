@@ -40,7 +40,7 @@ from sctidy._tidy_frame import (  # noqa: F401  (re-exported for ScTidyObject)
     _group_columns, _is_boolish, _mutated, _resolve, _summarise, _unknown,
     _case_when, _coalesce, _distinct_mask, _join_frames, _n, _recode, _renamed_columns,
     _row_match, _slice_head_positions, _slice_sample_positions, _str_c,
-    _bind_rows, _pivot_longer, _pivot_wider, _separate, _unite, _literal)
+    _bind_rows, _pivot_longer, _pivot_wider, _separate, _unite, _literal, _spec_list)
 
 __all__ = ['Selector', 'GroupedFrame', 'col', 'col_contains', 'col_starts_with', 'col_ends_with',
            'col_matches', 'everything', 'row_contains', 'row_starts_with', 'row_ends_with',
@@ -102,13 +102,13 @@ class Selector(_Selector):
         return super().resolve(columns)
 
 
-def col_contains(*patterns, ignore_case=True):
+def col_contains(patterns, *, ignore_case=True):
     """Columns whose names contain any literal substring (dplyr ``contains``).
 
     Parameters
     ----------
-    *patterns
-        One or more non-empty substrings.
+    patterns : required
+        One non-empty substring or a list of them (R ``c(...)``).
     ignore_case : default True
         Bool; case-insensitive matching.
 
@@ -121,16 +121,16 @@ def col_contains(*patterns, ignore_case=True):
     >>> from sctidy.verbs import col_contains, select
     >>> meta = select(obj, 'sample', col_contains('pct'))
     """
-    return Selector('contains', patterns, ignore_case)
+    return Selector('contains', _spec_list(patterns, 'col_contains() patterns'), ignore_case)
 
 
-def col_starts_with(*prefixes, ignore_case=True):
+def col_starts_with(prefixes, *, ignore_case=True):
     """Columns whose names start with any prefix (dplyr ``starts_with``).
 
     Parameters
     ----------
-    *prefixes
-        One or more non-empty prefixes.
+    prefixes : required
+        One non-empty prefix or a list of them (R ``c(...)``).
     ignore_case : default True
         Bool; case-insensitive matching.
 
@@ -141,18 +141,18 @@ def col_starts_with(*prefixes, ignore_case=True):
     Examples
     --------
     >>> from sctidy.verbs import col_starts_with, select
-    >>> meta = select(obj, 'sample', col_starts_with('pct_'))
+    >>> meta = select(obj, 'sample', col_starts_with(['pct_', 'n']))
     """
-    return Selector('starts_with', prefixes, ignore_case)
+    return Selector('starts_with', _spec_list(prefixes, 'col_starts_with() prefixes'), ignore_case)
 
 
-def col_ends_with(*suffixes, ignore_case=True):
+def col_ends_with(suffixes, *, ignore_case=True):
     """Columns whose names end with any suffix (dplyr ``ends_with``).
 
     Parameters
     ----------
-    *suffixes
-        One or more non-empty suffixes.
+    suffixes : required
+        One non-empty suffix or a list of them (R ``c(...)``).
     ignore_case : default True
         Bool; case-insensitive matching.
 
@@ -165,16 +165,16 @@ def col_ends_with(*suffixes, ignore_case=True):
     >>> from sctidy.verbs import col_ends_with, select
     >>> meta = select(obj, col_ends_with('_RNA'))
     """
-    return Selector('ends_with', suffixes, ignore_case)
+    return Selector('ends_with', _spec_list(suffixes, 'col_ends_with() suffixes'), ignore_case)
 
 
-def col_matches(*patterns, ignore_case=True):
+def col_matches(patterns, *, ignore_case=True):
     """Columns whose names any regular expression matches (``re.search``; dplyr ``matches``).
 
     Parameters
     ----------
-    *patterns
-        One or more regular expressions.
+    patterns : required
+        One regular expression or a list of them (R ``c(...)``).
     ignore_case : default True
         Bool; compile with ``re.IGNORECASE``.
 
@@ -187,7 +187,7 @@ def col_matches(*patterns, ignore_case=True):
     >>> from sctidy.verbs import col_matches, select
     >>> meta = select(obj, col_matches(r'^pct_(mt|rb)$'))
     """
-    return Selector('matches', patterns, ignore_case)
+    return Selector('matches', _spec_list(patterns, 'col_matches() patterns'), ignore_case)
 
 
 def everything():
@@ -1215,16 +1215,16 @@ def subset(data, /, cells=None, features=None, *, drop_levels=False, inplace=Fal
     return _subset_object(obj, obs_ids, feature_ids, inplace, drop_levels)
 
 
-def fetch(data, /, *variables, source=None, layer=None, max_values=1000000):
+def fetch(data, /, variables, *, source=None, layer=None, max_values=1000000):
     """Seurat ``FetchData``: metadata, features and embedding columns by cell.
 
     Parameters
     ----------
     data : required
         ``ScTidyObject`` or ``AnnData``.
-    *variables
-        Names (optionally prefixed), lists of names or selectors (matched against obs columns and
-        feature names).
+    variables : required
+        One name (optionally prefixed) or selector, or a list of them (R ``c(...)``); selectors
+        match obs columns and feature names.
     source : default None
         Expression source for features (``'X'``, ``'raw'``, ``'layer:<name>'``); ``None`` uses the
         registered default source.
@@ -1240,9 +1240,10 @@ def fetch(data, /, *variables, source=None, layer=None, max_values=1000000):
     Examples
     --------
     >>> from sctidy.verbs import fetch
-    >>> table = fetch(obj, 'celltype', 'CD3E', 'MS4A1', layer='lognorm')
+    >>> table = fetch(obj, ['celltype', 'CD3E', 'MS4A1'], layer='lognorm')
     """
-    return _fetch_object(_object(data, 'fetch'), variables, source, layer, max_values)
+    return _fetch_object(_object(data, 'fetch'), _spec_list(variables, 'fetch() variables'),
+                         source, layer, max_values)
 
 
 def count(data, /, *columns, prop=False, sort=False, name='n', drop_unused=True):
@@ -1735,7 +1736,8 @@ def bind_rows(*tables, id_column=None, ignore_index=False):
     return _bind_rows(tables, id_column, ignore_index)
 
 
-def pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to=None, drop_na=False):
+def pivot_longer(data, /, columns, *, names_to='name', values_to='value', index_to=None,
+                 drop_na=False):
     """Turn ``columns`` into rows (tidyr ``pivot_longer``).
 
     Each input row gives one row per pivoted column, in input order: the other
@@ -1748,8 +1750,8 @@ def pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to
     ----------
     data : required
         ``DataFrame``.
-    *columns
-        Column names or selectors to pivot (at least one; a single list/tuple of names also works).
+    columns : required
+        One column name or selector, or a list of them (R ``c(...)``); at least one column.
     names_to : default 'name'
         New column holding the former column names.
     values_to : default 'value'
@@ -1766,9 +1768,10 @@ def pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to
     Examples
     --------
     >>> from sctidy.verbs import pivot_longer
-    >>> long_table = pivot_longer(expr_table, 'CD3E', 'MS4A1', names_to='gene', values_to='expression', index_to='cell')
+    >>> long_table = pivot_longer(expr_table, ['CD3E', 'MS4A1'], names_to='gene', values_to='expression', index_to='cell')
     """
-    return _pivot_longer(_table_only(data, 'pivot_longer'), columns, names_to, values_to,
+    return _pivot_longer(_table_only(data, 'pivot_longer'),
+                         _spec_list(columns, 'pivot_longer() columns'), names_to, values_to,
                          index_to, drop_na)
 
 

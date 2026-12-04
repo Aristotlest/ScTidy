@@ -2128,7 +2128,7 @@ Class (not a top-level function): `ScTidyObject`
     "select_features": "self, *columns, drop=None, inplace=False",
     "mutate": "self, /, *, by=None, inplace=False, **columns",
     "subset": "self, cells=None, features=None, *, drop_levels=False, inplace=False",
-    "fetch": "self, *variables, source=None, layer=None, max_values=1000000",
+    "fetch": "self, variables, *, source=None, layer=None, max_values=1000000",
     "count": "self, *columns, prop=False, sort=False, name='n', drop_unused=True",
     "group_by": "self, *columns, drop_unused=True",
     "summarise": "self, /, *, by=None, **aggregations",
@@ -2465,10 +2465,10 @@ run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=
 Source: [verbs.py](../sctidy/verbs.py); package module.
 
 ```python
-col_contains(*patterns, ignore_case=True)
-col_starts_with(*prefixes, ignore_case=True)
-col_ends_with(*suffixes, ignore_case=True)
-col_matches(*patterns, ignore_case=True)
+col_contains(patterns, *, ignore_case=True)
+col_starts_with(prefixes, *, ignore_case=True)
+col_ends_with(suffixes, *, ignore_case=True)
+col_matches(patterns, *, ignore_case=True)
 everything()
 row_contains(x, /, *patterns, ignore_case=True)
 row_starts_with(x, /, *prefixes, ignore_case=True)
@@ -2487,7 +2487,7 @@ select(data, /, *columns, drop=None, inplace=False)
 select_features(data, /, *columns, drop=None, inplace=False)
 mutate(data, /, *, by=None, inplace=False, **columns)
 subset(data, /, cells=None, features=None, *, drop_levels=False, inplace=False)
-fetch(data, /, *variables, source=None, layer=None, max_values=1000000)
+fetch(data, /, variables, *, source=None, layer=None, max_values=1000000)
 count(data, /, *columns, prop=False, sort=False, name='n', drop_unused=True)
 group_by(data, /, *columns, drop_unused=True)
 summarise(data, /, *, by=None, **aggregations)
@@ -2500,7 +2500,7 @@ join(data, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inp
 separate(data, /, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False)
 unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplace=False)
 bind_rows(*tables, id_column=None, ignore_index=False)
-pivot_longer(data, /, *columns, names_to='name', values_to='value', index_to=None, drop_na=False)
+pivot_longer(data, /, columns, *, names_to='name', values_to='value', index_to=None, drop_na=False)
 pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fill=None, names_sep='_')
 ```
 

@@ -345,14 +345,14 @@ class ScTidyObject:
         feature_ids = _ids_from(features, self._adata.var_names, self._adata.var, env, 'feature')
         return _subset_object(self, obs_ids, feature_ids, inplace, drop_levels)
 
-    def fetch(self, *variables, source=None, layer=None, max_values=1000000):
+    def fetch(self, variables, *, source=None, layer=None, max_values=1000000):
         """Seurat ``FetchData``: metadata, features and embedding columns by cell.
 
         Parameters
         ----------
-        *variables
-            Names (optionally prefixed), lists of names or selectors (matched against obs columns
-            and feature names).
+        variables : required
+            One name (optionally prefixed) or selector, or a list of them (R ``c(...)``); selectors
+            match obs columns and feature names.
         source : default None
             Expression source for features (``'X'``, ``'raw'``, ``'layer:<name>'``); ``None`` uses
             the registered default source.
@@ -368,10 +368,11 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> df = obj.fetch('celltype', 'CD3E', 'MS4A1', layer='lognorm')
+        >>> df = obj.fetch(['celltype', 'CD3E', 'MS4A1'], layer='lognorm')
         """
-        from sctidy.verbs import _fetch_object
-        return _fetch_object(self, variables, source, layer, max_values)
+        from sctidy.verbs import _fetch_object, _spec_list
+        return _fetch_object(self, _spec_list(variables, 'fetch() variables'), source, layer,
+                             max_values)
 
     def count(self, *columns, prop=False, sort=False, name='n', drop_unused=True):
         """Cells per metadata combination; ``prop`` is within all-but-last groups.

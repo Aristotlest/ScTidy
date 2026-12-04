@@ -103,11 +103,18 @@ def test_selectors_resolve_like_tidyselect():
     assert col_matches(r'\.').resolve(cols) == ['percent.mt']   # regex, not literal
     assert col_contains('.').resolve(cols) == ['percent.mt']    # literal
     # Order: by pattern, then table order; de-duplicated.
-    assert col_starts_with('s', 'n').resolve(cols) == ['sample', 'Sample_type', 'nCount_RNA', 'nFeature_RNA']
+    assert col_starts_with(['s', 'n']).resolve(cols) == ['sample', 'Sample_type', 'nCount_RNA', 'nFeature_RNA']
+    assert col_contains(('rna', 'mt')).resolve(cols) == ['nCount_RNA', 'nFeature_RNA', 'percent.mt']
     assert everything().resolve(cols) == cols
     assert repr(col_contains('a', ignore_case=False)) == "col_contains('a', ignore_case=False)"
+    assert repr(col_ends_with(['_a', '_b'])) == "col_ends_with(['_a', '_b'])"
     with pytest.raises(ValueError):
-        col_contains()
+        col_contains([])
+    # R c(...) is one list argument; separate positional patterns are not accepted.
+    with pytest.raises(TypeError):
+        col_starts_with('s', 'n')
+    with pytest.raises(TypeError, match='flat list'):
+        col_matches(['a', ['b']])
     with pytest.raises(TypeError):
         col_starts_with('')
     with pytest.raises(TypeError):
@@ -142,7 +149,7 @@ def test_select_drop_mechanism_and_errors(obj, a):
         'sample', 'celltype', 'nCount_RNA', 'is_doublet']
     assert obj.select(everything(), drop=col_starts_with('n')).meta.columns.tolist() == [
         'sample', 'celltype', 'percent.mt', 'is_doublet']  # nCount_RNA and note dropped
-    assert obj.select(col_starts_with('n', 's'), drop='note').meta.columns.tolist() == ['nCount_RNA', 'sample']
+    assert obj.select(col_starts_with(['n', 's']), drop='note').meta.columns.tolist() == ['nCount_RNA', 'sample']
     assert obj.select(col_starts_with('zzz')).meta.columns.tolist() == []
     with pytest.raises(KeyError, match="did you mean 'celltype'"):
         obj.select('cell_type')
@@ -334,7 +341,7 @@ def test_mutate_errors_and_inplace(obj, a):
 # ------------------------------------------------------------------ fetch ---
 def test_fetch_metadata_genes_and_embeddings(obj, a):
     snap = snapshot(a)
-    out = obj.fetch('sample', 'NKG7', 'umap_1', 'umap_2', 'celltype', 'pca_3', 'tsne_custom_1')
+    out = obj.fetch(['sample', 'NKG7', 'umap_1', 'umap_2', 'celltype', 'pca_3', 'tsne_custom_1'])
     assert out.columns.tolist() == ['sample', 'NKG7', 'umap_1', 'umap_2', 'celltype', 'pca_3', 'tsne_custom_1']
     assert out.index.equals(a.obs_names)
     np.testing.assert_array_equal(out['NKG7'], a.X[:, 2])
@@ -346,7 +353,7 @@ def test_fetch_metadata_genes_and_embeddings(obj, a):
     counts = obj.fetch('CD3E', layer='counts')
     np.testing.assert_array_equal(counts['CD3E'], a.X[:, 0] * 10)
     np.testing.assert_array_equal(obj.fetch('CD3E', source='layer:counts')['CD3E'], a.X[:, 0] * 10)
-    sel = obj.fetch(col_starts_with('nC'), col_ends_with('7'), 'NKG7')   # overlaps de-duplicated
+    sel = obj.fetch([col_starts_with('nC'), col_ends_with('7'), 'NKG7'])   # overlaps de-duplicated
     assert sel.columns.tolist() == ['nCount_RNA', 'NKG7']
     assert_unchanged(a, snap)
 
@@ -359,7 +366,7 @@ def test_fetch_ambiguity_and_errors(a):
         obj.fetch('NKG7')
     with pytest.raises(ValueError, match="'obs:umap_1', 'embedding:umap_1'"):
         obj.fetch('umap_1')
-    out = obj.fetch('obs:NKG7', 'feature:CD3E', 'embedding:umap_1')
+    out = obj.fetch(['obs:NKG7', 'feature:CD3E', 'embedding:umap_1'])
     assert out.columns.tolist() == ['NKG7', 'CD3E', 'umap_1']
     assert (out['NKG7'] == 1.0).all()
     np.testing.assert_array_equal(out['umap_1'], a.obsm['X_umap'][:, 0])
@@ -371,7 +378,7 @@ def test_fetch_ambiguity_and_errors(a):
     with pytest.raises(KeyError):
         obj.fetch('PC_1')
     with pytest.raises(ValueError, match='duplicate'):
-        obj.fetch('obs:NKG7', 'feature:NKG7')
+        obj.fetch(['obs:NKG7', 'feature:NKG7'])
     with pytest.raises(KeyError, match="did you mean 'MS4A1'"):
         obj.fetch('MS4A2')
     with pytest.raises(KeyError, match='feature'):
@@ -379,11 +386,15 @@ def test_fetch_ambiguity_and_errors(a):
     with pytest.raises(ValueError, match='outside 1..2'):
         obj.fetch('umap_3')
     with pytest.raises(ValueError, match='max_values'):
-        obj.fetch('feature:NKG7', 'CD3E', max_values=6)
+        obj.fetch(['feature:NKG7', 'CD3E'], max_values=6)
     with pytest.raises(ValueError, match='either source= or layer='):
         obj.fetch('CD3E', source='X', layer='counts')
     with pytest.raises(ValueError, match='at least one'):
-        obj.fetch()
+        obj.fetch([])
+    with pytest.raises(TypeError):   # R c(...): one list, not separate names
+        obj.fetch('CD3E', 'NKG7')
+    with pytest.raises(TypeError, match='flat list'):
+        obj.fetch(['CD3E', ['NKG7']])
     a.uns['sctidy']['defaults'] = {}
     with pytest.raises(ValueError, match='no expression source') as info:
         ScTidyObject(a).fetch('CD3E')
@@ -543,7 +554,7 @@ threshold = 150
 result = obj >>> filter("nCount_RNA > @threshold", "celltype in ['T', 'NK']") >>> count("sample")
 mutated = obj >>> mutate(depth="nCount_RNA / 100") >>> select("depth", col_starts_with("s"))
 summary = obj >>> group_by("sample") >>> summarise(mean=("percent.mt", "mean"))
-fetched = obj >>> fetch("CD3E", "umap_1", layer="counts")
+fetched = obj >>> fetch(["CD3E", "umap_1"], layer="counts")
 placeholder = ["sample"] >>> select(obj, _)
 
 def inner(data):

@@ -1973,10 +1973,10 @@ dplyr/Seurat-style metadata verbs (added 2026-11-24, see [TIDY_VERBS.md](TIDY_VE
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `verbs.contains` | `*patterns` [K], `ignore_case` [K] |
-| `verbs.starts_with` | `*prefixes` [K], `ignore_case` [K] |
-| `verbs.ends_with` | `*suffixes` [K], `ignore_case` [K] |
-| `verbs.matches` | `*patterns` [K], `ignore_case` [K] |
+| `verbs.col_contains` | `patterns` [K], `*`, `ignore_case` [K] (2026-12-04: one list argument, as R `c(...)`) |
+| `verbs.col_starts_with` | `prefixes` [K], `*`, `ignore_case` [K] (2026-12-04: one list argument, as R `c(...)`) |
+| `verbs.col_ends_with` | `suffixes` [K], `*`, `ignore_case` [K] (2026-12-04: one list argument, as R `c(...)`) |
+| `verbs.col_matches` | `patterns` [K], `*`, `ignore_case` [K] (2026-12-04: one list argument, as R `c(...)`) |
 | `verbs.everything` | no parameters |
 | `verbs.col` | module-level object (not a function): `col.name` / `col("name")` / `col["name"]`, `name` [K] (added 2026-12-01, column expression) |
 | `verbs.case_when` | `*cases` [K], `default` [K] (added 2026-12-01) |
@@ -1992,7 +1992,7 @@ dplyr/Seurat-style metadata verbs (added 2026-11-24, see [TIDY_VERBS.md](TIDY_VE
 | `verbs.select_features` | `data` [K], `/`, `*columns` [K], `drop` [K], `inplace` [B] |
 | `verbs.mutate` | `data` [K], `/`, `*`, `by` [K], `inplace` [B], `**columns` [K] |
 | `verbs.subset` | `data` [K], `/`, `cells` [K], `features` [U], `*`, `drop_levels` [K], `inplace` [B] |
-| `verbs.fetch` | `data` [K], `/`, `*variables` [K], `source` [B], `layer` [B], `max_values` [K] |
+| `verbs.fetch` | `data` [K], `/`, `variables` [K], `*`, `source` [B], `layer` [B], `max_values` [K] (2026-12-04: one list argument, as R `c(...)`) |
 | `verbs.count` | `data` [K], `/`, `*columns` [K], `prop` [K], `sort` [K], `name` [K], `drop_unused` [K] |
 | `verbs.group_by` | `data` [K], `/`, `*columns` [K], `drop_unused` [K] |
 | `verbs.summarise` | `data` [K], `/`, `*`, `by` [K], `**aggregations` [K] |
@@ -2004,7 +2004,7 @@ dplyr/Seurat-style metadata verbs (added 2026-11-24, see [TIDY_VERBS.md](TIDY_VE
 | `verbs.separate` | `data` [K], `/`, `column` [K], `into` [K], `*`, `sep` [K], `too_few` [K], `too_many` [K], `remove` [K], `inplace` [B] (added 2026-12-01) |
 | `verbs.unite` | `data` [K], `/`, `column` [K], `*columns` [K], `sep` [K], `remove` [K], `skip_na` [K], `inplace` [B] (added 2026-12-01) |
 | `verbs.bind_rows` | `*tables` [K], `id_column` [K], `ignore_index` [K] (added 2026-12-01) |
-| `verbs.pivot_longer` | `data` [K], `/`, `*columns` [K], `names_to` [K], `values_to` [K], `index_to` [K], `drop_na` [K] (added 2026-12-01) |
+| `verbs.pivot_longer` | `data` [K], `/`, `columns` [K], `*`, `names_to` [K], `values_to` [K], `index_to` [K], `drop_na` [K] (added 2026-12-01; 2026-12-04: one list argument, as R `c(...)`) |
 | `verbs.pivot_wider` | `data` [K], `/`, `names_from` [K], `values_from` [K], `*`, `id_columns` [K], `values_fill` [K], `names_sep` [K] (added 2026-12-01) |
 
 ### `visualization.py`
