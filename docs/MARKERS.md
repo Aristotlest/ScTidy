@@ -62,6 +62,8 @@ Agreement with live Seurat 6.0.1 / metap 1.14 (six configurations: Wilcoxon, `t`
 
 Hao Y, Stuart T, Kowalski MH, et al. Dictionary learning for integrative, multimodal and scalable single-cell analysis. Nat Biotechnol 42, 293-304 (2024). doi:10.1038/s41587-023-01767-y
 
+Wolf FA, Angerer P, Theis FJ. SCANPY: large-scale single-cell gene expression data analysis. Genome Biology 19, 15 (2018). doi:10.1186/s13059-017-1382-0
+
 Dewey M (2026). metap: Meta-Analysis of Significance Values. R package version 1.14. https://CRAN.R-project.org/package=metap
 
 Seurat 6.0.1 sources relied on: `R/differential_expression.R` (`FindAllMarkers`, `FindConservedMarkers`, `FindMarkers.default`, `PerformDE`, `DiffTTest`, `LRDETest`). R 4.6.2 sources: `stats::t.test.default`, `nmath/pt.c`, `stats::glm.fit`, `stats/src/family.c`, `nmath/dbinom.c`, `main/summary.c` (mean). lmtest 0.9-40 `lrtest.default`; metap 1.14 `minimump`, `wilkinsonp`.

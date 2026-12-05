@@ -149,14 +149,15 @@ session log instead. Exactly one of the two sources must be given.
   file is recorded next to it in the registry; methods without an
   in-repository reference are named without a citation. No DOI is generated.
   The scDblFinder reference is the F1000Research 2022 article
-  (doi:10.12688/f1000research.73600.2) and the fourth Seurat reference is the
-  Cell 2021 article (doi:10.1016/j.cell.2021.04.048, key `seurat_hao2021`), not
-  the 2020 bioRxiv preprint that the retained upstream Seurat DESCRIPTION files
-  cite; both strings were verified via Crossref (2026-11-30) and are recorded in
-  `licenses/scdblfinder/NOTICE.md` and `licenses/seurat6/NOTICE.md`.
-  The other three Seurat references and the Harmony reference (Korsunsky et
-  al. 2019, cited for both `run_harmony` backends) are given in full and
-  recorded in `licenses/seurat6/NOTICE.md` and `licenses/harmony-r/NOTICE.md`.
+  (doi:10.12688/f1000research.73600.2), recorded in
+  `licenses/scdblfinder/NOTICE.md`. The Seurat steps cite one edition, Hao et
+  al. 2024 (doi:10.1038/s41587-023-01767-y: Seurat 6.0.1), recorded in
+  `docs/MARKERS.md`, so the generated text and the manuscript use the same
+  Seurat reference; the 2019 integration paper is cited for the anchor-based
+  integration step, whose method it introduces. The Harmony reference
+  (Korsunsky et al. 2019, cited for both `run_harmony` backends) and the Scanpy
+  reference (Wolf et al. 2018, cited for the HVG and PCA steps) are given in
+  full and recorded in `licenses/harmony-r/NOTICE.md` and `docs/MARKERS.md`.
 - The text is a draft. Check it against the analysis actually reported and add
   study-specific design details (samples, replicates, analyst-chosen
   thresholds) that a call log cannot capture.

@@ -89,12 +89,12 @@ def test_registered_citations_are_numbered_once():
     ]
     text = registry.compose(entries)
     body, refs = text.split('\nReferences\n')
-    assert '[1]' in body and '[2, 3, 4, 5]' in body
-    assert body.count('[2, 3, 4, 5]') == 2
+    assert '[1]' in body and '[2]' in body
+    assert body.count('[2]') == 2
     assert 'Scanpy rank_genes_groups' in body and 'Scanpy 9.9' in body
     listed = re.findall(r'^\[(\d+)\] ', refs, flags=re.M)
-    assert listed == ['1', '2', '3', '4', '5']
-    assert 'scDblFinder' in refs and 'doi:10.1038/nbt.3192' in refs
+    assert listed == ['1', '2']
+    assert 'scDblFinder' in refs and 'doi:10.1038/s41587-023-01767-y' in refs
 
 
 def test_every_reference_comes_from_an_in_repository_file():
@@ -178,7 +178,7 @@ def test_key_parameters_use_explicit_value_over_default():
              'params': {'n_comps': 12, 'mask_var': 'highly_variable', 'key_added': 'pca2'},
              'defaults': {'random_seed': 0, 'overwrite': False, 'inplace': False, 'source': 'X'}}
     text = registry.compose([entry])
-    assert 'with n_comps=12, random_seed=0 and mask_var=\'highly_variable\'.' in text
+    assert 'with n_comps=12, random_seed=0 and mask_var=\'highly_variable\' [1].' in text
     assert 'key_added' not in text and 'overwrite' not in text
 
 
@@ -258,8 +258,7 @@ def test_facades_resolve_to_module_functions_of_the_same_category():
 # ---------------------------------------------------------------- batch H1 (2026-11-30)
 # Flavour-dependent implementation attribution, literal formatting, references.
 
-SEURAT_DOIS = ('doi:10.1038/nbt.3192', 'doi:10.1016/j.cell.2015.05.002',
-               'doi:10.1016/j.cell.2019.05.031', 'doi:10.1016/j.cell.2021.04.048')
+SEURAT_DOIS = ('doi:10.1038/s41587-023-01767-y',)  # one Seurat edition (Hao et al., 2024)
 VERSIONS = {'sctidy': '0.1.0', 'anndata': '0.12.0', 'scanpy': '9.9', 'scikit-misc': '7.7'}
 
 
@@ -299,10 +298,11 @@ def test_hvg_names_scanpy_and_scikit_misc_for_seurat_v3_and_the_consensus_port()
     opening = registry.TEMPLATES['hvg'][0]
     v3, refs = _one('select_highly_variable', {'flavor': 'seurat_v3', 'n_top_genes': 20})
     assert v3.startswith(f'{opening} (ScTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
-    assert 'doi' not in refs
-    dispersion, _ = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
+    assert _cites_seurat(refs)
+    dispersion, refs = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
     assert dispersion.startswith(f'{opening} (ScTidy select_highly_variable; Scanpy 9.9) ')
     assert 'scikit-misc' not in dispersion  # recorded for both flavours, used by seurat_v3 only
+    assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
     consensus, refs = _one('ScTidyObject.FindVariableFeatures',
                            {'flavor': 'seurat_v3', 'n_top_genes': 20, 'batch_key': 'b',
                             'batch_combine': 'seurat'})
@@ -312,9 +312,10 @@ def test_hvg_names_scanpy_and_scikit_misc_for_seurat_v3_and_the_consensus_port()
 
 
 def test_pca_and_neighbours_always_name_scanpy():
-    pca, _ = _one('run_pca', {'n_comps': 5})
+    pca, refs = _one('run_pca', {'n_comps': 5})
     assert pca == ('Principal component analysis was performed (ScTidy run_pca; Scanpy 9.9) '
-                   'with n_comps=5.')
+                   'with n_comps=5 [1].')
+    assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
     knn, _ = _one('build_neighbors', {'reduction': 'pca'})
     assert knn.startswith(registry.TEMPLATES['neighbours'][0] + ' (ScTidy build_neighbors; Scanpy 9.9)')
 
@@ -352,10 +353,10 @@ def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     body, refs = text.split('\nReferences\n')
     assert 'Scanpy' not in body
     assert ('log1p-transformed with a native port of Seurat 6.0.1 LogNormalize '
-            "(ScTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1, 2, 3, 4].") in body
+            "(ScTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1].") in body
     assert ('scaled per gene with a native port of Seurat 6.0.1 ScaleData (ScTidy scale_data) '
             "with zero_center=True, max_value=10, vars_to_regress=['pct'] and flavor='seurat' "
-            '[1, 2, 3, 4].') in body
+            '[1].') in body
     assert _cites_seurat(refs)
 
 
@@ -388,31 +389,27 @@ def test_rendered_parameters_use_one_literal_style():
         assert token not in body
 
 
-def test_scdblfinder_and_seurat_v4_reference_strings():
+def test_scdblfinder_and_seurat_reference_strings():
     assert registry.REFERENCES['scdblfinder'][0] == (
         'Germain P-L, Lun A, Garcia Meixide C, et al. Doublet identification in single-cell '
         'sequencing data using scDblFinder. F1000Research 10:979 (2022). '
         'doi:10.12688/f1000research.73600.2')
-    assert registry.REFERENCES['seurat_hao2021'][0] == (
-        'Hao Y, Hao S, Andersen-Nissen E, et al. Integrated analysis of multimodal single-cell '
-        'data. Cell 184:3573-3587.e29 (2021). doi:10.1016/j.cell.2021.04.048')
-    assert 'seurat_hao2020' not in registry.REFERENCES and 'seurat_hao2021' in registry.SEURAT
+    assert registry.REFERENCES['seurat_hao2024'][0] == (
+        'Hao Y, Stuart T, Kowalski MH, et al. Dictionary learning for integrative, multimodal '
+        'and scalable single-cell analysis. Nat Biotechnol 42, 293-304 (2024). '
+        'doi:10.1038/s41587-023-01767-y')
+    assert registry.SEURAT == ('seurat_hao2024',)  # one Seurat edition in the generated text
     text = registry.compose([{'function': 'run_scdblfinder', 'params': {}, 'versions': {}},
                              {'function': 'find_snn_clusters', 'params': {}, 'versions': {}}])
     refs = text.split('\nReferences\n')[1]
     assert '[1] ' + registry.REFERENCES['scdblfinder'][0] + '.' in refs
-    assert '[5] ' + registry.REFERENCES['seurat_hao2021'][0] + '.' in refs
+    assert '[2] ' + registry.REFERENCES['seurat_hao2024'][0] + '.' in refs
     assert 'PMC9204188' not in refs and '10.1101/2020.10.12.335331' not in refs
 
 
 # ---------------------------------------------------------------- batch H1b (2026-11-30)
 
 FULL_REFERENCES = {
-    'seurat_satija2015': 'Satija R, Farrell JA, Gennert D, et al. Spatial reconstruction of single-cell '
-                         'gene expression data. Nat Biotechnol 33:495-502 (2015). doi:10.1038/nbt.3192',
-    'seurat_macosko2015': 'Macosko EZ, Basu A, Satija R, et al. Highly parallel genome-wide expression '
-                          'profiling of individual cells using nanoliter droplets. Cell 161:1202-1214 '
-                          '(2015). doi:10.1016/j.cell.2015.05.002',
     'seurat_stuart2019': 'Stuart T, Butler A, Hoffman P, et al. Comprehensive integration of single-cell '
                          'data. Cell 177:1888-1902.e21 (2019). doi:10.1016/j.cell.2019.05.031',
     'harmony_korsunsky2019': 'Korsunsky I, Millard N, Fan J, et al. Fast, sensitive and accurate '

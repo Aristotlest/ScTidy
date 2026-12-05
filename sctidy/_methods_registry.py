@@ -8,19 +8,9 @@ named without a citation. No reference may be added here unless its text
 
 # id -> (reference text, in-repository source file)
 REFERENCES = {
-    'seurat_satija2015': ('Satija R, Farrell JA, Gennert D, et al. Spatial reconstruction of '
-                          'single-cell gene expression data. Nat Biotechnol 33:495-502 (2015). '
-                          'doi:10.1038/nbt.3192', 'licenses/seurat6/NOTICE.md'),
-    'seurat_macosko2015': ('Macosko EZ, Basu A, Satija R, et al. Highly parallel genome-wide '
-                           'expression profiling of individual cells using nanoliter droplets. Cell '
-                           '161:1202-1214 (2015). doi:10.1016/j.cell.2015.05.002',
-                           'licenses/seurat6/NOTICE.md'),
     'seurat_stuart2019': ('Stuart T, Butler A, Hoffman P, et al. Comprehensive integration of '
                           'single-cell data. Cell 177:1888-1902.e21 (2019). '
                           'doi:10.1016/j.cell.2019.05.031', 'licenses/seurat6/NOTICE.md'),
-    'seurat_hao2021': ('Hao Y, Hao S, Andersen-Nissen E, et al. Integrated analysis of multimodal '
-                       'single-cell data. Cell 184:3573-3587.e29 (2021). '
-                       'doi:10.1016/j.cell.2021.04.048', 'licenses/seurat6/NOTICE.md'),
     'seurat_hao2024': ('Hao Y, Stuart T, Kowalski MH, et al. Dictionary learning for integrative, '
                        'multimodal and scalable single-cell analysis. Nat Biotechnol 42, 293-304 '
                        '(2024). doi:10.1038/s41587-023-01767-y', 'docs/MARKERS.md'),
@@ -92,8 +82,14 @@ REFERENCES = {
                          'single-cell sequencing reveals a transitional profibrotic macrophage. Nat '
                          'Immunol 20, 163-172 (2019). doi:10.1038/s41590-018-0276-y',
                          'docs/SINGLER.md'),
+    'scanpy_wolf2018': ('Wolf FA, Angerer P, Theis FJ. SCANPY: large-scale single-cell gene '
+                        'expression data analysis. Genome Biology 19, 15 (2018). '
+                        'doi:10.1186/s13059-017-1382-0', 'docs/MARKERS.md'),
 }
-SEURAT = ('seurat_satija2015', 'seurat_macosko2015', 'seurat_stuart2019', 'seurat_hao2021')
+# One Seurat edition: the release the ports replicate (Seurat 6.0.1) and the
+# edition cited in the manuscript. Foundational papers for individual
+# algorithms stay out of the generated text to keep one reference per step.
+SEURAT = ('seurat_hao2024',)
 
 # Display names of recorded distributions.
 PACKAGE_NAMES = {
@@ -131,9 +127,9 @@ TEMPLATES = {
                            'Pearson residuals, corrected counts and residual-variance variable '
                            'features) on R\'s random-number stream', (),
                            ('sct_hafemeister2019', 'sct_choudhary2022')),
-    'hvg': ('Highly variable genes were selected', ('scanpy',), ()),
+    'hvg': ('Highly variable genes were selected', ('scanpy',), ('scanpy_wolf2018',)),
     'scaling': ('Expression values were scaled per gene', ('scanpy',), ()),
-    'pca': ('Principal component analysis was performed', ('scanpy',), ()),
+    'pca': ('Principal component analysis was performed', ('scanpy',), ('scanpy_wolf2018',)),
     'monocle3_preprocess': ('Data were preprocessed with a native port of Monocle3 preprocess_cds',
                             (), ()),
     'mnn': ('Batch effects in the reduced space were corrected by mutual nearest neighbours '
@@ -248,7 +244,7 @@ TEMPLATES = {
     'conserved_markers': ('Conserved marker genes were identified with a port of Seurat 6.0.1 '
                           'FindConservedMarkers (FindMarkers tests run separately within each level '
                           'of the grouping variable, p values combined with the metap minimum-p '
-                          'method)', (), SEURAT + ('seurat_hao2024', 'metap_dewey')),
+                          'method)', (), SEURAT + ('metap_dewey',)),
     'niches': ('Spatial niches were defined with a port of Seurat 6.0.1 BuildNicheAssay '
                '(neighbourhood label counts over the nearest cells in physical space, scaled per '
                'label and clustered with R stats::kmeans, Hartigan-Wong)', (),
@@ -496,7 +492,7 @@ SCALING_SEURAT = ('Expression values were scaled per gene with a native port of 
                   'ScaleData', (), SEURAT)
 # Both HVG flavours run scanpy.pp.highly_variable_genes; seurat_v3 needs
 # scikit-misc (LOESS), whose version is recorded for both flavours.
-HVG_SEURAT_V3 = ('Highly variable genes were selected', ('scanpy', 'scikit-misc'), ())
+HVG_SEURAT_V3 = ('Highly variable genes were selected', ('scanpy', 'scikit-misc'), SEURAT)
 # batch_combine='seurat': per-batch Scanpy seurat_v3 rankings merged by a
 # native port of Seurat's split-layer consensus.
 HVG_SEURAT_CONSENSUS = ('Highly variable genes were selected per batch and combined with a '
