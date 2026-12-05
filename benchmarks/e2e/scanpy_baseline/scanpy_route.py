@@ -1,13 +1,21 @@
 """Scanpy baseline for the Section 3.4 comparison: the same input, read with the same reader,
-through the steps Scanpy itself provides, single-threaded, one seed per process.
+restricted to the cells the ScTidy run analysed, through the steps Scanpy itself provides,
+single-threaded, one seed per process.
 
-usage: python -I -B scanpy_route.py d1|d2 DATA_DIR OUT_DIR SEED
+usage: python -I -B scanpy_route.py d1|d2 DATA_DIR OUT_DIR SEED CELLS_CSV
 (repository copy; the measurements in Section 3.4 were taken with this script)
 
 d1 = PBMC3k (single sample), d2 = ifnb (two conditions, Harmony).
-Stages mirror the ScTidy benchmark stages; doublet detection has no Scanpy equivalent and is
-not timed here (the ScTidy scDblFinder stage is excluded from the shared-stage subtotal).
-Markers use Scanpy's rank_genes_groups (wilcoxon), not the Seurat port.
+CELLS_CSV is the `cells.csv` written by the matching ScTidy benchmark seed (d1_full_py.py /
+d2_full_py_v2.py); only its `cell` column is used, so the Scanpy route runs on exactly the cells
+that remain after ScTidy's doublet removal.
+
+Stage boundaries follow the ScTidy benchmark: normalize_hvg_scale (normalisation, variable genes,
+mitochondrial regression and scaling), pca (on the scaled matrix, ARPACK, 50 components),
+harmony (d2 only), clustering (Gaussian-kernel kNN on 30 components followed by Leiden at nine
+resolutions) and markers (Wilcoxon rank-sum at resolution 0.5). Doublet detection has no Scanpy
+counterpart and is not timed. The variable genes use Scanpy's own flavour and, for ifnb, Scanpy's
+batch consensus rule, which differs from the Seurat rule ScTidy uses (Section 3.3).
 """
 import sys, json, time, resource, importlib.util
 from pathlib import Path
@@ -26,7 +34,7 @@ def load_reader(dataset):
     return mod.read_input
 
 
-def main(dataset, D, OUT, SEED):
+def main(dataset, D, OUT, SEED, CELLS):
     import scanpy as sc
     RES = [round(0.1 * i, 1) for i in range(1, 10)]
     read_input = load_reader(dataset)
@@ -34,6 +42,8 @@ def main(dataset, D, OUT, SEED):
     tm = {}; t0 = t = time.time()
 
     a = read_input(D)
+    keep = pd.read_csv(CELLS, usecols=['cell'])['cell'].astype(str)
+    a = a[keep.to_numpy()].copy()
     tm['read'] = time.time() - t
 
     # QC metrics: mitochondrial percentage from counts (the ScTidy route computes them in step 3).
@@ -43,29 +53,25 @@ def main(dataset, D, OUT, SEED):
         np.maximum(np.asarray(a.layers['counts'].sum(1)).ravel(), 1) * 100
     tm['qc_metrics'] = time.time() - t
 
-    # Normalisation and variable genes (both datasets; ifnb uses one layer as the ScTidy route does).
+    # Normalisation, variable genes and scaling (one stage, as in the ScTidy benchmark).
     t = time.time()
     a.X = a.layers['counts'].copy()
     sc.pp.normalize_total(a, target_sum=1e4)
     sc.pp.log1p(a)
     a.layers['lognorm'] = a.X.copy()
-    hvg = a[:, :].copy()
-    sc.pp.highly_variable_genes(hvg, flavor='seurat_v3', n_top_genes=2000, layer='counts') \
-        if 'counts' in hvg.layers else sc.pp.highly_variable_genes(hvg, flavor='seurat_v3', n_top_genes=2000)
-    a.var['highly_variable'] = hvg.var['highly_variable'].to_numpy()
-    a.var['highly_variable_rank'] = hvg.var['highly_variable_rank'].to_numpy()
-    tm['normalize_hvg'] = time.time() - t
-
-    # Scaling with mitochondrial regression, as ScaleData(vars.to.regress = 'pct_mt') does in the ScTidy route.
-    t = time.time()
+    if dataset == 'd2':
+        sc.pp.highly_variable_genes(a, flavor='seurat_v3', n_top_genes=2000, layer='counts', batch_key='sample')
+    else:
+        sc.pp.highly_variable_genes(a, flavor='seurat_v3', n_top_genes=2000, layer='counts')
     sub = a[:, a.var['highly_variable'].to_numpy()].copy()
     sc.pp.regress_out(sub, ['pct_mt'])
     sc.pp.scale(sub, max_value=10)
-    a.obsm['scaled_dense'] = sub.X
-    tm['scale_regress'] = time.time() - t
+    tm['normalize_hvg_scale'] = time.time() - t
 
+    # PCA on the scaled matrix, as the ScTidy route does (run_pca(source='layer:scaled')).
     t = time.time()
-    sc.pp.pca(a, n_comps=50, mask_var='highly_variable', svd_solver='arpack', random_state=SEED)
+    sc.pp.pca(sub, n_comps=50, svd_solver='arpack', random_state=SEED)
+    a.obsm['X_pca'] = sub.obsm['X_pca']
     tm['pca'] = time.time() - t
 
     basis = 'X_pca'
@@ -77,24 +83,27 @@ def main(dataset, D, OUT, SEED):
         tm['harmony'] = time.time() - t
         basis = 'X_harmony'
 
+    # Gaussian-kernel kNN on 30 components (exact search, as in ScTidy) and Leiden at the nine
+    # resolutions of the ScTidy route. Exact kNN also avoids scanpy 1.11.3's sparse-kNN path,
+    # which fails on scipy 1.18 for large inputs. The modularity algorithm differs (Leiden here,
+    # Louvain in ScTidy), so the clustering stage is a route-level comparison.
     t = time.time()
-    # Exact kNN (sklearn) and the Gaussian kernel: matches the exact neighbour search ScTidy uses
-    # and avoids scanpy 1.11.3's sparse-kNN path, which fails on scipy 1.18 for large inputs.
     sc.pp.neighbors(a, n_neighbors=20, n_pcs=30, use_rep=basis, random_state=SEED,
                     transformer='sklearn', method='gauss')
     for r in RES:
-        sc.tl.leiden(a, resolution=r, key_added=f'res_{r}', n_iterations=2, random_state=SEED)
+        sc.tl.leiden(a, resolution=r, key_added=f'res_{r}', random_state=SEED, n_iterations=-1)
     tm['clustering'] = time.time() - t
 
     t = time.time()
-    sc.tl.rank_genes_groups(a, groupby='res_0.5', method='wilcoxon', key_added='rgg')
+    sc.tl.rank_genes_groups(a, groupby='res_0.5', method='wilcoxon', key_added='rgg', use_raw=False)
     tm['markers'] = time.time() - t
     tm['total_after_imports'] = time.time() - t0
 
     peak_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
     import sklearn, scipy, numba
     json.dump(dict(route=f'Scanpy baseline {dataset}', seed=SEED, cells=a.n_obs, genes=a.n_vars,
-                   seconds={k: round(v, 2) for k, v in tm.items()}, peak_rss_gb=round(peak_gb, 3),
+                   cell_source=str(CELLS), seconds={k: round(v, 2) for k, v in tm.items()},
+                   peak_rss_gb=round(peak_gb, 3),
                    versions=dict(python=sys.version.split()[0], scanpy=sc.__version__,
                                  anndata=ad.__version__, numpy=np.__version__, scipy=scipy.__version__,
                                  sklearn=sklearn.__version__, numba=numba.__version__)),
@@ -103,6 +112,6 @@ def main(dataset, D, OUT, SEED):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
+    if len(sys.argv) != 6:
         print(__doc__); sys.exit(2)
-    main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]))
+    main(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]), Path(sys.argv[5]))
