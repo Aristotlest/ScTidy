@@ -27,12 +27,24 @@ You do not need R to use it.
 ```bash
 conda create -n sctidy python=3.12
 conda activate sctidy
+```
+
+From PyPI (release versions):
+
+```bash
+pip install "sctidy[all]"
+```
+
+From GitHub (latest code on `main`):
+
+```bash
 pip install "sctidy[all] @ git+https://github.com/Aristotlest/ScTidy.git"
 ```
 
 One command installs every feature; there are no per-module installs to
-remember. A C++ compiler is needed during installation (it builds a small
-bundled extension).
+remember. The PyPI wheel is prebuilt for Linux x86_64 with glibc 2.34 or newer
+(Ubuntu 22.04, RHEL 9 and later). On other systems, and when installing from
+GitHub, pip builds a small bundled C++ extension, so a C++ compiler is needed.
 
 ## Quick start
 
