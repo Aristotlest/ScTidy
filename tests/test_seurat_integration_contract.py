@@ -1,5 +1,6 @@
 """Synthetic contract tests for run_seurat_integration (no R)."""
 import warnings
+from pathlib import Path
 
 import anndata as ad
 import numpy as np
@@ -250,7 +251,11 @@ def _sorted_adata(seed=3, sizes=(60, 50, 45), p=70):
 
 
 # X_integrated_cca produced by code before scale_source existed (commit 248ca4e) on
-# _sorted_adata() with SMALL settings: SHA-256 of the float64 bytes and two rows.
+# _sorted_adata() with SMALL settings: SHA-256 of the float64 bytes and two rows. The full
+# array is stored in tests/data (its bytes have this SHA-256); the output is compared with it
+# within 1e-12, which absorbs last-bit differences between CPUs (CI runners differ in the
+# BLAS/SIMD kernels they select).
+_NONE_REFERENCE = Path(__file__).resolve().parent / 'data' / 'seurat_integration_cca_scale_source_none.npy'
 _NONE_SHA256 = 'b431d20851c376cab53e54745a16eff6939df793b85bc275fbc7d633275b9914'
 _NONE_ROW0 = [0.6878808845020483, 1.6244723154214529, -1.425485312613675, 2.5674308116232774,
               0.2433563841295892, 2.3393146815686707, 0.9088041301092076, -1.00024279395326,
@@ -266,9 +271,11 @@ def test_scale_source_none_is_unchanged():
     out = _run(_sorted_adata(), method='cca')
     embedding = out.obsm['X_integrated_cca']
     assert embedding.dtype == np.float64 and embedding.shape == (155, 12)
-    assert hashlib.sha256(np.ascontiguousarray(embedding).tobytes()).hexdigest() == _NONE_SHA256
-    np.testing.assert_array_equal(embedding[0], _NONE_ROW0)
-    np.testing.assert_array_equal(embedding[77], _NONE_ROW77)
+    reference = np.load(_NONE_REFERENCE, allow_pickle=False)
+    assert hashlib.sha256(np.ascontiguousarray(reference).tobytes()).hexdigest() == _NONE_SHA256
+    np.testing.assert_array_equal(reference[0], _NONE_ROW0)
+    np.testing.assert_array_equal(reference[77], _NONE_ROW77)
+    np.testing.assert_allclose(embedding, reference, rtol=1e-12, atol=1e-12)
     record = out.uns['sctidy']['integration']['run_seurat_integration']['X_integrated_cca']
     assert record['scale_source'] == 'recomputed'
 

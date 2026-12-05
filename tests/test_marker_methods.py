@@ -4,10 +4,14 @@ tests/data/marker_methods_reference.json was written by the implementations that
 existed before the two marker routes were merged into ``find_all_markers``:
 ``method='scanpy'`` cases by the former Scanpy-route marker function (output
 columns renamed below) and ``method='seurat'`` cases by the former
-``find_all_markers``. Floats are stored with full ``repr`` precision; every
-value must match exactly (NaN positions included).
+``find_all_markers``. Floats are stored with full ``repr`` precision and must
+agree within FLOAT_TOLERANCE (p-value columns relatively only); NaN positions,
+integers, strings and categories must match exactly. The tolerance absorbs
+last-bit differences between CPUs (CI runners differ in the BLAS/SIMD kernels
+they select); it is far below any difference the merge could introduce.
 """
 import json
+import math
 from pathlib import Path
 
 import anndata as ad
@@ -16,6 +20,7 @@ import pandas as pd
 from scipy import sparse
 
 REFERENCE = Path(__file__).resolve().parent / 'data' / 'marker_methods_reference.json'
+FLOAT_TOLERANCE = 1e-12
 
 # Former Scanpy-route column -> current Seurat-style column.
 SCANPY_RENAME = {'group': 'cluster', 'feature': 'gene_id', 'log2fc': 'avg_log2_fc', 'pvalue': 'p_value',
@@ -90,7 +95,10 @@ def _assert_column_equal(got, want, column):
             assert g is None or g is pd.NA or (isinstance(g, float) and np.isnan(g)), column
         elif isinstance(w, float):
             assert isinstance(g, (float, np.floating)), column
-            assert (np.isnan(g) and np.isnan(w)) or float(g) == w, (column, g, w)
+            # p-values: relative tolerance only, so values below the tolerance stay checked.
+            abs_tol = 0. if column.split(':')[-1].startswith('p_val') else FLOAT_TOLERANCE
+            assert (np.isnan(g) and np.isnan(w)) or (not np.isnan(g) and not np.isnan(w) and math.isclose(
+                float(g), w, rel_tol=FLOAT_TOLERANCE, abs_tol=abs_tol)), (column, g, w)
         else:
             assert g == w, (column, g, w)
 
