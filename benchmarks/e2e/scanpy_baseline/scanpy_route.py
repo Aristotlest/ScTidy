@@ -6,9 +6,10 @@ usage: python -I -B scanpy_route.py d1|d2 DATA_DIR OUT_DIR SEED CELLS_CSV
 (repository copy; the measurements in Section 3.4 were taken with this script)
 
 d1 = PBMC3k (single sample), d2 = ifnb (two conditions, Harmony).
-CELLS_CSV is the `cells.csv` written by the matching ScTidy benchmark seed (d1_full_py.py /
+CELLS_CSV is the `cells.csv` written by a ScTidy benchmark run (d1_full_py.py /
 d2_full_py_v2.py); only its `cell` column is used, so the Scanpy route runs on exactly the cells
-that remain after ScTidy's doublet removal.
+that remain after ScTidy's doublet removal. The Section 3.4 measurements passed the file of the
+ScTidy run at seed 1 to all five Scanpy seeds, so every Scanpy seed analyses the same cells.
 
 Stage boundaries follow the ScTidy benchmark: normalize_hvg_scale (normalisation, variable genes,
 mitochondrial regression and scaling), pca (on the scaled matrix, ARPACK, 50 components),

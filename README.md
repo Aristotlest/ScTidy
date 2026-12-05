@@ -70,6 +70,13 @@ AnnData and returns a new one, so any step can be swapped or skipped.
 | 12 | Markers | `find_all_markers` | a marker table per cluster |
 | 13 | Methods text | `methods_text` | a Methods paragraph from the recorded calls |
 
+Two optional steps fit into this order, and both quick starts below show them:
+
+| Between | Optional step | Function | Result |
+| --- | --- | --- | --- |
+| 3 and 4 | Ambient RNA correction (SoupX) | `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` (`sctidy.sc_ambient_rna`) | corrected counts; needs the unfiltered droplets (`raw_feature_bc_matrix`) |
+| 5 and 6 | Cell-cycle scoring | `score_cell_cycle` (`sctidy.sc_cell_cycle`), then `scale_data(vars_to_regress=["S_Score", "G2M_Score"])` | `obs['S_Score']`, `obs['G2M_Score']`, `obs['Phase']`; the scores are regressed out at scaling |
+
 ### Start from FASTQ (optional)
 
 If you start from `fq.gz` files instead of a count matrix, ScTidy plans and
@@ -108,6 +115,12 @@ and run `python -m sctidy.pipeline analysis.pyp`:
 
 ```python
 import sctidy as st
+from sctidy.sc_ambient_rna import (
+    auto_estimate_ambient_contamination,
+    correct_ambient_counts,
+    estimate_ambient_profile,
+)
+from sctidy.sc_cell_cycle import score_cell_cycle
 
 samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
@@ -126,6 +139,50 @@ adata = (
 qc = st.run_qc_report(adata)
 cells = qc["obj_filtered"]
 
+# Optional - ambient RNA (SoupX). Needs the unfiltered droplets of the same
+# sample and a first clustering of the filtered cells.
+raw = st.load_10x_samples(
+    {"donorA": "data/donorA/outs/raw_feature_bc_matrix"},
+    min_cells=0,
+    min_features=0,
+    add_qc_metrics=False,
+)["donorA"][:, cells.var_names].copy()
+first = (
+    cells
+    >>> st.normalize_log1p(source="layer:counts", layer="lognorm")
+    >>> st.select_highly_variable(source="layer:lognorm", flavor="seurat", n_top_genes=2000)
+    >>> st.scale_data(source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
+    >>> st.run_pca(source="layer:scaled", mask_var="highly_variable", n_comps=30)
+    >>> st.build_snn_graph(reduction="pca", n_dims=30)
+    >>> st.find_snn_clusters(resolutions=0.5)
+)
+cells.obs["first_cluster"] = first.obs["seurat_louvain_res_0_5"]
+profile = estimate_ambient_profile(
+    raw,
+    source="layer:counts",
+    capture_column="sample_id",
+    raw_unfiltered=True,
+    called_cells=cells.obs_names,
+)
+contamination = auto_estimate_ambient_contamination(
+    cells,
+    profile=profile,
+    source="layer:counts",
+    capture_column="sample_id",
+    cluster_column="first_cluster",
+)
+print(contamination["estimates"])  # check `supported` before correcting
+corrected = correct_ambient_counts(
+    cells,
+    profile=profile,
+    contamination=contamination,
+    source="layer:counts",
+    capture_column="sample_id",
+    cluster_column="first_cluster",
+    round_to_int=True,
+)
+cells.layers["counts"] = corrected["corrected_counts"]
+
 result = (
     cells
     >>> st.normalize_log1p(
@@ -138,11 +195,17 @@ result = (
         flavor="seurat",
         n_top_genes=2000,
     )
+    # Optional - cell cycle: S and G2/M scores, regressed out at scaling
+    >>> score_cell_cycle(
+        source="layer:lognorm",
+    )
     >>> st.scale_data(
         source="layer:lognorm",
         mask_var="highly_variable",
         allow_dense=True,
         max_value=10,
+        flavor="seurat",
+        vars_to_regress=["S_Score", "G2M_Score"],
     )
     >>> st.run_pca(
         source="layer:scaled",
@@ -168,7 +231,11 @@ markers = st.find_all_markers(
     groupby="seurat_louvain_res_0_5",
 )
 print(st.methods_text(result))
+print(st.methods_text(session=True))  # includes the SoupX calls, which return tables
 ```
+
+Without the optional steps, delete the SoupX block and the `score_cell_cycle`
+line, and drop `flavor` and `vars_to_regress` from `scale_data`.
 
 ### Quick start 2 — several samples
 
@@ -179,6 +246,12 @@ output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...), and run
 ```python
 import anndata as ad
 import sctidy as st
+from sctidy.sc_ambient_rna import (
+    auto_estimate_ambient_contamination,
+    correct_ambient_counts,
+    estimate_ambient_profile,
+)
+from sctidy.sc_cell_cycle import score_cell_cycle
 
 # 1 - Load: every sample under data/ becomes one {sample_id: AnnData} dict
 samples = st.load_10x_samples(
@@ -213,6 +286,57 @@ qc = st.run_qc_report(
 )
 cells = qc["obj_filtered"]
 
+# Optional - ambient RNA (SoupX), estimated per sample: needs the unfiltered
+# droplets of every sample and a first clustering of the filtered cells
+raw = ad.concat(
+    {
+        sample: st.load_10x_samples(
+            {sample: f"data/{sample}/outs/raw_feature_bc_matrix"},
+            min_cells=0,
+            min_features=0,
+            add_qc_metrics=False,
+        )[sample]
+        for sample in samples
+    },
+    index_unique="_",
+    uns_merge="first",
+)[:, cells.var_names].copy()
+first = (
+    cells
+    >>> st.normalize_log1p(source="layer:counts", layer="lognorm")
+    >>> st.select_highly_variable(source="layer:lognorm", flavor="seurat", n_top_genes=2000)
+    >>> st.scale_data(source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
+    >>> st.run_pca(source="layer:scaled", mask_var="highly_variable", n_comps=30)
+    >>> st.build_snn_graph(reduction="pca", n_dims=30)
+    >>> st.find_snn_clusters(resolutions=0.5)
+)
+cells.obs["first_cluster"] = first.obs["seurat_louvain_res_0_5"]
+profile = estimate_ambient_profile(
+    raw,
+    source="layer:counts",
+    capture_column="sample_id",
+    raw_unfiltered=True,
+    called_cells=cells.obs_names,
+)
+contamination = auto_estimate_ambient_contamination(
+    cells,
+    profile=profile,
+    source="layer:counts",
+    capture_column="sample_id",
+    cluster_column="first_cluster",
+)
+print(contamination["estimates"])
+corrected = correct_ambient_counts(
+    cells,
+    profile=profile,
+    contamination=contamination,
+    source="layer:counts",
+    capture_column="sample_id",
+    cluster_column="first_cluster",
+    round_to_int=True,
+)
+cells.layers["counts"] = corrected["corrected_counts"]
+
 # 4-11 - Normalise, integrate, cluster and embed in one chain
 result = (
     cells
@@ -225,11 +349,18 @@ result = (
         flavor="seurat",
         n_top_genes=2000,
     )
+    # Optional - cell cycle: S and G2/M scores per sample, regressed out at scaling
+    >>> score_cell_cycle(
+        source="layer:lognorm",
+        split_column="sample_id",
+    )
     >>> st.scale_data(
         source="layer:lognorm",
         mask_var="highly_variable",
         allow_dense=True,
         max_value=10,
+        flavor="seurat",
+        vars_to_regress=["S_Score", "G2M_Score"],
     )
     >>> st.run_pca(
         source="layer:scaled",
@@ -263,7 +394,11 @@ markers = st.find_all_markers(
 
 # 13 - Methods paragraph with versions, parameters and references
 print(st.methods_text(result))
+print(st.methods_text(session=True))  # includes the SoupX calls, which return tables
 ```
+
+Without the optional steps, delete the SoupX block and the `score_cell_cycle`
+call, and drop `flavor` and `vars_to_regress` from `scale_data`.
 
 - `run_harmony(backend="harmony_r", epsilon_harmony=1e-2)` uses the Python port
   of R harmony with the settings of Seurat `IntegrateLayers(method = HarmonyIntegration)`.
@@ -285,7 +420,7 @@ above with fixed arguments and records them:
 | --- | --- |
 | `load_10x_samples` | 1 |
 | `run_qc_report` (per sample) | 3 |
-| `run_sample_integration` | merge, 2 (optional), 4–8 (Harmony) |
+| `run_sample_integration` | merge, 2 (optional), cell cycle (optional), 4–8 (Harmony) |
 | `run_seurat_clustering` | 9–11 (resolutions 0.1 to 0.9) |
 | `find_all_markers` | 12 |
 | `methods_text` | 13 |
@@ -296,6 +431,7 @@ import sctidy as st
 samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
     species="human",
+    min_cells=0,  # keep every gene, so all samples share one gene set
 )
 filtered = {
     sample: st.run_qc_report(adata)["obj_filtered"]
@@ -305,6 +441,7 @@ integrated = st.run_sample_integration(
     filtered,
     source="layer:counts",
     run_doublet_detection=True,
+    run_cell_cycle=True,
 )
 clustered = st.run_seurat_clustering(
     integrated,
@@ -318,6 +455,12 @@ markers = st.find_all_markers(
 )
 print(st.methods_text(clustered))
 ```
+
+`run_sample_integration` needs the same genes in every sample, hence
+`min_cells=0` at loading. `run_cell_cycle=True` scores S and G2/M phases per
+sample and regresses them out at scaling; drop it to skip the step. Ambient-RNA
+correction (SoupX) needs the unfiltered droplets and a first clustering, so it is
+not part of these calls; use Quick start 1 or 2 for it.
 
 Use the step-by-step version when you want to change a step; use this one when
 the defaults fit and the run should be the same every time.
@@ -363,6 +506,65 @@ Each row links to the ScTidy guide and to the paper describing the original meth
 | Gene-set scoring and enrichment | [GSVA](docs/GSVA.md), [PRERANKED_GSEA](docs/PRERANKED_GSEA.md) | GSVA ([Hänzelmann et al. 2013](https://doi.org/10.1186/1471-2105-14-7)); fgsea ([Korotkevich et al. 2016](https://doi.org/10.1101/060012)) |
 | Spatial deconvolution | [SPATIAL_RCTD](docs/SPATIAL_RCTD.md), [SPATIAL_WORKFLOW](docs/SPATIAL_WORKFLOW.md) | RCTD ([Cable et al. 2022](https://doi.org/10.1038/s41587-021-00830-w)) |
 | FASTQ processing plans | [FASTQ_WORKFLOW](docs/FASTQ_WORKFLOW.md) | Cell Ranger / Space Ranger and other vendor tools (run externally) |
+
+### Plotting
+
+Plots are plotnine (ggplot-style) objects that follow the layout of the R
+plotting code they port; nothing is shown or saved unless you call `.save()`.
+Most plots come in two steps: `prepare_*` builds the plotting table from the
+data, `plot_*` draws it, so the table can be checked or exported on its own.
+The plotting functions are imported from their modules:
+
+| Plot | Functions | Module |
+| --- | --- | --- |
+| QC distributions, cutoffs and before/after | `plot_qc_overview`, `plot_qc_metrics`, `plot_qc_scatter`, `prepare_qc_plots` | `sctidy.sc_qc_plotting` |
+| UMAP by cluster, cell type or gene | `prepare_seurat_umap` → `plot_umap` | `sctidy.sc_embedding_plotting` |
+| Any embedding, one feature, expression summaries, composition | `plot_embedding`, `plot_feature`, `plot_expression_summary`, `plot_composition` | `sctidy.visualization` |
+| Dot plot (Seurat `DotPlot`) | `prepare_seurat_dotplot` → `plot_dotplot` | `sctidy.sc_dotplot` |
+| Violin plots | `plot_expression_violin`, `plot_seurat_violin`, `plot_bulk_violin` | `sctidy.expression_violin` |
+| Annotated expression heatmap | `plot_annotated_heatmap` | `sctidy.sc_annotated_heatmap` |
+| Cell-type percentages per sample | `prepare_seurat_cell_type_percentage` → `plot_cell_type_percentage` | `sctidy.sc_composition_plotting` |
+| Clustering across resolutions (clustree) | `plot_clustree_overlay` | `sctidy.sc_clustree_plotting` |
+| Spatial spots and features | `prepare_seurat_spatial` → `plot_spatial` | `sctidy.sc_spatial_plotting` |
+| Monocle 2 / 3 trajectories | `plot_monocle_trajectory`, `plot_monocle2_trajectory`, `plot_monocle3_trajectory` | `sctidy.monocle_trajectory_plotting` |
+| Monocle 3 principal graph | `plot_monocle3_graph` | `sctidy.monocle3_trajectory` |
+| Monocle 2 gene trends, heatmap, branch volcano | `plot_monocle2_gene_trends`, `plot_monocle2_heatmap`, `plot_monocle2_branch_volcano` | `sctidy.monocle2_plotting`, `sctidy.monocle2_heatmap`, `sctidy.monocle2_volcano_plotting` |
+| Composition along pseudotime | `plot_monocle2_pseudotime_composition_breakpoints` | `sctidy.pseudotime_composition_plotting` |
+| Time-course gene clusters (Mfuzz) | `plot_mfuzz_clusters`, `plot_mfuzz_fpc` | `sctidy.timecourse_plotting` |
+| RNA velocity and cell fate | `plot_rna_velocity`, `plot_velocity_result`; `plot_cellrank_result` | `sctidy.velocity_analysis`; `sctidy.cellrank_analysis` |
+| Regulon activity (SCENIC) | `plot_pyscenic_auc`, `plot_pyscenic_auc_by_group`, `plot_pyscenic_modules`, `plot_pyscenic_sample_diagnostics` | `sctidy.sc_regulon_auc_plotting`, `sctidy.sc_regulon_group_plotting`, `sctidy.sc_regulon_module_plotting`, `sctidy.sc_regulon_plotting` |
+| Cell–cell communication | `plot_cellchat_communication_dotplot`; `plot_cellphonedb_interactions`; `plot_nichenet_ligand_target_heatmap` | `sctidy.sc_cellchat_plotting`; `sctidy.sc_cellphonedb`; `sctidy.sc_nichenet` |
+| GSEA running score | `plot_preranked_gsea_gene` | `sctidy.gsea_plotting` |
+| Gene–score correlation | `plot_gene_score_correlation` | `sctidy.gene_score_correlation_plotting` |
+
+For example, after Quick start 3:
+
+```python
+from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
+from sctidy.sc_embedding_plotting import plot_umap, prepare_seurat_umap
+from sctidy.sc_qc_plotting import plot_qc_overview
+
+plot_qc_overview(samples["donorA"]).save("qc_donorA.png", dpi=150)
+umap = plot_umap(
+    prepare_seurat_umap(
+        clustered,
+        reduction="umap",
+        cell_type_column="seurat_louvain_res_0_5",
+    )
+)
+umap.save("umap.png", width=6, height=6, dpi=150)
+dots = plot_dotplot(
+    prepare_seurat_dotplot(
+        clustered,
+        source="layer:lognorm",
+        cell_type_column="seurat_louvain_res_0_5",
+        features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],
+    )
+)
+dots.save("dotplot.png", width=6, height=4, dpi=150)
+```
+
+Arguments of every plotting function: [docs/FUNCTIONS.md](docs/FUNCTIONS.md).
 
 Every public function, its parameters and its return value:
 [docs/FUNCTIONS.md](docs/FUNCTIONS.md).
