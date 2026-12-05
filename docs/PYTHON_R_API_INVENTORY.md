@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **198** modules and **670** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **198** modules and **668** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -394,8 +394,6 @@ glm_gp_offset_refit(Y, off, thetas, beta_start, backend=None)
 Source: [_glmnet_binomial.py](../sctidy/_glmnet_binomial.py); private module (internal implementation).
 
 ```python
-standardize_binomial(x, w, isd, intr)
-compute_lambda_path(alpha, grad_abs_max, nlam, flmin, lambda_user=None)
 fit_glmnet_binomial(x, y, w=None, alpha=1.0, nlam=100, lambda_user=None, flmin=None, thresh=1e-10, intr=True, isd=True, max_passes=100000, cl_lower=None, cl_upper=None, penalty_factor=None)
 cv_glmnet_binomial(x, y, w=None, foldid=None, nfolds=10, seed=1, prob_min=1e-05, **kwargs)
 ```
@@ -406,17 +404,6 @@ Class (not a top-level function): `GlmnetConvergenceWarning`
 {
   "kind": "class",
   "constructor": null,
-  "methods": {},
-  "props": []
-}
-```
-
-Class (not a top-level function): `GlmnetControl`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self",
   "methods": {},
   "props": []
 }

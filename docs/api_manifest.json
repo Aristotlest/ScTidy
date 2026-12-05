@@ -605,18 +605,23 @@
         "methods": {},
         "props": []
       },
-      "GlmnetControl": {
-        "kind": "class",
-        "constructor": "self",
-        "methods": {},
-        "props": []
-      },
-      "standardize_binomial": "x, w, isd, intr",
-      "compute_lambda_path": "alpha, grad_abs_max, nlam, flmin, lambda_user=None",
       "fit_glmnet_binomial": "x, y, w=None, alpha=1.0, nlam=100, lambda_user=None, flmin=None, thresh=1e-10, intr=True, isd=True, max_passes=100000, cl_lower=None, cl_upper=None, penalty_factor=None",
       "cv_glmnet_binomial": "x, y, w=None, foldid=None, nfolds=10, seed=1, prob_min=1e-05, **kwargs"
     },
-    "private": [],
+    "private": [
+      "_as_matrix",
+      "_as_response",
+      "_as_weights",
+      "_as_vector",
+      "_validate_alpha",
+      "_is_integer",
+      "_lambda_max",
+      "_coef_at",
+      "_binomial_deviance_matrix",
+      "_validate_foldid",
+      "_cv_aggregate",
+      "_cv_select"
+    ],
     "internal_from_imports": {
       "_glmnet_irls": [
         "binomial_null_deviance",
@@ -624,8 +629,6 @@
       ]
     },
     "top_level_functions": {
-      "standardize_binomial": "standardize_binomial(x, w, isd, intr)",
-      "compute_lambda_path": "compute_lambda_path(alpha, grad_abs_max, nlam, flmin, lambda_user=None)",
       "fit_glmnet_binomial": "fit_glmnet_binomial(x, y, w=None, alpha=1.0, nlam=100, lambda_user=None, flmin=None, thresh=1e-10, intr=True, isd=True, max_passes=100000, cl_lower=None, cl_upper=None, penalty_factor=None)",
       "cv_glmnet_binomial": "cv_glmnet_binomial(x, y, w=None, foldid=None, nfolds=10, seed=1, prob_min=1e-05, **kwargs)"
     }

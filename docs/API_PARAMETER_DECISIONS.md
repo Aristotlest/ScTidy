@@ -832,8 +832,6 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `_glmnet_binomial.standardize_binomial` | `x` [K], `w` [K], `isd` [K], `intr` [K] |
-| `_glmnet_binomial.compute_lambda_path` | `alpha` [K], `grad_abs_max` [K], `nlam` [K], `flmin` [K], `lambda_user` [K] |
 | `_glmnet_binomial.fit_glmnet_binomial` | `x` [K], `y` [K], `w` [K], `alpha` [K], `nlam` [K], `lambda_user` [K], `flmin` [K], `thresh` [K], `intr` [K], `isd` [K], `max_passes` [K], `cl_lower` [K], `cl_upper` [K], `penalty_factor` [K] |
 | `_glmnet_binomial.cv_glmnet_binomial` | `x` [K], `y` [K], `w` [K], `foldid` [K], `nfolds` [K], `seed` [U], `prob_min` [K], `**kwargs` [K] |
 
