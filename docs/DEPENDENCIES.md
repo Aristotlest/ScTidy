@@ -8,11 +8,24 @@ original R methods; you do not need R to run an analysis.
 ```bash
 conda create -n sctidy python=3.12
 conda activate sctidy
+```
+
+From PyPI (release versions):
+
+```bash
+pip install "sctidy[all]"
+```
+
+From GitHub (latest code on `main`):
+
+```bash
 pip install "sctidy[all] @ git+https://github.com/Aristotlest/ScTidy.git"
 ```
 
-`[all]` installs every feature in one step. A C++ compiler must be available
-during installation because a small bundled extension is compiled.
+`[all]` installs every feature in one step. The PyPI wheel is prebuilt for
+Linux x86_64 with glibc 2.34 or newer (Ubuntu 22.04, RHEL 9 and later). On
+other systems, and when installing from GitHub, pip compiles a small bundled
+C++ extension, so a C++ compiler must be available.
 
 Core packages (installed automatically): NumPy 2.2.6, pandas 2.3.1, SciPy
 1.15.2, AnnData 0.12.0, numba 0.61.2, scikit-learn 1.7.1, statsmodels 0.15.0,
