@@ -17,3 +17,20 @@ At integration, the integrator runs the existing ScTidy oracle test (gate a) twi
 2. the caller changed to 0.5 * thresh * nulldev.
 
 Adopt 0.5 if gate (a) passes with it. If both pass, still adopt 0.5, because it matches glmnet's pass counts. If neither passes, report both. Inner-solver semantics stay absolute (D2).
+
+## Path driver (maintainer, 2026-12-05)
+
+The lambda-path driver and cross-validation in `_glmnet_binomial.py` were re-implemented in a second clean room. The documents for that work are:
+
+- interface: `DRIVER_INTERFACE.md`;
+- specification: `DRIVER_SPEC.md`;
+- stage records: `DRIVER_PROVENANCE_STAGE1.md` and `DRIVER_PROVENANCE_STAGE2.md`.
+
+The maintainer answered the open questions of the specification as follows.
+
+- **D8 (replaces D5).** `max_passes` is a path total, as glmnet's help pages define `maxit`. The k-th solver call receives `max(1, max_passes - passes used by the earlier calls)`.
+  - Under D5, each lambda received `max_passes // nlam`. That split truncated paths that glmnet completes, for example 77 against 100 lambdas on a p > n probe.
+  - Under D8, the path lengths equal glmnet's, or are one lambda shorter when glmnet overshoots its budget.
+- **Q2.** With `intr=False`, the path may be one lambda longer or shorter than glmnet's at the default threshold. This is accepted as a known difference; the paths agree at a tight threshold. ScTidy's callers always fit an intercept.
+- **Q7.** Negative weights and `nlam < 1` raise `ValueError`, where glmnet accepts them.
+- **Integration change.** `thresh = 0` is accepted: the solver then runs until the pass budget is spent and reports non-convergence. Stage 2 had required `thresh > 0`. This is an input check only. It was changed by the integrator, who had read the earlier driver and wrote no other code in the module.

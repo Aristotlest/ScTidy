@@ -86,11 +86,12 @@ GPL-3.0-or-later and contain no upstream code; no upstream licence file is requi
 | ScTidy module | Method sources | Black-box oracle (not distributed) | Record |
 | --- | --- | --- | --- |
 | `sc_ambient_rna.py` (ambient RNA estimation and correction) | Young & Behjati 2020, GigaScience 9:giaa151; SoupX help pages | SoupX 1.6.2 (CRAN) | `docs/cleanroom/soupx/` |
-| `_glmnet_irls.py` (binomial IRLS + coordinate descent used by `_glmnet_binomial.py`) | Friedman, Hastie & Tibshirani 2010, J. Stat. Softw. 33(1); glmnet help pages and vignettes | glmnet 4.1.10 (CRAN) | `docs/cleanroom/glmnet/` |
+| `_glmnet_irls.py` (binomial IRLS + coordinate descent) and `_glmnet_binomial.py` (lambda path, standardisation, early stopping, cross-validation) | Friedman, Hastie & Tibshirani 2010, J. Stat. Softw. 33(1); glmnet help pages and vignettes | glmnet 4.1.10 (solver) and 5.2 (path driver) (CRAN) | `docs/cleanroom/glmnet/` |
 | `_kernel_pls.py` (kernel PLS used by `run_pls`) | Dayal & MacGregor 1997, J. Chemometrics 11:73-85 (algorithm 1); `pls::kernelpls.fit` help page | pls 2.9.0 (CRAN) | `docs/cleanroom/kernelpls/` |
 
-`_glmnet_binomial.py` keeps only the lambda-path driver, standardisation and
-cross-validation around the clean-room solver. The previous SoupX licence directory
+The solver was re-implemented on 2026-11-23. The lambda-path driver, standardisation and
+cross-validation in `_glmnet_binomial.py` were re-implemented in a second clean room on
+2026-12-05 (`docs/cleanroom/glmnet/DRIVER_*.md`), so no code of the earlier port remains. The previous SoupX licence directory
 is no longer shipped. This summary is not a legal opinion.
 
 ## Annotation databases

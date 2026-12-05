@@ -106,3 +106,33 @@ this is purely a caller-side choice; the inner solver is unchanged.
   `0.5 * thresh * nulldev`. Gate (a) (`tests/test_glmnet_binomial_oracle.py`,
   `tests/test_regulon_elastic_net_glmnet_oracle.py`, unchanged) passed with
   factor 1.0 and 0.5 (13 passed each); regulon metrics were identical for both.
+
+## Path driver clean room (2026-12-05)
+
+The integration of 2026-11-24 replaced only the solver. The lambda-path driver, standardisation, early stopping and cross-validation in `_glmnet_binomial.py` were still those of the earlier port, and no record said where that code came from. They were therefore re-implemented in a second two-stage clean room.
+
+- **Stage 1 (specification).** A separate AI agent with no access to the earlier code wrote `DRIVER_SPEC.md`. It worked only from:
+  - the interface description `DRIVER_INTERFACE.md`, which gives names, signatures and returned fields, and was written by the maintainer;
+  - the glmnet 5.2 help pages and vignette prose;
+  - this directory's solver documents;
+  - black-box runs of glmnet 5.2 under R 4.6.2.
+
+  Its record is `DRIVER_PROVENANCE_STAGE1.md`. No glmnet source, no function body and no ScTidy glmnet file other than `_glmnet_irls.py` was opened.
+- **Stage 2 (implementation).** Another separate agent implemented the module from the specification alone. It did not read the stage-1 prototype. It passed the specification's acceptance tests against the R outputs, 142 tests in all. Its record is `DRIVER_PROVENANCE_STAGE2.md`.
+- **Maintainer decisions.** They are D8, Q2 and Q7 in `DECISIONS.md`.
+- **Integration (2026-12-05).** The integrator had read the earlier driver, and wrote no algorithm code. The integration steps were:
+  - The stage-2 module was copied to `sctidy/_glmnet_binomial.py`, replacing the old file completely.
+  - The docstring was changed to name the published documents.
+  - The input check on `thresh` was relaxed to accept 0, because an unchanged test uses it to force non-convergence.
+
+  The following tests passed unchanged, 78 in all, with the R oracle enabled:
+  - `tests/test_glmnet_binomial_oracle.py`;
+  - `tests/test_glmnet_irls.py`;
+  - `tests/test_glmnet_irls_r_oracle.py`;
+  - `tests/test_regulon_elastic_net_glmnet_oracle.py`;
+  - `tests/test_sc_regulon_elastic_net.py`;
+  - `tests/test_api_parameter_names.py`;
+  - `tests/test_wheel_packaging.py`.
+
+  The stage-2 acceptance tests also passed on the installed copy.
+- **Not in the repository.** The probe scripts, the R outputs (about 10 MB) and the acceptance tests of both stages are kept with the clean-room working files.
