@@ -6,7 +6,7 @@ provides Python versions of widely used R methods (Seurat, SoupX, scDblFinder,
 Monocle, CellChat, limma, ...), each tested against the original R output.
 You do not need R to use it.
 
-> Status: pre-release (0.3.0). Linux, Python 3.12.
+> Status: pre-release (0.3.1). Linux, Python 3.12.
 
 ![ScTidy architecture and workflow: software stack (top) with the tidy core on AnnData/Scanpy and three module domains; complete workflow (bottom) from fq.gz through counting tools to AnnData, the single-cell run as 13 steps or 6 integrated calls, with the optional SoupX and cell-cycle steps drawn dashed in place, and optional downstream analysis branches including trajectory, velocity, cell typing, cell-cell communication and differential expression, each box naming the ScTidy function that runs the method](docs/images/architecture.png)
 
