@@ -298,7 +298,8 @@ def test_hvg_names_scanpy_and_scikit_misc_for_seurat_v3_and_the_consensus_port()
     opening = registry.TEMPLATES['hvg'][0]
     v3, refs = _one('select_highly_variable', {'flavor': 'seurat_v3', 'n_top_genes': 20})
     assert v3.startswith(f'{opening} (ScTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
-    assert _cites_seurat(refs)
+    # Scanpy's seurat_v3 flavour is Scanpy code: it cites Scanpy, not the Seurat edition.
+    assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs and not _cites_seurat(refs)
     dispersion, refs = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
     assert dispersion.startswith(f'{opening} (ScTidy select_highly_variable; Scanpy 9.9) ')
     assert 'scikit-misc' not in dispersion  # recorded for both flavours, used by seurat_v3 only

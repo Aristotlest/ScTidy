@@ -492,12 +492,15 @@ SCALING_SEURAT = ('Expression values were scaled per gene with a native port of 
                   'ScaleData', (), SEURAT)
 # Both HVG flavours run scanpy.pp.highly_variable_genes; seurat_v3 needs
 # scikit-misc (LOESS), whose version is recorded for both flavours.
-HVG_SEURAT_V3 = ('Highly variable genes were selected', ('scanpy', 'scikit-misc'), SEURAT)
+# Scanpy's seurat_v3 flavour is Scanpy code (scikit-misc vst), so it cites Scanpy only,
+# like the default flavour and PCA.
+HVG_SEURAT_V3 = ('Highly variable genes were selected', ('scanpy', 'scikit-misc'),
+                 ('scanpy_wolf2018',))
 # batch_combine='seurat': per-batch Scanpy seurat_v3 rankings merged by a
-# native port of Seurat's split-layer consensus.
+# native port of Seurat's split-layer consensus, so both lineages are cited.
 HVG_SEURAT_CONSENSUS = ('Highly variable genes were selected per batch and combined with a '
                         'native port of the Seurat 6.0.1 FindVariableFeatures split-layer consensus',
-                        ('scanpy', 'scikit-misc'), SEURAT)
+                        ('scanpy', 'scikit-misc'), ('scanpy_wolf2018',) + SEURAT)
 HARMONY_R = ('The embedding was integrated across batches with a native port of R harmony 2.1.0 '
              'RunHarmony', (), ('harmony_korsunsky2019',))
 
