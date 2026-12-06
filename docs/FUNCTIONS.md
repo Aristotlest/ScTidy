@@ -13927,7 +13927,7 @@ pseudobulk = aggregate_pseudobulk(adata, sample_column='sample', groupby='cellty
 check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)
 ```
 
-Builds an intercept + reference-coded condition + requested covariates (+ optional pair fixed effect) design matrix and reports descriptive diagnostics (replication, repeated units, rank deficiency, residual df, incomplete pairs). `full_rank` is not a permission for differential expression. Read-only; no rows are deleted.
+Builds the design matrix of R's `model.matrix(~ covariates + pair + condition)` (intercept, categorical covariates and the optional pair fixed effect, numeric covariates, then the reference-coded condition; factor levels in category order, otherwise sorted, with the first as baseline) and reports descriptive diagnostics (replication, repeated units, rank deficiency, residual df, incomplete pairs). `full_rank` is not a permission for differential expression. Read-only; no rows are deleted.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -13935,10 +13935,10 @@ Builds an intercept + reference-coded condition + requested covariates (+ option
 | `condition` | — | Column of nonempty string condition labels. |
 | `biological_unit` | — | Column of nonempty string biological unit (e.g. donor) IDs; never inferred or added as a fixed effect. |
 | `sample_column` | `'sample_id'` | Column of unique nonempty string sample IDs; used as the design-matrix index. |
-| `categorical_covariates` | `None` | List of string covariate columns, dummy-coded against their first observed level. |
+| `categorical_covariates` | `None` | List of string covariate columns, dummy-coded against their first level (category order, otherwise sorted). |
 | `numeric_covariates` | `None` | List of finite real numeric covariate columns. |
 | `pair_column` | `None` | Optional string column identifying pairs; added as a categorical fixed effect and checked for incomplete pairs. |
-| `reference` | `None` | Observed condition level used as reference; `None` uses the first observed level. |
+| `reference` | `None` | Observed condition level used as reference; `None` uses the first level (category order, otherwise sorted). |
 
 **Returns:** dict with `condition_summary` (`condition`, `n_samples`, `n_biological_units`), `design_matrix` (DataFrame indexed by sample ID), `diagnostics` (`issue`, `severity`, `message`) and `design_info` (`n_samples`, `n_units`, `n_columns`, `rank`, `residual_df`, `full_rank`, `reference`).
 

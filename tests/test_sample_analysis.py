@@ -400,6 +400,18 @@ class DesignTests(unittest.TestCase):
         r = self.check(reference='A')
         self.assertEqual(r['design_matrix']['condition[B]'].tolist(), [0., 0., 1., 1.])
 
+    def test_string_levels_sorted_as_r_factor(self):
+        # Plain strings take R's factor() order (sorted; first level is the baseline), categoricals
+        # their category order; the condition column comes last, as in ~ covariates + condition.
+        s = self.samples().assign(condition=['B', 'B', 'A', 'A'], batch=['y', 'x', 'y', 'x'])
+        r = self.check(s, categorical_covariates=['batch'])
+        self.assertEqual(r['design_info']['reference'], 'A')
+        self.assertEqual(r['condition_summary'].condition.tolist(), ['A', 'B'])
+        self.assertEqual(r['design_matrix'].columns.tolist(), ['intercept', 'batch[y]', 'condition[B]'])
+        s['batch'] = pd.Categorical(s.batch, categories=['y', 'x'])
+        r = self.check(s, categorical_covariates=['batch'], reference='B')
+        self.assertEqual(r['design_matrix'].columns.tolist(), ['intercept', 'batch[x]', 'condition[A]'])
+
     def test_two_conditions_one_sample_each_full_rank_not_inference(self):
         s = self.samples().iloc[[0, 2]]
         r = self.check(s)
@@ -433,7 +445,7 @@ class DesignTests(unittest.TestCase):
         s = self.samples()
         s['patient'] = ['p1', 'p2', 'p1', 'p2']
         r = self.check(s, pair_column='patient', categorical_covariates=['patient'])
-        self.assertEqual(r['design_matrix'].columns.tolist(), ['intercept', 'condition[A]', 'patient[p2]'])
+        self.assertEqual(r['design_matrix'].columns.tolist(), ['intercept', 'patient[p2]', 'condition[A]'])
         self.assertEqual(r['design_info']['rank'], 3)
         self.assertEqual(self.codes(r), {'repeated_biological_units'})
 

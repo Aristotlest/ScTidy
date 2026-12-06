@@ -948,8 +948,8 @@ Signature: `check_sample_design(samples, *, condition, biological_unit, sample_c
 
 The input is a sample table, not a cell table. biological_unit must be given explicitly; passing sample_id means the user explicitly declares that the biological replicate is the sample. patient=sample/library is not assumed by default.
 NA in any requested ID/design column is rejected; condition/categorical/pair must be non-empty strings or string categories; numeric columns must be given explicitly and be finite non-bool real numbers. Duplicate names in the lists, clashes with condition and reuse across types are rejected.
-condition uses only actually observed levels (categoricals are filtered to observed in category order, otherwise first appearance); reference defaults to the first observed level or an explicitly chosen real level.
-Design construction: intercept + condition reference dummies + explicit covariates + pair fixed effects (added only once if already in the categorical list); **no biological_unit fixed effect is added automatically**.
+Factors use only actually observed levels, ordered as R's `factor()` orders them (categoricals in category order, otherwise sorted strings); the first level is the baseline. reference defaults to the first condition level or an explicitly chosen real level.
+Design construction, in the column order of R's `model.matrix(~ covariates + pair + condition)`: intercept + categorical covariates and pair fixed effects (added only once if already in the categorical list) + numeric covariates + condition reference dummies last; **no biological_unit fixed effect is added automatically**. With this layout the DESeq2 route reproduces R's `DESeq(design = ~ unit + condition)` and `~ covariates + condition`, whose ridge term (1e-6 on every coefficient) makes estimates depend on the baseline levels.
 
 A plain dict with exactly four fields:
 

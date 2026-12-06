@@ -4047,6 +4047,7 @@
       "_column",
       "_strings",
       "_levels",
+      "_factor_levels",
       "_support",
       "_float_count_kernel",
       "_count_values_bad_and_max",

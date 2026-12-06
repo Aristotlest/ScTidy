@@ -40,6 +40,14 @@ def _levels(series, observed=False):
     return list(pd.unique(series.dropna()))
 
 
+def _factor_levels(series):
+    # Level order of R's factor(): declared categories (observed only), otherwise sorted strings
+    # (code-point order, R's order in the C locale). The first level is the baseline.
+    if isinstance(series.dtype, pd.CategoricalDtype):
+        return _levels(series, observed=True)
+    return sorted(pd.unique(series.dropna()))
+
+
 def _support(adata, sample_key, groupby, samples, groups, missing):
     _validate(adata)
     if missing not in ('error', 'drop'):
@@ -307,9 +315,12 @@ def check_sample_design(samples, *, condition, biological_unit, sample_column='s
                         pair_column=None, reference=None):
     """Descriptive design diagnostics only; full_rank is NOT permission for DE.
 
-    Intercept + reference-coded condition + explicitly requested covariates +
-    optional pair fixed effect. Biological units are never inferred from cells
-    or automatically added as fixed effects. Schema errors raise; insufficient
+    Columns follow R's model.matrix(~ covariates + pair + condition): intercept,
+    categorical covariates and the optional pair fixed effect, numeric
+    covariates, then the reference-coded condition last. Factor levels are
+    ordered as R's factor() orders them (declared categories, otherwise sorted
+    strings) and the first level is the baseline. Biological units are never
+    inferred from cells or automatically added as fixed effects. Schema errors raise; insufficient
     replication/confounding returns diagnostics without deleting rows.
 
     Parameters
@@ -324,14 +335,16 @@ def check_sample_design(samples, *, condition, biological_unit, sample_column='s
     sample_column : default 'sample_id'
         Column of unique nonempty string sample IDs; used as the design-matrix index.
     categorical_covariates : default None
-        List of string covariate columns, dummy-coded against their first observed level.
+        List of string covariate columns, dummy-coded against their first level (category order,
+        otherwise sorted).
     numeric_covariates : default None
         List of finite real numeric covariate columns.
     pair_column : default None
         Optional string column identifying pairs; added as a categorical fixed effect and checked
         for incomplete pairs.
     reference : default None
-        Observed condition level used as reference; ``None`` uses the first observed level.
+        Observed condition level used as reference; ``None`` uses the first level (category order,
+        otherwise sorted).
 
     Returns
     -------
@@ -369,7 +382,7 @@ def check_sample_design(samples, *, condition, biological_unit, sample_column='s
                 or pd.api.types.is_complex_dtype(col.dtype) or col.isna().any()
                 or not np.isfinite(col.to_numpy(dtype=float)).all()):
             raise ValueError(f'{name} must contain finite real non-bool numeric values')
-    levels = _levels(frame[condition], observed=True)
+    levels = _factor_levels(frame[condition])
     if reference is None:
         reference = levels[0]
     if not isinstance(reference, str) or reference not in levels:
@@ -381,14 +394,15 @@ def check_sample_design(samples, *, condition, biological_unit, sample_column='s
             raise ValueError(f'design column name collision: {name}')
         columns[name] = values
 
-    for level in levels:
-        if level != reference:
-            add(f'{condition}[{level}]', (frame[condition] == level).to_numpy(dtype=float))
     for name in cats:
-        for level in _levels(frame[name], observed=True)[1:]:
+        for level in _factor_levels(frame[name])[1:]:
             add(f'{name}[{level}]', (frame[name] == level).to_numpy(dtype=float))
     for name in nums:
         add(name, frame[name].to_numpy(dtype=float))
+    # The condition comes last, as in DESeq2's ~ covariates + condition.
+    for level in levels:
+        if level != reference:
+            add(f'{condition}[{level}]', (frame[condition] == level).to_numpy(dtype=float))
     design = pd.DataFrame(columns, index=ids)
     rank = int(np.linalg.matrix_rank(design.to_numpy()))
     residual = len(frame) - rank

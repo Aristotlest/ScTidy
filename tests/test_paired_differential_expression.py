@@ -258,9 +258,29 @@ class NumericalTests(unittest.TestCase):
         # two-group Cook heuristic) and contrast, on the genes that pass the count filter.
         self.assertFalse(self.result.attrs['cooks_two_group_heuristic'])
         with tempfile.TemporaryDirectory() as tmp:
-            want, _ = _deseq2_r.deseq2_r(self.pb.X[:, 2:], [0., 1., 0., 0., 0.], .05, tmp,
-                                         x=design.loc[list(meta.sample_id)].to_numpy(dtype=float))
+            want, _ = _deseq2_r.deseq2_r(self.pb.X[:, 2:], (design.columns == 'condition[treated]').astype(float),
+                                         .05, tmp, x=design.loc[list(meta.sample_id)].to_numpy(dtype=float))
         _deseq2_r.compare_route('run_pseudobulk_de paired', self.result.loc[2:, STATS], want, .05, rtol=1e-10)
+
+    @unittest.skipUnless(HAS_R, f'R reference Rscript missing: {_paths.RSCRIPT}')
+    def test_native_matches_r_formula_interface(self):
+        # R DESeq2 1.54.0 with DESeq(design = ~ unit + condition): R codes the subject factor with its
+        # sorted levels (first as baseline) and puts the condition last. The units are listed out of
+        # sorted order here; DESeq2's ridge term (1e-6 on every coefficient) makes the estimates depend
+        # on the baseline, so this fails if the route takes the first-listed unit as baseline.
+        pb = fixture()
+        pb.obs['donor'] = pb.obs['donor'].map({'d0': 'u3', 'd1': 'u1', 'd2': 'u0', 'd3': 'u2'})
+        with warnings.catch_warnings(record=True):
+            result = run(pb)
+        design = pd.DataFrame(**result.attrs['design_matrix'])
+        self.assertEqual(design.columns.tolist(),
+                         ['intercept', 'unit[u1]', 'unit[u2]', 'unit[u3]', 'condition[treated]'])
+        coldata = pd.DataFrame({'unit': pb.obs.donor.to_numpy(), 'condition': pb.obs.condition.to_numpy()})
+        with tempfile.TemporaryDirectory() as tmp:
+            want, _ = _deseq2_r.deseq2_r(pb.X[:, 2:], [0., 0., 0., 0., 1.], .05, tmp, coldata=coldata,
+                                         formula='~ unit + condition')
+        _deseq2_r.compare_route('run_pseudobulk_de paired, R formula', result.loc[2:, STATS], want, .05,
+                                rtol=1e-10)
 
     def test_sample_and_group_keys_are_parameters(self):
         pb = self.pb.copy()

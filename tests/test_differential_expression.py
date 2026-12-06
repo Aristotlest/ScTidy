@@ -245,6 +245,25 @@ class NumericalTests(unittest.TestCase):
         _deseq2_r.compare_route('run_pseudobulk_de independent', self.result.loc[2:, STATS], want, .05,
                                 rtol=1e-10)
 
+    @unittest.skipUnless(HAS_R, f'R reference Rscript missing: {_paths.RSCRIPT}')
+    def test_native_matches_r_formula_with_covariates(self):
+        # R DESeq2 1.54.0 with DESeq(design = ~ batch + age + condition): sorted factor levels with the
+        # first as baseline and the condition last. The batch levels are listed out of sorted order.
+        pb = fixture()
+        pb.obs['batch'] = ['b', 'a'] * 4
+        with warnings.catch_warnings(record=True):
+            result = run(pb, categorical_covariates=['batch'], numeric_covariates=['age'])
+        design = pd.DataFrame(**result.attrs['design_matrix'])
+        self.assertEqual(design.columns.tolist(), ['intercept', 'cat0[b]', 'num0', 'condition[treated]'])
+        self.assertFalse(result.attrs['cooks_two_group_heuristic'])
+        coldata = pd.DataFrame({'batch': pb.obs.batch.to_numpy(), 'age': pb.obs.age.to_numpy(dtype=float),
+                                'condition': pb.obs.condition.to_numpy()})
+        with tempfile.TemporaryDirectory() as tmp:
+            want, _ = _deseq2_r.deseq2_r(pb.X[:, 2:], [0., 0., 0., 1.], .05, tmp, coldata=coldata,
+                                         formula='~ batch + age + condition')
+        _deseq2_r.compare_route('run_pseudobulk_de covariates, R formula', result.loc[2:, STATS], want, .05,
+                                rtol=1e-10)
+
     def test_order_filter_and_schema(self):
         self.assertEqual(self.result.columns.tolist(), ['feature_id'] + STATS + ['passed_filter'])
         self.assertEqual(self.result.feature_id.tolist(), self.pb.var_names.tolist())
