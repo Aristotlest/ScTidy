@@ -90,7 +90,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 
 | Module | Reference (version) | Test | Tolerance |
 | --- | --- | --- | --- |
-| `bulk_limma` | limma 4.0.0, edgeR 5.0.0 via `run_bulk_limma.R` (R 4.6.2) | `tests/test_bulk_limma_r_oracle.py` | rtol 1e-10 |
+| `bulk_limma` | limma 4.0.0, edgeR 5.0.0 via `run_bulk_limma.R` (R 4.6.2) | `tests/test_bulk_limma_r_oracle.py` | rtol 1e-10 (statistics); contrast matrix rtol 1e-7 |
 | Expression filter (`filterByExpr`) | edgeR 5.0.0 (R 4.6.2; same live R run as `bulk_limma`) | `tests/test_bulk_limma_r_oracle.py` | exact |
 | Vendored limma | pylimma 0.3.0 | `tests/test_vendor_limma.py` | exact (opt-in, `SCTIDY_LIMMA_REFERENCE_ROOT`) |
 | TMM / TMMwsp | edgeR 5.0.0 `calcNormFactors(method = "TMM" / "TMMwsp")` (R 4.6.2): automatic and explicit `refColumn`, paired singletons, zero upper quartiles (square-root reference rule), non-default trimming, `doWeighting = FALSE`, `Acutoff` | `tests/test_tmm_r_oracle.py` (structural checks without R: `tests/test_gam_tmm_extensions.py`) | rtol 1e-10, atol 1e-12 (observed max relative 2.2e-16); automatic reference choice exact |
@@ -115,19 +115,19 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | `scoreMarkers` port | scran 1.42.0, scuttle 1.24.0 (R 4.6.2; fixture regenerated 2026-11-30, values identical to the scran 1.34.0 fixture) | `tests/test_score_markers_oracle.py` | rtol 1e-12 |
 | HVG (`vst`) | Seurat 6.0.1 | `tests/test_seurat_vst_oracle.py` | rtol 1e-9 |
 | `LogNormalize` (`normalize_log1p(flavor='seurat')`) | Seurat 6.0.1 | `tests/test_seurat_lognorm_hvg_consensus.py` | bitwise |
-| HVG split-layer consensus (`select_highly_variable(batch_combine='seurat')`) | Seurat 6.0.1, SeuratObject 5.4.0 | `tests/test_seurat_lognorm_hvg_consensus.py` | consensus set exact; order exact given Seurat's per-layer ranks (features with exactly tied variance can swap adjacent positions) |
+| HVG split-layer consensus (`select_highly_variable(batch_combine='seurat')`) | Seurat 6.0.1, SeuratObject 5.4.0 | `tests/test_seurat_lognorm_hvg_consensus.py` | consensus set exact; order: at least 180 of the 200 positions as in Seurat (features with exactly tied variance are ordered by last-bit rounding) |
 | `ScaleData` | Seurat 6.0.1 | `tests/test_scale_data_seurat.py` | atol 1e-10 |
 | Cell-cycle scoring | Seurat 6.0.1 | `tests/test_sc_cell_cycle_oracle.py` | atol 1e-12 |
 | SNN graph and clustering | Seurat 6.0.1, RANN 2.6.3 (R 4.6.2; fixture regenerated 2026-11-30, values identical to the Seurat 5.4.0 fixture) | `tests/test_sc_snn_clustering_oracle.py` | exact |
-| Anchor label transfer (`FindTransferAnchors`/`TransferData`; pcaproject, rpca, cca) | Seurat 6.0.1, RANN 2.6.3, RcppAnnoy 0.0.23 (R 4.6.2; ported from 5.4.0, re-validated) | `tests/test_sc_anchor_transfer.py`, `tests/test_sc_anchor_transfer_filter.py`, `tests/test_sc_anchor_transfer_rpca_cca.py` | atol 1e-10 (embeddings, loadings), 1e-12 (anchor scores); anchors and labels exact |
+| Anchor label transfer (`FindTransferAnchors`/`TransferData`; pcaproject, rpca, cca) | Seurat 6.0.1, RANN 2.6.3, RcppAnnoy 0.0.23 (R 4.6.2; ported from 5.4.0, re-validated) | `tests/test_sc_anchor_transfer.py`, `tests/test_sc_anchor_transfer_filter.py`, `tests/test_sc_anchor_transfer_rpca_cca.py` | atol 2e-10 (embeddings, PCA loadings, weights, prediction scores), 1e-9 (CCA loadings), 1e-12 (anchor scores); anchors and labels exact; against R with default Annoy neighbours: weights within 1e-6, label agreement >= 0.95 |
 | SingleR (`run_singler`, `de.method = "classic"`) | SingleR 2.16.0 (R 4.6.2) | `tests/test_singler_r_oracle.py` | markers per label pair (set and order), labels, pruned labels and cluster names exact; dense scores and `delta.next` bitwise; sparse input atol 1e-13 |
 | UMAP | Seurat 6.0.1 (R 4.6.2) | `tests/test_seurat_umap.py` | structural metrics only |
 | QC report | `run_qc_report.R` (R 4.6.2; Seurat 6.0.1, ggplot2 4.0.4, scuttle 1.24.0) | `tests/test_seurat_qc_report_r_oracle.py` | rtol 1e-10 |
 | `split_by_ident` | original R script (R 4.6.2; Seurat 6.0.1, SeuratObject 5.4.0) | `tests/test_split_by_ident_r_oracle.py` | rtol 1e-14 |
 | `hclust` port | R 4.6.2 `stats::hclust` | `tests/test_r_hclust_oracle.py` | 1e-14 |
-| Plots (UMAP, dot plot, violin, spatial, composition, ...) | ggplot2 4.0.4 `ggplot_build()` of the original R scripts (R 4.6.2; Seurat 6.0.1 where loaded) | `tests/test_cell_type_percentage_r_oracle.py`, `tests/test_clustree_overlay_r_oracle.py`, `tests/test_expression_violin_r_oracle.py`, `tests/test_gsea_gene_trends_r_oracle.py`, `tests/test_pseudotime_composition_r_oracle.py`, `tests/test_pyscenic_plots_r_oracle.py`, `tests/test_seurat_spatial_r_oracle.py`, `tests/test_seurat_umap_dotplot_r_oracle.py` | rtol 1e-10 |
+| Plots (UMAP, dot plot, violin, spatial, composition, ...) | ggplot2 4.0.4 `ggplot_build()` of the original R scripts (R 4.6.2; Seurat 6.0.1 where loaded) | `tests/test_cell_type_percentage_r_oracle.py`, `tests/test_clustree_overlay_r_oracle.py`, `tests/test_expression_violin_r_oracle.py`, `tests/test_gsea_gene_trends_r_oracle.py`, `tests/test_pseudotime_composition_r_oracle.py`, `tests/test_pyscenic_plots_r_oracle.py`, `tests/test_seurat_spatial_r_oracle.py`, `tests/test_seurat_umap_dotplot_r_oracle.py` | rtol 1e-10; GAM trend curves and y ranges within 1e-5 of the R curve range |
 | Script helpers (cluster annotation, gene-ID conversion, marker post-filter, trajectory input sampling) | original R scripts (R 4.6.2; Seurat 6.0.1, OrgDb 3.24.6) | `tests/test_annotation_r_oracle.py`, `tests/test_gene_id_r_oracle.py`, `tests/test_marker_post_filter_r_oracle.py`, `tests/test_trajectory_input_r_oracle.py` | labels, IDs, tables and cell/gene selections exact; marker post-filter scores rtol 1e-13 |
-| Seurat 6 sample-level functions | Seurat 6.0.1, destiny 3.28.0, glmGamPoi 1.26.0, ComplexHeatmap 2.30.0 | `tests/test_seurat6_batch1_r_oracle.py`, `tests/test_seurat6_batch2_r_oracle.py` | rtol 1e-12 / 1e-10 |
+| Seurat 6 sample-level functions | Seurat 6.0.1, destiny 3.28.0, glmGamPoi 1.26.0, ComplexHeatmap 2.30.0 | `tests/test_seurat6_batch1_r_oracle.py`, `tests/test_seurat6_batch2_r_oracle.py` | rtol 1e-12 / 1e-10; trajectory p-values rtol 1e-4 (glmGamPoi `nlminb` stopping tolerance); leverage scores rtol 1e-5 |
 | NicheNet prior `.rds` reader (data only; S4 objects such as Seurat are rejected) | R 4.6.2 `readRDS` | `tests/test_nichenet_prior_rds_oracle.py` | exact |
 
 ### Scoring, ambient RNA, doublets and integration
@@ -135,7 +135,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | Module | Reference (version) | Test | Tolerance |
 | --- | --- | --- | --- |
 | UCell | UCell 2.18.0 | `tests/test_ucell_r_oracle.py` | 1e-12 (correlation tables 1e-9) |
-| Vendored pyUCell | pyUCell 0.8.0 | `tests/test_ucell_vendored.py` | rtol 1e-14 |
+| Vendored pyUCell | pyUCell 0.8.0 | `tests/test_ucell_vendored.py` | rtol 1e-6, atol 1e-7 against pyUCell 0.8.0 (float32 upstream); rtol 1e-14 against a dense mirror of the UCell 2.15 rank rules |
 | Raw-droplet calling (`call_droplet_cells`, multinomial emptyDrops subset) | DropletUtils 1.34.0 (`alpha=Inf`), edgeR 5.0.0 (R 4.6.2; ported from 1.26.0 / 4.4.2 sources) | `tests/test_sc_cell_calling_r_oracle.py` | Good-Turing, ambient profile, LogProb, BH/retain rtol 1e-12; Monte Carlo p-values within 5 SE of the difference + 2/(niters+1); calls at FDR 0.001 identical on strong/null groups |
 | Ambient RNA (clean-room SoupX) | SoupX 1.6.2 (R library configured as `SCTIDY_SOUPX_RLIB`) | `tests/test_ambient_rna_soupx_r_oracle.py` | profile 1e-12, rho 1e-6, subtraction 1e-3, automatic rho within 0.02 (opt-in) |
 | scDblFinder stages | scDblFinder 1.28.0 | `tests/test_scdblfinder_stage_oracle.py` | 1e-9 (CXDS), 1e-12 (threshold cost) |
@@ -155,12 +155,12 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 
 | Module | Reference (version) | Test | Tolerance |
 | --- | --- | --- | --- |
-| GRN / cisTarget / AUCell ports | arboreto 0.1.6, pySCENIC 0.12.1, ctxcore 0.2.0 | `tests/test_regulon_native_oracle.py` | exact |
-| Regulon analysis scripts | original R scripts (R 4.6.2; dplyr 1.2.1, jsonlite 2.0.0) | `tests/test_regulon_*_r_oracle.py` | rtol 1e-10 |
+| GRN / cisTarget / AUCell ports | arboreto 0.1.6, pySCENIC 0.12.1, ctxcore 0.2.0 | `tests/test_regulon_native_oracle.py` | exact; AUC and NES within 1e-12 |
+| Regulon analysis scripts | original R scripts (R 4.6.2; dplyr 1.2.1, jsonlite 2.0.0) | `tests/test_regulon_*_r_oracle.py` | rtol 1e-10; pseudotime p-values rtol 1e-8; paired consistency rtol 1e-7 |
 | AUCell thresholds | AUCell 1.36.0, mixtools 2.0.0.1 (R 4.6.2; fixture regenerated 2026-11-30, values identical to the AUCell 1.28.0 fixture) | `tests/test_sc_aucell_thresholds_oracle.py` | rtol 1e-10 |
-| Elastic net (`glmnet` backend) | glmnet 5.2 (R 4.6.2; frozen fixtures regenerated 2026-11-30 by `benchmarks/glmnet_binomial/exporter.R` and `benchmarks/regulon_elastic_net/exporter.R`, values byte-identical to the glmnet 4.1.10 / R 4.4.3 fixtures) | `tests/test_glmnet_binomial_oracle.py`, `tests/test_regulon_elastic_net_glmnet_oracle.py` | lambda path rtol 1e-10 |
+| Elastic net (`glmnet` backend) | glmnet 5.2 (R 4.6.2; frozen fixtures regenerated 2026-11-30 by `benchmarks/glmnet_binomial/exporter.R` and `benchmarks/regulon_elastic_net/exporter.R`, values byte-identical to the glmnet 4.1.10 / R 4.4.3 fixtures) | `tests/test_glmnet_binomial_oracle.py`, `tests/test_regulon_elastic_net_glmnet_oracle.py` | lambda path rtol 1e-10; coefficients within 5e-3 of the largest coefficient per lambda, deviance ratio 1e-4, intercept 2e-2, cross-validated deviance mean 0.05 and SD 0.02 (bounded by glmnet's convergence threshold 1e-7) |
 | Clean-room `glmnet` IRLS | glmnet 5.2 (R 4.6.2) | `tests/test_glmnet_irls_r_oracle.py` | KKT residual ≤ 1e-7, relative ≤ 1e-5 |
-| Clean-room kernel PLS | pls 2.9.0 | `tests/test_kernel_pls_r_oracle.py` | invariants ≤ 1e-10 |
+| Clean-room kernel PLS | pls 2.9.0 | `tests/test_kernel_pls_r_oracle.py` | relative to the largest R value: ≤ 1e-10 (fitted values, coefficients and invariants), per component ≤ 1e-8 (up to 10 components) and ≤ 1e-6 |
 | CellPhoneDB | CellPhoneDB 5.0.1 | `tests/test_cellphonedb_native_oracle.py` | exact |
 | CellChat communication core (`infer_cellchat_communication`) | CellChat 2.2.0.9001 (commit 75253cd; port adapted from 2.2.0 / 623f48f) | `tests/test_sc_cellchat_r_oracle.py` | triMean/mean group averages, prob, pathway sums, network weights rtol 1e-12, counts exact; p-values identical with R's permutations injected; NumPy-RNG p-values within 5 SE of the difference + 2/nboot, calls outside that band of 0.05 identical |
 | CellChat DB import/selection (`select_cellchat_resource`, `infer_cellchat_native`) | CellChat 2.2.0.9001 (commit 75253cd; selection code identical to 623f48f) | `tests/test_sc_cellchat_db_selection.py` | rtol 1e-10, atol 1e-12 (frozen R exports; external artefacts located by `SCTIDY_CELLCHAT_DB_ARTIFACTS`) |
@@ -169,16 +169,16 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | SCTransform | sctransform 0.4.3, glmGamPoi 1.26.0 (ported from 0.4.2 / 1.18.0 sources; see `docs/SPATIAL_SCT.md`) | `tests/test_spatial_sct*.py` | stage-specific, e.g. rtol 0.03 (opt-in) |
 | glmGamPoi `overdispersion_mle` / `glm_gp(~1, offset)` and R `nlminb` (exact ports) | glmGamPoi 1.26.0, matrixStats 1.5.0, R 4.6.2 `stats::nlminb` (PORT) | `tests/test_glmgampoi_overdisp_exact.py`; fixed-Mu and offset/v2 cases of `tests/test_spatial_sct_fixed_controls.py` | bitwise: 27 `nlminb` cases (par, objective, iterations, evaluations, message), 240 synthetic genes, a two-bin 600-gene `glm_gp` fit; Visium 2,000 step-1 genes (opt-in capture); fixed_controls fit/raw rtol 1e-10, residuals atol 1e-10, corrected counts exact |
 | Seurat SCTransform facade (`run_sctransform`, `ScTidyObject.SCTransform`) | Seurat 6.0.1 `SCTransform(vst.flavor = "v2")`, sctransform 0.4.3, glmGamPoi 1.26.0 (live R 4.6.2 oracle) | `tests/test_sc_sctransform_r_oracle.py`, `tests/test_sc_sctransform_contract.py` | sampled step-1 cells/genes, row statistics, VariableFeatures set and order exact; with R's fitted parameters residual mean/variance, scale.data and corrected counts bitwise; end to end in all 7 configurations rtol 0.03 (theta, intercept, residual mean/variance, scale.data; observed max relative difference 1.2e-14), corrected counts atol 1 (observed 0); dispersion by the exact glmGamPoi 1.26.0 / R 4.6.2 `nlminb` port, see `docs/SPATIAL_SCT.md` (opt-in) |
-| RCTD | spacexr 2.2.1 | `tests/test_spatial_rctd_*.py` (exact QP + L1 stopping and R RNG replay: `tests/test_spatial_rctd_exact_r_oracle.py`, `tests/test_spatial_rctd_qp.py`; `Reference(min_UMI = 100)` population: `tests/test_spatial_rctd_reference_umi_r_oracle.py`) | fixed sigma: full/doublet weights atol 1e-9, identical doublet classes/pairs, bulk weights rtol 1e-9; end to end with the same `set.seed`: identical sigma-fit spots, entry subsets (sha256), sigma history and final sigma, profiles rtol 1e-9, weights atol 1e-9 (opt-in); reference population: same cell counts, raw profiles rtol 1e-12, same error conditions; frozen/live R fixtures atol 1e-10 (15-digit R values) or 1e-9 (9-digit or CSV-rounded R values) |
+| RCTD | spacexr 2.2.1 | `tests/test_spatial_rctd_*.py` (exact QP + L1 stopping and R RNG replay: `tests/test_spatial_rctd_exact_r_oracle.py`, `tests/test_spatial_rctd_qp.py`; `Reference(min_UMI = 100)` population: `tests/test_spatial_rctd_reference_umi_r_oracle.py`) | fixed sigma: full/doublet weights atol 1e-9, identical doublet classes/pairs, bulk weights rtol 1e-9; end to end with the same `set.seed`: identical sigma-fit spots, entry subsets (sha256), sigma history and final sigma, profiles rtol 1e-9, weights atol 1e-9 (opt-in); reference population: same cell counts, raw profiles rtol 1e-12, same error conditions; frozen/live R fixtures atol 1e-10 (15-digit R values) or 1e-9 (9-digit or CSV-rounded R values); singlet scores to 6 decimal places (R output has 7 significant digits) |
 
 ### Trajectories and GAM
 
 | Module | Reference (version) | Test | Tolerance |
 | --- | --- | --- | --- |
-| Monocle 2 ports | monocle 2.42.0, VGAM 1.1.14, mgcv 1.9-5, DDRTree 0.1.6 (R 4.6.2) | `tests/test_monocle2_*_r_oracle.py`, `tests/test_monocle_trajectory_r_oracle.py` | rtol 1e-12; p/q values atol 2e-7 |
-| Monocle 3 ports | monocle3 1.4.27 (R 4.6.2) | `tests/test_monocle3_r_oracle.py` | rtol 1e-7 |
+| Monocle 2 ports | monocle 2.42.0, VGAM 1.1.14, mgcv 1.9-5, DDRTree 0.1.6 (R 4.6.2) | `tests/test_monocle2_*_r_oracle.py`, `tests/test_monocle_trajectory_r_oracle.py` | rtol 1e-12; p/q values rtol 1e-7, atol 2e-7 |
+| Monocle 3 ports | monocle3 1.4.27 (R 4.6.2) | `tests/test_monocle3_r_oracle.py` | rtol 1e-7, atol 1e-8 |
 | DDRTree | DDRTree 0.1.5 sources (R and C++ identical to 0.1.6) | `tests/test_ddrtree.py`, `tests/test_ddrtree_reference.py` | analytic and structural checks only |
-| GAM (`cs` smooth, REML) | mgcv 1.9-5, R 4.6.2 (all frozen full-fit references, regenerated 2026-11-30) | `tests/test_gam_*.py` | fit ≤ 1e-5 × sd(y), EDF 1e-4, lambda relative 1e-3 |
+| GAM (`cs` smooth, REML) | mgcv 1.9-5, R 4.6.2 (all frozen full-fit references, regenerated 2026-11-30) | `tests/test_gam_*.py` | fit ≤ 1e-5 × sd(y), EDF 1e-4, lambda relative 1e-3 on the reproduced cases; public fits with k 31–99: fit ≤ 2e-3 × sd(y), EDF 5e-2; lambda above 1e12 not reproduced |
 
 Version notes as recorded in the sources:
 
