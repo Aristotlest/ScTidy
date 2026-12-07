@@ -1020,18 +1020,12 @@
   },
   "_pandas_methods": {
     "public": {
-      "TidyAccessor": {
-        "kind": "class",
-        "constructor": "self, frame",
-        "methods": {},
-        "props": []
-      },
       "register": ""
     },
     "private": [
       "_peek",
       "_forwarder",
-      "_passthrough_codes"
+      "_attach"
     ],
     "internal_from_imports": {
       "_boundary": [

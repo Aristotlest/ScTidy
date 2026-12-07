@@ -1,4 +1,4 @@
-"""ScTidyDict, the sctidy_io boundary decorator and the df.tidy accessor."""
+"""ScTidyDict, the sctidy_io boundary decorator and the df.f_<verb> methods."""
 import json
 import pickle
 
@@ -129,14 +129,14 @@ def test_caller_scope_skips_the_boundary_frame():
     assert env_of_caller(pd.DataFrame())['marker'] == 'caller-local'
 
 
-# --------------------------------------------------------------------------- df.tidy
-def test_tidy_accessor_matches_function_form():
+# --------------------------------------------------------------------------- df.f_<verb>
+def test_f_verbs_match_function_form():
     df = pd.DataFrame({'a': [1, 2, 3, 4], 'g': list('xxyy')})
-    pd.testing.assert_frame_equal(df.tidy.filter('a > 1'), verbs.filter(df, 'a > 1'))
-    pd.testing.assert_frame_equal(df.tidy.mutate(b='a * 2'), verbs.mutate(df, b='a * 2'))
-    pd.testing.assert_frame_equal(df.tidy.group_by('g').summarise(m='a.mean()'),
+    pd.testing.assert_frame_equal(df.f_filter('a > 1'), verbs.filter(df, 'a > 1'))
+    pd.testing.assert_frame_equal(df.f_mutate(b='a * 2'), verbs.mutate(df, b='a * 2'))
+    pd.testing.assert_frame_equal(df.f_group_by('g').summarise(m='a.mean()'),
                                   verbs.summarise(df, by='g', m='a.mean()'))
-    pd.testing.assert_frame_equal(df.tidy.rename({'a': 'A'}), verbs.rename(df, {'a': 'A'}))
+    pd.testing.assert_frame_equal(df.f_rename({'a': 'A'}), verbs.rename(df, {'a': 'A'}))
     assert list(df.columns) == ['a', 'g']                  # input untouched
     assert df.filter(['a']).columns.tolist() == ['a']      # pandas' own filter unchanged
 
@@ -144,21 +144,33 @@ def test_tidy_accessor_matches_function_form():
 cut = 100   # module global that must NOT win over the caller's local below
 
 
-def test_tidy_accessor_resolves_caller_names():
+def test_f_verbs_resolve_caller_names():
     df = pd.DataFrame({'a': [1, 2, 3, 4]})
     cut = 2
-    assert df.tidy.filter('a > @cut')['a'].tolist() == [3, 4]
-    assert [df.tidy.filter('a > @cut') for _ in range(1)][0].shape == (2, 1)
+    assert df.f_filter('a > @cut')['a'].tolist() == [3, 4]
+    assert [df.f_filter('a > @cut') for _ in range(1)][0].shape == (2, 1)
 
     def inner():
         cut = 3
-        return df.tidy.filter('a > @cut')
+        return df.f_filter('a > @cut')
     assert inner()['a'].tolist() == [4]
 
 
-def test_tidy_accessor_resolves_names_through_the_boundary():
+def test_f_verbs_resolve_names_through_the_boundary():
     @sctidy_io
     def keep_above(df, threshold):
-        return df.tidy.filter('a > @threshold')
+        return df.f_filter('a > @threshold')
     df = pd.DataFrame({'a': [1, 2, 3]})
     assert keep_above(df, 1)['a'].tolist() == [2, 3]
+
+
+def test_f_verbs_chain_and_cover_every_table_verb():
+    from sctidy._pandas_methods import TABLE_VERBS
+    df = pd.DataFrame({'a': [3, 1, 2, 4], 'g': list('xyxy')})
+    cut = 1
+    out = df.f_filter('a > @cut').f_arrange('a').f_rename({'a': 'A'}).f_slice_head(2)
+    assert type(out) is pd.DataFrame and out['A'].tolist() == [2, 3]
+    for verb in TABLE_VERBS:
+        method = getattr(pd.DataFrame, 'f_' + verb)
+        assert method._sctidy_verb == verb and callable(getattr(verbs, verb))
+    assert not hasattr(pd.DataFrame, 'tidy') and not hasattr(pd.Series, 'f_filter')

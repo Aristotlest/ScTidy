@@ -46,8 +46,8 @@ class PandasPeekMethodTests(unittest.TestCase):
                   'print("pandas" in sys.modules, "anndata" in sys.modules)\n'
                   'import pandas as pd\n'
                   'sctidy.load_10x_samples\n'
-                  'print(hasattr(pd.DataFrame, "peek"), hasattr(pd.Series, "peek"))')
-        self.assertEqual(out.splitlines(), ['False False', 'True True'])
+                  'print(hasattr(pd.DataFrame, "peek"), hasattr(pd.Series, "peek"), hasattr(pd.DataFrame, "f_filter"))')
+        self.assertEqual(out.splitlines(), ['False False', 'True True True'])
         # ScTidyObject use registers it too
         out = run('import pandas as pd\nfrom sctidy.sc_tidy_object import ScTidyObject\n'
                   'print(hasattr(pd.DataFrame, "peek"))')
@@ -60,6 +60,16 @@ class PandasPeekMethodTests(unittest.TestCase):
                   '    import sctidy\n'
                   'print(pd.DataFrame().peek(), any("already has a peek" in str(x.message) for x in w))')
         self.assertEqual(out, 'other True')
+
+    def test_existing_f_verb_not_replaced(self):
+        out = run('import warnings\nimport pandas as pd\npd.DataFrame.f_filter = lambda self, *a: "other"\n'
+                  'with warnings.catch_warnings(record=True) as w:\n'
+                  '    warnings.simplefilter("always")\n'
+                  '    import sctidy\n'
+                  'df = pd.DataFrame({"a": [1, 2]})\n'
+                  'print(df.f_filter("a > 1"), len(df.f_arrange("a")),\n'
+                  '      any("already has f_filter" in str(x.message) for x in w))')
+        self.assertEqual(out, 'other 2 True')
 
 
 if __name__ == '__main__':

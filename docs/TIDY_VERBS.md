@@ -127,21 +127,25 @@ value functions (`case_when`, `recode`, `coalesce`, `str_c`, `lit`, `n`), select
 not re-export `np`, `pd` or other helpers. The selectors do not clash with
 builtins, NumPy or pandas. The verbs are not top-level `sctidy` names.
 
-On a pandas DataFrame the table verbs are also available as methods under
-`df.tidy` (registered once sctidy and pandas are loaded), so they never shadow
-pandas' own `filter`, `rename`, `count` or `join`:
+On a pandas DataFrame the table verbs are also methods with an `f_` prefix
+(attached once sctidy and pandas are loaded), so they never shadow pandas' own
+`filter`, `rename`, `count` or `join`. Each returns a new DataFrame, so calls
+chain:
 
 ```python
 cut = 0.1
-markers.tidy.filter("pct_1 > @cut").tidy.arrange(tv.desc("avg_log2FC"))
-markers.tidy.group_by("cluster").summarise(n_genes=("gene", "size"))
+markers.f_filter("pct_1 > @cut").f_arrange(tv.desc("avg_log2FC")).f_slice_head(10)
+markers.f_group_by("cluster").summarise(n_genes=("gene", "size"))
 ```
 
-`df.tidy.<verb>(...)` is exactly `tv.<verb>(df, ...)`, including `@name`
-lookup in the caller's scope. Available: `filter`, `arrange`, `select`,
-`mutate`, `count`, `group_by`, `summarise`, `distinct`, `rename`,
-`slice_head`, `slice_sample`, `join`, `separate`, `unite`, `bind_rows`,
-`pivot_longer`, `pivot_wider`, `set_group_order`.
+`df.f_<verb>(...)` is exactly `tv.<verb>(df, ...)`, including `@name` lookup
+in the caller's scope. `f_group_by` returns a `GroupedFrame`, which continues
+with its own `summarise`, `count` or `ungroup` (no prefix). Available:
+`f_filter`, `f_arrange`, `f_select`, `f_mutate`, `f_count`, `f_group_by`,
+`f_summarise`, `f_distinct`, `f_rename`, `f_slice_head`, `f_slice_sample`,
+`f_join`, `f_separate`, `f_unite`, `f_bind_rows`, `f_pivot_longer`,
+`f_pivot_wider`, `f_set_group_order`. An existing pandas attribute of the same
+name is never replaced (a `UserWarning` names it). `df.peek()` keeps its name.
 
 ## Expressions and `@` variables
 
