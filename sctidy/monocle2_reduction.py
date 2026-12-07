@@ -18,6 +18,7 @@ from threadpoolctl import threadpool_limits
 from sctidy.monocle2_preprocessing import _ids, _integer, _number, _flag
 from sctidy.monocle2_models import _formula, _aligned_vector
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['variance_stabilize_monocle2_expression', 'prepare_monocle2_expression',
            'reduce_monocle2_dimension']
@@ -137,6 +138,7 @@ def variance_stabilize_monocle2_expression(expression, *, asympt_disp, extra_poi
     return result
 
 
+@sctidy_io
 @single_threaded
 def prepare_monocle2_expression(expression, metadata, *, size_factors=None,
         normalization_method='log', asympt_disp=None, extra_pois=None, relative_expression=True,
@@ -278,6 +280,7 @@ def prepare_monocle2_expression(expression, metadata, *, size_factors=None,
             residual_policy='retain actual Intercept; no-intercept removes all effects'))
 
 
+@sctidy_io
 @single_threaded
 def reduce_monocle2_dimension(prepared, *, method='ICA', n_components=2,
         random_seed=42, n_dims=50, algorithm='parallel', fun='logcosh', alpha=1.,

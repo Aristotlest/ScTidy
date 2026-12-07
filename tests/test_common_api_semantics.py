@@ -84,6 +84,7 @@ def test_facade_real_copy_inplace_and_default_signature(index, stages):
     old = base.copy()
     # Newer annotation/QC APIs accept the wrapper directly; others are native-only.
     direct = func(base, **options)
+    direct = direct.adata if isinstance(direct, ScTidyObject) else direct   # boundary-wrapped APIs
     wrapped = getattr(ScTidyObject(base), method)(**options)
     assert isinstance(wrapped, ScTidyObject)
     assert wrapped.adata is not base

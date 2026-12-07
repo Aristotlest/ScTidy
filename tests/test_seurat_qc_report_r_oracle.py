@@ -435,11 +435,11 @@ def test_filter_seurat_qc_matches_r(oracle, name):
 def test_filter_seurat_qc_object_only_and_inplace(oracle):
     a, want = oracle
     obj = _quiet(filter_qc_mad, a, **_py_kw(DESIGN), return_table=False)
-    assert isinstance(obj, ad.AnnData)
+    assert isinstance(obj, ScTidyObject)
     assert obj.obs_names.tolist() == want['filter_object']['kept']
     b = a.copy()
     same = _quiet(filter_qc_mad, b, **_py_kw(DESIGN), return_table=False, inplace=True)
-    assert same is b and b.obs_names.tolist() == want['filter_object']['kept']
+    assert same.adata is b and b.obs_names.tolist() == want['filter_object']['kept']
 
 
 def _preview_rows(text):

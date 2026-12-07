@@ -39,7 +39,7 @@ def test_copy_outputs_record_and_inputs_untouched():
     query, ref, truth = _pair()
     qb, rb = query.copy(), ref.copy()
     out = _run(query, ref)
-    assert isinstance(out, ad.AnnData) and out is not query
+    assert isinstance(out, ScTidyObject) and out.adata is not query
     for c in ('singler_labels', 'singler_pruned_labels', 'singler_delta_next'):
         assert c in out.obs and c not in query.obs
     assert list(out.obs['singler_labels'].cat.categories) == sorted(set(ref.obs.cell_type))
@@ -76,7 +76,7 @@ def test_return_types_and_predictions_table():
 
 def test_inplace_overwrite_key_and_wrapper():
     query, ref, _ = _pair()
-    assert _run(query, ref, inplace=True) is query and 'singler_labels' in query.obs
+    assert _run(query, ref, inplace=True).adata is query and 'singler_labels' in query.obs
     with pytest.raises(ValueError, match='overwrite=True'):
         _run(query, ref, inplace=True)
     _run(query, ref, inplace=True, overwrite=True, prune=False)

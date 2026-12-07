@@ -6,8 +6,10 @@ import numpy as np
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_complex_dtype, is_numeric_dtype
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 
+@sctidy_io
 @single_threaded
 def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0,
               random_seed=123, error=1e-5, max_iter=1000, memory_budget_mb=512):

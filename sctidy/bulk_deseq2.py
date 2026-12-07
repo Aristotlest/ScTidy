@@ -7,6 +7,7 @@ import pandas as pd
 from sctidy._threads import single_threaded
 from sctidy.bulk_limma import (_bulk_frames, _check_deg_options, _check_label_cutoffs,
                                _expression_volcano, _ids)
+from sctidy._boundary import sctidy_io
 
 __all__ = ['run_bulk_deseq2']
 
@@ -53,6 +54,7 @@ def _parse_comparisons(comparisons, levels):
     return pairs
 
 
+@sctidy_io
 @single_threaded
 def run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit,
                     log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr',

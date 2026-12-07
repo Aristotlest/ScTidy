@@ -65,6 +65,8 @@ def _summary_rows(adata):
 
 
 _register_pandas_methods()   # df.peek() once ScTidyObject is in use
+from sctidy._h5ad_io import register as _register_h5ad_io
+_register_h5ad_io()          # ScTidyDict in uns writable by anndata's h5ad/zarr writers
 
 
 class ScTidyObject:
@@ -700,7 +702,21 @@ class ScTidyObject:
         --------
         >>> obj.write_h5ad('cleaned.h5ad')
         """
-        self._adata.write_h5ad(filename, **kwargs)
+        from sctidy._h5ad_io import register
+        if register():                       # anndata writes ScTidyDict as dict
+            self._adata.write_h5ad(filename, **kwargs)
+            return
+        from sctidy._boundary import plain_dicts   # fallback: registry unavailable
+        uns = self._adata.uns
+        plain = plain_dicts(dict(uns))
+        if all(plain[k] is v for k, v in uns.items()):
+            self._adata.write_h5ad(filename, **kwargs)
+            return
+        self._adata.uns = plain
+        try:
+            self._adata.write_h5ad(filename, **kwargs)
+        finally:
+            self._adata.uns = uns
 
     def validate(self, strict=False):
         """Checks the AnnData and the ``uns['sctidy']`` registry.

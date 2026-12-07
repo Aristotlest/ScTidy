@@ -14,6 +14,7 @@ from sctidy._glmnet_binomial import GlmnetConvergenceWarning, cv_glmnet_binomial
 from sctidy.sc_regulon_io import _positive_int
 from sctidy.sc_regulon_specificity import _inputs, _bound
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 _REPEAT = ['cell_group', 'enet_repeat', 'regulon', 'enet_coef']
@@ -161,6 +162,7 @@ def _glmnet_one(group, ri, x, y, s, ids, varying, nfolds, rng, alpha, selection_
     return reason if reason is not None else np.asarray(fit['coef'], dtype=float)
 
 
+@sctidy_io
 @single_threaded
 def select_pyscenic_elastic_net(auc, metadata, *, cell_type_column='celltype',
         sample_column='sample_id', alpha=.5, n_folds=3, n_repeats=5,

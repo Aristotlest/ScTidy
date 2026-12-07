@@ -7,6 +7,7 @@ from sctidy._vendor.limma import voom, lm_fit, contrasts_fit, e_bayes
 from sctidy._vendor.tmm import tmm_normalization, filter_by_cpm
 from sctidy._vendor.expression_filter import filter_by_expr, required_sample_support
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ["as_expression_matrix", "run_bulk_limma", "run_bulk_limma_expression",
            "run_bulk_limma_design"]
@@ -144,6 +145,7 @@ def _check_deg_options(log2_fc_cutoff, p_value_cutoff, p_value_column):
     _check_p_options(p_value_cutoff, p_value_column)
 
 
+@sctidy_io
 @single_threaded
 def run_bulk_limma(counts, samples=None, comparisons=None, *, condition,
                    biological_unit, tmm_reference_sample=None,
@@ -513,6 +515,7 @@ def _check_label_cutoffs(label_up, label_down):
             raise ValueError(f'{name} must be None or a finite nonnegative real scalar')
 
 
+@sctidy_io
 @single_threaded
 def run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons=None, *,
                               gene_column=None, sample_column='sample_id',
@@ -691,6 +694,7 @@ def _expression_tables(fit, genes, names, p_value_column, p_value_cutoff, log2_f
     return tables
 
 
+@sctidy_io
 @single_threaded
 def run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False,
                           log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05,

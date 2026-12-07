@@ -15,6 +15,7 @@ from scipy.special import logsumexp
 from sklearn.cluster import KMeans
 from sklearn.exceptions import ConvergenceWarning
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _integer(value, name, minimum, maximum=None):
@@ -135,6 +136,7 @@ def _update(x, r, laplacian, dimensions, lambda_, gamma):
     return w, z, y
 
 
+@sctidy_io
 @single_threaded
 def ddrtree(x, *, dimensions=2, n_centers=None, max_iter=20, sigma=1e-3,
             lambda_value=None, gamma=10.0, tol=1e-3, random_seed=42,

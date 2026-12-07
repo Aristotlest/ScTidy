@@ -13,6 +13,7 @@ from scipy.special import xlogy
 
 from sctidy.single_cell import _copy_metadata
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 _FIELDS = ('cell_id', 'composition_bin', 'composition_group_id',
@@ -271,6 +272,7 @@ def _spec(k, counts, m, cuts, assignments, identity, levels, auto_merge):
                 source_identity=_copy_metadata(identity), group_order=list(levels))
 
 
+@sctidy_io
 @single_threaded
 def select_pseudotime_composition_bins(data, *, pseudotime_column, groupby,
                                       sample_column=None, bin_candidates=None,
@@ -392,6 +394,7 @@ def select_pseudotime_composition_bins(data, *, pseudotime_column, groupby,
     return result
 
 
+@sctidy_io
 @single_threaded
 def compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, groupby,
                                                   sample_column=None, bin_candidates=None,
@@ -458,6 +461,7 @@ def compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, g
                                'is limited by the initial-bin grid.')}
 
 
+@sctidy_io
 @single_threaded
 def apply_pseudotime_composition_bins(data, *, binning, pseudotime_column, groupby,
                                      sample_column=None, group_order=None):

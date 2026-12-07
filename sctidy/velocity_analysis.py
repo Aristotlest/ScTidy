@@ -12,6 +12,7 @@ import pandas as pd
 from scipy import sparse
 from sctidy._api_utils import single_cell_only
 from sctidy._threads import SKIP_PACKAGE_FRAMES, require_single_thread, single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _model_int(value, name, minimum=1, maximum=None):
@@ -449,7 +450,7 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     Sources are X or layer:<key>, never raw. Validation covers effective selected
     cells/features only (original dtypes and pre-consolidation stored entries).
     Target original order is authoritative; donor extras are allowed. Barcode maps
-    are plain dicts from original donor IDs to target IDs; unmapped IDs are unchanged.
+    are dicts from original donor IDs to target IDs; unmapped IDs are unchanged.
     Inherited graphs/results remain present but require scientific reassessment.
 
     Parameters
@@ -521,8 +522,8 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     requested_rows, requested_cols = rows.copy(), cols.copy()
     if barcode_map is None:
         barcode_map = {}
-    if type(barcode_map) is not dict:
-        raise TypeError('barcode_map must be a plain dict of donor ID -> target ID')
+    if not isinstance(barcode_map, dict):
+        raise TypeError('barcode_map must be a dict of donor ID -> target ID')
     _ids(barcode_map.keys(), 'barcode_map donor IDs')
     _ids(barcode_map.values(), 'barcode_map target IDs')
     if (not pd.Index(list(barcode_map)).isin(donor.obs_names).all()
@@ -718,6 +719,7 @@ def _plot_velocity_one(work, color, plot, basis_name, figsize, smooth, min_mass)
         return sc.pl.embedding(work, basis=basis_name, color=color, show=False)
 
 
+@sctidy_io
 @single_threaded
 def plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0):
     """Draw scVelo velocity plots on a detached copy; never show, save or mutate input.
@@ -774,6 +776,7 @@ def plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.
     return axes[color] if isinstance(color, str) else axes
 
 
+@sctidy_io
 @single_threaded
 def plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.0,
                          time_cmap='coolwarm'):
@@ -882,6 +885,7 @@ def _batch_write_h5ad(adata, destination):
             os.unlink(tmp)
 
 
+@sctidy_io
 @single_threaded
 def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1,
                        random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30,
@@ -947,7 +951,7 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
     """
     from pathlib import Path
     from sctidy.sc_tidy_object import ScTidyObject
-    if type(datasets) is not dict or not datasets:
+    if not isinstance(datasets, dict) or not datasets:
         raise TypeError('datasets must be a nonempty dict of dataset_id -> AnnData/ScTidyObject')
     for key, value in datasets.items():
         if not isinstance(key, str) or not key.strip():
@@ -962,7 +966,7 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
         raise ValueError('annotation_column must be None or a nonblank obs column name')
     destinations = {}
     if output_h5ad is not None:
-        if type(output_h5ad) is not dict or not output_h5ad:
+        if not isinstance(output_h5ad, dict) or not output_h5ad:
             raise TypeError('output_h5ad must be None or a nonempty dict of dataset_id -> path')
         unknown = [k for k in output_h5ad if k not in datasets]
         if unknown:

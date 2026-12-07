@@ -12,6 +12,7 @@ import pandas as pd
 
 from sctidy._monocle2_ext_common import EXTENSION_NOTE, check_n_jobs, check_trajectory, parallel_map
 from sctidy._r_stats import p_adjust_bh
+from sctidy._boundary import sctidy_io
 
 _FAILURES = (ValueError, RuntimeError, ArithmeticError, np.linalg.LinAlgError)
 
@@ -35,6 +36,7 @@ def _one_branch_point(task):
                 n_branch_cells=len(dataset['cell_ids']))
 
 
+@sctidy_io
 def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_function, branch_points=None,
                                         size_factors=None, gene_ids=None, cell_ids=None,
                                         progenitor_method='duplicate', stretch=True, count_mode='integer',

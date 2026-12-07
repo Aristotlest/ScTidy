@@ -67,7 +67,7 @@ def test_rctd_metadata_copy_and_collision():
     assert 'RCTD_weight_A' in result['spatial'].obs and 'RCTD_cell_type' not in a.obs
     with pytest.raises(ValueError, match='metadata already exists'):
         run(r, result['spatial'], return_type='spatial', overwrite=False)
-    assert run(r, a, return_type='spatial', inplace=True) is a
+    assert run(r, a, return_type='spatial', inplace=True).adata is a
 
 
 def test_embedding_layout_draw_agg():

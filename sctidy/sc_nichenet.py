@@ -32,6 +32,7 @@ from sctidy._api_utils import check_retired_stat_columns, require_single_cell
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_mean, r_quantile7
+from sctidy._boundary import sctidy_io
 
 NICHENETR_VERSION = '2.2.1.1'
 NICHENETR_COMMIT = '66f90d5'
@@ -660,6 +661,7 @@ def _cells(labels, values):
 # --------------------------------------------------------------------------
 # one-shot workflow
 # --------------------------------------------------------------------------
+@sctidy_io
 @single_threaded
 def run_nichenet(data, *, source, groupby, receiver, condition_column, condition_oi,
                  condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None,
@@ -1106,6 +1108,7 @@ def _average_expression(csc_expm1, labels, groups):
     return np.column_stack(columns) if columns else np.zeros((csc_expm1.shape[1], 0))
 
 
+@sctidy_io
 @single_threaded
 def generate_info_tables(data, *, source, groupby, senders_oi, receivers_oi, lr_network_filtered,
                          condition_column=None, condition_oi=None, condition_reference=None,

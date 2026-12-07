@@ -14,6 +14,7 @@ from sctidy.sc_integration import _copy_uns
 from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping
 from sctidy.single_cell import _ids, _validate, _columns, get_expression, set_metadata
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 _FIELDS = ['winning_label', 'predicted_label', 'vote_support', 'vote_margin', 'assigned']
 _KEY = 'sctidy_label_prediction'
@@ -393,6 +394,7 @@ def _mapping_dense(matrix):
             else np.array(matrix, dtype=np.float64, copy=True))
 
 
+@sctidy_io
 @single_threaded
 def fit_reference_mapping(reference, *, label_column, source, genes, expression_scale,
                           n_components=20, random_seed=0, max_dense_bytes=268435456):
@@ -480,6 +482,7 @@ def fit_reference_mapping(reference, *, label_column, source, genes, expression_
                             max_dense_bytes=limit))
 
 
+@sctidy_io
 @single_threaded
 def map_query_labels(query, *, reference_model, source, expression_scale, k=15,
                      min_support=None, max_distance=None, batch_size=256,

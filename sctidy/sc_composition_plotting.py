@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from sctidy.sc_embedding_plotting import _colors, _facet_values
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 # ggplot2 .pt: text size in mm -> points.
 _PT = 72.27 / 25.4
@@ -40,6 +41,7 @@ def _levels(order, observed):
     return [x for x in order if x in seen] + [x for x in observed if x not in set(order)]
 
 
+@sctidy_io
 @single_threaded
 def prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *,
                                         group_order=None, cell_type_order=None, facet_column=None):

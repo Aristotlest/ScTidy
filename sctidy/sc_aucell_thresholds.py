@@ -24,6 +24,7 @@ from scipy.special import ndtri
 from sctidy.sc_cell_cycle import _RRandom
 from sctidy._r_stats import r_mean, r_quantile7
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['explore_aucell_thresholds']
 
@@ -521,6 +522,7 @@ def _assign_threshold(name, auc, rng, threshold_p_value, smallest_pop_percent, d
     return selected, method, comment, candidates
 
 
+@sctidy_io
 @single_threaded
 def explore_aucell_thresholds(auc, *, random_seed=1, threshold_p_value=0.01, smallest_pop_percent=0.25,
                               dens_adjust=2.0):

@@ -1516,6 +1516,8 @@ backup = obj.copy()
 
 Writes the wrapped AnnData to an `.h5ad` file (`AnnData.write_h5ad`); explicit save only.
 
+`ScTidyDict` values stored in `uns` (for example `obj.uns['qc'] = qc`) are written as plain dicts and read back as `dict`; sctidy registers `ScTidyDict` with anndata's h5ad/zarr writers, so `obj.adata.write_h5ad`, `write_zarr` and `scanpy.write` accept them too.
+
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `filename` | — | Output path. |

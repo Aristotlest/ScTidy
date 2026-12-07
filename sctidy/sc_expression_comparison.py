@@ -11,6 +11,7 @@ from scipy import sparse
 
 from sctidy.single_cell import get_expression
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _key(value, *, missing=False):
@@ -238,6 +239,7 @@ def _summarize(a, *, source, masks, labels, cell_type_column, state_column,
         parameters=pd.DataFrame({'parameter': list(params), 'value': pd.Series(list(params.values()), dtype=object)}))
 
 
+@sctidy_io
 @single_threaded
 def summarize_celltype_state_expression(data, *, source, group_1, group_2,
         cell_type_column, state_column, sample_column, expression_scale,
@@ -302,6 +304,7 @@ def summarize_celltype_state_expression(data, *, source, group_1, group_2,
         pseudocount=pseudocount, feature_ids=feature_ids, max_values=max_values)
 
 
+@sctidy_io
 @single_threaded
 def summarize_state_expression(data, *, source, state_values, state_column,
         sample_column, expression_scale, normalization_method, size_factor_column,

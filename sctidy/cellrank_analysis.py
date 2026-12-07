@@ -7,6 +7,7 @@ from sctidy.velocity_analysis import (_model_input, _model_copy, _model_return, 
                                _model_scope, _model_registry, _model_inherited,
                                _preparation_source)
 from sctidy._threads import require_single_thread, single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _key(value, name):
@@ -183,7 +184,7 @@ def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transit
     if transition_key not in a.obsp:
         raise ValueError('transition_key is absent from obsp')
     t = _matrix(a.obsp[transition_key], (a.n_obs, a.n_obs), 'transition', stochastic=True)
-    if type(terminal_states) is not dict or not terminal_states:
+    if not isinstance(terminal_states, dict) or not terminal_states:
         raise ValueError('terminal_states must be a nonempty name -> barcode list dict')
     states, used = {}, set()
     for label, cells in terminal_states.items():
@@ -273,6 +274,7 @@ def _scatter_grid(embedding, values, titles, figsize):
 _CELLRANK_FIGSIZE = (10.0, 8.0)
 
 
+@sctidy_io
 @single_threaded
 def plot_cellrank_result(data):
     """Plot run_cellrank_fate terminal-state memberships and fate probabilities on X_umap.

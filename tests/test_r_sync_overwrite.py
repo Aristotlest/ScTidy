@@ -69,7 +69,8 @@ def test_result_overwrite_copy_and_strict_bool(tmp_path, index):
         assert not out.obs[column].eq('stale').any()
     else:
         np.testing.assert_array_equal(out.obsm['X_umap'][:, 0], [1, 2, 3])
-    assert call(a, overwrite=True, inplace=True) is a
+    same = call(a, overwrite=True, inplace=True)
+    assert getattr(same, 'adata', same) is a        # boundary-wrapped APIs return a wrapper of a
 
 
 def test_qc_preserved_mitochondrial_and_patterns():
@@ -165,7 +166,7 @@ def test_label_transfer_cleanup_rejection_and_raw_output(monkeypatch):
     raw = module.run_seurat_label_transfer(a, 'label', b, overwrite=False, return_type='predictions', **args)
     assert isinstance(raw, pd.DataFrame)
     assert_frame_equal(b.obs, before)
-    assert module.run_seurat_label_transfer(a, 'label', b, inplace=True, **args) is b
+    assert module.run_seurat_label_transfer(a, 'label', b, inplace=True, **args).adata is b
     assert prefix + 'prediction_score_old' not in b.obs
 
 

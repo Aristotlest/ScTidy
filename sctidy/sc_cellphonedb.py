@@ -18,6 +18,7 @@ import pandas as pd
 from scipy import sparse
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import require_single_thread, single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _ids(values, name, unique=True):
@@ -51,6 +52,7 @@ def _real(value, name, low, high, open_low=False):
         raise ValueError(f'{name} is outside its finite valid range')
 
 
+@sctidy_io
 @single_threaded
 def run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIES, counts_data,
                                database_zip, n_permutations=1000, threshold=0.1,

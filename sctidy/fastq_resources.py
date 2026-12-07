@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['resolve_fastq_resources', 'MIN_FASTQ_TOTAL_MEMORY_GB', 'FASTQ_TIER_64_MIN_GB',
            'FASTQ_TIER_BUDGET_CAP_GB', 'MIN_FASTQ_MEMORY_BUDGET_GB']
@@ -95,6 +96,7 @@ def _available_cpus():
         return os.cpu_count() or None
 
 
+@sctidy_io
 @single_threaded
 def resolve_fastq_resources(*, memory_gb=None, total_memory_gb=None, n_jobs=None,
                             bam_sort_memory_gb=None, reference_index_bytes=0):

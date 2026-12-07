@@ -13,6 +13,7 @@ from scipy.stats import kendalltau, spearmanr
 
 from sctidy._monocle2_ext_common import (EXTENSION_NOTE, check_fraction, check_int, check_n_jobs,
                                          check_nonnegative, check_trajectory, parallel_map)
+from sctidy._boundary import sctidy_io
 
 _RESERVED_KWARGS = {'ordering_genes', 'gene_ids', 'cell_ids', 'root_cell', 'root_state',
                     'reverse', 'random_seed'}
@@ -67,6 +68,7 @@ def _one_run(task):
     return out
 
 
+@sctidy_io
 def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_ids=None, cell_ids=None,
                                          n_resamples=20, cell_fraction=0.8, gene_fraction=1.0,
                                          vary_ddrtree_seed=True, random_seed=0, trajectory_kwargs=None,

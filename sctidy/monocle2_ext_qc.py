@@ -12,6 +12,7 @@ from scipy.sparse.csgraph import connected_components
 
 from sctidy._monocle2_ext_common import (EXTENSION_NOTE, check_fraction, check_int,
                                          check_nonnegative, check_trajectory)
+from sctidy._boundary import sctidy_io
 
 
 def _gene_test_summary(name, table):
@@ -31,6 +32,7 @@ def _gene_test_summary(name, table):
                 attrs_failed_genes=None if attrs_failed is None else len(attrs_failed))
 
 
+@sctidy_io
 def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None, n_neighbors=15,
                                  min_state_cells=10, projection_error_mad_multiplier=3.0,
                                  min_neighbor_state_agreement=0.7,

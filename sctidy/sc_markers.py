@@ -20,6 +20,7 @@ from sctidy.scanpy_workflow import _log_matrix, _same_axis
 from sctidy.sample_analysis import _strings
 from sctidy._api_utils import check_renamed, check_retired_stat_columns
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 _QC_GENE = re.compile(r'^(?:MT-|mt-|RPL|Rpl|RPS|Rps|HSP(?!G)|Hsp(?!g))')
 _QC_NAMES = frozenset({'MALAT1', 'Malat1'})
@@ -1420,6 +1421,7 @@ def _row_summary(effects):
     return mean, low, median, high
 
 
+@sctidy_io
 @single_threaded
 def score_markers(data, *, source, groupby, features=None):
     """scran ``scoreMarkers`` (1.34, defaults) on a log-normalized source.
@@ -1556,6 +1558,7 @@ def score_markers(data, *, source, groupby, features=None):
 
 
 
+@sctidy_io
 @single_threaded
 def summarize_marker_consistency(data, *, source, groupby, sample_column,
                                  markers, min_cells=3):

@@ -66,6 +66,7 @@ from scipy import sparse
 from scipy import optimize, special, stats
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import p_adjust_bh
+from sctidy._boundary import sctidy_io
 
 __all__ = [
     'estimate_ambient_profile',
@@ -435,6 +436,7 @@ def _ambient_mixture(observed, expected, prior_rho, prior_sd, maximum_contaminat
 # 1. Ambient profile
 # ---------------------------------------------------------------------------
 
+@sctidy_io
 @single_threaded
 def estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, counts_source=False,
                              called_cells=None, soup_range=(0, 100)):
@@ -536,6 +538,7 @@ def estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, cou
 # 2. Known-negative (manual) estimator
 # ---------------------------------------------------------------------------
 
+@sctidy_io
 @single_threaded
 def estimate_ambient_contamination(cells, *, profile, negative_gene_sets, cell_mask, source,
                                    capture_column, counts_source=False):
@@ -790,6 +793,7 @@ def _auto_capture(capture, csr, cluster_labels, b, gene_ids, opts):
     return dict(result, status=_SUCCESS), markers, evidence
 
 
+@sctidy_io
 @single_threaded
 def auto_estimate_ambient_contamination(cells, *, profile, source, capture_column, cluster_column,
                                         counts_source=False, tfidf_min=1.0, soup_quantile=0.9,
@@ -1007,6 +1011,7 @@ def _cell_rho(contamination, barcodes, captures, profile):
     return rho
 
 
+@sctidy_io
 @single_threaded
 def correct_ambient_counts(cells, *, profile, contamination, source, capture_column,
                            counts_source=False, cluster_column=None, round_to_int=False, random_seed=0,

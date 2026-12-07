@@ -9,6 +9,7 @@ import pandas as pd
 
 from sctidy.overrepresentation import _gene_sets
 from sctidy._threads import SKIP_PACKAGE_FRAMES, require_single_thread, single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _positive_int(value, name):
@@ -214,6 +215,7 @@ def run_gsva(
     return runner.res2d.copy()
 
 
+@sctidy_io
 @single_threaded
 def compare_gsva_groups(
     gsva_scores, sample_metadata, comparisons, *, adjusted_p_value_cutoff=0.05,
@@ -374,6 +376,7 @@ def _score_design(metadata, condition, biological_unit, reference, contrast, des
     return matrix, vector
 
 
+@sctidy_io
 @single_threaded
 def compare_score_conditions(
     scores, *, sample_metadata, condition, biological_unit, reference, contrast,

@@ -20,6 +20,7 @@ from sctidy.sc_qc_filter import (_batches, _candidate, _log10p1, _mad_bounds, _n
                           _options, _positive_real, _raw_bound)
 from sctidy._api_utils import single_cell_only
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 _FLAG = 'qc_flag'
 _REVIEW = 'qc_review'
@@ -428,6 +429,7 @@ def _labels(frame, column):
     return result
 
 
+@sctidy_io
 @single_threaded
 def summarize_cell_retention(data, *, sample_column=None):
     """Count each available cell once across recorded QC and doublet stages.

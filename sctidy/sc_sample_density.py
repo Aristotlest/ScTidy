@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['normalize_chi_squared', 'sketch_data', 'sketch_data_by_group', 'quick_cor_test',
            'run_pls', 'project_cell_embeddings', 'find_sm_nn', 'find_mm_nn',
@@ -387,6 +388,7 @@ def _layer_counts(n_cells, labels):
     return [_int(v, 'n_cells') for v in values]
 
 
+@sctidy_io
 @single_threaded
 def sketch_data(adata, *, source, n_cells=5000, method='LeverageScore', features=None,
                 layer_column=None, random_seed=123):
@@ -488,6 +490,7 @@ def _group_counts(n_cells, groups):
     return out
 
 
+@sctidy_io
 @single_threaded
 def sketch_data_by_group(adata, *, source, groupby=None, n_cells=1000, method='Uniform',
                          features=None, layer_column=None, min_cells_per_group=10, random_seed=123):
@@ -586,6 +589,7 @@ def _r_order_desc(values):
     return np.argsort(key, kind='stable')
 
 
+@sctidy_io
 @single_threaded
 def quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, top_prop=0.01,
                    min_pct=0.1, min_cells=100):
@@ -737,6 +741,7 @@ def quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, to
 # ==========================================================================
 # RunPLS (pls.function = "plsr", kernelpls)
 # ==========================================================================
+@sctidy_io
 @single_threaded
 def run_pls(adata, *, source, response, features=None, n_comps=20, method='plsr'):
     """Partial least squares reduction: port of Seurat 6.0.1 ``RunPLS`` (``plsr``).
@@ -926,6 +931,7 @@ def project_cell_embeddings(query, reference, *, query_source, reference_source,
 # ==========================================================================
 # FindsmNN / FindmmNN
 # ==========================================================================
+@sctidy_io
 @single_threaded
 def find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True):
     """Landmark neighbours of every cell in one embedding: Seurat 6.0.1 ``FindsmNN``.
@@ -984,6 +990,7 @@ def find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True)
             'landmarks': adata.obs_names[lm].copy()}
 
 
+@sctidy_io
 @single_threaded
 def find_mm_nn(adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=200, l2_norm=True,
                fix_wnn_weights=None):
@@ -1230,6 +1237,7 @@ def generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_m
 # ==========================================================================
 # PrepareSampleObject
 # ==========================================================================
+@sctidy_io
 @single_threaded
 def prepare_sample_object(adata, *, source, response, variable_features, modality='multi',
                           reduction='pca', n_dims=30, add_hvg=True, groupby_cor_test=None,

@@ -10,6 +10,7 @@ from sctidy.starsolo_workflow import plan_starsolo_workflow, run_starsolo, read_
 from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan_fields
 from sctidy._threads import single_threaded, SKIP_PACKAGE_FRAMES
 from sctidy import _vendor_env
+from sctidy._boundary import sctidy_io
 
 
 def _reference_bytes(reference):
@@ -26,6 +27,7 @@ _FASTQ = re.compile(r'^(?P<prefix>.+)_S\d+_L\d{3}_R(?P<read>[12])_\d{3}\.fastq(?
 _INDEX_FASTQ = re.compile(r'^.+_S\d+_L\d{3}_I[12]_\d{3}\.fastq(?:\.gz)?$', re.I)
 
 
+@sctidy_io
 @single_threaded
 def run_omics_workflow(
     *, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs
@@ -221,6 +223,7 @@ def _batch_samples(samples):
     return out
 
 
+@sctidy_io
 @single_threaded
 def run_omics_workflow_batch(
     samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None,
@@ -445,6 +448,7 @@ def _check_backend(backend):
     return backend
 
 
+@sctidy_io
 @single_threaded
 def plan_cellranger_workflow(
     sample_id,
@@ -813,6 +817,7 @@ def fastq_to_h5ad(
     return {k: v.adata for k, v in result.items()} if isinstance(result, dict) else result.adata
 
 
+@sctidy_io
 @single_threaded
 def run_cellranger_workflow(
     sample_id,
@@ -930,6 +935,7 @@ def run_cellranger_workflow(
     return plan
 
 
+@sctidy_io
 @single_threaded
 def fastq_to_object(
     sample_id,

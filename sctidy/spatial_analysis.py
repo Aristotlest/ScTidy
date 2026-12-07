@@ -14,6 +14,7 @@ from sctidy.sc_tidy_object import ScTidyObject
 from sctidy.scanpy_workflow import _source, _positive_int, _positive_real, _bool
 from sctidy.single_cell import _ids, _copy_metadata
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['build_spatial_neighbors', 'spatial_autocorrelation',
            'summarize_spatial_neighborhoods']
@@ -268,6 +269,7 @@ def spatial_autocorrelation(data, *, source, graph_key, library_column,
     return pd.DataFrame(rows)
 
 
+@sctidy_io
 @single_threaded
 def summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotation_column):
     """Long observed neighbor counts, not enrichment or a significance test.

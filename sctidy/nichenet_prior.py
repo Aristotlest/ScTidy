@@ -27,6 +27,7 @@ import pandas as pd
 
 from sctidy._species import check_species
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 ZENODO_RECORD = '7074291'
 ZENODO_DOI = '10.5281/zenodo.7074291'
@@ -200,6 +201,7 @@ def _convert(paths, destination, h5py):
     return shapes
 
 
+@sctidy_io
 @single_threaded
 def download_nichenet_prior(*, species='human', cache_dir=None, source_dir=None, overwrite=False):
     """Fetch, verify and convert the NicheNet v2 prior of one species (run once).
@@ -308,6 +310,7 @@ def download_nichenet_prior(*, species='human', cache_dir=None, source_dir=None,
     return manifest
 
 
+@sctidy_io
 @single_threaded
 def load_nichenet_prior(*, species='human', cache_dir=None):
     """Load a converted NicheNet v2 prior.

@@ -62,14 +62,17 @@
   "_boundary": {
     "public": {
       "unwrap_sctidy": "value, wrappers=None",
+      "plain_dicts": "value",
       "to_sctidy": "value, wrappers=None",
-      "sctidy_io": "function"
+      "sctidy_io": "function=None, *, unwrap=True"
     },
     "private": [
       "_types",
       "_from_package",
+      "_NoWrapper",
       "_unwrap",
-      "_convert"
+      "_convert",
+      "_boundary_args"
     ],
     "internal_from_imports": {
       "sc_tidy_dict": [
@@ -81,8 +84,9 @@
     },
     "top_level_functions": {
       "unwrap_sctidy": "unwrap_sctidy(value, wrappers=None)",
+      "plain_dicts": "plain_dicts(value)",
       "to_sctidy": "to_sctidy(value, wrappers=None)",
-      "sctidy_io": "sctidy_io(function)"
+      "sctidy_io": "sctidy_io(function=None, *, unwrap=True)"
     }
   },
   "_cellchat_native": {
@@ -704,6 +708,22 @@
       "to_feature_importances": "to_feature_importances(regressor_type, regressor_kwargs, trained_regressor)",
       "infer_partial_network": "infer_partial_network(regressor_type, regressor_kwargs, tf_matrix, tf_matrix_gene_names, target_gene_name, target_gene_expression, early_stop_window_length=EARLY_STOP_WINDOW_LENGTH, seed=None, max_retries=10)",
       "infer_network": "infer_network(expression_matrix, gene_names, tf_names, *, method, seed, n_jobs=1)"
+    }
+  },
+  "_h5ad_io": {
+    "public": {
+      "registered": "",
+      "register": ""
+    },
+    "private": [],
+    "internal_from_imports": {
+      "sc_tidy_dict": [
+        "ScTidyDict"
+      ]
+    },
+    "top_level_functions": {
+      "registered": "registered()",
+      "register": "register()"
     }
   },
   "_harmony_r": {
@@ -1959,6 +1979,9 @@
       "_parse_comparisons"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_deseq2_size_factors": [
         "_libm",
         "_r_median"
@@ -2000,6 +2023,9 @@
       "_expression_tables"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ]
@@ -2023,6 +2049,9 @@
       "_scatter_grid"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "require_single_thread",
         "single_threaded"
@@ -2114,6 +2143,9 @@
       "_update"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ]
@@ -2248,6 +2280,9 @@
       "_signed_branch"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -2308,6 +2343,9 @@
       "_api_utils": [
         "nonempty_strings"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_plotnine_compat": [
         "free_facet_wrap"
       ],
@@ -2365,6 +2403,9 @@
       "_available_cpus"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ]
@@ -2394,6 +2435,9 @@
       "_private_write_h5ad"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -2538,6 +2582,9 @@
       "_rename_anndata"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_mgi_homology": [
         "_build",
         "_convert"
@@ -2620,6 +2667,9 @@
     "internal_from_imports": {
       "_api_utils": [
         "RenamedColumnError"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_r_stats": [
         "r_mean"
@@ -2724,6 +2774,9 @@
       "_score_design"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "require_single_thread",
@@ -2810,6 +2863,9 @@
       "_api_utils": [
         "check_retired_stat_columns"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ]
@@ -2829,6 +2885,9 @@
       "_topology"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -2872,6 +2931,9 @@
       "_ancestor_anchor"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -2906,6 +2968,9 @@
       "_principal_cluster"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -2947,6 +3012,9 @@
       "_classify"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_stats": [
         "p_adjust_bh"
       ],
@@ -3015,6 +3083,9 @@
       "_one_branch_point"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_monocle2_ext_common": [
         "EXTENSION_NOTE",
         "check_n_jobs",
@@ -3041,6 +3112,9 @@
       "_gene_test_summary"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_monocle2_ext_common": [
         "EXTENSION_NOTE",
         "check_fraction",
@@ -3063,6 +3137,9 @@
       "_cell_counts"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_monocle2_ext_common": [
         "EXTENSION_NOTE",
         "check_fraction",
@@ -3089,6 +3166,9 @@
       "_one_run"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_monocle2_ext_common": [
         "EXTENSION_NOTE",
         "check_fraction",
@@ -3117,6 +3197,9 @@
       "_prepare"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3150,6 +3233,9 @@
       "_orient_levels"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3179,6 +3265,9 @@
       "_fit"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_stats": [
         "p_adjust_bh"
       ],
@@ -3255,6 +3344,9 @@
       "_fit_dispersions"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ]
@@ -3276,6 +3368,9 @@
       "_vst"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3321,6 +3416,9 @@
       "_run"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_stats": [
         "p_adjust_bh"
       ],
@@ -3362,6 +3460,9 @@
       "_topology"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3462,6 +3563,9 @@
         "accepts_sctidy_object",
         "resolve_reduction"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3493,6 +3597,9 @@
       "_indicator"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -3521,6 +3628,9 @@
     "internal_from_imports": {
       "_api_utils": [
         "resolve_reduction"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_r_stats": [
         "p_adjust_bh"
@@ -3561,6 +3671,9 @@
       "_qvalues"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_stats": [
         "p_adjust_bh"
       ],
@@ -3648,6 +3761,9 @@
       "_api_utils": [
         "resolve_reduction"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_monocle3_core": [
         "_calc_principal_graph",
         "_connect_tips",
@@ -3718,6 +3834,9 @@
       "_medians"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_plotnine_compat": [
         "free_facet_grid",
         "free_facet_wrap",
@@ -3764,6 +3883,9 @@
       "_convert"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_rds_reader": [
         "INTSXP",
         "REALSXP",
@@ -3851,6 +3973,9 @@
       "_read_bulk"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_species": [
         "DEFAULT_SPECIES"
       ],
@@ -4016,6 +4141,9 @@
       "_design_attrs"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_deseq2_size_factors": [
         "RULE"
       ],
@@ -4064,6 +4192,9 @@
       "_cluster_markers"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_plotnine_compat": [
         "stacked_plots"
       ],
@@ -4120,6 +4251,9 @@
       "_select"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -4163,6 +4297,9 @@
       "_counts"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -4238,6 +4375,9 @@
       "_cell_rho"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_stats": [
         "p_adjust_bh"
       ],
@@ -4270,6 +4410,9 @@
       "_weight_matrix"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -4456,6 +4599,9 @@
       "_assign_threshold"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_stats": [
         "r_mean",
         "r_quantile7"
@@ -4487,6 +4633,9 @@
     "internal_from_imports": {
       "_api_utils": [
         "single_cell_only"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_r_stats": [
         "p_adjust_bh"
@@ -4587,6 +4736,9 @@
       "_score"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_cellchat_native": [
         "MODIFIERS",
         "_members",
@@ -4647,6 +4799,9 @@
       "_real"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_species": [
         "DEFAULT_SPECIES",
         "resolve_species"
@@ -4752,6 +4907,9 @@
       "_api_utils": [
         "parse_resolution"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_rplot_scales": [
         "r_hcl_colors"
       ],
@@ -4833,6 +4991,9 @@
       "_boundaries"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_rplot_scales": [
         "r_hue_pal"
       ],
@@ -4972,6 +5133,9 @@
       "_api_utils": [
         "resolve_reduction"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_rplot_scales": [
         "R_GREY50",
         "R_VIRIDIS_256",
@@ -5016,6 +5180,9 @@
       "_summarize"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -5201,6 +5368,9 @@
       "_mapping_dense"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -5277,6 +5447,9 @@
         "check_renamed",
         "check_retired_stat_columns"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_scran_markers": [
         "group_stats_and_auc"
       ],
@@ -5337,6 +5510,9 @@
     "internal_from_imports": {
       "_api_utils": [
         "resolve_reduction"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_threads": [
         "single_threaded"
@@ -5416,6 +5592,9 @@
         "check_retired_stat_columns",
         "require_single_cell"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_hclust": [
         "r_dist",
         "r_hclust"
@@ -5480,6 +5659,9 @@
       "_spec"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -5516,6 +5698,9 @@
       "_api_utils": [
         "qc_assay",
         "single_cell_only"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_species": [
         "DEFAULT_SPECIES",
@@ -5657,6 +5842,9 @@
         "qc_assay",
         "single_cell_only"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -5769,6 +5957,9 @@
       "_cp_empty"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_ora_data": [
         "_go_data",
         "_go_keys",
@@ -5903,6 +6094,9 @@
       "_module_summary"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -5931,6 +6125,9 @@
       "_glmnet_one"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_glmnet_binomial": [
         "GlmnetConvergenceWarning",
         "cv_glmnet_binomial"
@@ -5969,6 +6166,9 @@
       "_summarise_pt"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ]
@@ -5986,6 +6186,9 @@
       "_narrow"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -6151,6 +6354,9 @@
       "_bounded"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_hclust": [
         "r_dist"
       ],
@@ -6278,6 +6484,9 @@
       "_api_utils": [
         "resolve_reduction"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_kernel_pls": [
         "kernel_pls",
         "pls_r2_rmsep"
@@ -6339,6 +6548,9 @@
       "_cell_names"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_species": [
         "DEFAULT_SPECIES",
         "resolve_species"
@@ -6513,6 +6725,9 @@
       "_real"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -6648,6 +6863,9 @@
       "_plot_visium"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_random": [
         "_RUnif",
         "_r_sample"
@@ -6882,6 +7100,12 @@
       "_forwarded"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "plain_dicts"
+      ],
+      "_h5ad_io": [
+        "register"
+      ],
       "_pandas_methods": [
         "register"
       ],
@@ -7361,6 +7585,9 @@
       "_bh_full"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7427,6 +7654,9 @@
       "_dense"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_r_random": [
         "_RUnif",
         "_sample_int",
@@ -7486,6 +7716,9 @@
       "_same_square_bins"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7540,6 +7773,9 @@
       "_finish_square_bins"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_species": [
         "DEFAULT_SPECIES"
       ],
@@ -7574,6 +7810,9 @@
       "_label_key"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7722,6 +7961,9 @@
       "_matrix"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7757,6 +7999,9 @@
     },
     "private": [],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -7778,6 +8023,9 @@
       "_colors"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_plotnine_compat": [
         "free_facet_wrap"
       ],
@@ -7835,6 +8083,9 @@
       "_support"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7862,6 +8113,9 @@
       "_rank_record"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "require_single_thread",
         "single_threaded"
@@ -7914,6 +8168,9 @@
       "_api_utils": [
         "resolve_reduction",
         "single_cell_only"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",

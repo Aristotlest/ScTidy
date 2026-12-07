@@ -6,6 +6,7 @@ import pandas as _pd
 from scipy.stats import spearmanr as _spearmanr
 from sctidy._threads import single_threaded
 from sctidy._api_utils import check_retired_stat_columns
+from sctidy._boundary import sctidy_io
 
 # Conservative work/output estimates, not hard process RSS limits.
 _MAX_INPUT_ROWS = 1_000_000
@@ -92,6 +93,7 @@ def _prepare(table, side, background, cutoff, fraction):
     return groups, support, counts
 
 
+@sctidy_io
 @single_threaded
 def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01,
                         min_fraction=0.25, top_n=10, min_shared_genes=3):

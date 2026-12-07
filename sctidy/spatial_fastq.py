@@ -10,6 +10,7 @@ from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
 from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan_fields
 from sctidy._threads import single_threaded
 from sctidy import _vendor_env
+from sctidy._boundary import sctidy_io
 
 _SAFE = re.compile(r'^[A-Za-z0-9_-]+$')
 _FASTQ = re.compile(r'(?P<sample>.+)_S\d+_L\d{3}_R(?P<read>[12])_\d{3}\.fastq(?:\.gz)?$', re.I)
@@ -113,6 +114,7 @@ def _space_plan(sample_id, fastq_dir, output_dir, *, assay, transcriptome, slide
             'steps':[{'stage':'spaceranger_count','argv':argv,'cwd':str(out)}]}
 
 
+@sctidy_io
 @single_threaded
 def plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image,
                          spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None,
@@ -172,6 +174,7 @@ def plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, sli
                        memory_gb=memory_gb, total_memory_gb=total_memory_gb, slidefile=slidefile)
 
 
+@sctidy_io
 @single_threaded
 def plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set,
                             cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None,
@@ -401,6 +404,7 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
                       positions_file=positions_file, load_images=load_images)
 
 
+@sctidy_io
 @single_threaded
 def run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs):
     """``plan_visium_workflow`` followed by the execution step of ``execute_visium_workflow``
@@ -433,6 +437,7 @@ def run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None,
     """
     return _run_space(plan_visium_workflow(*args, **kwargs), run=run, matrix_file=matrix_file, positions_file=positions_file, load_images=load_images)
 
+@sctidy_io
 @single_threaded
 def run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs):
     """``plan_visium_hd_workflow`` followed by the execution step of ``execute_visium_workflow``
@@ -543,6 +548,7 @@ def _saw_fastqs(fastq_r1, fastq_r2, stage_dir):
     return r1, r2, s1, s2
 
 
+@sctidy_io
 @single_threaded
 def plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, fastq_r1, fastq_r2,
                             kit_version, sequencing_type, organism, tissue, reference,

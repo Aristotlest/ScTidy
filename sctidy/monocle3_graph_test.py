@@ -14,6 +14,7 @@ from sctidy.monocle2_preprocessing import _integer
 from sctidy._r_stats import p_adjust_bh
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['run_monocle3_graph_test', 'compute_monocle3_graph_weights', 'compute_monocle3_spatial_statistic']
 
@@ -71,6 +72,7 @@ def compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=2
     return (sparse.diags(np.divide(1., degree, out=np.zeros_like(degree), where=degree > 0)) @ w).tocsr()
 
 
+@sctidy_io
 @single_threaded
 def compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alternative='greater'):
     """Official randomisation moments with adjust.n=True and zero.policy=True.

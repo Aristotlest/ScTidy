@@ -17,6 +17,7 @@ from scipy import sparse
 from sctidy.object_io import create_sc_object, read_sc_object, _validated_ids, _validate_count_values
 from sctidy._threads import single_threaded
 from sctidy._species import DEFAULT_SPECIES
+from sctidy._boundary import sctidy_io
 
 __all__ = ['read_visium', 'read_visium_list', 'read_visium_hd', 'read_stereoseq']
 _POSITION_COLUMNS = ['barcode', 'in_tissue', 'array_row', 'array_col',
@@ -236,6 +237,7 @@ def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_f
         tissue_only=tissue_only, load_images=load_images, image_resolution=image_resolution)
 
 
+@sctidy_io
 @single_threaded
 def read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True,
                      sample_column='sample', add_qc_metrics=True, load_images=False,

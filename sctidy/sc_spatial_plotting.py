@@ -22,6 +22,7 @@ from sctidy._rplot_scales import (R_VIRIDIS_256, r_colour_ramp, r_color_ramp_pal
                            scale_color_r_gradientn)
 from sctidy._r_random import _RUnif, _r_sample  # noqa: F401  (shared R RNG port; tests use ssp._r_sample)
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['prepare_seurat_spatial', 'plot_spatial']
 
@@ -125,6 +126,7 @@ def _numeric(value, label):
     return np.array(value, dtype=float, copy=True)
 
 
+@sctidy_io
 @single_threaded
 def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None,
         cell_type_column=None, features=None, source=None, split_by=None,

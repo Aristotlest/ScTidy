@@ -80,11 +80,10 @@ def test_preserve_and_actual_h5ad(database, kind, inplace, facade, tmp_path):
     before = a.copy()
     data = ScTidyObject(a) if facade else a
     out = run(data, database, inplace=inplace)
-    # the result has the input's type; inplace returns the input itself
-    assert type(out) is type(data)
-    assert (out is data) is inplace
-    if facade:
-        out = out.adata
+    # the result is a ScTidyObject (boundary); inplace returns the input wrapper or wraps the input AnnData
+    assert type(out) is ScTidyObject
+    assert (out is data) is (inplace and facade)
+    out = out.adata
     assert (out is a) is inplace
     assert out.var_names.tolist() == ['A', 'B', 'unknown']
     assert out.var.original_id.tolist() == before.var_names.tolist()

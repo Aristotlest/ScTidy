@@ -12,6 +12,7 @@ from scipy.interpolate import BSpline
 from sctidy.monocle2_smooth import _design
 from sctidy.monocle2_preprocessing import _integer, _number, _flag
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['calculate_monocle2_abcs', 'calculate_monocle2_ilrs',
            'detect_monocle2_bifurcation_points']
@@ -204,6 +205,7 @@ def _ancestor_anchor(source):
     return float(m.loc[m.original_cell_id.isin(common), 'beam_pseudotime'].max())
 
 
+@sctidy_io
 @single_threaded
 def calculate_monocle2_ilrs(source, *, n_grid_points=100, grid=None, limit=3.,
                            mode='observed', branches=None, output_type='all',

@@ -15,6 +15,7 @@ from sctidy.single_cell import get_expression, _ids
 from sctidy._vendor.rctd import fit, likelihood, tables
 from sctidy._r_random import _RUnif, _sample_int, _sample_int_fast
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['run_rctd', 'run_rctd_list']
 
@@ -48,6 +49,7 @@ def _dense(x):
     return x.toarray() if sparse.issparse(x) else np.asarray(x)
 
 
+@sctidy_io
 @single_threaded
 def run_rctd(reference, spatial, *, cell_type_column, reference_source,
              spatial_source, coordinate_key, library_column, library, units,
@@ -485,6 +487,7 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
     return {'rctd': result, 'spatial': spatial_result}
 
 
+@sctidy_io
 @single_threaded
 def run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects,
                   spatial_source, coordinate_key, library_column, units, libraries=None,

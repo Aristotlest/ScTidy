@@ -26,6 +26,7 @@ import numbers
 import numpy as np
 import pandas as pd
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 _HC_REQUIRED = ['regulon', 'cell_group', 'hc_tree_eligible', 'mean_auc', 'delta_auc', 'rss', 'module',
@@ -143,6 +144,7 @@ def _summarise_pt(pt):
             for key, rows in index.items()}
 
 
+@sctidy_io
 @single_threaded
 def integrate_pyscenic_evidence(table, pseudotime=None, *, hc_min_gap=0, hc_require_candidate=True,
                                 hc_require_module=True, pseudotime_require_dynamic=True):

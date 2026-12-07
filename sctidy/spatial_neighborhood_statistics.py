@@ -7,6 +7,7 @@ import statsmodels.api as sm
 from sctidy.spatial_analysis import _graph, _bh_full
 from sctidy.sc_annotation_transfer import _native
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['spatial_neighborhood_enrichment', 'compare_spatial_neighborhoods']
 
@@ -225,6 +226,7 @@ def spatial_neighborhood_enrichment(data, *, graph_key, library_column,
     return result
 
 
+@sctidy_io
 @single_threaded
 def compare_spatial_neighborhoods(library_statistics, *, libraries, patient_column,
                                   sample_column, condition_column, reference, contrast,

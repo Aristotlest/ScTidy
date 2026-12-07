@@ -17,6 +17,7 @@ from sctidy.monocle2_preprocessing import _ids, _integer, _flag
 from sctidy.monocle2_differential import _groups
 from sctidy._r_stats import p_adjust_bh
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['NaturalSplineBasis', 'fit_monocle2_fixed_size_nb_glm',
            'fit_monocle2_gene_trends', 'compare_monocle2_smooth_groups',
@@ -135,6 +136,7 @@ def _loglik_score_info(beta, X, y, size):
         return float(ll), X.T @ residual, X.T @ (weight[:, None]*X)
 
 
+@sctidy_io
 @single_threaded
 def fit_monocle2_fixed_size_nb_glm(design, response, size, *, max_iter=100, tol=1e-9):
     """Fit an unpenalized log-link NB GLM at a single fixed positive size.
@@ -691,6 +693,7 @@ def _run(counts, metadata, *, size_factors, dispersion_function, gene_ids, cell_
                                  extrapolation=False, r_strict_equivalence='not_claimed', beam=False))
 
 
+@sctidy_io
 @single_threaded
 def fit_monocle2_gene_trends(counts, metadata, *, size_factors, dispersion_function,
                              gene_ids=None, cell_ids=None, pseudotime_column='Pseudotime',
@@ -756,6 +759,7 @@ def fit_monocle2_gene_trends(counts, metadata, *, size_factors, dispersion_funct
                 grid_points=grid_points, max_iter=max_iter, tol=tol)
 
 
+@sctidy_io
 @single_threaded
 def compare_monocle2_smooth_groups(counts, metadata, *, groupby,
                                     size_factors, dispersion_function, test='overall',

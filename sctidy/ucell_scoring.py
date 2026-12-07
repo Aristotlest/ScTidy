@@ -10,6 +10,7 @@ from scipy import sparse
 
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate, get_expression
 from sctidy._threads import require_single_thread, single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _object(data, inplace):
@@ -293,6 +294,7 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
     return target
 
 
+@sctidy_io
 @single_threaded
 def score_ucell_bulk(expression, *, signatures, gene_column=None, sample_metadata=None,
                      sample_column='sample_id', groupby='groups_', max_rank=1500,

@@ -4,7 +4,8 @@
 receives ScTidy types while the function body computes on native objects:
 
 - inputs: every ``ScTidyObject`` argument (also inside dict/list/tuple
-  arguments) is replaced by its AnnData;
+  arguments) is replaced by its AnnData, and every ``ScTidyDict`` by a plain
+  ``dict`` (so a dict the body stores in ``uns`` stays writable to h5ad);
 - output: AnnData becomes ``ScTidyObject``, ``dict`` becomes ``ScTidyDict``,
   recursively through dict values and list/tuple items; an AnnData that is the
   inner object of an input wrapper (in-place edit) comes back as that same
@@ -22,7 +23,7 @@ from functools import wraps
 
 from sctidy.sc_tidy_dict import ScTidyDict
 
-__all__ = ['sctidy_io', 'to_sctidy', 'unwrap_sctidy']
+__all__ = ['plain_dicts', 'sctidy_io', 'to_sctidy', 'unwrap_sctidy']
 
 #: Code objects of pass-through wrapper frames; ``_tidy_frame._caller_env`` skips them.
 PASSTHROUGH_CODES = set()
@@ -40,16 +41,18 @@ def _from_package(frame):
     return name == 'sctidy' or name.startswith('sctidy.')
 
 
+class _NoWrapper:                      # stands in before sctidy.sc_tidy_object is imported
+    pass
+
+
 def unwrap_sctidy(value, wrappers=None):
-    """``value`` with every ScTidyObject replaced by its AnnData (dict/list/tuple searched).
+    """``value`` with ScTidyObject -> AnnData and ScTidyDict -> dict (dict/list/tuple searched).
 
     ``wrappers`` (a dict), when given, collects ``id(adata) -> wrapper`` so that an
     in-place result can be mapped back to the caller's wrapper.
     """
     _, wrapper_cls = _types()
-    if wrapper_cls is None:            # no ScTidyObject exists yet, nothing to unwrap
-        return value
-    return _unwrap(value, wrapper_cls, wrappers)
+    return _unwrap(value, wrapper_cls or _NoWrapper, wrappers)
 
 
 def _unwrap(value, wrapper_cls, wrappers):
@@ -61,9 +64,29 @@ def _unwrap(value, wrapper_cls, wrappers):
     kind = type(value)
     if kind is dict or kind is ScTidyDict:
         new = {k: _unwrap(v, wrapper_cls, wrappers) for k, v in value.items()}
-        return value if all(new[k] is v for k, v in value.items()) else kind(new)
+        if kind is dict and all(new[k] is v for k, v in value.items()):
+            return value
+        return new                      # ScTidyDict -> plain dict (h5ad-writable if stored in uns)
     if kind is list or kind is tuple:
         new = [_unwrap(v, wrapper_cls, wrappers) for v in value]
+        return value if all(a is b for a, b in zip(new, value)) else kind(new)
+    return value
+
+
+def plain_dicts(value):
+    """``value`` with every ScTidyDict (also nested in dicts/lists/tuples) as a plain dict.
+
+    Returns ``value`` itself when it holds no ScTidyDict. Used before writing ``uns``
+    to h5ad/zarr, whose writers only know ``dict``.
+    """
+    kind = type(value)
+    if kind is dict or kind is ScTidyDict:
+        new = {k: plain_dicts(v) for k, v in value.items()}
+        if kind is dict and all(new[k] is v for k, v in value.items()):
+            return value
+        return new
+    if kind is list or kind is tuple:
+        new = [plain_dicts(v) for v in value]
         return value if all(a is b for a, b in zip(new, value)) else kind(new)
     return value
 
@@ -76,7 +99,7 @@ def to_sctidy(value, wrappers=None):
     """
     adata_cls, wrapper_cls = _types()
     if adata_cls is not None and wrapper_cls is None:
-        from sctidy.sc_tidy_object import ScTidyObject as wrapper_cls
+        from sctidy.sc_tidy_object import ScTidyObject as wrapper_cls   # also registers h5ad IO
     return _convert(value, adata_cls, wrapper_cls, wrappers or {})
 
 
@@ -99,22 +122,37 @@ def _convert(value, adata_cls, wrapper_cls, wrappers):
     return value
 
 
-def sctidy_io(function):
+def sctidy_io(function=None, *, unwrap=True):
     """Decorator: ScTidy types at the user boundary, native objects inside (see module doc).
 
     Apply it outermost (above ``single_threaded``) so that the caller seen here is
-    the real caller.
+    the real caller. ``@sctidy_io(unwrap=False)`` is for a function that itself
+    replaces a wrapper's AnnData in place (``filter_qc(inplace=True)``): its
+    ``ScTidyObject`` arguments are passed through unchanged (``ScTidyDict``
+    arguments still become plain dicts) and only the result is converted.
     """
+    if function is None:
+        return lambda f: sctidy_io(f, unwrap=unwrap)
+
     @wraps(function)
     def wrapper(*args, **kwargs):
         wrappers = {}
-        args = unwrap_sctidy(args, wrappers)
-        kwargs = unwrap_sctidy(kwargs, wrappers)
+        args = _boundary_args(args, wrappers, unwrap)
+        kwargs = _boundary_args(kwargs, wrappers, unwrap)
         if not wrappers and _from_package(sys._getframe(1)):
             return function(*args, **kwargs)        # internal call on native objects
         return to_sctidy(function(*args, **kwargs), wrappers)
     wrapper._sctidy_io = True
     return wrapper
+
+
+def _boundary_args(value, wrappers, unwrap):
+    if unwrap:
+        return unwrap_sctidy(value, wrappers)
+    _, wrapper_cls = _types()
+    if wrapper_cls is not None:                     # record wrappers, keep them in place
+        _unwrap(value, wrapper_cls, wrappers)
+    return plain_dicts(value)
 
 
 PASSTHROUGH_CODES.add(sctidy_io(lambda: None).__code__)

@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy.spatial.distance import cdist
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ["fit_monocle2_trajectory", "order_monocle2_cells", "run_monocle2_trajectory"]
 
@@ -221,6 +222,7 @@ def _topology(adjacency, root, edges, node_ids):
     return parents, depth, descendants, segments, pd.DataFrame(rows), terminals
 
 
+@sctidy_io
 @single_threaded
 def fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
                             gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10,
@@ -432,6 +434,7 @@ def fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None,
     return result
 
 
+@sctidy_io
 @single_threaded
 def run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target_cells=None,
                             fraction=None, balance_samples=False, sample_column=None, rng='numpy',
@@ -624,6 +627,7 @@ def run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target
     return result
 
 
+@sctidy_io
 @single_threaded
 def order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None,
                          root_cell=None, root_state=None, reverse=False,

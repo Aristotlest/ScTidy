@@ -14,6 +14,7 @@ from sctidy._species import DEFAULT_SPECIES
 # Public re-exports: column renaming applied by the readers (rename_columns=True).
 from sctidy.column_names import (standardize_column_names, ColumnsRenamedWarning,  # noqa: F401
                                  _rename_read, _rename_reads)
+from sctidy._boundary import sctidy_io
 
 
 
@@ -61,6 +62,7 @@ def _r_options(assay, timeout, **seurat):
     return options
 
 
+@sctidy_io
 @single_threaded
 def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts',
                     data_layer=None, scale_layer=None, x='counts', reductions=True,

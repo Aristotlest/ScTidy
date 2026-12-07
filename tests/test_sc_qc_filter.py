@@ -150,9 +150,9 @@ def test_types_identity_alias_and_all_slots(wrapper,inplace):
     a=fixture(); original=a
     source=ScTidyObject(a) if wrapper else a
     b=fixed(source,inplace=inplace)
-    target=b.adata if wrapper else b
-    assert isinstance(b,ScTidyObject)==wrapper
-    assert (b is source)==inplace
+    target=b.adata
+    assert isinstance(b,ScTidyObject)              # boundary: AnnData input is returned wrapped
+    assert (b is source)==(inplace and wrapper)
     if wrapper and inplace: assert b.adata is not original and original.n_obs==5
     if not wrapper and inplace: assert target is original
     assert target.obs_names.tolist()==['c1','c2','c3']

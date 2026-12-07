@@ -17,6 +17,7 @@ from sctidy.single_cell import _validate
 from sctidy._r_stats import p_adjust_bh
 from sctidy._api_utils import single_cell_only
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 VERSION = 'emptydrops-based-multinomial-1'
 _MAX_BATCH_ELEMENTS = 1_000_000
@@ -106,6 +107,7 @@ def _monte_carlo(total, observed, probs, niters, batch_size, rng):
     return (hits + 1) / (niters + 1), hits == 0
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def call_droplet_cells(data, *, raw_droplets, source, library_column,

@@ -13,6 +13,7 @@ from sctidy._plotnine_compat import free_facet_wrap
 from sctidy._rplot_scales import R_GREY50, scale_color_r_gradientn
 from sctidy._threads import single_threaded
 from sctidy.timecourse_analysis import calculate_fpc, run_mfuzz
+from sctidy._boundary import sctidy_io
 
 def _number(value, name, minimum, exclusive=False):
     if (isinstance(value, (bool, np.bool_)) or not isinstance(value, Real)
@@ -129,6 +130,7 @@ def plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9
             + theme(axis_text_x=element_text(angle=45, hjust=1)))
 
 
+@sctidy_io
 @single_threaded
 def plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123):
     """Fuzzy partition coefficient across cluster counts 2..``max_cluster_count``.

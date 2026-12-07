@@ -221,7 +221,7 @@ def test_one_function_accepts_frames_and_objects():
     a.obsm['X_test'] = x.to_numpy()
     plain = learn_monocle3_graph(x, partitions=a.obs['p'], n_centers=5)
     stored = learn_monocle3_graph(a, reduction='test', partitions='p', n_centers=5)
-    assert isinstance(stored, ad.AnnData) and 'monocle3_graph' not in a.uns
+    assert isinstance(stored, ScTidyObject) and 'monocle3_graph' not in a.uns
     np.testing.assert_allclose(stored.uns['monocle3_graph']['nodes'].to_numpy(), plain['nodes'].to_numpy())
     wrapped = learn_monocle3_graph(ScTidyObject(a), reduction='test', partitions=a.obs['p'], n_centers=5)
     assert isinstance(wrapped, ScTidyObject)

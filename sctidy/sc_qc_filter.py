@@ -198,6 +198,7 @@ def _candidate(a, keep, record):
     return target
 
 
+@sctidy_io(unwrap=False)       # replaces a wrapper's AnnData in place itself
 @single_threaded
 @single_cell_only
 def filter_qc(data, *, method='mad', thresholds=None, qc_columns=None,
@@ -680,6 +681,7 @@ def preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', 
     return out
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,

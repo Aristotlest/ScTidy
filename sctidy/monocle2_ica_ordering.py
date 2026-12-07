@@ -12,6 +12,7 @@ import igraph as ig
 from scipy.spatial.distance import pdist, squareform
 from sctidy.monocle2_preprocessing import _ids, _integer, _flag
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['order_monocle2_ica_cells']
 
@@ -45,6 +46,7 @@ def _orient_levels(levels, dist):
     return best
 
 
+@sctidy_io
 @single_threaded
 def order_monocle2_ica_cells(embedding, metadata=None, *, n_paths=1,
         root_cell=None, root_state=None, previous=None, reverse=False,

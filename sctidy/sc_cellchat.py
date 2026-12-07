@@ -7,6 +7,7 @@ from scipy import sparse
 import anndata as ad
 from sctidy._species import DEFAULT_SPECIES, feature_names, resolve_species
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 # CellChat 2.2.0 as installed in the legacy R 4.4.3 / Bioconductor 3.20 baseline
 # (DESCRIPTION RemoteSha); the earlier compute pin was 75253cd (see licenses/cellchat/).
@@ -133,6 +134,7 @@ def _score(avg, row, gene_index, Kh, n):
         score *= factor[:, None] * factor[None, :]
     return score
 
+@sctidy_io
 @single_threaded
 def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator="triMean", kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None):
     """Computes CellChat communication probabilities for every source-target group pair and resource
@@ -289,6 +291,7 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
 from sctidy._cellchat_native import import_cellchat_db, select_cellchat_resource
 
 
+@sctidy_io
 @single_threaded
 def infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_SPECIES, **kwargs):
     """Bridge a native selected resource, scaling by the full data.signaling universe.

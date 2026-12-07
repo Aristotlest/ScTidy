@@ -10,6 +10,7 @@ from scipy import sparse
 from sctidy.monocle3_preprocessing import _prepare, _collision, _source_matrix, reduce_monocle3_dimension
 from sctidy.monocle3_clustering import cluster_monocle3_cells
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['find_monocle3_gene_modules', 'aggregate_monocle3_gene_expression']
 
@@ -100,6 +101,7 @@ def _indicator(mapping, ids, name):
     return mat, pd.Index(levels), np.bincount(codes, minlength=len(levels))
 
 
+@sctidy_io
 @single_threaded
 def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source,
                               size_factor_column='monocle3_size_factor', normalization_method='log',

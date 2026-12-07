@@ -19,6 +19,7 @@ from scipy.stats import chi2
 from sctidy.monocle2_preprocessing import _ids, _integer, _number, _flag, select_monocle2_hvgs
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import p_adjust_bh
+from sctidy._boundary import sctidy_io
 
 __all__ = ['run_monocle2_differential_gene_test', 'compare_monocle2_groups', 'compare_monocle2_states',
            'select_monocle2_ordering_genes']
@@ -338,6 +339,7 @@ def _classify(table, cutoff, fc, group_1_name, group_2_name):
     return significant, preferred.astype(object), color.astype(object)
 
 
+@sctidy_io
 @single_threaded
 def compare_monocle2_groups(counts, metadata, *, group_1, group_2,
                              size_factors, dispersion_function, cell_type_column='celltype',
@@ -572,6 +574,7 @@ def compare_monocle2_states(counts, metadata, *, state_values, size_factors,
     return out
 
 
+@sctidy_io
 @single_threaded
 def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_group',
                               default_group_label=None, state_column='State',
@@ -651,6 +654,7 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
 
 
 
+@sctidy_io
 @single_threaded
 def select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype',
                                    mean_expression_cutoff=0.1,

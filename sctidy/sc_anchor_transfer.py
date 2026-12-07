@@ -16,6 +16,7 @@ from sctidy.sc_annotation_transfer import _native
 from sctidy.sc_label_prediction import _source, _dense, _integer, _labels
 from sctidy.single_cell import _ids
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['find_transfer_anchors', 'transfer_anchor_labels', 'run_seurat_label_transfer']
 _REDUCTIONS = ('pcaproject', 'rpca', 'cca')
@@ -98,6 +99,7 @@ def _top_dim_features(loadings, max_features=200):
     return choices[int(np.argmax(eligible))]
 
 
+@sctidy_io
 @single_threaded
 def find_transfer_anchors(reference, query, *, features=None, reference_source,
                           query_source, normalization_method='LogNormalize',
@@ -361,6 +363,7 @@ def find_transfer_anchors(reference, query, *, features=None, reference_source,
                     score_quantiles=[float(low),float(high)]))
 
 
+@sctidy_io
 @single_threaded
 def run_seurat_label_transfer(reference, reference_label_column, query, *,
                               features=None, reference_source, query_source,
@@ -554,6 +557,7 @@ def _weight_matrix(anchors, query_embedding, k_weight, sd_weight):
     return weights @ sparse.diags(1/sums, format='csc')
 
 
+@sctidy_io
 @single_threaded
 def transfer_anchor_labels(anchor_set, reference_labels, *, k_weight=50, sd_weight=1.,
                            weight_reduction='pcaproject', l2_norm=False,

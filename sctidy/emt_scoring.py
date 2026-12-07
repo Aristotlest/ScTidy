@@ -6,6 +6,7 @@ import pandas as pd
 import scipy
 from scipy.stats import ks_2samp
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ["score_emt_signed_z", "score_emt_ks"]
 
@@ -54,6 +55,7 @@ def _preflight(expression, signature, column, memory_budget_mb, signed):
     return support, estimated
 
 
+@sctidy_io
 @single_threaded
 def score_emt_signed_z(expression, signature, *, expression_scale, memory_budget_mb=512):
     """Score genes x samples after log2(x+1), using sample SD and a shared denominator.
@@ -133,6 +135,7 @@ def _signed_branch(d_me, p_me, d_em, p_em):
     return -d_me, "nonsignificant_negative"
 
 
+@sctidy_io
 @single_threaded
 def score_emt_ks(expression, signature, *, observation_unit, expression_scale, ks_method,
                  memory_budget_mb=512):

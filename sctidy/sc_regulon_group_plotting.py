@@ -6,8 +6,10 @@ import pandas as pd
 from sctidy.sc_regulon_io import _auc, _ids
 from sctidy.sc_regulon_heatmap import _facet_factor
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
+@sctidy_io
 @single_threaded
 def prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names,
         *, thresholds=None, group_order=None, facet_column=None):
@@ -118,6 +120,7 @@ def _narrow(values):
     return not np.isfinite(full) or full==0 or not np.isfinite(central) or central/full<.3
 
 
+@sctidy_io
 @single_threaded
 def plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distribution'):
     """Return a named dict of native plotnine plots, one per requested regulon.

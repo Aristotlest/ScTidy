@@ -16,6 +16,7 @@ from sctidy._species import DEFAULT_SPECIES, check_species, kegg_code, resolve_s
 
 from sctidy.overrepresentation import _id_list, enrich_gene_sets
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 _EDGE_DTYPES = dict(regulon="object", tf="object", target="object", weight="float64",
                     context="object", motif_id="object", source_row="int64", target_position="int64")
@@ -522,6 +523,7 @@ def _cp_empty(regulons=None):
     return annotation, summary
 
 
+@sctidy_io
 @single_threaded
 def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES,
         enrichment_type=("GO_BP", "KEGG"), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3,

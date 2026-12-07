@@ -10,6 +10,7 @@ from sctidy.sc_subcluster import _detach
 from sctidy.sc_integration import _copy_uns
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _detach_split(child, source, positions):
@@ -243,6 +244,7 @@ def remove_cell_prefix(data, *, prefix=None, identity_column='sample_id'):
 _R_QC_COLUMNS = ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
 
 
+@sctidy_io
 @single_threaded
 def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES,
                    keep_metadata_columns=None, preserve_existing_mitochondrial=False,
@@ -388,6 +390,7 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     return children
 
 
+@sctidy_io
 @single_threaded
 def subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_',
                                 source='layer:counts', rebuild_from_counts=True, drop_empty=True):

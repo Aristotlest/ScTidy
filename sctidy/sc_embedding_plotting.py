@@ -6,8 +6,10 @@ import pandas as pd
 from sctidy.visualization import _start, _labels, _obs_column, _expression, _column, _requests, _real
 from sctidy._rplot_scales import icu_numeric_sort
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 
+@sctidy_io
 @single_threaded
 def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
         features=None, source=None, split_by=None, split_levels=None,

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['prepare_monocle2', 'select_monocle2_hvgs', 'calculate_monocle2_n_centers']
 
@@ -159,6 +160,7 @@ def _fit_dispersions(mean, dispersion, eligible, remove_outliers):
     return fitted, used, outliers, cooks_all, diagnostic
 
 
+@sctidy_io
 @single_threaded
 def select_monocle2_hvgs(feature_stats, *, mean_expression_cutoff=0.1,
                          dispersion_threshold_multiplier=1., relax_if_fewer_than=None):
@@ -219,6 +221,7 @@ def select_monocle2_hvgs(feature_stats, *, mean_expression_cutoff=0.1,
             'method': 'NB_empirical_vs_parametric_dispersion_not_DE'}
 
 
+@sctidy_io
 @single_threaded
 def prepare_monocle2(counts, metadata, *, ordering_genes, gene_ids=None, cell_ids=None,
                      min_expression=0.1, min_cells=10, lower_detection_limit=0.5,

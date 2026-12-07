@@ -19,6 +19,7 @@ from sctidy.single_cell import _validate, _ids, _columns, _copy_metadata, get_ex
 from sctidy._threads import single_threaded
 from sctidy.history import _record_aliases
 from sctidy._deseq2_size_factors import RULE as POSCOUNTS_RULE
+from sctidy._boundary import sctidy_io
 
 
 def _numeric(frame, label):
@@ -124,6 +125,7 @@ def _verify_units(frame, x, vector, biological_unit, design_mode):
             raise ValueError('contrast lacks adequate independent units: not estimable after removing one biological unit')
 
 
+@sctidy_io
 @single_threaded
 def build_pseudobulk_design(samples, *, condition, biological_unit, design_mode,
                             categorical_references, numeric_terms=None, interactions=None,

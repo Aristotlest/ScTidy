@@ -20,6 +20,7 @@ from sctidy.monocle2_preprocessing import _ids
 from sctidy._r_stats import p_adjust_bh
 from sctidy.monocle2_smooth import NaturalSplineBasis, fit_monocle2_fixed_size_nb_glm, _design_check
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['fit_monocle2_models', 'predict_monocle2_models', 'run_monocle2_model_tests']
 _FAMILIES = ('nb_fixed', 'nb_estimated', 'gaussian', 'binomial', 'poisson', 'tobit')
@@ -260,6 +261,7 @@ def _fit(X, y, family, size, trials, censor_limit, max_iter, tol):
                 censored_count=int(censored.sum()))
 
 
+@sctidy_io
 @single_threaded
 def fit_monocle2_models(expression, metadata, formula='~ ns(Pseudotime, df=3)', *,
                         family='nb_fixed', size=None, dispersion_function=None,
@@ -483,6 +485,7 @@ def predict_monocle2_models(result, newdata=None, *, response_type='response', m
     return pd.DataFrame(predictions, index=result['coefficients'].index.copy(), columns=cells)
 
 
+@sctidy_io
 @single_threaded
 def run_monocle2_model_tests(expression, metadata, full_formula, reduced_formula, *,
                          return_detail=False, fdr_cutoff=None, **kwargs):

@@ -12,6 +12,7 @@ from scipy import sparse
 from sctidy.monocle2_preprocessing import _ids, _flag, _integer, _number
 from sctidy.monocle2_smooth import _inputs, compare_monocle2_smooth_groups
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['build_monocle2_branch_dataset', 'run_monocle2_branch_test',
            'identify_monocle2_branch_genes']
@@ -69,6 +70,7 @@ def _topology(trajectory, meta):
     return adj, parent, near, root, table
 
 
+@sctidy_io
 @single_threaded
 def build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None,
                                    gene_ids=None, cell_ids=None, branch_point=None,

@@ -13,6 +13,7 @@ from sctidy.sc_pseudotime_composition import apply_pseudotime_composition_bins, 
 from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory, _discrete_scale, R_COLOURS, _PT
 from sctidy._plotnine_compat import stacked_plots
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 _REASONS = {   # R select_monocle2_composition_bins reason strings
     'unassessable_zero_pseudotime_span': 'Usable pseudotime has zero span; no region recommendation is available.',
@@ -93,6 +94,7 @@ def _cluster_markers(markers, coordinates, merge_distance):
     return pd.DataFrame(rows)
 
 
+@sctidy_io
 @single_threaded
 def plot_monocle2_pseudotime_composition_breakpoints(
         prepared, *, color_column='celltype', pseudotime_column='Pseudotime', max_bins=40,

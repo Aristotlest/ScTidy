@@ -12,6 +12,7 @@ from scipy import sparse
 from sctidy._monocle3_core import (_calc_principal_graph, _kmeans_with_init,
     search_nn_matrix, _connect_tips, _prune_tree, _project2mst)
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['fit_monocle3_simpleppt', 'learn_monocle3_graph', 'order_monocle3_cells',
            'plot_monocle3_graph']
@@ -34,6 +35,7 @@ def _positive(x, name, integer=False):
         raise ValueError(f'{name} must be an integer')
 
 
+@sctidy_io
 @single_threaded
 def fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100,
                          tolerance=1e-5, gamma=0.5, sigma=0.01):
@@ -331,6 +333,7 @@ def _obs_labels(a, value, name):
     return value
 
 
+@sctidy_io
 @single_threaded
 def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None,
                          random_seed=2016, max_iter=100, tolerance=1e-5, gamma=0.5, sigma=0.01,
@@ -460,6 +463,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     return _return(data, target, inplace)
 
 
+@sctidy_io
 @single_threaded
 def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False,
                          overwrite=False):

@@ -9,6 +9,7 @@ from scipy.stats import pearsonr, spearmanr
 from sctidy.single_cell import _copy_metadata
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_mean
+from sctidy._boundary import sctidy_io
 
 _RESERVED = {'cell_id', 'n_cells', 'n_samples', 'correlation', 'r_squared', 'p_value', 'reason'}
 
@@ -97,6 +98,7 @@ def _correlation(frame, grouping, names, method, count_name):
     return out
 
 
+@sctidy_io
 @single_threaded
 def correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), groupby=None,
                           sample_column=None, correlation_method='spearman', facet_column=None):
@@ -207,6 +209,7 @@ def _genes(values, name):
     return list(dict.fromkeys(values))
 
 
+@sctidy_io
 @single_threaded
 def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'),
                                      source='X', groupby=None, sample_column=None,

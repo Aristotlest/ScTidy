@@ -11,6 +11,7 @@ from sctidy.sc_label_prediction import (fit_reference_mapping, map_query_labels,
 from sctidy.sc_tidy_object import ScTidyObject
 from sctidy.single_cell import _validate, _columns, _ids
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['evaluate_reference_mapping', 'apply_reference_mapping_rule',
            'summarize_reference_mapping']
@@ -131,6 +132,7 @@ def _counts(frame):
                 mean_distance=float(frame.nearest_distance.mean()))
 
 
+@sctidy_io
 @single_threaded
 def summarize_reference_mapping(predictions):
     """Return donor/class/confusion tables and unweighted macro-donor summaries.
@@ -206,6 +208,7 @@ def _select(calibration, thresholds, max_error):
     return rule, family
 
 
+@sctidy_io
 @single_threaded
 def evaluate_reference_mapping(data, *, donor_column, label_column, genes, source,
                                expression_scale, n_components, k, random_seed,

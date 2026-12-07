@@ -15,6 +15,7 @@ from statsmodels.stats.multitest import multipletests
 from sctidy.monocle2_smooth import NaturalSplineBasis
 from sctidy.single_cell import _ids
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['trajectory_sample_statistics']
 
@@ -81,6 +82,7 @@ def _support(meta, basis, branch, donor, df, min_cells):
     return pd.DataFrame(rows)
 
 
+@sctidy_io
 @single_threaded
 def trajectory_sample_statistics(data, metadata=None, *, source, response_scale,
         pseudotime_column, donor_column, sample_column, features=None,

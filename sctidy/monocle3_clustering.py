@@ -19,10 +19,12 @@ from sctidy.monocle3_preprocessing import _prepare, _collision, _target, _embedd
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['cluster_monocle3_cells', 'compute_monocle3_partitions']
 
 
+@sctidy_io
 @single_threaded
 def compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.05):
     """R compute_partitions: unweighted multigraph links, normal SF, full Holm.

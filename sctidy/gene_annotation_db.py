@@ -16,6 +16,7 @@ import pandas as pd
 
 from sctidy._species import DEFAULT_SPECIES, check_species, kegg_code, resolve_species, species_from_code
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 _SPECIES = {'hsa': ('9606', 'HUMAN_DB', 'ENSG'), 'mmu': ('10090', 'MOUSE_DB', 'ENSMUSG')}
 _TYPES = ('auto', 'ENSEMBL', 'ENTREZID', 'SYMBOL')
@@ -835,6 +836,7 @@ def _rename_anndata(adata, *, species, from_type='auto', ambiguous='keep', db_pa
     return target
 
 
+@sctidy_io
 @single_threaded
 def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None,
                                from_type='auto', ambiguous='keep', db_path=None, inplace=False,
@@ -924,6 +926,7 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
     return ScTidyObject(result) if isinstance(data, ScTidyObject) else result
 
 
+@sctidy_io
 @single_threaded
 def build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *,
                            manifest_path, overwrite=False):

@@ -14,6 +14,7 @@ from threadpoolctl import threadpool_limits
 from sctidy.fastq_resources import resolve_fastq_resources
 from sctidy._threads import single_threaded
 from sctidy import _vendor_env
+from sctidy._boundary import sctidy_io
 
 
 def _destination(path, overwrite=False):
@@ -29,6 +30,7 @@ def _destination(path, overwrite=False):
     return p
 
 
+@sctidy_io
 @single_threaded
 def plan_starsolo_workflow(
     sample_id,
@@ -278,6 +280,7 @@ def _preflight(plan):
         raise FileExistsError(plan['run_dir'])
 
 
+@sctidy_io
 @single_threaded
 def run_starsolo(
     sample_id,

@@ -13,6 +13,7 @@ from sctidy.monocle2_preprocessing import _ids, _integer, _flag, _number
 from sctidy.monocle2_branch_metrics import _curves, _basis_predict, _ancestor_anchor
 from sctidy.monocle2_smooth import fit_monocle2_gene_trends, _design
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['prepare_monocle2_pseudotime_heatmap', 'prepare_monocle2_branched_heatmap',
            'plot_monocle2_heatmap']
@@ -130,6 +131,7 @@ def _prepare(matrix, columns, *, genes, symbols=None, pseudocount=1.,
                 column_metadata=columns.copy(), linkage=tree, row_distance=distance, diagnostics=diag)
 
 
+@sctidy_io
 @single_threaded
 def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
         size_factors=None, dispersion_function=None, gene_ids=None, cell_ids=None,
@@ -242,6 +244,7 @@ def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
                          fit_diagnostics=d['diagnostics']))
 
 
+@sctidy_io
 @single_threaded
 def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None,
         n_grid_points=100, grid=None, mode='observed', branches=None, ancestor_anchor=None,

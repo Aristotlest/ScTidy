@@ -25,6 +25,7 @@ from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.sc_label_prediction import _source
 from sctidy.scanpy_workflow import _bool, _target
 from sctidy.single_cell import _writable
+from sctidy._boundary import sctidy_io
 
 __all__ = ['run_singler']
 SINGLER_VERSION = core.SINGLER_VERSION
@@ -101,6 +102,7 @@ def _real(value, name, low=None, high=None):
     return value
 
 
+@sctidy_io
 @single_threaded
 def run_singler(data, reference, *, label_column, source, reference_source,
                 groupby=None, de_method='classic', de_n=None, quantile=0.8,

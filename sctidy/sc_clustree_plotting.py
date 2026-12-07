@@ -15,6 +15,7 @@ from sctidy.visualization import _coordinates, _real
 from sctidy._rplot_scales import r_hcl_colors
 from sctidy._api_utils import parse_resolution
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['prepare_clustree_overlay', 'plot_clustree_overlay']
 
@@ -101,6 +102,7 @@ def _cluster_matrix(obs, columns):
     return out, numeric
 
 
+@sctidy_io
 @single_threaded
 def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='umap',
                              components=(0, 1), library_column=None):

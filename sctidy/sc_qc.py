@@ -13,6 +13,7 @@ from sctidy.sc_features import _memory_only
 from sctidy._api_utils import single_cell_only, qc_assay
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._boundary import sctidy_io
 
 _SETS = ('mt', 'ribo', 'hb')
 # Seurat-style obs names; the count columns carry the assay (RNA or Spatial).
@@ -409,6 +410,7 @@ def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
     return data
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def preview_qc(data, *, method='mad', thresholds=None, qc_columns=None,

@@ -19,6 +19,7 @@ from sctidy.visualization import _start, _expression, _column, _requests, _label
 from sctidy._threads import single_threaded
 from sctidy._r_stats import p_adjust_bh, r_wilcox_test_p
 from sctidy._api_utils import nonempty_strings
+from sctidy._boundary import sctidy_io
 
 __all__ = ['plot_expression_violin', 'prepare_bulk_violin', 'plot_bulk_violin',
            'prepare_seurat_violin', 'compare_seurat_violin_groups', 'plot_seurat_violin']
@@ -476,6 +477,7 @@ def _fresh_stack(rows):
     return FacetStack(rows)
 
 
+@sctidy_io
 @single_threaded
 def prepare_bulk_violin(expression_data, sample_metadata, features, comparisons, *,
                      gene_column=0, sample_column='sample_id', groupby='groups_',
@@ -1169,6 +1171,7 @@ def _plot_seurat_feature(table, feature, ann, *, point_size, offset, random_seed
             + labs(x='', y=f'Exp_{feature}', title=title))
 
 
+@sctidy_io
 @single_threaded
 def plot_expression_violin(data, features, groupby='groups_', comparisons=None, *,
         sample_metadata=None, source=None, group_order=None, plot_n_columns=None,

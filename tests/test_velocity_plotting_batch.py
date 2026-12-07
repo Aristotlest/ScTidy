@@ -291,7 +291,7 @@ def test_run_velocity_batch_matches_single_runs_without_files(tmp_path, monkeypa
     out = run_velocity_batch({'s2': second, 's1': first}, annotation_column='cell_type',
                              random_seed=7, **BATCH)
     assert list(out) == ['s2', 's1']
-    assert isinstance(out['s1'], ad.AnnData) and isinstance(out['s2'], ScTidyObject)
+    assert isinstance(out['s1'], ScTidyObject) and isinstance(out['s2'], ScTidyObject)
     assert os.listdir(tmp_path) == []
     assert (first.X != before.X).nnz == 0 and 'velocity' not in first.layers
     single = run_velocity(first, random_seed=7, **BATCH)

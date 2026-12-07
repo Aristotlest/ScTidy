@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 from sctidy.sc_regulon_io import _ids, _numeric
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 _PT = 72.27 / 25.4                      # ggplot2 .pt: text size mm -> points
 # X11 rgb.txt values used by the R sources (not a linear formula: grey50 = 127).
@@ -83,6 +84,7 @@ def _as_prepared(prepared):
     return prepare_monocle_trajectory(prepared)
 
 
+@sctidy_io
 @single_threaded
 def prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None):
     """Align coordinates, metadata and an optional principal graph.

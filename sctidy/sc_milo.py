@@ -33,6 +33,7 @@ from scipy import sparse
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['build_milo_nhoods', 'run_milo_da', 'annotate_milo_nhoods',
            'annotate_milo_nhoods_continuous']
@@ -325,6 +326,7 @@ def _design_covariates(a, design, sample_column):
     return covariates, bool(random_effects)
 
 
+@sctidy_io
 @single_threaded
 def run_milo_da(data, *, sample_column, design, nhoods_key='nhoods', model_contrasts=None,
                 solver='pydeseq2', reml=True, max_iter=50, tol=1e-5):
@@ -462,6 +464,7 @@ def _annotation_work(a, nhoods_key, column):
     return MuData({'rna': work, 'milo': nhood_space}), nhood_space
 
 
+@sctidy_io
 @single_threaded
 def annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods'):
     """Majority label of each neighbourhood (pertpy 1.4.0 ``annotate_nhoods``).

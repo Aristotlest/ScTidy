@@ -13,6 +13,7 @@ from scipy import sparse
 from scipy.stats import norm, t, chi2, f
 from scipy.special import expit
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 _ZI = ('zipoisson', 'zinegbinomial')
@@ -119,6 +120,7 @@ def _qvalues(table, column='p_value', group=None):
     return table
 
 
+@sctidy_io
 @single_threaded
 def fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson',
                size_factor_column='monocle3_size_factor', use_size_factors=None,

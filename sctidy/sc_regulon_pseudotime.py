@@ -10,6 +10,7 @@ from sctidy.sc_regulon_io import _auc, _ids, _numeric, _positive_int
 from sctidy.sc_regulon_specificity import _mean
 from sctidy._threads import single_threaded
 from sctidy._r_hclust import r_dist
+from sctidy._boundary import sctidy_io
 
 
 _STATE_COLUMNS = ['regulon', 'cell_group', 'State', 'pt_n_cells_total',
@@ -528,6 +529,7 @@ def _bounded(value, name, upper=np.inf):
         raise ValueError(f'{name} must be a finite real in [0, {upper}]')
 
 
+@sctidy_io
 @single_threaded
 def analyze_pyscenic_pseudotime_by_cell(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', min_cells_for_association=20, min_cells_per_bin=20, min_pt_range=0.0, min_abs_rho=0.3, fdr_cutoff=0.05, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact'):
     """R-parity cell-level regulon AUC ~ pseudotime analysis.

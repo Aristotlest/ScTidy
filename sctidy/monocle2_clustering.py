@@ -15,6 +15,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 from sctidy.monocle2_preprocessing import _ids, _integer, _number, _flag
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 __all__ = ['prepare_monocle2_knn_graph', 'cluster_monocle2_cells']
 
@@ -63,6 +64,7 @@ def _links(neighbors, weight):
     return sources, targets, weights
 
 
+@sctidy_io
 @single_threaded
 def prepare_monocle2_knn_graph(embedding, metadata=None, *, cell_ids=None,
                                k=50, weight=False, neighbors=None,
@@ -180,6 +182,7 @@ def _partition_worker(payload):
                 igraph_version=ig.__version__)
 
 
+@sctidy_io
 @single_threaded
 def cluster_monocle2_cells(embedding=None, metadata=None, *, method='leiden',
         cell_ids=None, k=50, weight=False, louvain_iter=1, resolution=.1,

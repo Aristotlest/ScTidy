@@ -17,6 +17,7 @@ import pandas as pd
 from sctidy.sc_regulon_io import _ids, _numeric
 from sctidy.sc_regulon_specificity import _inputs
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 _CONTRASTS = {'reference_treatment': 'cond_reference_treatment_delta',
@@ -150,6 +151,7 @@ def _module_summary(response, modules, levs):
     return pd.DataFrame(rows, columns=_MODULE_COLUMNS)
 
 
+@sctidy_io
 @single_threaded
 def analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels,
         treatment_levels, cell_type_column='celltype', sample_column='sample_id',

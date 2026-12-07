@@ -11,6 +11,7 @@ from scipy import sparse
 
 from sctidy.single_cell import _validate, _ids, _columns, _input_table, _table, _check_format, _copy_metadata
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 _RESERVED = {'group', 'n_cells', 'n_total', 'n_labeled', 'n_missing',
              'denominator_n', 'proportion', 'included', 'pseudobulk_id'}
@@ -309,6 +310,7 @@ def aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None,
     return pb
 
 
+@sctidy_io
 @single_threaded
 def check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id',
                         categorical_covariates=None, numeric_covariates=None,

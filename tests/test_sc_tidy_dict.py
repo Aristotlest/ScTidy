@@ -182,3 +182,49 @@ def test_f_verbs_chain_and_cover_every_table_verb():
     assert df.rename(columns={'a': 'b'}).columns.tolist() == ['b', 'g']
     assert not hasattr(pd.DataFrame, 'tidy') and not hasattr(pd.Series, 'f_filter')
     assert not hasattr(pd.Series, 'mutate')
+
+
+# --------------------------------------------------------------------------- h5ad / zarr writing
+def test_sc_tidy_dict_in_uns_is_written_by_every_anndata_writer(tmp_path):
+    import scanpy as sc
+    from sctidy import _h5ad_io
+    assert _h5ad_io.register() and _h5ad_io.registered()
+    nested = ScTidyDict(a=1, b=ScTidyDict(c=[1, 2]), d={'e': ScTidyDict(f='x')})
+    obj = ScTidyObject(_adata(), validate=False)
+    obj.uns['res'] = nested
+
+    def check(back):
+        got = back.uns['res']
+        assert type(got) is dict and type(got['b']) is dict
+        assert got['a'] == 1 and list(got['b']['c']) == [1, 2] and got['d']['e']['f'] == 'x'
+
+    obj.write_h5ad(tmp_path / 'w.h5ad'); check(ad.read_h5ad(tmp_path / 'w.h5ad'))
+    assert obj.uns['res'] is nested                          # the object is not changed
+    obj.adata.write_h5ad(tmp_path / 'a.h5ad'); check(ad.read_h5ad(tmp_path / 'a.h5ad'))
+    obj.adata.write_zarr(tmp_path / 'a.zarr'); check(ad.read_zarr(tmp_path / 'a.zarr'))
+    sc.write(tmp_path / 's.h5ad', obj.adata); check(ad.read_h5ad(tmp_path / 's.h5ad'))
+    other = _adata(); other.obs_names = [f'x{i}' for i in range(other.n_obs)]
+    merged = ad.concat([obj.adata, other], uns_merge='first')
+    merged.write_h5ad(tmp_path / 'm.h5ad'); check(ad.read_h5ad(tmp_path / 'm.h5ad'))
+
+
+def test_h5ad_fallback_when_registry_is_unavailable(tmp_path, monkeypatch):
+    from sctidy import _h5ad_io
+    monkeypatch.setattr(_h5ad_io, 'register', lambda: False)
+    obj = ScTidyObject(_adata(), validate=False)
+    nested = ScTidyDict(a=ScTidyDict(b=1))
+    obj.uns['res'] = nested
+    obj.write_h5ad(tmp_path / 'f.h5ad')
+    assert ad.read_h5ad(tmp_path / 'f.h5ad').uns['res'] == {'a': {'b': 1}}
+    assert obj.uns['res'] is nested
+
+
+def test_sc_tidy_dict_argument_reaches_the_body_as_dict():
+    seen = {}
+
+    @sctidy_io
+    def body(data, *, options):
+        seen['type'] = type(options); seen['inner'] = type(options['inner'])
+        return None
+    body(_adata(), options=ScTidyDict(inner=ScTidyDict(x=1)))
+    assert seen == {'type': dict, 'inner': dict}
