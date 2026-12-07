@@ -6712,7 +6712,7 @@
           "MethodsText": "self",
           "NormalizeData": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
           "MarkLowExpression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-          "FindVariableFeatures": "self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False",
+          "FindVariableFeatures": "self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False",
           "ScaleData": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
           "AddModuleScore": "self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "FindNeighborsSNN": "self, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15, key_added='snn', overwrite=False, inplace=False",
@@ -7083,7 +7083,7 @@
       "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
       "mark_low_expression": "data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
       "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
-      "select_highly_variable": "data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False"
+      "select_highly_variable": "data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False"
     },
     "private": [
       "_bool",
@@ -7111,6 +7111,9 @@
       "_csr_selected",
       "_selected_csr_columns",
       "_selected_csr_dense",
+      "_gene_list",
+      "_present_excluded",
+      "_restore_excluded_rows",
       "_log_matrix"
     ],
     "internal_from_imports": {
@@ -7142,7 +7145,7 @@
       "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)",
       "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
       "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)",
-      "select_highly_variable": "select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False)"
+      "select_highly_variable": "select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)"
     }
   },
   "single_cell": {

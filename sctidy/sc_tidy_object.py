@@ -3628,7 +3628,7 @@ class ScTidyObject:
         return self if inplace else result
 
     @single_threaded
-    def FindVariableFeatures(self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False):
+    def FindVariableFeatures(self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False):
         """Marks (never subsets) highly variable genes with ``scanpy.pp.highly_variable_genes``,
         writing the Scanpy HVG columns (``highly_variable``, ``means``, ...) to ``var`` and
         settings to ``uns['hvg']``. Existing HVG columns are reserved and cleared only with
@@ -3656,6 +3656,12 @@ class ScTidyObject:
             How per-batch selections are merged: ``'scanpy'`` (Scanpy's rule) or ``'seurat'``
             (Seurat 5+/6 ``FindVariableFeatures`` on split layers with ``.GetConsensusFeatures``;
             requires ``flavor='seurat_v3'`` and ``batch_column``).
+        exclude_genes : default None
+            Optional gene ID or list of gene IDs (``var_names``) masked before the computation,
+            e.g. chrY genes and ``XIST``/``TSIX`` in a mixed-sex integration. The ``n_top_genes``
+            are chosen among the remaining genes (bins, ranks and batch counts are computed without
+            the masked genes); masked genes are not variable and have NaN statistics. Absent IDs
+            are ignored with a warning; ``n_top_genes`` must not exceed the remaining genes.
         overwrite : default False
             Bool. Required when HVG columns or ``uns['hvg']`` already exist.
         inplace : default False
@@ -3670,7 +3676,7 @@ class ScTidyObject:
         >>> obj = obj.FindVariableFeatures(source='layer:lognorm', flavor='seurat', n_top_genes=2000)
         """
         from sctidy.scanpy_workflow import select_highly_variable
-        result = select_highly_variable(self, source=source, flavor=flavor, n_top_genes=n_top_genes, batch_column=batch_column, n_bins=n_bins, span=span, batch_combine=batch_combine, overwrite=overwrite, inplace=inplace)
+        result = select_highly_variable(self, source=source, flavor=flavor, n_top_genes=n_top_genes, batch_column=batch_column, n_bins=n_bins, span=span, batch_combine=batch_combine, exclude_genes=exclude_genes, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded

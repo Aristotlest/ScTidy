@@ -3264,7 +3264,7 @@ obj = obj.MarkLowExpression(source='layer:counts', min_cells=3)
 ##### `ScTidyObject.FindVariableFeatures`
 
 ```python
-ScTidyObject.FindVariableFeatures(*, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False)
+ScTidyObject.FindVariableFeatures(*, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)
 ```
 
 Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_genes`, writing the Scanpy HVG columns (`highly_variable`, `means`, ...) to `var` and settings to `uns['hvg']`. Existing HVG columns are reserved and cleared only with `overwrite=True`; downstream graphs and representations are not recomputed.
@@ -3280,6 +3280,7 @@ Delegates to `sctidy.scanpy_workflow.select_highly_variable`.
 | `n_bins` | `20` | Integer >= 2, forwarded to Scanpy (number of mean-expression bins). |
 | `span` | `0.3` | Real in (0, 1], forwarded to Scanpy (loess span for `seurat_v3`). |
 | `batch_combine` | `'scanpy'` | How per-batch selections are merged: `'scanpy'` (Scanpy's rule) or `'seurat'` (Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat_v3'` and `batch_column`). |
+| `exclude_genes` | `None` | Optional gene ID or list of gene IDs (`var_names`) masked before the computation, e.g. chrY genes and `XIST`/`TSIX` in a mixed-sex integration. The `n_top_genes` are chosen among the remaining genes (bins, ranks and batch counts are computed without the masked genes); masked genes are not variable and have NaN statistics. Absent IDs are ignored with a warning; `n_top_genes` must not exceed the remaining genes. |
 | `overwrite` | `False` | Bool. Required when HVG columns or `uns['hvg']` already exist. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
 
@@ -6047,7 +6048,7 @@ adata = scale_data(adata, source='layer:lognorm', mask_var='highly_variable', ma
 #### `select_highly_variable`
 
 ```python
-select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', overwrite=False, inplace=False)
+select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)
 ```
 
 Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_genes`, writing the Scanpy HVG columns (`highly_variable`, `means`, ...) to `var` and settings to `uns['hvg']`. Existing HVG columns are reserved and cleared only with `overwrite=True`; downstream graphs and representations are not recomputed.
@@ -6062,6 +6063,7 @@ Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_gene
 | `n_bins` | `20` | Integer >= 2, forwarded to Scanpy (number of mean-expression bins). |
 | `span` | `0.3` | Real in (0, 1], forwarded to Scanpy (loess span for `seurat_v3`). |
 | `batch_combine` | `'scanpy'` | How per-batch selections are merged: `'scanpy'` (Scanpy's rule) or `'seurat'` (Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat_v3'` and `batch_column`). |
+| `exclude_genes` | `None` | Optional gene ID or list of gene IDs (`var_names`) masked before the computation, e.g. chrY genes and `XIST`/`TSIX` in a mixed-sex integration. The `n_top_genes` are chosen among the remaining genes (bins, ranks and batch counts are computed without the masked genes); masked genes are not variable and have NaN statistics. Absent IDs are ignored with a warning; `n_top_genes` must not exceed the remaining genes. |
 | `overwrite` | `False` | Bool. Required when HVG columns or `uns['hvg']` already exist. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
 
@@ -6071,7 +6073,8 @@ Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_gene
 
 ```python
 from sctidy.scanpy_workflow import select_highly_variable
-adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
+adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample',
+                               exclude_genes=['XIST', 'TSIX', 'RPS4Y1', 'DDX3Y', 'UTY', 'KDM5D'])
 ```
 
 ### `sctidy.sc_sctransform`

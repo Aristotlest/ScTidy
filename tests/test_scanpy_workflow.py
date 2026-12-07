@@ -484,6 +484,56 @@ class ScanpyWorkflowTests(unittest.TestCase):
                 options = {**defaults, name: value}
                 self.rejected(fixture(), select_highly_variable, **options)
 
+    def test_hvg_exclude_genes_masks_before_selection(self):
+        cases = [('seurat', None, 'scanpy'), ('seurat', 'batch', 'scanpy'), ('seurat_v3', None, 'scanpy'),
+                 ('seurat_v3', 'batch', 'scanpy'), ('seurat_v3', 'batch', 'seurat')]
+        for flavor, batch_key, combine in cases:
+            with self.subTest(flavor=flavor, batch_column=batch_key, batch_combine=combine):
+                a = fixture(large=True)
+                if flavor == 'seurat':
+                    self.normalize_log1p_inplace(a, source='layer:counts')
+                source = 'layer:lognorm' if flavor == 'seurat' else 'layer:counts'
+                options = dict(source=source, flavor=flavor, n_top_genes=45, batch_column=batch_key,
+                               batch_combine=combine)
+                unmasked = select_highly_variable(a, **options)
+                excluded = list(unmasked.var_names[unmasked.var['highly_variable']][:3])
+                keep = ~a.var_names.isin(excluded)
+                # oracle: the same call on a matrix without the masked genes
+                expected = select_highly_variable(a[:, keep].copy(), **options)
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter('always')
+                    result = select_highly_variable(a, exclude_genes=excluded + ['absentY'], **options)
+                self.assertTrue(any('1 gene(s) absent' in str(w.message) for w in caught))
+                self.assertNotIn('highly_variable', a.var)  # default copy
+                columns = list(expected.var.columns.intersection(sorted(HVG_COLUMNS)))
+                assert_frame_equal(result.var.loc[a.var_names[keep], columns], expected.var[columns])
+                self.assertEqual(int(result.var['highly_variable'].sum()),
+                                 int(expected.var['highly_variable'].sum()))  # refilled
+                masked = result.var.loc[excluded]
+                self.assertFalse(masked['highly_variable'].any())
+                for name in set(columns) & {'means', 'variances', 'variances_norm', 'dispersions',
+                                            'dispersions_norm', 'highly_variable_rank'}:
+                    self.assertTrue(masked[name].isna().all(), name)
+                if 'highly_variable_nbatches' in columns:
+                    self.assertTrue((masked['highly_variable_nbatches'] == 0).all())
+                    self.assertEqual(result.var['highly_variable_nbatches'].dtype,
+                                     expected.var['highly_variable_nbatches'].dtype)
+                self.assertEqual(result.uns['hvg']['exclude_genes'], excluded + ['absentY'])
+                self.assertEqual(result.uns['hvg']['excluded_genes'], excluded)
+        # a single string is one gene; no exclusion records nothing
+        one = select_highly_variable(fixture(large=True), source='layer:counts', flavor='seurat_v3',
+                                     n_top_genes=45, exclude_genes=excluded[0])
+        self.assertFalse(one.var.loc[excluded[0], 'highly_variable'])
+        self.assertNotIn('exclude_genes', self.hvg_inplace(fixture(large=True)).uns['hvg'])
+
+    def test_hvg_exclude_genes_rejects_bad(self):
+        for value in [1, [''], ['ok', None], [' '], b'x', {'a': 1}]:
+            self.rejected(fixture(large=True), select_highly_variable, source='layer:counts',
+                          flavor='seurat_v3', n_top_genes=45, exclude_genes=value)
+        a = fixture(large=True)
+        self.rejected(a, select_highly_variable, source='layer:counts', flavor='seurat_v3',
+                      n_top_genes=a.n_vars - 1, exclude_genes=list(a.var_names[:2]))
+
     def test_hvg_batches_reject_bad(self):
         for values in [[1] * 9, ['a'] * 8 + [None], ['a'] * 8 + [' ']]:
             a = fixture()

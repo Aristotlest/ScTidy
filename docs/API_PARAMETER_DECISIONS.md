@@ -1858,7 +1858,7 @@ No top-level public (non-underscore) functions.
 | `scanpy_workflow.normalize_log1p` | `data` [R], `*`, `source` [B], `target_sum` [K], `layer` [B], `set_x` [R], `flavor` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.mark_low_expression` | `data` [R], `*`, `source` [B], `min_cells` [K], `min_counts` [K], `key_added` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.scale_data` | `data` [R], `*`, `source` [B], `layer` [B], `zero_center` [K], `max_value` [K], `mask_var` [K], `allow_dense` [K], `max_dense_bytes` [R], `flavor` [K], `vars_to_regress` [K], `overwrite` [B], `inplace` [B] |
-| `scanpy_workflow.select_highly_variable` | `data` [R], `*`, `source` [B], `flavor` [K], `n_top_genes` [K], `batch_column` [R], `n_bins` [K], `span` [K], `batch_combine` [K], `overwrite` [B], `inplace` [B] |
+| `scanpy_workflow.select_highly_variable` | `data` [R], `*`, `source` [B], `flavor` [K], `n_top_genes` [K], `batch_column` [R], `n_bins` [K], `span` [K], `batch_combine` [K], `exclude_genes` [K], `overwrite` [B], `inplace` [B] |
 
 ### `single_cell.py`
 

@@ -994,6 +994,46 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
     return target
 
 
+def _gene_list(value, name):
+    """None -> []; a string or an iterable of nonblank strings -> list (order kept)."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, (bytes, dict)) or not hasattr(value, '__iter__'):
+        raise ValueError(f'{name} must be a string or a sequence of strings')
+    items = list(value)
+    if any(not isinstance(v, str) or not v.strip() for v in items):
+        raise ValueError(f'{name} must contain nonblank strings')
+    return items
+
+
+def _present_excluded(var_names, excluded):
+    """Excluded genes present in ``var_names`` (order kept); absent ones are warned about."""
+    requested = list(dict.fromkeys(excluded))
+    names = set(var_names)
+    present = [g for g in requested if g in names]
+    if len(present) < len(requested):
+        absent = [g for g in requested if g not in names]
+        shown = ', '.join(absent[:10]) + (' ...' if len(absent) > 10 else '')
+        warnings.warn(f'exclude_genes: {len(absent)} gene(s) absent from var_names and ignored: {shown}',
+                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    return present
+
+
+def _restore_excluded_rows(var, var_names):
+    """Reindex HVG output to all genes: masked genes are not variable, with NaN statistics."""
+    full = var.reindex(var_names)
+    present = var_names.isin(var.index)
+    for name in full:
+        column = var[name]
+        if pd.api.types.is_bool_dtype(column) or name == 'highly_variable_nbatches':
+            values = np.zeros(len(var_names), dtype=column.dtype)
+            values[present] = column.reindex(var_names[present]).to_numpy()
+            full[name] = values
+    return full
+
+
 def _log_matrix(adata, source):
     matrix, _ = _source(adata, source)
     if not (isinstance(matrix, np.ndarray) or sparse.issparse(matrix)):
@@ -1012,7 +1052,7 @@ def _log_matrix(adata, source):
 @single_threaded
 @accepts_sctidy_object
 def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None,
-                           n_bins=20, span=0.3, batch_combine='scanpy',
+                           n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None,
                            overwrite=False, inplace=False):
     """Mark (never subset) HVG via exactly seurat or seurat_v3.
 
@@ -1033,6 +1073,14 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     feature and ``highly_variable_rank`` is the 0-based consensus position
     (NaN when not selected); ``means``/``variances``/``variances_norm`` remain
     Scanpy's batch summaries.
+
+    ``exclude_genes`` (for example sex-chromosome genes in a mixed-sex
+    integration) are unmarked after the selection, as ``run_sample_integration``
+    does: the variable genes are not refilled, so fewer than ``n_top_genes``
+    remain, and ``highly_variable_rank`` of an excluded gene becomes NaN (other
+    ranks are kept). The statistics columns are unchanged. Genes absent from
+    ``var_names`` are ignored with a warning; fewer than two remaining variable
+    genes raise.
 
     Parameters
     ----------
@@ -1056,6 +1104,12 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
         How per-batch selections are merged: ``'scanpy'`` (Scanpy's rule) or ``'seurat'`` (Seurat
         5+/6 ``FindVariableFeatures`` on split layers with ``.GetConsensusFeatures``; requires
         ``flavor='seurat_v3'`` and ``batch_column``).
+    exclude_genes : default None
+        Optional gene ID or list of gene IDs (``var_names``) masked before the computation, e.g.
+        chrY genes and ``XIST``/``TSIX`` in a mixed-sex integration. The ``n_top_genes`` are chosen
+        among the remaining genes (bins, ranks and batch counts are computed without the masked
+        genes); masked genes are not variable and have NaN statistics. Absent IDs are ignored with
+        a warning; ``n_top_genes`` must not exceed the remaining genes.
     overwrite : default False
         Bool. Required when HVG columns or ``uns['hvg']`` already exist.
     inplace : default False
@@ -1068,10 +1122,12 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     Examples
     --------
     >>> from sctidy.scanpy_workflow import select_highly_variable
-    >>> adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
+    >>> adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample',
+    ...                                exclude_genes=['XIST', 'TSIX', 'RPS4Y1', 'DDX3Y', 'UTY', 'KDM5D'])
     """
     if batch_combine not in ('scanpy', 'seurat'):
         raise ValueError("batch_combine must be 'scanpy' or 'seurat'")
+    excluded = _gene_list(exclude_genes, 'exclude_genes')
     if batch_combine == 'seurat' and (flavor != 'seurat_v3' or batch_column is None):
         raise ValueError("batch_combine='seurat' requires flavor='seurat_v3' and a batch_column")
     _bool(inplace, 'inplace')
@@ -1087,6 +1143,10 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
         raise ValueError('span must be in (0, 1]')
     if not overwrite and (set(data.var) & HVG_COLUMNS or 'hvg' in data.uns):
         raise ValueError('existing HVG family columns/uns require overwrite=True')
+    excluded_present = _present_excluded(data.var_names, excluded) if excluded else []
+    kept = ~data.var_names.isin(excluded_present)
+    if n_top_genes > int(kept.sum()):
+        raise ValueError(f'n_top_genes ({n_top_genes}) exceeds the {int(kept.sum())} genes left after exclude_genes')
     obs = pd.DataFrame(index=data.obs_names)
     if batch_column is not None:
         batch = _column(data.obs, batch_column)
@@ -1107,7 +1167,11 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
             matrix.sum_duplicates()
     else:
         matrix = _log_matrix(data, source)
-    temp = ad.AnnData(matrix, obs=obs, var=pd.DataFrame(index=data.var_names))
+    if excluded_present:
+        # Masked genes do not enter the computation (bins, ranks, batch counts);
+        # the n_top_genes are chosen among the remaining genes.
+        matrix = matrix[:, np.flatnonzero(kept)]
+    temp = ad.AnnData(matrix, obs=obs, var=pd.DataFrame(index=data.var_names[kept]))
     sc = _require_backend('scanpy')
     sc.pp.highly_variable_genes(temp, flavor=flavor, n_top_genes=n_top_genes,
                                batch_key=batch_column, n_bins=n_bins, span=span,
@@ -1118,11 +1182,14 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
         temp.var['highly_variable_nbatches'] = nbatches
         temp.var['highly_variable_rank'] = rank
         temp.var = temp.var.drop(columns=['highly_variable_intersection'], errors='ignore')
+    result_var = _restore_excluded_rows(temp.var, data.var_names) if excluded_present else temp.var
     candidate = _copy_metadata(data.var.drop(columns=list(set(data.var) & HVG_COLUMNS)))
-    for name in temp.var:
-        candidate[name] = temp.var[name]
+    for name in result_var:
+        candidate[name] = result_var[name]
     config = dict(source=source, flavor=flavor, n_top_genes=n_top_genes,
                   batch_key=batch_column, n_bins=n_bins, span=span, batch_combine=batch_combine)
+    if excluded:
+        config.update(exclude_genes=list(dict.fromkeys(excluded)), excluded_genes=excluded_present)
     uns = _audit(data, 'select_highly_variable', config)
     uns['hvg'] = {**temp.uns.get('hvg', {}), **config}
     _warn_downstream(data, change='hvg')
