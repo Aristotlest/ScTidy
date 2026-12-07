@@ -628,15 +628,18 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
 
 
 @sctidy_io
-def remove_sample_doublets(data, *, source='layer:counts', library_column='sample_id',
-                           unassessed='keep', scdblfinder_arguments=None):
+def remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id',
+                                unassessed='keep', expected_doublet_rate=None, cluster_column=None,
+                                n_features=1352, n_components=20, n_artificial=None, n_iter=3,
+                                min_cells=30, random_seed=42, overwrite=False):
     """Score with scDblFinder and drop doublets for one sample or a mapping of samples.
 
-    Shortcut for ``remove_doublets(run_scdblfinder(data, source=..., library_column=...),
-    method='scdblfinder', unassessed=...)``. A mapping ``{sample_id: object}`` is processed
-    sample by sample (input order kept); each object is scored per ``library_column`` level
-    as in ``run_scdblfinder``. Inputs are not modified. The ``scDblFinder_score`` and
-    ``scDblFinder_class`` columns and the scoring audit stay on the returned objects.
+    Shortcut for ``remove_doublets(run_scdblfinder(data, ...), method='scdblfinder',
+    unassessed=...)``. A mapping ``{sample_id: object}`` is processed sample by sample (input
+    order kept) and returned as a ``ScTidyDict``; each object is scored per ``library_column``
+    level as in ``run_scdblfinder``. Inputs are not modified. The ``scDblFinder_score`` and
+    ``scDblFinder_class`` columns and the scoring audit stay on the returned objects. The scoring
+    parameters and their defaults are those of ``run_scdblfinder``.
 
     Parameters
     ----------
@@ -644,17 +647,34 @@ def remove_sample_doublets(data, *, source='layer:counts', library_column='sampl
         ``AnnData`` or ``ScTidyObject``, or a non-empty mapping ``{sample_id: AnnData or
         ScTidyObject}`` (e.g. the output of ``load_10x_samples``).
     source : default 'layer:counts'
-        Integer counts source passed to ``run_scdblfinder`` (``'X'``, ``'raw'`` or
-        ``'layer:<key>'``).
+        Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
     library_column : default 'sample_id'
         Obs column of capture-library labels; must exist in every object.
     unassessed : default 'keep'
         Cells with NA class (libraries below ``min_cells``): ``'keep'``, ``'drop'`` or ``'error'``,
         as in ``remove_doublets``.
-    scdblfinder_arguments : default None
-        Optional dict of further ``run_scdblfinder`` keyword arguments (e.g.
-        ``{'expected_doublet_rate': 0.06, 'random_seed': 1}``); ``source``, ``library_column`` and
-        ``inplace`` are not allowed here.
+    expected_doublet_rate : default None
+        Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed
+        libraries of each object. ``None`` uses the 10x heuristic ``0.008 * n_library_cells /
+        1000`` and warns; other chemistries require an explicit rate.
+    cluster_column : default None
+        Optional obs column of cluster labels; enables the scDblFinder cluster-based doublet
+        simulation. ``None`` uses random-pair simulation.
+    n_features : default 1352
+        Integer >= 3: number of features selected for scoring.
+    n_components : default 20
+        Integer >= 2: number of principal components (capped by the data size).
+    n_artificial : default None
+        Integer >= 10: number of artificial doublets. ``None`` uses ``min(25000, max(1500, ceil(0.8
+        * n_cells), 10 * n_clusters**2))`` (the cluster term only with ``cluster_column``).
+    n_iter : default 3
+        Integer >= 1: number of classifier training iterations.
+    min_cells : default 30
+        Integer >= 10: minimum number of nonzero cells for a library to be scored.
+    random_seed : default 42
+        Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label.
+    overwrite : default False
+        Python bool. Must be ``True`` when scDblFinder columns or record already exist.
 
     Returns
     -------
@@ -663,19 +683,14 @@ def remove_sample_doublets(data, *, source='layer:counts', library_column='sampl
 
     Examples
     --------
-    >>> from sctidy.sc_doublets import remove_sample_doublets
-    >>> cleaned = remove_sample_doublets(samples)  # {sample_id: ScTidyObject}
+    >>> from sctidy.sc_doublets import remove_doublets_scdblfinder
+    >>> cleaned = remove_doublets_scdblfinder(samples)  # {sample_id: ScTidyObject}
+    >>> cleaned = remove_doublets_scdblfinder(samples, expected_doublet_rate=0.06, random_seed=1)
     """
     from sctidy.sc_tidy_object import ScTidyObject
-    if scdblfinder_arguments is None:
-        extra = {}
-    elif isinstance(scdblfinder_arguments, Mapping):
-        extra = dict(scdblfinder_arguments)
-    else:
-        raise TypeError('scdblfinder_arguments must be None or a dict')
-    clash = sorted({'source', 'library_column', 'inplace'} & set(extra))
-    if clash:
-        raise ValueError('scdblfinder_arguments must not set ' + ', '.join(clash))
+    scoring = dict(expected_doublet_rate=expected_doublet_rate, cluster_column=cluster_column,
+                   n_features=n_features, n_components=n_components, n_artificial=n_artificial,
+                   n_iter=n_iter, min_cells=min_cells, random_seed=random_seed, overwrite=overwrite)
 
     def one(obj, label):
         a = obj.adata if isinstance(obj, ScTidyObject) else obj
@@ -683,7 +698,7 @@ def remove_sample_doublets(data, *, source='layer:counts', library_column='sampl
             raise TypeError(f'{label} must be AnnData or ScTidyObject')
         if library_column not in a.obs:
             raise KeyError(f'{label}: obs column {library_column!r} not found')
-        scored = run_scdblfinder(a, source=source, library_column=library_column, **extra)
+        scored = run_scdblfinder(a, source=source, library_column=library_column, **scoring)
         kept = remove_doublets(scored, method='scdblfinder', unassessed=unassessed)
         return ScTidyObject(kept, validate=False)
 

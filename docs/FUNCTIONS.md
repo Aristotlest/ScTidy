@@ -3691,7 +3691,7 @@ Dict type for functions that return several named results; imports only the stan
 ScTidyDict(*args, **kwargs)
 ```
 
-A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with two extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `remove_sample_doublets`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. Also available as `sctidy.ScTidyDict`.
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with two extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `remove_doublets_scdblfinder`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. Also available as `sctidy.ScTidyDict`.
 
 **Example:**
 
@@ -3716,29 +3716,37 @@ from sctidy.sc_tidy_dict import ScTidyDict
 plots = ScTidyDict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
 ```
 
-##### `ScTidyDict.remove_sample_doublets`
+##### `ScTidyDict.remove_doublets_scdblfinder`
 
 ```python
-ScTidyDict.remove_sample_doublets(*, source='layer:counts', library_column='sample_id', unassessed='keep', scdblfinder_arguments=None)
+ScTidyDict.remove_doublets_scdblfinder(*, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)
 ```
 
-Method form for a `{sample_id: object}` dict such as the output of `load_10x_samples`: scores every sample with scDblFinder and drops its doublets, as `remove_sample_doublets(samples, ...)`. The dict itself is not modified.
+Method form for a `{sample_id: object}` dict such as the output of `load_10x_samples`: scores every sample with scDblFinder and drops its doublets, as `remove_doublets_scdblfinder(samples, ...)`. The dict itself is not modified.
 
-Delegates to `sctidy.sc_doublets.remove_sample_doublets`.
+Delegates to `sctidy.sc_doublets.remove_doublets_scdblfinder`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `source` | `'layer:counts'` | Integer counts source passed to `run_scdblfinder` (`'X'`, `'raw'` or `'layer:<key>'`). |
+| `source` | `'layer:counts'` | Integer counts source: `'X'`, `'raw'` or `'layer:<key>'`. |
 | `library_column` | `'sample_id'` | Obs column of capture-library labels; must exist in every object. |
 | `unassessed` | `'keep'` | Cells with NA class (libraries below `min_cells`): `'keep'`, `'drop'` or `'error'`, as in `remove_doublets`. |
-| `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06, 'random_seed': 1}`); `source`, `library_column` and `inplace` are not allowed here. |
+| `expected_doublet_rate` | `None` | Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed libraries of each object. `None` uses the 10x heuristic `0.008 * n_library_cells / 1000` and warns; other chemistries require an explicit rate. |
+| `cluster_column` | `None` | Optional obs column of cluster labels; enables the scDblFinder cluster-based doublet simulation. `None` uses random-pair simulation. |
+| `n_features` | `1352` | Integer >= 3: number of features selected for scoring. |
+| `n_components` | `20` | Integer >= 2: number of principal components (capped by the data size). |
+| `n_artificial` | `None` | Integer >= 10: number of artificial doublets. `None` uses `min(25000, max(1500, ceil(0.8 * n_cells), 10 * n_clusters**2))` (the cluster term only with `cluster_column`). |
+| `n_iter` | `3` | Integer >= 1: number of classifier training iterations. |
+| `min_cells` | `30` | Integer >= 10: minimum number of nonzero cells for a library to be scored. |
+| `random_seed` | `42` | Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label. |
+| `overwrite` | `False` | Python bool. Must be `True` when scDblFinder columns or record already exist. |
 
 **Returns:** `ScTidyDict` `{sample_id: ScTidyObject}` in the same order.
 
 **Example:**
 
 ```python
-cleaned = samples.remove_sample_doublets(source='layer:counts', library_column='sample_id')
+cleaned = samples.remove_doublets_scdblfinder(expected_doublet_rate=0.06)
 ```
 
 ### `sctidy.verbs`
@@ -6111,29 +6119,38 @@ from sctidy.sc_doublets import remove_doublets
 obj = remove_doublets(obj, method='scrublet', unassessed='keep')
 ```
 
-#### `remove_sample_doublets`
+#### `remove_doublets_scdblfinder`
 
 ```python
-remove_sample_doublets(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', scdblfinder_arguments=None)
+remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)
 ```
 
-Runs `run_scdblfinder` and `remove_doublets(method='scdblfinder')` in one call, for one object or for a mapping `{sample_id: object}` such as the output of `load_10x_samples`. Each mapping entry is processed on its own, in input order, and each object is scored per `library_column` level exactly as `run_scdblfinder` does, so the result equals the two-step chain. Inputs are not modified; the `scDblFinder_score` and `scDblFinder_class` columns and the scoring audit stay on the returned objects.
+Runs `run_scdblfinder` and `remove_doublets(method='scdblfinder')` in one call, for one object or for a mapping `{sample_id: object}` such as the output of `load_10x_samples` (returned as a `ScTidyDict`). Each mapping entry is processed on its own, in input order, and each object is scored per `library_column` level exactly as `run_scdblfinder` does, so the result equals the two-step chain. The scoring parameters and their defaults are those of `run_scdblfinder` (scDblFinder 1.28.0 defaults; `n_jobs` is fixed at 1). Inputs are not modified; the `scDblFinder_score` and `scDblFinder_class` columns and the scoring audit stay on the returned objects.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `AnnData` or `ScTidyObject`, or a non-empty mapping `{sample_id: AnnData or ScTidyObject}` (e.g. the output of `load_10x_samples`). |
-| `source` | `'layer:counts'` | Integer counts source passed to `run_scdblfinder` (`'X'`, `'raw'` or `'layer:<key>'`). |
+| `source` | `'layer:counts'` | Integer counts source: `'X'`, `'raw'` or `'layer:<key>'`. |
 | `library_column` | `'sample_id'` | Obs column of capture-library labels; must exist in every object. |
 | `unassessed` | `'keep'` | Cells with NA class (libraries below `min_cells`): `'keep'`, `'drop'` or `'error'`, as in `remove_doublets`. |
-| `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06, 'random_seed': 1}`); `source`, `library_column` and `inplace` are not allowed here. |
+| `expected_doublet_rate` | `None` | Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed libraries of each object. `None` uses the 10x heuristic `0.008 * n_library_cells / 1000` and warns; other chemistries require an explicit rate. |
+| `cluster_column` | `None` | Optional obs column of cluster labels; enables the scDblFinder cluster-based doublet simulation. `None` uses random-pair simulation. |
+| `n_features` | `1352` | Integer >= 3: number of features selected for scoring. |
+| `n_components` | `20` | Integer >= 2: number of principal components (capped by the data size). |
+| `n_artificial` | `None` | Integer >= 10: number of artificial doublets. `None` uses `min(25000, max(1500, ceil(0.8 * n_cells), 10 * n_clusters**2))` (the cluster term only with `cluster_column`). |
+| `n_iter` | `3` | Integer >= 1: number of classifier training iterations. |
+| `min_cells` | `30` | Integer >= 10: minimum number of nonzero cells for a library to be scored. |
+| `random_seed` | `42` | Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label. |
+| `overwrite` | `False` | Python bool. Must be `True` when scDblFinder columns or record already exist. |
 
 **Returns:** One `ScTidyObject` for a single input, or a `ScTidyDict` `{sample_id: ScTidyObject}` for a mapping.
 
 **Example:**
 
 ```python
-from sctidy.sc_doublets import remove_sample_doublets
-cleaned = remove_sample_doublets(samples)  # {sample_id: ScTidyObject}
+from sctidy.sc_doublets import remove_doublets_scdblfinder
+cleaned = remove_doublets_scdblfinder(samples)  # {sample_id: ScTidyObject}
+cleaned = remove_doublets_scdblfinder(samples, expected_doublet_rate=0.06, random_seed=1)
 ```
 
 ### `sctidy.sc_cell_cycle`

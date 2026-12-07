@@ -20,7 +20,7 @@ MAINLINE = {
     'run_scdblfinder': 'sctidy.sc_doublets',
     'run_scrublet': 'sctidy.sc_doublets',
     'remove_doublets': 'sctidy.sc_doublets',
-    'remove_sample_doublets': 'sctidy.sc_doublets',
+    'remove_doublets_scdblfinder': 'sctidy.sc_doublets',
     'run_qc_report': 'sctidy.sc_qc_filter',
     'normalize_log1p': 'sctidy.scanpy_workflow',
     'run_sctransform': 'sctidy.sc_sctransform',

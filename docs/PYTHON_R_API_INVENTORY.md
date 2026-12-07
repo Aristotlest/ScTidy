@@ -1730,7 +1730,7 @@ Source: [sc_doublets.py](../sctidy/sc_doublets.py); package module.
 run_scrublet(data, *, source, library_column, n_prin_comps=30, n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1, threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False)
 run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, n_jobs=1, overwrite=False, inplace=False)
 remove_doublets(data, *, method='auto', unassessed='keep', inplace=False)
-remove_sample_doublets(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', scdblfinder_arguments=None)
+remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)
 ```
 
 ### `sc_embedding_plotting.py`

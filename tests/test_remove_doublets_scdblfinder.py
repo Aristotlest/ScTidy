@@ -1,4 +1,4 @@
-"""remove_sample_doublets: scDblFinder scoring + removal for one sample or a sample mapping."""
+"""remove_doublets_scdblfinder: scDblFinder scoring + removal for one sample or a sample mapping."""
 import warnings
 
 import anndata as ad
@@ -8,7 +8,7 @@ import pytest
 import scipy.sparse as sp
 
 import sctidy as st
-from sctidy.sc_doublets import remove_doublets, remove_sample_doublets, run_scdblfinder
+from sctidy.sc_doublets import remove_doublets, remove_doublets_scdblfinder, run_scdblfinder
 from sctidy.sc_tidy_object import ScTidyObject
 
 
@@ -36,7 +36,7 @@ def _manual(a, **kw):
 def test_single_object_matches_the_manual_chain():
     a = _sample('S1')
     before = a.obs.copy(deep=True)
-    got = _quiet(remove_sample_doublets, a)
+    got = _quiet(remove_doublets_scdblfinder, a)
     want = _manual(a)
     assert isinstance(got, ScTidyObject)
     assert got.adata.obs_names.tolist() == want.obs_names.tolist()
@@ -50,7 +50,7 @@ def test_single_object_matches_the_manual_chain():
 
 def test_mapping_returns_one_object_per_sample_in_order():
     samples = {'S2': _sample('S2', seed=2), 'S1': ScTidyObject(_sample('S1', seed=1))}
-    got = _quiet(remove_sample_doublets, samples, scdblfinder_arguments={'expected_doublet_rate': .05})
+    got = _quiet(remove_doublets_scdblfinder, samples, expected_doublet_rate=.05)
     assert list(got) == ['S2', 'S1']
     for name, obj in samples.items():
         a = obj.adata if isinstance(obj, ScTidyObject) else obj
@@ -61,25 +61,25 @@ def test_mapping_returns_one_object_per_sample_in_order():
 
 
 def test_top_level_export():
-    assert st.remove_sample_doublets is remove_sample_doublets
+    assert st.remove_doublets_scdblfinder is remove_doublets_scdblfinder
 
 
 @pytest.mark.parametrize('data, kw, error, match', [
     ({}, {}, ValueError, 'empty'),
     ('not data', {}, TypeError, 'AnnData or ScTidyObject'),
     (None, {'library_column': 'batch'}, KeyError, "'batch'"),
-    (None, {'scdblfinder_arguments': {'source': 'X'}}, ValueError, 'source'),
-    (None, {'scdblfinder_arguments': [('n_iter', 2)]}, TypeError, 'dict'),
+    (None, {'n_iter': 0}, ValueError, 'n_iter'),
+    (None, {'scdblfinder_arguments': {}}, TypeError, 'scdblfinder_arguments'),   # removed
 ])
 def test_invalid_input(data, kw, error, match):
     with pytest.raises(error, match=match):
-        remove_sample_doublets(_sample('S1') if data is None else data, **kw)
+        remove_doublets_scdblfinder(_sample('S1') if data is None else data, **kw)
 
 
 def test_sc_tidy_dict_method_batch():
     from sctidy.sc_tidy_dict import ScTidyDict
     samples = ScTidyDict(S2=ScTidyObject(_sample('S2', seed=2)), S1=ScTidyObject(_sample('S1', seed=1)))
-    got = _quiet(samples.remove_sample_doublets, source='layer:counts', library_column='sample_id')
+    got = _quiet(samples.remove_doublets_scdblfinder, source='layer:counts', library_column='sample_id')
     assert type(got) is ScTidyDict and list(got) == ['S2', 'S1']
     for name, obj in got.items():
         assert isinstance(obj, ScTidyObject)
@@ -88,3 +88,27 @@ def test_sc_tidy_dict_method_batch():
     assert all(samples[k].n_obs == 150 for k in samples)       # inputs untouched
     picked = got.pick_sub_dict('S1')
     assert list(picked) == ['S1'] and picked['S1'] is got['S1']
+
+
+def test_scoring_defaults_match_run_scdblfinder():
+    import inspect
+    from sctidy.sc_tidy_dict import ScTidyDict
+    base = inspect.signature(run_scdblfinder).parameters
+    for fn in (remove_doublets_scdblfinder, ScTidyDict.remove_doublets_scdblfinder):
+        params = inspect.signature(fn).parameters
+        shared = set(base) - {'data', 'source', 'library_column', 'n_jobs', 'inplace'}
+        assert shared <= set(params), shared - set(params)
+        assert {k: params[k].default for k in shared} == {k: base[k].default for k in shared}
+        assert 'scdblfinder_arguments' not in params
+
+
+def test_scoring_parameters_are_forwarded():
+    a = _sample('S1')
+    got = _quiet(remove_doublets_scdblfinder, a, n_iter=2, random_seed=7, n_artificial=200)
+    want = _manual(a, n_iter=2, random_seed=7, n_artificial=200)
+    assert got.adata.obs_names.tolist() == want.obs_names.tolist()
+    pd.testing.assert_series_equal(got.adata.obs['scDblFinder_score'], want.obs['scDblFinder_score'])
+    default = _quiet(remove_doublets_scdblfinder, a)          # the parameters are not ignored
+    common = got.adata.obs_names.intersection(default.adata.obs_names)
+    assert not np.allclose(got.adata.obs.loc[common, 'scDblFinder_score'],
+                           default.adata.obs.loc[common, 'scDblFinder_score'])

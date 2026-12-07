@@ -2,7 +2,7 @@
 
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``isinstance(x, dict)`` keep working. It adds :meth:`ScTidyDict.pick_sub_dict` and, for a
-``{sample_id: object}`` dict, :meth:`ScTidyDict.remove_sample_doublets`.
+``{sample_id: object}`` dict, :meth:`ScTidyDict.remove_doublets_scdblfinder`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
@@ -57,24 +57,45 @@ class ScTidyDict(dict):
             raise KeyError(f'keys not present: {absent!r}; available: {list(self)!r}')
         return ScTidyDict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
 
-    def remove_sample_doublets(self, *, source='layer:counts', library_column='sample_id',
-                               unassessed='keep', scdblfinder_arguments=None):
-        """remove_sample_doublets on this ``{sample_id: object}`` dict.
+    def remove_doublets_scdblfinder(self, *, source='layer:counts', library_column='sample_id',
+                                    unassessed='keep', expected_doublet_rate=None,
+                                    cluster_column=None, n_features=1352, n_components=20,
+                                    n_artificial=None, n_iter=3, min_cells=30, random_seed=42,
+                                    overwrite=False):
+        """remove_doublets_scdblfinder on this ``{sample_id: object}`` dict.
 
         Parameters
         ----------
         source : default 'layer:counts'
-            Integer counts source passed to ``run_scdblfinder`` (``'X'``, ``'raw'`` or
-            ``'layer:<key>'``).
+            Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
         library_column : default 'sample_id'
             Obs column of capture-library labels; must exist in every object.
         unassessed : default 'keep'
             Cells with NA class (libraries below ``min_cells``): ``'keep'``, ``'drop'`` or
             ``'error'``, as in ``remove_doublets``.
-        scdblfinder_arguments : default None
-            Optional dict of further ``run_scdblfinder`` keyword arguments (e.g.
-            ``{'expected_doublet_rate': 0.06, 'random_seed': 1}``); ``source``, ``library_column``
-            and ``inplace`` are not allowed here.
+        expected_doublet_rate : default None
+            Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed
+            libraries of each object. ``None`` uses the 10x heuristic ``0.008 * n_library_cells /
+            1000`` and warns; other chemistries require an explicit rate.
+        cluster_column : default None
+            Optional obs column of cluster labels; enables the scDblFinder cluster-based doublet
+            simulation. ``None`` uses random-pair simulation.
+        n_features : default 1352
+            Integer >= 3: number of features selected for scoring.
+        n_components : default 20
+            Integer >= 2: number of principal components (capped by the data size).
+        n_artificial : default None
+            Integer >= 10: number of artificial doublets. ``None`` uses ``min(25000, max(1500,
+            ceil(0.8 * n_cells), 10 * n_clusters**2))`` (the cluster term only with
+            ``cluster_column``).
+        n_iter : default 3
+            Integer >= 1: number of classifier training iterations.
+        min_cells : default 30
+            Integer >= 10: minimum number of nonzero cells for a library to be scored.
+        random_seed : default 42
+            Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label.
+        overwrite : default False
+            Python bool. Must be ``True`` when scDblFinder columns or record already exist.
 
         Returns
         -------
@@ -82,10 +103,12 @@ class ScTidyDict(dict):
 
         Examples
         --------
-        >>> cleaned = samples.remove_sample_doublets(source='layer:counts', library_column='sample_id')
+        >>> cleaned = samples.remove_doublets_scdblfinder(expected_doublet_rate=0.06)
         """
         from sctidy._boundary import to_sctidy
-        from sctidy.sc_doublets import remove_sample_doublets
-        return to_sctidy(remove_sample_doublets(self, source=source, library_column=library_column,
-                                                unassessed=unassessed,
-                                                scdblfinder_arguments=scdblfinder_arguments))
+        from sctidy.sc_doublets import remove_doublets_scdblfinder
+        return to_sctidy(remove_doublets_scdblfinder(
+            self, source=source, library_column=library_column, unassessed=unassessed,
+            expected_doublet_rate=expected_doublet_rate, cluster_column=cluster_column,
+            n_features=n_features, n_components=n_components, n_artificial=n_artificial,
+            n_iter=n_iter, min_cells=min_cells, random_seed=random_seed, overwrite=overwrite))
