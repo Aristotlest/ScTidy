@@ -67,7 +67,7 @@ class PandasPeekMethodTests(unittest.TestCase):
                   '    warnings.simplefilter("always")\n'
                   '    import sctidy\n'
                   'df = pd.DataFrame({"a": [1, 2]})\n'
-                  'print(df.f_filter("a > 1"), len(df.f_arrange("a")),\n'
+                  'print(df.f_filter("a > 1"), len(df.arrange("a")),\n'
                   '      any("already has f_filter" in str(x.message) for x in w))')
         self.assertEqual(out, 'other 2 True')
 

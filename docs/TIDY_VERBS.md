@@ -127,25 +127,26 @@ value functions (`case_when`, `recode`, `coalesce`, `str_c`, `lit`, `n`), select
 not re-export `np`, `pd` or other helpers. The selectors do not clash with
 builtins, NumPy or pandas. The verbs are not top-level `sctidy` names.
 
-On a pandas DataFrame the table verbs are also methods with an `f_` prefix
-(attached once sctidy and pandas are loaded), so they never shadow pandas' own
-`filter`, `rename`, `count` or `join`. Each returns a new DataFrame, so calls
-chain:
+On a pandas DataFrame the table verbs are also methods (attached once sctidy
+and pandas are loaded). The four whose names pandas already uses get an `f_`
+prefix, so pandas' own `filter`, `count`, `rename` and `join` are untouched:
+`df.f_filter`, `df.f_count`, `df.f_rename`, `df.f_join`. All others keep their
+names. Each returns a new DataFrame, so calls chain:
 
 ```python
 cut = 0.1
-markers.f_filter("pct_1 > @cut").f_arrange(tv.desc("avg_log2FC")).f_slice_head(10)
-markers.f_group_by("cluster").summarise(n_genes=("gene", "size"))
+markers.f_filter("pct_1 > @cut").arrange(tv.desc("avg_log2FC")).slice_head(10)
+markers.group_by("cluster").summarise(n_genes=("gene", "size"))
 ```
 
-`df.f_<verb>(...)` is exactly `tv.<verb>(df, ...)`, including `@name` lookup
-in the caller's scope. `f_group_by` returns a `GroupedFrame`, which continues
-with its own `summarise`, `count` or `ungroup` (no prefix). Available:
-`f_filter`, `f_arrange`, `f_select`, `f_mutate`, `f_count`, `f_group_by`,
-`f_summarise`, `f_distinct`, `f_rename`, `f_slice_head`, `f_slice_sample`,
-`f_join`, `f_separate`, `f_unite`, `f_bind_rows`, `f_pivot_longer`,
-`f_pivot_wider`, `f_set_group_order`. An existing pandas attribute of the same
-name is never replaced (a `UserWarning` names it). `df.peek()` keeps its name.
+`df.<method>(...)` is exactly `tv.<verb>(df, ...)`, including `@name` lookup
+in the caller's scope. `group_by` returns a `GroupedFrame`, which continues
+with its own `summarise`, `count` or `ungroup`. Available: `f_filter`,
+`f_count`, `f_rename`, `f_join`, `arrange`, `select`, `mutate`, `group_by`,
+`summarise`, `distinct`, `slice_head`, `slice_sample`, `separate`, `unite`,
+`bind_rows`, `pivot_longer`, `pivot_wider`, `set_group_order`. An existing
+pandas attribute of the same name is never replaced (a `UserWarning` names
+it). `df.peek()` keeps its name.
 
 ## Expressions and `@` variables
 

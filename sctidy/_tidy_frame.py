@@ -65,7 +65,7 @@ def _caller_env(depth):
     merged underneath. Local names of other function frames of the same module
     further up the stack are recorded so that an ``@name`` that would silently
     fall back to a module global can be reported as ambiguous. Pass-through
-    forwarding frames (``df.f_<verb>`` methods, boundary wrappers) are skipped.
+    forwarding frames (DataFrame verb methods, boundary wrappers) are skipped.
     """
     frame = sys._getframe(depth + 1)
     while frame.f_code in _PASSTHROUGH_CODES and frame.f_back is not None:

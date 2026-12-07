@@ -1,11 +1,13 @@
-"""Attach ``peek`` (``df.peek()``) and the ``f_``-prefixed tidy verbs to pandas.
+"""Attach ``peek`` (``df.peek()``) and the table verbs of ``sctidy.verbs`` to pandas.
 
-``df.f_<verb>(...)`` is ``sctidy.verbs.<verb>(df, ...)`` for the verbs that
-take a table (``f_filter``, ``f_mutate``, ``f_summarise`` ...); ``@name``
-resolves in the caller's scope as with the function form. The ``f_`` prefix
-keeps them apart from pandas' own ``filter``, ``rename``, ``count`` and
-``join``; each returns a new DataFrame (``f_group_by`` a ``GroupedFrame``), so
-calls chain: ``df.f_filter('x > @cut').f_arrange('x')``.
+``df.<verb>(...)`` is ``sctidy.verbs.<verb>(df, ...)`` for the verbs that take a
+table (``df.mutate``, ``df.arrange``, ``df.summarise`` ...). The four verbs whose
+names pandas already uses for something else get an ``f_`` prefix instead:
+``df.f_filter``, ``df.f_count``, ``df.f_rename``, ``df.f_join`` (pandas' own
+``filter``/``count``/``rename``/``join`` are untouched). ``@name`` resolves in
+the caller's scope as with the function form. Each returns a new DataFrame
+(``group_by`` a ``GroupedFrame``), so calls chain:
+``df.f_filter('x > @cut').arrange('x')``.
 
 Registered once pandas is loaded: at ``import sctidy`` when pandas is already
 imported, otherwise on the first top-level ``sctidy`` name or ScTidyObject use.
@@ -17,11 +19,19 @@ import warnings
 
 _registered = False
 
-#: Verbs attached as ``DataFrame.f_<verb>``: those of ``sctidy.verbs`` that take a table first.
+#: Verbs of ``sctidy.verbs`` that take a table first, attached as DataFrame methods.
 TABLE_VERBS = ('filter', 'arrange', 'select', 'mutate', 'count', 'group_by', 'summarise', 'distinct',
                'rename', 'slice_head', 'slice_sample', 'join', 'separate', 'unite', 'bind_rows',
                'pivot_longer', 'pivot_wider', 'set_group_order')
+#: Verbs whose names pandas.DataFrame already uses; attached as ``f_<verb>`` instead (fixed list,
+#: so the method names do not depend on the installed pandas version).
+PANDAS_NAMES = ('filter', 'count', 'rename', 'join')
 PREFIX = 'f_'
+
+
+def method_name(verb):
+    """DataFrame method name of ``verb``: ``f_<verb>`` for the pandas names, else ``verb``."""
+    return PREFIX + verb if verb in PANDAS_NAMES else verb
 
 
 def _peek(self, n=10, *, max_columns=20, width=100):
@@ -34,15 +44,16 @@ def _forwarder(verb):
     def method(self, /, *args, **kwargs):
         from sctidy import verbs
         return getattr(verbs, verb)(self, *args, **kwargs)
-    method.__name__ = method.__qualname__ = PREFIX + verb
-    method.__doc__ = (f'``df.{PREFIX}{verb}(...)`` is ``sctidy.verbs.{verb}(df, ...)``; '
+    name = method_name(verb)
+    method.__name__ = method.__qualname__ = name
+    method.__doc__ = (f'``df.{name}(...)`` is ``sctidy.verbs.{verb}(df, ...)``; '
                       f'see ``help(sctidy.verbs.{verb})``.')
     method._sctidy_verb = verb
     return method
 
 
-#: ``f_<verb>`` name -> method; all share one code object.
-VERB_METHODS = {PREFIX + verb: _forwarder(verb) for verb in TABLE_VERBS}
+#: DataFrame method name -> method; all share one code object.
+VERB_METHODS = {method_name(verb): _forwarder(verb) for verb in TABLE_VERBS}
 
 
 def _attach(cls, name, value):
@@ -55,7 +66,7 @@ def _attach(cls, name, value):
 
 
 def register():
-    """Add ``peek`` (DataFrame, Series) and the ``f_`` verbs (DataFrame) once pandas is imported."""
+    """Add ``peek`` (DataFrame, Series) and the table verbs (DataFrame) once pandas is imported."""
     global _registered
     if _registered:
         return

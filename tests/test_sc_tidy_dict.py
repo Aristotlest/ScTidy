@@ -1,4 +1,4 @@
-"""ScTidyDict, the sctidy_io boundary decorator and the df.f_<verb> methods."""
+"""ScTidyDict, the sctidy_io boundary decorator and the DataFrame verb methods."""
 import json
 import pickle
 
@@ -129,12 +129,12 @@ def test_caller_scope_skips_the_boundary_frame():
     assert env_of_caller(pd.DataFrame())['marker'] == 'caller-local'
 
 
-# --------------------------------------------------------------------------- df.f_<verb>
+# --------------------------------------------------------------------------- DataFrame verbs
 def test_f_verbs_match_function_form():
     df = pd.DataFrame({'a': [1, 2, 3, 4], 'g': list('xxyy')})
     pd.testing.assert_frame_equal(df.f_filter('a > 1'), verbs.filter(df, 'a > 1'))
-    pd.testing.assert_frame_equal(df.f_mutate(b='a * 2'), verbs.mutate(df, b='a * 2'))
-    pd.testing.assert_frame_equal(df.f_group_by('g').summarise(m='a.mean()'),
+    pd.testing.assert_frame_equal(df.mutate(b='a * 2'), verbs.mutate(df, b='a * 2'))
+    pd.testing.assert_frame_equal(df.group_by('g').summarise(m='a.mean()'),
                                   verbs.summarise(df, by='g', m='a.mean()'))
     pd.testing.assert_frame_equal(df.f_rename({'a': 'A'}), verbs.rename(df, {'a': 'A'}))
     assert list(df.columns) == ['a', 'g']                  # input untouched
@@ -165,12 +165,20 @@ def test_f_verbs_resolve_names_through_the_boundary():
 
 
 def test_f_verbs_chain_and_cover_every_table_verb():
-    from sctidy._pandas_methods import TABLE_VERBS
+    from sctidy._pandas_methods import PANDAS_NAMES, TABLE_VERBS
     df = pd.DataFrame({'a': [3, 1, 2, 4], 'g': list('xyxy')})
     cut = 1
-    out = df.f_filter('a > @cut').f_arrange('a').f_rename({'a': 'A'}).f_slice_head(2)
+    out = df.f_filter('a > @cut').arrange('a').f_rename({'a': 'A'}).slice_head(2)
     assert type(out) is pd.DataFrame and out['A'].tolist() == [2, 3]
+    assert set(PANDAS_NAMES) == {'filter', 'count', 'rename', 'join'}
     for verb in TABLE_VERBS:
-        method = getattr(pd.DataFrame, 'f_' + verb)
+        name = 'f_' + verb if verb in PANDAS_NAMES else verb
+        method = getattr(pd.DataFrame, name)
         assert method._sctidy_verb == verb and callable(getattr(verbs, verb))
+        if verb not in PANDAS_NAMES:
+            assert not hasattr(pd.DataFrame, 'f_' + verb)
+    # pandas' own methods are untouched
+    assert df.filter(['a']).columns.tolist() == ['a'] and df.count()['a'] == 4
+    assert df.rename(columns={'a': 'b'}).columns.tolist() == ['b', 'g']
     assert not hasattr(pd.DataFrame, 'tidy') and not hasattr(pd.Series, 'f_filter')
+    assert not hasattr(pd.Series, 'mutate')

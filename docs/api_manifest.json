@@ -1020,6 +1020,7 @@
   },
   "_pandas_methods": {
     "public": {
+      "method_name": "verb",
       "register": ""
     },
     "private": [
@@ -1036,6 +1037,7 @@
       ]
     },
     "top_level_functions": {
+      "method_name": "method_name(verb)",
       "register": "register()"
     }
   },
