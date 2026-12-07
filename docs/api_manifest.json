@@ -59,6 +59,32 @@
       "nonempty_strings": "nonempty_strings(values, name, *, unique=False)"
     }
   },
+  "_boundary": {
+    "public": {
+      "unwrap_sctidy": "value, wrappers=None",
+      "to_sctidy": "value, wrappers=None",
+      "sctidy_io": "function"
+    },
+    "private": [
+      "_types",
+      "_from_package",
+      "_unwrap",
+      "_convert"
+    ],
+    "internal_from_imports": {
+      "sc_tidy_dict": [
+        "ScTidyDict"
+      ],
+      "sc_tidy_object": [
+        "ScTidyObject"
+      ]
+    },
+    "top_level_functions": {
+      "unwrap_sctidy": "unwrap_sctidy(value, wrappers=None)",
+      "to_sctidy": "to_sctidy(value, wrappers=None)",
+      "sctidy_io": "sctidy_io(function)"
+    }
+  },
   "_cellchat_native": {
     "public": {
       "import_cellchat_db": "*, species=DEFAULT_SPECIES, metadata, tables=None, directory=None",
@@ -994,12 +1020,23 @@
   },
   "_pandas_methods": {
     "public": {
+      "TidyAccessor": {
+        "kind": "class",
+        "constructor": "self, frame",
+        "methods": {},
+        "props": []
+      },
       "register": ""
     },
     "private": [
-      "_peek"
+      "_peek",
+      "_forwarder",
+      "_passthrough_codes"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "PASSTHROUGH_CODES"
+      ],
       "object_display": [
         "peek"
       ]
@@ -1883,6 +1920,9 @@
       "_unite"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "PASSTHROUGH_CODES"
+      ],
       "tidy_table": [
         "_copy_metadata"
       ]
@@ -6689,6 +6729,21 @@
       "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=1000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')",
       "run_subcluster_workflow": "run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)"
     }
+  },
+  "sc_tidy_dict": {
+    "public": {
+      "ScTidyDict": {
+        "kind": "class",
+        "constructor": null,
+        "methods": {
+          "pick_sub_dict": "self, keys, *, missing='error'"
+        },
+        "props": []
+      }
+    },
+    "private": [],
+    "internal_from_imports": {},
+    "top_level_functions": {}
   },
   "sc_tidy_object": {
     "public": {

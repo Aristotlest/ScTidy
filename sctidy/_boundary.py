@@ -1,0 +1,120 @@
+"""ScTidy types at the public function boundary (private).
+
+``sctidy_io`` decorates a public function so that a user call passes and
+receives ScTidy types while the function body computes on native objects:
+
+- inputs: every ``ScTidyObject`` argument (also inside dict/list/tuple
+  arguments) is replaced by its AnnData;
+- output: AnnData becomes ``ScTidyObject``, ``dict`` becomes ``ScTidyDict``,
+  recursively through dict values and list/tuple items; an AnnData that is the
+  inner object of an input wrapper (in-place edit) comes back as that same
+  wrapper. DataFrames, figures, ``None`` and other values are unchanged.
+
+Calls from outside the ``sctidy`` package are always converted. A call from
+inside the package is converted only when it passes a ``ScTidyObject`` (e.g. a
+``ScTidyObject`` method delegating with ``self``); otherwise arguments and
+results pass through untouched, so internal code keeps working on AnnData and
+plain dicts.
+"""
+import sys
+import warnings
+from functools import wraps
+
+from sctidy.sc_tidy_dict import ScTidyDict
+
+__all__ = ['sctidy_io', 'to_sctidy', 'unwrap_sctidy']
+
+#: Code objects of pass-through wrapper frames; ``_tidy_frame._caller_env`` skips them.
+PASSTHROUGH_CODES = set()
+
+
+def _types():
+    """(AnnData, ScTidyObject) classes, or None for a class whose module is not loaded."""
+    adata = getattr(sys.modules.get('anndata'), 'AnnData', None)
+    wrapper = getattr(sys.modules.get('sctidy.sc_tidy_object'), 'ScTidyObject', None)
+    return adata, wrapper
+
+
+def _from_package(frame):
+    name = frame.f_globals.get('__name__') or ''
+    return name == 'sctidy' or name.startswith('sctidy.')
+
+
+def unwrap_sctidy(value, wrappers=None):
+    """``value`` with every ScTidyObject replaced by its AnnData (dict/list/tuple searched).
+
+    ``wrappers`` (a dict), when given, collects ``id(adata) -> wrapper`` so that an
+    in-place result can be mapped back to the caller's wrapper.
+    """
+    _, wrapper_cls = _types()
+    if wrapper_cls is None:            # no ScTidyObject exists yet, nothing to unwrap
+        return value
+    return _unwrap(value, wrapper_cls, wrappers)
+
+
+def _unwrap(value, wrapper_cls, wrappers):
+    if isinstance(value, wrapper_cls):
+        inner = value.adata
+        if wrappers is not None:
+            wrappers.setdefault(id(inner), value)
+        return inner
+    kind = type(value)
+    if kind is dict or kind is ScTidyDict:
+        new = {k: _unwrap(v, wrapper_cls, wrappers) for k, v in value.items()}
+        return value if all(new[k] is v for k, v in value.items()) else kind(new)
+    if kind is list or kind is tuple:
+        new = [_unwrap(v, wrapper_cls, wrappers) for v in value]
+        return value if all(a is b for a, b in zip(new, value)) else kind(new)
+    return value
+
+
+def to_sctidy(value, wrappers=None):
+    """``value`` with AnnData -> ScTidyObject and dict -> ScTidyDict, recursively.
+
+    Values inside dicts, lists and tuples are converted; the AnnData is shared, not
+    copied. ``wrappers`` maps ``id(adata)`` to an existing wrapper to return instead.
+    """
+    adata_cls, wrapper_cls = _types()
+    if adata_cls is not None and wrapper_cls is None:
+        from sctidy.sc_tidy_object import ScTidyObject as wrapper_cls
+    return _convert(value, adata_cls, wrapper_cls, wrappers or {})
+
+
+def _convert(value, adata_cls, wrapper_cls, wrappers):
+    if adata_cls is not None and isinstance(value, adata_cls):
+        known = wrappers.get(id(value))
+        if known is not None and known.adata is value:
+            return known
+        try:
+            return wrapper_cls(value, validate=False)
+        except (TypeError, ValueError) as exc:
+            warnings.warn(f'AnnData result returned unwrapped (not a valid ScTidyObject: {exc})',
+                          UserWarning, stacklevel=4)
+            return value
+    kind = type(value)
+    if kind is dict or kind is ScTidyDict:
+        return ScTidyDict((k, _convert(v, adata_cls, wrapper_cls, wrappers)) for k, v in value.items())
+    if kind is list or kind is tuple:
+        return kind(_convert(v, adata_cls, wrapper_cls, wrappers) for v in value)
+    return value
+
+
+def sctidy_io(function):
+    """Decorator: ScTidy types at the user boundary, native objects inside (see module doc).
+
+    Apply it outermost (above ``single_threaded``) so that the caller seen here is
+    the real caller.
+    """
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        wrappers = {}
+        args = unwrap_sctidy(args, wrappers)
+        kwargs = unwrap_sctidy(kwargs, wrappers)
+        if not wrappers and _from_package(sys._getframe(1)):
+            return function(*args, **kwargs)        # internal call on native objects
+        return to_sctidy(function(*args, **kwargs), wrappers)
+    wrapper._sctidy_io = True
+    return wrapper
+
+
+PASSTHROUGH_CODES.add(sctidy_io(lambda: None).__code__)

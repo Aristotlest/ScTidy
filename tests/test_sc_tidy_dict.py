@@ -1,0 +1,164 @@
+"""ScTidyDict, the sctidy_io boundary decorator and the df.tidy accessor."""
+import json
+import pickle
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+
+import sctidy
+from sctidy import verbs
+from sctidy._boundary import sctidy_io, to_sctidy, unwrap_sctidy
+from sctidy.sc_tidy_dict import ScTidyDict
+from sctidy.sc_tidy_object import ScTidyObject
+
+
+def _adata(n=4):
+    return ad.AnnData(np.ones((n, 2)), obs=pd.DataFrame({'g': list('aabb')[:n]}, index=[f'c{i}' for i in range(n)]),
+                      var=pd.DataFrame(index=['g1', 'g2']))
+
+
+# --------------------------------------------------------------------------- ScTidyDict
+def test_pick_sub_dict_order_and_type():
+    d = ScTidyDict(a=1, b=[2], c=3)
+    out = d.pick_sub_dict(['c', 'a'])
+    assert type(out) is ScTidyDict and list(out.items()) == [('c', 3), ('a', 1)]
+    assert d.pick_sub_dict('b')['b'] is d['b']
+    assert list(d.pick_sub_dict(('a', 'a'))) == ['a']
+
+
+def test_pick_sub_dict_missing_keys():
+    d = ScTidyDict(a=1, b=2)
+    with pytest.raises(KeyError, match=r"\['x', 'y'\]"):
+        d.pick_sub_dict(['a', 'x', 'y'])
+    assert d.pick_sub_dict(['a', 'x'], missing='ignore') == {'a': 1}
+    with pytest.raises(ValueError, match='missing'):
+        d.pick_sub_dict('a', missing='skip')
+    with pytest.raises(TypeError):
+        d.pick_sub_dict({'a': 1})
+
+
+def test_sctidydict_is_a_plain_dict():
+    d = ScTidyDict(a=1)
+    assert isinstance(d, dict) and d == {'a': 1}
+    assert json.loads(json.dumps(d)) == {'a': 1}
+    assert type(pickle.loads(pickle.dumps(d))) is ScTidyDict
+    assert sctidy.ScTidyDict is ScTidyDict
+
+
+# --------------------------------------------------------------------------- conversion
+def test_to_sctidy_converts_recursively_without_copy():
+    a, b = _adata(), _adata()
+    df = pd.DataFrame({'x': [1]})
+    out = to_sctidy({'obj': a, 'nested': {'objs': [b, None], 'table': df}, 'pair': (a, 1)})
+    assert type(out) is ScTidyDict and type(out['nested']) is ScTidyDict
+    assert isinstance(out['obj'], ScTidyObject) and out['obj'].adata is a
+    assert isinstance(out['nested']['objs'][0], ScTidyObject) and out['nested']['objs'][1] is None
+    assert out['nested']['table'] is df
+    assert isinstance(out['pair'], tuple) and out['pair'][0].adata is a
+    assert to_sctidy(df) is df
+
+
+def test_unwrap_keeps_unchanged_containers():
+    a = _adata(); obj = ScTidyObject(a)
+    plain = {'x': 1}
+    assert unwrap_sctidy(plain) is plain
+    seen = {}
+    got = unwrap_sctidy({'s1': obj, 'k': [obj]}, seen)
+    assert got['s1'] is a and got['k'][0] is a and seen == {id(a): obj}
+
+
+def test_rewrapping_a_wrapper_shares_the_anndata():
+    a = _adata(); obj = ScTidyObject(a)
+    assert ScTidyObject(obj).adata is a
+
+
+# --------------------------------------------------------------------------- decorator
+@sctidy_io
+def _demo(data, *, inplace=False):
+    assert isinstance(data, ad.AnnData)          # the body only ever sees AnnData
+    if inplace:
+        data.obs['flag'] = True
+        return data
+    return {'obj': data[:2].copy(), 'n': data.n_obs, 'parts': {'first': data[:1].copy()}}
+
+
+def test_boundary_unwraps_inputs_and_wraps_outputs():
+    obj = ScTidyObject(_adata())
+    out = _demo(obj)
+    assert type(out) is ScTidyDict and type(out['parts']) is ScTidyDict
+    assert isinstance(out['obj'], ScTidyObject) and out['obj'].n_obs == 2
+    assert isinstance(out['parts']['first'], ScTidyObject) and out['n'] == 4
+    assert isinstance(_demo(_adata())['obj'], ScTidyObject)        # AnnData input works too
+
+
+def test_boundary_inplace_returns_the_same_wrapper():
+    obj = ScTidyObject(_adata())
+    assert _demo(obj, inplace=True) is obj and obj.obs['flag'].all()
+
+
+def test_boundary_mapping_input():
+    @sctidy_io
+    def sizes(samples):
+        assert all(isinstance(v, ad.AnnData) for v in samples.values())
+        return {k: v for k, v in samples.items()}
+    objs = {'s1': ScTidyObject(_adata()), 's2': _adata(2)}
+    out = sizes(objs)
+    assert out['s1'] is objs['s1'] and isinstance(out['s2'], ScTidyObject)
+
+
+def test_calls_from_inside_the_package_pass_through():
+    namespace = {'__name__': 'sctidy._probe', '_demo': _demo, 'a': _adata()}
+    exec('result = _demo(a)', namespace)
+    assert type(namespace['result']) is dict and isinstance(namespace['result']['obj'], ad.AnnData)
+
+
+def test_package_call_with_a_wrapper_is_converted():
+    obj = ScTidyObject(_adata())                         # e.g. a ScTidyObject method passing self
+    namespace = {'__name__': 'sctidy._probe', '_demo': _demo, 'obj': obj}
+    exec('result = _demo(obj)\nsame = _demo(obj, inplace=True)', namespace)
+    assert isinstance(namespace['result']['obj'], ScTidyObject) and namespace['same'] is obj
+
+
+def test_caller_scope_skips_the_boundary_frame():
+    @sctidy_io
+    def env_of_caller(df):
+        return verbs._caller_env(1)[0]
+    marker = 'caller-local'
+    assert env_of_caller(pd.DataFrame())['marker'] == 'caller-local'
+
+
+# --------------------------------------------------------------------------- df.tidy
+def test_tidy_accessor_matches_function_form():
+    df = pd.DataFrame({'a': [1, 2, 3, 4], 'g': list('xxyy')})
+    pd.testing.assert_frame_equal(df.tidy.filter('a > 1'), verbs.filter(df, 'a > 1'))
+    pd.testing.assert_frame_equal(df.tidy.mutate(b='a * 2'), verbs.mutate(df, b='a * 2'))
+    pd.testing.assert_frame_equal(df.tidy.group_by('g').summarise(m='a.mean()'),
+                                  verbs.summarise(df, by='g', m='a.mean()'))
+    pd.testing.assert_frame_equal(df.tidy.rename({'a': 'A'}), verbs.rename(df, {'a': 'A'}))
+    assert list(df.columns) == ['a', 'g']                  # input untouched
+    assert df.filter(['a']).columns.tolist() == ['a']      # pandas' own filter unchanged
+
+
+cut = 100   # module global that must NOT win over the caller's local below
+
+
+def test_tidy_accessor_resolves_caller_names():
+    df = pd.DataFrame({'a': [1, 2, 3, 4]})
+    cut = 2
+    assert df.tidy.filter('a > @cut')['a'].tolist() == [3, 4]
+    assert [df.tidy.filter('a > @cut') for _ in range(1)][0].shape == (2, 1)
+
+    def inner():
+        cut = 3
+        return df.tidy.filter('a > @cut')
+    assert inner()['a'].tolist() == [4]
+
+
+def test_tidy_accessor_resolves_names_through_the_boundary():
+    @sctidy_io
+    def keep_above(df, threshold):
+        return df.tidy.filter('a > @threshold')
+    df = pd.DataFrame({'a': [1, 2, 3]})
+    assert keep_above(df, 1)['a'].tolist() == [2, 3]

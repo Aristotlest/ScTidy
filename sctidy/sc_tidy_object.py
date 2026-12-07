@@ -169,7 +169,8 @@ class ScTidyObject:
     >>> obj = ScTidyObject(adata, validate='strict')
     """
     def __init__(self, adata, *, copy=False, validate='basic'):
-        if not isinstance(adata, ad.AnnData): raise TypeError('expected native AnnData')
+        if isinstance(adata, ScTidyObject): adata = adata._adata   # re-wrapping shares the same AnnData
+        if not isinstance(adata, ad.AnnData): raise TypeError('expected native AnnData or ScTidyObject')
         if adata.isbacked: raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
         if not isinstance(copy, bool): raise TypeError('copy must be bool')
         if validate not in ('basic', 'strict', False): raise ValueError("validate must be 'basic', 'strict', or False")

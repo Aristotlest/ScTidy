@@ -11,6 +11,7 @@ __version__ = '0.3.3'
 # Single entry point for the documented mainline; every name resolves lazily.
 _LAZY_EXPORTS = {
     'ScTidyObject': 'sctidy.sc_tidy_object',
+    'ScTidyDict': 'sctidy.sc_tidy_dict',
     # Object input/output
     'run_omics_workflow': 'sctidy.fastq_workflow',
     'run_omics_workflow_batch': 'sctidy.fastq_workflow',

@@ -3649,6 +3649,41 @@ Delegates to `sctidy.sc_nichenet.run_nichenet`.
 nichenet = obj.RunNicheNet(source='layer:lognorm', groupby='celltype', receiver='T cell', condition_column='condition', condition_oi='stim', condition_reference='ctrl', species='human', cache_dir='nichenet_cache')
 ```
 
+### `sctidy.sc_tidy_dict`
+
+Dict type for functions that return several named results; imports only the standard library.
+
+#### `ScTidyDict`
+
+```python
+ScTidyDict(*args, **kwargs)
+```
+
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with one extra method, `pick_sub_dict`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. Also available as `sctidy.ScTidyDict`.
+
+**Example:**
+
+```python
+from sctidy.sc_tidy_dict import ScTidyDict
+results = ScTidyDict(plots=plots, thresholds=thresholds)
+```
+
+##### `ScTidyDict.pick_sub_dict`
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `keys` | — | One key (a string) or a list/tuple of keys. |
+| `missing` | `'error'` | `'error'` raises `KeyError` listing every key that is not present; `'ignore'` skips missing keys. |
+
+**Returns:** `ScTidyDict` — The selected entries; values are the same objects (not copies).
+
+**Example:**
+
+```python
+from sctidy.sc_tidy_dict import ScTidyDict
+plots = ScTidyDict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
+```
+
 ### `sctidy.verbs`
 
 dplyr/Seurat-style tidy verbs on cell metadata as thin pandas/AnnData wrappers; with `pandas.DataFrame` input they are also the ScTidy DataFrame toolkit. Function forms take the data as the first positional argument so they compose with the `>>>` pipeline; `ScTidyObject` exposes the same verbs as methods. Expression strings are evaluated with `DataFrame.eval` (python engine) and `@name` resolves in the caller's scope. Results are new objects/tables unless `inplace=True` (ScTidyObject only). Importing `filter` unqualified shadows Python's builtin `filter`.

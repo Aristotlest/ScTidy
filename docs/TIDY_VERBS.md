@@ -125,8 +125,23 @@ value functions (`case_when`, `recode`, `coalesce`, `str_c`, `lit`, `n`), select
 (`row_contains`, `row_starts_with`, `row_ends_with`, `row_matches`) and
 `Selector`/`GroupedFrame`; it does
 not re-export `np`, `pd` or other helpers. The selectors do not clash with
-builtins, NumPy or pandas. `import sctidy` exports only `ScTidyObject` and
-`__version__`.
+builtins, NumPy or pandas. The verbs are not top-level `sctidy` names.
+
+On a pandas DataFrame the table verbs are also available as methods under
+`df.tidy` (registered once sctidy and pandas are loaded), so they never shadow
+pandas' own `filter`, `rename`, `count` or `join`:
+
+```python
+cut = 0.1
+markers.tidy.filter("pct_1 > @cut").tidy.arrange(tv.desc("avg_log2FC"))
+markers.tidy.group_by("cluster").summarise(n_genes=("gene", "size"))
+```
+
+`df.tidy.<verb>(...)` is exactly `tv.<verb>(df, ...)`, including `@name`
+lookup in the caller's scope. Available: `filter`, `arrange`, `select`,
+`mutate`, `count`, `group_by`, `summarise`, `distinct`, `rename`,
+`slice_head`, `slice_sample`, `join`, `separate`, `unite`, `bind_rows`,
+`pivot_longer`, `pivot_wider`, `set_group_order`.
 
 ## Expressions and `@` variables
 

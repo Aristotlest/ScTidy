@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from pandas.errors import UndefinedVariableError
 
+from sctidy._boundary import PASSTHROUGH_CODES as _PASSTHROUGH_CODES
 from sctidy.tidy_table import _copy_metadata
 
 _MAX_GROUP_PRODUCT = 10_000_000
@@ -63,9 +64,12 @@ def _caller_env(depth):
     ``>>>`` stage lambdas) are transparent: locals of their lexical parents are
     merged underneath. Local names of other function frames of the same module
     further up the stack are recorded so that an ``@name`` that would silently
-    fall back to a module global can be reported as ambiguous.
+    fall back to a module global can be reported as ambiguous. Pass-through
+    forwarding frames (``df.tidy`` methods, boundary wrappers) are skipped.
     """
     frame = sys._getframe(depth + 1)
+    while frame.f_code in _PASSTHROUGH_CODES and frame.f_back is not None:
+        frame = frame.f_back
     chain = []
     try:
         while True:

@@ -194,6 +194,7 @@ CI_TEST_FILES = [
     'tests/test_sc_regulon_specificity.py',
     'tests/test_sc_sctransform_contract.py',
     'tests/test_sc_snn_clustering.py',
+    'tests/test_sc_tidy_dict.py',
     'tests/test_sc_tidy_object.py',
     'tests/test_sc_trajectory.py',
     'tests/test_sc_trajectory_input.py',

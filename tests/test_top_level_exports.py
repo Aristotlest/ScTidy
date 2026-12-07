@@ -10,6 +10,7 @@ import sctidy
 
 MAINLINE = {
     'ScTidyObject': 'sctidy.sc_tidy_object',
+    'ScTidyDict': 'sctidy.sc_tidy_dict',
     'run_omics_workflow': 'sctidy.fastq_workflow',
     'run_omics_workflow_batch': 'sctidy.fastq_workflow',
     'fastq_to_object': 'sctidy.fastq_workflow',
