@@ -5,6 +5,7 @@ import itertools as _itertools
 import sys as _sys
 import types as _types
 import unicodedata as _unicodedata
+import weakref as _weakref
 
 __all__ = ['glimpse', 'peek']
 
@@ -299,10 +300,61 @@ def _box_chars():
                     bl='+', bm='+', br='+', dots='...')
 
 
+# --- IPython/Jupyter: do not display peek's returned frame a second time -------------------------
+# (weakref to the object peek returned, code objects on the stack at that call) or None. IPython
+# compiles each top-level statement of a cell separately, so the code check limits the skip to the
+# statement that called peek: ``df.peek()`` followed by ``df`` on the last line still shows ``df``.
+_shown = None
+
+
+def _clear_shown(*_):
+    global _shown
+    _shown = None
+
+
+def _suppressing_call(self, result=None):
+    """Display hook: skip the cell value when it is the frame ``peek`` just printed."""
+    shown = _shown
+    if shown is not None and result is not None and shown[0]() is result:
+        _clear_shown()
+        if _sys._getframe(1).f_code in shown[1]:   # same statement that called peek
+            return None
+    return self._sctidy_display_call(result)
+
+
+def _note_shown(data):
+    """In IPython, remember ``data`` so the display hook does not show it again (same statement)."""
+    global _shown
+    ipython = _sys.modules.get('IPython')
+    if ipython is None:
+        return
+    try:
+        shell = ipython.get_ipython()
+        hook = getattr(shell, 'displayhook', None)
+        if hook is None:
+            return
+        cls = type(hook)
+        if not getattr(cls, '_sctidy_peek_hook', False):
+            # Swap the hook's class for a subclass once; every reference to it then skips peek output.
+            hook.__class__ = type(cls.__name__, (cls,), {
+                '_sctidy_peek_hook': True, '_sctidy_display_call': cls.__call__,
+                '__call__': _suppressing_call, '__module__': cls.__module__,
+                '__qualname__': cls.__qualname__})
+            shell.events.register('post_run_cell', _clear_shown)
+        codes, frame = set(), _sys._getframe(1)
+        while frame is not None and len(codes) < 100:
+            codes.add(frame.f_code)
+            frame = frame.f_back
+        _shown = (_weakref.ref(data), frozenset(codes))
+    except Exception:   # display nicety only: never break peek
+        _shown = None
+
+
 def peek(obj, n=10, *, max_columns=20, width=100):
     """Print the first ``n`` rows of a DataFrame as a polars-style table; return the input.
 
-    Display only: no mutation, saving or display hooks. A Series is shown as one column.
+    Display only: no mutation or saving. A Series is shown as one column. In IPython/Jupyter the
+    returned object is not displayed again when it is the cell's value (only the table shows).
 
     Parameters
     ----------
@@ -400,4 +452,5 @@ def peek(obj, n=10, *, max_columns=20, width=100):
         rest = [str(c) for c in obj.columns[n_data:n_data + max_columns]]
         more = ', '.join(rest) + (', ...' if n_cols - n_data > max_columns else '')
         print(_clip('# ' + str(n_cols - n_data) + ' more columns: ' + more, width))
+    _note_shown(data)
     return data

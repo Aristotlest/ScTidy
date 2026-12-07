@@ -113,5 +113,43 @@ class PeekChainAndNameTests(unittest.TestCase):
         self.assertEqual(cleaned.get('CC_1').metadata.rownames, ['c1', 'c2'])
 
 
+class PeekJupyterDisplayTests(unittest.TestCase):
+    """In IPython the frame peek returns is not displayed again under the printed table."""
+
+    def test_ipython_shows_only_the_peek_table(self):
+        code = r"""
+import contextlib, io
+from IPython.testing.globalipapp import start_ipython
+ip = start_ipython()
+ip.run_cell("import pandas as pd, sctidy; df = pd.DataFrame({'a': [1, 2]})")
+shown = []
+ip.displayhook.write_format_data = lambda data, md=None: shown.append(1)
+cases = ["df.peek()", "from sctidy.object_display import peek\npeek(df, 1)", "df['a'].peek()",
+         "def f(x):\n    return x.peek()\nf(df)", "df.peek()\ndf", "df.peek().mutate(b='a + 1')", "df"]
+for code in cases:
+    shown.clear(); out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        ip.run_cell(code)
+    print(int('shape:' in out.getvalue()), len(shown))
+"""
+        done = subprocess.run([sys.executable, '-B', '-c', code], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rows = [line for line in done.stdout.splitlines() if line[:1] in '01' and len(line) == 3]
+        # (table printed, cell value displayed): peek alone -> table only; a later `df`, a chain
+        # ending in another frame, and plain `df` are still displayed.
+        self.assertEqual(rows, ['1 0', '1 0', '1 0', '1 0', '1 1', '1 1', '0 1'])
+
+    def test_plain_python_unaffected(self):
+        from sctidy.object_display import peek
+        df = pd.DataFrame({'a': [1]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(peek(df), df)
+        # peek never imports IPython itself
+        last = run('import pandas as pd, sctidy, sys\n'
+                   'pd.DataFrame({"a": [1]}).peek()\n'
+                   'print("IPython" in sys.modules)').splitlines()[-1]
+        self.assertEqual(last, 'False')
+
+
 if __name__ == '__main__':
     unittest.main()

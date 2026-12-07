@@ -3925,7 +3925,10 @@
       "_cells",
       "_display_width",
       "_pad",
-      "_box_chars"
+      "_box_chars",
+      "_clear_shown",
+      "_suppressing_call",
+      "_note_shown"
     ],
     "internal_from_imports": {},
     "top_level_functions": {

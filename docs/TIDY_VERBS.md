@@ -147,7 +147,8 @@ with its own `summarise`, `count` or `ungroup`. Available: `f_filter`,
 `bind_rows`, `pivot_longer`, `pivot_wider`, `set_group_order`. An existing
 pandas attribute of the same name is never replaced (a `UserWarning` names
 it). `df.peek(n)` prints the first `n` rows and returns `df` itself, so it can
-sit inside a chain (`df.peek().mutate(...).peek(5)`).
+sit inside a chain (`df.peek().mutate(...).peek(5)`). In Jupyter a cell ending in
+`df.peek()` shows only the printed table, not the returned frame a second time.
 
 `df.colnames` and `df.rownames` are read-only properties (no parentheses)
 returning the column and row names as lists, like R `colnames`/`rownames`;
