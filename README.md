@@ -82,12 +82,19 @@ AnnData and returns a new one, so any step can be swapped or skipped.
 | 12 | Markers | `find_all_markers` | a marker table per cluster |
 | 13 | Methods text | `methods_text` | a Methods paragraph from the recorded calls |
 
-Two optional steps fit into this order, and both quick starts below show them:
+Two **optional** steps fit into this order. All three quick starts below include
+them in blocks marked `OPTIONAL`; delete a block to skip that step.
 
-| Between | Optional step | Function | Result |
-| --- | --- | --- | --- |
-| 3 and 4 | Ambient RNA correction (SoupX) | `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` (`sctidy.sc_ambient_rna`) | corrected counts; needs the unfiltered droplets (`raw_feature_bc_matrix`) |
-| 5 and 6 | Cell-cycle scoring | `score_cell_cycle` (`sctidy.sc_cell_cycle`), then `scale_data(vars_to_regress=["S_Score", "G2M_Score"])` | `obs['S_Score']`, `obs['G2M_Score']`, `obs['Phase']`; the scores are regressed out at scaling |
+| After step | Optional step | Functions | Input | Output |
+| --- | --- | --- | --- | --- |
+| 3 (QC) | Ambient RNA correction (SoupX) | `estimate_ambient_profile` → `auto_estimate_ambient_contamination` → `correct_ambient_counts` (`sctidy.sc_ambient_rna`) | QC-filtered cells with raw counts in `layers["counts"]`; the unfiltered droplets of the same run (`outs/raw_feature_bc_matrix`); a first clustering of the cells | corrected integer counts written back to `layers["counts"]`; the contamination fraction per sample in `contamination["estimates"]` |
+| 5 (variable genes) | Cell-cycle correction | `score_cell_cycle` (`sctidy.sc_cell_cycle`), then `scale_data(flavor="seurat", vars_to_regress=["S_Score", "G2M_Score"])` | log-normalised counts in `layers["lognorm"]`; human gene symbols (for mouse, pass `s_genes` and `g2m_genes`) | `obs["S_Score"]`, `obs["G2M_Score"]`, `obs["Phase"]`; the two scores are regressed out of `layers["scaled"]` |
+
+If the counts come from `fastq_to_object(backend="cellranger")`, read the
+unfiltered droplets of the same run with
+`import_cellranger_result(run_dir, sample_id=..., matrix="raw")` from
+`sctidy.fastq_workflow`. Its barcodes and genes match that object, so it can be
+passed to `estimate_ambient_profile` directly.
 
 ### Start from FASTQ (optional)
 
@@ -123,7 +130,8 @@ of memory. Details: [FASTQ_WORKFLOW](docs/FASTQ_WORKFLOW.md).
 ### Quick start 1 — one sample
 
 Save this as `analysis.pyp` next to `data/donorA/outs/filtered_feature_bc_matrix/`
-and run `python -m sctidy.pipeline analysis.pyp`:
+(plus `raw_feature_bc_matrix/` for the optional SoupX step) and run
+`python -m sctidy.pipeline analysis.pyp`:
 
 ```python
 import sctidy as st
@@ -151,8 +159,12 @@ adata = (
 qc = st.run_qc_report(adata)
 cells = qc["obj_filtered"]
 
-# Optional - ambient RNA (SoupX). Needs the unfiltered droplets of the same
-# sample and a first clustering of the filtered cells.
+# ===== OPTIONAL: ambient RNA correction (SoupX) ===============================
+# Input:  cells - QC-filtered AnnData, raw counts in layers["counts"]
+#         data/donorA/outs/raw_feature_bc_matrix/ - all droplets of the same run
+# Output: cells.layers["counts"] - corrected integer counts (replace the raw ones)
+#         contamination["estimates"] - contamination fraction and its support
+# Skip:   delete this block; step 4 then uses the uncorrected counts
 raw = st.load_10x_samples(
     {"donorA": "data/donorA/outs/raw_feature_bc_matrix"},
     min_cells=0,
@@ -194,6 +206,7 @@ corrected = correct_ambient_counts(
     round_to_int=True,
 )
 cells.layers["counts"] = corrected["corrected_counts"]
+# ===== end of OPTIONAL ambient RNA correction =================================
 
 result = (
     cells
@@ -207,7 +220,11 @@ result = (
         flavor="seurat",
         n_top_genes=2000,
     )
-    # Optional - cell cycle: S and G2/M scores, regressed out at scaling
+    # ===== OPTIONAL: cell-cycle correction =====
+    # Input:  layers["lognorm"], human gene symbols
+    # Output: obs["S_Score"], obs["G2M_Score"], obs["Phase"]; the two scores
+    #         are regressed out of layers["scaled"] by scale_data below
+    # Skip:   delete score_cell_cycle and the two lines marked (cell cycle)
     >>> score_cell_cycle(
         source="layer:lognorm",
     )
@@ -216,8 +233,8 @@ result = (
         mask_var="highly_variable",
         allow_dense=True,
         max_value=10,
-        flavor="seurat",
-        vars_to_regress=["S_Score", "G2M_Score"],
+        flavor="seurat",  # (cell cycle)
+        vars_to_regress=["S_Score", "G2M_Score"],  # (cell cycle)
     )
     >>> st.run_pca(
         source="layer:scaled",
@@ -246,13 +263,16 @@ print(st.methods_text(result))
 print(st.methods_text(session=True))  # includes the SoupX calls, which return tables
 ```
 
-Without the optional steps, delete the SoupX block and the `score_cell_cycle`
-line, and drop `flavor` and `vars_to_regress` from `scale_data`.
+To skip either optional step, delete its `OPTIONAL` block. When you skip
+the cell-cycle step, also delete the two `scale_data` lines marked
+`(cell cycle)`. When you skip the SoupX step, the data folder only needs
+`filtered_feature_bc_matrix/`.
 
 ### Quick start 2 — several samples
 
 Save this as `analysis.pyp` next to a `data/` folder that holds one 10x
-output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...), and run
+output per sample (`data/donorA/outs/filtered_feature_bc_matrix/`, ...; plus
+`raw_feature_bc_matrix/` per sample for the optional SoupX step), and run
 `python -m sctidy.pipeline analysis.pyp`:
 
 ```python
@@ -298,8 +318,12 @@ qc = st.run_qc_report(
 )
 cells = qc["obj_filtered"]
 
-# Optional - ambient RNA (SoupX), estimated per sample: needs the unfiltered
-# droplets of every sample and a first clustering of the filtered cells
+# ===== OPTIONAL: ambient RNA correction (SoupX), estimated per sample =========
+# Input:  cells - QC-filtered merged AnnData, raw counts in layers["counts"]
+#         data/<sample>/outs/raw_feature_bc_matrix/ - all droplets of each run
+# Output: cells.layers["counts"] - corrected integer counts (replace the raw ones)
+#         contamination["estimates"] - contamination fraction per sample
+# Skip:   delete this block; steps 4-11 then use the uncorrected counts
 raw = ad.concat(
     {
         sample: st.load_10x_samples(
@@ -348,6 +372,7 @@ corrected = correct_ambient_counts(
     round_to_int=True,
 )
 cells.layers["counts"] = corrected["corrected_counts"]
+# ===== end of OPTIONAL ambient RNA correction =================================
 
 # 4-11 - Normalise, integrate, cluster and embed in one chain
 result = (
@@ -361,7 +386,11 @@ result = (
         flavor="seurat",
         n_top_genes=2000,
     )
-    # Optional - cell cycle: S and G2/M scores per sample, regressed out at scaling
+    # ===== OPTIONAL: cell-cycle correction, scored per sample =====
+    # Input:  layers["lognorm"], human gene symbols, obs["sample_id"]
+    # Output: obs["S_Score"], obs["G2M_Score"], obs["Phase"]; the two scores
+    #         are regressed out of layers["scaled"] by scale_data below
+    # Skip:   delete score_cell_cycle and the two lines marked (cell cycle)
     >>> score_cell_cycle(
         source="layer:lognorm",
         split_column="sample_id",
@@ -371,8 +400,8 @@ result = (
         mask_var="highly_variable",
         allow_dense=True,
         max_value=10,
-        flavor="seurat",
-        vars_to_regress=["S_Score", "G2M_Score"],
+        flavor="seurat",  # (cell cycle)
+        vars_to_regress=["S_Score", "G2M_Score"],  # (cell cycle)
     )
     >>> st.run_pca(
         source="layer:scaled",
@@ -409,8 +438,9 @@ print(st.methods_text(result))
 print(st.methods_text(session=True))  # includes the SoupX calls, which return tables
 ```
 
-Without the optional steps, delete the SoupX block and the `score_cell_cycle`
-call, and drop `flavor` and `vars_to_regress` from `scale_data`.
+To skip either optional step, delete its `OPTIONAL` block. When you skip
+the cell-cycle step, also delete the two `scale_data` lines marked
+`(cell cycle)`.
 
 - `run_harmony(backend="harmony_r", epsilon_harmony=1e-2)` uses the Python port
   of R harmony with the settings of Seurat `IntegrateLayers(method = HarmonyIntegration)`.
@@ -432,6 +462,7 @@ above with fixed arguments and records them:
 | --- | --- |
 | `load_10x_samples` | 1 |
 | `run_qc_report` (per sample) | 3 |
+| `remove_ambient_rna` (per sample; **optional**, defined in the script) | SoupX |
 | `run_sample_integration` | merge, 2 (optional), cell cycle (optional), 4–8 (Harmony) |
 | `run_seurat_clustering` | 9–11 (resolutions 0.1 to 0.9) |
 | `find_all_markers` | 12 |
@@ -439,6 +470,11 @@ above with fixed arguments and records them:
 
 ```python
 import sctidy as st
+from sctidy.sc_ambient_rna import (
+    auto_estimate_ambient_contamination,
+    correct_ambient_counts,
+    estimate_ambient_profile,
+)
 
 samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
@@ -449,10 +485,71 @@ filtered = {
     sample: st.run_qc_report(adata)["obj_filtered"]
     for sample, adata in samples.items()
 }
+
+
+# ===== OPTIONAL: ambient RNA correction (SoupX), per sample ===================
+# Input:  filtered - {sample: QC-filtered AnnData}, raw counts in layers["counts"]
+#         data/<sample>/outs/raw_feature_bc_matrix/ - all droplets of each run
+# Output: filtered - the same dict, layers["counts"] replaced by corrected counts;
+#         the contamination fraction of each sample is printed
+# Skip:   delete this block
+def remove_ambient_rna(sample, cells):
+    raw = st.load_10x_samples(
+        {sample: f"data/{sample}/outs/raw_feature_bc_matrix"},
+        min_cells=0,
+        min_features=0,
+        add_qc_metrics=False,
+    )[sample][:, cells.var_names].copy()
+    # A first clustering of this sample; SoupX picks marker genes per cluster
+    first = st.normalize_log1p(cells, source="layer:counts", layer="lognorm")
+    first = st.select_highly_variable(first, source="layer:lognorm", flavor="seurat", n_top_genes=2000)
+    first = st.scale_data(first, source="layer:lognorm", mask_var="highly_variable", allow_dense=True, max_value=10)
+    first = st.run_pca(first, source="layer:scaled", mask_var="highly_variable", n_comps=30)
+    first = st.build_snn_graph(first, reduction="pca", n_dims=30)
+    first = st.find_snn_clusters(first, resolutions=0.5)
+    cells = cells.copy()
+    cells.obs["first_cluster"] = first.obs["seurat_louvain_res_0_5"]
+    profile = estimate_ambient_profile(
+        raw,
+        source="layer:counts",
+        capture_column="sample_id",
+        raw_unfiltered=True,
+        called_cells=cells.obs_names,
+    )
+    contamination = auto_estimate_ambient_contamination(
+        cells,
+        profile=profile,
+        source="layer:counts",
+        capture_column="sample_id",
+        cluster_column="first_cluster",
+    )
+    print(contamination["estimates"])  # check `supported` before relying on it
+    corrected = correct_ambient_counts(
+        cells,
+        profile=profile,
+        contamination=contamination,
+        source="layer:counts",
+        capture_column="sample_id",
+        cluster_column="first_cluster",
+        round_to_int=True,
+    )
+    cells.layers["counts"] = corrected["corrected_counts"]
+    return cells
+
+
+filtered = {
+    sample: remove_ambient_rna(sample, cells)
+    for sample, cells in filtered.items()
+}
+# ===== end of OPTIONAL ambient RNA correction =================================
+
 integrated = st.run_sample_integration(
     filtered,
     source="layer:counts",
     run_doublet_detection=True,
+    # OPTIONAL: cell-cycle correction. Input: layers["lognorm"], human gene
+    # symbols. Output: obs["S_Score"], obs["G2M_Score"], obs["Phase"], scored
+    # per sample and regressed out of layers["scaled"]. Skip: delete this line.
     run_cell_cycle=True,
 )
 clustered = st.run_seurat_clustering(
@@ -466,13 +563,14 @@ markers = st.find_all_markers(
     groupby="seurat_louvain_res_0_5",
 )
 print(st.methods_text(clustered))
+print(st.methods_text(session=True))  # includes the SoupX calls, which return tables
 ```
 
 `run_sample_integration` needs the same genes in every sample, hence
-`min_cells=0` at loading. `run_cell_cycle=True` scores S and G2/M phases per
-sample and regresses them out at scaling; drop it to skip the step. Ambient-RNA
-correction (SoupX) needs the unfiltered droplets and a first clustering, so it is
-not part of these calls; use Quick start 1 or 2 for it.
+`min_cells=0` at loading. The SoupX block keeps every gene, so this still holds
+after the correction. In this script, doublets are removed after the SoupX
+correction (inside `run_sample_integration`). Quick starts 1 and 2 remove them
+before QC.
 
 Use the step-by-step version when you want to change a step; use this one when
 the defaults fit and the run should be the same every time.
