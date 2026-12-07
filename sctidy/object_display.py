@@ -218,27 +218,47 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
     return None
 
 
+#: ``pandas.api.types.infer_dtype`` result -> Python type name, for object columns.
+_INFERRED = {'string': 'str', 'integer': 'int', 'floating': 'float', 'boolean': 'bool',
+             'complex': 'complex', 'decimal': 'Decimal', 'date': 'date', 'datetime': 'datetime',
+             'datetime64': 'datetime', 'timedelta': 'timedelta', 'timedelta64': 'timedelta',
+             'time': 'time', 'bytes': 'bytes'}
+
+
+def _python_types(values):
+    """``int | str``-style union of the Python types of the non-missing values ('object' if none)."""
+    pd = _sys.modules['pandas']
+    kept = [v for v in values if not (v is None or (pd.api.types.is_scalar(v) and bool(pd.isna(v))))]
+    names = list(dict.fromkeys(type(v).__name__ for v in kept))
+    if not names:
+        return 'object'
+    return ' | '.join(names) if len(names) <= 3 else 'object'
+
+
 def _dtype_name(dtype, values=None):
-    """Polars-style dtype name shown under the column name (``str``, ``i64``, ``f64``, ``cat`` ...)."""
+    """Python type of a column shown under its name (``str``, ``int``, ``float``, ``bool`` ...)."""
     if _loaded(dtype, 'pandas', 'CategoricalDtype'):
-        return 'cat (ordered)' if dtype.ordered else 'cat'
+        inner = _dtype_name(dtype.categories.dtype, dtype.categories)
+        return 'category[' + inner + (', ordered]' if dtype.ordered else ']')
     kind = getattr(dtype, 'kind', 'O')
-    size = getattr(dtype, 'itemsize', None)
     if kind == 'b':
         return 'bool'
-    if kind in 'iuf' and size:
-        return {'i': 'i', 'u': 'u', 'f': 'f'}[kind] + str(8 * size)
+    if kind in 'iu':
+        return 'int'
+    if kind == 'f':
+        return 'float'
     if kind == 'c':
         return 'complex'
-    if kind in 'Mm':
-        unit = str(dtype).split('[', 1)[1].rstrip(']') if '[' in str(dtype) else 'ns'
-        return ('datetime[' if kind == 'M' else 'duration[') + unit + ']'
+    if kind == 'M':
+        return 'datetime'
+    if kind == 'm':
+        return 'timedelta'
     if _loaded(dtype, 'pandas', 'StringDtype'):
         return 'str'
-    if kind == 'O':
-        infer = _sys.modules['pandas'].api.types.infer_dtype
-        return 'str' if values is not None and infer(values, skipna=True) in ('string', 'empty') else 'object'
-    return _clip(str(dtype), 16)
+    if kind == 'O' and values is not None:
+        inferred = _sys.modules['pandas'].api.types.infer_dtype(values, skipna=True)
+        return _INFERRED.get(inferred) or _python_types(values)
+    return 'object' if kind == 'O' else _clip(str(dtype), 16)
 
 
 def _cells(series, shown, cell):

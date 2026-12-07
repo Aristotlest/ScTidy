@@ -3795,6 +3795,7 @@
       "_dtype",
       "_table_lines",
       "_signature",
+      "_python_types",
       "_dtype_name",
       "_cells",
       "_display_width",

@@ -1089,7 +1089,7 @@ Call: `run_pseudobulk_de(adata, *, source, group, condition, biological_unit, re
 `glimpse(obj, *, max_items=5, max_columns=20, width=100)` serves a similar purpose to R glimpse,
 but in Python it returns `None`, does not return the original object and does not replace the default display.
 In an enabled pipeline you can write `obj >>> glimpse()` as an end-of-chain inspection; do not chain processing functions after it.
-`peek(df, *, n=10, max_columns=20, width=100)` accepts only DataFrame/Series and prints the first n rows as a polars-style table (like polars/tidypolars `head()`): `shape: (rows, columns)`, a box-drawn frame, column names, a `---` rule and a dtype row (`str`, `i64`, `f64`, `bool`, `cat`, `datetime[ns]`, `object`, ...); missing values print as `null`, and a named index (e.g. cell IDs) is the first column. It also returns `None` and does not modify the input.
+`peek(df, *, n=10, max_columns=20, width=100)` accepts only DataFrame/Series and prints the first n rows as a polars-style table (like polars/tidypolars `head()`): `shape: (rows, columns)`, a box-drawn frame, column names, a `---` rule and a type row with Python type names (`str`, `int`, `float`, `bool`, `datetime`, `category[str]`, `int | str`, ...); missing values print as `null`, and a named index (e.g. cell IDs) is the first column. It also returns `None` and does not modify the input.
 After `import sctidy`, the same output is available as a pandas method: `df.peek(5)`, `obj.metadata.peek()` (DataFrame and Series; an existing pandas `peek` attribute is not replaced).
 The output is plain text (Unicode box characters, ASCII on terminals that cannot encode them) that works in terminals and notebooks; it does not depend on HTML, rich, polars or Jupyter.
 

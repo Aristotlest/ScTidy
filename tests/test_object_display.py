@@ -303,8 +303,9 @@ class PeekTests(unittest.TestCase):
         self.assertTrue(lines[1].startswith('\u250c') and lines[-2].startswith('\u2514'))
         self.assertEqual(cells(lines[2]), list(df.columns))
         self.assertEqual(set(cells(lines[3])), {'---'})
-        self.assertEqual(cells(lines[4]), ['str', 'i64', 'f64', 'bool', 'cat', 'cat (ordered)', 'i64',
-                                           'object', 'datetime[ns]'])
+        self.assertEqual(cells(lines[4]), ['str', 'int', 'float', 'bool', 'category[str]',
+                                           'category[str, ordered]', 'int', 'int | str | float',
+                                           'datetime'])
         self.assertTrue(lines[5].startswith('\u255e'))
         self.assertEqual(cells(lines[6])[:3], ['TP53', '0', '0.000000'])
         self.assertEqual(cells(lines[8])[0], 'null')               # None
@@ -325,14 +326,26 @@ class PeekTests(unittest.TestCase):
         self.assertTrue(lines[-1].startswith('# 5 more columns: kind, stage'))
         self.assertEqual(cells(peek_text(df, max_columns=2, width=200)[2]), ['gene', 'n', '\u2026'])
         series = peek_text(df['score'], n=2)
-        self.assertEqual([cells(series[i]) for i in (2, 4)], [['score'], ['f64']])
+        self.assertEqual([cells(series[i]) for i in (2, 4)], [['score'], ['float']])
         named = df.set_index(pd.Index([f'cell{i}' for i in range(15)], name='cell_id'))
         table = peek_text(named, n=2, width=200)
         self.assertEqual(cells(table[2])[:2], ['cell_id', 'gene'])
         self.assertEqual(cells(table[6])[0], 'cell0')
         empty = peek_text(df.iloc[:0], width=200)
         self.assertEqual(len(empty), 7)
-        self.assertEqual(cells(empty[4])[0], 'str')
+        self.assertEqual(cells(empty[4])[:2], ['object', 'int'])   # no values to infer a type from
+
+    def test_python_type_names(self):
+        import datetime as dt
+        df = pd.DataFrame({'i32': np.array([1, 2], dtype='int32'), 'u8': np.array([1, 2], dtype='uint8'),
+                           'f32': np.array([1., 2.], dtype='float32'), 'cpl': [1j, 2j],
+                           'dur': pd.to_timedelta([1, 2], unit='D'), 'date': [dt.date(2020, 1, 1)] * 2,
+                           'nums': pd.Series([1, 2], dtype=object), 'lst': [[1], None],
+                           'none': [None, None], 'sdt': pd.array(['a', None], dtype='string'),
+                           'icat': pd.Categorical([1, 2])})
+        self.assertEqual(cells(peek_text(df, width=300)[4]),
+                         ['int', 'int', 'float', 'complex', 'timedelta', 'date', 'int', 'list', 'object',
+                          'str', 'category[int]'])
 
     def test_wide_characters_keep_borders_aligned(self):
         lines = peek_text(pd.DataFrame({'\u6837\u672c': ['\u809d\u764c', 'ok']}))
