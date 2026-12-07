@@ -70,3 +70,13 @@ class TestScTidyObject(unittest.TestCase):
         a=fixture(); obj=ScTidyObject(a); a.uns['sctidy']={'analyses':{'x':{'n':[1]}}}
         value=obj.results('x'); value['n'].append(2); self.assertEqual(a.uns['sctidy']['analyses']['x']['n'],[1])
         with self.assertRaisesRegex(ValueError,'physical'): obj.SetDefaultSource('raw')
+
+    def test_anndata_attributes_are_forwarded(self):
+        a=fixture(); obj=ScTidyObject(a)
+        self.assertEqual((obj.n_obs,obj.n_vars,obj.shape,obj.is_view),(3,3,(3,3),False))
+        self.assertIs(obj.obs,a.obs); self.assertIs(obj.var,a.var); self.assertIs(obj.X,a.X)
+        self.assertEqual(list(obj.obs_names),['c1','c2','c3'])
+        obj.layers['counts']=np.ones((3,3)); self.assertIn('counts',a.layers)
+        obj.obs['score']=[1.,2.,3.]; self.assertEqual(a.obs['score'].tolist(),[1.,2.,3.])
+        obj.obs_names=['d1','d2','d3']; self.assertEqual(list(a.obs_names),['d1','d2','d3'])
+        with self.assertRaises(AttributeError): obj.n_obs=5

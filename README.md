@@ -149,6 +149,12 @@ Save this as `analysis.pyp` next to `data/donorA/outs/filtered_feature_bc_matrix
 (plus `raw_feature_bc_matrix/` for the optional SoupX step) and run
 `python -m sctidy.pipeline analysis.pyp`:
 
+> **The `>>>` pipe.** `a >>> f(x=1)` means `f(a, x=1)`. It is not plain Python syntax:
+> `python -m sctidy.pipeline <file>.pyp` handles it for scripts; in Jupyter/IPython, run
+> `from sctidy.pipeline_interactive import enable_pipeline; enable_pipeline()` once first
+> (otherwise you get `SyntaxError: invalid syntax`). In plain Python, write the calls
+> nested or one per line instead.
+
 ```python
 import sctidy as st
 from sctidy.sc_ambient_rna import (
@@ -455,9 +461,8 @@ the cell-cycle step, also delete the two `scale_data` lines marked
 
 - `run_harmony(backend="harmony_r", epsilon_harmony=1e-2)` uses the Python port
   of R harmony with the settings of Seurat `IntegrateLayers(method = HarmonyIntegration)`.
-- `a >>> f(x=1)` means `f(a, x=1)`. In Jupyter/IPython, turn it on with
-  `from sctidy.pipeline_interactive import enable_pipeline; enable_pipeline()`.
-  In plain Python, write the calls nested or one per line instead.
+- `a >>> f(x=1)` means `f(a, x=1)`; see the note above Quick start 1 for
+  turning it on in Jupyter/IPython.
 - Swap a module by changing one line, e.g. `st.run_seurat_integration(...)` for
   Seurat CCA/RPCA instead of Harmony.
 - ScTidy prints warnings when it has to assume something about your data, such

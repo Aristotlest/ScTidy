@@ -1046,6 +1046,8 @@ Wraps an in-memory `AnnData` (backed AnnData is rejected; call `.to_memory()` fi
 
 Properties: `adata` (the wrapped AnnData), `meta` / `metadata` (obs), `features` (var), `idents` (categorical copy of the registered active identity column).
 
+AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working: `X`, `obs`, `var`, `layers`, `obsm`, `varm`, `obsp`, `varp`, `uns`, `raw`, `obs_names` and `var_names` (read and assign), and `n_obs`, `n_vars`, `shape` and `is_view` (read only). They read and write the shared AnnData directly (no copy, no re-validation). `obj[...]` stays a metadata column lookup (use `subset` or `obj.adata[...]` to slice), and functions that check `isinstance(x, AnnData)` (e.g. Scanpy) still need `obj.adata`.
+
 Core methods:
 - `filter`, `arrange`, `select`, `select_features`, `mutate`, `subset`, `fetch`, `count`, `group_by`, `summarise`, `slice_head`, `slice_sample`, `distinct`, `rename`, `join`, `separate`, `unite`: tidy verbs on cell metadata (see `sctidy.verbs`); `bind_rows`, `pivot_longer`, `pivot_wider`: DataFrame reshaping.
 - `validate(strict=False)`: checks the AnnData and the `uns['sctidy']` registry (strict mode checks registered sources, reductions and defaults); returns `{'cells', 'features', 'registered'}`.

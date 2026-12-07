@@ -76,6 +76,14 @@ class ScTidyObject:
     Properties: ``adata`` (the wrapped AnnData), ``meta`` / ``metadata`` (obs), ``features`` (var),
     ``idents`` (categorical copy of the registered active identity column).
 
+    AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working:
+    ``X``, ``obs``, ``var``, ``layers``, ``obsm``, ``varm``, ``obsp``, ``varp``, ``uns``, ``raw``,
+    ``obs_names`` and ``var_names`` (read and assign), and ``n_obs``, ``n_vars``, ``shape`` and
+    ``is_view`` (read only). They read and write the shared AnnData directly (no copy, no
+    re-validation). ``obj[...]`` stays a metadata column lookup (use ``subset`` or
+    ``obj.adata[...]`` to slice), and functions that check ``isinstance(x, AnnData)`` (e.g.
+    Scanpy) still need ``obj.adata``.
+
     Core methods:
 
     - ``filter``, ``arrange``, ``select``, ``select_features``, ``mutate``, ``subset``, ``fetch``,
@@ -4245,3 +4253,28 @@ class ScTidyObject:
             cache_dir=cache_dir, expression_pct=expression_pct, log2_fc_cutoff=log2_fc_cutoff,
             regulation=regulation, filter_top_ligands=filter_top_ligands, top_n_ligands=top_n_ligands,
             top_n_targets=top_n_targets, cutoff_visualization=cutoff_visualization)
+
+
+# AnnData attributes forwarded by ScTidyObject (explicit list; no catch-all
+# __getattr__, so typos still raise and AnnData methods are not exposed implicitly).
+_ANNDATA_SETTABLE = ('X', 'obs', 'var', 'layers', 'obsm', 'varm', 'obsp', 'varp', 'uns', 'raw',
+                     'obs_names', 'var_names')
+_ANNDATA_READ_ONLY = ('n_obs', 'n_vars', 'shape', 'is_view')
+
+
+def _forwarded(name, settable):
+    def get(self):
+        return getattr(self._adata, name)
+
+    def put(self, value):
+        setattr(self._adata, name, value)
+
+    return property(get, put if settable else None,
+                    doc=f'``adata.{name}`` of the wrapped AnnData' + ('' if settable else ' (read only)') + '.')
+
+
+for _name in _ANNDATA_SETTABLE + _ANNDATA_READ_ONLY:
+    if _name in vars(ScTidyObject):
+        raise RuntimeError(f'ScTidyObject already defines {_name!r}')
+    setattr(ScTidyObject, _name, _forwarded(_name, _name in _ANNDATA_SETTABLE))
+del _name

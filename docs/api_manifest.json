@@ -6803,7 +6803,8 @@
       "_record",
       "_mapping",
       "_names",
-      "_summary_rows"
+      "_summary_rows",
+      "_forwarded"
     ],
     "internal_from_imports": {
       "_pandas_methods": [
