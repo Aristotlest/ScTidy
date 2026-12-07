@@ -80,7 +80,7 @@ class ScTidyObject:
     ``X``, ``obs``, ``var``, ``layers``, ``obsm``, ``varm``, ``obsp``, ``varp``, ``uns``, ``raw``,
     ``obs_names`` and ``var_names`` (read and assign), and ``n_obs``, ``n_vars``, ``shape`` and
     ``is_view`` (read only). They read and write the shared AnnData directly (no copy, no
-    re-validation). ``obj[...]`` stays a metadata column lookup (use ``subset`` or
+    re-validation). ``copy()`` and ``write_h5ad(filename, **kwargs)`` behave as on AnnData. ``obj[...]`` stays a metadata column lookup (use ``subset`` or
     ``obj.adata[...]`` to slice), and functions that check ``isinstance(x, AnnData)`` (e.g.
     Scanpy) still need ``obj.adata``.
 
@@ -668,6 +668,39 @@ class ScTidyObject:
         if not isinstance(col, str) or col not in self.meta: raise ValueError(f'active identities column {col!r} is absent')
         s = self.meta[col]
         return s.copy(deep=True) if isinstance(s.dtype, pd.CategoricalDtype) else pd.Series(pd.Categorical(s), index=s.index, name=s.name)
+
+    def copy(self):
+        """Independent deep copy (AnnData and metadata copied), as ``ScTidyObject(obj, copy=True)``.
+
+        Returns
+        -------
+        ``ScTidyObject`` wrapping a copy of the AnnData.
+
+        Examples
+        --------
+        >>> backup = obj.copy()
+        """
+        return ScTidyObject(self._adata, copy=True, validate=False)
+
+    def write_h5ad(self, filename, **kwargs):
+        """Writes the wrapped AnnData to an ``.h5ad`` file (``AnnData.write_h5ad``); explicit save only.
+
+        Parameters
+        ----------
+        filename : required
+            Output path.
+        **kwargs
+            Passed to ``AnnData.write_h5ad`` (e.g. ``compression='gzip'``).
+
+        Returns
+        -------
+        ``None``.
+
+        Examples
+        --------
+        >>> obj.write_h5ad('cleaned.h5ad')
+        """
+        self._adata.write_h5ad(filename, **kwargs)
 
     def validate(self, strict=False):
         """Checks the AnnData and the ``uns['sctidy']`` registry.

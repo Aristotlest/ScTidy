@@ -12,6 +12,7 @@ import pandas as pd
 from sctidy.sc_features import _memory_only
 from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata
 from sctidy._api_utils import single_cell_only, qc_assay, check_renamed
+from sctidy._boundary import sctidy_io
 from sctidy._threads import single_threaded
 from sctidy._r_stats import r_mean
 
@@ -775,6 +776,7 @@ def filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4
             'thresholds': _r_thresholds(report, logs, batch_column, fixed)}
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
@@ -831,7 +833,7 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
 
     Returns
     -------
-    ``dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
+    ``ScTidyDict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
     ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
     ``None`` for an open side), ``obj_filtered`` (always a ``ScTidyObject``, whatever the input
     type; all ``obs`` columns kept), ``qc_table``, ``outlier_cells``, ``thresholds`` (as in

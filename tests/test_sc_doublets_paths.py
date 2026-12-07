@@ -65,7 +65,7 @@ class DoubletPathTests(unittest.TestCase):
         b = run_scrublet(a, source='X', library_column='library')
         self.assertIsNot(b.varm['frame'], a.varm['frame'])
         self.assertIsNot(b.raw.varm['frame'], a.raw.varm['frame'])
-        self.assertIs(run_scrublet(a, source='X', library_column='library', inplace=True), a)
+        self.assertIs(run_scrublet(a, source='X', library_column='library', inplace=True).adata, a)
         w = ScTidyObject(synthetic(4))
         self.assertIs(run_scrublet(w, source='X', library_column='library', inplace=True), w)
         empty = synthetic(4)[:0].copy()

@@ -473,9 +473,10 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
 
     Returns
     -------
-    ``dict`` mapping sample ID -> ``ScTidyObject`` (default) or ``AnnData`` (cells x genes, input
-    order), with raw counts in ``X`` and ``layers['counts']`` (sparse) and obs ``sample_column``,
-    ``nCount_RNA``, ``nFeature_RNA`` (plus the three percentages when ``add_qc_metrics=True``).
+    ``ScTidyDict`` mapping sample ID -> ``ScTidyObject`` (default) or ``AnnData`` (cells x genes,
+    input order), with raw counts in ``X`` and ``layers['counts']`` (sparse) and obs
+    ``sample_column``, ``nCount_RNA``, ``nFeature_RNA`` (plus the three percentages when
+    ``add_qc_metrics=True``).
 
     Examples
     --------
@@ -546,10 +547,11 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         if add_qc_metrics:
             a = _add_qc_metrics(a, source='layer:counts', species=species)
         out[sample_id] = a
+    from sctidy.sc_tidy_dict import ScTidyDict
     if return_type == 'object':
         from sctidy.sc_tidy_object import ScTidyObject
         out = {sample_id: ScTidyObject(a) for sample_id, a in out.items()}
-    return out
+    return ScTidyDict(out)
 
 
 @single_threaded

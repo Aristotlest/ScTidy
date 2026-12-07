@@ -909,7 +909,7 @@ Reads several 10x count directories into a `{sample_id: ScTidyObject}` dictionar
 | `add_qc_metrics` | `True` | Python bool. `True` adds `pct_mt`, `pct_hb` and `pct_rb` with `add_qc_metrics`. |
 | `return_type` | `'object'` | `'object'` wraps each sample in a `ScTidyObject`; `'anndata'` returns the `AnnData` objects themselves. |
 
-**Returns:** `dict` mapping sample ID -> `ScTidyObject` (default) or `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
+**Returns:** `ScTidyDict` mapping sample ID -> `ScTidyObject` (default) or `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
 
 **Example:**
 
@@ -1046,7 +1046,7 @@ Wraps an in-memory `AnnData` (backed AnnData is rejected; call `.to_memory()` fi
 
 Properties: `adata` (the wrapped AnnData), `meta` / `metadata` (obs), `features` (var), `idents` (categorical copy of the registered active identity column).
 
-AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working: `X`, `obs`, `var`, `layers`, `obsm`, `varm`, `obsp`, `varp`, `uns`, `raw`, `obs_names` and `var_names` (read and assign), and `n_obs`, `n_vars`, `shape` and `is_view` (read only). They read and write the shared AnnData directly (no copy, no re-validation). `obj[...]` stays a metadata column lookup (use `subset` or `obj.adata[...]` to slice), and functions that check `isinstance(x, AnnData)` (e.g. Scanpy) still need `obj.adata`.
+AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working: `X`, `obs`, `var`, `layers`, `obsm`, `varm`, `obsp`, `varp`, `uns`, `raw`, `obs_names` and `var_names` (read and assign), and `n_obs`, `n_vars`, `shape` and `is_view` (read only). They read and write the shared AnnData directly (no copy, no re-validation). `copy()` and `write_h5ad(filename, **kwargs)` behave as on AnnData. `obj[...]` stays a metadata column lookup (use `subset` or `obj.adata[...]` to slice), and functions that check `isinstance(x, AnnData)` (e.g. Scanpy) still need `obj.adata`.
 
 Core methods:
 - `filter`, `arrange`, `select`, `select_features`, `mutate`, `subset`, `fetch`, `count`, `group_by`, `summarise`, `slice_head`, `slice_sample`, `distinct`, `rename`, `join`, `separate`, `unite`: tidy verbs on cell metadata (see `sctidy.verbs`); `bind_rows`, `pivot_longer`, `pivot_wider`: DataFrame reshaping.
@@ -1497,6 +1497,35 @@ Delegates to `sctidy.verbs.join`.
 
 ```python
 obj = obj.join(sample_info, by='sample')
+```
+
+##### `ScTidyObject.copy`
+
+Independent deep copy (AnnData and metadata copied), as `ScTidyObject(obj, copy=True)`.
+
+**Returns:** `ScTidyObject` wrapping a copy of the AnnData.
+
+**Example:**
+
+```python
+backup = obj.copy()
+```
+
+##### `ScTidyObject.write_h5ad`
+
+Writes the wrapped AnnData to an `.h5ad` file (`AnnData.write_h5ad`); explicit save only.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `filename` | — | Output path. |
+| `**kwargs` | `{}` | Passed to `AnnData.write_h5ad` (e.g. `compression='gzip'`). |
+
+**Returns:** `None`.
+
+**Example:**
+
+```python
+obj.write_h5ad('cleaned.h5ad')
 ```
 
 ##### `ScTidyObject.validate`
@@ -5522,7 +5551,7 @@ Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_m
 | `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_qc_mad`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
 | `overwrite` | `False` | Forwarded to `filter_qc_mad`; must be `True` when a `qc_filter` record already exists. |
 
-**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered` (always a `ScTidyObject`, whatever the input type; all `obs` columns kept), `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `before` and `after`, each a dict of `plot_qc_overview` figures: `'all'` pools all samples on shared axes, followed by one entry per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `after[sample_id]` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named `'all'` raises `ValueError`. `pct_mt` is drawn on a square-root axis in all overviews.
+**Returns:** `ScTidyDict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered` (always a `ScTidyObject`, whatever the input type; all `obs` columns kept), `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `before` and `after`, each a dict of `plot_qc_overview` figures: `'all'` pools all samples on shared axes, followed by one entry per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `after[sample_id]` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named `'all'` raises `ValueError`. `pct_mt` is drawn on a square-root axis in all overviews.
 
 **Example:**
 
@@ -5932,7 +5961,7 @@ Runs Scrublet separately for each capture library and writes `obs['scrublet_scor
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `data` | — | `AnnData` or `ScTidyObject` (in memory). The return type matches the input. |
+| `data` | — | `AnnData` or `ScTidyObject` (in memory). The result is a `ScTidyObject` either way. |
 | `source` | — | Integer counts source: `'X'`, `'raw'` or `'layer:<key>'`. Non-counts registrations are rejected; unknown provenance warns. |
 | `library_column` | — | Obs column with complete capture-library labels (all nonblank strings or all integer-like numbers); each library is scored independently. Sample/donor is not assumed to be a capture. |
 | `n_prin_comps` | `30` | Integer >= 1: number of principal components passed to Scrublet. |
@@ -5943,15 +5972,15 @@ Runs Scrublet separately for each capture library and writes `obs['scrublet_scor
 | `min_cells` | `30` | Integer >= 1: minimum number of nonzero cells for a library to be scored (eligibility, not gene filtering). |
 | `random_seed` | `42` | Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label. The global NumPy random state is saved and restored. |
 | `overwrite` | `False` | Python bool. Must be `True` when Scrublet columns or the `scrublet` record already exist. |
-| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it (an AnnData input comes back wrapped). |
 
-**Returns:** Same type as `data` with the Scrublet score/class columns and audit record.
+**Returns:** `ScTidyObject` with the Scrublet score/class columns and audit record (the same wrapper when `inplace=True`); AnnData input is returned wrapped.
 
 **Example:**
 
 ```python
 from sctidy.sc_doublets import run_scrublet
-adata = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
+obj = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
 ```
 
 #### `run_scdblfinder`
@@ -5964,7 +5993,7 @@ Scores each capture library with a pure-Python port of scDblFinder 1.28.0 (artif
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `data` | — | `AnnData` or `ScTidyObject` (in memory). The return type matches the input. |
+| `data` | — | `AnnData` or `ScTidyObject` (in memory). The result is a `ScTidyObject` either way. |
 | `source` | — | Integer counts source: `'X'`, `'raw'` or `'layer:<key>'`. |
 | `library_column` | — | Obs column with complete capture-library labels (all strings or all integer-like). |
 | `expected_doublet_rate` | `None` | Rate strictly between 0 and 1, as a scalar or a mapping covering exactly the observed libraries. `None` uses the 10x heuristic `0.008 * n_library_cells / 1000` and warns; other chemistries require an explicit rate. |
@@ -5977,15 +6006,15 @@ Scores each capture library with a pure-Python port of scDblFinder 1.28.0 (artif
 | `random_seed` | `42` | Integer in [0, 2**32-1]; a per-library seed is derived from it and the library label (local generators only). |
 | `n_jobs` | `1` | Only `1` is supported in this release. |
 | `overwrite` | `False` | Python bool. Must be `True` when scDblFinder columns or record already exist. |
-| `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
+| `inplace` | `False` | Python bool. `True` writes into the input and returns it (an AnnData input comes back wrapped). |
 
-**Returns:** Same type as `data` with the scDblFinder score/class columns and audit record.
+**Returns:** `ScTidyObject` with the scDblFinder score/class columns and audit record (the same wrapper when `inplace=True`); AnnData input is returned wrapped.
 
 **Example:**
 
 ```python
 from sctidy.sc_doublets import run_scdblfinder
-adata = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
+obj = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
 ```
 
 #### `remove_doublets`
@@ -6001,15 +6030,15 @@ Removes the cells called `doublet` by one backend's own recorded scoring, after 
 | `data` | — | `AnnData` or `ScTidyObject` previously scored by `run_scrublet` or `run_scdblfinder`. |
 | `method` | `'auto'` | `'scrublet'`, `'scdblfinder'` or `'auto'` (uses the single record present; raises if both or neither exist). |
 | `unassessed` | `'keep'` | Cells with NA class: `'keep'`, `'drop'` or `'error'` (raise if any exist). |
-| `inplace` | `False` | Bool. `True` subsets the input (a wrapper's internal `adata` is replaced) and returns it. |
+| `inplace` | `False` | Bool. `True` subsets the input's AnnData in place and returns it (the same wrapper for `ScTidyObject` input). |
 
-**Returns:** Same type as `data` without the removed cells.
+**Returns:** `ScTidyObject` without the removed cells (the same wrapper when `inplace=True`); AnnData input is returned wrapped.
 
 **Example:**
 
 ```python
 from sctidy.sc_doublets import remove_doublets
-adata = remove_doublets(adata, method='scrublet', unassessed='keep')
+obj = remove_doublets(obj, method='scrublet', unassessed='keep')
 ```
 
 #### `remove_sample_doublets`
@@ -6028,7 +6057,7 @@ Runs `run_scdblfinder` and `remove_doublets(method='scdblfinder')` in one call, 
 | `unassessed` | `'keep'` | Cells with NA class (libraries below `min_cells`): `'keep'`, `'drop'` or `'error'`, as in `remove_doublets`. |
 | `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06, 'random_seed': 1}`); `source`, `library_column` and `inplace` are not allowed here. |
 
-**Returns:** One `ScTidyObject` for a single input, or `{sample_id: ScTidyObject}` for a mapping.
+**Returns:** One `ScTidyObject` for a single input, or a `ScTidyDict` `{sample_id: ScTidyObject}` for a mapping.
 
 **Example:**
 

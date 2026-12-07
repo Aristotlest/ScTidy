@@ -38,7 +38,7 @@ class IndependentFixTests(unittest.TestCase):
     def test_actual_removal_then_unrecorded_singlet_loss(self):
         a = self.removed()
         self.assertTrue(summarize_cell_retention(a)['chain_verified'])
-        report = summarize_cell_retention(a[[], :].copy())
+        report = summarize_cell_retention(a.adata[[], :].copy())
         self.assertFalse(report['chain_verified'])
         self.assertEqual(report['stages'].set_index('stage').at['removed_unknown', 'n_cells'], 1)
 

@@ -18,6 +18,7 @@ from sctidy.sc_features import _memory_only
 from sctidy.sc_qc import _source_name, _registry as _qc_registry
 from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata
 from sctidy._api_utils import single_cell_only
+from sctidy._boundary import sctidy_io
 from sctidy._threads import require_single_thread, single_threaded
 
 VERSION = 'scrublet-0.2.3-schema-1'
@@ -92,6 +93,7 @@ def _column(a, name, option):
         raise ValueError(f'{option} must name an existing obs column')
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def run_scrublet(data, *, source, library_column, n_prin_comps=30,
@@ -107,7 +109,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+        ``AnnData`` or ``ScTidyObject`` (in memory). The result is a ``ScTidyObject`` either way.
     source : required
         Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Non-counts registrations
         are rejected; unknown provenance warns.
@@ -138,16 +140,18 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
         Python bool. Must be ``True`` when Scrublet columns or the ``scrublet`` record already
         exist.
     inplace : default False
-        Python bool. ``True`` writes into the input and returns it.
+        Python bool. ``True`` writes into the input and returns it (an AnnData input comes back
+        wrapped).
 
     Returns
     -------
-    Same type as ``data`` with the Scrublet score/class columns and audit record.
+    ``ScTidyObject`` with the Scrublet score/class columns and audit record (the same wrapper when
+    ``inplace=True``); AnnData input is returned wrapped.
 
     Examples
     --------
     >>> from sctidy.sc_doublets import run_scrublet
-    >>> adata = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
+    >>> obj = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy._vendor import scrublet
@@ -287,6 +291,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
 
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
@@ -305,7 +310,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+        ``AnnData`` or ``ScTidyObject`` (in memory). The result is a ``ScTidyObject`` either way.
     source : required
         Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
     library_column : required
@@ -337,16 +342,18 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
     overwrite : default False
         Python bool. Must be ``True`` when scDblFinder columns or record already exist.
     inplace : default False
-        Python bool. ``True`` writes into the input and returns it.
+        Python bool. ``True`` writes into the input and returns it (an AnnData input comes back
+        wrapped).
 
     Returns
     -------
-    Same type as ``data`` with the scDblFinder score/class columns and audit record.
+    ``ScTidyObject`` with the scDblFinder score/class columns and audit record (the same wrapper
+    when ``inplace=True``); AnnData input is returned wrapped.
 
     Examples
     --------
     >>> from sctidy.sc_doublets import run_scdblfinder
-    >>> adata = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
+    >>> obj = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from threadpoolctl import threadpool_limits
@@ -507,6 +514,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
 
 
 
+@sctidy_io
 @single_threaded
 @single_cell_only
 def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
@@ -528,17 +536,18 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     unassessed : default 'keep'
         Cells with NA class: ``'keep'``, ``'drop'`` or ``'error'`` (raise if any exist).
     inplace : default False
-        Bool. ``True`` subsets the input (a wrapper's internal ``adata`` is replaced) and returns
-        it.
+        Bool. ``True`` subsets the input's AnnData in place and returns it (the same wrapper for
+        ``ScTidyObject`` input).
 
     Returns
     -------
-    Same type as ``data`` without the removed cells.
+    ``ScTidyObject`` without the removed cells (the same wrapper when ``inplace=True``); AnnData
+    input is returned wrapped.
 
     Examples
     --------
     >>> from sctidy.sc_doublets import remove_doublets
-    >>> adata = remove_doublets(adata, method='scrublet', unassessed='keep')
+    >>> obj = remove_doublets(obj, method='scrublet', unassessed='keep')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy.sc_qc_filter import _candidate
@@ -618,6 +627,7 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     return ScTidyObject(target, validate=False) if wrapper else target
 
 
+@sctidy_io
 def remove_sample_doublets(data, *, source='layer:counts', library_column='sample_id',
                            unassessed='keep', scdblfinder_arguments=None):
     """Score with scDblFinder and drop doublets for one sample or a mapping of samples.
@@ -648,7 +658,8 @@ def remove_sample_doublets(data, *, source='layer:counts', library_column='sampl
 
     Returns
     -------
-    One ``ScTidyObject`` for a single input, or ``{sample_id: ScTidyObject}`` for a mapping.
+    One ``ScTidyObject`` for a single input, or a ``ScTidyDict`` ``{sample_id: ScTidyObject}`` for
+    a mapping.
 
     Examples
     --------

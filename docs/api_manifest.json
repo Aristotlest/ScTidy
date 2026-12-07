@@ -3870,6 +3870,9 @@
       "sc_qc": [
         "add_qc_metrics"
       ],
+      "sc_tidy_dict": [
+        "ScTidyDict"
+      ],
       "sc_tidy_object": [
         "ScTidyObject"
       ],
@@ -4912,6 +4915,9 @@
       "_api_utils": [
         "single_cell_only"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_scdblfinder": [
         "REFERENCES",
         "VERSION",
@@ -5590,6 +5596,9 @@
         "check_renamed",
         "qc_assay",
         "single_cell_only"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_r_stats": [
         "r_mean"
@@ -6768,6 +6777,8 @@
           "separate": "self, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False",
           "unite": "self, column, *columns, sep='_', remove=True, skip_na=False, inplace=False",
           "join": "self, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
+          "copy": "self",
+          "write_h5ad": "self, filename, **kwargs",
           "validate": "self, strict=False",
           "expression": "self, source=None, obs_ids=None, feature_ids=None, copy=True",
           "embedding": "self, name=None",

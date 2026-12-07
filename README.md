@@ -168,17 +168,17 @@ samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
     species="human",
 )
-adata = next(iter(samples.values())).adata  # {sample_id: ScTidyObject}
+obj = next(iter(samples.values()))  # {sample_id: ScTidyObject}
 
-adata = (
-    adata
+obj = (
+    obj
     >>> st.run_scdblfinder(
         source="layer:counts",
         library_column="sample_id",
     )
     >>> st.remove_doublets()
-)
-qc = st.run_qc_report(adata)
+)  # ScTidyObject in, ScTidyObject out
+qc = st.run_qc_report(obj)
 cells = qc["obj_filtered"].adata  # obj_filtered is a ScTidyObject
 
 # ===== OPTIONAL: ambient RNA correction (SoupX) ===============================
