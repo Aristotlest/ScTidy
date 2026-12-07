@@ -261,6 +261,7 @@ CI_TEST_FILES = [
     'tests/test_umap_source_protection.py',
     'tests/test_unified_omics_io.py',
     'tests/test_velocity_analysis.py',
+    'tests/test_velocity_loom.py',
     'tests/test_vendor_env.py',
     'tests/test_vendor_fcm.py',
     'tests/test_vendor_limma.py',

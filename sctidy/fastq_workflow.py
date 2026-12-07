@@ -432,10 +432,11 @@ _BACKENDS = ('cellranger', 'starsolo', 'both')
 def _check_backend(backend):
     if isinstance(backend, str) and backend == 'velocyto':
         raise ValueError(
-            "backend='velocyto' was removed: ScTidy no longer runs velocyto or reads "
-            "loom files. Use backend='starsolo' for spliced/unspliced/ambiguous layers "
-            "from STARsolo Velocyto matrices, or backend='cellranger' for gene-expression "
-            "counts only."
+            "backend='velocyto' was removed: ScTidy no longer runs velocyto. Use "
+            "backend='starsolo' for spliced/unspliced/ambiguous layers from STARsolo Velocyto "
+            "matrices, or backend='cellranger' for gene-expression counts only; loom files "
+            "made by velocyto elsewhere are read with "
+            "velocity_loom.add_velocity_layers_from_loom."
         )
     if backend is None:
         raise ValueError(

@@ -1066,7 +1066,7 @@ Analysis aliases (each delegates to the named function):
 - Markers and annotation: `FindAllMarkers` (`find_all_markers`), `AnnotateCellsManual`, `SummarizeCelltypeQC`, `TransferCellLabels`, `PredictCellLabels`, `FindTransferAnchors`, `ApplyCellLabelPrediction`, `CalculateGeneScoreCorrelation`, `SummarizeCelltypeStateExpression`, `SummarizeStateExpression`.
 - Sample handling: `SplitBySample`, `SplitByIdent`, `RenameCellsToBarcode`, `RemoveCellPrefix` (`sc_sample_split`).
 - Trajectories: `PreprocessCDS`, `AlignCDS`, `ReduceDimension`, `ClusterCells`, `LearnMonocle3Graph`, `OrderMonocle3Cells` (Monocle 3 modules), `DownsampleCells`, `BuildTrajectoryInput`, `PrepareTrajectoryInput`, `RunPAGA`, `RunDPT`, `SelectPseudotimeCompositionBins`, `ComparePseudotimeCompositionBinSensitivity`, `ApplyPseudotimeCompositionBins`.
-- Velocity and fate: `PrepareVelocityInput`, `RunVelocity`, `PlotRnaVelocity`, `PlotVelocityResult` (`velocity_analysis`), `RunCellRankTransition`, `RunCellRankFate`, `PlotCellRankResult` (`cellrank_analysis`).
+- Velocity and fate: `AddVelocityLayersFromLoom` (`velocity_loom`), `PrepareVelocityInput`, `RunVelocity`, `PlotRnaVelocity`, `PlotVelocityResult` (`velocity_analysis`), `RunCellRankTransition`, `RunCellRankFate`, `PlotCellRankResult` (`cellrank_analysis`).
 - Cell-cell communication: `RunNicheNet` (`run_nichenet`).
 
 **Example:**
@@ -2336,6 +2336,34 @@ Delegates to `sctidy.sc_sctransform.run_sctransform`.
 
 ```python
 obj = obj.SCTransform(source='layer:counts', variable_features_n=3000)
+```
+
+##### `ScTidyObject.AddVelocityLayersFromLoom`
+
+```python
+ScTidyObject.AddVelocityLayersFromLoom(loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'), min_cell_fraction=0.9, overwrite=False)
+```
+
+Add spliced/unspliced (ambiguous) count layers from existing velocyto loom files.
+
+Delegates to `sctidy.velocity_loom.add_velocity_layers_from_loom`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `loom_files` | — | One loom path (all cells from one sample), or a mapping `sample -> loom path` whose keys are values of `obs[sample_column]`. |
+| `sample_column` | `'sample_id'` | Obs column naming the sample of each cell; used with a mapping of looms. |
+| `gene_attribute` | `'Gene'` | `'Gene'` (symbols) or `'Accession'` (Ensembl IDs without version). |
+| `var_column` | `None` | Var column with the gene names or IDs to match; `None` uses `var_names`. |
+| `layers` | `('spliced', 'unspliced', 'ambiguous')` | Loom layers to add; must contain `spliced` and `unspliced`. |
+| `min_cell_fraction` | `0.9` | Error when fewer than this fraction of a sample's cells is found in its loom. |
+| `overwrite` | `False` | Bool; allow replacing existing splice layers. |
+
+**Returns:** `ScTidyObject` with integer sparse `spliced`/`unspliced` (and `ambiguous`) layers and a record in `uns['sctidy']['analyses']['velocity_loom']`; X, embeddings and graphs are unchanged.
+
+**Example:**
+
+```python
+obj = obj.AddVelocityLayersFromLoom({'S1': 'velocyto/S1.loom', 'S2': 'velocyto/S2.loom'})
 ```
 
 ##### `ScTidyObject.PrepareVelocityInput`
@@ -12248,6 +12276,38 @@ Validates every dataset first, then runs `run_velocity` on each sequentially (no
 ```python
 from sctidy.velocity_analysis import run_velocity_batch
 velocity_results = run_velocity_batch({'donor1': adata_donor1, 'donor2': adata_donor2}, annotation_column='celltype')
+```
+
+### `sctidy.velocity_loom`
+
+Reads spliced/unspliced counts from existing velocyto loom files (velocyto `run10x`/`run` output, or any loom with these layers) and adds them as layers of an object processed elsewhere; for data that did not go through the ScTidy FASTQ workflow. ScTidy does not run velocyto. See `docs/VELOCITY_ANALYSIS.md`.
+
+#### `add_velocity_layers_from_loom`
+
+```python
+add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'), min_cell_fraction=0.9, overwrite=False)
+```
+
+Adds `spliced`/`unspliced` (and `ambiguous`) count layers from velocyto loom files. Cells are matched by their bare barcode (the last run of at least six `ACGTN`, without the `-1` suffix, after removing the sample name), so `AAACCTG-1`, `S1_AAACCTG-1`, `AAACCTG-1_S1` and `S1:AAACCTG-1` all match velocyto's `<sample>:AAACCTGx`; with several samples each loom is matched only against the cells of its sample. Genes are matched by name (`gene_attribute='Gene'`; velocyto keeps duplicated symbols as separate rows, matched to R `make.unique` names `GENE.1`/`GENE-1`) or by Ensembl accession without version (`'Accession'`). Cells or genes missing from the loom get zero counts, are listed in the record and give a `UserWarning`. Loom layers are read in row windows (never the whole dense layer). X, obs, var, embeddings, graphs and other layers are kept unchanged; nothing is normalised, fitted or saved. The result goes straight into `run_velocity(..., counts_source='layer:counts')`. Single-cell input only.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | Single-cell `ScTidyObject` or in-memory AnnData whose cells are a subset of the loom cells (e.g. after QC, clustering and UMAP). |
+| `loom_files` | — | One loom path (all cells from one sample), or a mapping `sample -> loom path` whose keys are values of `obs[sample_column]`. Each loom needs `spliced` and `unspliced` layers, `col_attrs/CellID` and `row_attrs/<gene_attribute>`. |
+| `sample_column` | `'sample_id'` | Obs column naming the sample of each cell; used with a mapping of looms. `None` with a mapping is an error; a single path ignores it and matches all cells. |
+| `gene_attribute` | `'Gene'` | Loom gene attribute to match: `'Gene'` (symbols, velocyto default) or `'Accession'` (Ensembl IDs; version suffixes are dropped on both sides). |
+| `var_column` | `None` | Var column holding the gene names or IDs to match; `None` uses `var_names`. |
+| `layers` | `('spliced', 'unspliced', 'ambiguous')` | Loom layers to add, a subset of these three containing `spliced` and `unspliced`; `ambiguous` is skipped when a loom has no such layer. |
+| `min_cell_fraction` | `0.9` | Number in (0, 1]; error when fewer than this fraction of cells (per sample) is found in its loom, which usually means the wrong loom or a barcode mismatch. |
+| `overwrite` | `False` | Bool; allow replacing existing `spliced`/`unspliced`/`ambiguous` layers. |
+
+**Returns:** `ScTidyObject` (a new object sharing nothing mutable with the input) with integer sparse `layers['spliced']`, `layers['unspliced']` (and `ambiguous`), the layers registered as counts in `uns['sctidy']['sources']`, and a record (loom paths, velocyto version, matched and missing cells/genes per sample) in `uns['sctidy']['analyses']['velocity_loom']`.
+
+**Example:**
+
+```python
+from sctidy.velocity_loom import add_velocity_layers_from_loom
+obj = add_velocity_layers_from_loom(obj, {'S1': 'velocyto/S1.loom', 'S2': 'velocyto/S2.loom'}, sample_column='sample_id')
 ```
 
 ### `sctidy.cellrank_analysis`

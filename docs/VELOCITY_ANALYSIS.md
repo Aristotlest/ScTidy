@@ -2,7 +2,26 @@
 
 ## Sources of splice counts
 
-The only built-in source of spliced/unspliced counts is the STARsolo Velocyto matrix: `fastq_to_object(..., backend='starsolo')`, or `starsolo_workflow.read_starsolo_velocity(run_dir, sample_id=...)` for existing output. The result already contains the `counts`, `spliced`, `unspliced` and `ambiguous` layers and can go straight into the model entry point below. ScTidy has removed running velocyto and reading velocity loom files (the velocity backend snapshot `_velocity_backend.py` was moved out of the package in U1); the Cell Ranger backend only provides expression counts. If counts and splice layers come from two AnnData objects, align them explicitly with `prepare_velocity_input` below.
+Spliced/unspliced counts can come from three places:
+
+- STARsolo through ScTidy: `fastq_to_object(..., backend='starsolo')`, or `starsolo_workflow.read_starsolo_velocity(run_dir, sample_id=...)` for existing output. The result already contains the `counts`, `spliced`, `unspliced` and `ambiguous` layers.
+- Existing velocyto loom files, for data that did not go through the ScTidy FASTQ workflow (velocyto `run10x`/`run` on Cell Ranger output, or a loom from a collaborator or a public dataset): `velocity_loom.add_velocity_layers_from_loom(obj, {'S1': 'S1.loom', ...})` (or `obj.AddVelocityLayersFromLoom(...)`), see below. ScTidy still does not run velocyto itself; the Cell Ranger backend only provides expression counts.
+- Another AnnData that already holds the splice layers: `prepare_velocity_input` below.
+
+### Loom files from velocyto
+
+`add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'), min_cell_fraction=0.9, overwrite=False)` adds the loom layers to an existing object and changes nothing else: X, obs, var, embeddings (UMAP), graphs and clusters stay as they are, so velocity can be drawn on the UMAP from the main analysis. `loom_files` is one path (one sample) or a mapping `sample -> path` keyed by `obs[sample_column]`.
+
+Cells are matched per sample by their bare barcode: the sample name is removed, then the last run of at least six `ACGTN` without the `-1` suffix is the key. So Seurat-merge names (`S1_AAACCTG-1`), anndata `concat(index_unique='_')` names (`AAACCTG-1_S1`), STARsolo-style names (`S1:AAACCTG-1`) and plain barcodes all match velocyto's `<sample>:AAACCTGx`. Genes are matched by symbol (`gene_attribute='Gene'`; velocyto keeps duplicated symbols as separate rows, matched to R `make.unique` names `GENE.1`/`GENE-1`) or by Ensembl accession without version (`gene_attribute='Accession'`, `var_column='gene_ids'`). Cells or genes of the object that are not in the loom get zero counts, are listed in `uns['sctidy']['analyses']['velocity_loom']` and give a `UserWarning`; fewer than `min_cell_fraction` (default 90%) of a sample's cells found raises, since that usually means a wrong sample-to-loom mapping. Loom files store dense genes x cells layers; they are read in row windows of about 128 MB and stored as integer sparse layers, never loaded as a whole. The output is checked against `scvelo.utils.merge` (identical spliced/unspliced counts on a synthetic loom).
+
+Where in the workflow: after QC, clustering and UMAP on the merged object, directly before `run_velocity`:
+
+```python
+obj = add_velocity_layers_from_loom(result, {s: f"velocyto/{s}.loom" for s in samples})
+velocity = run_velocity(obj, counts_source="layer:counts")
+```
+
+Adding the layers at the start instead (before QC) works too, since filtering, subsetting and concatenation keep layers, but it carries three sparse matrices through every step and gives nothing back: `run_velocity` recomputes its own normalisation, PCA, neighbors and moments from the counts and does not use the main analysis except for the embedding to plot on.
 
 ## Preparing count layers (no velocity inference)
 
@@ -10,7 +29,7 @@ The only built-in source of spliced/unspliced counts is the STARsolo Velocyto ma
 
 The original order of the target axes comes first. The default exact policy requires every requested target ID to be in the donor; only an explicit intersection drops unmatched target IDs. `barcode_map` accepts only a plain dict of donor ID -> target ID; unmapped IDs keep their value. Barcodes are never rewritten automatically, zeros are never filled in, and nothing is merged by symbol. Count validation covers only the raw matrix dtype and stored values of the finally selected cells/features. It rejects non-integers, negative values, non-finite values, and int64 overflow or duplicate-coordinate sums that cannot be kept exactly. The implementation stays sparse and does not convert the full matrix to dense.
 
-This entry point only prepares counts. It does not train or fit, does not save files, does not read loom, does not plot and does not require UMAP. The output keeps inherited embeddings, graphs, moments and analysis records, but all of them must be reassessed according to the keys listed in the audit; registered source annotations do not become valid because of this. `overwrite=True` only allows replacing the splice layers and preparation record owned by this entry point. `inplace=True` is always rejected. Examples: [API reference](API_REFERENCE.md) and `examples/velocity_input_workflow.ipynb`.
+This entry point only prepares counts. It does not train or fit, does not save files, does not read loom (use `add_velocity_layers_from_loom`), does not plot and does not require UMAP. The output keeps inherited embeddings, graphs, moments and analysis records, but all of them must be reassessed according to the keys listed in the audit; registered source annotations do not become valid because of this. `overwrite=True` only allows replacing the splice layers and preparation record owned by this entry point. `inplace=True` is always rejected. Examples: [API reference](API_REFERENCE.md) and `examples/velocity_input_workflow.ipynb`.
 
 ## CPU stochastic model entry point
 

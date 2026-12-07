@@ -204,6 +204,8 @@ TEMPLATES = {
                  'Monocle3 learn_graph/order_cells (SimplePPT)', (), ()),
     'trajectory_de': ('Genes associated with pseudotime were tested', (), ()),
     'velocity_input': ('Spliced and unspliced counts were aligned to the cells', (), ()),
+    'velocity_loom': ('Spliced and unspliced counts from velocyto loom files were matched to '
+                      'the cells by barcode', ('h5py',), ()),
     'velocity': ('RNA velocity was estimated', ('scvelo',), ()),
     'cellrank': ('Cell-state transitions and fate probabilities were computed', ('cellrank',), ()),
     'grn': ('Transcription-factor co-expression networks were inferred with a native port of the '
@@ -336,6 +338,7 @@ _MEMBERS = {
                  'ScTidyObject.OrderMonocle3Cells'),
     'trajectory_de': ('run_trajectory_de',),
     'velocity_input': ('prepare_velocity_input', 'ScTidyObject.PrepareVelocityInput'),
+    'velocity_loom': ('add_velocity_layers_from_loom', 'ScTidyObject.AddVelocityLayersFromLoom'),
     'velocity': ('run_velocity', 'run_velocity_batch', 'ScTidyObject.RunVelocity'),
     'cellrank': ('run_cellrank_transition', 'run_cellrank_fate', 'ScTidyObject.RunCellRankTransition',
                  'ScTidyObject.RunCellRankFate'),
@@ -428,6 +431,7 @@ KEY_PARAMETERS = {
     'monocle3': ('max_iter', 'gamma', 'sigma', 'nn_k', 'random_seed'),
     'trajectory_de': ('log2_fc_cutoff', 'min_pct', 'min_count'),
     'velocity_input': ('cell_policy', 'gene_policy'),
+    'velocity_loom': ('gene_attribute',),
     'velocity': ('method', 'dynamical', 'min_shared_counts', 'n_top_genes', 'n_pcs', 'n_neighbors',
                  'random_seed'),
     'cellrank': ('backward', 'terminal_states', 'random_seed'),

@@ -649,6 +649,12 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `run_qc_report(...)['plots']` keys are `scatter`, `violin`, `density`, `before`, `after`. `before`/`after` are dicts whose `'all'` entry is the pooled figure (R `overview_before`/`overview_after`), followed by one entry per sample as above; `overview_before`/`overview_after`/`overview_before_all`/`overview_after_all` are removed (`plots['overview_before_all']` -> `plots['before']['all']`, `plots['overview_after'][sid]` -> `plots['after'][sid]`). A sample named `'all'` raises `ValueError` rather than overwriting the pooled figure.
 - Rule: `run_qc_report(...)['obj_filtered']` is always a `ScTidyObject` (wrapping the filtered AnnData without a copy), also for AnnData input; use `.adata` for the AnnData. All `obs` columns survive filtering, including `scDblFinder_score`/`scDblFinder_class` from `run_scdblfinder`. `filter_qc_mad` still returns the input type.
 
+### `add_velocity_layers_from_loom`: velocyto loom input for data not processed by ScTidy (2026-12-07, user request)
+
+- Rule: `velocity_loom.add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'), min_cell_fraction=0.9, overwrite=False)` (and `ScTidyObject.AddVelocityLayersFromLoom`) reads existing velocyto loom files and adds integer sparse splice layers to an object whose counts, QC, clustering and UMAP were made elsewhere. This partly reverses the earlier "no loom" decision: reading loom is back, running velocyto stays removed (`backend='velocyto'` still raises). Reason: data that did not start from FASTQ in ScTidy (velocyto on Cell Ranger output, shared or public looms) must be usable for velocity.
+- Rule: it only adds layers; X, obs, var, embeddings, graphs and other layers are unchanged, unlike `prepare_velocity_input` (which writes the target counts to X and marks inherited results for reassessment). Intended place: after QC/clustering/UMAP, directly before `run_velocity`.
+- Rule: cells are matched per sample by bare barcode (sample name removed, last run of >= 6 `ACGTN`, no `-<n>` suffix; velocyto `prefix:BARCODEx` parsed), so Seurat-merge, `anndata.concat(index_unique='_')`, STARsolo and plain names all work without a `barcode_map`. Genes by symbol with R `make.unique` duplicates, or by Ensembl accession with versions dropped. Missing cells/genes are zero, recorded and warned; below `min_cell_fraction` per sample raises. Read with h5py (an anndata dependency) in row windows; loompy is not needed. Not a top-level `st.` export (velocity is an optional branch, like `prepare_velocity_input`).
+
 ### `.type` on ScTidyObject, ScTidyDict and DataFrame; `.shape` tuples (2026-12-07, user request)
 
 - Rule: `ScTidyObject.type`, `ScTidyDict.type` and (after `import sctidy`) `pandas.DataFrame.type` are read-only properties returning the class name as a string (`'ScTidyObject'`, `'ScTidyDict'`, `'DataFrame'`; a subclass gives its own name). A string rather than the class object, so it prints readably; `type(x)` still gives the class. There is no `ScTidyDataFrame`: tables stay native pandas, and the property is attached like `colnames` (never replacing an existing attribute). `df.type` shadows attribute reads of a column named `type`; use `df['type']` (verb expressions such as `filter("type == 'x'")` still see the column). Assigning `df.type = value` raises `AttributeError`, except that pandas' own `__setattr__` assigns an existing `type` column, as for any column name.
@@ -2045,6 +2051,12 @@ No top-level public (non-underscore) functions (since 2026-12-01; the former fou
 | `velocity_analysis.plot_rna_velocity` | `data` [K], `*`, `color` [K], `plot` [K], `reduction` [R], `smooth` [K], `min_mass` [K] |
 | `velocity_analysis.plot_velocity_result` | `data` [K], `*`, `method` [K], `annotation_column` [K], `smooth` [K], `min_mass` [K], `time_cmap` [K] |
 | `velocity_analysis.run_velocity_batch` | `datasets` [K], `*`, `method` [K], `annotation_column` [K], `n_jobs` [U], `random_seed` [U], `min_shared_counts` [K], `n_top_genes` [K], `n_pcs` [K], `n_neighbors` [K], `dynamical` [K], `counts_source` [B], `add_metrics` [K], `overwrite` [B], `output_h5ad` [K] |
+
+### `velocity_loom.py`
+
+| Top-level function | All current parameters (status per parameter) |
+| --- | --- |
+| `velocity_loom.add_velocity_layers_from_loom` | `data` [K], `loom_files` [K], `*`, `sample_column` [K], `gene_attribute` [K], `var_column` [K], `layers` [K], `min_cell_fraction` [K], `overwrite` [B] |
 
 ### `verbs.py`
 
