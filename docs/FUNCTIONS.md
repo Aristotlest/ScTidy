@@ -240,6 +240,29 @@ from sctidy.fastq_workflow import fastq_to_object
 obj = fastq_to_object('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', backend='cellranger', run=True)
 ```
 
+#### `import_cellranger_result`
+
+```python
+import_cellranger_result(cellranger_dir, *, sample_id, matrix)
+```
+
+Explicit in-memory import of one existing Cell Ranger `count` run; nothing is saved. `matrix='filtered'` reads the called cells exactly as `fastq_to_object(backend='cellranger')` does; `matrix='raw'` reads every droplet barcode of the same run (empty droplets included), the unfiltered droplet matrix required by `sctidy.sc_ambient_rna.estimate_ambient_profile`. Both use one convention, so a filtered object is an exact subset of the raw object: obs names `<sample_id>:<barcode>`, obs `sample_id` (one count run is one capture) and `original_barcode`, Gene Expression features only (others are dropped with a warning), and identical integer counts in `X` and `layers['counts']`, registered as counts. The H5 is authoritative when present (a corrupt H5 raises, no MTX fallback).
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `cellranger_dir` | — | Cell Ranger run directory containing `outs/` (for example `runs/PBMC1`, or `uns['sctidy']['fastq_workflow']['cellranger_dir']` of a `fastq_to_object` result). |
+| `sample_id` | — | Sample name used as the obs-name prefix and the `sample_id` column; ASCII letters, digits, underscore and hyphen. Must equal the `sample_id` of the paired filtered object. |
+| `matrix` | — | `'filtered'` (`outs/filtered_feature_bc_matrix[.h5]`) or `'raw'` (`outs/raw_feature_bc_matrix[.h5]`). |
+
+**Returns:** `ScTidyObject`; provenance (`matrix`, `counts_path`, `counts_format`, `bam`, cell/droplet and gene counts; for `'filtered'` also `raw_counts_path`) is in `uns['sctidy']['fastq_workflow']`.
+
+**Example:**
+
+```python
+from sctidy.fastq_workflow import import_cellranger_result
+droplets = import_cellranger_result('runs/PBMC1', sample_id='PBMC1', matrix='raw')
+```
+
 ### `sctidy.starsolo_workflow`
 
 Explicit 10x 3' STARsolo planning and execution (Gene + Velocyto features, coordinate-sorted BAM with samtools verification) and import of existing STARsolo outputs as sparse count and splice layers.

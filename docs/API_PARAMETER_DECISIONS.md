@@ -1141,6 +1141,7 @@ No top-level public (non-underscore) functions.
 | `fastq_workflow.run_omics_workflow` | `*`, `platform` [K], `sample_id` [K], `output_dir` [B], `run` [K], `return_result` [K], `reader_options` [K], `**kwargs` [K] |
 | `fastq_workflow.plan_cellranger_workflow` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [K], `*`, `cellranger` [K], `n_jobs` [R], `memory_gb` [K], `include_introns` [K], `chemistry` [K], `total_memory_gb` [K] |
 | `fastq_workflow.execute_cellranger_workflow` | `plan` [K], `*`, `run` [K] |
+| `fastq_workflow.import_cellranger_result` | `cellranger_dir` [K], `*`, `sample_id` [K], `matrix` [K] |
 | `fastq_workflow.fastq_to_h5ad` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [B], `*`, `output_h5ad` [K], `backend` [K], `run` [K], `**kwargs` [K] |
 | `fastq_workflow.run_cellranger_workflow` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [K], `*`, `cellranger` [K], `n_jobs` [R], `memory_gb` [K], `include_introns` [K], `chemistry` [K], `total_memory_gb` [K], `run` [K] |
 | `fastq_workflow.fastq_to_object` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [B], `*`, `backend` [K], `cellranger` [K], `samtools` [K], `n_jobs` [R], `memory_gb` [B], `include_introns` [K], `chemistry` [K], `output_h5ad` [K], `run` [K], `star` [K], `starsolo_genome_dir` [K], `starsolo_whitelist` [K], `starsolo_chemistry` [K], `starsolo_strand` [K], `bam_sort_memory_gb` [B], `total_memory_gb` [K] |

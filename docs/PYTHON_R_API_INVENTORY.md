@@ -1070,6 +1070,7 @@ Source: [fastq_workflow.py](../sctidy/fastq_workflow.py); package module.
 run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)
 plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)
 execute_cellranger_workflow(plan, *, run=False)
+import_cellranger_result(cellranger_dir, *, sample_id, matrix)
 fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)
 run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)
 fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)

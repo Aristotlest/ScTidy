@@ -97,6 +97,13 @@ count_plan = run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output
 
 The filtered H5 produced by Cell Ranger already contains the expression matrix, barcodes and feature annotations; reading prefers it, and there is no need to export MTX or `meta.tsv.gz` separately. Cell Ranger native outputs (including the MTX and BAM it produces itself) are not deleted. `matrix_path` points to the H5 first (the expected path at the planning stage); there are also `bam`, `matrix_h5`, `matrix_dir`, `steps` and `tools`.
 
+With existing Cell Ranger output, `import_cellranger_result` reads it without running anything. `matrix` is required: `'filtered'` gives the same object as the Cell Ranger backend, and `'raw'` reads `outs/raw_feature_bc_matrix[.h5]` (all droplets, including empty ones) with the same obs, feature and counts conventions. The raw matrix is the unfiltered input of ambient RNA estimation ([AMBIENT_RNA.md](AMBIENT_RNA.md)). The filtered object records `raw_counts_path` in its provenance, or `None` if the run has no raw matrix. The raw matrix lists every barcode with counts, so it is large. On the public 10x PBMC 10k v3 H5 pair (2026-12-07; vendor H5 files only, ScTidy did not run Cell Ranger), the raw import had 6,794,880 droplets × 33,538 genes. Reading both matrices took 47 s with a peak RSS of 5.7 GB. All 11,769 filtered cells were in the raw object with identical counts, and `estimate_ambient_profile` ran on the pair without renaming.
+
+```python
+from sctidy.fastq_workflow import import_cellranger_result
+droplets = import_cellranger_result("runs/S1", sample_id="S1", matrix="raw")  # read-only
+```
+
 With existing STARsolo output, read counts and the three splice matrices directly:
 
 ```python

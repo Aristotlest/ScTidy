@@ -41,6 +41,25 @@ result = correct_ambient_counts(
 cells.layers['ambient_corrected'] = result['corrected_counts']
 ```
 
+For a Cell Ranger `count` run, read both matrices with one convention through
+`fastq_workflow.import_cellranger_result` (`matrix='raw'` for all droplets,
+`matrix='filtered'` for the called cells; a `fastq_to_object(backend='cellranger')`
+result equals the filtered import). Obs names are `<sample_id>:<barcode>`, the
+`sample_id` column is the capture, counts are registered as `counts`, and only
+Gene Expression features are kept, so the provenance checks below hold without
+renaming. Barcodes are prefixed with `sample_id`, so several runs can be
+concatenated without barcode collisions.
+
+```python
+from sctidy.fastq_workflow import import_cellranger_result
+cells = import_cellranger_result('runs/S1', sample_id='S1', matrix='filtered')
+droplets = import_cellranger_result('runs/S1', sample_id='S1', matrix='raw')
+profile = estimate_ambient_profile(
+    droplets, source='layer:counts', capture_column='sample_id',
+    raw_unfiltered=True, called_cells=cells.adata.obs_names,
+)
+```
+
 Raw must contain the full original unfiltered droplet universe, retaining empty
 droplets. The profile pools only droplets with strict `lower < UMI < upper`,
 default `(0,100)`, independently per capture. No capture pooling occurs.

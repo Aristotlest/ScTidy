@@ -457,8 +457,19 @@ def execute_cellranger_workflow(plan, *, run=False):
     return canonical
 
 
-def _read_cellranger_counts(cellranger_dir, *, sample_id):
-    """Read Cell Ranger filtered Gene Expression counts as native AnnData; no splice layers."""
+_CELLRANGER_MATRICES = ('filtered', 'raw')
+
+
+def _cellranger_matrix_path(root, matrix):
+    """H5 if present (authoritative; corrupt H5 raises, no MTX fallback), else the MTX directory."""
+    mtx = root / 'outs' / f'{matrix}_feature_bc_matrix'
+    h5 = root / 'outs' / f'{matrix}_feature_bc_matrix.h5'
+    return h5 if h5.exists() else mtx
+
+
+def _read_cellranger_counts(cellranger_dir, *, sample_id, matrix='filtered'):
+    """Read Cell Ranger filtered (called cells) or raw (all droplets) Gene Expression counts as
+    native AnnData; no splice layers. Both matrices share one ID, feature and source convention."""
     from sctidy.object_io import read_sc_object
 
     if (
@@ -468,11 +479,13 @@ def _read_cellranger_counts(cellranger_dir, *, sample_id):
         or not _SAFE.fullmatch(sample_id)
     ):
         raise ValueError('invalid sample_id')
+    if not isinstance(matrix, str) or matrix not in _CELLRANGER_MATRICES:
+        raise ValueError(f'matrix must be one of {_CELLRANGER_MATRICES}; got {matrix!r}')
     root = Path(cellranger_dir)
-    mtx = root / 'outs' / 'filtered_feature_bc_matrix'
-    h5 = root / 'outs' / 'filtered_feature_bc_matrix.h5'
-    if h5.exists():
-        mtx = h5  # The H5 is authoritative when present; corrupt H5 raises, no MTX fallback.
+    h5 = root / 'outs' / f'{matrix}_feature_bc_matrix.h5'
+    mtx = _cellranger_matrix_path(root, matrix)
+    if not mtx.exists():
+        raise FileNotFoundError(f'Cell Ranger {matrix} matrix not found: expected {h5} or {mtx}/')
     cr = read_sc_object(mtx, format='10x', source_kind='counts').adata
     if 'feature_type' in cr.var:
         keep = np.asarray(cr.var['feature_type'].astype(str) == 'Gene Expression')
@@ -511,15 +524,29 @@ def _read_cellranger_counts(cellranger_dir, *, sample_id):
     var.index = pd.Index(gids, name=None)
     a = ad.AnnData(X=x, obs=obs, var=var)
     a.layers['counts'] = x.copy()
+    definition = {
+        'filtered': 'Cell Ranger filtered gene-expression counts',
+        'raw': 'Cell Ranger raw (unfiltered, all droplets) gene-expression counts',
+    }[matrix]
     sources = {
         k: {
             'kind': 'counts',
             'origin': 'Cell Ranger raw counts',
             'backend': 'cellranger',
-            'counting_definition': 'Cell Ranger filtered gene-expression counts',
+            'counting_definition': definition,
         }
         for k in ('X', 'layer:counts')
     }
+    if matrix == 'filtered':
+        raw = _cellranger_matrix_path(root, 'raw')
+        sizes = {
+            'filtered_cells': len(cids),
+            'filtered_genes': len(gids),
+            # Unfiltered droplets for ambient RNA estimation; read with matrix='raw'.
+            'raw_counts_path': str(raw.resolve()) if raw.exists() else None,
+        }
+    else:
+        sizes = {'raw_droplets': len(cids), 'raw_genes': len(gids)}
     a.uns['sctidy'] = {
         'schema_version': '1.0',
         'defaults': {'source': 'layer:counts'},
@@ -528,15 +555,61 @@ def _read_cellranger_counts(cellranger_dir, *, sample_id):
             'backend': 'cellranger',
             'sample_id': sample_id,
             'cellranger_dir': str(root.resolve()),
+            'matrix': matrix,
             'counts_path': str(mtx.resolve()),
             'counts_format': '10x-h5' if mtx == h5 else '10x-mtx',
             'bam': str((root / 'outs' / 'possorted_genome_bam.bam').resolve()),
-            'filtered_cells': len(cids),
-            'filtered_genes': len(gids),
+            **sizes,
             'velocity_layers': False,
         },
     }
     return a
+
+
+@single_threaded
+def import_cellranger_result(cellranger_dir, *, sample_id, matrix):
+    """Explicit in-memory import of one existing Cell Ranger ``count`` run; nothing is saved.
+
+    ``matrix='filtered'`` reads the called cells, exactly as ``fastq_to_object(backend='cellranger')``
+    does; ``matrix='raw'`` reads every droplet barcode of the same run (empty droplets included),
+    the unfiltered droplet matrix required by ``sctidy.sc_ambient_rna.estimate_ambient_profile``.
+    Both use one convention, so a filtered object is an exact subset of the raw object: obs names
+    ``<sample_id>:<barcode>``, obs ``sample_id`` (one Cell Ranger count run is one capture) and
+    ``original_barcode``, only Gene Expression features (others are dropped with a warning), and
+    identical nonnegative integer counts in ``X`` and ``layers['counts']``, registered as counts.
+    The H5 is authoritative when present (a corrupt H5 raises, no MTX fallback).
+
+    Parameters
+    ----------
+    cellranger_dir : required
+        Cell Ranger run directory containing ``outs/`` (for example ``runs/PBMC1``, or
+        ``uns['sctidy']['fastq_workflow']['cellranger_dir']`` of a ``fastq_to_object`` result).
+    sample_id : required
+        Sample name used as the obs-name prefix and the ``sample_id`` column; ASCII letters,
+        digits, underscore and hyphen. Must equal the ``sample_id`` of the paired filtered object.
+    matrix : required
+        ``'filtered'`` (``outs/filtered_feature_bc_matrix[.h5]``) or ``'raw'``
+        (``outs/raw_feature_bc_matrix[.h5]``).
+
+    Returns
+    -------
+    ``ScTidyObject``; provenance (``matrix``, ``counts_path``, ``counts_format``, ``bam``,
+    cell/droplet and gene counts; for ``'filtered'`` also ``raw_counts_path``) is in
+    ``uns['sctidy']['fastq_workflow']``.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import import_cellranger_result
+    >>> droplets = import_cellranger_result('runs/PBMC1', sample_id='PBMC1', matrix='raw')
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+
+    if not isinstance(matrix, str) or matrix not in _CELLRANGER_MATRICES:
+        raise ValueError(f'matrix must be one of {_CELLRANGER_MATRICES}; got {matrix!r}')
+    if not isinstance(cellranger_dir, (str, os.PathLike)) or not (Path(cellranger_dir) / 'outs').is_dir():
+        raise FileNotFoundError(f'Cell Ranger run directory with an outs/ subdirectory required: {cellranger_dir!r}')
+    a = _read_cellranger_counts(cellranger_dir, sample_id=sample_id, matrix=matrix)
+    return ScTidyObject(a, validate='strict')
 
 
 def _private_write_h5ad(a, dest, *, overwrite=False):
