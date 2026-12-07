@@ -11,7 +11,7 @@ import pandas as pd
 
 from sctidy.sc_features import _memory_only
 from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata
-from sctidy._api_utils import single_cell_only, qc_assay, check_renamed
+from sctidy._api_utils import single_cell_only, qc_assay, check_renamed, require_single_cell
 from sctidy._boundary import sctidy_io
 from sctidy._threads import single_threaded
 from sctidy._r_stats import r_mean
@@ -800,17 +800,26 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     save_table/plot size) are not part of this API: use preview_qc_mad and
     save explicitly.
 
+    A mapping ``{sample_id: object}`` (e.g. the ``ScTidyDict`` from
+    ``remove_doublets_scdblfinder``) is filtered sample by sample, with the
+    same MAD bounds as one merged object with ``batch_column``, without merging
+    the expression matrices. ``obj_filtered`` is then a ``ScTidyDict``
+    ``{sample_id: ScTidyObject}`` and the tables and pooled plots cover all
+    samples (see Returns).
+
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with at least one cell and the metrics in ``obs``.
+        ``AnnData`` or ``ScTidyObject`` with at least one cell and the metrics in ``obs``, or a
+        non-empty mapping ``{sample_id: AnnData or ScTidyObject}`` such as a ``ScTidyDict``.
     sample_name : default 'sample'
-        Non-empty string stored as ``sample_name`` and as ``sample_id`` in the summary table.
+        Non-empty string stored as ``sample_name`` and as ``sample_id`` in the summary table (for a
+        mapping: the title of the pooled plots; the summary table uses the mapping keys).
     qc_columns : default _R_QC_COLUMNS
         Obs metric columns; default ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``.
     batch_column : default 'sample_id'
         Obs column defining batches; ``None`` for one batch (then ``batch_summary_table`` is
-        ``None``).
+        ``None``). Required for a mapping: present in every sample, no label in two samples.
     n_mads : default 4
         Finite positive number of scaled MADs.
     directions : default _R_DIRECTIONS
@@ -846,119 +855,59 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     (one entry keyed ``sample_name`` when ``batch_column`` is ``None``; ``after[sample_id]`` is
     ``None`` for a sample with no cells left), drawn with that sample's cutoffs and with
     before/after on shared axes. A sample named ``'all'`` raises ``ValueError``. ``pct_mt`` is
-    drawn on a square-root axis in all overviews.
+    drawn on a square-root axis in all overviews. For a mapping: ``obj_filtered`` is a
+    ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in input order, ``outlier_cells`` a ``ScTidyDict``
+    ``{sample_id: [cell IDs]}``, ``summary_table`` has one row per sample,
+    ``qc_table``/``thresholds``/``batch_summary_table`` are the per-sample tables stacked in input
+    order (cell IDs as in each sample), ``metric_summary_table`` counts all cells, and the plots
+    are those of the merged object: ``'all'`` overviews and the ``scatter``/``violin``/``density``
+    plots pool every sample. A sample that QC empties raises ``ValueError`` naming it.
 
     Examples
     --------
     >>> from sctidy.sc_qc_filter import run_qc_report
     >>> qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
     >>> qc_report['plots']['after']['donorA']
+    >>> qc = run_qc_report(cleaned)   # {sample_id: ScTidyObject} -> obj_filtered is a ScTidyDict
     """
-    from sctidy.sc_qc_plotting import (prepare_qc_plots, plot_qc_scatter, plot_qc_metrics,
-                                       plot_qc_overview, _overview_limits, _sqrt_display)
+    from sctidy.sc_qc_plotting import prepare_qc_plots
     from sctidy.sc_tidy_object import ScTidyObject
     if not isinstance(sample_name, str) or not sample_name:
         raise ValueError('sample_name must be one non-empty string')
     _positive_real(n_mads, 'n_mads')
-    a = _r_native(data)
-    if not a.n_obs:
-        raise ValueError('data must contain at least one cell')
     fixed = None
     if fixed_thresholds is not None:
         fixed = _r_fixed_thresholds(fixed_thresholds, batch_column)
         qc_columns, log_columns = list(fixed), []
         directions = ['both'] * len(fixed)
     given_dirs = [directions] if isinstance(directions, str) else list(directions)
-    res = filter_qc_mad(data, qc_columns=qc_columns, batch_column=batch_column, n_mads=n_mads,
-                           directions=directions, log_columns=log_columns, return_table=True,
-                           fixed_thresholds=fixed, overwrite=overwrite)
-    table, outliers = res['qc_table'], res['outlier_cells']
+    options = dict(qc_columns=qc_columns, batch_column=batch_column, n_mads=n_mads,
+                   directions=directions, log_columns=log_columns, return_table=True,
+                   fixed_thresholds=fixed, overwrite=overwrite)
     metrics = list(qc_columns)
-    n = int(a.n_obs)
-    kept = _r_native(res['obj_filtered']).n_obs
-    summary = pd.DataFrame({'sample_id': [sample_name], 'total_cells': [n], 'outlier_cells': [len(outliers)],
-                            'kept_cells': [kept], 'removed_fraction': [len(outliers) / n]})
-    rows = []
-    for m in metrics:
-        flag, miss = table['outlier_' + m].to_numpy(), table['missing_' + m].to_numpy()
-        valid_cells = n - int(miss.sum())
-        valid_outliers = int((flag & ~miss).sum())
-        rows.append(dict(metric=m, n_outliers=int(flag.sum()), missing_cells=int(miss.sum()),
-                         valid_cells=valid_cells, valid_outliers=valid_outliers,
-                         fraction=valid_outliers / valid_cells if valid_cells > 0 else np.nan))
-    metric_summary = pd.DataFrame(rows)
-    batch_summary = None
-    if batch_column is not None:
-        any_missing = table[['missing_' + m for m in metrics]].any(axis=1).to_numpy()
-        values = table[batch_column]
-        rows = []
-        for level in _r_levels(values):
-            mask = (values == level).to_numpy()
-            total, out = int(mask.sum()), int(table.is_outlier.to_numpy()[mask].sum())
-            rows.append({batch_column: level, 'total_cells': total, 'outlier_cells': out,
-                         'kept_cells': total - out, 'removed_fraction': out / total,
-                         'missing_qc_cells': int(any_missing[mask].sum())})
-        batch_summary = pd.DataFrame(rows)
-        if isinstance(values.dtype, pd.CategoricalDtype):
-            batch_summary[batch_column] = pd.Categorical(batch_summary[batch_column],
-                                                         categories=values.cat.categories)
-    plot_table = prepare_qc_plots(a.obs, table[['cell_id', 'is_outlier']])
-    plots = {
-        'scatter': plot_qc_scatter(plot_table, x=scatter_x, y=scatter_y, facet_column=facet_column),
-        'violin': plot_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
-                                         plot_type='violin', facet_column=facet_column),
-        'density': plot_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
-                                          plot_type='density', facet_column=facet_column),
-    }
-    # QC overview before/after on shared axes. nCount_*/nFeature_* are drawn on
-    # log10(x + 1) also with fixed thresholds (display only), as in R.
-    import re
-    overview_columns = list(dict.fromkeys(metrics + [scatter_x, scatter_y, 'pct_mt']))
-    overview_log = list(dict.fromkeys(list(log_columns) + [c for c in overview_columns
-                                                           if re.match(r'^n(Count|Feature)_', c)]))
-    # pct_mt is drawn on a square-root axis (display only), decided once on the
-    # unfiltered cells so every before/after figure uses the same scale.
-    thresholds = res['thresholds']
-    overview_sqrt = _sqrt_display(a.obs, ['pct_mt'], overview_log)
-    shared = dict(qc_columns=metrics, log_columns=overview_log, sqrt_columns=overview_sqrt,
-                  scatter_x=scatter_x, scatter_y=scatter_y)
+    params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
+              'directions': given_dirs, 'log_cols': list(log_columns), 'fixed_thresholds': fixed}
+    look = dict(metrics=metrics, log_columns=log_columns, batch_column=batch_column,
+                scatter_x=scatter_x, scatter_y=scatter_y, facet_column=facet_column)
+    if isinstance(data, Mapping):
+        return _qc_report_samples(data, sample_name, options, params, look)
 
-    def limits(obs, thr):
-        return _overview_limits(obs, overview_columns, overview_log, thr, overview_sqrt)
-
+    a = _r_native(data)
+    if not a.n_obs:
+        raise ValueError('data must contain at least one cell')
+    res = filter_qc_mad(data, **options)
+    table, outliers, thresholds = res['qc_table'], res['outlier_cells'], res['thresholds']
     after = _r_native(res['obj_filtered'])
-    # plots['before'] / plots['after']: 'all' pools every sample (as in R); one more
-    # figure per sample (batch level) with that sample's cutoffs, before and after of
-    # a sample on shared axes. A sample left without cells after QC gets None.
+    summary = _qc_summary(sample_name, a.n_obs, len(outliers), after.n_obs)
     if batch_column is None:
         groups = [(sample_name, np.ones(a.n_obs, dtype=bool), np.ones(after.n_obs, dtype=bool))]
     else:
-        before_ids = a.obs[batch_column].astype(str).to_numpy()
-        after_ids = after.obs[batch_column].astype(str).to_numpy()
-        groups = [(str(level), before_ids == str(level), after_ids == str(level))
-                  for level in _r_levels(a.obs[batch_column])]
-    if any(sid == 'all' for sid, _, _ in groups):
-        raise ValueError("a sample named 'all' clashes with the pooled overview key "
-                         "plots['before']['all']; rename that sample")
-    plots['before'] = {'all': plot_qc_overview(
-        a, title=f'{sample_name}: before QC', thresholds=thresholds, batch_column=batch_column,
-        metric_limits=limits(a.obs, thresholds), **shared)}
-    plots['after'] = {'all': plot_qc_overview(
-        after, title=f'{sample_name}: after QC', thresholds=thresholds, batch_column=batch_column,
-        metric_limits=limits(a.obs, thresholds), **shared)}
-    for sid, in_before, in_after in groups:
-        own = thresholds[[b is None or (not isinstance(b, str) and pd.isna(b)) or str(b) == sid
-                          for b in thresholds['batch']]]
-        sample_before = a[in_before]
-        lim = limits(sample_before.obs, own)
-        plots['before'][sid] = plot_qc_overview(
-            sample_before, title=f'{sid}: before QC', thresholds=own, metric_limits=lim, **shared)
-        plots['after'][sid] = (plot_qc_overview(
-            after[in_after], title=f'{sid}: after QC', thresholds=own, metric_limits=lim, **shared)
-            if in_after.any() else None)
-    plots = {k: plots[k] for k in ('scatter', 'violin', 'density', 'before', 'after')}
-    params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
-              'directions': given_dirs, 'log_cols': list(log_columns), 'fixed_thresholds': fixed}
+        groups = _qc_groups(a, after, batch_column)
+    _no_sample_named_all(sid for sid, _, _ in groups)
+    setup = _qc_overview_setup(a.obs, look)
+    plots = _qc_pooled_plots(a, after, prepare_qc_plots(a.obs, table[['cell_id', 'is_outlier']]),
+                             thresholds, sample_name, setup, look)
+    _qc_group_overviews(plots, a, after, thresholds, groups, setup)
     # obj_filtered is always a ScTidyObject (all obs columns kept, e.g. scDblFinder calls).
     obj_filtered = res['obj_filtered']
     if not isinstance(obj_filtered, ScTidyObject):
@@ -966,9 +915,205 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     return {'sample_name': sample_name, 'params': params, 'obj_filtered': obj_filtered,
             'qc_table': table, 'outlier_cells': outliers, 'thresholds': thresholds,
             'summary_table': summary,
-            'metric_summary_table': metric_summary, 'batch_summary_table': batch_summary,
-            'plots': plots}
+            'metric_summary_table': _qc_metric_summary(table, metrics),
+            'batch_summary_table': _qc_batch_summary(table, metrics, batch_column),
+            'plots': _plot_order(plots)}
 
+
+def _qc_summary(sample_name, n, n_outliers, kept):
+    return pd.DataFrame({'sample_id': [sample_name], 'total_cells': [n], 'outlier_cells': [n_outliers],
+                         'kept_cells': [kept], 'removed_fraction': [n_outliers / n]})
+
+
+def _qc_metric_summary(table, metrics):
+    n, rows = len(table), []
+    for m in metrics:
+        flag, miss = table['outlier_' + m].to_numpy(), table['missing_' + m].to_numpy()
+        valid_cells = n - int(miss.sum())
+        valid_outliers = int((flag & ~miss).sum())
+        rows.append(dict(metric=m, n_outliers=int(flag.sum()), missing_cells=int(miss.sum()),
+                         valid_cells=valid_cells, valid_outliers=valid_outliers,
+                         fraction=valid_outliers / valid_cells if valid_cells > 0 else np.nan))
+    return pd.DataFrame(rows)
+
+
+def _qc_batch_summary(table, metrics, batch_column):
+    if batch_column is None:
+        return None
+    any_missing = table[['missing_' + m for m in metrics]].any(axis=1).to_numpy()
+    values = table[batch_column]
+    rows = []
+    for level in _r_levels(values):
+        mask = (values == level).to_numpy()
+        total, out = int(mask.sum()), int(table.is_outlier.to_numpy()[mask].sum())
+        rows.append({batch_column: level, 'total_cells': total, 'outlier_cells': out,
+                     'kept_cells': total - out, 'removed_fraction': out / total,
+                     'missing_qc_cells': int(any_missing[mask].sum())})
+    batch_summary = pd.DataFrame(rows)
+    if isinstance(values.dtype, pd.CategoricalDtype):
+        batch_summary[batch_column] = pd.Categorical(batch_summary[batch_column],
+                                                     categories=values.cat.categories)
+    return batch_summary
+
+
+def _qc_groups(a, after, batch_column):
+    """(sample_id, before mask, after mask) per ``batch_column`` level, in R group order."""
+    before_ids = a.obs[batch_column].astype(str).to_numpy()
+    after_ids = after.obs[batch_column].astype(str).to_numpy()
+    return [(str(level), before_ids == str(level), after_ids == str(level))
+            for level in _r_levels(a.obs[batch_column])]
+
+
+def _no_sample_named_all(names):
+    if any(sid == 'all' for sid in names):
+        raise ValueError("a sample named 'all' clashes with the pooled overview key "
+                         "plots['before']['all']; rename that sample")
+
+
+def _qc_overview_setup(obs, look):
+    """Overview columns and axes, decided once on the unfiltered (pooled) cells."""
+    import re
+    from sctidy.sc_qc_plotting import _sqrt_display
+    metrics = look['metrics']
+    columns = list(dict.fromkeys(metrics + [look['scatter_x'], look['scatter_y'], 'pct_mt']))
+    # nCount_*/nFeature_* are drawn on log10(x + 1) also with fixed thresholds (display only), as in R.
+    logged = list(dict.fromkeys(list(look['log_columns']) + [c for c in columns
+                                                             if re.match(r'^n(Count|Feature)_', c)]))
+    # pct_mt is drawn on a square-root axis (display only), the same in every figure.
+    root = _sqrt_display(obs, ['pct_mt'], logged)
+    shared = dict(qc_columns=metrics, log_columns=logged, sqrt_columns=root,
+                  scatter_x=look['scatter_x'], scatter_y=look['scatter_y'])
+    return dict(columns=columns, log=logged, sqrt=root, shared=shared)
+
+
+def _qc_limits(obs, thresholds, setup):
+    from sctidy.sc_qc_plotting import _overview_limits
+    return _overview_limits(obs, setup['columns'], setup['log'], thresholds, setup['sqrt'])
+
+
+def _qc_pooled_plots(a, after, plot_table, thresholds, sample_name, setup, look):
+    """scatter/violin/density and the pooled 'all' before/after overviews (as in R)."""
+    from sctidy.sc_qc_plotting import plot_qc_metrics, plot_qc_overview, plot_qc_scatter
+    metrics, batch_column, facet = look['metrics'], look['batch_column'], look['facet_column']
+    plots = {
+        'scatter': plot_qc_scatter(plot_table, x=look['scatter_x'], y=look['scatter_y'],
+                                   facet_column=facet),
+        'violin': plot_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
+                                  plot_type='violin', facet_column=facet),
+        'density': plot_qc_metrics(plot_table, qc_columns=metrics, batch_column=batch_column,
+                                   plot_type='density', facet_column=facet),
+    }
+    lim = _qc_limits(a.obs, thresholds, setup)
+    plots['before'] = {'all': plot_qc_overview(
+        a, title=f'{sample_name}: before QC', thresholds=thresholds, batch_column=batch_column,
+        metric_limits=lim, **setup['shared'])}
+    plots['after'] = {'all': plot_qc_overview(
+        after, title=f'{sample_name}: after QC', thresholds=thresholds, batch_column=batch_column,
+        metric_limits=lim, **setup['shared'])}
+    return plots
+
+
+def _qc_group_overviews(plots, a, after, thresholds, groups, setup):
+    """One before/after overview per sample (batch level): that sample's cutoffs, shared axes.
+
+    A sample left without cells after QC gets None.
+    """
+    from sctidy.sc_qc_plotting import plot_qc_overview
+    for sid, in_before, in_after in groups:
+        own = thresholds[[b is None or (not isinstance(b, str) and pd.isna(b)) or str(b) == sid
+                          for b in thresholds['batch']]]
+        sample_before = a[in_before]
+        lim = _qc_limits(sample_before.obs, own, setup)
+        plots['before'][sid] = plot_qc_overview(
+            sample_before, title=f'{sid}: before QC', thresholds=own, metric_limits=lim,
+            **setup['shared'])
+        plots['after'][sid] = (plot_qc_overview(
+            after[in_after], title=f'{sid}: after QC', thresholds=own, metric_limits=lim,
+            **setup['shared']) if in_after.any() else None)
+
+
+def _plot_order(plots):
+    return {k: plots[k] for k in ('scatter', 'violin', 'density', 'before', 'after')}
+
+
+def _qc_report_samples(data, sample_name, options, params, look):
+    """run_qc_report on {sample_id: object}: per-sample filter_qc_mad, pooled tables and plots.
+
+    The bounds are per ``batch_column`` level, as for the merged object; only obs is pooled
+    (for the plots), the expression matrices are never concatenated.
+    """
+    from sctidy.sc_qc_plotting import prepare_qc_plots
+    from sctidy.sc_tidy_object import ScTidyObject
+    batch_column, metrics = look['batch_column'], look['metrics']
+    if not data:
+        raise ValueError('data mapping must contain at least one sample')
+    if batch_column is None:
+        raise ValueError('batch_column is required for a mapping of samples (e.g. sample_id)')
+    names = list(data)
+    if any(not isinstance(n, str) or not n.strip() for n in names):
+        raise ValueError('sample IDs (mapping keys) must be nonblank strings')
+    natives, owner = {}, {}
+    for name in names:
+        a = _r_native(data[name])
+        require_single_cell(a, 'run_qc_report')
+        if not a.n_obs:
+            raise ValueError(f'sample {name!r} has no cells')
+        if batch_column not in a.obs:
+            raise ValueError(f'sample {name!r}: batch_column {batch_column!r} not found in obs')
+        for level in _r_levels(a.obs[batch_column]):
+            if str(level) in owner:
+                raise ValueError(f'{batch_column} label {str(level)!r} occurs in samples '
+                                 f'{owner[str(level)]!r} and {name!r}; labels must identify one sample')
+            owner[str(level)] = name
+        natives[name] = a
+    _no_sample_named_all(owner)
+    results, empties = {}, []
+    for name in names:
+        try:
+            results[name] = filter_qc_mad(natives[name], **options)
+        except ValueError as exc:
+            if not str(exc).startswith('QC filtering removed all cells'):
+                raise
+            empties.append(name)
+    if empties:
+        raise ValueError('QC removed all cells from sample(s): ' + ', '.join(empties))
+    filtered = {n: _r_native(results[n]['obj_filtered']) for n in names}
+
+    def stacked(key):
+        return pd.concat([results[n][key] for n in names], ignore_index=True)
+
+    table, thresholds = stacked('qc_table'), stacked('thresholds')
+    thresholds['batch'] = thresholds['batch'].astype(object)
+    summary = pd.concat([_qc_summary(n, natives[n].n_obs, len(results[n]['outlier_cells']),
+                                     filtered[n].n_obs) for n in names], ignore_index=True)
+    batch_summary = pd.concat([_qc_batch_summary(results[n]['qc_table'], metrics, batch_column)
+                               for n in names], ignore_index=True)
+
+    # Plots from obs only: one obs-only AnnData per state, cell IDs made unique as <sample>_<cell>.
+    def pooled(objects):
+        frames = []
+        for n in names:
+            obs = objects[n].obs.copy()
+            obs.index = pd.Index([f'{n}_{c}' for c in obs.index])
+            frames.append(obs)
+        obs = pd.concat(frames)
+        if isinstance(obs[batch_column].dtype, pd.CategoricalDtype) or obs[batch_column].dtype == object:
+            obs[batch_column] = obs[batch_column].astype(str)
+        return ad.AnnData(obs=obs)
+
+    before, after = pooled(natives), pooled(filtered)
+    flags = pd.DataFrame({'cell_id': before.obs_names, 'is_outlier': table['is_outlier'].to_numpy()})
+    setup = _qc_overview_setup(before.obs, look)
+    plots = _qc_pooled_plots(before, after, prepare_qc_plots(before.obs, flags), thresholds,
+                             sample_name, setup, look)
+    _qc_group_overviews(plots, before, after, thresholds, _qc_groups(before, after, batch_column), setup)
+    return {'sample_name': sample_name, 'params': params,
+            'obj_filtered': {n: ScTidyObject(filtered[n], validate=False) for n in names},
+            'qc_table': table,
+            'outlier_cells': {n: results[n]['outlier_cells'] for n in names},
+            'thresholds': thresholds, 'summary_table': summary,
+            'metric_summary_table': _qc_metric_summary(table, metrics),
+            'batch_summary_table': batch_summary, 'plots': _plot_order(plots)}
 
 @single_threaded
 def run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4,

@@ -1,12 +1,14 @@
 """Seurat v5 style sample integration and clustering wrappers over existing ScTidy steps.
 
-``run_sample_integration`` mirrors the R helper ``run_seurat_integration`` of the
-user's R scripts (``run_seurat_integration.R``: optional scDblFinder, merge,
+``run_samples_integration`` mirrors the R helper ``run_seurat_integration`` of the
+user's R scripts (``run_seurat_integration.R``: merge,
 LogNormalize, split-layer VST features, optional cell-cycle scoring, ScaleData
 with regression, PCA, HarmonyIntegration) and ``run_seurat_clustering`` mirrors
 ``run_seurat_clustering.R`` (FindNeighbors, FindClusters over a resolution grid,
 RunUMAP). Both only compose existing public ScTidy functions with fixed
-arguments; no step is reimplemented. See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
+arguments; no step is reimplemented. The R script's optional scDblFinder step is
+not part of the workflow: remove doublets first with ``remove_doublets_scdblfinder``.
+See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
 """
 from collections.abc import Mapping, Sequence
 import numbers
@@ -21,12 +23,12 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
 
-__all__ = ['run_sample_integration', 'run_seurat_clustering']
+__all__ = ['run_samples_integration', 'run_seurat_clustering']
 
 _SEED_MAX = 2 ** 31 - 1           # harmony_r and find_snn_clusters accept signed 32-bit seeds
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
-_SCDBLFINDER_OWN = frozenset({'data', 'source', 'library_column', 'random_seed', 'min_cells',
-                              'overwrite', 'inplace'})
+#: Arguments of the former in-workflow doublet step (removed 2026-12-07): rejected with a pointer.
+_REMOVED_DOUBLET_ARGUMENTS = ('run_doublet_detection', 'min_cells_for_doublet', 'scdblfinder_arguments')
 
 
 def _warn(message):
@@ -176,12 +178,11 @@ def _record(candidate, name, config):
 
 
 @single_threaded
-def run_sample_integration(data, *, source, batch_column='sample_id', run_doublet_detection=False,
-                           min_cells_for_doublet=100, scdblfinder_arguments=None,
-                           mitochondrial_pattern='^MT-', variable_feature_count=2000,
-                           exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None,
-                           regress_variables=('pct_mt',), harmony_lambda=1., random_seed=42,
-                           max_dense_bytes=1_000_000_000, overwrite=False, inplace=False):
+def run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-',
+                            variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False,
+                            s_genes=None, g2m_genes=None, regress_variables=('pct_mt',),
+                            harmony_lambda=1., random_seed=42, max_dense_bytes=1_000_000_000,
+                            overwrite=False, inplace=False, **removed):
     """Seurat v5 style merge, LogNormalize, HVG, ScaleData, PCA and Harmony in one call.
 
     Mirrors ``run_seurat_integration`` of the R script ``run_seurat_integration.R``
@@ -191,29 +192,28 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
     1. ``data`` mapping: samples are concatenated (Seurat ``merge``; cell names
        become ``<sample>_<cell>`` when there is more than one sample) and the
        mapping key is written to ``batch_column``. One AnnData/ScTidyObject may
-       already hold one or more batches in ``batch_column``.
-    2. ``run_doublet_detection=True``: ``run_scdblfinder`` per ``batch_column``
-       library (``min_cells=min_cells_for_doublet``, ``random_seed``; libraries
-       below it stay unassessed and are kept) then ``remove_doublets``.
-    3. ``pct_mt`` when absent: Seurat ``PercentageFeatureSet(pattern=
+       already hold one or more batches in ``batch_column``. Doublets are not
+       removed here: pass samples already cleaned by ``remove_doublets_scdblfinder``
+       (the R script's in-workflow scDblFinder step is a separate call).
+    2. ``pct_mt`` when absent: Seurat ``PercentageFeatureSet(pattern=
        mitochondrial_pattern)`` on ``source`` (Python ``re.search``; 100 x
        matched / total counts, NaN for zero totals). An existing column is kept.
-    4. ``normalize_log1p(flavor='seurat')`` into ``layers['lognorm']``.
-    5. ``select_highly_variable(flavor='seurat_v3', n_top_genes=
+    3. ``normalize_log1p(flavor='seurat')`` into ``layers['lognorm']``.
+    4. ``select_highly_variable(flavor='seurat_v3', n_top_genes=
        variable_feature_count)`` on ``source``; with more than one batch
        ``batch_column`` and ``batch_combine='seurat'`` (Seurat v5 split-layer
        consensus). ``exclude_genes`` present in ``var_names`` are then unmarked.
-    6. ``run_cell_cycle=True``: ``score_cell_cycle`` on ``layer:lognorm`` (split
+    5. ``run_cell_cycle=True``: ``score_cell_cycle`` on ``layer:lognorm`` (split
        by ``batch_column`` when there are several batches) with the gene lists
        intersected with ``var_names``; fewer than 5 matched S or G2M genes warn
        and skip it, as in R. ``S_Score``/``G2M_Score`` are appended to the
        regression variables.
-    7. Regression variables missing from ``obs`` warn and are dropped;
+    6. Regression variables missing from ``obs`` warn and are dropped;
        ``scale_data(flavor='seurat', mask_var='highly_variable', max_value=10)``
        into ``layers['scaled']``.
-    8. ``run_pca`` on ``layer:scaled`` with ``n_comps=min(50, n_cells - 1, n_hvg
+    7. ``run_pca`` on ``layer:scaled`` with ``n_comps=min(50, n_cells - 1, n_hvg
        - 1)``.
-    9. More than one batch: ``run_harmony(backend='harmony_r')`` with Seurat
+    8. More than one batch: ``run_harmony(backend='harmony_r')`` with Seurat
        ``HarmonyIntegration`` settings (``max_iter_kmeans=20``,
        ``epsilon_cluster=1e-5``, ``epsilon_harmony=1e-2``) and
        ``lamb=harmony_lambda`` into ``obsm['X_pca_harmony']``. One batch: a
@@ -222,27 +222,20 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
     Outputs: ``obs['pct_mt']``, HVG ``var`` columns, ``layers['lognorm']`` and
     ``layers['scaled']``, PCA (``obsm['X_pca']``, ``varm['PCs']``,
     ``uns['pca']``), ``obsm['X_pca_harmony']`` and a record in
-    ``uns['sctidy']['workflows']['run_sample_integration']``. Nothing is saved.
+    ``uns['sctidy']['workflows']['run_samples_integration']``. Nothing is saved.
 
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (one or more batches in ``batch_column``), or a mapping
-        ``{sample_id: AnnData or ScTidyObject}`` with identical ``var_names`` (returns AnnData;
-        cell names become ``<sample>_<cell>`` when there is more than one sample).
+        AnnData or ScTidyObject (one or more batches in ``batch_column``), or a mapping such as a
+        ``ScTidyDict`` ``{sample_id: AnnData or ScTidyObject}`` with identical ``var_names``, e.g.
+        the output of ``remove_doublets_scdblfinder`` (cell names become ``<sample>_<cell>`` when
+        there is more than one sample).
     source : required
         Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var axis.
     batch_column : default 'sample_id'
         Obs column of nonblank string batch labels (Seurat split layers and Harmony ``group.by``);
         written from the mapping keys for mapping input.
-    run_doublet_detection : default False
-        Bool; run ``run_scdblfinder`` per batch and ``remove_doublets(method='scdblfinder',
-        unassessed='keep')``.
-    min_cells_for_doublet : default 100
-        Integer >= 10; ``run_scdblfinder`` ``min_cells`` (smaller libraries are kept unassessed).
-    scdblfinder_arguments : default None
-        Optional dict of further ``run_scdblfinder`` keyword arguments (e.g.
-        ``{'expected_doublet_rate': 0.06}``).
     mitochondrial_pattern : default '^MT-'
         Regular expression (Python ``re.search``) for mitochondrial genes, used only when
         ``obs['pct_mt']`` is absent (Seurat ``PercentageFeatureSet``; NaN for zero totals).
@@ -265,35 +258,45 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
     harmony_lambda : default 1.0
         Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
     random_seed : default 42
-        Integer in [0, 2**31-1] for scDblFinder, PCA and Harmony.
+        Integer in [0, 2**31-1] for PCA and Harmony.
     max_dense_bytes : default 1_000_000_000
         Positive byte limit forwarded to ``scale_data``.
     overwrite : default False
         Bool; allow replacing existing outputs of the composed steps.
     inplace : default False
         Bool; modify and return ``data`` (not allowed for mapping input).
+    **removed
+        Former doublet arguments ``run_doublet_detection``, ``min_cells_for_doublet``,
+        ``scdblfinder_arguments``: rejected with a ``TypeError`` pointing to
+        ``remove_doublets_scdblfinder``.
 
     Returns
     -------
     Object of the input type (AnnData for mapping input) with ``obs['pct_mt']``, HVG ``var``
     columns, ``layers['lognorm']`` and ``layers['scaled']``, PCA (``obsm['X_pca']``,
     ``varm['PCs']``, ``uns['pca']``), ``obsm['X_pca_harmony']`` and a record in
-    ``uns['sctidy']['workflows']['run_sample_integration']``.
+    ``uns['sctidy']['workflows']['run_samples_integration']``.
 
     Examples
     --------
-    >>> from sctidy.sc_workflow import run_sample_integration
-    >>> adata = run_sample_integration(adata, source='layer:counts', batch_column='sample_id')
+    >>> from sctidy.sc_workflow import run_samples_integration
+    >>> integrated = run_samples_integration(cleaned, source='layer:counts')
     """
     from sctidy.sc_tidy_object import ScTidyObject
     from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
     from sctidy.dimensionality import run_pca
     from sctidy.sc_integration import run_harmony
-    _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
-    _flag(run_doublet_detection, 'run_doublet_detection'); _flag(run_cell_cycle, 'run_cell_cycle')
+    if removed:
+        old = [k for k in removed if k in _REMOVED_DOUBLET_ARGUMENTS]
+        if old:
+            raise TypeError(f'run_samples_integration no longer removes doublets ({", ".join(old)} '
+                            'removed); call remove_doublets_scdblfinder(samples, ...) first and pass '
+                            'its result')
+        raise TypeError('run_samples_integration() got unexpected keyword argument(s): '
+                        + ', '.join(removed))
+    _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite'); _flag(run_cell_cycle, 'run_cell_cycle')
     _name(batch_column, 'batch_column')
     seed = _int(random_seed, 'random_seed', 0, _SEED_MAX)
-    min_cells = _int(min_cells_for_doublet, 'min_cells_for_doublet', 10)
     n_features = _int(variable_feature_count, 'variable_feature_count', 2)
     lamb = None if harmony_lambda is None else _real(harmony_lambda, 'harmony_lambda')
     budget = _real(max_dense_bytes, 'max_dense_bytes')
@@ -310,10 +313,6 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
     if s_genes is not None:
         s_list = _strings(s_genes, 's_genes', allow_empty=False)
         g2m_list = _strings(g2m_genes, 'g2m_genes', allow_empty=False)
-    extra = {} if scdblfinder_arguments is None else scdblfinder_arguments
-    if not isinstance(extra, Mapping) or set(extra) & _SCDBLFINDER_OWN:
-        raise ValueError('scdblfinder_arguments must be a dict without '
-                         f'{sorted(_SCDBLFINDER_OWN)} (set by the workflow)')
 
     mapping_input = isinstance(data, Mapping)
     if mapping_input:
@@ -333,24 +332,7 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
             raise ValueError('obs_names must be unique')
         _batch_levels(adata, batch_column)
         candidate = _private_copy(adata)
-    _batch_levels(candidate, batch_column)
-
-    doublets = None
-    if run_doublet_detection:
-        from sctidy.sc_doublets import remove_doublets, run_scdblfinder
-        before = candidate.n_obs
-        candidate = run_scdblfinder(candidate, source=source, library_column=batch_column,
-                                    min_cells=min_cells, random_seed=seed, overwrite=overwrite,
-                                    inplace=False, **dict(extra))
-        candidate = remove_doublets(candidate, method='scdblfinder', unassessed='keep')
-        doublets = int(before - candidate.n_obs)
-        if candidate.n_obs == 0:
-            raise ValueError('No cells remain after doublet filtering.')
     levels = _batch_levels(candidate, batch_column)
-    if run_doublet_detection and mapping_input:
-        gone = [b for b in pd.unique(pd.Index(list(data))) if b not in levels]
-        if gone:
-            raise ValueError('Doublet filtering removed all cells from at least one sample.')
     multi = len(levels) > 1
 
     computed_mt = 'pct_mt' not in candidate.obs
@@ -422,7 +404,6 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
         harmony = 'copy_of_pca'
     config = dict(config_version='1.0', source=source, batch_column=batch_column,
                   batches=[str(b) for b in levels], n_cells=int(candidate.n_obs),
-                  run_doublet_detection=run_doublet_detection, doublets_removed=doublets,
                   pct_mt='computed' if computed_mt else 'existing',
                   mitochondrial_pattern=mitochondrial_pattern, n_variable_features=n_hvg,
                   hvg_batch_combine='seurat' if multi else 'none',
@@ -431,7 +412,7 @@ def run_sample_integration(data, *, source, batch_column='sample_id', run_double
                   harmony=harmony, harmony_lambda='auto' if lamb is None else lamb,
                   random_seed=seed, lognorm_layer=_LOGNORM, scale_layer=_SCALED,
                   harmony_key=_HARMONY)
-    _record(candidate, 'run_sample_integration', config)
+    _record(candidate, 'run_samples_integration', config)
     if inplace:
         return _commit(data, adata, candidate, wrapped)
     return ScTidyObject(candidate, validate=False) if wrapped else candidate

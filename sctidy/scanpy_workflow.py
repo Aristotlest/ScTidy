@@ -1075,7 +1075,7 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     Scanpy's batch summaries.
 
     ``exclude_genes`` (for example sex-chromosome genes in a mixed-sex
-    integration) are unmarked after the selection, as ``run_sample_integration``
+    integration) are unmarked after the selection, as ``run_samples_integration``
     does: the variable genes are not refilled, so fewer than ``n_top_genes``
     remain, and ``highly_variable_rank`` of an excluded gene becomes NaN (other
     ranks are kept). The statistics columns are unchanged. Genes absent from

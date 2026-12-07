@@ -5779,12 +5779,24 @@
       "_r_columns",
       "_r_qc_table",
       "_r_thresholds",
-      "_r_levels"
+      "_r_levels",
+      "_qc_summary",
+      "_qc_metric_summary",
+      "_qc_batch_summary",
+      "_qc_groups",
+      "_no_sample_named_all",
+      "_qc_overview_setup",
+      "_qc_limits",
+      "_qc_pooled_plots",
+      "_qc_group_overviews",
+      "_plot_order",
+      "_qc_report_samples"
     ],
     "internal_from_imports": {
       "_api_utils": [
         "check_renamed",
         "qc_assay",
+        "require_single_cell",
         "single_cell_only"
       ],
       "_boundary": [
@@ -7380,7 +7392,7 @@
   },
   "sc_workflow": {
     "public": {
-      "run_sample_integration": "data, *, source, batch_column='sample_id', run_doublet_detection=False, min_cells_for_doublet=100, scdblfinder_arguments=None, mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False",
+      "run_samples_integration": "data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False, **removed",
       "run_seurat_clustering": "data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False"
     },
     "private": [
@@ -7417,10 +7429,6 @@
         "CC_GENES_2019",
         "score_cell_cycle"
       ],
-      "sc_doublets": [
-        "remove_doublets",
-        "run_scdblfinder"
-      ],
       "sc_integration": [
         "_copy_uns",
         "_mapping",
@@ -7446,7 +7454,7 @@
       ]
     },
     "top_level_functions": {
-      "run_sample_integration": "run_sample_integration(data, *, source, batch_column='sample_id', run_doublet_detection=False, min_cells_for_doublet=100, scdblfinder_arguments=None, mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False)",
+      "run_samples_integration": "run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False, **removed)",
       "run_seurat_clustering": "run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False)"
     }
   },

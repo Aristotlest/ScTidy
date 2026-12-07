@@ -5612,14 +5612,14 @@ filtered = qc['datasets']
 run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
 ```
 
-Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. `plots['before']` and `plots['after']` are dicts: `'all'` pools all samples as in R, and one more overview per sample (`{sample_id: figure}`) is drawn with that sample's own cutoffs; before and after of a sample share axes. `obj_filtered` is always a `ScTidyObject` and keeps every `obs` column of the input, such as `scDblFinder_score` and `scDblFinder_class`. `pct_mt` is drawn on a square-root axis labelled in percent, so the bulk of cells is not squeezed against zero by a few high values; this is display only, cutoffs and filtering stay on the raw scale. The input is unchanged. R's printed preview and file outputs are not part of this API.
+Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. `plots['before']` and `plots['after']` are dicts: `'all'` pools all samples as in R, and one more overview per sample (`{sample_id: figure}`) is drawn with that sample's own cutoffs; before and after of a sample share axes. `obj_filtered` is always a `ScTidyObject` and keeps every `obs` column of the input, such as `scDblFinder_score` and `scDblFinder_class`. `pct_mt` is drawn on a square-root axis labelled in percent, so the bulk of cells is not squeezed against zero by a few high values; this is display only, cutoffs and filtering stay on the raw scale. The input is unchanged. R's printed preview and file outputs are not part of this API. A mapping `{sample_id: object}`, e.g. the `ScTidyDict` from `remove_doublets_scdblfinder`, is filtered sample by sample with the same per-sample MAD bounds as the merged object with `batch_column` (the expression matrices are never concatenated); `obj_filtered` is then a `ScTidyDict` that can go straight to `run_samples_integration`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `data` | — | `AnnData` or `ScTidyObject` with at least one cell and the metrics in `obs`. |
-| `sample_name` | `'sample'` | Non-empty string stored as `sample_name` and as `sample_id` in the summary table. |
+| `data` | — | `AnnData` or `ScTidyObject` with at least one cell and the metrics in `obs`, or a non-empty mapping `{sample_id: AnnData or ScTidyObject}` such as a `ScTidyDict`. |
+| `sample_name` | `'sample'` | Non-empty string stored as `sample_name` and as `sample_id` in the summary table (for a mapping: the title of the pooled plots; the summary table uses the mapping keys). |
 | `qc_columns` | `_R_QC_COLUMNS` | Obs metric columns; default `('nFeature_RNA', 'nCount_RNA', 'pct_mt')`. |
-| `batch_column` | `'sample_id'` | Obs column defining batches; `None` for one batch (then `batch_summary_table` is `None`). |
+| `batch_column` | `'sample_id'` | Obs column defining batches; `None` for one batch (then `batch_summary_table` is `None`). Required for a mapping: present in every sample, no label in two samples. |
 | `n_mads` | `4` | Finite positive number of scaled MADs. |
 | `directions` | `_R_DIRECTIONS` | Per-metric `'both'`/`'lower'`/`'higher'`; length 1 is recycled. Default `('both', 'both', 'higher')`. |
 | `log_columns` | `_R_LOG_COLUMNS` | Subset of `qc_columns` evaluated on `log10(x + 1)`; default `('nFeature_RNA', 'nCount_RNA')`. |
@@ -5629,7 +5629,7 @@ Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_m
 | `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_qc_mad`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
 | `overwrite` | `False` | Forwarded to `filter_qc_mad`; must be `True` when a `qc_filter` record already exists. |
 
-**Returns:** `ScTidyDict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered` (always a `ScTidyObject`, whatever the input type; all `obs` columns kept), `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `before` and `after`, each a dict of `plot_qc_overview` figures: `'all'` pools all samples on shared axes, followed by one entry per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `after[sample_id]` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named `'all'` raises `ValueError`. `pct_mt` is drawn on a square-root axis in all overviews.
+**Returns:** `ScTidyDict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered` (always a `ScTidyObject`, whatever the input type; all `obs` columns kept), `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `before` and `after`, each a dict of `plot_qc_overview` figures: `'all'` pools all samples on shared axes, followed by one entry per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `after[sample_id]` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named `'all'` raises `ValueError`. `pct_mt` is drawn on a square-root axis in all overviews. For a mapping: `obj_filtered` is a `ScTidyDict` `{sample_id: ScTidyObject}` in input order, `outlier_cells` a `ScTidyDict` `{sample_id: [cell IDs]}`, `summary_table` has one row per sample, `qc_table`/`thresholds`/`batch_summary_table` are the per-sample tables stacked in input order (cell IDs as in each sample), `metric_summary_table` counts all cells, and the plots are those of the merged object: `'all'` overviews and the `scatter`/`violin`/`density` plots pool every sample. A sample that QC empties raises `ValueError` naming it.
 
 **Example:**
 
@@ -5637,6 +5637,7 @@ Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_m
 from sctidy.sc_qc_filter import run_qc_report
 qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
 qc_report['plots']['after']['donorA']
+qc = run_qc_report(cleaned)   # {sample_id: ScTidyObject} -> obj_filtered is a ScTidyDict
 ```
 
 ### `sctidy.sc_qc_flags`
@@ -7150,22 +7151,19 @@ adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.
 
 Seurat v5 style sample integration and clustering wrappers mirroring the R scripts `run_seurat_integration.R` and `run_seurat_clustering.R`; every step is an existing ScTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
 
-#### `run_sample_integration`
+#### `run_samples_integration`
 
 ```python
-run_sample_integration(data, *, source, batch_column='sample_id', run_doublet_detection=False, min_cells_for_doublet=100, scdblfinder_arguments=None, mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1_000_000_000, overwrite=False, inplace=False)
+run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1_000_000_000, overwrite=False, inplace=False, **removed)
 ```
 
-One call for merge (mapping input), optional per-sample scDblFinder doublet removal, `pct_mt`, Seurat LogNormalize (`layers['lognorm']`), seurat_v3 HVGs (Seurat split-layer consensus when there are several batches), optional cell-cycle scoring, Seurat ScaleData with regression (`layers['scaled']`), PCA (`n_comps=min(50, n_cells - 1, n_hvg - 1)`) and R harmony 2.1.0 with Seurat HarmonyIntegration settings into `obsm['X_pca_harmony']`. With one batch Harmony is skipped with a warning and `X_pca_harmony` is a copy of `X_pca`, as in R. Not the Seurat IntegrateLayers CCA/RPCA port (`run_seurat_integration`). Nothing is saved.
+One call for merge (mapping input such as the `ScTidyDict` from `remove_doublets_scdblfinder` or `run_qc_report`), `pct_mt`, Seurat LogNormalize (`layers['lognorm']`), seurat_v3 HVGs (Seurat split-layer consensus when there are several batches), optional cell-cycle scoring, Seurat ScaleData with regression (`layers['scaled']`), PCA (`n_comps=min(50, n_cells - 1, n_hvg - 1)`) and R harmony 2.1.0 with Seurat HarmonyIntegration settings into `obsm['X_pca_harmony']`. With one batch Harmony is skipped with a warning and `X_pca_harmony` is a copy of `X_pca`, as in R. Not the Seurat IntegrateLayers CCA/RPCA port (`run_seurat_integration`). Nothing is saved. Doublets are not removed here: run `remove_doublets_scdblfinder` on the samples first (the former `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError` naming it; other unknown keywords raise `TypeError` as usual).
 
 | Parameter | Default | Description |
 |---|---|---|
-| `data` | — | AnnData or ScTidyObject (one or more batches in `batch_column`), or a mapping `{sample_id: AnnData or ScTidyObject}` with identical `var_names` (returns AnnData; cell names become `<sample>_<cell>` when there is more than one sample). |
+| `data` | — | AnnData or ScTidyObject (one or more batches in `batch_column`), or a mapping such as a `ScTidyDict` `{sample_id: AnnData or ScTidyObject}` with identical `var_names`, e.g. the output of `remove_doublets_scdblfinder` (cell names become `<sample>_<cell>` when there is more than one sample). |
 | `source` | — | Integer counts source (`'X'`, `'raw'` or `'layer:<key>'`) sharing the main var axis. |
 | `batch_column` | `'sample_id'` | Obs column of nonblank string batch labels (Seurat split layers and Harmony `group.by`); written from the mapping keys for mapping input. |
-| `run_doublet_detection` | `False` | Bool; run `run_scdblfinder` per batch and `remove_doublets(method='scdblfinder', unassessed='keep')`. |
-| `min_cells_for_doublet` | `100` | Integer >= 10; `run_scdblfinder` `min_cells` (smaller libraries are kept unassessed). |
-| `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06}`). |
 | `mitochondrial_pattern` | `'^MT-'` | Regular expression (Python `re.search`) for mitochondrial genes, used only when `obs['pct_mt']` is absent (Seurat `PercentageFeatureSet`; NaN for zero totals). |
 | `variable_feature_count` | `2000` | Integer >= 2; number of variable features (capped at `n_vars`). |
 | `exclude_genes` | `None` | Optional gene IDs removed from the variable features; at least two must remain. |
@@ -7174,18 +7172,19 @@ One call for merge (mapping input), optional per-sample scDblFinder doublet remo
 | `g2m_genes` | `None` | G2/M-phase genes; `None` uses Seurat `cc.genes.updated.2019` (human symbols). |
 | `regress_variables` | `('pct_mt',)` | Obs columns regressed out in `scale_data`; missing columns warn and are dropped; an empty sequence disables regression. |
 | `harmony_lambda` | `1.0` | Positive Harmony ridge penalty, or `None` for R harmony's automatic lambda. |
-| `random_seed` | `42` | Integer in [0, 2**31-1] for scDblFinder, PCA and Harmony. |
+| `random_seed` | `42` | Integer in [0, 2**31-1] for PCA and Harmony. |
 | `max_dense_bytes` | `1_000_000_000` | Positive byte limit forwarded to `scale_data`. |
 | `overwrite` | `False` | Bool; allow replacing existing outputs of the composed steps. |
 | `inplace` | `False` | Bool; modify and return `data` (not allowed for mapping input). |
+| `**removed` | — | Former doublet arguments `run_doublet_detection`, `min_cells_for_doublet`, `scdblfinder_arguments`: rejected with a `TypeError` pointing to `remove_doublets_scdblfinder`. |
 
-**Returns:** Object of the input type (AnnData for mapping input) with `obs['pct_mt']`, HVG `var` columns, `layers['lognorm']` and `layers['scaled']`, PCA (`obsm['X_pca']`, `varm['PCs']`, `uns['pca']`), `obsm['X_pca_harmony']` and a record in `uns['sctidy']['workflows']['run_sample_integration']`.
+**Returns:** Object of the input type (AnnData for mapping input) with `obs['pct_mt']`, HVG `var` columns, `layers['lognorm']` and `layers['scaled']`, PCA (`obsm['X_pca']`, `varm['PCs']`, `uns['pca']`), `obsm['X_pca_harmony']` and a record in `uns['sctidy']['workflows']['run_samples_integration']`.
 
 **Example:**
 
 ```python
-from sctidy.sc_workflow import run_sample_integration
-adata = run_sample_integration(adata, source='layer:counts', batch_column='sample_id')
+from sctidy.sc_workflow import run_samples_integration
+integrated = run_samples_integration(cleaned, source='layer:counts')
 ```
 
 #### `run_seurat_clustering`

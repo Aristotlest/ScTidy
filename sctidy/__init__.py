@@ -43,7 +43,7 @@ _LAZY_EXPORTS = {
     'run_seurat_umap': 'sctidy.sc_snn_clustering',
     'find_all_markers': 'sctidy.sc_markers',
     # One-call wrappers (each composes the steps above)
-    'run_sample_integration': 'sctidy.sc_workflow',
+    'run_samples_integration': 'sctidy.sc_workflow',
     'run_seurat_clustering': 'sctidy.sc_workflow',
     # Provenance
     'methods_text': 'sctidy.history',

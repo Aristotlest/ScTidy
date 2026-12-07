@@ -15,7 +15,7 @@ You do not need R to use it.
 | R methods without R | Seurat, Monocle, CellChat and other R workflows run natively in Python, each checked by tests against one pinned R release (R 4.6.2, Bioconductor 3.24, Seurat 6.0.1). |
 | One interface for every module | Every function takes an AnnData and returns a new AnnData, so steps chain without conversion code; results stay in standard AnnData slots that Scanpy can read. |
 | Written for R and Python users | Seurat-style method names (`obj.FindAllMarkers`), dplyr-style verbs on cell metadata and a `>>>` pipe sit next to the usual snake_case functions; all share one implementation. |
-| One sample or many, step by step or in six calls | The same calls handle one sample and many. Run the 13 steps one by one to inspect every result, or as six module calls for pipelines ([quick starts](#quick-start)). |
+| One sample or many, step by step or in seven calls | The same calls handle one sample and many. Run the 13 steps one by one to inspect every result, or as seven module calls for pipelines ([quick starts](#quick-start)). |
 | FASTQ to velocity in one pass | With STARsolo, spliced/unspliced counts are made during alignment and stored as layers of the object; velocity analysis never re-reads the BAM file. |
 | Maintained ports of older tools | Scrublet, arboreto and pySCENIC (no PyPI release since 2020–2022) run in-process on Python 3.12 without their old dependencies; Monocle 2 runs without R. All are checked against the original code. |
 | Clear method scope | The guides state what a method is for and what it is not evidence of (e.g. cell-level marker ranking vs replicate-level pseudobulk tests); inputs and platforms are named explicitly, never guessed from file names or `X`. |
@@ -321,18 +321,14 @@ cleaned = st.remove_doublets_scdblfinder(
     source="layer:counts",
     library_column="sample_id",
 )
-merged = ad.concat(
-    {sample: obj.adata for sample, obj in cleaned.items()},
+
+# 3 - QC on the sample dict: per-sample MAD thresholds, before/after plots
+qc = st.run_qc_report(cleaned)  # qc["obj_filtered"]: {sample_id: ScTidyObject}
+cells = ad.concat(
+    {sample: obj.adata for sample, obj in qc["obj_filtered"].items()},
     index_unique="_",
     uns_merge="first",
 )
-
-# 3 - QC: per-sample MAD thresholds, before/after plots
-qc = st.run_qc_report(
-    merged,
-    batch_column="sample_id",
-)
-cells = qc["obj_filtered"].adata  # obj_filtered is a ScTidyObject
 
 # ===== OPTIONAL: ambient RNA correction (SoupX), estimated per sample =========
 # Input:  cells - QC-filtered merged AnnData, raw counts in layers["counts"]
@@ -468,18 +464,19 @@ the cell-cycle step, also delete the two `scale_data` lines marked
 - ScTidy prints warnings when it has to assume something about your data, such
   as whether a layer really contains raw counts. Read them.
 
-### Quick start 3 — six calls for automation
+### Quick start 3 — seven calls for automation
 
-The same run as six module calls, for scripts and pipelines where every step
+The same run as seven module calls, for scripts and pipelines where every step
 should use its standard settings. Each call composes the steps of the table
 above with fixed arguments and records them:
 
 | Call | Runs steps |
 | --- | --- |
 | `load_10x_samples` | 1 |
-| `run_qc_report` (per sample) | 3 |
+| `remove_doublets_scdblfinder` | 2 |
+| `run_qc_report` (on the sample dict) | 3 |
 | `remove_ambient_rna` (per sample; **optional**, defined in the script) | SoupX |
-| `run_sample_integration` | merge, 2 (optional), cell cycle (optional), 4–8 (Harmony) |
+| `run_samples_integration` | merge, cell cycle (optional), 4–8 (Harmony) |
 | `run_seurat_clustering` | 9–11 (resolutions 0.1 to 0.9) |
 | `find_all_markers` | 12 |
 | `methods_text` | 13 |
@@ -497,9 +494,10 @@ samples = st.load_10x_samples(
     species="human",
     min_cells=0,  # keep every gene, so all samples share one gene set
 )
+cleaned = st.remove_doublets_scdblfinder(samples)  # {sample_id: ScTidyObject}
 filtered = {
-    sample: st.run_qc_report(obj)["obj_filtered"].adata
-    for sample, obj in samples.items()
+    sample: obj.adata
+    for sample, obj in st.run_qc_report(cleaned)["obj_filtered"].items()
 }
 
 
@@ -560,10 +558,9 @@ filtered = {
 }
 # ===== end of OPTIONAL ambient RNA correction =================================
 
-integrated = st.run_sample_integration(
+integrated = st.run_samples_integration(
     filtered,
     source="layer:counts",
-    run_doublet_detection=True,
     # OPTIONAL: cell-cycle correction. Input: layers["lognorm"], human gene
     # symbols. Output: obs["S_Score"], obs["G2M_Score"], obs["Phase"], scored
     # per sample and regressed out of layers["scaled"]. Skip: delete this line.
@@ -583,11 +580,11 @@ print(st.methods_text(clustered))
 print(st.methods_text(session=True))  # includes the SoupX calls, which return tables
 ```
 
-`run_sample_integration` needs the same genes in every sample, hence
+`run_samples_integration` needs the same genes in every sample, hence
 `min_cells=0` at loading. The SoupX block keeps every gene, so this still holds
-after the correction. In this script, doublets are removed after the SoupX
-correction (inside `run_sample_integration`). Quick starts 1 and 2 remove them
-before QC.
+after the correction. As in quick starts 1 and 2, doublets are removed before QC
+(`remove_doublets_scdblfinder`); `run_samples_integration` itself does not remove
+doublets.
 
 Use the step-by-step version when you want to change a step; use this one when
 the defaults fit and the run should be the same every time.

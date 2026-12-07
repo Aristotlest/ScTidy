@@ -65,25 +65,26 @@ differential-expression test.
 **Provenance.** Every call is recorded on the object, so `methods_text`
 describes the analysis that actually ran, including parameters and versions.
 
-## The same run in six calls
+## The same run in seven calls
 
 The notebook calls every step so each result can be inspected. For scripts and
-pipelines, the same analysis runs as six module calls; each composes the steps
+pipelines, the same analysis runs as seven module calls; each composes the steps
 above with fixed arguments and records them in the history:
 
 | Call | Steps of the table above |
 | --- | --- |
 | `load_10x_samples` | input and 1 (QC metrics are added on load) |
-| `run_qc_report` (per sample) | 2 |
-| `run_sample_integration` | merge, 3 (scDblFinder, optional), 4, 5 (Harmony) |
+| `remove_doublets_scdblfinder` | 3 (scDblFinder) |
+| `run_qc_report` (on the sample dict) | 2 |
+| `run_samples_integration` | merge, 4, 5 (Harmony) |
 | `run_seurat_clustering` | 6 |
 | `find_all_markers` | 8 |
 | `methods_text` | 10 |
 
-`run_sample_integration` uses Seurat v3 variable
+`run_samples_integration` uses Seurat v3 variable
 genes and Harmony with the Seurat `HarmonyIntegration` settings;
 `run_seurat_clustering` computes resolutions 0.1 to 0.9. The code is
-[README quick start 3](../README.md#quick-start-3--six-calls-for-automation).
+[README quick start 3](../README.md#quick-start-3--seven-calls-for-automation).
 Use the step-by-step calls when a step needs other settings.
 
 ## What this notebook leaves out

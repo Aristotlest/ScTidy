@@ -154,7 +154,7 @@ TEMPLATES = {
                            'value decompositions and exact Euclidean nearest neighbours in place of '
                            'irlba and Annoy', (), ('seurat_stuart2019', 'seurat_hao2024')),
     'sample_integration': ('Samples were processed with a Seurat v5 style workflow composed of ScTidy '
-                           'ports (optional scDblFinder-style doublet removal per sample; Seurat 6.0.1 '
+                           'ports (Seurat 6.0.1 '
                            'LogNormalize; seurat_v3 highly variable genes combined across samples by '
                            'the Seurat split-layer consensus; optional CellCycleScoring; ScaleData with '
                            'regression; principal component analysis) and integrated across samples '
@@ -309,7 +309,7 @@ _MEMBERS = {
     'harmony': ('run_harmony', 'ScTidyObject.RunHarmony'),
     'seurat_integration': ('run_seurat_integration', 'ScTidyObject.IntegrateLayers'),
     'fastmnn': ('run_fastmnn',),
-    'sample_integration': ('run_sample_integration',),
+    'sample_integration': ('run_samples_integration',),
     'seurat_clustering': ('run_seurat_clustering',),
     'cell_cycle': ('score_cell_cycle', 'ScTidyObject.CellCycleScoring'),
     'module_score': ('add_module_score', 'ScTidyObject.AddModuleScore'),
@@ -400,7 +400,7 @@ KEY_PARAMETERS = {
     'seurat_integration': ('method', 'batch_column', 'reduction', 'dims', 'k_anchor', 'k_score',
                            'k_filter', 'k_weight', 'sd_weight', 'dims_to_integrate', 'reference',
                            'sample_tree', 'preserve_order'),
-    'sample_integration': ('batch_column', 'run_doublet_detection', 'mitochondrial_pattern',
+    'sample_integration': ('batch_column', 'mitochondrial_pattern',
                            'variable_feature_count', 'exclude_genes', 'run_cell_cycle',
                            'regress_variables', 'harmony_lambda', 'random_seed'),
     'seurat_clustering': ('reduction', 'dims', 'resolutions', 'resolution_start', 'resolution_end',

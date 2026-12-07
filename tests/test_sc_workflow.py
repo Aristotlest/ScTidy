@@ -1,4 +1,4 @@
-"""Synthetic contracts for sc_workflow (run_sample_integration, run_seurat_clustering)."""
+"""Synthetic contracts for sc_workflow (run_samples_integration, run_seurat_clustering)."""
 import warnings
 
 import anndata as ad
@@ -11,7 +11,7 @@ pytest.importorskip('scanpy')
 
 from sctidy.sc_cell_cycle import CC_GENES_2019
 from sctidy.sc_tidy_object import ScTidyObject
-from sctidy.sc_workflow import run_sample_integration, run_seurat_clustering
+from sctidy.sc_workflow import run_samples_integration, run_seurat_clustering
 
 FEATURES = 100
 
@@ -98,11 +98,11 @@ def test_multi_batch_equals_step_by_step_and_input_untouched(batches):
     with warnings.catch_warnings():
         warnings.simplefilter('error', UserWarning)
         warnings.filterwarnings('ignore', message='.*(Tensorflow|deprecated).*')
-        out = run_sample_integration(a, source='layer:counts', variable_feature_count=FEATURES)
+        out = run_samples_integration(a, source='layer:counts', variable_feature_count=FEATURES)
     assert out is not a and isinstance(out, ad.AnnData)
     _same_outputs(out, _quiet(_manual, a, multi=True))
     assert not np.array_equal(out.obsm['X_pca_harmony'], out.obsm['X_pca'])
-    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    record = out.uns['sctidy']['workflows']['run_samples_integration']
     assert record['harmony'] == 'harmony_r' and record['batches'] == list(batches)
     assert record['hvg_batch_combine'] == 'seurat' and record['vars_to_regress'] == ['pct_mt']
     assert record['n_comps'] == 50 and record['pct_mt'] == 'computed'
@@ -119,7 +119,7 @@ def test_single_sample_copies_pca_with_warning_and_clusters_end_to_end():
     _same_outputs(out, _quiet(_manual, a, multi=False), harmony=False)
     np.testing.assert_array_equal(out.obsm['X_pca_harmony'], out.obsm['X_pca'])
     assert out.obsm['X_pca_harmony'] is not out.obsm['X_pca']
-    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    record = out.uns['sctidy']['workflows']['run_samples_integration']
     assert record['harmony'] == 'copy_of_pca' and record['hvg_batch_combine'] == 'none'
     clustered = _quiet(run_seurat_clustering, out, dims=20, resolutions=[0.3, 0.8],
                        default_resolution=0.3)
@@ -134,12 +134,12 @@ def test_single_sample_copies_pca_with_warning_and_clusters_end_to_end():
 def _quiet_except_one_group(a, **kwargs):
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='.*(Tensorflow|deprecated).*')
-        return run_sample_integration(a, source='layer:counts', variable_feature_count=FEATURES, **kwargs)
+        return run_samples_integration(a, source='layer:counts', variable_feature_count=FEATURES, **kwargs)
 
 
 def test_clustering_equals_building_blocks_and_records():
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
-    integrated = _quiet(run_sample_integration, _adata(), source='layer:counts',
+    integrated = _quiet(run_samples_integration, _adata(), source='layer:counts',
                         variable_feature_count=FEATURES)
     with pytest.warns(UserWarning, match='beyond the available 50'):
         got = _quiet_clustering(integrated, dims=60, resolutions=[0.4, 0.9], random_seed=7)
@@ -164,7 +164,7 @@ def _quiet_clustering(data, **kwargs):
 
 
 def test_resolution_grid_prefix_and_missing_default_resolution():
-    integrated = _quiet(run_sample_integration, _adata(('s1', 's2')), source='layer:counts',
+    integrated = _quiet(run_samples_integration, _adata(('s1', 's2')), source='layer:counts',
                         variable_feature_count=FEATURES)
     with pytest.warns(UserWarning, match='default_resolution not found'):
         got = _quiet_clustering(integrated, dims=10, resolution_start=0.2, resolution_end=0.6,
@@ -180,37 +180,37 @@ def test_mapping_input_merges_like_seurat():
     parts = {name: a[a.obs.sample_id == name].copy() for name in ('s1', 's2')}
     for part in parts.values():
         del part.obs['sample_id']
-    out = _quiet(run_sample_integration, parts, source='layer:counts', variable_feature_count=FEATURES)
+    out = _quiet(run_samples_integration, parts, source='layer:counts', variable_feature_count=FEATURES)
     assert isinstance(out, ad.AnnData)
     assert list(out.obs_names[:2]) == ['s1_c0', 's1_c1']
     assert list(out.obs['sample_id'].cat.categories) == ['s1', 's2']
     merged = a.copy()
     merged.obs_names = [f'{s}_{c}' for s, c in zip(a.obs.sample_id, a.obs_names)]
     _same_outputs(out, _quiet(_manual, merged, multi=True))
-    single = _quiet(run_sample_integration, {'s1': parts['s1']}, source='layer:counts',
+    single = _quiet(run_samples_integration, {'s1': parts['s1']}, source='layer:counts',
                     variable_feature_count=FEATURES)
     assert single.obs_names.equals(parts['s1'].obs_names)       # no prefix for one sample
     assert (single.obs['sample_id'] == 's1').all() and 'sample_id' not in parts['s1'].obs
     with pytest.raises(ValueError, match='mapping'):
-        run_sample_integration(parts, source='layer:counts', inplace=True)
+        run_samples_integration(parts, source='layer:counts', inplace=True)
 
 
 def test_cell_cycle_on_and_off():
     a = _adata(('s1', 's2'))
-    on = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+    on = _quiet(run_samples_integration, a, source='layer:counts', variable_feature_count=FEATURES,
                 run_cell_cycle=True)
     _same_outputs(on, _quiet(_manual, a, multi=True, cell_cycle=True))
-    record = on.uns['sctidy']['workflows']['run_sample_integration']
+    record = on.uns['sctidy']['workflows']['run_samples_integration']
     assert record['cell_cycle'] == 'scored'
     assert record['vars_to_regress'] == ['pct_mt', 'S_Score', 'G2M_Score']
-    off = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES)
+    off = _quiet(run_samples_integration, a, source='layer:counts', variable_feature_count=FEATURES)
     assert 'S_Score' not in off.obs
-    assert off.uns['sctidy']['workflows']['run_sample_integration']['cell_cycle'] == 'off'
+    assert off.uns['sctidy']['workflows']['run_samples_integration']['cell_cycle'] == 'off'
     assert not np.array_equal(_dense(on.layers['scaled']), _dense(off.layers['scaled']))
     few = a[:, ~a.var_names.isin(CC_GENES_2019['s_genes'])].copy()
     with pytest.warns(UserWarning, match='Too few cell-cycle genes'):
         skipped = _quiet_except(few, run_cell_cycle=True)
-    assert skipped.uns['sctidy']['workflows']['run_sample_integration']['cell_cycle'] == \
+    assert skipped.uns['sctidy']['workflows']['run_samples_integration']['cell_cycle'] == \
         'skipped_too_few_genes'
     assert 'S_Score' not in skipped.obs
 
@@ -223,10 +223,10 @@ def test_missing_regress_variable_warns_and_is_dropped():
     a = _adata(('s1', 's2'))
     with pytest.warns(UserWarning, match='not found in obs and ignored: absent'):
         out = _quiet_except(a, regress_variables=['pct_mt', 'absent'])
-    record = out.uns['sctidy']['workflows']['run_sample_integration']
+    record = out.uns['sctidy']['workflows']['run_samples_integration']
     assert record['vars_to_regress'] == ['pct_mt'] and record['missing_regress_variables'] == ['absent']
     _same_outputs(out, _quiet(_manual, a, multi=True))
-    none = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+    none = _quiet(run_samples_integration, a, source='layer:counts', variable_feature_count=FEATURES,
                   regress_variables=())
     _same_outputs(none, _quiet(_manual, a, multi=True, regress=()))
 
@@ -234,35 +234,35 @@ def test_missing_regress_variable_warns_and_is_dropped():
 def test_existing_pct_mt_kept_exclude_genes_and_wrapper_inplace():
     a = _adata(('s1', 's2'))
     a.obs['pct_mt'] = 1.
-    out = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+    out = _quiet(run_samples_integration, a, source='layer:counts', variable_feature_count=FEATURES,
                  regress_variables=())
     assert (out.obs['pct_mt'] == 1.).all()
-    assert out.uns['sctidy']['workflows']['run_sample_integration']['pct_mt'] == 'existing'
+    assert out.uns['sctidy']['workflows']['run_samples_integration']['pct_mt'] == 'existing'
     hvg = list(out.var_names[out.var['highly_variable']][:3])
-    excluded = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
+    excluded = _quiet(run_samples_integration, a, source='layer:counts', variable_feature_count=FEATURES,
                       regress_variables=(), exclude_genes=hvg + ['not_a_gene'])
     assert not excluded.var.loc[hvg, 'highly_variable'].any()
     assert int(excluded.var['highly_variable'].sum()) == FEATURES - 3
-    assert excluded.uns['sctidy']['workflows']['run_sample_integration']['excluded_genes'] == hvg
+    assert excluded.uns['sctidy']['workflows']['run_samples_integration']['excluded_genes'] == hvg
     obj = ScTidyObject(_adata(('s1', 's2')))
-    wrapped = _quiet(run_sample_integration, obj, source='layer:counts', variable_feature_count=FEATURES)
+    wrapped = _quiet(run_samples_integration, obj, source='layer:counts', variable_feature_count=FEATURES)
     assert isinstance(wrapped, ScTidyObject) and wrapped is not obj and 'X_pca' not in obj.adata.obsm
     target = _adata(('s1', 's2'))
-    result = _quiet(run_sample_integration, target, source='layer:counts',
+    result = _quiet(run_samples_integration, target, source='layer:counts',
                     variable_feature_count=FEATURES, inplace=True)
     assert result is target and 'X_pca_harmony' in target.obsm and 'lognorm' in target.layers
     with pytest.raises(ValueError, match='overwrite'):
-        _quiet(run_sample_integration, target, source='layer:counts', variable_feature_count=FEATURES)
+        _quiet(run_samples_integration, target, source='layer:counts', variable_feature_count=FEATURES)
 
 
 def test_methods_text_describes_both_wrappers():
     from sctidy.history import get_history, methods_text
-    out = _quiet(run_sample_integration, _adata(('s1', 's2')), source='layer:counts',
+    out = _quiet(run_samples_integration, _adata(('s1', 's2')), source='layer:counts',
                  variable_feature_count=FEATURES)
     clustered = _quiet_clustering(out, dims=10, resolutions=[0.5])
-    assert list(get_history(clustered)['function']) == ['run_sample_integration', 'run_seurat_clustering']
+    assert list(get_history(clustered)['function']) == ['run_samples_integration', 'run_seurat_clustering']
     text = methods_text(clustered)
-    assert 'ScTidy run_sample_integration' in text and 'harmony 2.1.0' in text
+    assert 'ScTidy run_samples_integration' in text and 'harmony 2.1.0' in text
     assert 'ScTidy run_seurat_clustering' in text and 'variable_feature_count=100' in text
 
 
@@ -273,7 +273,6 @@ def test_methods_text_describes_both_wrappers():
     (dict(harmony_lambda=0), ValueError, 'harmony_lambda'),
     (dict(mitochondrial_pattern='('), ValueError, 'regular expression'),
     (dict(s_genes=['A']), ValueError, 'together'),
-    (dict(scdblfinder_arguments={'min_cells': 5}), ValueError, 'scdblfinder_arguments'),
     (dict(run_cell_cycle=1), TypeError, 'run_cell_cycle'),
     (dict(regress_variables=[1]), ValueError, 'regress_variables'),
     (dict(exclude_genes='ALL'), ValueError, 'Fewer than two'),
@@ -283,7 +282,7 @@ def test_integration_validation(kwargs, error, match):
     if kwargs.get('exclude_genes') == 'ALL':
         kwargs = dict(exclude_genes=list(a.var_names))
     with pytest.raises(error, match=match):
-        _quiet(run_sample_integration, a, source='layer:counts',
+        _quiet(run_samples_integration, a, source='layer:counts',
                **{'variable_feature_count': 50, **kwargs})
 
 
@@ -291,16 +290,16 @@ def test_integration_rejects_missing_batches_and_bad_input():
     a = _adata(('s1', 's2'), per=30)
     a.obs.loc['c0', 'sample_id'] = None
     with pytest.raises(ValueError, match='missing'):
-        run_sample_integration(a, source='layer:counts')
+        run_samples_integration(a, source='layer:counts')
     with pytest.raises(TypeError, match='AnnData'):
-        run_sample_integration(np.zeros((3, 3)), source='X')
+        run_samples_integration(np.zeros((3, 3)), source='X')
     with pytest.raises(ValueError, match='at least one sample'):
-        run_sample_integration({}, source='X')
+        run_samples_integration({}, source='X')
     b = _adata(('s1',), per=30)
     c = b[:, ::-1].copy()
     with pytest.warns(UserWarning, match='overwriting existing obs column'), \
             pytest.raises(ValueError, match='var_names'):
-        run_sample_integration({'x': b, 'y': c}, source='layer:counts')
+        run_samples_integration({'x': b, 'y': c}, source='layer:counts')
 
 
 @pytest.mark.parametrize('kwargs, match', [
@@ -328,17 +327,27 @@ def test_clustering_needs_two_dims():
         run_seurat_clustering(a, dims=5)
 
 
-def test_doublet_removal_equals_building_blocks():
+def test_cleaned_sample_dict_input_and_no_doublet_step():
     pytest.importorskip('xgboost')
-    from sctidy.sc_doublets import remove_doublets, run_scdblfinder
+    from sctidy.sc_doublets import remove_doublets_scdblfinder
+    from sctidy.sc_tidy_dict import ScTidyDict
     a = _adata(('s1', 's2'), per=120)
-    out = _quiet(run_sample_integration, a, source='layer:counts', variable_feature_count=FEATURES,
-                 run_doublet_detection=True, min_cells_for_doublet=50)
-    kept = _quiet(remove_doublets, _quiet(run_scdblfinder, a, source='layer:counts',
-                                          library_column='sample_id', min_cells=50, random_seed=42),
-                  method='scdblfinder', unassessed='keep')
-    assert out.obs_names.equals(kept.obs_names)
-    record = out.uns['sctidy']['workflows']['run_sample_integration']
-    assert record['doublets_removed'] == a.n_obs - kept.n_obs
-    plain = a[kept.obs_names].copy()
-    _same_outputs(out, _quiet(_manual, plain, multi=True))
+    parts = {s: a[a.obs['sample_id'] == s].copy() for s in ('s1', 's2')}
+    cleaned = _quiet(remove_doublets_scdblfinder, parts, source='layer:counts', min_cells=50)
+    assert type(cleaned) is ScTidyDict
+    out = _quiet(run_samples_integration, cleaned, source='layer:counts',
+                 variable_feature_count=FEATURES)
+    kept = [f'{s}_{c}' for s, obj in cleaned.items() for c in obj.obs_names]
+    assert out.obs_names.tolist() == kept
+    record = out.uns['sctidy']['workflows']['run_samples_integration']
+    assert 'run_doublet_detection' not in record and 'doublets_removed' not in record
+    assert {'scDblFinder_score', 'scDblFinder_class'} <= set(out.obs)   # calls are carried along
+
+
+@pytest.mark.parametrize('old', [dict(run_doublet_detection=True), dict(min_cells_for_doublet=50),
+                                 dict(scdblfinder_arguments={})])
+def test_removed_doublet_arguments_point_to_remove_doublets_scdblfinder(old):
+    with pytest.raises(TypeError, match='remove_doublets_scdblfinder'):
+        run_samples_integration(_adata(('s1',), per=30), source='layer:counts', **old)
+    with pytest.raises(TypeError, match='unexpected keyword'):
+        run_samples_integration(_adata(('s1',), per=30), source='layer:counts', bogus=1)

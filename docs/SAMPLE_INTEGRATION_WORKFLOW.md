@@ -9,21 +9,22 @@ been compared end to end with the R scripts.
 
 The Python name `run_seurat_integration` is already used by the Seurat 6.0.1 `IntegrateLayers`
 CCA/RPCA port ([SEURAT_INTEGRATION.md](SEURAT_INTEGRATION.md)); the R integration helper therefore maps
-to `run_sample_integration`.
+to `run_samples_integration`.
 
 ```python
-from sctidy.sc_workflow import run_sample_integration, run_seurat_clustering
+from sctidy.sc_doublets import remove_doublets_scdblfinder
+from sctidy.sc_workflow import run_samples_integration, run_seurat_clustering
 
-adata = run_sample_integration({'s1': a1, 's2': a2}, source='layer:counts')
+cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # ScTidyDict
+adata = run_samples_integration(cleaned, source='layer:counts')
 adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
 ```
 
-## `run_sample_integration`
+## `run_samples_integration`
 
 | Step | R script | ScTidy call |
 |---|---|---|
 | merge | `merge(add.cell.ids = names)` | mapping input is concatenated; cell names become `<sample>_<cell>` with more than one sample; the key is written to `batch_column` |
-| doublets (off by default) | scDblFinder per sample, `min_cells_for_doublet` | `run_scdblfinder(library_column=batch_column, min_cells=min_cells_for_doublet)` then `remove_doublets(method='scdblfinder', unassessed='keep')` |
 | `pct_mt` (only if absent) | `PercentageFeatureSet(pattern = mitochondrial_pattern)` | 100 x matched / total counts of `source` (Python `re.search`; NaN at zero totals) |
 | normalisation | `NormalizeData` | `normalize_log1p(flavor='seurat', target_sum=1e4)` into `layers['lognorm']` |
 | variable features | `FindVariableFeatures('vst', nfeatures)` on split layers | `select_highly_variable(flavor='seurat_v3', n_top_genes=variable_feature_count)` on counts; with several batches `batch_column` and `batch_combine='seurat'` (split-layer consensus) |
@@ -42,6 +43,9 @@ Differences from the R script:
   bookkeeping have no AnnData equivalent.
 - Cell-cycle score columns are named `S_Score`/`G2M_Score` (R `S.Score`/`G2M.Score`).
 - `mitochondrial_pattern` is a Python regular expression.
+- The R script's optional scDblFinder step is not part of the wrapper (removed 2026-12-07): call
+  `remove_doublets_scdblfinder` on the samples first and pass its `ScTidyDict`. The former
+  `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError`.
 - Nothing is saved and no plots are drawn.
 
 ## `run_seurat_clustering`
