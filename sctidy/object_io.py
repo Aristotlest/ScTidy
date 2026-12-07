@@ -437,7 +437,7 @@ def _read_10x_directory(path, sample_id, gene_expression_name):
 @single_threaded
 def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200,
                      gene_expression_name='Gene Expression', sample_column='sample_id',
-                     add_qc_metrics=True):
+                     add_qc_metrics=True, return_type='object'):
     """Read several 10x count directories into a ``{sample_id: AnnData}`` dict (load_10x_samples.R).
 
     Each directory is read like Seurat ``Read10X`` (feature names are the symbols of column 2, made
@@ -467,17 +467,21 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         Obs column receiving the sample ID.
     add_qc_metrics : default True
         Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with ``add_qc_metrics``.
+    return_type : default 'object'
+        ``'object'`` wraps each sample in a ``ScTidyObject``; ``'anndata'`` returns the ``AnnData``
+        objects themselves.
 
     Returns
     -------
-    ``dict`` mapping sample ID -> ``AnnData`` (cells x genes, input order), with raw counts in
-    ``X`` and ``layers['counts']`` (sparse) and obs ``sample_column``, ``nCount_RNA``,
-    ``nFeature_RNA`` (plus the three percentages when ``add_qc_metrics=True``).
+    ``dict`` mapping sample ID -> ``ScTidyObject`` (default) or ``AnnData`` (cells x genes, input
+    order), with raw counts in ``X`` and ``layers['counts']`` (sparse) and obs ``sample_column``,
+    ``nCount_RNA``, ``nFeature_RNA`` (plus the three percentages when ``add_qc_metrics=True``).
 
     Examples
     --------
     >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
     >>> samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
+    >>> adata = samples['donorA'].adata
     """
     import numbers
     from collections.abc import Mapping
@@ -507,6 +511,8 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         raise ValueError(f'sample_column {sample_column!r} collides with a QC column')
     if type(add_qc_metrics) is not bool:
         raise TypeError('add_qc_metrics must be Python bool')
+    if return_type not in ('object', 'anndata'):
+        raise ValueError("return_type must be 'object' or 'anndata'")
     out = {}
     for sample_id, path in items:
         matrix, symbols, barcodes = _read_10x_directory(path, sample_id, gene_expression_name)
@@ -540,6 +546,9 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         if add_qc_metrics:
             a = _add_qc_metrics(a, source='layer:counts', species=species)
         out[sample_id] = a
+    if return_type == 'object':
+        from sctidy.sc_tidy_object import ScTidyObject
+        out = {sample_id: ScTidyObject(a) for sample_id, a in out.items()}
     return out
 
 

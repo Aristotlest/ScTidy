@@ -162,7 +162,7 @@ samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
     species="human",
 )
-adata = next(iter(samples.values()))
+adata = next(iter(samples.values())).adata  # {sample_id: ScTidyObject}
 
 adata = (
     adata
@@ -186,6 +186,7 @@ raw = st.load_10x_samples(
     min_cells=0,
     min_features=0,
     add_qc_metrics=False,
+    return_type="anndata",
 )["donorA"][:, cells.var_names].copy()
 first = (
     cells
@@ -301,7 +302,7 @@ from sctidy.sc_ambient_rna import (
 )
 from sctidy.sc_cell_cycle import score_cell_cycle
 
-# 1 - Load: every sample under data/ becomes one {sample_id: AnnData} dict
+# 1 - Load: every sample under data/ becomes one {sample_id: ScTidyObject} dict
 samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
     species="human",
@@ -320,7 +321,7 @@ def remove_sample_doublets(adata):
     )
 
 
-cleaned = {sample: remove_sample_doublets(a) for sample, a in samples.items()}
+cleaned = {sample: remove_sample_doublets(obj.adata) for sample, obj in samples.items()}
 merged = ad.concat(
     cleaned,
     index_unique="_",
@@ -347,6 +348,7 @@ raw = ad.concat(
             min_cells=0,
             min_features=0,
             add_qc_metrics=False,
+            return_type="anndata",
         )[sample]
         for sample in samples
     },
@@ -498,8 +500,8 @@ samples = st.load_10x_samples(
     min_cells=0,  # keep every gene, so all samples share one gene set
 )
 filtered = {
-    sample: st.run_qc_report(adata)["obj_filtered"]
-    for sample, adata in samples.items()
+    sample: st.run_qc_report(obj.adata)["obj_filtered"]
+    for sample, obj in samples.items()
 }
 
 
@@ -515,6 +517,7 @@ def remove_ambient_rna(sample, cells):
         min_cells=0,
         min_features=0,
         add_qc_metrics=False,
+        return_type="anndata",
     )[sample][:, cells.var_names].copy()
     # A first clustering of this sample; SoupX picks marker genes per cluster
     first = st.normalize_log1p(cells, source="layer:counts", layer="lognorm")

@@ -616,6 +616,10 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 **Kept**: `group_column` of `trajectory_sample_statistics` (a subset-filter column used together with `group_value`; already follows `*_column`); the Seurat-named parameters of `find_all_markers`; `feature_id` in generic var-level tables; `sc_markers` outputs and R-mirroring columns.
 
+### `load_10x_samples` returns ScTidyObjects by default (2026-12-07, user request)
+
+- Rule: `object_io.load_10x_samples` gains `return_type='object'` (default), returning `{sample_id: ScTidyObject}`; `return_type='anndata'` returns `{sample_id: AnnData}` as before. Reading, filtering and QC columns are unchanged; only the container differs. Code that slices or concatenates the result uses `obj.adata` or `return_type='anndata'`.
+
 ### Ensembl version suffixes stripped before every ID conversion (2026-12-07, user request)
 
 - Rule: an Ensembl ID such as `ENSG00000129824.16` loses its `.16` version suffix before any ID conversion or matching. `convert_gene_ids`, `sc_features.annotate_sc_features` and `ScTidyObject.AnnotateScFeatures` now default to `strip_ensembl_version=True` (previously `False`, where a versioned ID found no match in the unversioned OrgDb snapshot); `False` remains for exact versioned lookup. The original IDs are kept in the output. `convert_gene_ids_to_symbol`, `map_gene_ids` and `gene_positions.add_gene_positions` already stripped versions; `gene_positions.sex_genes(gene_key='gene_id')` returns unversioned IDs.

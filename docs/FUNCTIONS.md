@@ -893,10 +893,10 @@ objects = {sample: read_sc_object(path) for sample, path in paths.items()}
 #### `load_10x_samples`
 
 ```python
-load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True)
+load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
 ```
 
-Reads several 10x count directories into a `{sample_id: AnnData}` dictionary, as `load_10x_samples.R`. Each directory is read like Seurat `Read10X` (feature names are the symbols of column 2, made unique with R `make.unique`; underscores become dashes as in `CreateSeuratObject`) and filtered like `CreateSeuratObject(min.cells, min.features)`: first cells with fewer than `min_features` detected genes are dropped, then genes detected in fewer than `min_cells` of the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not merged; pass the dict to per-sample steps, or concatenate it with `anndata.concat`.
+Reads several 10x count directories into a `{sample_id: ScTidyObject}` dictionary (or `{sample_id: AnnData}` with `return_type='anndata'`), as `load_10x_samples.R`. Each directory is read like Seurat `Read10X` (feature names are the symbols of column 2, made unique with R `make.unique`; underscores become dashes as in `CreateSeuratObject`) and filtered like `CreateSeuratObject(min.cells, min.features)`: first cells with fewer than `min_features` detected genes are dropped, then genes detected in fewer than `min_cells` of the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not merged; pass the dict to per-sample steps, or concatenate the AnnData objects (`obj.adata`) with `anndata.concat`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -907,14 +907,16 @@ Reads several 10x count directories into a `{sample_id: AnnData}` dictionary, as
 | `gene_expression_name` | `'Gene Expression'` | Feature type kept when the features file lists several types (column 3). |
 | `sample_column` | `'sample_id'` | Obs column receiving the sample ID. |
 | `add_qc_metrics` | `True` | Python bool. `True` adds `pct_mt`, `pct_hb` and `pct_rb` with `add_qc_metrics`. |
+| `return_type` | `'object'` | `'object'` wraps each sample in a `ScTidyObject`; `'anndata'` returns the `AnnData` objects themselves. |
 
-**Returns:** `dict` mapping sample ID -> `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
+**Returns:** `dict` mapping sample ID -> `ScTidyObject` (default) or `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
 
 **Example:**
 
 ```python
 from sctidy.object_io import find_10x_sample_paths, load_10x_samples
 samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
+adata = samples['donorA'].adata
 ```
 
 #### `create_sc_object`

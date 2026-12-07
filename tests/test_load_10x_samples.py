@@ -11,6 +11,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import anndata as ad
 import numpy as np
 import pandas as pd
 import pytest
@@ -18,6 +19,7 @@ from scipy import io, sparse
 
 import _paths
 from sctidy.object_io import _r_make_unique, load_10x_samples
+from sctidy.sc_tidy_object import ScTidyObject
 
 R_DIR = Path(_paths.R_SCRIPTS_DIR)
 HAVE_R = (os.path.exists(_paths.RSCRIPT) and (R_DIR / 'load_10x_samples.R').is_file()
@@ -104,6 +106,8 @@ def test_matches_r_load_10x_samples(tmp_path, min_cells, min_features):
     got = load_10x_samples({'S1': s1, 'S2': s2}, species='human', min_cells=min_cells,
                            min_features=min_features)
     assert list(got) == ['S1', 'S2'] == list(want)
+    assert all(isinstance(obj, ScTidyObject) for obj in got.values())   # default return_type='object'
+    got = {sample: obj.adata for sample, obj in got.items()}
     for sample, a in got.items():
         w = want[sample]
         assert a.obs_names.tolist() == w['cells']
@@ -126,8 +130,18 @@ def test_matches_r_load_10x_samples(tmp_path, min_cells, min_features):
 def test_inputs_and_errors(tmp_path):
     s1, s2 = _fixture(tmp_path / 'data')
     by_name = load_10x_samples([s1, s2], species='human', add_qc_metrics=False, sample_column='donor',
-                               min_features=0)
+                               min_features=0, return_type='anndata')
     assert list(by_name) == ['S1', 'S2']
+    assert all(isinstance(a, ad.AnnData) for a in by_name.values())
+    objects = load_10x_samples([s1, s2], species='human', add_qc_metrics=False, sample_column='donor',
+                               min_features=0)
+    for sample, obj in objects.items():
+        assert isinstance(obj, ScTidyObject)
+        a = by_name[sample]
+        assert obj.adata.obs.equals(a.obs) and obj.adata.var_names.equals(a.var_names)
+        assert (obj.adata.layers['counts'] != a.layers['counts']).nnz == 0
+    with pytest.raises(ValueError, match='return_type'):
+        load_10x_samples([s1], species='human', return_type='AnnData')
     assert list(by_name['S1'].obs.columns) == ['donor', 'nCount_RNA', 'nFeature_RNA']
     assert by_name['S1'].uns['sctidy']['defaults']['source'] == 'layer:counts'
     with pytest.raises(ValueError, match='unique'):

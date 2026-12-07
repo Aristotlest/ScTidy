@@ -103,7 +103,7 @@ import sctidy as st
 samples = st.load_10x_samples(
     st.find_10x_sample_paths('data'),
     species='human',
-)
+)  # {sample_id: ScTidyObject}; obj.adata is the AnnData
 ```
 
 See [README](../README.md#quick-start) for the one-sample and multi-sample
