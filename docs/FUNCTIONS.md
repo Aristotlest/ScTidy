@@ -3689,7 +3689,7 @@ Dict type for functions that return several named results; imports only the stan
 ScTidyDict(*args, **kwargs)
 ```
 
-A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with one extra method, `pick_sub_dict`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. Also available as `sctidy.ScTidyDict`.
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with two extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `remove_sample_doublets`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. Also available as `sctidy.ScTidyDict`.
 
 **Example:**
 
@@ -3712,6 +3712,31 @@ results = ScTidyDict(plots=plots, thresholds=thresholds)
 ```python
 from sctidy.sc_tidy_dict import ScTidyDict
 plots = ScTidyDict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
+```
+
+##### `ScTidyDict.remove_sample_doublets`
+
+```python
+ScTidyDict.remove_sample_doublets(*, source='layer:counts', library_column='sample_id', unassessed='keep', scdblfinder_arguments=None)
+```
+
+Method form for a `{sample_id: object}` dict such as the output of `load_10x_samples`: scores every sample with scDblFinder and drops its doublets, as `remove_sample_doublets(samples, ...)`. The dict itself is not modified.
+
+Delegates to `sctidy.sc_doublets.remove_sample_doublets`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `source` | `'layer:counts'` | Integer counts source passed to `run_scdblfinder` (`'X'`, `'raw'` or `'layer:<key>'`). |
+| `library_column` | `'sample_id'` | Obs column of capture-library labels; must exist in every object. |
+| `unassessed` | `'keep'` | Cells with NA class (libraries below `min_cells`): `'keep'`, `'drop'` or `'error'`, as in `remove_doublets`. |
+| `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06, 'random_seed': 1}`); `source`, `library_column` and `inplace` are not allowed here. |
+
+**Returns:** `ScTidyDict` `{sample_id: ScTidyObject}` in the same order.
+
+**Example:**
+
+```python
+cleaned = samples.remove_sample_doublets(source='layer:counts', library_column='sample_id')
 ```
 
 ### `sctidy.verbs`

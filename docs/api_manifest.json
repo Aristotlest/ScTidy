@@ -6746,13 +6746,21 @@
         "kind": "class",
         "constructor": null,
         "methods": {
-          "pick_sub_dict": "self, keys, *, missing='error'"
+          "pick_sub_dict": "self, keys, *, missing='error'",
+          "remove_sample_doublets": "self, *, source='layer:counts', library_column='sample_id', unassessed='keep', scdblfinder_arguments=None"
         },
         "props": []
       }
     },
     "private": [],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "_boundary": [
+        "to_sctidy"
+      ],
+      "sc_doublets": [
+        "remove_sample_doublets"
+      ]
+    },
     "top_level_functions": {}
   },
   "sc_tidy_object": {

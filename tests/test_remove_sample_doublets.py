@@ -74,3 +74,17 @@ def test_top_level_export():
 def test_invalid_input(data, kw, error, match):
     with pytest.raises(error, match=match):
         remove_sample_doublets(_sample('S1') if data is None else data, **kw)
+
+
+def test_sc_tidy_dict_method_batch():
+    from sctidy.sc_tidy_dict import ScTidyDict
+    samples = ScTidyDict(S2=ScTidyObject(_sample('S2', seed=2)), S1=ScTidyObject(_sample('S1', seed=1)))
+    got = _quiet(samples.remove_sample_doublets, source='layer:counts', library_column='sample_id')
+    assert type(got) is ScTidyDict and list(got) == ['S2', 'S1']
+    for name, obj in got.items():
+        assert isinstance(obj, ScTidyObject)
+        want = _manual(samples[name].adata)
+        assert obj.obs_names.equals(want.obs_names)
+    assert all(samples[k].n_obs == 150 for k in samples)       # inputs untouched
+    picked = got.pick_sub_dict('S1')
+    assert list(picked) == ['S1'] and picked['S1'] is got['S1']

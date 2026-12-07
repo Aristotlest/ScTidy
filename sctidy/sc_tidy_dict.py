@@ -1,7 +1,8 @@
 """``ScTidyDict``: the dict type returned by ScTidy functions with several results.
 
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
-``isinstance(x, dict)`` keep working. It adds :meth:`ScTidyDict.pick_sub_dict`.
+``isinstance(x, dict)`` keep working. It adds :meth:`ScTidyDict.pick_sub_dict` and, for a
+``{sample_id: object}`` dict, :meth:`ScTidyDict.remove_sample_doublets`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
@@ -55,3 +56,36 @@ class ScTidyDict(dict):
         if absent and missing == 'error':
             raise KeyError(f'keys not present: {absent!r}; available: {list(self)!r}')
         return ScTidyDict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
+
+    def remove_sample_doublets(self, *, source='layer:counts', library_column='sample_id',
+                               unassessed='keep', scdblfinder_arguments=None):
+        """remove_sample_doublets on this ``{sample_id: object}`` dict.
+
+        Parameters
+        ----------
+        source : default 'layer:counts'
+            Integer counts source passed to ``run_scdblfinder`` (``'X'``, ``'raw'`` or
+            ``'layer:<key>'``).
+        library_column : default 'sample_id'
+            Obs column of capture-library labels; must exist in every object.
+        unassessed : default 'keep'
+            Cells with NA class (libraries below ``min_cells``): ``'keep'``, ``'drop'`` or
+            ``'error'``, as in ``remove_doublets``.
+        scdblfinder_arguments : default None
+            Optional dict of further ``run_scdblfinder`` keyword arguments (e.g.
+            ``{'expected_doublet_rate': 0.06, 'random_seed': 1}``); ``source``, ``library_column``
+            and ``inplace`` are not allowed here.
+
+        Returns
+        -------
+        ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in the same order.
+
+        Examples
+        --------
+        >>> cleaned = samples.remove_sample_doublets(source='layer:counts', library_column='sample_id')
+        """
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_doublets import remove_sample_doublets
+        return to_sctidy(remove_sample_doublets(self, source=source, library_column=library_column,
+                                                unassessed=unassessed,
+                                                scdblfinder_arguments=scdblfinder_arguments))
