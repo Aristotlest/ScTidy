@@ -4742,6 +4742,48 @@ from sctidy.verbs import pivot_wider
 wide_table = pivot_wider(long_table, 'gene', 'expression', id_columns=['cell'])
 ```
 
+#### `colnames`
+
+```python
+colnames(data, /)
+```
+
+Column names of a pandas DataFrame as a `list`, in column order (R `colnames`). After `import sctidy` it is also a read-only DataFrame property, `df.colnames` (e.g. `obj.metadata.colnames`, `samples.get('S1').metadata.colnames`); other objects raise `TypeError`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | pandas DataFrame. |
+
+**Returns:** `list` of the column labels, in column order.
+
+**Example:**
+
+```python
+from sctidy.verbs import colnames
+names = colnames(obj.metadata)
+```
+
+#### `rownames`
+
+```python
+rownames(data, /)
+```
+
+Row names (index labels) of a pandas DataFrame as a `list`, in row order (R `rownames`); for `obj.metadata` these are the cell IDs. After `import sctidy` it is also a read-only DataFrame property, `df.rownames`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | pandas DataFrame. |
+
+**Returns:** `list` of the index labels, in row order (cell IDs for `obj.metadata`).
+
+**Example:**
+
+```python
+from sctidy.verbs import rownames
+cells = rownames(obj.metadata)
+```
+
 ### `sctidy.column_names`
 
 Canonical ScTidy names for imported metadata columns, applied by the `object_io` readers when `rename_columns=True`: `'.'` -> `'_'` with fixed QC names (`percent.mt` -> `pct_mt`, `percent.rb`/`percent.ribo` -> `pct_rb`, `percent.hb` -> `pct_hb`), Seurat `{graph}_snn_res.{r}` -> `seurat_louvain_res_{r}`, scanpy `leiden`/`louvain` -> `scanpy_{algorithm}_res_{r}`, scanpy cell QC (`total_counts` -> `nCount_{assay}`, checked against counts when available), cell-cycle and Scrublet columns. Analysis functions do not accept the old names as aliases.
@@ -4817,10 +4859,10 @@ glimpse(obj, max_items=3)
 #### `peek`
 
 ```python
-peek(obj, *, n=10, max_columns=20, width=100)
+peek(obj, n=10, *, max_columns=20, width=100)
 ```
 
-Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column) as a polars-style table, as printed by polars/tidypolars `head()`: a `shape: (rows, columns)` line, a box-drawn frame, the column names, a `---` rule and a type row with Python type names: `str`, `int` (any integer width, including nullable `Int64`), `float`, `bool`, `complex`, `datetime`, `timedelta`, `date`, `Decimal`, `bytes`, `category[<type of the levels>]` (`category[str, ordered]` when ordered); an object column with other values lists their Python types (`list`, `int | str`; `object` beyond three types or when all values are missing). Missing values print as `null`. A named or non-default index (e.g. cell IDs) is shown as the first column. When rows or columns are cut, a `…` row/column marks the cut and footers count what is not shown (`# 5 more rows`, `# 3 more columns: ...`). Wide (CJK) characters are aligned by display width; on a terminal that cannot encode box-drawing characters, ASCII borders are used. Display only: no mutation, saving or display hooks. Other objects raise `TypeError` (use `glimpse`, or pass e.g. `adata.obs`). After `import sctidy` it is also a pandas method, `df.peek(n=10, *, max_columns=20, width=100)` (DataFrame and Series, e.g. `obj.metadata.peek()`); it is attached once pandas is loaded (at import when pandas is already imported, otherwise on the first top-level `sctidy` name or `ScTidyObject` use) and an existing pandas `peek` attribute is never replaced.
+Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column) as a polars-style table, as printed by polars/tidypolars `head()`: a `shape: (rows, columns)` line, a box-drawn frame, the column names, a `---` rule and a type row with Python type names: `str`, `int` (any integer width, including nullable `Int64`), `float`, `bool`, `complex`, `datetime`, `timedelta`, `date`, `Decimal`, `bytes`, `category[<type of the levels>]` (`category[str, ordered]` when ordered); an object column with other values lists their Python types (`list`, `int | str`; `object` beyond three types or when all values are missing). Missing values print as `null`. A named or non-default index (e.g. cell IDs) is shown as the first column. When rows or columns are cut, a `…` row/column marks the cut and footers count what is not shown (`# 5 more rows`, `# 3 more columns: ...`). Wide (CJK) characters are aligned by display width; on a terminal that cannot encode box-drawing characters, ASCII borders are used. Display only: no mutation, saving or display hooks. Returns the input unchanged (the same DataFrame or Series object, not a copy), so it can sit inside a chain: `df.peek().mutate(...).peek(5)`; in Jupyter end the line with `;` to suppress the repeated display of the returned frame. Other objects raise `TypeError` (use `glimpse`, or pass e.g. `adata.obs`). After `import sctidy` it is also a pandas method, `df.peek(n=10, *, max_columns=20, width=100)` (DataFrame and Series, e.g. `obj.metadata.peek()`); it is attached once pandas is loaded (at import when pandas is already imported, otherwise on the first top-level `sctidy` name or `ScTidyObject` use) and an existing pandas `peek` attribute is never replaced.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -4829,13 +4871,13 @@ Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column
 | `max_columns` | `20` | Positive integer: maximum columns shown (fewer if they do not fit in `width`). |
 | `width` | `100` | Integer >= 40: maximum characters per printed line. |
 
-**Returns:** `None` (output is printed).
+**Returns:** The input `obj` itself (pandas DataFrame or Series, not a copy); the table is printed.
 
 **Example:**
 
 ```python
 from sctidy.object_display import peek
-peek(df, n=5)
+peek(df, 5)
 obj.metadata.peek(5)   # same output, as a DataFrame method
 ```
 

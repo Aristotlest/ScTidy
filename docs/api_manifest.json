@@ -1046,6 +1046,7 @@
     "private": [
       "_peek",
       "_forwarder",
+      "_name_property",
       "_attach"
     ],
     "internal_from_imports": {
@@ -3908,7 +3909,7 @@
   "object_display": {
     "public": {
       "glimpse": "obj, *, max_items=5, max_columns=20, width=100",
-      "peek": "obj, *, n=10, max_columns=20, width=100"
+      "peek": "obj, n=10, *, max_columns=20, width=100"
     },
     "private": [
       "_type_name",
@@ -3929,7 +3930,7 @@
     "internal_from_imports": {},
     "top_level_functions": {
       "glimpse": "glimpse(obj, *, max_items=5, max_columns=20, width=100)",
-      "peek": "peek(obj, *, n=10, max_columns=20, width=100)"
+      "peek": "peek(obj, n=10, *, max_columns=20, width=100)"
     }
   },
   "object_io": {
@@ -8259,7 +8260,9 @@
       "unite": "data, /, column, *columns, sep='_', remove=True, skip_na=False, inplace=False",
       "bind_rows": "*tables, id_column=None, ignore_index=False",
       "pivot_longer": "data, /, columns, *, names_to='name', values_to='value', index_to=None, drop_na=False",
-      "pivot_wider": "data, /, names_from, values_from, *, id_columns=None, values_fill=None, names_sep='_'"
+      "pivot_wider": "data, /, names_from, values_from, *, id_columns=None, values_fill=None, names_sep='_'",
+      "colnames": "data, /",
+      "rownames": "data, /"
     },
     "private": [
       "_sc",
@@ -8388,7 +8391,9 @@
       "unite": "unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplace=False)",
       "bind_rows": "bind_rows(*tables, id_column=None, ignore_index=False)",
       "pivot_longer": "pivot_longer(data, /, columns, *, names_to='name', values_to='value', index_to=None, drop_na=False)",
-      "pivot_wider": "pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fill=None, names_sep='_')"
+      "pivot_wider": "pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fill=None, names_sep='_')",
+      "colnames": "colnames(data, /)",
+      "rownames": "rownames(data, /)"
     }
   },
   "visualization": {

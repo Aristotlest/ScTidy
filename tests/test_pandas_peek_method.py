@@ -26,14 +26,14 @@ class PandasPeekMethodTests(unittest.TestCase):
         for args, kwargs in [((), {}), ((2,), {}), ((), {'n': 1, 'width': 40})]:
             method, function = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(method):
-                self.assertIsNone(df.peek(*args, **kwargs))
+                self.assertIs(df.peek(*args, **kwargs), df)
             with contextlib.redirect_stdout(function):
                 peek(df, n=args[0] if args else kwargs.get('n', 10), width=kwargs.get('width', 100))
             self.assertEqual(method.getvalue(), function.getvalue())
             self.assertIn('int', method.getvalue())
         series = io.StringIO()
         with contextlib.redirect_stdout(series):
-            df['b'].peek()
+            self.assertIsInstance(df['b'].peek(), pd.Series)
         self.assertIn('str', series.getvalue())
         with self.assertRaises(ValueError):
             df.peek(0)
@@ -70,6 +70,47 @@ class PandasPeekMethodTests(unittest.TestCase):
                   'print(df.f_filter("a > 1"), len(df.arrange("a")),\n'
                   '      any("already has f_filter" in str(x.message) for x in w))')
         self.assertEqual(out, 'other 2 True')
+
+
+class PeekChainAndNameTests(unittest.TestCase):
+    def test_peek_returns_input_and_positional_n(self):
+        import sctidy  # noqa: F401
+        from sctidy.object_display import peek
+        df = pd.DataFrame({'a': [3, 1, 2], 'g': list('xyx')})
+        one, two = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(one):
+            out = df.peek(2).arrange('a').peek(1)
+        self.assertIsInstance(out, pd.DataFrame)
+        self.assertEqual(out['a'].tolist(), [1, 2, 3])
+        self.assertEqual(one.getvalue().count('shape: (3, 2)'), 2)
+        with contextlib.redirect_stdout(two):
+            self.assertIs(peek(df, 2), df)
+        self.assertIn('# 1 more rows', two.getvalue())
+
+    def test_colnames_and_rownames(self):
+        import sctidy  # noqa: F401
+        from sctidy import verbs
+        df = pd.DataFrame({'sample_id': ['s1', 's2'], 'nCount_RNA': [5, 6]}, index=['c1', 'c2'])
+        self.assertEqual(df.colnames, ['sample_id', 'nCount_RNA'])
+        self.assertEqual(df.rownames, ['c1', 'c2'])
+        self.assertEqual(verbs.colnames(df), df.colnames)
+        self.assertEqual(verbs.rownames(df), df.rownames)
+        self.assertIsInstance(df.colnames, list)
+        with self.assertRaises(AttributeError):
+            df.colnames = ['x', 'y']
+        with self.assertRaises(TypeError):
+            verbs.colnames(df['sample_id'])
+        self.assertFalse(hasattr(pd.Series, 'colnames'))
+
+    def test_colnames_through_sc_tidy_dict_metadata(self):
+        import anndata as ad
+        import numpy as np
+        from sctidy.sc_tidy_dict import ScTidyDict
+        from sctidy.sc_tidy_object import ScTidyObject
+        a = ad.AnnData(np.ones((2, 1)), obs=pd.DataFrame({'sample_id': ['S1', 'S1']}, index=['c1', 'c2']))
+        cleaned = ScTidyDict(CC_1=ScTidyObject(a, validate=False))
+        self.assertEqual(cleaned.get('CC_1').metadata.colnames, ['sample_id'])
+        self.assertEqual(cleaned.get('CC_1').metadata.rownames, ['c1', 'c2'])
 
 
 if __name__ == '__main__':

@@ -47,7 +47,8 @@ __all__ = ['Selector', 'GroupedFrame', 'col', 'col_contains', 'col_starts_with',
            'row_matches', 'desc', 'case_when', 'recode', 'coalesce', 'str_c', 'lit', 'n',
            'filter', 'arrange', 'select', 'select_features', 'mutate', 'subset', 'fetch', 'count',
            'group_by', 'summarise', 'distinct', 'rename', 'slice_head', 'slice_sample', 'join',
-           'separate', 'unite', 'bind_rows', 'pivot_longer', 'pivot_wider', 'set_group_order']
+           'separate', 'unite', 'bind_rows', 'pivot_longer', 'pivot_wider', 'set_group_order',
+           'colnames', 'rownames']
 
 # AnnData-facing helpers are imported lazily so DataFrame-only verbs stay light.
 
@@ -1811,3 +1812,43 @@ def pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fil
     """
     return _pivot_wider(_table_only(data, 'pivot_wider'), names_from, values_from, id_columns,
                         values_fill, names_sep)
+
+
+def colnames(data, /):
+    """Column names of a table as a list (R ``colnames``).
+
+    Parameters
+    ----------
+    data : required
+        pandas DataFrame.
+
+    Returns
+    -------
+    ``list`` of the column labels, in column order.
+
+    Examples
+    --------
+    >>> from sctidy.verbs import colnames
+    >>> names = colnames(obj.metadata)
+    """
+    return _table_only(data, 'colnames').columns.tolist()
+
+
+def rownames(data, /):
+    """Row names (index labels) of a table as a list (R ``rownames``).
+
+    Parameters
+    ----------
+    data : required
+        pandas DataFrame.
+
+    Returns
+    -------
+    ``list`` of the index labels, in row order (cell IDs for ``obj.metadata``).
+
+    Examples
+    --------
+    >>> from sctidy.verbs import rownames
+    >>> cells = rownames(obj.metadata)
+    """
+    return _table_only(data, 'rownames').index.tolist()

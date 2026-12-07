@@ -146,7 +146,17 @@ with its own `summarise`, `count` or `ungroup`. Available: `f_filter`,
 `summarise`, `distinct`, `slice_head`, `slice_sample`, `separate`, `unite`,
 `bind_rows`, `pivot_longer`, `pivot_wider`, `set_group_order`. An existing
 pandas attribute of the same name is never replaced (a `UserWarning` names
-it). `df.peek()` keeps its name.
+it). `df.peek(n)` prints the first `n` rows and returns `df` itself, so it can
+sit inside a chain (`df.peek().mutate(...).peek(5)`).
+
+`df.colnames` and `df.rownames` are read-only properties (no parentheses)
+returning the column and row names as lists, like R `colnames`/`rownames`;
+the function forms are `tv.colnames(df)` and `tv.rownames(df)`:
+
+```python
+obj.metadata.colnames          # ['sample_id', 'nCount_RNA', ...]
+samples.get("S1").metadata.rownames[:3]   # first cell IDs
+```
 
 ## Expressions and `@` variables
 

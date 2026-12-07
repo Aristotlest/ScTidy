@@ -275,7 +275,7 @@ class DisplayTests(unittest.TestCase):
 def peek_text(obj, **kwargs):
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert peek(obj, **kwargs) is None
+        assert peek(obj, **kwargs) is obj
     return buffer.getvalue().splitlines()
 
 

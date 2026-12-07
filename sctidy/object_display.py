@@ -299,8 +299,8 @@ def _box_chars():
                     bl='+', bm='+', br='+', dots='...')
 
 
-def peek(obj, *, n=10, max_columns=20, width=100):
-    """Print the first ``n`` rows of a DataFrame as a polars-style table; return None.
+def peek(obj, n=10, *, max_columns=20, width=100):
+    """Print the first ``n`` rows of a DataFrame as a polars-style table; return the input.
 
     Display only: no mutation, saving or display hooks. A Series is shown as one column.
 
@@ -317,12 +317,12 @@ def peek(obj, *, n=10, max_columns=20, width=100):
 
     Returns
     -------
-    ``None`` (output is printed).
+    The input ``obj`` itself (pandas DataFrame or Series, not a copy); the table is printed.
 
     Examples
     --------
     >>> from sctidy.object_display import peek
-    >>> peek(df, n=5)
+    >>> peek(df, 5)
     >>> obj.metadata.peek(5)   # same output, as a DataFrame method
     """
     for name, value in (('n', n), ('max_columns', max_columns), ('width', width)):
@@ -330,6 +330,7 @@ def peek(obj, *, n=10, max_columns=20, width=100):
             raise TypeError(name + ' must be a positive integer (not bool)')
         if value < (40 if name == 'width' else 1):
             raise ValueError(name + (' must be >= 40' if name == 'width' else ' must be positive'))
+    data = obj                       # returned unchanged, so calls chain
     if _loaded(obj, 'pandas', 'Series'):
         obj = obj.to_frame(name=0 if obj.name is None else obj.name)
     elif not _loaded(obj, 'pandas', 'DataFrame'):
@@ -399,4 +400,4 @@ def peek(obj, *, n=10, max_columns=20, width=100):
         rest = [str(c) for c in obj.columns[n_data:n_data + max_columns]]
         more = ', '.join(rest) + (', ...' if n_cols - n_data > max_columns else '')
         print(_clip('# ' + str(n_cols - n_data) + ' more columns: ' + more, width))
-    return None
+    return data

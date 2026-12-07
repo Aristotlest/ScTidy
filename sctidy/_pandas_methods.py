@@ -8,6 +8,8 @@ names pandas already uses for something else get an ``f_`` prefix instead:
 the caller's scope as with the function form. Each returns a new DataFrame
 (``group_by`` a ``GroupedFrame``), so calls chain:
 ``df.f_filter('x > @cut').arrange('x')``.
+``df.colnames`` and ``df.rownames`` are read-only properties giving the column
+and row names as lists (``obj.metadata.colnames``).
 
 Registered once pandas is loaded: at ``import sctidy`` when pandas is already
 imported, otherwise on the first top-level ``sctidy`` name or ScTidyObject use.
@@ -35,7 +37,7 @@ def method_name(verb):
 
 
 def _peek(self, n=10, *, max_columns=20, width=100):
-    """Print the first ``n`` rows with a type row under the header; return None (sctidy ``peek``)."""
+    """Print the first ``n`` rows with a type row under the header; return ``self`` (sctidy ``peek``)."""
     from sctidy.object_display import peek
     return peek(self, n=n, max_columns=max_columns, width=width)
 
@@ -54,6 +56,19 @@ def _forwarder(verb):
 
 #: DataFrame method name -> method; all share one code object.
 VERB_METHODS = {method_name(verb): _forwarder(verb) for verb in TABLE_VERBS}
+
+#: Read-only DataFrame properties: ``df.colnames`` / ``df.rownames`` (lists, like R).
+NAME_PROPERTIES = ('colnames', 'rownames')
+
+
+def _name_property(name):
+    def get(self):
+        from sctidy import verbs
+        return getattr(verbs, name)(self)
+    return property(get, doc=f'``df.{name}`` is ``sctidy.verbs.{name}(df)``: a list (read only).')
+
+
+PROPERTIES = {name: _name_property(name) for name in NAME_PROPERTIES}
 
 
 def _attach(cls, name, value):
@@ -80,7 +95,8 @@ def register():
                           '(use sctidy.object_display.peek(df) instead)', UserWarning, stacklevel=2)
     from sctidy._boundary import PASSTHROUGH_CODES
     PASSTHROUGH_CODES.add(next(iter(VERB_METHODS.values())).__code__)   # skipped by _caller_env
-    taken = [name for name, method in VERB_METHODS.items() if not _attach(pd.DataFrame, name, method)]
+    taken = [name for name, method in {**VERB_METHODS, **PROPERTIES}.items()
+             if not _attach(pd.DataFrame, name, method)]
     if taken:
         warnings.warn(f'pandas.DataFrame already has {", ".join(taken)}; sctidy did not replace them '
                       '(use the sctidy.verbs functions instead)', UserWarning, stacklevel=2)
