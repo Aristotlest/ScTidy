@@ -173,7 +173,7 @@ adata = (
     >>> st.remove_doublets()
 )
 qc = st.run_qc_report(adata)
-cells = qc["obj_filtered"]
+cells = qc["obj_filtered"].adata  # obj_filtered is a ScTidyObject
 
 # ===== OPTIONAL: ambient RNA correction (SoupX) ===============================
 # Input:  cells - QC-filtered AnnData, raw counts in layers["counts"]
@@ -333,7 +333,7 @@ qc = st.run_qc_report(
     merged,
     batch_column="sample_id",
 )
-cells = qc["obj_filtered"]
+cells = qc["obj_filtered"].adata  # obj_filtered is a ScTidyObject
 
 # ===== OPTIONAL: ambient RNA correction (SoupX), estimated per sample =========
 # Input:  cells - QC-filtered merged AnnData, raw counts in layers["counts"]
@@ -500,7 +500,7 @@ samples = st.load_10x_samples(
     min_cells=0,  # keep every gene, so all samples share one gene set
 )
 filtered = {
-    sample: st.run_qc_report(obj.adata)["obj_filtered"]
+    sample: st.run_qc_report(obj)["obj_filtered"].adata
     for sample, obj in samples.items()
 }
 

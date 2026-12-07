@@ -7,9 +7,11 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 from plotnine import geom_vline, ggplot
+from plotnine.composition import Compose
 
 from sctidy.sc_qc_filter import run_qc_report
 from sctidy.sc_qc_plotting import _sqrt_breaks, plot_qc_overview
+from sctidy.sc_tidy_object import ScTidyObject
 
 
 def _adata(n_per=200, high_mt_sample=None):
@@ -50,20 +52,18 @@ def _xlim(panel):
 def test_plot_keys_and_per_sample_dicts():
     a = _adata()
     plots = _report(a)['plots']
-    assert list(plots) == ['scatter', 'violin', 'density', 'overview_before', 'overview_after',
-                           'overview_before_all', 'overview_after_all']
-    assert list(plots['overview_before']) == ['S1', 'S2', 'S3']
-    assert list(plots['overview_after']) == ['S1', 'S2', 'S3']
-    for key in ('overview_before_all', 'overview_after_all'):
-        assert not isinstance(plots[key], dict)
+    assert list(plots) == ['scatter', 'violin', 'density', 'before', 'after']
+    for stage in ('before', 'after'):
+        assert list(plots[stage]) == ['all', 'S1', 'S2', 'S3']
+        assert all(isinstance(fig, Compose) for fig in plots[stage].values())
 
 
 def test_each_sample_uses_its_own_cutoffs_and_shared_axes():
     a = _adata()
     qc = _report(a)
-    thr, kept = qc['thresholds'], qc['obj_filtered']
+    thr, kept = qc['thresholds'], qc['obj_filtered'].adata
     for sid in ('S1', 'S2', 'S3'):
-        before, after = (_rows(qc['plots'][k][sid]) for k in ('overview_before', 'overview_after'))
+        before, after = (_rows(qc['plots'][k][sid]) for k in ('before', 'after'))
         upper = float(thr.loc[(thr.metric == 'pct_mt') & (thr.batch == sid), 'upper'].iloc[0])
         mt_before, mt_after = before[0][2], after[0][2]
         assert mt_before.labels.title == 'pct_mt'
@@ -87,8 +87,8 @@ def test_each_sample_uses_its_own_cutoffs_and_shared_axes():
 def test_no_batch_column_keys_by_sample_name_with_fixed_thresholds():
     a = _adata()
     qc = _report(a, sample_name='donorA', batch_column=None, fixed_thresholds={'pct_mt': (None, 20.)})
-    assert list(qc['plots']['overview_before']) == ['donorA']
-    mt = _rows(qc['plots']['overview_after']['donorA'])[0][0]
+    assert list(qc['plots']['before']) == ['all', 'donorA']
+    mt = _rows(qc['plots']['after']['donorA'])[0][0]
     np.testing.assert_allclose(_vlines(mt), [np.sqrt(20.)], rtol=1e-12)
     assert mt.labels.subtitle.startswith('cutoff none to 20\noutside 0 of ')
 
@@ -96,9 +96,10 @@ def test_no_batch_column_keys_by_sample_name_with_fixed_thresholds():
 def test_sample_without_cells_after_qc_is_none():
     a = _adata(high_mt_sample='S3')
     qc = _report(a, fixed_thresholds={'pct_mt': (None, 50.)})
-    assert qc['plots']['overview_after']['S3'] is None
-    assert qc['plots']['overview_after']['S1'] is not None
-    assert qc['plots']['overview_before']['S3'] is not None
+    assert qc['plots']['after']['S3'] is None
+    assert qc['plots']['after']['S1'] is not None
+    assert qc['plots']['after']['all'] is not None
+    assert qc['plots']['before']['S3'] is not None
 
 
 def test_sqrt_axis_ticks_are_raw_values_and_can_be_turned_off():
@@ -158,7 +159,31 @@ def test_layout_rows_grey_scatters_and_fit():
 def test_pooled_scatter_cutoffs_use_batch_colours():
     from plotnine import geom_hline, geom_vline
     qc = _report(_adata())
-    rows = _rows(qc['plots']['overview_before_all'])
+    rows = _rows(qc['plots']['before']['all'])
     for panel in (rows[0][2], rows[2][1]):              # pct_mt density and pct_mt scatter
         lines = [l for l in panel.layers if isinstance(l.geom, (geom_vline, geom_hline))]
         assert lines and all(l.mapping.get('color') == 'batch' for l in lines)
+
+
+@pytest.mark.parametrize('wrap', [False, True])
+def test_obj_filtered_is_sctidyobject_and_keeps_doublet_columns(wrap):
+    a = _adata()
+    rng = np.random.default_rng(2)
+    a.obs['scDblFinder_score'] = rng.uniform(0., 1., a.n_obs)
+    a.obs['scDblFinder_class'] = pd.Categorical(
+        np.where(a.obs['scDblFinder_score'] > .9, 'doublet', 'singlet'), categories=['singlet', 'doublet'])
+    qc = _report(ScTidyObject(a) if wrap else a)
+    kept = qc['obj_filtered']
+    assert isinstance(kept, ScTidyObject)
+    obs = kept.adata.obs
+    assert {'scDblFinder_score', 'scDblFinder_class'} <= set(obs.columns)
+    pd.testing.assert_series_equal(obs['scDblFinder_score'], a.obs.loc[obs.index, 'scDblFinder_score'])
+    assert list(obs['scDblFinder_class'].cat.categories) == ['singlet', 'doublet']
+    assert 0 < kept.adata.n_obs < a.n_obs
+
+
+def test_sample_named_all_is_rejected():
+    a = _adata()
+    a.obs['sample_id'] = a.obs['sample_id'].replace({'S1': 'all'})
+    with pytest.raises(ValueError, match="'all'"):
+        _report(a)

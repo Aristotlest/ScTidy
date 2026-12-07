@@ -23,6 +23,7 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
+from sctidy.sc_tidy_object import ScTidyObject
 from sctidy.sc_qc_filter import filter_qc_mad, preview_qc_mad, run_qc_report
 
 RSCRIPT = _paths.RSCRIPT
@@ -529,7 +530,8 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
                 for k, pair in params['fixed_thresholds'].items()} == w['params']['fixed_thresholds']
     _check_frame(got['qc_table'], w['qc_table'], name + '.qc_table')
     assert got['outlier_cells'] == w['outlier_cells']
-    assert got['obj_filtered'].obs_names.tolist() == w['kept']
+    assert isinstance(got['obj_filtered'], ScTidyObject)
+    assert got['obj_filtered'].adata.obs_names.tolist() == w['kept']
     # R defect: inside tibble(), length(outlier_cells) sees the just-built
     # one-row column, so R's removed_fraction is always 1 / total_cells.
     # Python reports the intended outlier_cells / total_cells (cf. R batch summary).
@@ -551,13 +553,13 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
     pd.testing.assert_frame_equal(a.obs, before)
 
     plots = got['plots']
-    assert list(plots) == ['scatter', 'violin', 'density', 'overview_before', 'overview_after',
-                           'overview_before_all', 'overview_after_all']
+    assert list(plots) == ['scatter', 'violin', 'density', 'before', 'after']
     _check_frame(got['thresholds'], w['thresholds'], name + '.thresholds')
     x, y = kw.get('scatter_x', 'nCount_RNA'), kw.get('scatter_y', 'nFeature_RNA')
-    # The pooled overviews are R's overview_before/overview_after.
-    for key in ('overview_before', 'overview_after'):
-        _check_overview(plots[key + '_all'], w[key], f'{name}.{key}', scatter=(x, y))
+    # The pooled overviews plots[stage]['all'] are R's overview_before/overview_after.
+    for stage in ('before', 'after'):
+        key = 'overview_' + stage
+        _check_overview(plots[stage]['all'], w[key], f'{name}.{key}', scatter=(x, y))
     data = plots['scatter'].data
     for stage, key in (('Before filtering', 'scatter_before'), ('After filtering', 'scatter_after')):
         part = data[data._stage == stage].reset_index(drop=True)

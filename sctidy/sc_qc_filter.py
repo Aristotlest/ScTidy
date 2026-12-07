@@ -784,13 +784,13 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     """R run_qc_report's returned list as one dict; input unchanged.
 
     Keys: sample_name, params (qc_cols, batch_col, nmads, directions as given,
-    log_cols, fixed_thresholds), obj_filtered, qc_table, outlier_cells, thresholds,
-    summary_table, metric_summary_table, batch_summary_table (None without
-    batch_column) and plots {scatter, violin, density, overview_before,
-    overview_after, overview_before_all, overview_after_all} (plotnine).
-    overview_before/overview_after hold one QC overview per sample
-    ({sample_id: figure}, that sample's cutoffs, before and after on shared
-    axes); the *_all figures pool all samples as in R. pct_mt is drawn on a
+    log_cols, fixed_thresholds), obj_filtered (always a ScTidyObject; all obs
+    columns kept, e.g. scDblFinder_score/scDblFinder_class), qc_table,
+    outlier_cells, thresholds, summary_table, metric_summary_table,
+    batch_summary_table (None without batch_column) and plots {scatter, violin,
+    density, before, after} (plotnine). before/after are dicts: 'all' pools all
+    samples as in R, plus one QC overview per sample ({sample_id: figure}, that
+    sample's cutoffs, before and after on shared axes). pct_mt is drawn on a
     square-root axis labelled in percent (display only). R's printed preview
     (``verbose``) and file outputs (output_directory/prefix/save_plot/
     save_table/plot size) are not part of this API: use preview_qc_mad and
@@ -833,24 +833,26 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     -------
     ``dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
     ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
-    ``None`` for an open side), ``obj_filtered``, ``qc_table``, ``outlier_cells``, ``thresholds``
-    (as in ``filter_qc_mad``), ``summary_table``, ``metric_summary_table``, ``batch_summary_table``
+    ``None`` for an open side), ``obj_filtered`` (always a ``ScTidyObject``, whatever the input
+    type; all ``obs`` columns kept), ``qc_table``, ``outlier_cells``, ``thresholds`` (as in
+    ``filter_qc_mad``), ``summary_table``, ``metric_summary_table``, ``batch_summary_table``
     (``None`` without ``batch_column``) and ``plots``: plotnine ``scatter``, ``violin``,
-    ``density``; ``overview_before`` and ``overview_after``, each ``{sample_id: plot_qc_overview
-    figure}`` per ``batch_column`` level as ``str`` (one entry keyed ``sample_name`` when
-    ``batch_column`` is ``None``; ``overview_after`` is ``None`` for a sample with no cells left),
-    drawn with that sample's cutoffs and with before/after on shared axes; ``overview_before_all``
-    and ``overview_after_all`` pool all samples on shared axes. ``pct_mt`` is drawn on a
-    square-root axis in all overviews.
+    ``density``; ``before`` and ``after``, each a dict of ``plot_qc_overview`` figures: ``'all'``
+    pools all samples on shared axes, followed by one entry per ``batch_column`` level as ``str``
+    (one entry keyed ``sample_name`` when ``batch_column`` is ``None``; ``after[sample_id]`` is
+    ``None`` for a sample with no cells left), drawn with that sample's cutoffs and with
+    before/after on shared axes. A sample named ``'all'`` raises ``ValueError``. ``pct_mt`` is
+    drawn on a square-root axis in all overviews.
 
     Examples
     --------
     >>> from sctidy.sc_qc_filter import run_qc_report
     >>> qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
-    >>> qc_report['plots']['overview_after']['donorA']
+    >>> qc_report['plots']['after']['donorA']
     """
     from sctidy.sc_qc_plotting import (prepare_qc_plots, plot_qc_scatter, plot_qc_metrics,
                                        plot_qc_overview, _overview_limits, _sqrt_display)
+    from sctidy.sc_tidy_object import ScTidyObject
     if not isinstance(sample_name, str) or not sample_name:
         raise ValueError('sample_name must be one non-empty string')
     _positive_real(n_mads, 'n_mads')
@@ -921,15 +923,9 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
         return _overview_limits(obs, overview_columns, overview_log, thr, overview_sqrt)
 
     after = _r_native(res['obj_filtered'])
-    plots['overview_before_all'] = plot_qc_overview(
-        a, title=f'{sample_name}: before QC', thresholds=thresholds, batch_column=batch_column,
-        metric_limits=limits(a.obs, thresholds), **shared)
-    plots['overview_after_all'] = plot_qc_overview(
-        after, title=f'{sample_name}: after QC', thresholds=thresholds, batch_column=batch_column,
-        metric_limits=limits(a.obs, thresholds), **shared)
-    # One figure per sample (batch level), with that sample's cutoffs; before and
-    # after of a sample share axes. A sample left without cells after QC gets None.
-    plots['overview_before'], plots['overview_after'] = {}, {}
+    # plots['before'] / plots['after']: 'all' pools every sample (as in R); one more
+    # figure per sample (batch level) with that sample's cutoffs, before and after of
+    # a sample on shared axes. A sample left without cells after QC gets None.
     if batch_column is None:
         groups = [(sample_name, np.ones(a.n_obs, dtype=bool), np.ones(after.n_obs, dtype=bool))]
     else:
@@ -937,21 +933,33 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
         after_ids = after.obs[batch_column].astype(str).to_numpy()
         groups = [(str(level), before_ids == str(level), after_ids == str(level))
                   for level in _r_levels(a.obs[batch_column])]
+    if any(sid == 'all' for sid, _, _ in groups):
+        raise ValueError("a sample named 'all' clashes with the pooled overview key "
+                         "plots['before']['all']; rename that sample")
+    plots['before'] = {'all': plot_qc_overview(
+        a, title=f'{sample_name}: before QC', thresholds=thresholds, batch_column=batch_column,
+        metric_limits=limits(a.obs, thresholds), **shared)}
+    plots['after'] = {'all': plot_qc_overview(
+        after, title=f'{sample_name}: after QC', thresholds=thresholds, batch_column=batch_column,
+        metric_limits=limits(a.obs, thresholds), **shared)}
     for sid, in_before, in_after in groups:
         own = thresholds[[b is None or (not isinstance(b, str) and pd.isna(b)) or str(b) == sid
                           for b in thresholds['batch']]]
         sample_before = a[in_before]
         lim = limits(sample_before.obs, own)
-        plots['overview_before'][sid] = plot_qc_overview(
+        plots['before'][sid] = plot_qc_overview(
             sample_before, title=f'{sid}: before QC', thresholds=own, metric_limits=lim, **shared)
-        plots['overview_after'][sid] = (plot_qc_overview(
+        plots['after'][sid] = (plot_qc_overview(
             after[in_after], title=f'{sid}: after QC', thresholds=own, metric_limits=lim, **shared)
             if in_after.any() else None)
-    plots = {k: plots[k] for k in ('scatter', 'violin', 'density', 'overview_before', 'overview_after',
-                                   'overview_before_all', 'overview_after_all')}
+    plots = {k: plots[k] for k in ('scatter', 'violin', 'density', 'before', 'after')}
     params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
               'directions': given_dirs, 'log_cols': list(log_columns), 'fixed_thresholds': fixed}
-    return {'sample_name': sample_name, 'params': params, 'obj_filtered': res['obj_filtered'],
+    # obj_filtered is always a ScTidyObject (all obs columns kept, e.g. scDblFinder calls).
+    obj_filtered = res['obj_filtered']
+    if not isinstance(obj_filtered, ScTidyObject):
+        obj_filtered = ScTidyObject(obj_filtered, validate=False)
+    return {'sample_name': sample_name, 'params': params, 'obj_filtered': obj_filtered,
             'qc_table': table, 'outlier_cells': outliers, 'thresholds': thresholds,
             'summary_table': summary,
             'metric_summary_table': metric_summary, 'batch_summary_table': batch_summary,
