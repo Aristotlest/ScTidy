@@ -1,4 +1,4 @@
-"""Gene genomic positions from a local reference GTF, and gene lists by chromosome."""
+"""Gene genomic positions from a local reference GTF, gene lists by chromosome, and sex genes."""
 import gzip
 import os
 import re
@@ -9,12 +9,17 @@ import numpy as np
 import pandas as pd
 
 from sctidy._api_utils import accepts_sctidy_object
+from sctidy._species import DEFAULT_SPECIES, check_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 POSITION_COLUMNS = ('chromosome', 'start', 'end', 'strand')
 _GTF_KEYS = ('gene_id', 'gene_name')
 _ATTRIBUTE = re.compile(r'(\S+)\s+"([^"]*)"')
 _ENSEMBL_VERSION = re.compile(r'^(ENS[A-Z]*\d+)\.\d+$')
+# X-inactivation transcripts expressed only in female cells; added to the chrY genes.
+X_INACTIVATION_GENES = {'human': ('XIST', 'TSIX'), 'mouse': ('Xist', 'Tsix')}
+_Y_NAMES = ('chrY', 'Y')
+_X_NAMES = ('chrX', 'X')
 
 
 def _bool(value, name):
@@ -42,8 +47,9 @@ def _key(value, gtf_key):
     return value
 
 
-def _read_gtf_genes(path, gtf_key):
-    """Rows of GTF ``gene`` records: chromosome, start, end, strand and the key attribute."""
+def _read_gtf_genes(path, gtf_key, extra=()):
+    """Rows of GTF ``gene`` records: chromosome, start, end, strand, the required ``gtf_key``
+    attribute (column ``key``, as written) and optional ``extra`` attributes (None if absent)."""
     opener = gzip.open if Path(path).name.endswith('.gz') else open
     rows = []
     with opener(path, 'rt') as handle:
@@ -64,10 +70,11 @@ def _read_gtf_genes(path, gtf_key):
                 start, end = int(fields[3]), int(fields[4])
             except ValueError:
                 raise ValueError(f'gtf line {number}: start/end must be integers') from None
-            rows.append((_key(attributes[gtf_key], gtf_key), fields[0], start, end, fields[6]))
+            rows.append((attributes[gtf_key], fields[0], start, end, fields[6],
+                         *(attributes.get(name) for name in extra)))
     if not rows:
         raise ValueError("gtf has no 'gene' records; positions are not derived from transcripts or exons")
-    return pd.DataFrame(rows, columns=['key', 'chromosome', 'start', 'end', 'strand'])
+    return pd.DataFrame(rows, columns=['key', 'chromosome', 'start', 'end', 'strand', *extra])
 
 
 @single_threaded
@@ -136,6 +143,7 @@ def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False,
         raise ValueError('gene_column must not be one of the written position columns')
 
     records = _read_gtf_genes(gtf, gtf_key)
+    records['key'] = [_key(v, gtf_key) for v in records['key']]
     counts = records['key'].value_counts()
     unique = records[records['key'].map(counts) == 1].set_index('key')
     keys = pd.Index([_key(v, gtf_key) for v in ids.astype(str)])
@@ -197,7 +205,7 @@ def genes_on_chromosomes(data, chromosomes, *, column='chromosome'):
     Examples
     --------
     >>> from sctidy.gene_positions import genes_on_chromosomes
-    >>> sex_genes = genes_on_chromosomes(adata, 'chrY') + ['XIST', 'TSIX']
+    >>> chr_y = genes_on_chromosomes(adata, 'chrY')
     """
     import anndata as ad
     if not isinstance(data, ad.AnnData):
@@ -218,3 +226,78 @@ def genes_on_chromosomes(data, chromosomes, *, column='chromosome'):
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     mask = names.isin(wanted).to_numpy() & present
     return [str(v) for v in data.var_names[np.flatnonzero(mask)]]
+
+
+def _sex_gene_records(gtf, species):
+    """(gene_id without Ensembl version, gene_name, chromosome) of the chrY genes (GTF order,
+    GENCODE ``_PAR_Y`` copies skipped) followed by the X-inactivation genes."""
+    table = _read_gtf_genes(gtf, 'gene_id', extra=('gene_name',))
+    y = table[table['chromosome'].isin(_Y_NAMES) & ~table['key'].str.endswith('_PAR_Y')]
+    if y.empty:
+        raise ValueError("gtf has no gene records on chromosome 'chrY' or 'Y'")
+    # Ensembl version suffixes are removed before the IDs are used (ENSG...16 -> ENSG...).
+    rows = [(_key(i, 'gene_id'), n, c) for i, n, c in zip(y['key'], y['gene_name'], y['chromosome'])]
+    on_x = table[table['chromosome'].isin(_X_NAMES)]
+    missing = []
+    for name in X_INACTIVATION_GENES[species]:
+        hits = on_x[on_x['gene_name'] == name]
+        if hits.empty:
+            missing.append(name)
+        rows.extend((_key(i, 'gene_id'), n, c) for i, n, c in zip(hits['key'], hits['gene_name'], hits['chromosome']))
+    if missing:
+        warnings.warn(f'sex_genes: {missing} not found on chrX/X of the GTF', UserWarning,
+                      skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    return rows
+
+
+@single_threaded
+def sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name'):
+    """Sex-linked genes to keep out of highly variable gene selection: all chrY genes plus
+    the X-inactivation genes (``XIST``/``TSIX`` in human, ``Xist``/``Tsix`` in mouse).
+
+    With ``gtf=None`` (default) the built-in lists are returned. They were taken from
+    the 10x Genomics Cell Ranger references refdata-gex-GRCh38-2024-A (GENCODE v44,
+    Ensembl 110; 137 chrY genes) and refdata-gex-GRCm39-2024-A (GENCODE vM33,
+    Ensembl 110; 733 chrY genes) by ``scripts/build_sex_gene_list.py``. With a GTF path,
+    the same rule is applied to the ``gene`` records of that file: genes on ``chrY``/``Y``
+    (GENCODE ``_PAR_Y`` copies of pseudoautosomal genes skipped) and the X-inactivation
+    genes on ``chrX``/``X``. Pass the GTF of the reference the counts were made with
+    when it is not one of the two above, because gene names change between releases.
+    Genes absent from a dataset are ignored (with a warning) by ``exclude_genes``.
+
+    Parameters
+    ----------
+    species : default DEFAULT_SPECIES
+        ``'human'`` (default) or ``'mouse'``; selects the built-in list and the X-inactivation gene
+        names.
+    gtf : default None
+        Local GTF path (``.gtf`` or ``.gtf.gz``). ``None`` uses the built-in list.
+    gene_key : default 'gene_name'
+        Returned identifier: ``'gene_name'`` or ``'gene_id'`` (Ensembl version suffix removed,
+        ``ENSG00000129824.16`` -> ``ENSG00000129824``).
+
+    Returns
+    -------
+    ``list`` of gene names or IDs: chrY genes in GTF order, then the X-inactivation genes;
+    duplicates removed.
+
+    Examples
+    --------
+    >>> from sctidy.gene_positions import sex_genes
+    >>> excluded = sex_genes(species='human')
+    """
+    species = check_species(species)
+    if gene_key not in _GTF_KEYS:
+        raise ValueError(f'gene_key must be one of {_GTF_KEYS}; got {gene_key!r}')
+    if gtf is None:
+        from sctidy._sex_genes_data import SEX_GENES
+        rows = SEX_GENES[species]
+    else:
+        if not isinstance(gtf, (str, os.PathLike)) or not Path(gtf).is_file():
+            raise FileNotFoundError(f'gtf file not found: {gtf!r}')
+        rows = _sex_gene_records(gtf, species)
+    column = 0 if gene_key == 'gene_id' else 1
+    values = [row[column] for row in rows]
+    if any(v is None for v in values):
+        raise ValueError(f'gtf gene records without a {gene_key} attribute')
+    return list(dict.fromkeys(values))

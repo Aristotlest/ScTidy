@@ -28,6 +28,7 @@ _LAZY_EXPORTS = {
     'select_highly_variable': 'sctidy.scanpy_workflow',
     'add_gene_positions': 'sctidy.gene_positions',
     'genes_on_chromosomes': 'sctidy.gene_positions',
+    'sex_genes': 'sctidy.gene_positions',
     'scale_data': 'sctidy.scanpy_workflow',
     'run_pca': 'sctidy.dimensionality',
     'run_harmony': 'sctidy.sc_integration',

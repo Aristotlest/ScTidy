@@ -1170,6 +1170,7 @@ No top-level public (non-underscore) functions.
 | `gene_annotation_db.build_gene_homology_db` | `homology_path` [K], `crossrefs_path` [K], `phenotype_path` [K], `db_path` [K], `*`, `manifest_path` [K], `overwrite` [B] |
 | `gene_positions.add_gene_positions` | `data` [K], `*`, `gtf` [K], `gtf_key` [K], `gene_column` [K], `overwrite` [B], `inplace` [B] |
 | `gene_positions.genes_on_chromosomes` | `data` [K], `chromosomes` [K], `*`, `column` [K] |
+| `gene_positions.sex_genes` | `*`, `species` [K], `gtf` [K], `gene_key` [K] |
 
 ### `gene_score_correlation.py`
 

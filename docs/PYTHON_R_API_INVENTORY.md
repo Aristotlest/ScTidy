@@ -1112,6 +1112,7 @@ Source: [gene_positions.py](../sctidy/gene_positions.py); package module.
 ```python
 add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
 genes_on_chromosomes(data, chromosomes, *, column='chromosome')
+sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')
 ```
 
 ### `gene_score_correlation.py`

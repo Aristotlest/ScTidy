@@ -201,10 +201,12 @@ Both are defined in `gene_annotation_db`. `species` always means the input speci
 ```python
 add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
 genes_on_chromosomes(data, chromosomes, *, column='chromosome')
+sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')
 ```
 
 - Both are defined in `gene_positions`. `add_gene_positions` reads the `gene` records of a local GTF (plain or gzip; no download, no derivation from transcripts or exons) and writes `var['chromosome']`, `var['start']`, `var['end']`, `var['strand']`, which `run_infercnv` reads directly. Matching is exact on `gtf_key='gene_id'` (Ensembl version suffix ignored) or `'gene_name'`, against `var_names` or `var[gene_column]`. Unmatched genes and genes whose key occurs in more than one record stay missing and are counted in one UserWarning; `uns['gene_positions']` records the GTF path, key and counts. Use the GTF of the reference the counts were made with: on the README PBMC demo (an older 10x reference) the 2024-A GTF leaves 11,065 of 33,538 gene names unmatched.
 - `genes_on_chromosomes` returns a plain list of `var_names` on the requested chromosomes, in `var` order; names are compared exactly and an absent chromosome gives a warning listing the available ones. For a mixed-sex integration: `select_highly_variable(..., exclude_genes=genes_on_chromosomes(obj, 'chrY') + ['XIST', 'TSIX'])`.
+- `sex_genes` returns chrY genes plus `XIST`/`TSIX` (`Xist`/`Tsix` for mouse) without needing positions in `var`. `gtf=None` (default) uses the built-in lists from 10x refdata-gex-GRCh38-2024-A (GENCODE v44 / Ensembl 110, 139 genes) and refdata-gex-GRCm39-2024-A (GENCODE vM33 / Ensembl 110, 735 genes), regenerated with `scripts/build_sex_gene_list.py` and recorded with file SHA-256 in `sctidy._sex_genes_data.SEX_GENE_SOURCES`; a `gtf` path applies the same rule to that file (GENCODE `_PAR_Y` copies skipped). Genes of the list absent from a dataset are ignored by `exclude_genes` with one warning: `select_highly_variable(..., exclude_genes=sex_genes(species='human'))`.
 
 ## Feature annotation (basic workflow step 2)
 

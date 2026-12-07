@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.gene_positions import add_gene_positions, genes_on_chromosomes
+from sctidy.gene_positions import add_gene_positions, genes_on_chromosomes, sex_genes
 from sctidy.sc_tidy_object import ScTidyObject
 
 GTF_LINES = [
@@ -137,6 +137,66 @@ class GenePositionTests(unittest.TestCase):
         b.var['numeric'] = 1
         with self.assertRaises(ValueError):
             genes_on_chromosomes(b, 'chrY', column='numeric')
+
+
+REFERENCES = {'human': Path('/home/ayh/softwares/refdata-gex-GRCh38-2024-A/genes/genes.gtf'),
+              'mouse': Path('/home/ayh/softwares/refdata-gex-GRCm39-2024-A/genes/genes.gtf.gz')}
+
+
+class SexGeneTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.gtf = Path(self.tmp.name) / 'genes.gtf'
+        par = 'chrY\tHAVANA\tgene\t10000\t20000\t.\t+\t.\tgene_id "ENSG00000182378.14_PAR_Y"; gene_name "PLCXD1";'
+        self.gtf.write_text('\n'.join(GTF_LINES + [par]) + '\n')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_gtf_rule(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            names = sex_genes(species='human', gtf=self.gtf)
+            ids = sex_genes(species='human', gtf=str(self.gtf), gene_key='gene_id')
+        self.assertEqual(names, ['RPS4Y1', 'DDX3Y', 'XIST'])  # PAR_Y copy skipped
+        self.assertEqual(ids, ['ENSG00000129824', 'ENSG00000067048', 'ENSG00000229807'])  # versions removed
+        self.assertTrue(any("['TSIX'] not found" in str(w.message) for w in caught))
+        no_y = Path(self.tmp.name) / 'no_y.gtf'
+        no_y.write_text('\n'.join(GTF_LINES[:4]) + '\n')
+        with self.assertRaisesRegex(ValueError, 'chrY'):
+            sex_genes(gtf=no_y)
+
+    def test_builtin_lists_and_sources(self):
+        from sctidy._sex_genes_data import SEX_GENE_SOURCES
+        human, mouse = sex_genes(), sex_genes(species='mouse')
+        self.assertEqual(len(human), 139)
+        self.assertEqual(human[-2:], ['XIST', 'TSIX'])
+        self.assertTrue({'RPS4Y1', 'DDX3Y', 'UTY', 'KDM5D', 'SRY'} <= set(human))
+        self.assertEqual(len(mouse), len(set(mouse)))
+        self.assertEqual(mouse[-2:], ['Xist', 'Tsix'])
+        self.assertTrue({'Ddx3y', 'Eif2s3y', 'Kdm5d', 'Uty'} <= set(mouse))
+        self.assertTrue(all(g.startswith('ENSG') for g in sex_genes(gene_key='gene_id')))
+        self.assertTrue(all(g.startswith('ENSMUSG') for g in sex_genes(species='mouse', gene_key='gene_id')))
+        self.assertIn('version 44 (Ensembl 110)', SEX_GENE_SOURCES['human']['annotation'])
+        self.assertIn('version M33 (Ensembl 110)', SEX_GENE_SOURCES['mouse']['annotation'])
+        self.assertEqual(SEX_GENE_SOURCES['human']['n_chrY_genes'], 137)
+        self.assertEqual(SEX_GENE_SOURCES['mouse']['n_chrY_genes'], 733)
+
+    def test_builtin_matches_reference_gtf(self):
+        for species, path in REFERENCES.items():
+            if not path.is_file():
+                self.skipTest('local 10x reference GTFs not available')
+            for key in ('gene_name', 'gene_id'):
+                with self.subTest(species=species, gene_key=key):
+                    self.assertEqual(sex_genes(species=species, gtf=path, gene_key=key),
+                                     sex_genes(species=species, gene_key=key))
+
+    def test_rejects_bad_inputs(self):
+        for kwargs in [dict(species='rat'), dict(gene_key='symbol'), dict(gene_key=None)]:
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                sex_genes(**kwargs)
+        with self.assertRaises(FileNotFoundError):
+            sex_genes(gtf=Path(self.tmp.name) / 'missing.gtf')
 
 
 if __name__ == '__main__':

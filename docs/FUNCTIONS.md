@@ -5093,7 +5093,7 @@ row_counts = build_gene_homology_db('HOM_MouseHumanSequence.rpt', 'HGNC_Alliance
 
 ### `sctidy.gene_positions`
 
-Gene chromosome, start, end and strand from a local reference GTF, and gene lists by chromosome. Nothing is downloaded; for Cell Ranger data use `genes/genes.gtf` of the reference the counts were made with (gene names change between reference releases).
+Gene chromosome, start, end and strand from a local reference GTF, gene lists by chromosome, and sex-linked genes. Nothing is downloaded; for Cell Ranger data use `genes/genes.gtf` of the reference the counts were made with (gene names change between reference releases).
 
 #### `add_gene_positions`
 
@@ -5141,7 +5141,30 @@ Returns the genes on the given chromosomes, in `var` order, from the column writ
 
 ```python
 from sctidy.gene_positions import genes_on_chromosomes
-sex_genes = genes_on_chromosomes(adata, 'chrY') + ['XIST', 'TSIX']
+chr_y = genes_on_chromosomes(adata, 'chrY')
+```
+
+#### `sex_genes`
+
+```python
+sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')
+```
+
+Sex-linked genes to keep out of highly variable gene selection: all chrY genes plus the X-inactivation genes (`XIST`/`TSIX` in human, `Xist`/`Tsix` in mouse). With `gtf=None` the built-in lists are returned, taken from the 10x Genomics references refdata-gex-GRCh38-2024-A (GENCODE v44, Ensembl 110: 137 chrY genes + 2) and refdata-gex-GRCm39-2024-A (GENCODE vM33, Ensembl 110: 733 chrY genes + 2) by `scripts/build_sex_gene_list.py`; the sources, GTF file names and SHA-256 are recorded in `sctidy._sex_genes_data.SEX_GENE_SOURCES`. With a GTF path, the same rule is applied to that file's `gene` records: genes on `chrY`/`Y` (GENCODE `_PAR_Y` copies of pseudoautosomal genes skipped) and the X-inactivation genes on `chrX`/`X`. Pass the GTF of the reference the counts were made with when it is not one of these two, because gene names change between releases.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `species` | `DEFAULT_SPECIES` | `'human'` (default) or `'mouse'`; selects the built-in list and the X-inactivation gene names. |
+| `gtf` | `None` | Local GTF path (`.gtf` or `.gtf.gz`). `None` uses the built-in list. |
+| `gene_key` | `'gene_name'` | Returned identifier: `'gene_name'` or `'gene_id'` (Ensembl version suffix removed, `ENSG00000129824.16` -> `ENSG00000129824`). |
+
+**Returns:** `list` of gene names or IDs: chrY genes in GTF order, then the X-inactivation genes; duplicates removed.
+
+**Example:**
+
+```python
+from sctidy.gene_positions import sex_genes
+excluded = sex_genes(species='human')
 ```
 
 ## Quality control, normalisation, integration and clustering

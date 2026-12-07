@@ -1622,6 +1622,12 @@
       "group_singletons": "group_singletons(ids, snn, *, group_singletons=True)"
     }
   },
+  "_sex_genes_data": {
+    "public": {},
+    "private": [],
+    "internal_from_imports": {},
+    "top_level_functions": {}
+  },
   "_singler_core": {
     "public": {
       "default_number": "num_labels",
@@ -2509,17 +2515,26 @@
   "gene_positions": {
     "public": {
       "add_gene_positions": "data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False",
-      "genes_on_chromosomes": "data, chromosomes, *, column='chromosome'"
+      "genes_on_chromosomes": "data, chromosomes, *, column='chromosome'",
+      "sex_genes": "*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name'"
     },
     "private": [
       "_bool",
       "_names",
       "_key",
-      "_read_gtf_genes"
+      "_read_gtf_genes",
+      "_sex_gene_records"
     ],
     "internal_from_imports": {
       "_api_utils": [
         "accepts_sctidy_object"
+      ],
+      "_sex_genes_data": [
+        "SEX_GENES"
+      ],
+      "_species": [
+        "DEFAULT_SPECIES",
+        "check_species"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
@@ -2528,7 +2543,8 @@
     },
     "top_level_functions": {
       "add_gene_positions": "add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)",
-      "genes_on_chromosomes": "genes_on_chromosomes(data, chromosomes, *, column='chromosome')"
+      "genes_on_chromosomes": "genes_on_chromosomes(data, chromosomes, *, column='chromosome')",
+      "sex_genes": "sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')"
     }
   },
   "gene_score_correlation": {
