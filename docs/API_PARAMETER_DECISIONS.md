@@ -1143,6 +1143,7 @@ No top-level public (non-underscore) functions.
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `fastq_workflow.run_omics_workflow` | `*`, `platform` [K], `sample_id` [K], `output_dir` [B], `run` [K], `return_result` [K], `reader_options` [K], `**kwargs` [K] |
+| `fastq_workflow.run_omics_workflow_batch` | `samples` [K], `*`, `platform` [K], `output_dir` [B], `run` [K], `return_result` [K], `on_error` [K], `reader_options` [K], `**kwargs` [K] |
 | `fastq_workflow.plan_cellranger_workflow` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [K], `*`, `cellranger` [K], `n_jobs` [R], `memory_gb` [K], `include_introns` [K], `chemistry` [K], `total_memory_gb` [K] |
 | `fastq_workflow.execute_cellranger_workflow` | `plan` [K], `*`, `run` [K] |
 | `fastq_workflow.import_cellranger_result` | `cellranger_dir` [K], `*`, `sample_id` [K], `matrix` [K] |

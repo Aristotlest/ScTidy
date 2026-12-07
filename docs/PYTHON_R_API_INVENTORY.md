@@ -1068,6 +1068,7 @@ Source: [fastq_workflow.py](../sctidy/fastq_workflow.py); package module.
 
 ```python
 run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)
+run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)
 plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)
 execute_cellranger_workflow(plan, *, run=False)
 import_cellranger_result(cellranger_dir, *, sample_id, matrix)

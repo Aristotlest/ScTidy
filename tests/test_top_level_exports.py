@@ -11,6 +11,7 @@ import sctidy
 MAINLINE = {
     'ScTidyObject': 'sctidy.sc_tidy_object',
     'run_omics_workflow': 'sctidy.fastq_workflow',
+    'run_omics_workflow_batch': 'sctidy.fastq_workflow',
     'fastq_to_object': 'sctidy.fastq_workflow',
     'find_10x_sample_paths': 'sctidy.object_io',
     'load_10x_samples': 'sctidy.object_io',

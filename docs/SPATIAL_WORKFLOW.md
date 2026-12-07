@@ -52,6 +52,11 @@ and preserve vendor logs/native outputs. Cell Ranger dispatch here is count-only
 (it does not implicitly run velocyto). Stereo-seq runs SAW 8.3 `saw count` and
 always validates the selected GEF before reporting `validated`.
 
+`run_omics_workflow_batch(samples, platform=..., output_dir=..., **shared)`
+plans every sample first, then runs them sequentially; it returns one dict with
+`platform`, `status`, `samples` (per-sample results above) and `failed`
+(`on_error='continue'` records failures instead of raising).
+
 Examples (platform-specific required arguments omitted here for brevity):
 `result = run_omics_workflow(platform='single_cell', sample_id=..., output_dir=..., fastq_dir=..., transcriptome=...)`;
 `result = run_omics_workflow(platform='visium', sample_id=..., output_dir=..., fastq_dir=..., transcriptome=..., slide=..., area=..., image=...)`;

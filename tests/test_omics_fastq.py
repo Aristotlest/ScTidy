@@ -3,9 +3,10 @@ import copy
 from pathlib import Path
 import sys
 
+import pandas as pd
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sctidy.fastq_workflow import run_omics_workflow
+from sctidy.fastq_workflow import run_omics_workflow, run_omics_workflow_batch
 from sctidy.sc_tidy_object import ScTidyObject
 from test_spatial_fastq import inputs, executable, saw_inputs, synthetic_saw, PYTHON
 from test_spatial_io import fixture_10x, snapshot
@@ -191,3 +192,94 @@ def test_zero_exit_invalid_counts_not_success(tmp_path):
     with pytest.raises(RuntimeError, match='output validation failed'):
         run_omics_workflow(platform='single_cell', run=True, **kw)
     assert (kw['output_dir'] / 'logs' / 's_cellranger_count.log').is_file()
+
+
+def batch_inputs(root, extra=('t',)):
+    kw = prepare(root, 'single_cell')
+    kw.pop('sample_id')
+    for sid in extra:
+        for lane in (1, 2):
+            for r in (1, 2):
+                (kw['fastq_dir'] / f'{sid}_S2_L{lane:03d}_R{r}_001.fastq.gz').touch()
+    return kw
+
+
+def test_batch_plan_matches_single_calls_without_writes(tmp_path):
+    kw = batch_inputs(tmp_path)
+    before = snapshot(tmp_path)
+    out = run_omics_workflow_batch(['s', 't'], platform='single_cell', **kw)
+    assert set(out) == {'platform', 'status', 'samples', 'failed'}
+    assert (out['platform'], out['status'], out['failed']) == ('single_cell', 'planned', {})
+    assert list(out['samples']) == ['s', 't']
+    for sid, plan in out['samples'].items():
+        assert plan == run_omics_workflow(platform='single_cell', sample_id=sid, **kw)
+        assert plan['status'] == 'planned' and plan['result'] is None
+    assert snapshot(tmp_path) == before and not kw['output_dir'].exists()
+    frame = pd.DataFrame({'sample_id': ['s', 't'], 'chemistry': ['SC3Pv3', None]})
+    by_frame = run_omics_workflow_batch(frame, platform='single_cell', **kw)
+    by_dict = run_omics_workflow_batch({'s': {'chemistry': 'SC3Pv3'}, 't': None}, platform='single_cell', **kw)
+    assert by_frame == by_dict
+    chem = {sid: r['workflow']['chemistry'] for sid, r in by_frame['samples'].items()}
+    assert chem == {'s': 'SC3Pv3', 't': 'auto'}
+
+
+def test_batch_runs_samples_sequentially(tmp_path):
+    kw = batch_inputs(tmp_path)
+    source = fixture_10x(tmp_path / 'source')
+    kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
+    out = run_omics_workflow_batch(('s', 't'), platform='single_cell', run=True, return_result=True, **kw)
+    assert out['status'] == 'completed' and out['failed'] == {}
+    for sid in ('s', 't'):
+        one = out['samples'][sid]
+        assert one['status'] == 'validated' and isinstance(one['result'], ScTidyObject)
+        assert one['result'].adata.layers['counts'].sum() == 6
+        assert Path(one['outputs']['run_dir']).name == sid
+    assert not list(tmp_path.rglob('*.h5ad'))
+
+
+def test_batch_planning_failure_runs_nothing(tmp_path):
+    kw = batch_inputs(tmp_path)
+    source = fixture_10x(tmp_path / 'source')
+    kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
+    with pytest.raises(ValueError, match=r'planning failed; no sample was run:\n  absent:'):
+        run_omics_workflow_batch(['s', 'absent'], platform='single_cell', run=True, **kw)
+    assert not kw['output_dir'].exists()
+
+
+def test_batch_on_error(tmp_path):
+    kw = batch_inputs(tmp_path)
+    source = fixture_10x(tmp_path / 'source')
+    (tmp_path / 'ok').mkdir()
+    (tmp_path / 'bad').mkdir()
+    samples = {'s': {'cellranger': str(synthetic_cellranger(tmp_path / 'ok', source))},
+               't': {'cellranger': str(synthetic_cellranger(tmp_path / 'bad', source, mode='fail'))}}
+    with pytest.warns(UserWarning, match="sample 't' failed and was skipped"):
+        out = run_omics_workflow_batch(samples, platform='single_cell', run=True, on_error='continue', **kw)
+    assert out['status'] == 'partial' and list(out['samples']) == ['s']
+    assert list(out['failed']) == ['t'] and out['failed']['t'].startswith('RuntimeError')
+    assert out['samples']['s']['result'] is None
+    kw['output_dir'] = tmp_path / 'second'
+    with pytest.raises(RuntimeError, match=r"sample 't' failed after 1 completed sample\(s\) \['s'\]"):
+        run_omics_workflow_batch(samples, platform='single_cell', run=True, **kw)
+
+
+def test_batch_rejects_bad_inputs(tmp_path):
+    kw = batch_inputs(tmp_path)
+    cases = [
+        ([], {}, ValueError, 'empty'),
+        (['s', 's'], {}, ValueError, 'duplicated'),
+        (['s', 1], {}, ValueError, 'nonempty str'),
+        ('s', {}, TypeError, 'samples must be'),
+        ({'s': ['x']}, {}, TypeError, 'per-sample'),
+        ({'s': {'output_dir': 'x'}}, {}, ValueError, 'cannot set'),
+        ({'s': {'chemistry': 'SC3Pv3'}}, {'chemistry': 'SC3Pv2'}, ValueError, 'both per sample'),
+        (pd.DataFrame({'id': ['s']}), {}, ValueError, "'sample_id' column"),
+        (['s'], {'on_error': 'skip'}, ValueError, 'on_error'),
+        (['s'], {'run': 1}, ValueError, 'bool'),
+        (['s'], {'platform': 'auto'}, ValueError, 'explicitly'),
+    ]
+    for samples, extra, error, match in cases:
+        options = {'platform': 'single_cell', **kw, **extra}
+        with pytest.raises(error, match=match):
+            run_omics_workflow_batch(samples, **options)
+    assert not kw['output_dir'].exists()

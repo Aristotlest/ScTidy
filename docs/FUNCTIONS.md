@@ -87,6 +87,37 @@ result = run_omics_workflow(platform='single_cell', sample_id='PBMC1', output_di
                             fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A')
 ```
 
+#### `run_omics_workflow_batch`
+
+```python
+run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)
+```
+
+Runs `run_omics_workflow` for several samples of one platform. Every sample is planned first, so a sample with missing FASTQs or invalid parameters fails before any vendor tool starts; the samples then run one after another (vendor tools already use many cores, so they are not run in parallel). Each sample gets its own `<output_dir>/<sample_id>` run directory.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `samples` | — | A list of sample IDs (all other parameters shared; for Cell Ranger one `fastq_dir` can hold every sample because FASTQ files are selected by the `<sample_id>_S..` prefix), a `{sample_id: dict}` mapping of per-sample parameters (`None` for none), or a DataFrame with a `sample_id` column whose other columns are per-sample parameters (missing cells are left unset). |
+| `platform` | — | Required; as in `run_omics_workflow`, shared by all samples. |
+| `output_dir` | — | Output directory shared by all samples. |
+| `run` | `False` | Bool. `False` returns the plans only. |
+| `return_result` | `False` | Bool. When `True` together with `run=True`, every sample result holds its `ScTidyObject`. |
+| `on_error` | `'raise'` | `'raise'` stops at the first failed sample with a `RuntimeError` naming it and the completed samples; `'continue'` warns, records the error in `failed` and goes on. Outputs of completed samples are kept in both cases. |
+| `reader_options` | `None` | As in `run_omics_workflow`, shared by all samples. |
+| `**kwargs` | — | Parameters of the selected workflow shared by all samples. A parameter set both here and per sample raises an error. |
+
+**Returns:** `dict` with keys `platform`, `status` (`'planned'`, `'completed'`, `'partial'` or `'failed'`), `samples` (`{sample_id: run_omics_workflow result}` in input order, successful samples only) and `failed` (`{sample_id: error message}`).
+
+**Example:**
+
+```python
+from sctidy.fastq_workflow import run_omics_workflow_batch
+batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='single_cell', output_dir='runs/',
+                                 fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A',
+                                 run=True, return_result=True)
+adatas = {sid: r['result'].adata for sid, r in batch['samples'].items()}
+```
+
 #### `plan_cellranger_workflow`
 
 ```python

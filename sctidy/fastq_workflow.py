@@ -8,7 +8,7 @@ from scipy import sparse
 import anndata as ad
 from sctidy.starsolo_workflow import plan_starsolo_workflow, run_starsolo, read_starsolo_velocity
 from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan_fields
-from sctidy._threads import single_threaded
+from sctidy._threads import single_threaded, SKIP_PACKAGE_FRAMES
 from sctidy import _vendor_env
 
 
@@ -179,6 +179,135 @@ def run_omics_workflow(
         'reader_options': options,
         'result': result,
     }
+
+
+_BATCH_RESERVED = ('platform', 'sample_id', 'output_dir', 'run', 'return_result', 'reader_options')
+
+
+def _batch_samples(samples):
+    """Normalise ``samples`` to an ordered ``{sample_id: per-sample kwargs}`` dict."""
+    if isinstance(samples, pd.DataFrame):
+        if 'sample_id' not in samples.columns:
+            raise ValueError("samples DataFrame needs a 'sample_id' column")
+        rows = []
+        for record in samples.to_dict('records'):
+            sid = record.pop('sample_id')
+            # Missing cells mean "not set for this sample", not a NaN argument.
+            rows.append((sid, {k: v for k, v in record.items() if not (v is None or (np.isscalar(v) and pd.isna(v)))}))
+    elif isinstance(samples, dict):
+        rows = []
+        for sid, extra in samples.items():
+            if extra is None:
+                extra = {}
+            if not isinstance(extra, dict):
+                raise TypeError(f'samples[{sid!r}] must be a dict of per-sample parameters or None')
+            rows.append((sid, dict(extra)))
+    elif isinstance(samples, (list, tuple, pd.Index, pd.Series)):
+        rows = [(sid, {}) for sid in samples]
+    else:
+        raise TypeError('samples must be a list of sample IDs, a {sample_id: dict} mapping or a DataFrame')
+    if not rows:
+        raise ValueError('samples is empty')
+    out = {}
+    for sid, extra in rows:
+        if not isinstance(sid, str) or not sid:
+            raise ValueError(f'sample IDs must be nonempty str, got {sid!r}')
+        if sid in out:
+            raise ValueError(f'duplicated sample ID {sid!r}')
+        bad = sorted(set(extra) & set(_BATCH_RESERVED))
+        if bad:
+            raise ValueError(f'per-sample parameters cannot set {bad} (sample {sid!r}); pass them once')
+        out[sid] = extra
+    return out
+
+
+@single_threaded
+def run_omics_workflow_batch(
+    samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None,
+    **kwargs,
+):
+    """Run run_omics_workflow for several samples, one after another.
+
+    Every sample is planned first, so an invalid sample fails before any vendor
+    tool starts. Samples then run sequentially into output_dir. kwargs are
+    shared by all samples; per-sample parameters come from samples and may not
+    repeat a shared one.
+
+    Parameters
+    ----------
+    samples : required
+        A list of sample IDs (all other parameters shared; for Cell Ranger one ``fastq_dir`` can
+        hold every sample because FASTQ files are selected by the ``<sample_id>_S..`` prefix), a
+        ``{sample_id: dict}`` mapping of per-sample parameters (``None`` for none), or a DataFrame
+        with a ``sample_id`` column whose other columns are per-sample parameters (missing cells
+        are left unset).
+    platform : required
+        Required; as in ``run_omics_workflow``, shared by all samples.
+    output_dir : required
+        Output directory shared by all samples.
+    run : default False
+        Bool. ``False`` returns the plans only.
+    return_result : default False
+        Bool. When ``True`` together with ``run=True``, every sample result holds its
+        ``ScTidyObject``.
+    on_error : default 'raise'
+        ``'raise'`` stops at the first failed sample with a ``RuntimeError`` naming it and the
+        completed samples; ``'continue'`` warns, records the error in ``failed`` and goes on.
+        Outputs of completed samples are kept in both cases.
+    reader_options : default None
+        As in ``run_omics_workflow``, shared by all samples.
+    **kwargs
+        Parameters of the selected workflow shared by all samples. A parameter set both here and
+        per sample raises an error.
+
+    Returns
+    -------
+    ``dict`` with keys ``platform``, ``status`` (``'planned'``, ``'completed'``, ``'partial'`` or
+    ``'failed'``), ``samples`` (``{sample_id: run_omics_workflow result}`` in input order,
+    successful samples only) and ``failed`` (``{sample_id: error message}``).
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import run_omics_workflow_batch
+    >>> batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='single_cell', output_dir='runs/',
+    ...                                  fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A',
+    ...                                  run=True, return_result=True)
+    >>> adatas = {sid: r['result'].adata for sid, r in batch['samples'].items()}
+    """
+    if on_error not in ('raise', 'continue'):
+        raise ValueError("on_error must be 'raise' or 'continue'")
+    if type(run) is not bool or type(return_result) is not bool:
+        raise ValueError('run and return_result must be bool')
+    table = _batch_samples(samples)
+    for sid, extra in table.items():
+        clash = sorted(set(extra) & set(kwargs))
+        if clash:
+            raise ValueError(f'sample {sid!r} sets {clash} both per sample and as shared parameters')
+    common = dict(platform=platform, output_dir=output_dir, reader_options=reader_options)
+    plans, problems = {}, []
+    for sid, extra in table.items():
+        try:
+            plans[sid] = run_omics_workflow(sample_id=sid, run=False, **common, **kwargs, **extra)
+        except Exception as exc:
+            problems.append(f'{sid}: {type(exc).__name__}: {exc}')
+    if problems:
+        raise ValueError('planning failed; no sample was run:\n  ' + '\n  '.join(problems))
+    if not run:
+        return {'platform': platform, 'status': 'planned', 'samples': plans, 'failed': {}}
+    done, failed = {}, {}
+    for sid, extra in table.items():
+        try:
+            done[sid] = run_omics_workflow(sample_id=sid, run=True, return_result=return_result,
+                                           **common, **kwargs, **extra)
+        except Exception as exc:
+            if on_error == 'raise':
+                raise RuntimeError(f'sample {sid!r} failed after {len(done)} completed sample(s) '
+                                   f'{list(done)}; outputs retained') from exc
+            failed[sid] = f'{type(exc).__name__}: {exc}'
+            warnings.warn(f'sample {sid!r} failed and was skipped: {failed[sid]}', UserWarning,
+                          skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    status = 'completed' if not failed else 'partial' if done else 'failed'
+    return {'platform': platform, 'status': status, 'samples': done, 'failed': failed}
 
 
 def _plan_count(

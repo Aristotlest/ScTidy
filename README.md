@@ -117,6 +117,22 @@ upstream = st.run_omics_workflow(
 adata = upstream["result"].adata
 ```
 
+Several samples run one after another with `run_omics_workflow_batch`; every
+sample is planned (FASTQs found, parameters checked) before the first one runs:
+
+```python
+batch = st.run_omics_workflow_batch(
+    ["donorA", "donorB", "donorC"],   # FASTQs named donorA_S1_L001_R1_001.fastq.gz, ...
+    platform="single_cell",
+    output_dir="runs/",
+    fastq_dir="fastq/",
+    transcriptome="refdata-gex-GRCh38-2024-A",
+    run=True,
+    return_result=True,
+)
+adatas = {sid: r["result"].adata for sid, r in batch["samples"].items()}
+```
+
 | `platform` | Tool run by ScTidy | Result in AnnData |
 | --- | --- | --- |
 | `"single_cell"` | Cell Ranger (or STARsolo via `fastq_to_object`) | counts; STARsolo adds spliced/unspliced layers |
