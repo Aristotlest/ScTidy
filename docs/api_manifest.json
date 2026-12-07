@@ -3795,7 +3795,11 @@
       "_dtype",
       "_table_lines",
       "_signature",
-      "_type_tag"
+      "_dtype_name",
+      "_cells",
+      "_display_width",
+      "_pad",
+      "_box_chars"
     ],
     "internal_from_imports": {},
     "top_level_functions": {

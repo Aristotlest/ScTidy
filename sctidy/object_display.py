@@ -4,6 +4,7 @@ import inspect as _inspect
 import itertools as _itertools
 import sys as _sys
 import types as _types
+import unicodedata as _unicodedata
 
 __all__ = ['glimpse', 'peek']
 
@@ -217,38 +218,71 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
     return None
 
 
-def _type_tag(series):
-    """Short column type tag shown under the column name (tibble-like)."""
-    dtype = series.dtype
+def _dtype_name(dtype, values=None):
+    """Polars-style dtype name shown under the column name (``str``, ``i64``, ``f64``, ``cat`` ...)."""
     if _loaded(dtype, 'pandas', 'CategoricalDtype'):
-        return '<ord>' if dtype.ordered else '<fct>'
+        return 'cat (ordered)' if dtype.ordered else 'cat'
     kind = getattr(dtype, 'kind', 'O')
+    size = getattr(dtype, 'itemsize', None)
     if kind == 'b':
-        return '<lgl>'
-    if kind in 'iu':
-        return '<int>'
-    if kind == 'f':
-        return '<dbl>'
+        return 'bool'
+    if kind in 'iuf' and size:
+        return {'i': 'i', 'u': 'u', 'f': 'f'}[kind] + str(8 * size)
     if kind == 'c':
-        return '<cpl>'
-    if kind == 'M':
-        return '<dttm>'
-    if kind == 'm':
-        return '<drtn>'
+        return 'complex'
+    if kind in 'Mm':
+        unit = str(dtype).split('[', 1)[1].rstrip(']') if '[' in str(dtype) else 'ns'
+        return ('datetime[' if kind == 'M' else 'duration[') + unit + ']'
     if _loaded(dtype, 'pandas', 'StringDtype'):
-        return '<chr>'
+        return 'str'
     if kind == 'O':
         infer = _sys.modules['pandas'].api.types.infer_dtype
-        return '<chr>' if infer(series, skipna=True) == 'string' else '<obj>'
-    return '<' + _clip(str(dtype), 12) + '>'
+        return 'str' if values is not None and infer(values, skipna=True) in ('string', 'empty') else 'object'
+    return _clip(str(dtype), 16)
+
+
+def _cells(series, shown, cell):
+    """Display strings of the first ``shown`` values; missing values print as ``null``."""
+    if not shown:
+        return []
+    pd = _sys.modules['pandas']
+    missing = [v is None or (pd.api.types.is_scalar(v) and bool(pd.isna(v))) for v in series]
+    if _loaded(series.dtype, 'pandas', 'CategoricalDtype'):
+        series = series.astype(object)   # to_string would append a Categories footer
+    text = series.to_string(index=False, header=False, na_rep='null').split('\n')[:shown]
+    return [_clip('null' if gone else v.strip(), cell) for v, gone in zip(text, missing)]
+
+
+def _display_width(text):
+    """Terminal columns of ``text``: wide (e.g. CJK) characters count 2, combining marks 0."""
+    return sum(0 if _unicodedata.combining(c) else 2 if _unicodedata.east_asian_width(c) in 'WF' else 1
+               for c in text)
+
+
+def _pad(text, size):
+    return text + ' ' * (size - _display_width(text))
+
+
+def _box_chars():
+    """Box-drawing characters, or ASCII when stdout cannot encode them."""
+    fancy = dict(h='\u2500', v='\u2502', sep='\u2506', tl='\u250c', tm='\u252c', tr='\u2510',
+                 ml='\u255e', mm='\u256a', mr='\u2561', hh='\u2550', bl='\u2514', bm='\u2534',
+                 br='\u2518', dots='\u2026')
+    encoding = getattr(_sys.stdout, 'encoding', None)
+    if not encoding:            # text buffers (StringIO, notebook capture) accept any character
+        return fancy
+    try:
+        ''.join(fancy.values()).encode(encoding)
+        return fancy
+    except (LookupError, UnicodeEncodeError):
+        return dict(h='-', v='|', sep='|', tl='+', tm='+', tr='+', ml='+', mm='+', mr='+', hh='=',
+                    bl='+', bm='+', br='+', dots='...')
 
 
 def peek(obj, *, n=10, max_columns=20, width=100):
-    """Print the first ``n`` rows of a DataFrame with a type row under the header; return None.
+    """Print the first ``n`` rows of a DataFrame as a polars-style table; return None.
 
     Display only: no mutation, saving or display hooks. A Series is shown as one column.
-    Type tags: <chr> text, <int> integer, <dbl> float, <lgl> boolean, <fct>/<ord>
-    categorical, <dttm> datetime, <drtn> timedelta, <cpl> complex, <obj> mixed objects.
 
     Parameters
     ----------
@@ -281,36 +315,68 @@ def peek(obj, *, n=10, max_columns=20, width=100):
     elif not _loaded(obj, 'pandas', 'DataFrame'):
         raise TypeError('peek shows a pandas DataFrame or Series; got ' + _type_name(obj) +
                         ' (use glimpse for other objects, or pass e.g. adata.obs)')
+    pd = _sys.modules['pandas']
+    box = _box_chars()
     n_rows, n_cols = obj.shape
     head = obj.iloc[:n]
     shown = len(head)
+    more_rows = n_rows > shown
     cell = max(10, width // 3)
-    index = [_clip(str(v), cell) for v in head.index]
-    index_width = max([len(v) for v in index] + [0])
-    columns, used = [], index_width
-    for position in range(min(n_cols, max_columns)):
+
+    def column(label, dtype, values):
+        return (label, dtype, values, max([_display_width(label), len(dtype), 3]
+                                          + [_display_width(v) for v in values]))
+
+    columns = []
+    index = obj.index
+    default_index = (isinstance(index, pd.RangeIndex) and index.start == 0 and index.step == 1
+                     and index.name is None)
+    if not default_index:   # meaningful row labels (e.g. cell IDs) are shown as the first column
+        labels = head.index.to_series(index=range(shown))
+        name = '' if index.name is None else _clip(str(index.name), cell)
+        columns.append(column(name, _dtype_name(index.dtype, index[:n]), _cells(labels, shown, cell)))
+    # Room for the frame borders and, when columns are cut, one ellipsis column.
+    used = 1 + sum(size + 3 for *_, size in columns)
+    reserve = len(box['dots']) + 3
+    limit = min(n_cols, max_columns)
+    for position in range(limit):
         series = head.iloc[:, position]
-        if _loaded(series.dtype, 'pandas', 'CategoricalDtype'):
-            series = series.astype(object)   # to_string would append a Categories footer
-        values = (series.to_string(index=False, header=False).split('\n')[:shown] if shown else [])
-        values = [_clip(v.strip(), cell) for v in values]
-        label = _clip(str(obj.columns[position]), cell)
-        tag = _type_tag(obj.iloc[:, position])
-        size = max([len(label), len(tag)] + [len(v) for v in values])
-        if columns and used + 1 + size > width:
+        candidate = column(_clip(str(obj.columns[position]), cell),
+                           _dtype_name(obj.dtypes.iloc[position], obj.iloc[:, position]),
+                           _cells(series, shown, cell))
+        last = position == n_cols - 1
+        if columns and used + candidate[3] + 3 + (0 if last else reserve) > width:
             break
-        columns.append((label, tag, values, size))
-        used += 1 + size
-    print('# DataFrame: ' + str(n_rows) + ' x ' + str(n_cols))
-    print(' ' * index_width + ''.join(' ' + label.rjust(size) for label, _, _, size in columns))
-    print(' ' * index_width + ''.join(' ' + tag.rjust(size) for _, tag, _, size in columns))
-    for row in range(shown):
-        print(index[row].ljust(index_width) +
-              ''.join(' ' + values[row].rjust(size) for _, _, values, size in columns))
-    if n_rows > shown:
-        print('# ... ' + str(n_rows - shown) + ' more rows')
-    if len(columns) < n_cols:
-        rest = [str(c) for c in obj.columns[len(columns):len(columns) + max_columns]]
-        more = ', '.join(rest) + (', ...' if n_cols - len(columns) > max_columns else '')
-        print(_clip('# ... ' + str(n_cols - len(columns)) + ' more columns: ' + more, width))
+        columns.append(candidate)
+        used += candidate[3] + 3
+    n_data = len(columns) - (0 if default_index else 1)
+    cut_columns = n_data < n_cols
+    if cut_columns:
+        dots = box['dots']
+        columns.append((dots, '', [dots] * shown, len(dots)))
+
+    def line(left, mid, right, fill):
+        return left + mid.join(fill * (size + 2) for *_, size in columns) + right
+
+    def row(texts):
+        return box['v'] + box['sep'].join(' ' + _pad(t, size) + ' '
+                                          for t, (*_, size) in zip(texts, columns)) + box['v']
+
+    print('shape: (' + str(n_rows) + ', ' + str(n_cols) + ')')
+    print(line(box['tl'], box['tm'], box['tr'], box['h']))
+    print(row([label for label, *_ in columns]))
+    print(row(['---' if dtype else '' for _, dtype, *_ in columns]))
+    print(row([dtype for _, dtype, *_ in columns]))
+    print(line(box['ml'], box['mm'], box['mr'], box['hh']))
+    for r in range(shown):
+        print(row([values[r] for _, _, values, _ in columns]))
+    if more_rows:
+        print(row([box['dots']] * len(columns)))
+    print(line(box['bl'], box['bm'], box['br'], box['h']))
+    if more_rows:
+        print('# ' + str(n_rows - shown) + ' more rows')
+    if cut_columns:
+        rest = [str(c) for c in obj.columns[n_data:n_data + max_columns]]
+        more = ', '.join(rest) + (', ...' if n_cols - n_data > max_columns else '')
+        print(_clip('# ' + str(n_cols - n_data) + ' more columns: ' + more, width))
     return None

@@ -30,11 +30,11 @@ class PandasPeekMethodTests(unittest.TestCase):
             with contextlib.redirect_stdout(function):
                 peek(df, n=args[0] if args else kwargs.get('n', 10), width=kwargs.get('width', 100))
             self.assertEqual(method.getvalue(), function.getvalue())
-            self.assertIn('<int>', method.getvalue())
+            self.assertIn('i64', method.getvalue())
         series = io.StringIO()
         with contextlib.redirect_stdout(series):
             df['b'].peek()
-        self.assertIn('<chr>', series.getvalue())
+        self.assertIn('str', series.getvalue())
         with self.assertRaises(ValueError):
             df.peek(0)
 

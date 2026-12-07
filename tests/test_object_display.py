@@ -9,6 +9,7 @@ import subprocess
 import sys
 import textwrap
 import types
+import unicodedata
 import unittest
 from unittest.mock import patch
 
@@ -278,6 +279,11 @@ def peek_text(obj, **kwargs):
     return buffer.getvalue().splitlines()
 
 
+def cells(line):
+    """Cell texts of one table row (box characters stripped)."""
+    return [c.strip() for c in line.strip('\u2502').split('\u2506')]
+
+
 @unittest.skipIf(pd is None or np is None, 'pandas unavailable')
 class PeekTests(unittest.TestCase):
     def frame(self):
@@ -289,32 +295,59 @@ class PeekTests(unittest.TestCase):
             'cnt': pd.array([1, None, 3] * 5, dtype='Int64'), 'mix': [1, 'x', 2.0] * 5,
             'when': pd.to_datetime(['2020-01-01'] * 15)})
 
-    def test_type_row_first_rows_and_no_mutation(self):
+    def test_box_layout_dtype_row_and_no_mutation(self):
         df = self.frame()
         before = df.copy(deep=True)
-        lines = peek_text(df)
-        self.assertEqual(lines[0], '# DataFrame: 15 x 9')
-        self.assertEqual(lines[1].split(), list(df.columns))
-        self.assertEqual(lines[2].split(), ['<chr>', '<int>', '<dbl>', '<lgl>', '<fct>', '<ord>',
-                                            '<int>', '<obj>', '<dttm>'])
-        self.assertEqual(len(lines), 3 + 10 + 1)
-        self.assertEqual(lines[3].split()[:3], ['0', 'TP53', '0'])
-        self.assertEqual(lines[-1], '# ... 5 more rows')
+        lines = peek_text(df, width=200)
+        self.assertEqual(lines[0], 'shape: (15, 9)')
+        self.assertTrue(lines[1].startswith('\u250c') and lines[-2].startswith('\u2514'))
+        self.assertEqual(cells(lines[2]), list(df.columns))
+        self.assertEqual(set(cells(lines[3])), {'---'})
+        self.assertEqual(cells(lines[4]), ['str', 'i64', 'f64', 'bool', 'cat', 'cat (ordered)', 'i64',
+                                           'object', 'datetime[ns]'])
+        self.assertTrue(lines[5].startswith('\u255e'))
+        self.assertEqual(cells(lines[6])[:3], ['TP53', '0', '0.000000'])
+        self.assertEqual(cells(lines[8])[0], 'null')               # None
+        self.assertEqual(cells(lines[7])[6], 'null')               # pd.NA in Int64
+        self.assertEqual(set(cells(lines[16])), {'\u2026'})        # row ellipsis
+        self.assertEqual(lines[-1], '# 5 more rows')
+        self.assertEqual(len(lines), 6 + 10 + 1 + 1 + 1)
+        self.assertEqual(len({len(line) for line in lines[1:-1]}), 1)   # straight right border
         pd.testing.assert_frame_equal(df, before)
-        self.assertEqual(len(peek_text(df, n=3)), 3 + 3 + 1)
-        self.assertEqual(len(peek_text(df, n=20)), 3 + 15)
+        self.assertEqual(len(peek_text(df, n=3, width=200)), 6 + 3 + 1 + 1 + 1)
+        self.assertEqual(len(peek_text(df, n=20, width=200)), 6 + 15 + 1)
 
-    def test_width_limit_series_and_empty(self):
+    def test_width_limit_series_index_and_empty(self):
         df = self.frame()
         lines = peek_text(df, width=40)
         self.assertTrue(all(len(line) <= 40 for line in lines))
-        self.assertTrue(lines[-1].startswith('# ... 3 more columns: cnt, mix, when'))
-        self.assertEqual(peek_text(df, max_columns=2)[1].split(), ['gene', 'n'])
+        self.assertEqual(cells(lines[2])[-1], '\u2026')                 # cut-off column marker
+        self.assertTrue(lines[-1].startswith('# 5 more columns: kind, stage'))
+        self.assertEqual(cells(peek_text(df, max_columns=2, width=200)[2]), ['gene', 'n', '\u2026'])
         series = peek_text(df['score'], n=2)
-        self.assertEqual(series[1:3], ['     score', '     <dbl>'])
-        empty = peek_text(df.iloc[:0])
-        self.assertEqual(len(empty), 3)
-        self.assertEqual(empty[2].split()[0], '<obj>')
+        self.assertEqual([cells(series[i]) for i in (2, 4)], [['score'], ['f64']])
+        named = df.set_index(pd.Index([f'cell{i}' for i in range(15)], name='cell_id'))
+        table = peek_text(named, n=2, width=200)
+        self.assertEqual(cells(table[2])[:2], ['cell_id', 'gene'])
+        self.assertEqual(cells(table[6])[0], 'cell0')
+        empty = peek_text(df.iloc[:0], width=200)
+        self.assertEqual(len(empty), 7)
+        self.assertEqual(cells(empty[4])[0], 'str')
+
+    def test_wide_characters_keep_borders_aligned(self):
+        lines = peek_text(pd.DataFrame({'\u6837\u672c': ['\u809d\u764c', 'ok']}))
+        widths = {sum(2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in line)
+                  for line in lines[1:]}
+        self.assertEqual(len(widths), 1)
+
+    def test_ascii_fallback_for_non_unicode_terminals(self):
+        raw = io.BytesIO()
+        stream = io.TextIOWrapper(raw, encoding='ascii')
+        with contextlib.redirect_stdout(stream):
+            peek(self.frame(), n=2)
+        stream.flush()
+        lines = raw.getvalue().decode('ascii').splitlines()
+        self.assertTrue(lines[1].startswith('+-') and lines[2].startswith('| gene'))
 
     def test_arguments(self):
         for kwargs in ({'n': True}, {'n': 1.0}, {'width': '80'}):
