@@ -787,8 +787,11 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     log_cols, fixed_thresholds), obj_filtered, qc_table, outlier_cells, thresholds,
     summary_table, metric_summary_table, batch_summary_table (None without
     batch_column) and plots {scatter, violin, density, overview_before,
-    overview_after} (plotnine; the overviews share axes so the QC change is
-    visible). R's printed preview
+    overview_after, overview_before_all, overview_after_all} (plotnine).
+    overview_before/overview_after hold one QC overview per sample
+    ({sample_id: figure}, that sample's cutoffs, before and after on shared
+    axes); the *_all figures pool all samples as in R. pct_mt is drawn on a
+    square-root axis labelled in percent (display only). R's printed preview
     (``verbose``) and file outputs (output_directory/prefix/save_plot/
     save_table/plot size) are not part of this API: use preview_qc_mad and
     save explicitly.
@@ -832,17 +835,22 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
     ``None`` for an open side), ``obj_filtered``, ``qc_table``, ``outlier_cells``, ``thresholds``
     (as in ``filter_qc_mad``), ``summary_table``, ``metric_summary_table``, ``batch_summary_table``
-    (``None`` without ``batch_column``) and ``plots`` (dict with plotnine ``scatter``, ``violin``,
-    ``density`` and the ``plot_qc_overview`` compositions ``overview_before``/``overview_after`` on
-    shared axes).
+    (``None`` without ``batch_column``) and ``plots``: plotnine ``scatter``, ``violin``,
+    ``density``; ``overview_before`` and ``overview_after``, each ``{sample_id: plot_qc_overview
+    figure}`` per ``batch_column`` level as ``str`` (one entry keyed ``sample_name`` when
+    ``batch_column`` is ``None``; ``overview_after`` is ``None`` for a sample with no cells left),
+    drawn with that sample's cutoffs and with before/after on shared axes; ``overview_before_all``
+    and ``overview_after_all`` pool all samples on shared axes. ``pct_mt`` is drawn on a
+    square-root axis in all overviews.
 
     Examples
     --------
     >>> from sctidy.sc_qc_filter import run_qc_report
     >>> qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
+    >>> qc_report['plots']['overview_after']['donorA']
     """
     from sctidy.sc_qc_plotting import (prepare_qc_plots, plot_qc_scatter, plot_qc_metrics,
-                                       plot_qc_overview, _overview_limits)
+                                       plot_qc_overview, _overview_limits, _sqrt_display)
     if not isinstance(sample_name, str) or not sample_name:
         raise ValueError('sample_name must be one non-empty string')
     _positive_real(n_mads, 'n_mads')
@@ -902,13 +910,45 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     overview_columns = list(dict.fromkeys(metrics + [scatter_x, scatter_y, 'pct_mt']))
     overview_log = list(dict.fromkeys(list(log_columns) + [c for c in overview_columns
                                                            if re.match(r'^n(Count|Feature)_', c)]))
+    # pct_mt is drawn on a square-root axis (display only), decided once on the
+    # unfiltered cells so every before/after figure uses the same scale.
     thresholds = res['thresholds']
-    overview_args = dict(qc_columns=metrics, log_columns=overview_log, thresholds=thresholds,
-                         batch_column=batch_column, scatter_x=scatter_x, scatter_y=scatter_y,
-                         metric_limits=_overview_limits(a.obs, overview_columns, overview_log, thresholds))
-    plots['overview_before'] = plot_qc_overview(a, title=f'{sample_name}: before QC', **overview_args)
-    plots['overview_after'] = plot_qc_overview(res['obj_filtered'], title=f'{sample_name}: after QC',
-                                                      **overview_args)
+    overview_sqrt = _sqrt_display(a.obs, ['pct_mt'], overview_log)
+    shared = dict(qc_columns=metrics, log_columns=overview_log, sqrt_columns=overview_sqrt,
+                  scatter_x=scatter_x, scatter_y=scatter_y)
+
+    def limits(obs, thr):
+        return _overview_limits(obs, overview_columns, overview_log, thr, overview_sqrt)
+
+    after = _r_native(res['obj_filtered'])
+    plots['overview_before_all'] = plot_qc_overview(
+        a, title=f'{sample_name}: before QC', thresholds=thresholds, batch_column=batch_column,
+        metric_limits=limits(a.obs, thresholds), **shared)
+    plots['overview_after_all'] = plot_qc_overview(
+        after, title=f'{sample_name}: after QC', thresholds=thresholds, batch_column=batch_column,
+        metric_limits=limits(a.obs, thresholds), **shared)
+    # One figure per sample (batch level), with that sample's cutoffs; before and
+    # after of a sample share axes. A sample left without cells after QC gets None.
+    plots['overview_before'], plots['overview_after'] = {}, {}
+    if batch_column is None:
+        groups = [(sample_name, np.ones(a.n_obs, dtype=bool), np.ones(after.n_obs, dtype=bool))]
+    else:
+        before_ids = a.obs[batch_column].astype(str).to_numpy()
+        after_ids = after.obs[batch_column].astype(str).to_numpy()
+        groups = [(str(level), before_ids == str(level), after_ids == str(level))
+                  for level in _r_levels(a.obs[batch_column])]
+    for sid, in_before, in_after in groups:
+        own = thresholds[[b is None or (not isinstance(b, str) and pd.isna(b)) or str(b) == sid
+                          for b in thresholds['batch']]]
+        sample_before = a[in_before]
+        lim = limits(sample_before.obs, own)
+        plots['overview_before'][sid] = plot_qc_overview(
+            sample_before, title=f'{sid}: before QC', thresholds=own, metric_limits=lim, **shared)
+        plots['overview_after'][sid] = (plot_qc_overview(
+            after[in_after], title=f'{sid}: after QC', thresholds=own, metric_limits=lim, **shared)
+            if in_after.any() else None)
+    plots = {k: plots[k] for k in ('scatter', 'violin', 'density', 'overview_before', 'overview_after',
+                                   'overview_before_all', 'overview_after_all')}
     params = {'qc_cols': metrics, 'batch_col': batch_column, 'nmads': n_mads,
               'directions': given_dirs, 'log_cols': list(log_columns), 'fixed_thresholds': fixed}
     return {'sample_name': sample_name, 'params': params, 'obj_filtered': res['obj_filtered'],

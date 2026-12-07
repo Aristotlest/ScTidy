@@ -250,15 +250,51 @@ def _overview_thresholds(thresholds):
                          'upper': [np.nan if hi is None else float(hi) for _, hi in fixed.values()]})
 
 
-def _plotted(column, values, log_columns):
+def _plotted(column, values, log_columns, sqrt_columns=()):
     v = np.asarray(values, dtype=float)
     if column in log_columns:
         with np.errstate(invalid='ignore', divide='ignore'):
             return np.log10(v + 1.)
+    if column in sqrt_columns:
+        with np.errstate(invalid='ignore'):
+            return np.sqrt(v)
     return v
 
 
-def _overview_limits(obs, columns, log_columns=(), thresholds=None):
+def _sqrt_display(obs, sqrt_columns, log_columns):
+    """Columns drawn on a square-root axis: requested, not log-drawn, numeric and >= 0."""
+    if sqrt_columns is None:
+        return []
+    if isinstance(sqrt_columns, str):
+        sqrt_columns = [sqrt_columns]
+    out = []
+    for column in dict.fromkeys(sqrt_columns):
+        if column in log_columns or column not in obs:
+            continue
+        v = pd.to_numeric(obs[column], errors='coerce').to_numpy(dtype=float, na_value=np.nan)
+        if not (v < 0).any():
+            out.append(column)
+    return out
+
+
+def _sqrt_breaks(lo, hi):
+    """Tick positions (plotted scale) and raw labels for a square-root axis on [lo, hi]:
+    0 and 1-2-5 steps, thinned so neighbouring ticks stay at least 10% of the axis apart."""
+    lo, hi = max(float(lo), 0.), float(hi)
+    if not np.isfinite(hi) or hi <= lo:
+        return None
+    raw = [0.] + [m * 10. ** k for k in range(-3, 7) for m in (1., 2., 5.)]
+    raw = [r for r in raw if lo * lo - 1e-12 <= r <= hi * hi + 1e-12]
+    gap, kept = .1 * (hi - lo), []
+    for r in raw:
+        if not kept or np.sqrt(r) - np.sqrt(kept[-1]) >= gap:
+            kept.append(r)
+    if len(kept) < 2:
+        return None
+    return [float(np.sqrt(r)) for r in kept], [f'{r:g}' for r in kept]
+
+
+def _overview_limits(obs, columns, log_columns=(), thresholds=None, sqrt_columns=()):
     """R seurat_qc_overview_limits: per-column (min, max) on the plotted scale covering
     the data and the finite thresholds, so before/after figures share their axes."""
     thr = _overview_thresholds(thresholds)
@@ -267,7 +303,7 @@ def _overview_limits(obs, columns, log_columns=(), thresholds=None):
         sel = thr.metric == column
         v = np.concatenate([obs[column].to_numpy(dtype=float, na_value=np.nan),
                             thr.lower[sel].to_numpy(float), thr.upper[sel].to_numpy(float)])
-        v = _plotted(column, v, log_columns)
+        v = _plotted(column, v, log_columns, sqrt_columns)
         v = v[np.isfinite(v)]
         if v.size:
             out[column] = (float(v.min()), float(v.max()))
@@ -280,19 +316,26 @@ def _fmt(v):
 
 @single_threaded
 def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'),
-        log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None,
-        scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None,
-        metric_limits=None, bins=50, point_size=.3, point_alpha=.5):
-    """R plot_qc_overview: QC distributions with cutoffs plus scatters in one figure.
+        log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None,
+        batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt',
+        title=None, metric_limits=None, bins=50, point_size=.3, point_alpha=.5):
+    """R plot_qc_overview: QC distributions with cutoffs plus scatters in one figure (three rows).
 
-    Top row: one panel per QC metric with a histogram and density curve (one
+    Row 1: one panel per QC metric with a histogram and density curve (one
     density curve per batch with ``batch_column``) and dashed cutoff lines;
     subtitle ``cutoff <lower> to <upper>`` (``per-batch cutoffs`` with several
-    rows) and ``outside k of n (p%)`` for the valid cells. Bottom row:
-    ``scatter_x`` vs ``scatter_y`` coloured by ``color_column`` (viridis,
-    squished to ``metric_limits``), and ``color_column`` vs ``scatter_x``, with
-    the cutoff lines. ``log_columns`` are drawn on log10(x + 1), the scale of
-    the MAD decision; cutoffs are always given on the raw scale. Read-only.
+    rows) and ``outside k of n (p%)`` for the valid cells. ``log_columns`` are
+    drawn on log10(x + 1), the scale of the MAD decision; ``sqrt_columns``
+    (default ``pct_mt``) on a square-root axis labelled in raw units, so the
+    bulk of cells is not squeezed against zero by a few high values. Row 2: the
+    same panels on the raw scale (``<metric> (raw scale)``), to read cutoffs in
+    raw units for a manual ``obj.subset(cells="nFeature_RNA > 200")``. Row 3:
+    grey scatters of ``scatter_x`` vs ``scatter_y`` and of ``scatter_x`` vs
+    ``color_column``, the latter with a least-squares line on the drawn axes
+    and Pearson r / Spearman rho in the subtitle. Cutoff lines are red, or
+    coloured per batch as the density curves when thresholds are per batch.
+    Cutoffs are always given on the raw scale; transformed axes are display
+    only (R draws one raw-scale row and colours the first scatter). Read-only.
     plotnine has no ``plot_annotation``: the figure title and cell count are the
     title of the first scatter panel.
 
@@ -304,6 +347,10 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
         Sequence of unique numeric obs columns, one top-row panel each.
     log_columns : default ('nFeature_RNA', 'nCount_RNA')
         Columns drawn on log10(x + 1).
+    sqrt_columns : default ('pct_mt',)
+        Columns drawn on a square-root axis with raw-value tick labels; ignored for columns in
+        ``log_columns``, absent from ``obs`` or with negative values. ``None`` or ``()`` keeps the
+        raw scale.
     thresholds : default None
         ``None`` (no lines), the ``thresholds`` table returned by ``filter_qc_mad`` /
         ``run_qc_report``, or ``{metric: (min, max)}`` on the raw scale (``None`` = no bound).
@@ -314,13 +361,15 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
     scatter_y : default 'nFeature_RNA'
         Numeric obs column for the first scatter y axis.
     color_column : default 'pct_mt'
-        Numeric obs column colouring the first scatter and the y axis of the second; skipped when
-        absent or ``None``.
+        Numeric obs column on the y axis of the second scatter (with a linear fit and
+        correlations); that scatter is skipped when the column is absent, ``None``, or equal to
+        ``scatter_x``/``scatter_y``.
     title : default None
         Optional figure title (shown with the cell count above the first scatter).
     metric_limits : default None
         Optional ``{column: (min, max)}`` axis ranges on the plotted scale, used to share axes
-        between a before and an after figure.
+        between a before and an after figure; the raw-scale row uses the same ranges converted back
+        to raw units.
     bins : default 50
         Positive number of histogram bins.
     point_size : default 0.3
@@ -330,8 +379,8 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
 
     Returns
     -------
-    plotnine composition (``Stack`` of two rows), sized ``(max(4 * n_metrics + 1, 9), 8)`` inches;
-    change it with ``fig & plotnine.theme(figure_size=(w, h))``.
+    plotnine composition (``Stack`` of three rows), sized ``(max(4 * n_metrics + 1, 9), 11.5)``
+    inches; change it with ``fig & plotnine.theme(figure_size=(w, h))``.
 
     Examples
     --------
@@ -340,10 +389,10 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
     """
     from functools import reduce
     from sctidy.sc_qc_filter import _r_native
+    from scipy import stats
     from plotnine import (ggplot, aes, geom_histogram, geom_density, geom_vline, geom_hline,
-                          geom_point, coord_cartesian, scale_color_cmap, theme, theme_classic,
-                          labs, after_stat)
-    from mizani.bounds import squish
+                          geom_point, geom_abline, coord_cartesian, scale_x_continuous,
+                          scale_y_continuous, theme, theme_classic, labs, after_stat)
     a = _r_native(data)
     if isinstance(qc_columns, str) or not len(qc_columns):
         raise ValueError('qc_columns must be a non-empty sequence of unique names')
@@ -351,6 +400,7 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
     if isinstance(log_columns, str):
         log_columns = [log_columns]
     log_columns = list(log_columns)
+    sqrt_columns = _sqrt_display(a.obs, sqrt_columns, log_columns)
     size, alpha = _style(point_size, point_alpha)
     if isinstance(bins, (bool, np.bool_)) or not isinstance(bins, (int, float, np.integer, np.floating)) \
             or not np.isfinite(bins) or bins < 1:
@@ -379,11 +429,37 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
         batch_levels = list(pd.unique(batch))
 
     def axis_label(column):
-        return f'log10({column} + 1)' if column in log_columns else column
+        if column in log_columns:
+            return f'log10({column} + 1)'
+        return f'{column} (sqrt axis)' if column in sqrt_columns else column
 
-    def metric_panel(column, legend):
+    def plotted(column, values):
+        return _plotted(column, values, log_columns, sqrt_columns)
+
+    def sqrt_ticks(column, values):
+        # Raw-unit ticks on the axis range (shared limits when given, else the data).
+        lim = metric_limits.get(column)
+        if lim is None:
+            v = np.asarray(values, dtype=float)
+            v = v[np.isfinite(v)]
+            lim = (v.min(), v.max()) if v.size else None
+        return None if lim is None else _sqrt_breaks(*lim)
+
+    def raw_limits(column):
+        # metric_limits are on the plotted scale; invert them for the raw-scale row.
+        lim = metric_limits.get(column)
+        if lim is None:
+            return None
+        lim = np.asarray(lim, dtype=float)
+        if column in log_columns:
+            return tuple(10. ** lim - 1.)
+        return tuple(lim ** 2) if column in sqrt_columns else tuple(lim)
+
+    def metric_panel(column, legend, raw=False):
+        # raw=True: the same panel on the untransformed scale, to read cutoffs in raw units.
         values = obs[column].to_numpy(dtype=float, na_value=np.nan)
-        df = pd.DataFrame({'value': _plotted(column, values, log_columns)})
+        shown = (lambda v: np.asarray(v, dtype=float)) if raw else (lambda v: plotted(column, v))
+        df = pd.DataFrame({'value': shown(values)})
         th = thr[thr.metric == column].reset_index(drop=True)
         if batch is None:
             p = (ggplot(df, aes('value'))
@@ -410,7 +486,7 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
             n_valid, n_out = int(valid.sum()), int(outside.sum())
             subtitle = (f'{cutoff}\noutside {n_out} of {n_valid} '
                         f'({100. * n_out / n_valid if n_valid else 0.:.1f}%)')
-            lines = pd.DataFrame({'x': _plotted(column, np.concatenate([th.lower, th.upper]), log_columns),
+            lines = pd.DataFrame({'x': shown(np.concatenate([th.lower, th.upper])),
                                   'batch': list(th.batch) * 2})
             lines = lines[np.isfinite(lines.x)]
             if len(lines):
@@ -421,41 +497,73 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
                     p = p + geom_vline(lines, aes(xintercept='x'), color=_CUT_COLOR, linetype='dashed', size=.6)
         if (~valid).any():
             subtitle += f'; missing {int((~valid).sum())}'
-        if column in metric_limits:
-            p = p + coord_cartesian(xlim=metric_limits[column])
-        p = p + theme_classic() + labs(title=column, subtitle=subtitle, x=axis_label(column), y='Density')
+        lim = raw_limits(column) if raw else metric_limits.get(column)
+        if lim is not None:
+            p = p + coord_cartesian(xlim=lim)
+        ticks = sqrt_ticks(column, df['value']) if column in sqrt_columns and not raw else None
+        if ticks is not None:
+            p = p + scale_x_continuous(breaks=ticks[0], labels=ticks[1])
+        p = p + theme_classic() + labs(title=f'{column} (raw scale)' if raw else column, subtitle=subtitle,
+                                       x=column if raw else axis_label(column), y='Density')
         return p if legend else p + theme(legend_position='none')
 
     def cut_lines(column):
+        # Cutoffs on the plotted scale with their batch, coloured as in the distribution panels.
         th = thr[thr.metric == column]
-        v = _plotted(column, np.concatenate([th.lower, th.upper]), log_columns)
-        return list(pd.unique(v[np.isfinite(v)]))
+        lines = pd.DataFrame({'v': plotted(column, np.concatenate([th.lower, th.upper])),
+                              'batch': list(th.batch) * 2})
+        lines = lines[np.isfinite(lines.v)].drop_duplicates()
+        if batch is not None and len(lines) and lines.batch.notna().all():
+            lines['batch'] = pd.Categorical(lines.batch, categories=batch_levels)
+            return lines, True
+        return lines.drop_duplicates('v'), False
 
-    def scatter_panel(x, y, colour, header):
-        df = pd.DataFrame({'x': _plotted(x, obs[x].to_numpy(dtype=float, na_value=np.nan), log_columns),
-                           'y': _plotted(y, obs[y].to_numpy(dtype=float, na_value=np.nan), log_columns)})
-        if colour is not None:
-            df['colour'] = obs[colour].to_numpy(dtype=float, na_value=np.nan)
-        p = ggplot(df, aes('x', 'y'))
-        if colour is None:
-            p = p + geom_point(size=size, alpha=alpha, color='#4DBBD5', na_rm=True)
-        else:
-            p = p + geom_point(aes(color='colour'), size=size, alpha=alpha, na_rm=True)
-            limits = metric_limits.get(colour) if colour not in log_columns else None
-            p = p + scale_color_cmap('viridis', name=colour, limits=limits, oob=squish)
-        for v in cut_lines(x):
-            p = p + geom_vline(xintercept=v, color=_CUT_COLOR, linetype='dashed', size=.5)
-        for v in cut_lines(y):
-            p = p + geom_hline(yintercept=v, color=_CUT_COLOR, linetype='dashed', size=.5)
+    def fit_subtitle(df):
+        ok = df[np.isfinite(df.x) & np.isfinite(df.y)]
+        if len(ok) < 3 or ok.x.nunique() < 2 or ok.y.nunique() < 2:
+            return None, f'no linear fit (n = {len(ok)})'
+        slope, intercept = np.polyfit(ok.x.to_numpy(), ok.y.to_numpy(), 1)
+        r = stats.pearsonr(ok.x, ok.y)[0]
+        rho = stats.spearmanr(ok.x, ok.y)[0]
+        return (float(intercept), float(slope)), \
+            f'linear fit on the drawn axes\nPearson r = {r:.3f}, Spearman \u03c1 = {rho:.3f}, n = {len(ok)}'
+
+    def scatter_panel(x, y, header, fit=False):
+        # Grey points; the trend line (fit=True) is the least-squares line on the drawn axes.
+        df = pd.DataFrame({'x': plotted(x, obs[x].to_numpy(dtype=float, na_value=np.nan)),
+                           'y': plotted(y, obs[y].to_numpy(dtype=float, na_value=np.nan))})
+        p = ggplot(df, aes('x', 'y')) + geom_point(size=size, alpha=alpha, color='#9E9E9E', na_rm=True)
+        subtitle = None
+        if fit:
+            coef, subtitle = fit_subtitle(df)
+            if coef is not None:
+                p = p + geom_abline(intercept=coef[0], slope=coef[1], color='#3C5488', size=.8)
+        for axis, column in (('x', x), ('y', y)):
+            ticks = sqrt_ticks(column, df[axis]) if column in sqrt_columns else None
+            if ticks is not None:
+                scale = scale_x_continuous if axis == 'x' else scale_y_continuous
+                p = p + scale(breaks=ticks[0], labels=ticks[1])
+        for column, geom, key in ((x, geom_vline, 'xintercept'), (y, geom_hline, 'yintercept')):
+            lines, by_batch = cut_lines(column)
+            if not len(lines):
+                continue
+            if by_batch:
+                p = p + geom(lines, aes(**{key: 'v'}, color='batch'), linetype='dashed', size=.5)
+            else:
+                p = p + geom(lines, aes(**{key: 'v'}), color=_CUT_COLOR, linetype='dashed', size=.5)
         p = p + coord_cartesian(xlim=metric_limits.get(x), ylim=metric_limits.get(y))
-        return p + theme_classic() + labs(x=axis_label(x), y=axis_label(y), title=header)
+        p = p + theme_classic() + labs(x=axis_label(x), y=axis_label(y), title=header, subtitle=subtitle)
+        return p + theme(legend_position='none')
 
     last = len(qc_columns) - 1
-    top = [metric_panel(c, batch is not None and i == last) for i, c in enumerate(qc_columns)]
+    legend = [batch is not None and i == last for i in range(len(qc_columns))]
+    top = [metric_panel(c, lg) for c, lg in zip(qc_columns, legend)]
+    raw_row = [metric_panel(c, False, raw=True) for c in qc_columns]
     header = f'{title} ({a.n_obs} cells)' if title else f'{a.n_obs} cells'
-    bottom = [scatter_panel(scatter_x, scatter_y, color_column, header)]
+    bottom = [scatter_panel(scatter_x, scatter_y, header)]
     if color_column is not None and color_column not in (scatter_x, scatter_y):
-        bottom.append(scatter_panel(scatter_x, color_column, None, None))
-    fig = reduce(lambda l, r: l | r, top) / reduce(lambda l, r: l | r, bottom)
+        bottom.append(scatter_panel(scatter_x, color_column, None, fit=True))
+    row = lambda panels: reduce(lambda l, r: l | r, panels)
+    fig = row(top) / row(raw_row) / row(bottom)
     # Composition size comes from the plots' theme; override with ``fig & theme(figure_size=...)``.
-    return fig & theme(figure_size=(max(4. * len(top) + 1., 9.), 8.))
+    return fig & theme(figure_size=(max(4. * len(top) + 1., 9.), 11.5))

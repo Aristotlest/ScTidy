@@ -5468,7 +5468,7 @@ filtered = qc['datasets']
 run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
 ```
 
-Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. The input is unchanged. R's printed preview and file outputs are not part of this API.
+Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. `plots['overview_before']` and `plots['overview_after']` hold one overview per sample (`{sample_id: figure}`, drawn with that sample's own cutoffs; before and after of a sample share axes), and `overview_before_all`/`overview_after_all` pool all samples as in R. `pct_mt` is drawn on a square-root axis labelled in percent, so the bulk of cells is not squeezed against zero by a few high values; this is display only, cutoffs and filtering stay on the raw scale. The input is unchanged. R's printed preview and file outputs are not part of this API.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -5485,13 +5485,14 @@ Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_m
 | `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_qc_mad`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
 | `overwrite` | `False` | Forwarded to `filter_qc_mad`; must be `True` when a `qc_filter` record already exists. |
 
-**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered`, `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots` (dict with plotnine `scatter`, `violin`, `density` and the `plot_qc_overview` compositions `overview_before`/`overview_after` on shared axes).
+**Returns:** `dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered`, `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `overview_before` and `overview_after`, each `{sample_id: plot_qc_overview figure}` per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `overview_after` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes; `overview_before_all` and `overview_after_all` pool all samples on shared axes. `pct_mt` is drawn on a square-root axis in all overviews.
 
 **Example:**
 
 ```python
 from sctidy.sc_qc_filter import run_qc_report
 qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
+qc_report['plots']['overview_after']['donorA']
 ```
 
 ### `sctidy.sc_qc_flags`
@@ -5664,28 +5665,29 @@ fig = plot_qc_metrics(qc_plot_table, batch_column='sample', plot_type='violin')
 #### `plot_qc_overview`
 
 ```python
-plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
+plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
 ```
 
-Port of R `plot_qc_overview`: one figure with the QC metric distributions and cutoffs on top and scatters below. Draw it before QC (optionally with candidate fixed thresholds) and compare with `run_qc_report(...)['plots']['overview_after']`. Each top panel shows a histogram and density curve (one density curve per batch with `batch_column`), dashed cutoff lines and a subtitle with the cutoffs and the number of valid cells outside them. The bottom row shows `scatter_x` vs `scatter_y` coloured by `color_column` and `color_column` vs `scatter_x`. `log_columns` are drawn on log10(x + 1), the scale of the MAD decision; cutoffs are always given on the raw scale. Read-only.
+Port of R `plot_qc_overview`, extended to three rows. Draw it before QC (optionally with candidate fixed thresholds) and compare with `run_qc_report(...)['plots']['overview_after'][sample_id]`. Row 1: one panel per QC metric with a histogram and density curve (one density curve per batch with `batch_column`), dashed cutoff lines and a subtitle with the cutoffs and the number of valid cells outside them; `log_columns` are drawn on log10(x + 1), the scale of the MAD decision, and `sqrt_columns` (default `pct_mt`) on a square-root axis labelled in raw units, so the bulk of cells is not squeezed against zero by a few high values. Row 2: the same panels on the raw (untransformed) scale, titled `<metric> (raw scale)`, to read cutoffs in raw units for a manual selection such as `obj.subset(cells="nFeature_RNA > 200")`. Row 3: grey scatters of `scatter_x` vs `scatter_y` and of `scatter_x` vs `color_column`, the latter with a least-squares line on the drawn axes and its Pearson r and Spearman ρ in the subtitle. Cutoff lines are red, or coloured per batch exactly as the density curves when the thresholds are per batch, in every panel. Cutoffs are always given on the raw scale; the transformed axes are display only (R draws one raw-scale distribution row and colours the first scatter by `color_column`). Read-only.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `AnnData` or `ScTidyObject` with the QC metrics in `obs`. |
 | `qc_columns` | `('nFeature_RNA', 'nCount_RNA', 'pct_mt')` | Sequence of unique numeric obs columns, one top-row panel each. |
 | `log_columns` | `('nFeature_RNA', 'nCount_RNA')` | Columns drawn on log10(x + 1). |
+| `sqrt_columns` | `('pct_mt',)` | Columns drawn on a square-root axis with raw-value tick labels; ignored for columns in `log_columns`, absent from `obs` or with negative values. `None` or `()` keeps the raw scale. |
 | `thresholds` | `None` | `None` (no lines), the `thresholds` table returned by `filter_qc_mad` / `run_qc_report`, or `{metric: (min, max)}` on the raw scale (`None` = no bound). |
 | `batch_column` | `None` | Optional obs column; one density curve (and cutoff line colour) per batch. |
 | `scatter_x` | `'nCount_RNA'` | Numeric obs column for the scatter x axis. |
 | `scatter_y` | `'nFeature_RNA'` | Numeric obs column for the first scatter y axis. |
-| `color_column` | `'pct_mt'` | Numeric obs column colouring the first scatter and the y axis of the second; skipped when absent or `None`. |
+| `color_column` | `'pct_mt'` | Numeric obs column on the y axis of the second scatter (with a linear fit and correlations); that scatter is skipped when the column is absent, `None`, or equal to `scatter_x`/`scatter_y`. |
 | `title` | `None` | Optional figure title (shown with the cell count above the first scatter). |
-| `metric_limits` | `None` | Optional `{column: (min, max)}` axis ranges on the plotted scale, used to share axes between a before and an after figure. |
+| `metric_limits` | `None` | Optional `{column: (min, max)}` axis ranges on the plotted scale, used to share axes between a before and an after figure; the raw-scale row uses the same ranges converted back to raw units. |
 | `bins` | `50` | Positive number of histogram bins. |
 | `point_size` | `0.3` | Scatter point size (>= 0). |
 | `point_alpha` | `0.5` | Scatter point transparency in (0, 1]. |
 
-**Returns:** plotnine composition (`Stack` of two rows), sized `(max(4 * n_metrics + 1, 9), 8)` inches; change it with `fig & plotnine.theme(figure_size=(w, h))`.
+**Returns:** plotnine composition (`Stack` of three rows), sized `(max(4 * n_metrics + 1, 9), 11.5)` inches; change it with `fig & plotnine.theme(figure_size=(w, h))`.
 
 **Example:**
 

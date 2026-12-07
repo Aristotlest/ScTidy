@@ -353,28 +353,43 @@ def _num(values):
     return np.array([np.nan if v == 'NA' else float(v) for v in values], dtype=float)
 
 
-def _check_overview(fig, want, label):
+SQRT_AXIS = ('pct_mt',)      # ScTidy draws pct_mt on a square-root axis (display only)
+
+
+def _sqrt_axis(values, column):
+    """R raw-scale positions of a SQRT_AXIS column moved to the square-root display scale."""
+    v = _num(values)
+    if column not in SQRT_AXIS:
+        return v
+    with np.errstate(invalid='ignore'):
+        return np.sqrt(v)
+
+
+def _check_overview(fig, want, label, scatter=('nCount_RNA', 'nFeature_RNA')):
     """plot_qc_overview vs R: top-panel titles, subtitles (cutoffs and
-    outside counts), dashed cutoff positions and shared axis limits."""
+    outside counts), dashed cutoff positions and shared axis limits; R
+    positions of SQRT_AXIS columns are compared on the square-root scale."""
     from plotnine import geom_vline
     from plotnine import ggplot
+    # Row 0 is R's distribution row; row 1 (raw-scale copies) is ScTidy-only; row 2 holds the scatters.
     top, bottom = ([row] if isinstance(row, ggplot) else [row[i] for i in range(len(row))]
-                   for row in (fig[0], fig[1]))
+                   for row in (fig[0], fig[2]))
     panels = top
     assert [p.labels.title for p in panels] == want['title'], label
     assert [p.labels.subtitle for p in panels] == want['subtitle'], label
     for p, vl, xl in zip(panels, want['vlines'], want['xlim']):
         got = sorted(float(v) for l in p.layers if isinstance(l.geom, geom_vline)
                      for v in l.geom.data['x'])
-        np.testing.assert_allclose(got, _num(vl), rtol=1e-12, atol=0, err_msg=label)
-        np.testing.assert_allclose(_limits(p.coordinates, 'x'), _num(xl), rtol=1e-12, atol=0,
-                                   equal_nan=True, err_msg=label)
+        np.testing.assert_allclose(got, _sqrt_axis(vl, p.labels.title), rtol=1e-12, atol=0,
+                                   err_msg=label)
+        np.testing.assert_allclose(_limits(p.coordinates, 'x'), _sqrt_axis(xl, p.labels.title),
+                                   rtol=1e-12, atol=0, equal_nan=True, err_msg=label)
     assert len(bottom) == want['n_scatter'][0], label
     first = bottom[0]
-    np.testing.assert_allclose(_limits(first.coordinates, 'x'), _num(want['scatter_x']), rtol=1e-12,
-                               equal_nan=True, err_msg=label)
-    np.testing.assert_allclose(_limits(first.coordinates, 'y'), _num(want['scatter_y']), rtol=1e-12,
-                               equal_nan=True, err_msg=label)
+    np.testing.assert_allclose(_limits(first.coordinates, 'x'), _sqrt_axis(want['scatter_x'], scatter[0]),
+                               rtol=1e-12, equal_nan=True, err_msg=label)
+    np.testing.assert_allclose(_limits(first.coordinates, 'y'), _sqrt_axis(want['scatter_y'], scatter[1]),
+                               rtol=1e-12, equal_nan=True, err_msg=label)
 
 
 def _quiet(fn, *args, **kw):
@@ -536,11 +551,13 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
     pd.testing.assert_frame_equal(a.obs, before)
 
     plots = got['plots']
-    assert list(plots) == ['scatter', 'violin', 'density', 'overview_before', 'overview_after']
+    assert list(plots) == ['scatter', 'violin', 'density', 'overview_before', 'overview_after',
+                           'overview_before_all', 'overview_after_all']
     _check_frame(got['thresholds'], w['thresholds'], name + '.thresholds')
-    for key in ('overview_before', 'overview_after'):
-        _check_overview(plots[key], w[key], f'{name}.{key}')
     x, y = kw.get('scatter_x', 'nCount_RNA'), kw.get('scatter_y', 'nFeature_RNA')
+    # The pooled overviews are R's overview_before/overview_after.
+    for key in ('overview_before', 'overview_after'):
+        _check_overview(plots[key + '_all'], w[key], f'{name}.{key}', scatter=(x, y))
     data = plots['scatter'].data
     for stage, key in (('Before filtering', 'scatter_before'), ('After filtering', 'scatter_after')):
         part = data[data._stage == stage].reset_index(drop=True)

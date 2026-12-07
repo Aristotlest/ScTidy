@@ -134,6 +134,7 @@ CI_TEST_FILES = [
     'tests/test_python_value_names.py',
     'tests/test_qc_composition.py',
     'tests/test_qc_list.py',
+    'tests/test_qc_overview_per_sample.py',
     'tests/test_qvalue_r_oracle.py',
     'tests/test_r_object_bridge.py',
     'tests/test_r_random.py',
