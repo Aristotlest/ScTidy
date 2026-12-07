@@ -1168,6 +1168,8 @@ No top-level public (non-underscore) functions.
 | `gene_annotation_db.convert_gene_ids` | `ids` [K], `*`, `db_path` [K], `species` [K], `from_type` [K], `strip_ensembl_version` [K], `target_species` [K], `orthology_db_path` [K] |
 | `gene_annotation_db.convert_gene_ids_to_symbol` | `data` [K], `*`, `species` [K], `gene_column` [K], `from_type` [K], `ambiguous` [K], `db_path` [K], `inplace` [B], `reference_policy` [K] |
 | `gene_annotation_db.build_gene_homology_db` | `homology_path` [K], `crossrefs_path` [K], `phenotype_path` [K], `db_path` [K], `*`, `manifest_path` [K], `overwrite` [B] |
+| `gene_positions.add_gene_positions` | `data` [K], `*`, `gtf` [K], `gtf_key` [K], `gene_column` [K], `overwrite` [B], `inplace` [B] |
+| `gene_positions.genes_on_chromosomes` | `data` [K], `chromosomes` [K], `*`, `column` [K] |
 
 ### `gene_score_correlation.py`
 

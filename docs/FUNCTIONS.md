@@ -5091,6 +5091,59 @@ row_counts = build_gene_homology_db('HOM_MouseHumanSequence.rpt', 'HGNC_Alliance
                                     'mgi_homology.sqlite', manifest_path='mgi_manifest.json')
 ```
 
+### `sctidy.gene_positions`
+
+Gene chromosome, start, end and strand from a local reference GTF, and gene lists by chromosome. Nothing is downloaded; for Cell Ranger data use `genes/genes.gtf` of the reference the counts were made with (gene names change between reference releases).
+
+#### `add_gene_positions`
+
+```python
+add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
+```
+
+Matches the `gene` records of a GTF exactly to `var_names` (or `var[gene_column]`) by the `gene_id` or `gene_name` attribute and writes `var['chromosome']`, `var['start']`, `var['end']` and `var['strand']`, the columns read by `run_infercnv` and `genes_on_chromosomes`. Ensembl IDs are compared without a version suffix. Genes matching no record, or whose key occurs in several records (duplicated gene names), stay without a position and are counted in one warning. Coordinates are kept as in the GTF (1-based, inclusive).
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | `AnnData` or `ScTidyObject`. |
+| `gtf` | — | Local GTF path (`.gtf` or `.gtf.gz`) with `gene` records. |
+| `gtf_key` | — | GTF attribute matched to the gene identifiers: `'gene_id'` or `'gene_name'`. |
+| `gene_column` | `None` | `var` column holding the identifiers; `None` uses `var_names`. |
+| `overwrite` | `False` | Bool. Required when `var` already has a position column. |
+| `inplace` | `False` | Bool. `True` writes into the input. |
+
+**Returns:** Same type as `data` with `var['chromosome']` (string, missing if unmatched), `var['start']`, `var['end']` (float, NaN if unmatched), `var['strand']` and a match summary in `uns['gene_positions']`.
+
+**Example:**
+
+```python
+from sctidy.gene_positions import add_gene_positions
+adata = add_gene_positions(adata, gtf='refdata-gex-GRCh38-2024-A/genes/genes.gtf', gtf_key='gene_name')
+```
+
+#### `genes_on_chromosomes`
+
+```python
+genes_on_chromosomes(data, chromosomes, *, column='chromosome')
+```
+
+Returns the genes on the given chromosomes, in `var` order, from the column written by `add_gene_positions`. Names must match the annotation exactly (`'chrY'` in 10x/GENCODE GTFs, `'Y'` in Ensembl GTFs); a requested chromosome with no gene gives a warning listing the available names. Genes without a position are never returned. Typical use: `exclude_genes` of `select_highly_variable`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | `AnnData` or `ScTidyObject` with a chromosome column in `var`. |
+| `chromosomes` | — | Chromosome name or sequence of names, e.g. `'chrY'` or `['chrX', 'chrY']`. |
+| `column` | `'chromosome'` | `var` column holding chromosome names. |
+
+**Returns:** `list` of `var_names` on the requested chromosomes, in `var` order.
+
+**Example:**
+
+```python
+from sctidy.gene_positions import genes_on_chromosomes
+sex_genes = genes_on_chromosomes(adata, 'chrY') + ['XIST', 'TSIX']
+```
+
 ## Quality control, normalisation, integration and clustering
 
 ### `sctidy.sc_qc`

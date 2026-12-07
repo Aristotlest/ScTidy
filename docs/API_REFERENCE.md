@@ -196,6 +196,16 @@ build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *
 
 Both are defined in `gene_annotation_db`. `species` always means the input species (`'human'` by default, or `'mouse'`); `target_species` is `None` or the other species, and an error is raised if it equals `species`. By default (same species) the original candidate table and attrs are returned; across species the function returns the target SYMBOL, native SYMBOL, stable identifier, MGI group key and within-group cardinality, keeps duplicate inputs and all candidates, and does not modify AnnData. See [GENE_HOMOLOGY.md](GENE_HOMOLOGY.md). The old public query names were removed with no compatibility aliases. `map_gene_ids` converts between SYMBOL/ENSEMBL/ENTREZID/UNIPROT (via Entrez GeneID; UNIPROT is reviewed/Swiss-Prot only) and returns a long `from_id`/`to_id` table. ENSEMBL input has its `.version` suffix removed before lookup. An unmapped ID keeps one row with a missing `to_id` and gives one warning. See [GENE_ANNOTATION_DB.md](GENE_ANNOTATION_DB.md).
 
+## Gene positions and genes by chromosome
+
+```python
+add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
+genes_on_chromosomes(data, chromosomes, *, column='chromosome')
+```
+
+- Both are defined in `gene_positions`. `add_gene_positions` reads the `gene` records of a local GTF (plain or gzip; no download, no derivation from transcripts or exons) and writes `var['chromosome']`, `var['start']`, `var['end']`, `var['strand']`, which `run_infercnv` reads directly. Matching is exact on `gtf_key='gene_id'` (Ensembl version suffix ignored) or `'gene_name'`, against `var_names` or `var[gene_column]`. Unmatched genes and genes whose key occurs in more than one record stay missing and are counted in one UserWarning; `uns['gene_positions']` records the GTF path, key and counts. Use the GTF of the reference the counts were made with: on the README PBMC demo (an older 10x reference) the 2024-A GTF leaves 11,065 of 33,538 gene names unmatched.
+- `genes_on_chromosomes` returns a plain list of `var_names` on the requested chromosomes, in `var` order; names are compared exactly and an absent chromosome gives a warning listing the available ones. For a mixed-sex integration: `select_highly_variable(..., exclude_genes=genes_on_chromosomes(obj, 'chrY') + ['XIST', 'TSIX'])`.
+
 ## Feature annotation (basic workflow step 2)
 
 ```python

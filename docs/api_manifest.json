@@ -2506,6 +2506,31 @@
       "build_gene_homology_db": "build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)"
     }
   },
+  "gene_positions": {
+    "public": {
+      "add_gene_positions": "data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False",
+      "genes_on_chromosomes": "data, chromosomes, *, column='chromosome'"
+    },
+    "private": [
+      "_bool",
+      "_names",
+      "_key",
+      "_read_gtf_genes"
+    ],
+    "internal_from_imports": {
+      "_api_utils": [
+        "accepts_sctidy_object"
+      ],
+      "_threads": [
+        "SKIP_PACKAGE_FRAMES",
+        "single_threaded"
+      ]
+    },
+    "top_level_functions": {
+      "add_gene_positions": "add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)",
+      "genes_on_chromosomes": "genes_on_chromosomes(data, chromosomes, *, column='chromosome')"
+    }
+  },
   "gene_score_correlation": {
     "public": {
       "correlate_gene_scores": "cell_scores, *, score_names=('score1', 'score2'), groupby=None, sample_column=None, correlation_method='spearman', facet_column=None",

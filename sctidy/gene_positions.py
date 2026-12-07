@@ -1,0 +1,220 @@
+"""Gene genomic positions from a local reference GTF, and gene lists by chromosome."""
+import gzip
+import os
+import re
+import warnings
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from sctidy._api_utils import accepts_sctidy_object
+from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+
+POSITION_COLUMNS = ('chromosome', 'start', 'end', 'strand')
+_GTF_KEYS = ('gene_id', 'gene_name')
+_ATTRIBUTE = re.compile(r'(\S+)\s+"([^"]*)"')
+_ENSEMBL_VERSION = re.compile(r'^(ENS[A-Z]*\d+)\.\d+$')
+
+
+def _bool(value, name):
+    if not isinstance(value, bool):
+        raise TypeError(f'{name} must be a bool')
+
+
+def _names(value, name):
+    """A string or a sequence of nonblank strings -> list (order kept)."""
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, (bytes, dict)) or not hasattr(value, '__iter__'):
+        raise ValueError(f'{name} must be a string or a sequence of strings')
+    items = list(value)
+    if not items or any(not isinstance(v, str) or not v.strip() for v in items):
+        raise ValueError(f'{name} must contain at least one nonblank string')
+    return items
+
+
+def _key(value, gtf_key):
+    if gtf_key == 'gene_id':
+        match = _ENSEMBL_VERSION.match(value)
+        if match:
+            return match.group(1)
+    return value
+
+
+def _read_gtf_genes(path, gtf_key):
+    """Rows of GTF ``gene`` records: chromosome, start, end, strand and the key attribute."""
+    opener = gzip.open if Path(path).name.endswith('.gz') else open
+    rows = []
+    with opener(path, 'rt') as handle:
+        for number, line in enumerate(handle, 1):
+            if line.startswith('#'):
+                continue
+            fields = line.rstrip('\n').split('\t')
+            if len(fields) != 9:
+                if line.strip():
+                    raise ValueError(f'gtf line {number}: expected 9 tab-separated fields')
+                continue
+            if fields[2] != 'gene':
+                continue
+            attributes = dict(_ATTRIBUTE.findall(fields[8]))
+            if gtf_key not in attributes:
+                raise ValueError(f'gtf line {number}: gene record without a {gtf_key} attribute')
+            try:
+                start, end = int(fields[3]), int(fields[4])
+            except ValueError:
+                raise ValueError(f'gtf line {number}: start/end must be integers') from None
+            rows.append((_key(attributes[gtf_key], gtf_key), fields[0], start, end, fields[6]))
+    if not rows:
+        raise ValueError("gtf has no 'gene' records; positions are not derived from transcripts or exons")
+    return pd.DataFrame(rows, columns=['key', 'chromosome', 'start', 'end', 'strand'])
+
+
+@single_threaded
+@accepts_sctidy_object
+def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False):
+    """Add each gene's chromosome, start, end and strand from a local GTF to ``var``.
+
+    The ``gene`` records of ``gtf`` (plain or gzip; for Cell Ranger data use the
+    ``genes/genes.gtf`` of the reference used for counting) are matched exactly
+    to ``var_names`` or to ``var[gene_column]``, by the GTF ``gene_id`` or
+    ``gene_name`` attribute. Ensembl IDs are compared without a version suffix
+    (``ENSG00000243485.5`` matches ``ENSG00000243485``). Genes that match no
+    record, or whose key occurs in more than one record (duplicated gene names),
+    get missing values and are counted in a warning; nothing is downloaded or
+    inferred. Coordinates are written as in the GTF (1-based, inclusive). The
+    columns are the ones ``run_infercnv`` reads, and ``genes_on_chromosomes``
+    selects genes from them.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``.
+    gtf : required
+        Local GTF path (``.gtf`` or ``.gtf.gz``) with ``gene`` records.
+    gtf_key : required
+        GTF attribute matched to the gene identifiers: ``'gene_id'`` or ``'gene_name'``.
+    gene_column : default None
+        ``var`` column holding the identifiers; ``None`` uses ``var_names``.
+    overwrite : default False
+        Bool. Required when ``var`` already has a position column.
+    inplace : default False
+        Bool. ``True`` writes into the input.
+
+    Returns
+    -------
+    Same type as ``data`` with ``var['chromosome']`` (string, missing if unmatched),
+    ``var['start']``, ``var['end']`` (float, NaN if unmatched), ``var['strand']`` and a match
+    summary in ``uns['gene_positions']``.
+
+    Examples
+    --------
+    >>> from sctidy.gene_positions import add_gene_positions
+    >>> adata = add_gene_positions(adata, gtf='refdata-gex-GRCh38-2024-A/genes/genes.gtf', gtf_key='gene_name')
+    """
+    import anndata as ad
+    if not isinstance(data, ad.AnnData):
+        raise TypeError('data must be an AnnData or ScTidyObject')
+    if not isinstance(gtf, (str, os.PathLike)) or not Path(gtf).is_file():
+        raise FileNotFoundError(f'gtf file not found: {gtf!r}')
+    if gtf_key not in _GTF_KEYS:
+        raise ValueError(f'gtf_key must be one of {_GTF_KEYS}; got {gtf_key!r}')
+    _bool(overwrite, 'overwrite')
+    _bool(inplace, 'inplace')
+    if gene_column is None:
+        ids = pd.Series(data.var_names, index=data.var_names)
+    elif isinstance(gene_column, str) and gene_column in data.var.columns:
+        ids = data.var[gene_column]
+        if ids.isnull().any() or any(not isinstance(v, str) for v in ids):
+            raise ValueError(f'var[{gene_column!r}] must contain strings')
+    else:
+        raise ValueError(f'gene_column must be None or a var column; got {gene_column!r}')
+    existing = [c for c in POSITION_COLUMNS if c in data.var.columns]
+    if existing and not overwrite:
+        raise ValueError(f'var already has {existing}; pass overwrite=True to replace them')
+    if gene_column in POSITION_COLUMNS:
+        raise ValueError('gene_column must not be one of the written position columns')
+
+    records = _read_gtf_genes(gtf, gtf_key)
+    counts = records['key'].value_counts()
+    unique = records[records['key'].map(counts) == 1].set_index('key')
+    keys = pd.Index([_key(v, gtf_key) for v in ids.astype(str)])
+    found = keys.isin(unique.index)
+    ambiguous = keys.isin(counts.index[counts > 1])
+    table = unique.reindex(keys)
+    chromosome = table['chromosome'].to_numpy(dtype=object)
+    strand = table['strand'].to_numpy(dtype=object)
+    chromosome[~found] = None
+    strand[~found] = None
+    n_unmatched = int((~found & ~ambiguous).sum())
+    n_ambiguous = int(ambiguous.sum())
+    if n_unmatched or n_ambiguous:
+        warnings.warn(f'add_gene_positions: {n_unmatched} gene(s) not in the GTF and {n_ambiguous} gene(s) '
+                      f'with duplicated {gtf_key} records left without a position (use the GTF of the '
+                      f'reference the counts were made with)', UserWarning,
+                      skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    if not found.any():
+        raise ValueError(f'no gene matched the GTF {gtf_key}; check gtf_key/gene_column and the reference')
+
+    target = data if inplace else data.copy()
+    target.var['chromosome'] = pd.array(chromosome, dtype=object)
+    target.var['start'] = table['start'].to_numpy(dtype=float)
+    target.var['end'] = table['end'].to_numpy(dtype=float)
+    target.var['strand'] = pd.array(strand, dtype=object)
+    target.uns['gene_positions'] = {
+        'gtf': str(Path(gtf).resolve()), 'gtf_key': gtf_key,
+        'gene_column': gene_column, 'coordinates': '1-based inclusive (GTF)',
+        'matched': int(found.sum()), 'unmatched': n_unmatched, 'ambiguous': n_ambiguous,
+    }
+    return target
+
+
+@single_threaded
+@accepts_sctidy_object
+def genes_on_chromosomes(data, chromosomes, *, column='chromosome'):
+    """Genes (``var_names``) located on the given chromosomes, in ``var`` order.
+
+    Reads ``var[column]``, as written by :func:`add_gene_positions`. Chromosome
+    names must match the annotation exactly (``'chrY'`` in 10x/GENCODE GTFs,
+    ``'Y'`` in Ensembl GTFs); a requested chromosome with no gene gives a
+    warning listing the available names. Genes without a position are never
+    returned. A typical use is the ``exclude_genes`` of
+    ``select_highly_variable`` (for example ``['chrY']`` plus ``XIST``/``TSIX``).
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject`` with a chromosome column in ``var``.
+    chromosomes : required
+        Chromosome name or sequence of names, e.g. ``'chrY'`` or ``['chrX', 'chrY']``.
+    column : default 'chromosome'
+        ``var`` column holding chromosome names.
+
+    Returns
+    -------
+    ``list`` of ``var_names`` on the requested chromosomes, in ``var`` order.
+
+    Examples
+    --------
+    >>> from sctidy.gene_positions import genes_on_chromosomes
+    >>> sex_genes = genes_on_chromosomes(adata, 'chrY') + ['XIST', 'TSIX']
+    """
+    import anndata as ad
+    if not isinstance(data, ad.AnnData):
+        raise TypeError('data must be an AnnData or ScTidyObject')
+    wanted = list(dict.fromkeys(_names(chromosomes, 'chromosomes')))
+    if not isinstance(column, str) or column not in data.var.columns:
+        raise ValueError(f'var has no {column!r} column; add positions with add_gene_positions first')
+    values = data.var[column]
+    present = values.notna().to_numpy()
+    if any(not isinstance(v, str) for v in values[present]):
+        raise ValueError(f'var[{column!r}] must contain chromosome names as strings (missing for unpositioned genes)')
+    names = values.astype(object).where(present, None)
+    available = set(names[present])
+    absent = [c for c in wanted if c not in available]
+    if absent:
+        shown = ', '.join(sorted(available)[:12]) + (' ...' if len(available) > 12 else '')
+        warnings.warn(f'genes_on_chromosomes: no gene on {absent}; chromosomes in var[{column!r}]: {shown}',
+                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    mask = names.isin(wanted).to_numpy() & present
+    return [str(v) for v in data.var_names[np.flatnonzero(mask)]]

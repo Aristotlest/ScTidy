@@ -1105,6 +1105,15 @@ convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, f
 build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)
 ```
 
+### `gene_positions.py`
+
+Source: [gene_positions.py](../sctidy/gene_positions.py); package module.
+
+```python
+add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
+genes_on_chromosomes(data, chromosomes, *, column='chromosome')
+```
+
 ### `gene_score_correlation.py`
 
 Source: [gene_score_correlation.py](../sctidy/gene_score_correlation.py); package module.

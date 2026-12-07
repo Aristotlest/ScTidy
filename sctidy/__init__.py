@@ -26,6 +26,8 @@ _LAZY_EXPORTS = {
     'normalize_log1p': 'sctidy.scanpy_workflow',
     'run_sctransform': 'sctidy.sc_sctransform',
     'select_highly_variable': 'sctidy.scanpy_workflow',
+    'add_gene_positions': 'sctidy.gene_positions',
+    'genes_on_chromosomes': 'sctidy.gene_positions',
     'scale_data': 'sctidy.scanpy_workflow',
     'run_pca': 'sctidy.dimensionality',
     'run_harmony': 'sctidy.sc_integration',

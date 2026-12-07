@@ -71,6 +71,7 @@ CI_TEST_FILES = [
     'tests/test_gam_k_range.py',
     'tests/test_gam_large_lambda_termination.py',
     'tests/test_gam_tmm_extensions.py',
+    'tests/test_gene_positions.py',
     'tests/test_gene_score_correlation.py',
     'tests/test_gene_score_correlation_facet.py',
     'tests/test_glmgampoi_overdisp_exact.py',
