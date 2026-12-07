@@ -880,13 +880,14 @@ Collects 10x matrix directories into a `{sample_id: path}` dictionary, as `find_
 | `link_directory` | `None` | Where per-sample link folders are created for the prefixed layout; must be empty or absent. `None` creates a new temporary directory (not removed automatically). |
 | `pattern` | `None` | Optional regular expression (`re.search`); only matching sample IDs are kept. |
 
-**Returns:** `dict` mapping sample ID -> absolute directory path (`str`), sorted by sample ID (code point order); each path can be passed to `read_sc_object`.
+**Returns:** `ScTidyDict` mapping sample ID -> absolute directory path (`str`), sorted by sample ID (code point order); each path can be passed to `read_sc_object`.
 
 **Example:**
 
 ```python
 from sctidy.object_io import find_10x_sample_paths, read_sc_object
 paths = find_10x_sample_paths('data')
+one = paths.pick_sub_dict('S1')
 objects = {sample: read_sc_object(path) for sample, path in paths.items()}
 ```
 

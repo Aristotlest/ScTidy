@@ -345,13 +345,14 @@ def find_10x_sample_paths(data_directory, *, layout='auto',
 
     Returns
     -------
-    ``dict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID (code
-    point order); each path can be passed to ``read_sc_object``.
+    ``ScTidyDict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID
+    (code point order); each path can be passed to ``read_sc_object``.
 
     Examples
     --------
     >>> from sctidy.object_io import find_10x_sample_paths, read_sc_object
     >>> paths = find_10x_sample_paths('data')
+    >>> one = paths.pick_sub_dict('S1')
     >>> objects = {sample: read_sc_object(path) for sample, path in paths.items()}
     """
     if layout not in ('auto', 'subdirectories', 'prefixed'):
@@ -376,7 +377,8 @@ def find_10x_sample_paths(data_directory, *, layout='auto',
         found = {k: v for k, v in found.items() if regex.search(k)}
     if not found:
         raise ValueError(f"no 10x samples found in {root} (layout={layout!r})")
-    return {k: str(found[k]) for k in sorted(found)}
+    from sctidy.sc_tidy_dict import ScTidyDict
+    return ScTidyDict((k, str(found[k])) for k in sorted(found))
 
 
 def _r_make_unique(names):

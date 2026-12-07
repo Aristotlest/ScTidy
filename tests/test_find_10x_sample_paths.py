@@ -116,3 +116,11 @@ def test_matches_r_script(subdirectory_root, tmp_path):
     assert proc.returncode == 0, proc.stderr[-2000:]
     want = dict(line.split('\t') for line in out.read_text().splitlines())
     assert find_10x_sample_paths(subdirectory_root) == want, json.dumps(want)
+
+
+def test_returns_sc_tidy_dict(subdirectory_root):
+    from sctidy.sc_tidy_dict import ScTidyDict
+    paths = find_10x_sample_paths(subdirectory_root)
+    assert type(paths) is ScTidyDict
+    first = next(iter(paths))
+    assert paths.pick_sub_dict(first) == {first: paths[first]}
