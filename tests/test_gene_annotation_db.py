@@ -50,7 +50,7 @@ def db(tmp_path):
 def test_modes_candidates(db):
     src,dst=db
     ids=['A','ENSG1','101','absent','ENSG4','ENSG1','a',"' OR 1=1 --"]
-    result=query(ids,db_path=dst,species='human')
+    result=query(ids,db_path=dst,species='human',strip_ensembl_version=False)  # exact-key semantics
     assert type(result) is pd.DataFrame
     assert list(result.columns)==['gene_symbol']
     assert result.index.tolist()==ids[:4]+['ENSG4','ENSG4']+ids[5:]
@@ -67,8 +67,10 @@ def test_modes_candidates(db):
 
 def test_versions(db):
     _,dst=db
-    assert query(['ENSG1.2'],db_path=dst,species='human').iloc[0,0]=='B'
-    assert pd.isna(query(['ENSG1.9'],db_path=dst,species='human').iloc[0,0])
+    assert query(['ENSG1.2'],db_path=dst,species='human',strip_ensembl_version=False).iloc[0,0]=='B'
+    assert pd.isna(query(['ENSG1.9'],db_path=dst,species='human',strip_ensembl_version=False).iloc[0,0])
+    # default: the version suffix is removed before lookup
+    assert query(['ENSG1.9'],db_path=dst,species='human').gene_symbol.tolist()==['A','B']
     r=query(['ENSG1.9','ENSG1.9'],db_path=dst,species='human',strip_ensembl_version=True)
     assert r.gene_symbol.tolist()==['A','B','A','B']
     assert r.index.tolist()==['ENSG1.9']*4

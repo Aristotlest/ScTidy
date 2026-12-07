@@ -1099,7 +1099,7 @@ Source: [gene_annotation_db.py](../sctidy/gene_annotation_db.py); package module
 
 ```python
 build_gene_annotation_db(source_path, db_path, *, species, source_version, overwrite=False, uniprot_path=None, uniprot_reviewed_path=None, uniprot_version=None)
-convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, target_species=None, orthology_db_path=None)
+convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, target_species=None, orthology_db_path=None)
 map_gene_ids(ids, *, from_type, to_type, species=DEFAULT_SPECIES, db_path=None)
 convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, from_type='auto', ambiguous='keep', db_path=None, inplace=False, reference_policy='error')
 build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)
@@ -1762,7 +1762,7 @@ run_fastmnn(data, *, batch_column, source=None, reduction=None, features=None, k
 Source: [sc_features.py](../sctidy/sc_features.py); package module.
 
 ```python
-annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
+annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 ```
 
 ### `sc_input.py`
@@ -2174,7 +2174,7 @@ Class (not a top-level function): `ScTidyObject`
     "RunCellRankTransition": "self, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False",
     "RunCellRankFate": "self, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False",
     "PlotCellRankResult": "self",
-    "AnnotateScFeatures": "self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False",
+    "AnnotateScFeatures": "self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False",
     "CalculateQC": "self, *, source, overwrite=False, inplace=False",
     "CalculateGeneQC": "self, *, source, overwrite=False, inplace=False",
     "CalculateQCMetrics": "self, *, source, overwrite=False, inplace=False",

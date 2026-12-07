@@ -189,7 +189,7 @@ check_sc_input(data, *, source=None, sample_column=None, library_column=None, ge
 ## Offline gene ID and MGI homology conversion
 
 ```python
-convert_gene_ids(ids, *, db_path=None, species='human', from_type='auto', strip_ensembl_version=False, target_species=None, orthology_db_path=None)
+convert_gene_ids(ids, *, db_path=None, species='human', from_type='auto', strip_ensembl_version=True, target_species=None, orthology_db_path=None)
 map_gene_ids(ids, *, from_type, to_type, species='human', db_path=None)
 build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)
 ```
@@ -211,7 +211,7 @@ sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')
 ## Feature annotation (basic workflow step 2)
 
 ```python
-annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
+annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 
 ```
 

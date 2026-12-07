@@ -72,7 +72,7 @@ read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', 
 ### sc_features
 
 ```python
-annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
+annotate_sc_features(data, *, species, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 ```
 
 ### sc_qc

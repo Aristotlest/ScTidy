@@ -2316,7 +2316,7 @@ class ScTidyObject:
         return plot_cellrank_result(self)
 
     @single_threaded
-    def AnnotateScFeatures(self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False,
+    def AnnotateScFeatures(self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True,
                            qc_feature_sets=None, overwrite=False, inplace=False):
         """Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and
         haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or
@@ -2332,8 +2332,10 @@ class ScTidyObject:
             mouse-like.
         from_type : default 'auto'
             Input ID type: ``'auto'``, ``'ENSEMBL'``, ``'ENTREZID'`` or ``'SYMBOL'``.
-        strip_ensembl_version : default False
-            Bool; strip Ensembl version suffixes before lookup.
+        strip_ensembl_version : default True
+            Bool; look up Ensembl IDs without their ``.N`` version suffix (``ENSG00000129824.16``
+            -> ``ENSG00000129824``); the original IDs are kept. ``False`` only for exact versioned
+            lookup.
         qc_feature_sets : default None
             Optional dict with keys among ``'mt'``, ``'ribo'``, ``'hb'``, each a sequence of
             existing feature IDs that replaces the symbol rule for that flag.

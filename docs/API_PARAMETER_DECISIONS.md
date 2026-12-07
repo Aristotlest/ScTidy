@@ -616,6 +616,10 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 **Kept**: `group_column` of `trajectory_sample_statistics` (a subset-filter column used together with `group_value`; already follows `*_column`); the Seurat-named parameters of `find_all_markers`; `feature_id` in generic var-level tables; `sc_markers` outputs and R-mirroring columns.
 
+### Ensembl version suffixes stripped before every ID conversion (2026-12-07, user request)
+
+- Rule: an Ensembl ID such as `ENSG00000129824.16` loses its `.16` version suffix before any ID conversion or matching. `convert_gene_ids`, `sc_features.annotate_sc_features` and `ScTidyObject.AnnotateScFeatures` now default to `strip_ensembl_version=True` (previously `False`, where a versioned ID found no match in the unversioned OrgDb snapshot); `False` remains for exact versioned lookup. The original IDs are kept in the output. `convert_gene_ids_to_symbol`, `map_gene_ids` and `gene_positions.add_gene_positions` already stripped versions; `gene_positions.sex_genes(gene_key='gene_id')` returns unversioned IDs.
+
 ### ORA default output column `gene_symbols` (2026-12-01, user request)
 
 The result of `run_overrepresentation_analysis` now adds a `gene_symbols` column after `genes` by default. Its content is the offline ENTREZID->SYMBOL annotation from `add_enrichment_gene_symbols(out, species=species)`; no new switch parameter was added. `add_enrichment_gene_symbols` stays a separate function. In other tables that contain gene IDs (`enrich_gene_sets`, `run_fgsea_gsea`, `run_preranked_gsea`), the IDs come from the user and their type is not fixed, so they are not converted by default; `annotate_pyscenic_regulons_go_kegg` already outputs symbols. This column is dropped before R oracle comparisons.

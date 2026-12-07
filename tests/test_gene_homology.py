@@ -92,9 +92,10 @@ def test_resolution_and_versions(fixture):
     assert r.loc['ONLY','mapping_status']=='resolved_no_homolog'
     assert r.loc['LONE','mapping_status']=='resolved_no_homolog'
     assert pd.isna(r.loc['ENSG2','gene_symbol'])
-    assert query(f,['ENSG1.8']).mapping_status.iloc[0]=='source_unresolved'
+    assert query(f,['ENSG1.8'],strip_ensembl_version=False).mapping_status.iloc[0]=='source_unresolved'
+    assert query(f,['ENSG1.8']).gene_symbol.tolist()==['a','b','c']  # default strips the version
     assert query(f,['ENSG1.8'],strip_ensembl_version=True).gene_symbol.tolist()==['a','b','c']
-    r=convert(['ENSMUSG11','ENSMUSG16','new','ENSMUSG11.9'],db_path=f['mouse'],species='mouse',target_species='human',orthology_db_path=f['db'])
+    r=convert(['ENSMUSG11','ENSMUSG16','new','ENSMUSG11.9'],db_path=f['mouse'],species='mouse',target_species='human',orthology_db_path=f['db'],strip_ensembl_version=False)
     assert r.gene_symbol.iloc[0]=='A'
     assert r.mapping_status.tolist()==['mapped','resolved_no_homolog','resolved_no_homolog','source_unresolved']
     assert convert(['ENSMUSG11.9'],db_path=f['mouse'],species='mouse',target_species='human',orthology_db_path=f['db'],strip_ensembl_version=True).gene_symbol.iloc[0]=='A'
@@ -168,7 +169,7 @@ def test_same_species_attrs_and_no_orthology(fixture,monkeypatch):
     from sctidy import gene_annotation_db
     assert not hasattr(gene_annotation_db,'query_gene_ids')
     ids=['ENSG1','ENSG1','ONLY','missing']
-    expected=_query_native(ids,db_path=fixture['native'],species='hsa')
+    expected=_query_native(ids,db_path=fixture['native'],species='hsa',strip_ensembl_version=True)
     actual=convert(ids,db_path=fixture['native'],species='human',target_species=None)
     pd.testing.assert_frame_equal(actual,expected);assert actual.attrs==expected.attrs
     def forbidden(*a,**k):raise AssertionError('orthology must not be opened')

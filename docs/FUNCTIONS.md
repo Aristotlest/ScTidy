@@ -2472,7 +2472,7 @@ figs = obj.PlotCellRankResult()
 ##### `ScTidyObject.AnnotateScFeatures`
 
 ```python
-ScTidyObject.AnnotateScFeatures(*, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
+ScTidyObject.AnnotateScFeatures(*, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 ```
 
 Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or from explicit feature sets. Expression, IDs and raw annotation are untouched; ambiguous mappings give no symbol and a combined label. Lazy or backed arrays are rejected.
@@ -2483,7 +2483,7 @@ Delegates to `sctidy.sc_features.annotate_sc_features`.
 | --- | --- | --- |
 | `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; when omitted, defaults to human and warns if features look mouse-like. |
 | `from_type` | `'auto'` | Input ID type: `'auto'`, `'ENSEMBL'`, `'ENTREZID'` or `'SYMBOL'`. |
-| `strip_ensembl_version` | `False` | Bool; strip Ensembl version suffixes before lookup. |
+| `strip_ensembl_version` | `True` | Bool; look up Ensembl IDs without their `.N` version suffix (`ENSG00000129824.16` -> `ENSG00000129824`); the original IDs are kept. `False` only for exact versioned lookup. |
 | `qc_feature_sets` | `None` | Optional dict with keys among `'mt'`, `'ribo'`, `'hb'`, each a sequence of existing feature IDs that replaces the symbol rule for that flag. |
 | `overwrite` | `False` | Allow replacing existing annotation columns and record. |
 | `inplace` | `False` | Modify and return `data` instead of a copy. |
@@ -5012,7 +5012,7 @@ mapping = map_gene_ids(['CD3E', 'MS4A1'], from_type='SYMBOL', to_type='ENTREZID'
 #### `convert_gene_ids`
 
 ```python
-convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, target_species=None, orthology_db_path=None)
+convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, target_species=None, orthology_db_path=None)
 ```
 
 Queries the offline ID-to-symbol table for a sequence of IDs; it does not rename any data (use `convert_gene_ids_to_symbol` for that). One-to-many mappings expand rows and unmatched IDs get a missing symbol. With `target_species`, IDs are mapped to the other species through the MGI homology database.
@@ -5023,7 +5023,7 @@ Queries the offline ID-to-symbol table for a sequence of IDs; it does not rename
 | `db_path` | `None` | Annotation SQLite built by `build_gene_annotation_db`; `None` searches the default locations for `hsa.sqlite` / `mmu.sqlite`. |
 | `species` | `DEFAULT_SPECIES` | Species of the input IDs, `'human'` (default) or `'mouse'`; an omitted species with mouse-like IDs warns but is not switched. |
 | `from_type` | `'auto'` | `'auto'` (SYMBOL first, then ENSEMBL/ENTREZID by pattern), `'ENSEMBL'`, `'ENTREZID'` or `'SYMBOL'`. |
-| `strip_ensembl_version` | `False` | Bool; `True` looks up ENSEMBL IDs without their `.N` version suffix. |
+| `strip_ensembl_version` | `True` | Bool; look up ENSEMBL IDs without their `.N` version suffix (`ENSG00000129824.16` -> `ENSG00000129824`); the original IDs are kept. `False` only for exact versioned lookup. |
 | `target_species` | `None` | `'human'` or `'mouse'`, different from `species`, to map to orthologs; `None` returns same-species symbols. |
 | `orthology_db_path` | `None` | MGI homology SQLite built by `build_gene_homology_db` (requires `target_species`); `None` searches for `mgi_homology.sqlite`. |
 
@@ -7360,7 +7360,7 @@ Feature annotation of the main var axis from the internal species SQLite gene da
 #### `annotate_sc_features`
 
 ```python
-annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=False, qc_feature_sets=None, overwrite=False, inplace=False)
+annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 ```
 
 Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or from explicit feature sets. Expression, IDs and raw annotation are untouched; ambiguous mappings give no symbol and a combined label. Lazy or backed arrays are rejected.
@@ -7370,7 +7370,7 @@ Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal a
 | `data` | — | In-memory AnnData or ScTidyObject (same type returned). |
 | `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; when omitted, defaults to human and warns if features look mouse-like. |
 | `from_type` | `'auto'` | Input ID type: `'auto'`, `'ENSEMBL'`, `'ENTREZID'` or `'SYMBOL'`. |
-| `strip_ensembl_version` | `False` | Bool; strip Ensembl version suffixes before lookup. |
+| `strip_ensembl_version` | `True` | Bool; look up Ensembl IDs without their `.N` version suffix (`ENSG00000129824.16` -> `ENSG00000129824`); the original IDs are kept. `False` only for exact versioned lookup. |
 | `qc_feature_sets` | `None` | Optional dict with keys among `'mt'`, `'ribo'`, `'hb'`, each a sequence of existing feature IDs that replaces the symbol rule for that flag. |
 | `overwrite` | `False` | Allow replacing existing annotation columns and record. |
 | `inplace` | `False` | Modify and return `data` instead of a copy. |

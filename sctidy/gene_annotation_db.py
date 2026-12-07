@@ -394,13 +394,13 @@ def _query_native(ids, *, db_path=None, species, from_type='auto', strip_ensembl
 
 @single_threaded
 def convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto',
-                     strip_ensembl_version=False, target_species=None, orthology_db_path=None):
+                     strip_ensembl_version=True, target_species=None, orthology_db_path=None):
     """Query an offline SQLite ID-to-symbol table, not an expression renamer.
 
     ``ids`` is an ID sequence; ``species`` ('human' default, or 'mouse') always
     describes the input, never the output. ``from_type='auto'`` recognizes
-    SYMBOL before ENSEMBL/ENTREZID; ``strip_ensembl_version=False`` preserves
-    exact lookup unless explicitly enabled. With target_species=None, returns a
+    SYMBOL before ENSEMBL/ENTREZID; Ensembl IDs are looked up without their
+    ``.N`` version suffix unless ``strip_ensembl_version=False``. With target_species=None, returns a
     DataFrame indexed by feature_id with a gene_symbol column and provenance
     attrs. One-to-many mappings may expand rows; unmatched IDs have a missing
     symbol. ``target_species`` (the other species) maps through the separate
@@ -425,8 +425,9 @@ def convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='a
     from_type : default 'auto'
         ``'auto'`` (SYMBOL first, then ENSEMBL/ENTREZID by pattern), ``'ENSEMBL'``, ``'ENTREZID'``
         or ``'SYMBOL'``.
-    strip_ensembl_version : default False
-        Bool; ``True`` looks up ENSEMBL IDs without their ``.N`` version suffix.
+    strip_ensembl_version : default True
+        Bool; look up ENSEMBL IDs without their ``.N`` version suffix (``ENSG00000129824.16`` ->
+        ``ENSG00000129824``); the original IDs are kept. ``False`` only for exact versioned lookup.
     target_species : default None
         ``'human'`` or ``'mouse'``, different from ``species``, to map to orthologs; ``None``
         returns same-species symbols.
@@ -619,7 +620,10 @@ def _rename_frame(data, *, species, gene_column=None, from_type='auto', ambiguou
     # The native converter validates species/type/database and supplies provenance.
     # Exact queries on stripped keys match the R renamer, unlike normalized-key
     # lookup, which can merge candidates stored under distinct versioned keys.
-    native = convert_gene_ids(ids, species=species, from_type=from_type, db_path=db_path)
+    # Versions are stripped below (lookup) before the ENSEMBL query, so both
+    # native queries are exact.
+    native = convert_gene_ids(ids, species=species, from_type=from_type, db_path=db_path,
+                              strip_ensembl_version=False)
     candidates = native.groupby(level=0, sort=False)['gene_symbol'].agg(list).to_dict()
     detected = []
     for identifier in ids:
@@ -638,7 +642,8 @@ def _rename_frame(data, *, species, gene_column=None, from_type='auto', ambiguou
               for x, kind in zip(ids, detected)]
     ens_keys = list(dict.fromkeys(key for key, kind in zip(lookup, detected) if kind == 'ENSEMBL'))
     if ens_keys:
-        ens = convert_gene_ids(ens_keys, species=species, from_type='ENSEMBL', db_path=db_path)
+        ens = convert_gene_ids(ens_keys, species=species, from_type='ENSEMBL', db_path=db_path,
+                               strip_ensembl_version=False)
         ens_candidates = ens.groupby(level=0, sort=False)['gene_symbol'].agg(list).to_dict()
     else:
         ens_candidates = {}
