@@ -992,6 +992,22 @@
     },
     "top_level_functions": {}
   },
+  "_pandas_methods": {
+    "public": {
+      "register": ""
+    },
+    "private": [
+      "_peek"
+    ],
+    "internal_from_imports": {
+      "object_display": [
+        "peek"
+      ]
+    },
+    "top_level_functions": {
+      "register": "register()"
+    }
+  },
   "_plotnine_compat": {
     "public": {
       "stacked_plots": "plots",
@@ -6785,6 +6801,9 @@
       "_summary_rows"
     ],
     "internal_from_imports": {
+      "_pandas_methods": [
+        "register"
+      ],
       "_species": [
         "DEFAULT_SPECIES"
       ],

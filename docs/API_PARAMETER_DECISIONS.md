@@ -616,6 +616,10 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 **Kept**: `group_column` of `trajectory_sample_statistics` (a subset-filter column used together with `group_value`; already follows `*_column`); the Seurat-named parameters of `find_all_markers`; `feature_id` in generic var-level tables; `sc_markers` outputs and R-mirroring columns.
 
+### `df.peek()` as a pandas method (2026-12-07, user request)
+
+- Rule: `sctidy` attaches `object_display.peek` to `pandas.DataFrame` and `pandas.Series` as `peek(n=10, *, max_columns=20, width=100)`, so `obj.metadata.peek()` works. To keep `import sctidy` free of the scientific stack, it is attached once pandas is loaded: at import when pandas is already imported, otherwise on the first top-level `sctidy` name or `ScTidyObject` use. An existing `peek` attribute on pandas is never replaced (a `UserWarning` is emitted instead). Output is identical to `peek(df, ...)`.
+
 ### `load_10x_samples` returns ScTidyObjects by default (2026-12-07, user request)
 
 - Rule: `object_io.load_10x_samples` gains `return_type='object'` (default), returning `{sample_id: ScTidyObject}`; `return_type='anndata'` returns `{sample_id: AnnData}` as before. Reading, filtering and QC columns are unchanged; only the container differs. Code that slices or concatenates the result uses `obj.adata` or `return_type='anndata'`.

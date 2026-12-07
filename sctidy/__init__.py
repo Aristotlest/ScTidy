@@ -59,8 +59,18 @@ def __getattr__(name):
     from importlib import import_module
     value = getattr(import_module(target), name)
     globals()[name] = value
+    _register_pandas_methods()
     return value
 
 
 def __dir__():
     return sorted(set(globals()) | set(_LAZY_EXPORTS))
+
+
+def _register_pandas_methods():
+    # df.peek(): attached only once pandas is loaded, so the root import stays light.
+    from sctidy._pandas_methods import register
+    register()
+
+
+_register_pandas_methods()

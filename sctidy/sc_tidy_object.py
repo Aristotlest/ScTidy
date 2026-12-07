@@ -5,6 +5,7 @@ import pandas as pd
 from sctidy.single_cell import _copy_metadata, _validate, get_embedding, get_expression
 from sctidy._species import DEFAULT_SPECIES
 from sctidy._threads import single_threaded
+from sctidy._pandas_methods import register as _register_pandas_methods
 
 
 def _record(a):
@@ -61,6 +62,9 @@ def _summary_rows(adata):
     except Exception as exc:  # repr must not fail on unexpected metadata
         rows.append(('summary', f'unavailable ({type(exc).__name__})'))
     return [(label, text if len(text) <= 400 else text[:397] + '...') for label, text in rows]
+
+
+_register_pandas_methods()   # df.peek() once ScTidyObject is in use
 
 
 class ScTidyObject:

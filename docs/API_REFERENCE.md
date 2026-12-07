@@ -1090,6 +1090,7 @@ Call: `run_pseudobulk_de(adata, *, source, group, condition, biological_unit, re
 but in Python it returns `None`, does not return the original object and does not replace the default display.
 In an enabled pipeline you can write `obj >>> glimpse()` as an end-of-chain inspection; do not chain processing functions after it.
 `peek(df, *, n=10, max_columns=20, width=100)` accepts only DataFrame/Series and prints the first n rows; the line below the column names shows type tags (`<chr>/<int>/<dbl>/<lgl>/<fct>/<ord>/<dttm>/<drtn>/<cpl>/<obj>`), and missing values are shown as pandas shows them. It also returns `None` and does not modify the input.
+After `import sctidy`, the same output is available as a pandas method: `df.peek(5)`, `obj.metadata.peek()` (DataFrame and Series; an existing pandas `peek` attribute is not replaced).
 The output is plain text that works in terminals and notebooks; it does not depend on HTML, rich or Jupyter.
 
 - Arguments must be positive Python `int`; bool/non-integers are rejected (TypeError); non-positive values or width < 40 raise ValueError.

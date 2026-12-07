@@ -4726,7 +4726,7 @@ glimpse(obj, max_items=3)
 peek(obj, *, n=10, max_columns=20, width=100)
 ```
 
-Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column) with a type row under the column names, similar to a tibble print: `<chr>` text, `<int>` integer (including nullable `Int64`), `<dbl>` float, `<lgl>` boolean, `<fct>`/`<ord>` unordered/ordered categorical, `<dttm>` datetime, `<drtn>` timedelta, `<cpl>` complex, `<obj>` mixed or non-text objects. Cells use pandas formatting (missing values print as `None`/`NaN`/`<NA>`). A header line gives the shape; footers count the rows and columns not shown. Display only: no mutation, saving or display hooks. Other objects raise `TypeError` (use `glimpse`, or pass e.g. `adata.obs`).
+Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column) with a type row under the column names, similar to a tibble print: `<chr>` text, `<int>` integer (including nullable `Int64`), `<dbl>` float, `<lgl>` boolean, `<fct>`/`<ord>` unordered/ordered categorical, `<dttm>` datetime, `<drtn>` timedelta, `<cpl>` complex, `<obj>` mixed or non-text objects. Cells use pandas formatting (missing values print as `None`/`NaN`/`<NA>`). A header line gives the shape; footers count the rows and columns not shown. Display only: no mutation, saving or display hooks. Other objects raise `TypeError` (use `glimpse`, or pass e.g. `adata.obs`). After `import sctidy` it is also a pandas method, `df.peek(n=10, *, max_columns=20, width=100)` (DataFrame and Series, e.g. `obj.metadata.peek()`); it is attached once pandas is loaded (at import when pandas is already imported, otherwise on the first top-level `sctidy` name or `ScTidyObject` use) and an existing pandas `peek` attribute is never replaced.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -4742,6 +4742,7 @@ Prints the first `n` rows of a pandas DataFrame (a Series is shown as one column
 ```python
 from sctidy.object_display import peek
 peek(df, n=5)
+obj.metadata.peek(5)   # same output, as a DataFrame method
 ```
 
 ### `sctidy.history`

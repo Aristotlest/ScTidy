@@ -123,6 +123,7 @@ CI_TEST_FILES = [
     'tests/test_overrepresentation.py',
     'tests/test_overrepresentation_clusterprofiler.py',
     'tests/test_paired_differential_expression.py',
+    'tests/test_pandas_peek_method.py',
     'tests/test_paths_rscript.py',
     'tests/test_pipeline.py',
     'tests/test_pipeline_interactive.py',

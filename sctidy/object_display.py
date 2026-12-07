@@ -269,6 +269,7 @@ def peek(obj, *, n=10, max_columns=20, width=100):
     --------
     >>> from sctidy.object_display import peek
     >>> peek(df, n=5)
+    >>> obj.metadata.peek(5)   # same output, as a DataFrame method
     """
     for name, value in (('n', n), ('max_columns', max_columns), ('width', width)):
         if type(value) is not int:
