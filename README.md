@@ -69,7 +69,7 @@ AnnData and returns a new one, so any step can be swapped or skipped.
 | # | Step | Function | Result |
 | --- | --- | --- | --- |
 | 1 | Load | `find_10x_sample_paths` + `load_10x_samples`, or `read_sc_object` for h5ad/RDS | AnnData with raw counts |
-| 2 | Remove doublets | `run_scdblfinder` + `remove_doublets` | doublet scores and a filtered object |
+| 2 | Remove doublets | `run_scdblfinder` + `remove_doublets` (one call per sample or sample dict: `remove_sample_doublets`) | doublet scores and a filtered object |
 | 3 | QC report | `run_qc_report` | before/after tables and overview plots |
 | 4 | Normalise | `normalize_log1p` or `run_sctransform` | a log-normalised layer |
 | 5 | Variable genes | `select_highly_variable` | `var['highly_variable']` |
@@ -309,21 +309,14 @@ samples = st.load_10x_samples(
 )
 
 
-# 2 - Remove doublets: run the same chain on each sample
-def remove_sample_doublets(adata):
-    return (
-        adata
-        >>> st.run_scdblfinder(
-            source="layer:counts",
-            library_column="sample_id",
-        )
-        >>> st.remove_doublets()
-    )
-
-
-cleaned = {sample: remove_sample_doublets(obj.adata) for sample, obj in samples.items()}
+# 2 - Remove doublets: scDblFinder on each sample -> {sample_id: ScTidyObject}
+cleaned = st.remove_sample_doublets(
+    samples,
+    source="layer:counts",
+    library_column="sample_id",
+)
 merged = ad.concat(
-    cleaned,
+    {sample: obj.adata for sample, obj in cleaned.items()},
     index_unique="_",
     uns_merge="first",
 )

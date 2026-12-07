@@ -22,6 +22,7 @@ _LAZY_EXPORTS = {
     'run_scdblfinder': 'sctidy.sc_doublets',
     'run_scrublet': 'sctidy.sc_doublets',
     'remove_doublets': 'sctidy.sc_doublets',
+    'remove_sample_doublets': 'sctidy.sc_doublets',
     'run_qc_report': 'sctidy.sc_qc_filter',
     # Normalisation, features, embedding and integration
     'normalize_log1p': 'sctidy.scanpy_workflow',

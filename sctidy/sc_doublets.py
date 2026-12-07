@@ -616,3 +616,68 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
                         a.raw.varm[k] = v
         return data
     return ScTidyObject(target, validate=False) if wrapper else target
+
+
+def remove_sample_doublets(data, *, source='layer:counts', library_column='sample_id',
+                           unassessed='keep', scdblfinder_arguments=None):
+    """Score with scDblFinder and drop doublets for one sample or a mapping of samples.
+
+    Shortcut for ``remove_doublets(run_scdblfinder(data, source=..., library_column=...),
+    method='scdblfinder', unassessed=...)``. A mapping ``{sample_id: object}`` is processed
+    sample by sample (input order kept); each object is scored per ``library_column`` level
+    as in ``run_scdblfinder``. Inputs are not modified. The ``scDblFinder_score`` and
+    ``scDblFinder_class`` columns and the scoring audit stay on the returned objects.
+
+    Parameters
+    ----------
+    data : required
+        ``AnnData`` or ``ScTidyObject``, or a non-empty mapping ``{sample_id: AnnData or
+        ScTidyObject}`` (e.g. the output of ``load_10x_samples``).
+    source : default 'layer:counts'
+        Integer counts source passed to ``run_scdblfinder`` (``'X'``, ``'raw'`` or
+        ``'layer:<key>'``).
+    library_column : default 'sample_id'
+        Obs column of capture-library labels; must exist in every object.
+    unassessed : default 'keep'
+        Cells with NA class (libraries below ``min_cells``): ``'keep'``, ``'drop'`` or ``'error'``,
+        as in ``remove_doublets``.
+    scdblfinder_arguments : default None
+        Optional dict of further ``run_scdblfinder`` keyword arguments (e.g.
+        ``{'expected_doublet_rate': 0.06, 'random_seed': 1}``); ``source``, ``library_column`` and
+        ``inplace`` are not allowed here.
+
+    Returns
+    -------
+    One ``ScTidyObject`` for a single input, or ``{sample_id: ScTidyObject}`` for a mapping.
+
+    Examples
+    --------
+    >>> from sctidy.sc_doublets import remove_sample_doublets
+    >>> cleaned = remove_sample_doublets(samples)  # {sample_id: ScTidyObject}
+    """
+    from sctidy.sc_tidy_object import ScTidyObject
+    if scdblfinder_arguments is None:
+        extra = {}
+    elif isinstance(scdblfinder_arguments, Mapping):
+        extra = dict(scdblfinder_arguments)
+    else:
+        raise TypeError('scdblfinder_arguments must be None or a dict')
+    clash = sorted({'source', 'library_column', 'inplace'} & set(extra))
+    if clash:
+        raise ValueError('scdblfinder_arguments must not set ' + ', '.join(clash))
+
+    def one(obj, label):
+        a = obj.adata if isinstance(obj, ScTidyObject) else obj
+        if not isinstance(a, ad.AnnData):
+            raise TypeError(f'{label} must be AnnData or ScTidyObject')
+        if library_column not in a.obs:
+            raise KeyError(f'{label}: obs column {library_column!r} not found')
+        scored = run_scdblfinder(a, source=source, library_column=library_column, **extra)
+        kept = remove_doublets(scored, method='scdblfinder', unassessed=unassessed)
+        return ScTidyObject(kept, validate=False)
+
+    if isinstance(data, Mapping):
+        if not data:
+            raise ValueError('data mapping is empty')
+        return {name: one(obj, f'sample {name!r}') for name, obj in data.items()}
+    return one(data, 'data')

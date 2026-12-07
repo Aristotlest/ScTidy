@@ -5975,6 +5975,31 @@ from sctidy.sc_doublets import remove_doublets
 adata = remove_doublets(adata, method='scrublet', unassessed='keep')
 ```
 
+#### `remove_sample_doublets`
+
+```python
+remove_sample_doublets(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', scdblfinder_arguments=None)
+```
+
+Runs `run_scdblfinder` and `remove_doublets(method='scdblfinder')` in one call, for one object or for a mapping `{sample_id: object}` such as the output of `load_10x_samples`. Each mapping entry is processed on its own, in input order, and each object is scored per `library_column` level exactly as `run_scdblfinder` does, so the result equals the two-step chain. Inputs are not modified; the `scDblFinder_score` and `scDblFinder_class` columns and the scoring audit stay on the returned objects.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | `AnnData` or `ScTidyObject`, or a non-empty mapping `{sample_id: AnnData or ScTidyObject}` (e.g. the output of `load_10x_samples`). |
+| `source` | `'layer:counts'` | Integer counts source passed to `run_scdblfinder` (`'X'`, `'raw'` or `'layer:<key>'`). |
+| `library_column` | `'sample_id'` | Obs column of capture-library labels; must exist in every object. |
+| `unassessed` | `'keep'` | Cells with NA class (libraries below `min_cells`): `'keep'`, `'drop'` or `'error'`, as in `remove_doublets`. |
+| `scdblfinder_arguments` | `None` | Optional dict of further `run_scdblfinder` keyword arguments (e.g. `{'expected_doublet_rate': 0.06, 'random_seed': 1}`); `source`, `library_column` and `inplace` are not allowed here. |
+
+**Returns:** One `ScTidyObject` for a single input, or `{sample_id: ScTidyObject}` for a mapping.
+
+**Example:**
+
+```python
+from sctidy.sc_doublets import remove_sample_doublets
+cleaned = remove_sample_doublets(samples)  # {sample_id: ScTidyObject}
+```
+
 ### `sctidy.sc_cell_cycle`
 
 Seurat-compatible module scores and cell-cycle phase on an explicitly selected expression source; mirrors Seurat 5.x `AddModuleScore` and `CellCycleScoring`, including R's `set.seed` random stream for control-gene selection. Seurat's synonym lookup and case-insensitive gene fallback are not replicated.

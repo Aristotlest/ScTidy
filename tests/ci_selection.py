@@ -146,6 +146,7 @@ CI_TEST_FILES = [
     'tests/test_reference_mapping_validation.py',
     'tests/test_regulon_elastic_net_glmnet_oracle.py',
     'tests/test_remaining_summary_plots.py',
+    'tests/test_remove_sample_doublets.py',
     'tests/test_sample_analysis.py',
     'tests/test_sample_differential_abundance.py',
     'tests/test_sc_ambient_rna.py',
