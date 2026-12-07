@@ -9,7 +9,9 @@ the caller's scope as with the function form. Each returns a new DataFrame
 (``group_by`` a ``GroupedFrame``), so calls chain:
 ``df.f_filter('x > @cut').arrange('x')``.
 ``df.colnames`` and ``df.rownames`` are read-only properties giving the column
-and row names as lists (``obj.metadata.colnames``).
+and row names as lists (``obj.metadata.colnames``); ``df.type`` is the class name
+(``'DataFrame'``) and ``df.shape`` is pandas' own ``(rows, columns)`` tuple. A
+column named ``type`` is then read with ``df['type']``.
 
 Registered once pandas is loaded: at ``import sctidy`` when pandas is already
 imported, otherwise on the first top-level ``sctidy`` name or ScTidyObject use.
@@ -68,7 +70,14 @@ def _name_property(name):
     return property(get, doc=f'``df.{name}`` is ``sctidy.verbs.{name}(df)``: a list (read only).')
 
 
-PROPERTIES = {name: _name_property(name) for name in NAME_PROPERTIES}
+def _type(self):
+    return type(self).__name__
+
+
+#: ``df.type``: the class name, like ``ScTidyObject.type`` / ``ScTidyDict.type`` (read only).
+TYPE_PROPERTY = property(_type, doc="``df.type`` is the class name, ``'DataFrame'`` (read only).")
+
+PROPERTIES = {**{name: _name_property(name) for name in NAME_PROPERTIES}, 'type': TYPE_PROPERTY}
 
 
 def _attach(cls, name, value):

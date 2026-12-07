@@ -102,6 +102,31 @@ class PeekChainAndNameTests(unittest.TestCase):
             verbs.colnames(df['sample_id'])
         self.assertFalse(hasattr(pd.Series, 'colnames'))
 
+    def test_type_and_shape_properties(self):
+        import anndata as ad
+        import numpy as np
+        import sctidy  # noqa: F401
+        from sctidy.sc_tidy_dict import ScTidyDict
+        from sctidy.sc_tidy_object import ScTidyObject
+        a = ad.AnnData(np.ones((3, 2)), obs=pd.DataFrame({'type': ['x', 'y', 'x']}, index=['c1', 'c2', 'c3']))
+        obj = ScTidyObject(a, validate=False)
+        samples = ScTidyDict(S1=obj)
+        self.assertEqual((obj.type, samples.type, obj.metadata.type), ('ScTidyObject', 'ScTidyDict', 'DataFrame'))
+        self.assertEqual(obj.shape, (3, 2))
+        self.assertEqual(obj.metadata.shape, (3, 1))
+        self.assertIsInstance(obj.metadata.shape, tuple)
+        for value in (obj, samples, pd.DataFrame({'a': [1]})):
+            with self.assertRaises(AttributeError):
+                value.type = 'other'
+        self.assertEqual(samples, {'S1': obj})            # still a plain dict
+        self.assertNotIn('type', samples)
+        self.assertFalse(hasattr(pd.Series, 'type'))
+        # a column named 'type' is still reachable by name and in verb expressions
+        self.assertEqual(obj.metadata['type'].tolist(), ['x', 'y', 'x'])
+        self.assertEqual(obj.metadata.f_filter("type == 'x'").rownames, ['c1', 'c3'])
+        self.assertEqual(obj.metadata.mutate(is_x="type == 'x'")['is_x'].tolist(), [True, False, True])
+        self.assertEqual(obj.filter("type == 'y'").shape, (1, 2))
+
     def test_colnames_through_sc_tidy_dict_metadata(self):
         import anndata as ad
         import numpy as np

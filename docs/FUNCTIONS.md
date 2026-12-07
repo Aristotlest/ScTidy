@@ -1045,7 +1045,7 @@ Wraps an in-memory `AnnData` (backed AnnData is rejected; call `.to_memory()` fi
 | `copy` | `False` | Bool; `True` wraps a copy (including copied obs/var metadata) instead of the given object. |
 | `validate` | `'basic'` | `'basic'` (structural validation plus `validate(strict=False)`), `'strict'` (`validate(strict=True)`) or `False` (structural validation only). |
 
-Properties: `adata` (the wrapped AnnData), `meta` / `metadata` (obs), `features` (var), `idents` (categorical copy of the registered active identity column).
+Properties: `adata` (the wrapped AnnData), `meta` / `metadata` (obs), `features` (var), `idents` (categorical copy of the registered active identity column), `type` (the class name `'ScTidyObject'`).
 
 AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working: `X`, `obs`, `var`, `layers`, `obsm`, `varm`, `obsp`, `varp`, `uns`, `raw`, `obs_names` and `var_names` (read and assign), and `n_obs`, `n_vars`, `shape` and `is_view` (read only). They read and write the shared AnnData directly (no copy, no re-validation). `copy()` and `write_h5ad(filename, **kwargs)` behave as on AnnData. `obj[...]` stays a metadata column lookup (use `subset` or `obj.adata[...]` to slice), and functions that check `isinstance(x, AnnData)` (e.g. Scanpy) still need `obj.adata`.
 
@@ -3691,7 +3691,7 @@ Dict type for functions that return several named results; imports only the stan
 ScTidyDict(*args, **kwargs)
 ```
 
-A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with two extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `remove_doublets_scdblfinder`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. Also available as `sctidy.ScTidyDict`.
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with two extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `remove_doublets_scdblfinder`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. `results.type` is the class name `'ScTidyDict'` (read only). Also available as `sctidy.ScTidyDict`.
 
 **Example:**
 

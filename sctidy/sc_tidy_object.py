@@ -76,7 +76,8 @@ class ScTidyObject:
     column ``Series``.
 
     Properties: ``adata`` (the wrapped AnnData), ``meta`` / ``metadata`` (obs), ``features`` (var),
-    ``idents`` (categorical copy of the registered active identity column).
+    ``idents`` (categorical copy of the registered active identity column), ``type`` (the class
+    name ``'ScTidyObject'``).
 
     AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working:
     ``X``, ``obs``, ``var``, ``layers``, ``obsm``, ``varm``, ``obsp``, ``varp``, ``uns``, ``raw``,
@@ -184,6 +185,10 @@ class ScTidyObject:
 
     @property
     def adata(self): return self._adata
+    @property
+    def type(self):
+        """Class name, ``'ScTidyObject'`` (read only); see also ``shape``."""
+        return type(self).__name__
     @property
     def meta(self): return self._adata.obs
     @property

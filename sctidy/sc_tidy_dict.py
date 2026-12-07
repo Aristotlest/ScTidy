@@ -15,7 +15,8 @@ class ScTidyDict(dict):
     """Dict of named results (``dict`` subclass) with ``pick_sub_dict``.
 
     ScTidy functions that return several results return a ``ScTidyDict``; AnnData values inside it
-    are ``ScTidyObject`` and nested dicts are ``ScTidyDict`` too. It is otherwise a normal dict.
+    are ``ScTidyObject`` and nested dicts are ``ScTidyDict`` too. It is otherwise a normal dict;
+    ``results.type`` is the class name ``'ScTidyDict'`` (read only).
 
     Examples
     --------
@@ -24,6 +25,11 @@ class ScTidyDict(dict):
     """
 
     __slots__ = ()
+
+    @property
+    def type(self):
+        """Class name, ``'ScTidyDict'`` (read only)."""
+        return type(self).__name__
 
     def pick_sub_dict(self, keys, *, missing='error'):
         """Sub-dictionary with the given keys, in the order given.

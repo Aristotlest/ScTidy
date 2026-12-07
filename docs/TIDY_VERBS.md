@@ -159,6 +159,18 @@ obj.metadata.colnames          # ['sample_id', 'nCount_RNA', ...]
 samples.get("S1").metadata.rownames[:3]   # first cell IDs
 ```
 
+`.type` names the object (read only, no parentheses) on DataFrames,
+`ScTidyObject` and `ScTidyDict`; `.shape` gives the dimensions as a tuple on
+DataFrames (pandas' own `(rows, columns)`) and `ScTidyObject`
+(`(cells, features)`). Because `df.type` is now a property, read a column
+named `type` with `df["type"]`:
+
+```python
+obj.type, obj.shape                      # ('ScTidyObject', (5000, 33538))
+samples.type                             # 'ScTidyDict'
+obj.metadata.type, obj.metadata.shape    # ('DataFrame', (5000, 12))
+```
+
 ## Expressions and `@` variables
 
 Condition and expression strings are evaluated with
