@@ -674,6 +674,7 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `raw` is a `{sample_id: path or object}` mapping, a path template with `{sample}`, or (one sample) one path/object. Paths are 10x `raw_feature_bc_matrix` directories read with `load_10x_samples(min_cells=0, min_features=0)`; the raw genes are aligned to the cell genes by name.
 - Rule: no silent fallback. An unavailable automatic estimate raises (the caller supplies `contamination` for that sample); a low-support estimate (< 10 evidence pairs) warns. A second call on a corrected object raises unless `overwrite=True`.
 - Rule: the corrected counts replace `source` (default `layers['counts']`), and also `X` (or `layers['counts']` for `source='X'`) when that held the same matrix, so no uncorrected counts are left under another name. Existing nCount/nFeature/pct_* columns are recomputed (`recompute_qc=True`). Other layers, embeddings and graphs are left alone (run them after correction). Each object records `obs['ambient_rho']` and `uns['sctidy']['ambient_rna']`.
+- Rule: `ScTidyDict.remove_ambient_rna(raw, ...)` is the method form (same keywords and defaults, delegating to the function), like `ScTidyDict.remove_doublets_scdblfinder`.
 - Defaults follow the README helper (`round_to_int=True`, `random_seed=42`, resolution 0.5), not the R helper's 0.8; the R helper's read-from-`outs` and post-correction `CreateSeuratObject` filtering stay with `load_10x_samples`/QC.
 
 ### h5ad as the main format, plus session files (2026-12-08, user request)

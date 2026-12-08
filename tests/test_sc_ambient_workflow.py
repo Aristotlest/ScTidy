@@ -101,6 +101,34 @@ def test_dict_input_returns_dict_with_per_sample_estimates(runs, corrected):
     assert out['S1'].uns['sctidy']['ambient_rna']['rho'] < out['S2'].uns['sctidy']['ambient_rna']['rho']
 
 
+def test_dict_method_equals_function(runs, corrected):
+    root, _ = runs
+    samples, out = corrected
+    fresh = _samples(root)
+    assert isinstance(fresh, ScTidyDict)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        got = fresh.remove_ambient_rna(str(root / '{sample}' / 'raw'))
+    assert type(got) is ScTidyDict and list(got) == list(out)
+    for name in out:
+        assert type(got[name]) is ScTidyObject
+        assert (got[name].layers['counts'] != out[name].layers['counts']).nnz == 0
+        assert got[name].uns['sctidy']['ambient_rna']['rho'] == out[name].uns['sctidy']['ambient_rna']['rho']
+        assert 'ambient_rna' not in fresh[name].uns['sctidy']      # the dict is not modified
+
+
+def test_dict_method_signature_matches_function():
+    import inspect
+    from sctidy.sc_ambient_workflow import remove_ambient_rna
+    base = dict(inspect.signature(remove_ambient_rna).parameters)
+    base.pop('data')
+    params = dict(inspect.signature(ScTidyDict.remove_ambient_rna).parameters)
+    params.pop('self')
+    assert list(params) == list(base)
+    assert {k: (p.kind, p.default) for k, p in params.items()} == \
+        {k: (p.kind, p.default) for k, p in base.items()}
+
+
 def test_counts_are_replaced_consistently_and_inputs_untouched(runs, corrected):
     root, _ = runs
     samples, out = corrected

@@ -297,7 +297,8 @@ SNN, Louvain at resolution 0.5). The corrected counts replace the counts source
 QC columns are recomputed. Each object also gets `obs['ambient_rho']` and the
 record `uns['sctidy']['ambient_rna']`. A sample whose automatic estimate is
 unavailable raises instead of falling back. A second call on corrected objects
-raises unless `overwrite=True`.
+raises unless `overwrite=True`. On a `ScTidyDict` the same call is also
+available as the method `samples.remove_ambient_rna(raw, ...)`.
 
 ```python
 import sctidy as st

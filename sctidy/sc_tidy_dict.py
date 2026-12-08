@@ -3,9 +3,11 @@
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``isinstance(x, dict)`` keep working. It adds :meth:`ScTidyDict.pick_sub_dict` and, for a
 ``{sample_id: object}`` dict, :meth:`ScTidyDict.write_h5ad` and
-:meth:`ScTidyDict.remove_doublets_scdblfinder`.
+:meth:`ScTidyDict.remove_doublets_scdblfinder` and :meth:`ScTidyDict.remove_ambient_rna`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
+
+from sctidy._species import DEFAULT_SPECIES
 
 __all__ = ['ScTidyDict']
 
@@ -143,3 +145,76 @@ class ScTidyDict(dict):
             expected_doublet_rate=expected_doublet_rate, cluster_column=cluster_column,
             n_features=n_features, n_components=n_components, n_artificial=n_artificial,
             n_iter=n_iter, min_cells=min_cells, random_seed=random_seed, overwrite=overwrite))
+
+    def remove_ambient_rna(self, raw, *, source='layer:counts', counts_source=False,
+                           cluster_column=None, contamination=None, cluster_resolution=0.5,
+                           cluster_dims=30, n_variable_features=2000, round_to_int=True,
+                           random_seed=42, soup_range=(0, 100), recompute_qc=True,
+                           species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False):
+        """remove_ambient_rna on this ``{sample_id: object}`` dict.
+
+        Parameters
+        ----------
+        raw : required
+            Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
+            containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``). A path
+            is a 10x ``raw_feature_bc_matrix`` directory, read as ``load_10x_samples(min_cells=0,
+            min_features=0)``; an object must hold the counts in ``source``. Must contain every
+            cell barcode and every gene of the cells.
+        source : default 'layer:counts'
+            Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the
+            corrected counts (``X`` too when it holds the same matrix as the layer).
+        counts_source : default False
+            Python bool. Declares ``source`` as raw UMI counts when it is not registered as counts.
+        cluster_column : default None
+            Obs column of cluster labels used for marker selection and the per-cluster subtraction.
+            ``None`` clusters each sample quickly (log-normalize, ``n_variable_features`` Seurat
+            HVGs, scale with ``max_value=10``, ``cluster_dims`` PCs, SNN graph, Louvain at
+            ``cluster_resolution``).
+        contamination : default None
+            ``None`` estimates ``rho`` per sample (``auto_estimate_ambient_contamination``); a
+            sample whose estimate is unavailable raises. A number in [0, 1) sets ``rho`` for every
+            sample; a mapping ``{sample_id: rho}`` sets it per sample (all samples).
+        cluster_resolution : default 0.5
+            Positive resolution of the quick clustering.
+        cluster_dims : default 30
+            Integer >= 2: principal components of the quick clustering (capped by the data size).
+        n_variable_features : default 2000
+            Integer >= 2: highly variable genes of the quick clustering.
+        round_to_int : default True
+            Python bool. ``True`` rounds the corrected counts stochastically to integers (needed by
+            count-based steps such as doublet detection or SCTransform).
+        random_seed : default 42
+            Non-negative integer seeding the quick clustering and the stochastic rounding.
+        soup_range : default (0, 100)
+            ``(lower, upper)``: droplets with ``lower < total counts < upper`` form the ambient
+            pool.
+        recompute_qc : default True
+            Python bool. Recomputes existing ``nCount_RNA``, ``nFeature_RNA``, ``pct_mt``,
+            ``pct_hb`` and ``pct_rb`` columns from the corrected counts.
+        species : default DEFAULT_SPECIES
+            ``'human'`` or ``'mouse'``: gene patterns of the recomputed percentage columns.
+        estimate_arguments : default None
+            Optional dict of extra arguments for ``auto_estimate_ambient_contamination`` (e.g.
+            ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``).
+        overwrite : default False
+            Python bool. ``False`` raises when a sample already carries an ambient RNA record or an
+            ``ambient_rho`` column.
+
+        Returns
+        -------
+        ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in the same order.
+
+        Examples
+        --------
+        >>> corrected = samples.remove_ambient_rna('data/{sample}/outs/raw_feature_bc_matrix')
+        """
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_ambient_workflow import remove_ambient_rna
+        return to_sctidy(remove_ambient_rna(
+            self, raw, source=source, counts_source=counts_source, cluster_column=cluster_column,
+            contamination=contamination, cluster_resolution=cluster_resolution,
+            cluster_dims=cluster_dims, n_variable_features=n_variable_features,
+            round_to_int=round_to_int, random_seed=random_seed, soup_range=soup_range,
+            recompute_qc=recompute_qc, species=species, estimate_arguments=estimate_arguments,
+            overwrite=overwrite))
