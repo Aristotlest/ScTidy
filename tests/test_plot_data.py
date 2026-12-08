@@ -33,11 +33,24 @@ def adata():
     return a
 
 
+# Producers that live in another module than their plot function
+_PRODUCER_MODULE = {'run_mfuzz': 'timecourse_analysis', 'correlate_gene_scores': 'gene_score_correlation',
+                    'calculate_gene_score_correlation': 'gene_score_correlation',
+                    'infer_cellchat_communication': 'sc_cellchat',
+                    'summarize_composition': 'sample_analysis',
+                    'summarize_pyscenic_auc': 'sc_regulon_specificity'}
+
+
+def _producer(prepared_by, paths):
+    modules = [_PRODUCER_MODULE[prepared_by]] if prepared_by in _PRODUCER_MODULE else \
+        sorted({p.rsplit('.', 1)[0] for p in paths})
+    found = [getattr(importlib.import_module(f'sctidy.{m}'), prepared_by, None) for m in modules]
+    return [f for f in found if f is not None]
+
+
 def test_every_registered_plot_function_exists_and_takes_the_prepared_data():
     for prepared_by, paths in pdm._PLOTS.items():
-        modules = {p.rsplit('.', 1)[0] for p in paths}
-        assert any(hasattr(importlib.import_module(f'sctidy.{m}'), prepared_by) for m in modules), \
-            prepared_by
+        assert _producer(prepared_by, paths), prepared_by
         for path in paths:
             module, name = path.rsplit('.', 1)
             function = getattr(importlib.import_module(f'sctidy.{module}'), name)
@@ -46,11 +59,9 @@ def test_every_registered_plot_function_exists_and_takes_the_prepared_data():
             assert hasattr(sctidy_plot_dict, name) and hasattr(sctidy_plot_table, name)
 
 
-def test_every_prepare_function_is_decorated():
+def test_every_registered_function_is_decorated():
     for prepared_by, paths in pdm._PLOTS.items():
-        found = [getattr(importlib.import_module(f'sctidy.{p.rsplit(".", 1)[0]}'), prepared_by, None)
-                 for p in paths]
-        found = [f for f in found if f is not None]
+        found = _producer(prepared_by, paths)
         assert found and all(getattr(f, '_plot_data', False) for f in found), prepared_by
 
 
@@ -137,5 +148,96 @@ def test_pickle_round_trip(adata):
 
 
 def test_unknown_prepare_name_rejected():
-    with pytest.raises(ValueError, match='unknown prepare function'):
+    with pytest.raises(ValueError, match='unknown plot data source'):
         sctidy_plot_dict({}, prepared_by='prepare_nothing')
+
+
+# ---------------------------------------------- analysis results drawn as they are
+def test_analysis_results_chain_to_their_plot(adata):
+    from sctidy.timecourse_analysis import run_mfuzz
+    from sctidy.timecourse_plotting import plot_mfuzz_clusters
+    from sctidy.sample_analysis import summarize_composition
+    from sctidy.visualization import plot_composition, summarize_expression, plot_expression_summary
+    rng = np.random.default_rng(0)
+    expression = pd.DataFrame(rng.normal(size=(24, 4)), index=[f'g{i}' for i in range(24)],
+                              columns=[f't{i}' for i in range(4)])
+    fuzz = run_mfuzz(expression, n_clusters=3, m=2)
+    assert type(fuzz) is sctidy_plot_dict and fuzz.plot_functions == ('plot_mfuzz_clusters',)
+    assert fuzz.plot_mfuzz_clusters().data.equals(plot_mfuzz_clusters(fuzz.native()).data)
+    share = summarize_composition(adata, sample_column='sample_id', groupby='cl')
+    assert type(share) is sctidy_plot_table
+    assert share.plot_composition().data.equals(plot_composition(share.native()).data)
+    expr = summarize_expression(adata, source='layer:lognorm', features=['A', 'B'], groupby='cl')
+    assert type(expr) is sctidy_plot_table
+    expr.plot_expression_summary(feature='A')
+    with pytest.raises(TypeError, match=r'use \.plot_expression_summary\(\)'):
+        expr.plot_composition()
+
+
+def test_cellphonedb_table_chains():
+    from sctidy.sc_cellphonedb import tidy_cellphonedb_interactions
+    wide = pd.DataFrame({'id_cp_interaction': ['CPI-0', 'CPI-1'],
+                         'interacting_pair': ['TGFB1_TGFBR1', 'IL6_IL6R'],
+                         'rank': [0.25, 0.5], 'A|B': [0.8, 2.4], 'B|A': [np.nan, 0.9]})
+    tidy = tidy_cellphonedb_interactions(wide)
+    assert type(tidy) is sctidy_plot_table
+    ax = tidy.plot_cellphonedb_interactions(top_n=2)
+    assert type(ax).__name__ == 'Axes'
+
+
+def test_conditional_results():
+    from sctidy.sc_regulon_specificity import summarize_pyscenic_auc
+    from sctidy.monocle3_trajectory import learn_monocle3_graph
+    auc = pd.DataFrame({'R1': [0., 0.5, 0.8, 0.6]}, index=['c1', 'c2', 'c3', 'c4'])
+    meta = pd.DataFrame({'celltype': ['A'] * 4, 'sample_id': ['s1', 's1', 's2', 's2']},
+                        index=auc.index)
+    assert type(summarize_pyscenic_auc(auc, meta, level='sample')) is sctidy_plot_table
+    assert type(summarize_pyscenic_auc(auc, meta)) is pd.DataFrame       # level='group'
+    t = np.linspace(0, 1, 60)
+    emb = pd.DataFrame(np.c_[t * 5, t * 0], index=[f'c{i}' for i in range(60)],
+                       columns=['UMAP_1', 'UMAP_2'])
+    graph = learn_monocle3_graph(emb, n_centers=10, max_iter=20, minimal_branch_len=2)
+    assert type(graph) is sctidy_plot_dict
+    graph.plot_monocle3_graph()
+    obj = sctidy_object(ad.AnnData(np.zeros((60, 1)), obs=pd.DataFrame(index=emb.index),
+                                   obsm={'X_umap': emb.to_numpy()}))
+    out = learn_monocle3_graph(obj, reduction='umap', n_centers=10, max_iter=20,
+                               minimal_branch_len=2)
+    assert type(out) is sctidy_object                                  # graph stored in uns
+
+
+def test_object_analysis_and_plot_methods(adata):
+    obj = sctidy_object(adata)
+    expr = obj.summarize_expression(source='layer:lognorm', features=['A'], groupby='cl')
+    assert type(expr) is sctidy_plot_table
+    expr.plot_expression_summary(feature='A')
+    share = obj.summarize_composition(sample_column='sample_id', groupby='cl')
+    assert type(share) is sctidy_plot_table
+    share.plot_composition()
+    assert type(obj.plot_embedding(reduction='umap', color='cl')).__name__ == 'Axes'
+    assert type(obj.plot_feature(reduction='umap', source='layer:lognorm', feature='A')).__name__ == 'Axes'
+    obj.plot_qc_overview(qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'))
+    obj.plot_annotated_heatmap(features=['A', 'B'], sort_by='cl', source='layer:lognorm')
+    obj.plot_expression_violin(['A'], groupby='cl', source='layer:lognorm')
+
+
+def test_object_nichenet_and_score_correlation_results_are_plot_data(monkeypatch):
+    import sctidy.sc_nichenet as nn
+    import sctidy.gene_score_correlation as gsc
+    monkeypatch.setattr(nn, 'run_nichenet', lambda *a, **k: {'ligand_target_matrix': None})
+    monkeypatch.setattr(gsc, 'calculate_gene_score_correlation', lambda *a, **k: {'correlation': None})
+    obj = sctidy_object(ad.AnnData(np.zeros((2, 1))))
+    nichenet = obj.run_nichenet(source='X', groupby='g', receiver='r', condition_column='c',
+                                condition_oi='a', condition_reference='b')
+    assert type(nichenet) is sctidy_plot_dict
+    assert nichenet.plot_functions == ('plot_nichenet_ligand_target_heatmap',)
+    corr = obj.calculate_gene_score_correlation(['A'], ['B'])
+    assert corr.plot_functions == ('plot_gene_score_correlation',)
+
+
+def test_registered_analysis_functions_are_decorated():
+    from sctidy import sc_cellchat, sc_nichenet, gene_score_correlation
+    for f in (sc_cellchat.infer_cellchat_communication, sc_nichenet.run_nichenet,
+              gene_score_correlation.correlate_gene_scores,
+              gene_score_correlation.calculate_gene_score_correlation):
+        assert f._plot_data

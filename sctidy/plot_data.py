@@ -1,17 +1,20 @@
-"""Prepared plot data that knows its plot functions: ``prepare_*(...).plot_*()``.
+"""Plot data that knows its plot functions: ``prepare_*(...).plot_*()``, ``run_mfuzz(...).plot_*()``.
 
-A ``prepare_*`` function returns a ``sctidy_plot_dict`` (a ``sctidy_dict``) or a
-``sctidy_plot_table`` (a ``pandas.DataFrame``) that records which function made it
-and which ``plot_*`` functions draw it. ``prepared.plot_umap(...)`` is
+A ``prepare_*`` function, or an analysis function whose result a plot function draws
+(``run_mfuzz``, ``run_nichenet``, ``summarize_expression``, ...), returns a
+``sctidy_plot_dict`` (a ``sctidy_dict``) or a ``sctidy_plot_table`` (a ``pandas.DataFrame``)
+that records which function made it and which ``plot_*`` functions draw it. ``prepared.plot_umap(...)`` is
 ``plot_umap(prepared, ...)``, and a plot method that does not belong to this data raises
 an error naming the ones that do. There is no generic ``.plot()`` for scTidy figures: on a
 prepared table ``.plot`` stays pandas' own plot accessor. The data are the same values the
 function form returns: the dict keeps its keys, the table its columns, index, dtypes and
 ``attrs``, and selecting from or copying the table gives a plain ``DataFrame``.
 
-The plot functions of each ``prepare_*`` are listed in ``_PLOTS``; the decorator
-``_plot_data_decorator`` converts the result of a ``prepare_*`` call made from outside the
-package (calls between scTidy modules receive the native result unchanged).
+The plot functions of each function are listed in ``_PLOTS``; the decorator
+``_plot_data_decorator`` converts the result of a call made from outside the package (calls
+between scTidy modules receive the native result unchanged). Two results get plot methods only
+in one form: ``summarize_pyscenic_auc`` with ``level='sample'`` and ``learn_monocle3_graph`` on
+a DataFrame (the graph dict); other results are returned unchanged (``_WHEN``).
 """
 import sys
 from functools import wraps
@@ -19,11 +22,12 @@ from importlib import import_module
 
 import pandas as pd
 
+from sctidy._boundary import _TRANSPARENT_CODE
 from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ['sctidy_plot_dict', 'sctidy_plot_table']
 
-#: ``prepare_*`` function -> its ``plot_*`` functions as ``'module.function'``.
+#: Function -> the ``plot_*`` functions that draw its result, as ``'module.function'``.
 _PLOTS = {
     'prepare_seurat_umap': ('sc_embedding_plotting.plot_umap',),
     'prepare_seurat_dotplot': ('sc_dotplot.plot_dotplot',),
@@ -45,6 +49,24 @@ _PLOTS = {
     'prepare_pyscenic_auc': ('sc_regulon_auc_plotting.plot_pyscenic_auc',),
     'prepare_pyscenic_auc_by_group': ('sc_regulon_group_plotting.plot_pyscenic_auc_by_group',),
     'prepare_pyscenic_modules_heatmap': ('sc_regulon_module_plotting.plot_pyscenic_modules',),
+    # analysis results drawn as they are
+    'run_mfuzz': ('timecourse_plotting.plot_mfuzz_clusters',),
+    'correlate_gene_scores': ('gene_score_correlation_plotting.plot_gene_score_correlation',),
+    'calculate_gene_score_correlation': (
+        'gene_score_correlation_plotting.plot_gene_score_correlation',),
+    'infer_cellchat_communication': ('sc_cellchat_plotting.plot_cellchat_communication_dotplot',),
+    'tidy_cellphonedb_interactions': ('sc_cellphonedb.plot_cellphonedb_interactions',),
+    'run_nichenet': ('sc_nichenet.plot_nichenet_ligand_target_heatmap',),
+    'summarize_expression': ('visualization.plot_expression_summary',),
+    'summarize_composition': ('visualization.plot_composition',),
+    'summarize_pyscenic_auc': ('sc_regulon_plotting.plot_pyscenic_sample_diagnostics',),
+    'learn_monocle3_graph': ('monocle3_trajectory.plot_monocle3_graph',),
+}
+
+#: Functions whose result is plot data only in one form: name -> test on (result, kwargs).
+_WHEN = {
+    'summarize_pyscenic_auc': lambda result, kwargs: kwargs.get('level', 'group') == 'sample',
+    'learn_monocle3_graph': lambda result, kwargs: isinstance(result, dict),
 }
 
 #: Every plot function named in _PLOTS (sorted); each is a method of both plot data types.
@@ -55,7 +77,7 @@ def _plot_paths(prepared_by):
     try:
         return _PLOTS[prepared_by]
     except KeyError:
-        raise ValueError(f'unknown prepare function {prepared_by!r}; one of {sorted(_PLOTS)}') from None
+        raise ValueError(f'unknown plot data source {prepared_by!r}; one of {sorted(_PLOTS)}') from None
 
 
 def _draw(data, name, args, kwargs):
@@ -95,17 +117,17 @@ del _name
 
 
 class sctidy_plot_dict(_PlotMethods, sctidy_dict):
-    """``sctidy_dict`` returned by a ``prepare_*`` function, with its plot functions as methods.
+    """``sctidy_dict`` returned by a function of ``_PLOTS``, with its plot functions as methods.
 
     The keys and values are those of the function's documented result. ``prepared_by`` names
-    the ``prepare_*`` function; ``plot_functions`` lists the plot functions that draw it.
+    the function; ``plot_functions`` lists the plot functions that draw it.
 
     Parameters
     ----------
     *args
         As for ``dict``.
     prepared_by : required
-        Name of a ``prepare_*`` function in the table above.
+        Name of a function in the table above (a ``prepare_*`` or analysis function).
     **kwargs
         As for ``dict``.
 
@@ -146,11 +168,11 @@ def _rebuild_dict(items, prepared_by):
 
 
 class sctidy_plot_table(_PlotMethods, pd.DataFrame):
-    """``pandas.DataFrame`` returned by a ``prepare_*`` function, with its plot functions as methods.
+    """``pandas.DataFrame`` returned by a function of ``_PLOTS``, with its plot functions as methods.
 
     Columns, index, dtypes and ``attrs`` are those of the function's documented result;
     selecting, copying or computing on it gives a plain ``DataFrame``. ``prepared_by`` names the
-    ``prepare_*`` function. ``.plot`` is pandas' own plot accessor (``table.plot.hist()``);
+    function. ``.plot`` is pandas' own plot accessor (``table.plot.hist()``);
     scTidy figures are drawn by name (``table.plot_dotplot()``).
 
     Examples
@@ -191,8 +213,11 @@ def _rebuild_table(frame, prepared_by):
     return _make_plot_data(frame, prepared_by)
 
 
-def _make_plot_data(value, prepared_by):
+def _make_plot_data(value, prepared_by, kwargs=None):
     """``value`` (a dict or DataFrame result of ``prepared_by``) as plot data; others unchanged."""
+    when = _WHEN.get(prepared_by)
+    if when is not None and not when(value, kwargs or {}):
+        return value
     if isinstance(value, dict):
         return sctidy_plot_dict(value, prepared_by=prepared_by)
     if type(value) is pd.DataFrame:
@@ -209,7 +234,7 @@ def _from_package(frame):
 
 
 def _plot_data_decorator(function):
-    """Decorator for a ``prepare_*`` listed in _PLOTS: user calls receive plot data.
+    """Decorator for a function listed in _PLOTS: user calls receive plot data.
 
     Apply it outermost (above ``sctidy_io``). A call from inside the package gets the
     function's native result, so scTidy code that prepares and draws internally is unchanged.
@@ -221,6 +246,7 @@ def _plot_data_decorator(function):
         result = function(*args, **kwargs)
         if _from_package(sys._getframe(1)):
             return result
-        return _make_plot_data(result, function.__name__)
+        return _make_plot_data(result, function.__name__, kwargs)
     wrapper._plot_data = True
+    _TRANSPARENT_CODE.add(wrapper.__code__)    # sctidy_io below sees the real caller
     return wrapper

@@ -71,7 +71,7 @@ class CompositionTests(unittest.TestCase):
         for denom in ['all', 'labeled']:
             full = self.result(denominator=denom, samples=sample_table())
             r = self.result(denominator=denom, groups=['A'], samples=sample_table())
-            pd.testing.assert_frame_equal(full.loc[full.group == 'A'].reset_index(drop=True), r)
+            pd.testing.assert_frame_equal(full.loc[full.group == 'A'].reset_index(drop=True), r.native())
 
     def test_missing_all_labeled_and_valid_zero(self):
         a = self.result()

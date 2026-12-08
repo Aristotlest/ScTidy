@@ -8,14 +8,14 @@ You do not need R to use it.
 
 > Status: pre-release (0.4.0). Linux, Python 3.12.
 
-![scTidy architecture and workflow: software stack (top) with the tidy core on AnnData/Scanpy and three module domains; complete workflow (bottom) from fq.gz through counting tools to AnnData, the single-cell run as 13 steps or 6 integrated calls, with the optional SoupX and cell-cycle steps drawn dashed in place, and optional downstream analysis branches including trajectory, velocity, cell typing, cell-cell communication and differential expression, each box naming the scTidy function that runs the method](docs/images/architecture.png)
+![scTidy architecture and workflow: module layers (top) with the tidy core on AnnData/Scanpy, whose objects return new objects so calls chain (the >>> pipe is the optional form); the single-cell workflow (bottom) as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text, each line marked with its step number and Seurat equivalent, the optional SoupX line drawn dashed, an optional FASTQ step before it and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it, each naming its scTidy call](docs/images/architecture.png)
 
 | What you get | Why it matters |
 | --- | --- |
 | R methods without R | Seurat, Monocle, CellChat and other R workflows run natively in Python, each checked by tests against one pinned R release (R 4.6.2, Bioconductor 3.24, Seurat 6.0.1). |
 | One interface for every module | Every function takes an AnnData and returns a new AnnData, so steps chain without conversion code; results stay in standard AnnData slots that Scanpy can read. |
-| Written for R and Python users | Seurat-ordered workflows with one snake_case name per step: `obj.find_all_markers(...)` is `find_all_markers(obj, ...)`; dplyr-style verbs on cell metadata and a `>>>` pipe share the same implementation. |
-| One sample or many, step by step or in one call per stage | The same calls handle one sample and many (a dict `{sample_id: object}`). Run the 13 steps one by one to inspect every result, or one call per stage ([quick start](#quick-start)). |
+| Written for R and Python users | Seurat-ordered workflows with one snake_case name per step, written as a method chain: `obj.find_all_markers(...)` is `find_all_markers(obj, ...)`. dplyr-style verbs on cell metadata chain the same way; a `>>>` pipe is available as an optional form. |
+| One sample or many, step by step or in one chain | The same calls handle one sample and many (a dict `{sample_id: object}`). Run the 13 steps one by one to inspect every result, or chain one method per stage ([quick start](#quick-start)). |
 | FASTQ to velocity in one pass | With STARsolo, spliced/unspliced counts are made during alignment and stored as layers of the object; velocity analysis never re-reads the BAM file. |
 | Maintained ports of older tools | Scrublet, arboreto and pySCENIC (no PyPI release since 2020–2022) run in-process on Python 3.12 without their old dependencies; Monocle 2 runs without R. All are checked against the original code. |
 | Clear method scope | The guides state what a method is for and what it is not evidence of (e.g. cell-level marker ranking vs replicate-level pseudobulk tests); inputs and platforms are named explicitly, never guessed from file names or `X`. |
@@ -98,38 +98,36 @@ import sctidy as st
 # 1 - Load: one {sample_id: sctidy_object} dict, one entry per folder under data/
 paths = st.find_sample_paths("data", platform="10x_chromium")
 # paths = paths.pick_sub_dict(["donorA"])     # one sample: the same calls below
-samples = st.load_samples(paths, platform="10x_chromium", species="human")
 
-# 2 - Remove doublets: scDblFinder on each sample
-cleaned = samples.remove_doublets_scdblfinder()
-
-# 3 - QC: per-sample MAD thresholds, before/after plots
-qc = st.run_qc_report(cleaned)
-filtered = qc["obj_filtered"]                  # {sample_id: sctidy_object}
-
-# OPTIONAL - ambient RNA (SoupX), per sample; delete this line to skip it
-filtered = filtered.remove_ambient_rna("auto")
-
-# 4-8 - merge (as Seurat merge), LogNormalize, variable genes, ScaleData, PCA, Harmony
-integrated = st.run_samples_integration(
-    filtered,
-    source="layer:counts",
-    run_cell_cycle=True,                       # OPTIONAL; delete to skip
+filtered = (
+    st.load_samples(paths, platform="10x_chromium", species="human")
+    .remove_doublets_scdblfinder()             # 2 - scDblFinder on each sample
+    .run_qc_report()["obj_filtered"]           # 3 - per-sample MAD thresholds
+    .remove_ambient_rna("auto")                # OPTIONAL - SoupX per sample; delete to skip
 )
 
-# 9-11 - SNN graph, Louvain at resolutions 0.1-0.9, UMAP
-clustered = st.run_samples_clustering(integrated, reduction="pca_harmony", dims=30)
+clustered = (
+    filtered
+    # 4-8 - merge (as Seurat merge), LogNormalize, variable genes, ScaleData, PCA, Harmony
+    .run_samples_integration(source="layer:counts",
+                             run_cell_cycle=True)  # OPTIONAL cell-cycle regression
+    # 9-11 - SNN graph, Louvain at resolutions 0.1-0.9, UMAP
+    .run_samples_clustering(reduction="pca_harmony", dims=30)
+)
 
 # 12 - marker genes per cluster (Seurat FindAllMarkers)
-markers = st.find_all_markers(
-    clustered,
-    source="layer:lognorm",
-    groupby="seurat_louvain_res_0_5",
-)
+markers = clustered.find_all_markers(source="layer:lognorm",
+                                     groupby="seurat_louvain_res_0_5")
 
 # 13 - Methods paragraph of every call above, with versions and references
 print(st.methods_text(session=True))
 ```
+
+Every method is also a function of the same name: `clustered.find_all_markers(...)` is
+`st.find_all_markers(clustered, ...)`, and `run_qc_report` returns a dict of results whose
+`"obj_filtered"` entry is the filtered samples. To keep the QC report, assign it first
+(`qc = samples.remove_doublets_scdblfinder().run_qc_report()`, with `samples` the
+`load_samples` result) and continue from `qc["obj_filtered"]`.
 
 **One sample or many.** The calls are the same. With several samples, cell
 names become `<sample>_<barcode>`, the genes are the union over samples (zero
@@ -171,7 +169,8 @@ runs the 13 steps one by one on synthetic data
 ([step-by-step notes](docs/BASIC_MAINLINE.md)). More notebooks and scripts are in
 [examples/](examples/).
 
-> **The `>>>` pipe.** `a >>> f(x=1)` means `f(a, x=1)`. It is not plain Python syntax:
+> **Optional: the `>>>` pipe.** The method chain above is plain Python. As an alternative,
+> `a >>> f(x=1)` means `f(a, x=1)`. It is not plain Python syntax:
 > `python -m sctidy.pipeline <file>.pyp` handles it for scripts; in Jupyter/IPython, run
 > `from sctidy.pipeline_interactive import enable_pipeline; enable_pipeline()` once first
 > (otherwise you get `SyntaxError: invalid syntax`). In plain Python, write the calls
@@ -291,32 +290,36 @@ The plotting functions are imported from their modules:
 | GSEA running score | `plot_preranked_gsea_gene` | `sctidy.gsea_plotting` |
 | Gene–score correlation | `plot_gene_score_correlation` | `sctidy.gene_score_correlation_plotting` |
 
-A `prepare_*` function returns the plot data, which carries its plot functions as methods:
-`prepare_seurat_umap(...).plot_umap()` is `plot_umap(prepare_seurat_umap(...))`. Figures are
+Plots chain like the workflow. A `prepare_*` function returns the plot data, which carries its
+plot functions as methods: `clustered.prepare_seurat_umap(...).plot_umap()` is
+`plot_umap(prepare_seurat_umap(clustered, ...))`. Analysis results that a plot function draws
+directly work the same way (`run_mfuzz(...).plot_mfuzz_clusters()`,
+`clustered.summarize_composition(...).plot_composition()`, `run_nichenet`,
+`infer_cellchat_communication`, ...), and plots drawn straight from the object are object
+methods (`clustered.plot_embedding(...)`, `plot_feature`, `plot_qc_overview`,
+`plot_expression_violin`, `plot_annotated_heatmap`). Figures are
 drawn by name; on a table result `.plot` stays the pandas plot accessor. Dict results come back as `sctidy_plot_dict`, tables as
 `sctidy_plot_table` (a `pandas.DataFrame`), so the data can be inspected before drawing; a plot
 method that does not fit the data raises an error naming the one that does
 ([`sctidy.plot_data`](docs/FUNCTIONS.md#sctidyplot_data)). For example, after the quick start:
 
 ```python
-from sctidy.sc_dotplot import prepare_seurat_dotplot
-from sctidy.sc_embedding_plotting import prepare_seurat_umap
-from sctidy.sc_qc_plotting import plot_qc_overview
-
-plot_qc_overview(samples["donorA"]).save("qc_donorA.png", dpi=150)
-umap = prepare_seurat_umap(
-    clustered,
+filtered["donorA"].plot_qc_overview().save("qc_donorA.png", dpi=150)
+umap = clustered.prepare_seurat_umap(
     reduction="umap",
     cell_type_column="seurat_louvain_res_0_5",
 ).plot_umap()
 umap.save("umap.png", width=6, height=6, dpi=150)
-dots = prepare_seurat_dotplot(
-    clustered,
+dots = clustered.prepare_seurat_dotplot(
     source="layer:lognorm",
     cell_type_column="seurat_louvain_res_0_5",
     features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],
 ).plot_dotplot()
 dots.save("dotplot.png", width=6, height=4, dpi=150)
+share = clustered.summarize_composition(
+    sample_column="sample_id",
+    groupby="seurat_louvain_res_0_5",
+).plot_composition()
 ```
 
 Arguments of every plotting function: [docs/FUNCTIONS.md](docs/FUNCTIONS.md).

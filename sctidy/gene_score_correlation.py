@@ -10,6 +10,7 @@ from sctidy.single_cell import _copy_metadata
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_mean
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 _RESERVED = {'cell_id', 'n_cells', 'n_samples', 'correlation', 'r_squared', 'p_value', 'reason'}
 
@@ -98,6 +99,7 @@ def _correlation(frame, grouping, names, method, count_name):
     return out
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), groupby=None,
@@ -140,7 +142,9 @@ def correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), grou
     -------
     ``dict`` with ``'cell_scores'`` (copy of the input), ``'correlation'`` (per group: ``n_cells``,
     ``correlation``, ``r_squared``, ``p_value``, ``reason``), ``'sample_scores'`` and
-    ``'sample_correlation'`` (``None`` without ``sample_column``) and ``'parameters'``.
+    ``'sample_correlation'`` (``None`` without ``sample_column``) and ``'parameters'``. For a user
+    call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) drawn
+    with ``.plot_gene_score_correlation()``.
 
     Examples
     --------
@@ -209,6 +213,7 @@ def _genes(values, name):
     return list(dict.fromkeys(values))
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'),
@@ -249,7 +254,9 @@ def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=
     Returns
     -------
     ``dict`` as from ``correlate_gene_scores``, plus ``'gene_sets'`` (``requested``, ``used``,
-    ``missing``, ``overlap``); ``'parameters'`` also records source and ranks.
+    ``missing``, ``overlap``); ``'parameters'`` also records source and ranks. For a user call it
+    is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) drawn with
+    ``.plot_gene_score_correlation()``.
 
     Examples
     --------

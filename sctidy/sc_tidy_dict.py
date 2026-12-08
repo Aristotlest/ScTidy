@@ -223,3 +223,122 @@ class sctidy_dict(dict):
             round_to_int=round_to_int, random_seed=random_seed, soup_range=soup_range,
             recompute_qc=recompute_qc, species=species, estimate_arguments=estimate_arguments,
             overwrite=overwrite))
+
+    def run_qc_report(self, *, sample_name='sample',
+                      qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id',
+                      n_mads=4, directions=('both', 'both', 'higher'),
+                      log_columns=('nFeature_RNA', 'nCount_RNA'), scatter_x='nCount_RNA',
+                      scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None,
+                      overwrite=False):
+        """run_qc_report on this ``{sample_id: object}`` dict.
+
+        Parameters
+        ----------
+        sample_name : default 'sample'
+            Non-empty string stored as ``sample_name`` and as ``sample_id`` in the summary table
+            (for a mapping: the title of the pooled plots; the summary table uses the mapping
+            keys).
+        qc_columns : default _R_QC_COLUMNS
+            Obs metric columns; default ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``.
+        batch_column : default 'sample_id'
+            Obs column defining batches; ``None`` for one batch (then ``batch_summary_table`` is
+            ``None``). Required for a mapping: present in every sample, no label in two samples.
+        n_mads : default 4
+            Finite positive number of scaled MADs.
+        directions : default _R_DIRECTIONS
+            Per-metric ``'both'``/``'lower'``/``'higher'``; length 1 is recycled. Default
+            ``('both', 'both', 'higher')``.
+        log_columns : default _R_LOG_COLUMNS
+            Subset of ``qc_columns`` evaluated on ``log10(x + 1)``; default ``('nFeature_RNA',
+            'nCount_RNA')``.
+        scatter_x : default 'nCount_RNA'
+            Obs metric for the x axis of the before/after scatter plot.
+        scatter_y : default 'nFeature_RNA'
+            Obs metric for the y axis of the scatter plot.
+        facet_column : default None
+            Optional categorical obs column used as an additional facet in all three plots.
+        fixed_thresholds : default None
+            ``None`` keeps MAD filtering. A mapping ``{metric: (min, max)}`` switches to inclusive
+            fixed thresholds (see ``filter_qc_mad``); ``qc_columns`` then become its names,
+            ``log_columns`` empty and ``directions`` ``'both'``, as in R.
+        overwrite : default False
+            Forwarded to ``filter_qc_mad``; must be ``True`` when a ``qc_filter`` record already
+            exists.
+
+        Returns
+        -------
+        ``sctidy_dict`` as from ``run_qc_report``; ``obj_filtered`` holds the filtered samples.
+
+        Examples
+        --------
+        >>> filtered = samples.remove_doublets_scdblfinder().run_qc_report()['obj_filtered']
+        """
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_qc_filter import run_qc_report
+        return to_sctidy(run_qc_report(
+            self, sample_name=sample_name, qc_columns=qc_columns, batch_column=batch_column,
+            n_mads=n_mads, directions=directions, log_columns=log_columns, scatter_x=scatter_x,
+            scatter_y=scatter_y, facet_column=facet_column, fixed_thresholds=fixed_thresholds,
+            overwrite=overwrite))
+
+    def run_samples_integration(self, *, source, batch_column='sample_id',
+                                mitochondrial_pattern='^MT-', variable_feature_count=2000,
+                                exclude_genes=None, run_cell_cycle=False, s_genes=None,
+                                g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0,
+                                random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False):
+        """run_samples_integration on this ``{sample_id: object}`` dict: merges the samples and runs
+        the Seurat v5 integration.
+
+        Parameters
+        ----------
+        source : required
+            Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var
+            axis.
+        batch_column : default 'sample_id'
+            Obs column of nonblank string batch labels (Seurat split layers and Harmony
+            ``group.by``); written from the mapping keys for mapping input.
+        mitochondrial_pattern : default '^MT-'
+            Regular expression (Python ``re.search``) for mitochondrial genes, used only when
+            ``obs['pct_mt']`` is absent (Seurat ``PercentageFeatureSet``; NaN for zero totals).
+        variable_feature_count : default 2000
+            Integer >= 2; number of variable features (capped at ``n_vars``).
+        exclude_genes : default None
+            Optional gene IDs removed from the variable features; at least two must remain.
+        run_cell_cycle : default False
+            Bool; ``score_cell_cycle`` on ``layer:lognorm`` (split by batch when there are several)
+            and regress ``S_Score`` and ``G2M_Score``; fewer than 5 matched S or G2M genes warn and
+            skip it.
+        s_genes : default None
+            S-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols). Give
+            together with ``g2m_genes``.
+        g2m_genes : default None
+            G2/M-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols).
+        regress_variables : default ('pct_mt',)
+            Obs columns regressed out in ``scale_data``; missing columns warn and are dropped; an
+            empty sequence disables regression.
+        harmony_lambda : default 1.0
+            Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
+        random_seed : default 42
+            Integer in [0, 2**31-1] for PCA and Harmony.
+        max_dense_bytes : default 20_000_000_000
+            Positive byte limit forwarded to ``scale_data``.
+        overwrite : default False
+            Bool; allow replacing existing outputs of the composed steps.
+
+        Returns
+        -------
+        ``sctidy_object`` of the merged samples, as from ``run_samples_integration``.
+
+        Examples
+        --------
+        >>> integrated = filtered.run_samples_integration(source='layer:counts')
+        """
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_workflow import run_samples_integration
+        return to_sctidy(run_samples_integration(
+            self, source=source, batch_column=batch_column,
+            mitochondrial_pattern=mitochondrial_pattern,
+            variable_feature_count=variable_feature_count, exclude_genes=exclude_genes,
+            run_cell_cycle=run_cell_cycle, s_genes=s_genes, g2m_genes=g2m_genes,
+            regress_variables=regress_variables, harmony_lambda=harmony_lambda,
+            random_seed=random_seed, max_dense_bytes=max_dense_bytes, overwrite=overwrite))

@@ -36,7 +36,16 @@ def _types():
     return adata, wrapper
 
 
+#: Code objects of decorator wrappers that stand between a caller and sctidy_io
+#: (``plot_data``); the caller check looks through them to the real caller.
+_TRANSPARENT_CODE = set()
+
+
 def _from_package(frame):
+    while frame is not None and frame.f_code in _TRANSPARENT_CODE:
+        frame = frame.f_back
+    if frame is None:
+        return False
     name = frame.f_globals.get('__name__') or ''
     return name == 'sctidy' or name.startswith('sctidy.')
 

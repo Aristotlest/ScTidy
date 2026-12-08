@@ -19,6 +19,7 @@ from scipy import sparse
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import require_single_thread, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
 def _ids(values, name, unique=True):
@@ -219,6 +220,7 @@ def run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIE
                 'pvalue_note': 'native unadjusted permutation p-values; not FDR'}])}
 
 
+@plot_data
 @single_threaded
 def tidy_cellphonedb_interactions(significant_means, *, separator='|'):
     """Melt native wide ``significant_means`` into a long table of significant pairs.
@@ -242,7 +244,9 @@ def tidy_cellphonedb_interactions(significant_means, *, separator='|'):
     Returns
     -------
     new ``pandas.DataFrame`` that keeps the id columns and adds ``cell_pair`` and ``means``. Rows
-    are in melt order, grouped by cell pair, with a fresh ``RangeIndex``.
+    are in melt order, grouped by cell pair, with a fresh ``RangeIndex``. For a user call it is a
+    ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) drawn with
+    ``.plot_cellphonedb_interactions()``.
 
     Examples
     --------

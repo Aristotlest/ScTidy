@@ -15,6 +15,7 @@ from scipy import sparse
 from sctidy.single_cell import _validate, _ids, _columns, _select, _source
 from sctidy._boundary import sctidy_io
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['summarize_expression', 'plot_embedding', 'plot_feature',
            'plot_expression_summary',
@@ -156,6 +157,7 @@ def _obs_column(adata, name):
     return adata.obs[name]
 
 
+@plot_data
 @sctidy_io(wrap='input')
 @single_threaded
 def summarize_expression(adata, *, source, features, groupby, groups=None,
@@ -203,7 +205,8 @@ def summarize_expression(adata, *, source, features, groupby, groups=None,
     ``n_missing`` and the requested ``statistics`` (``sample`` after ``group`` when
     ``sample_column`` is given; ``group``, ``sample`` and ``feature`` are ordered categoricals;
     ``attrs`` record ``source``, ``expression_threshold``, ``statistics``, ``sample_column`` and
-    ``nonzero_only``).
+    ``nonzero_only``). For a user call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see
+    ``sctidy.plot_data``) drawn with ``.plot_expression_summary()``.
 
     Examples
     --------

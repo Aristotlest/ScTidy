@@ -12,6 +12,7 @@ from scipy import sparse
 from sctidy.single_cell import _validate, _ids, _columns, _input_table, _table, _check_format, _copy_metadata
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 _RESERVED = {'group', 'n_cells', 'n_total', 'n_labeled', 'n_missing',
              'denominator_n', 'proportion', 'included', 'pseudobulk_id'}
@@ -89,6 +90,7 @@ def _support(adata, sample_key, groupby, samples, groups, missing):
     return support, si, gi
 
 
+@plot_data
 @sctidy_io(wrap='input')
 @single_threaded
 def summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None,
@@ -126,7 +128,8 @@ def summarize_composition(adata, *, sample_column, groupby, samples=None, groups
     -------
     DataFrame with one row per sample x group: sample columns (``sample_id`` plus any covariates),
     ``group``, ``n_cells``, ``n_total``, ``n_labeled``, ``n_missing``, ``denominator_n``,
-    ``proportion``.
+    ``proportion``. For a user call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see
+    ``sctidy.plot_data``) drawn with ``.plot_composition()``.
 
     Examples
     --------

@@ -2765,6 +2765,9 @@
         "_facet_labels",
         "_facet_levels"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
@@ -3883,6 +3886,9 @@
         "preprocess_monocle3_cds",
         "reduce_monocle3_dimension"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_annotation_transfer": [
         "_candidate"
       ],
@@ -4248,6 +4254,9 @@
       "_plot_data_decorator"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "_TRANSPARENT_CODE"
+      ],
       "sc_tidy_dict": [
         "sctidy_dict"
       ]
@@ -4456,6 +4465,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "single_cell": [
         "_check_format",
@@ -4980,6 +4992,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ]
     },
     "top_level_functions": {
@@ -5037,6 +5052,9 @@
       "_threads": [
         "require_single_thread",
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "sc_tidy_object": [
         "sctidy_object"
@@ -5854,6 +5872,9 @@
       ],
       "nichenet_prior": [
         "load_nichenet_prior"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "sc_markers": [
         "_seurat_prefilter",
@@ -6709,6 +6730,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_regulon_io": [
         "_auc",
         "_ids",
@@ -7258,7 +7282,9 @@
           "pick_sub_dict": "self, keys, *, missing='error'",
           "write_h5ad": "self, directory, *, overwrite=False, **kwargs",
           "remove_doublets_scdblfinder": "self, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False",
-          "remove_ambient_rna": "self, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False"
+          "remove_ambient_rna": "self, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False",
+          "run_qc_report": "self, *, sample_name='sample', qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id', n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False",
+          "run_samples_integration": "self, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False"
         },
         "props": [
           "type"
@@ -7281,6 +7307,12 @@
       ],
       "sc_doublets": [
         "remove_doublets_scdblfinder"
+      ],
+      "sc_qc_filter": [
+        "run_qc_report"
+      ],
+      "sc_workflow": [
+        "run_samples_integration"
       ]
     },
     "top_level_functions": {}
@@ -7391,6 +7423,14 @@
           "run_pca": "self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
           "build_neighbors": "self, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False",
           "run_umap": "self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
+          "plot_embedding": "self, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None",
+          "plot_feature": "self, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None",
+          "plot_qc_overview": "self, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, raw_limits=None, bins=50, point_size=0.3, point_alpha=0.5",
+          "plot_annotated_heatmap": "self, *, features, sort_by, source, annotation_columns=None, annotation_colors=None, limits=(-2, 0, 2), colors=('#4575b4', 'white', '#d73027'), cluster_rows=False, cluster_columns=False, show_column_names=False, row_font_size=12",
+          "plot_expression_violin": "self, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None",
+          "summarize_expression": "self, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False",
+          "summarize_composition": "self, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas'",
+          "run_samples_clustering": "self, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False",
           "find_all_markers": "self, *, source, groupby, method='seurat', features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None",
           "run_nichenet": "self, *, source, groupby, receiver, condition_column, condition_oi, condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None, cache_dir=None, expression_pct=0.1, log2_fc_cutoff=0.25, regulation='DE', filter_top_ligands=True, top_n_ligands=30, top_n_targets=200, cutoff_visualization=0.33"
         },
@@ -7438,6 +7478,7 @@
         "run_umap"
       ],
       "expression_violin": [
+        "plot_expression_violin",
         "prepare_seurat_violin"
       ],
       "gene_score_correlation": [
@@ -7464,8 +7505,14 @@
       "plot_data": [
         "_make_plot_data"
       ],
+      "sample_analysis": [
+        "summarize_composition"
+      ],
       "sc_anchor_transfer": [
         "find_transfer_anchors"
+      ],
+      "sc_annotated_heatmap": [
+        "plot_annotated_heatmap"
       ],
       "sc_annotation": [
         "annotate_cells_manual",
@@ -7547,6 +7594,9 @@
         "flag_sc_qc",
         "summarize_cell_retention"
       ],
+      "sc_qc_plotting": [
+        "plot_qc_overview"
+      ],
       "sc_sample_split": [
         "remove_cell_prefix",
         "rename_cells_to_barcode",
@@ -7577,6 +7627,9 @@
         "build_trajectory_input",
         "downsample_cells",
         "prepare_trajectory_input"
+      ],
+      "sc_workflow": [
+        "run_samples_clustering"
       ],
       "scanpy_workflow": [
         "mark_low_expression",
@@ -7623,6 +7676,11 @@
         "_summarise",
         "_unite_object",
         "join"
+      ],
+      "visualization": [
+        "plot_embedding",
+        "plot_feature",
+        "summarize_expression"
       ]
     },
     "top_level_functions": {}
@@ -8372,6 +8430,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ]
     },
     "top_level_functions": {
@@ -8838,6 +8899,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "single_cell": [
         "_columns",

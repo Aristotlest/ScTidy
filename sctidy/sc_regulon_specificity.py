@@ -9,6 +9,7 @@ from scipy.spatial.distance import jensenshannon
 from sctidy._r_hclust import DIST_METHODS, LINKAGE_METHODS, r_cutree, r_dist, r_hclust, r_linkage_name
 from sctidy.sc_regulon_io import _auc, _ids, _numeric, _positive_int
 from sctidy._threads import single_threaded
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
 def _mean(values):
@@ -100,6 +101,7 @@ def _summary(auc, metadata, cell_type_column, sample_column, min_cells, cell_pol
     return result, sample_result, (a, g, s, groups, samples)
 
 
+@plot_data
 @single_threaded
 def summarize_pyscenic_auc(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', level='group', min_cells_per_sample_group=1, cell_policy='exact'):
     """Summarize observed groups with sample-balanced means by default.
@@ -138,7 +140,8 @@ def summarize_pyscenic_auc(auc, metadata, *, cell_type_column='celltype', sample
     ``comparable_rest_groups_max``. For ``level='sample'``: ``regulon``, ``cell_group``,
     ``sample_id``, ``n_cells_total``, ``n_cells_valid``, ``valid_fraction``,
     ``sample_group_eligible``, ``mean_auc``. ``attrs`` records the mean mode, sample column and
-    minimum cell count.
+    minimum cell count. For a user call with ``level='sample'`` it is a ``sctidy_plot_table`` (see
+    ``sctidy.plot_data``) drawn with ``.plot_pyscenic_sample_diagnostics()``.
 
     Examples
     --------

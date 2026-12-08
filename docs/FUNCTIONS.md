@@ -2014,6 +2014,150 @@ Delegates to `sctidy.sc_composition_plotting.prepare_seurat_cell_type_percentage
 fig = obj.prepare_seurat_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
 ```
 
+##### `sctidy_object.plot_annotated_heatmap`
+
+```python
+sctidy_object.plot_annotated_heatmap(*, features, sort_by, source, annotation_columns=None, annotation_colors=None, limits=(-2, 0, 2), colors=('#4575b4', 'white', '#d73027'), cluster_rows=False, cluster_columns=False, show_column_names=False, row_font_size=12)
+```
+
+Annotated heatmap of this object (cells ordered by `sort_by`, annotation bars), as `plot_annotated_heatmap(obj.adata, ...)`.
+
+Delegates to `sctidy.sc_annotated_heatmap.plot_annotated_heatmap`.
+
+**Returns:** `matplotlib.figure.Figure` (as `plot_annotated_heatmap`).
+
+**Example:**
+
+```python
+fig = obj.plot_annotated_heatmap(features=['CD3E', 'LYZ'], sort_by='seurat_louvain_res_0_5', source='layer:scaled')
+```
+
+##### `sctidy_object.plot_embedding`
+
+```python
+sctidy_object.plot_embedding(*, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None)
+```
+
+Embedding scatter plot of this object, optionally coloured by an `obs` column.
+
+Delegates to `sctidy.visualization.plot_embedding`.
+
+**Returns:** `matplotlib.axes.Axes` (as `plot_embedding`).
+
+**Example:**
+
+```python
+ax = obj.plot_embedding(reduction='umap', color='seurat_louvain_res_0_5')
+```
+
+##### `sctidy_object.plot_expression_violin`
+
+```python
+sctidy_object.plot_expression_violin(features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None)
+```
+
+Violin plots of features of this object by group, as `plot_expression_violin(obj, ...)`.
+
+Delegates to `sctidy.expression_violin.plot_expression_violin`.
+
+**Returns:** figure (as `plot_expression_violin`).
+
+**Example:**
+
+```python
+fig = obj.plot_expression_violin(['CD3E'], groupby='seurat_louvain_res_0_5', source='layer:lognorm')
+```
+
+##### `sctidy_object.plot_feature`
+
+```python
+sctidy_object.plot_feature(*, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None)
+```
+
+Embedding of this object coloured by one feature from an explicit source.
+
+Delegates to `sctidy.visualization.plot_feature`.
+
+**Returns:** `matplotlib.axes.Axes` (as `plot_feature`).
+
+**Example:**
+
+```python
+ax = obj.plot_feature(reduction='umap', source='layer:lognorm', feature='CD3E')
+```
+
+##### `sctidy_object.plot_qc_overview`
+
+```python
+sctidy_object.plot_qc_overview(*, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, raw_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
+```
+
+QC overview panels of this object (metric distributions and a scatter).
+
+Delegates to `sctidy.sc_qc_plotting.plot_qc_overview`.
+
+**Returns:** plotnine figure (as `plot_qc_overview`).
+
+**Example:**
+
+```python
+fig = obj.plot_qc_overview()
+```
+
+##### `sctidy_object.run_samples_clustering`
+
+```python
+sctidy_object.run_samples_clustering(*, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)
+```
+
+Neighbour graph, clustering at a grid of resolutions and UMAP of this object, as the Seurat workflow (`FindNeighbors`, `FindClusters`, `RunUMAP`).
+
+Delegates to `sctidy.sc_workflow.run_samples_clustering`.
+
+**Returns:** `sctidy_object` with the neighbour graph, one label column per resolution, `obsm['X_umap']` and the active identity (this object when `inplace=True`).
+
+**Example:**
+
+```python
+clustered = integrated.run_samples_clustering(reduction='pca_harmony', dims=30)
+```
+
+##### `sctidy_object.summarize_composition`
+
+```python
+sctidy_object.summarize_composition(*, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')
+```
+
+Sample x group composition table of this object, drawn with `.plot_composition()`.
+
+Delegates to `sctidy.sample_analysis.summarize_composition`.
+
+**Returns:** `sctidy_plot_table` (the `summarize_composition` table).
+
+**Example:**
+
+```python
+fig = obj.summarize_composition(sample_column='sample_id', groupby='seurat_louvain_res_0_5').plot_composition()
+```
+
+##### `sctidy_object.summarize_expression`
+
+```python
+sctidy_object.summarize_expression(*, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False)
+```
+
+Per-group expression summary of selected features of this object, drawn with `.plot_expression_summary(feature=...)`.
+
+Delegates to `sctidy.visualization.summarize_expression`.
+
+**Returns:** `sctidy_plot_table` (the `summarize_expression` table).
+
+**Example:**
+
+```python
+fig = obj.summarize_expression(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_expression_summary(feature='CD3E')
+```
+
 ##### `sctidy_object.transfer_cell_labels`
 
 ```python
@@ -3341,7 +3485,7 @@ Delegates to `sctidy.gene_score_correlation.calculate_gene_score_correlation`.
 | `max_rank` | `1500` | Positive integer UCell maximum rank; capped at the number of source genes. |
 | `facet_column` | `None` | Passed to `correlate_gene_scores`. |
 
-**Returns:** `dict` as from `correlate_gene_scores`, plus `'gene_sets'` (`requested`, `used`, `missing`, `overlap`); `'parameters'` also records source and ranks.
+**Returns:** `sctidy_plot_dict` as from `correlate_gene_scores`, plus `'gene_sets'` (`requested`, `used`, `missing`, `overlap`); `'parameters'` also records source and ranks. Drawn with `.plot_gene_score_correlation()`.
 
 **Example:**
 
@@ -3785,7 +3929,7 @@ Delegates to `sctidy.sc_nichenet.run_nichenet`.
 | `top_n_targets` | `200` | Positive integer `n` passed to `get_weighted_ligand_target_links`. |
 | `cutoff_visualization` | `0.33` | Quantile in `[0, 1]` passed as `cutoff` to `prepare_ligand_target_visualization`. |
 
-**Returns:** `dict` with keys `ligand_activities`, `top_ligands`, `top_targets`, `top_receptors`, `ligand_target_matrix`, `ligand_target_df`, `ligand_activity_matrix`, `ligand_receptor_matrix`, `ligand_receptor_df`, `ligand_lfc_matrix`, `sender_de`, `receiver_de`, `geneset_oi`, `background_expressed_genes`, `expressed_ligands`, `expressed_receptors`, `potential_ligands`, `parameters`, `provenance`.
+**Returns:** `sctidy_plot_dict` with keys `ligand_activities`, `top_ligands`, `top_targets`, `top_receptors`, `ligand_target_matrix`, `ligand_target_df`, `ligand_activity_matrix`, `ligand_receptor_matrix`, `ligand_receptor_df`, `ligand_lfc_matrix`, `sender_de`, `receiver_de`, `geneset_oi`, `background_expressed_genes`, `expressed_ligands`, `expressed_receptors`, `potential_ligands`, `parameters`, `provenance`.
 
 **Example:**
 
@@ -3919,11 +4063,47 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 corrected = samples.remove_ambient_rna('auto')
 ```
 
+##### `sctidy_dict.run_qc_report`
+
+```python
+sctidy_dict.run_qc_report(*, sample_name='sample', qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id', n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
+```
+
+Method form for a `{sample_id: object}` dict such as the output of `remove_doublets_scdblfinder`: per-sample MAD thresholds, outlier flags and before/after plots, as `run_qc_report(samples, ...)`. The dict itself is not modified.
+
+Delegates to `sctidy.sc_qc_filter.run_qc_report`.
+
+**Returns:** `sctidy_dict` as from `run_qc_report`; `obj_filtered` holds the filtered samples.
+
+**Example:**
+
+```python
+filtered = samples.remove_doublets_scdblfinder().run_qc_report()['obj_filtered']
+```
+
+##### `sctidy_dict.run_samples_integration`
+
+```python
+sctidy_dict.run_samples_integration(*, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False)
+```
+
+Method form for a `{sample_id: object}` dict such as `run_qc_report(...)["obj_filtered"]`: merges the samples (cell names `<sample>_<cell>`, union of genes) and runs the Seurat v5 integration, as `run_samples_integration(samples, ...)`. The dict itself is not modified.
+
+Delegates to `sctidy.sc_workflow.run_samples_integration`.
+
+**Returns:** `sctidy_object` of the merged samples, as from `run_samples_integration`.
+
+**Example:**
+
+```python
+integrated = filtered.run_samples_integration(source='layer:counts')
+```
+
 ### `sctidy.plot_data`
 
-Prepared plot data that knows its plot functions, so a figure is one chain: `prepare_seurat_umap(obj, ...).plot_umap()`. Every `prepare_*` function with a matching plot function returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it; any other `plot_*` method raises `TypeError` naming the right one. There is no generic `.plot()` for scTidy figures, so on a `sctidy_plot_table` `.plot` stays pandas' own plot accessor (`table.plot.hist()`). Calls between scTidy modules receive the native dict or DataFrame unchanged.
+Plot data that knows its plot functions, so a figure is one chain: `prepare_seurat_umap(obj, ...).plot_umap()`, `run_mfuzz(expression, ...).plot_mfuzz_clusters()`. Every `prepare_*` function with a matching plot function, and every analysis function whose result a plot function draws as it is, returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it; any other `plot_*` method raises `TypeError` naming the right one. There is no generic `.plot()` for scTidy figures, so on a `sctidy_plot_table` `.plot` stays pandas' own plot accessor (`table.plot.hist()`). Calls between scTidy modules receive the native dict or DataFrame unchanged.
 
-| `prepare_*` | Plot methods |
+| Function | Plot methods |
 | --- | --- |
 | `prepare_seurat_umap` | `plot_umap` |
 | `prepare_seurat_dotplot` | `plot_dotplot` |
@@ -3940,8 +4120,17 @@ Prepared plot data that knows its plot functions, so a figure is one chain: `pre
 | `prepare_pyscenic_auc` | `plot_pyscenic_auc` |
 | `prepare_pyscenic_auc_by_group` | `plot_pyscenic_auc_by_group` |
 | `prepare_pyscenic_modules_heatmap` | `plot_pyscenic_modules` |
+| `run_mfuzz` | `plot_mfuzz_clusters` |
+| `correlate_gene_scores`, `calculate_gene_score_correlation` | `plot_gene_score_correlation` |
+| `infer_cellchat_communication` | `plot_cellchat_communication_dotplot` |
+| `tidy_cellphonedb_interactions` | `plot_cellphonedb_interactions` |
+| `run_nichenet` | `plot_nichenet_ligand_target_heatmap` |
+| `summarize_expression` | `plot_expression_summary` |
+| `summarize_composition` | `plot_composition` |
+| `summarize_pyscenic_auc` (`level='sample'` only) | `plot_pyscenic_sample_diagnostics` |
+| `learn_monocle3_graph` (DataFrame input: the graph dict) | `plot_monocle3_graph` |
 
-`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it). `sctidy_object` has the object-level `prepare_*` functions as methods (`obj.prepare_seurat_umap(...).plot_umap()`).
+`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it, so `run_nichenet(...).plot_nichenet_ligand_target_heatmap()` draws it). `sctidy_object` has the object-level functions as methods returning the same plot data (`obj.prepare_seurat_umap(...).plot_umap()`, `obj.summarize_composition(...).plot_composition()`, `obj.run_nichenet(...)`, `obj.calculate_gene_score_correlation(...)`), and the plot functions that draw an object directly as methods (`obj.plot_qc_overview()`, `obj.plot_embedding(...)`, `obj.plot_feature(...)`, `obj.plot_annotated_heatmap(...)`, `obj.plot_expression_violin(...)`). `plot_mfuzz_fpc` and `plot_monocle2_gene_trends` take expression tables and stay functions.
 
 #### `sctidy_plot_dict`
 
@@ -3949,12 +4138,12 @@ Prepared plot data that knows its plot functions, so a figure is one chain: `pre
 sctidy_plot_dict(*args, prepared_by, **kwargs)
 ```
 
-A `sctidy_dict` returned by a `prepare_*` function. `prepared_by` names that function and `plot_functions` lists the plot functions that draw it; `native()` returns the plain `dict`. Pickles with its `prepared_by`.
+A `sctidy_dict` returned by a function of the table above. `prepared_by` names that function and `plot_functions` lists the plot functions that draw it; `native()` returns the plain `dict`. Pickles with its `prepared_by`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `*args` | — | As for `dict`. |
-| `prepared_by` | — | Name of a `prepare_*` function in the table above. |
+| `prepared_by` | — | Name of a function in the table above (a `prepare_*` or analysis function). |
 | `**kwargs` | — | As for `dict`. |
 
 **Example:**
@@ -3978,7 +4167,7 @@ plain = prepare_seurat_umap(obj, cell_type_column='seurat_louvain_res_0_5').nati
 
 #### `sctidy_plot_table`
 
-A `pandas.DataFrame` returned by a `prepare_*` function, with the same `prepared_by`, `plot_functions`, plot methods and `native()` (the plain `DataFrame`, `attrs` kept) as `sctidy_plot_dict`. Columns, index, dtypes and `attrs` are those of the documented result; selecting, copying or computing on it gives a plain `DataFrame`. `.plot` is pandas' own plot accessor (`table.plot.hist()`); scTidy figures are drawn by name (`table.plot_dotplot()`).
+A `pandas.DataFrame` returned by a function of the table above, with the same `prepared_by`, `plot_functions`, plot methods and `native()` (the plain `DataFrame`, `attrs` kept) as `sctidy_plot_dict`. Columns, index, dtypes and `attrs` are those of the documented result; selecting, copying or computing on it gives a plain `DataFrame`. `.plot` is pandas' own plot accessor (`table.plot.hist()`); scTidy figures are drawn by name (`table.plot_dotplot()`).
 
 **Example:**
 
@@ -8922,7 +9111,7 @@ Correlates two existing score columns overall or within groups, keeping all cell
 | `correlation_method` | `'spearman'` | `'spearman'` or `'pearson'`; `r_squared` is always the squared Pearson correlation. |
 | `facet_column` | `None` | Optional categorical metadata column joined to the grouping (R `unique(c(groupby, facet_column))`); returned as categorical with R factor levels. |
 
-**Returns:** `dict` with `'cell_scores'` (copy of the input), `'correlation'` (per group: `n_cells`, `correlation`, `r_squared`, `p_value`, `reason`), `'sample_scores'` and `'sample_correlation'` (`None` without `sample_column`) and `'parameters'`.
+**Returns:** `dict` with `'cell_scores'` (copy of the input), `'correlation'` (per group: `n_cells`, `correlation`, `r_squared`, `p_value`, `reason`), `'sample_scores'` and `'sample_correlation'` (`None` without `sample_column`) and `'parameters'`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_gene_score_correlation()`.
 
 **Example:**
 
@@ -8952,7 +9141,7 @@ Scores two unsigned gene sets once with `add_ucell_score` (`missing_genes='skip'
 | `max_rank` | `1500` | Positive integer UCell maximum rank; capped at the number of source genes. |
 | `facet_column` | `None` | Passed to `correlate_gene_scores`. |
 
-**Returns:** `dict` as from `correlate_gene_scores`, plus `'gene_sets'` (`requested`, `used`, `missing`, `overlap`); `'parameters'` also records source and ranks.
+**Returns:** `dict` as from `correlate_gene_scores`, plus `'gene_sets'` (`requested`, `used`, `missing`, `overlap`); `'parameters'` also records source and ranks. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_gene_score_correlation()`.
 
 **Example:**
 
@@ -9601,7 +9790,7 @@ Builds a group x feature table with cell counts, valid and missing value counts 
 | `sample_column` | `None` | Existing `obs` column of sample IDs; when given, rows are group x sample x feature and every statistic is computed within one sample. |
 | `nonzero_only` | `False` | Bool; value statistics (not `pct_expressing`) use only non-zero valid values. |
 
-**Returns:** `pandas.DataFrame` with columns `group`, `feature`, `n_cells`, `n_valid`, `n_missing` and the requested `statistics` (`sample` after `group` when `sample_column` is given; `group`, `sample` and `feature` are ordered categoricals; `attrs` record `source`, `expression_threshold`, `statistics`, `sample_column` and `nonzero_only`).
+**Returns:** `pandas.DataFrame` with columns `group`, `feature`, `n_cells`, `n_valid`, `n_missing` and the requested `statistics` (`sample` after `group` when `sample_column` is given; `group`, `sample` and `feature` are ordered categoricals; `attrs` record `source`, `expression_threshold`, `statistics`, `sample_column` and `nonzero_only`). For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_expression_summary()`.
 
 **Example:**
 
@@ -11611,7 +11800,7 @@ Learns one SimplePPT principal graph per partition (k-means medoid initializatio
 | `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
 | `overwrite` | `False` | Object input only: if `True`, replace an existing `uns['monocle3_graph']`; otherwise an existing key raises an error. |
 
-**Returns:** for DataFrame input, a dict with `embedding`, `partitions`, `clusters`, `partition_codes`, `node_partition_codes`, `nodes`, `edges`, `projection`, `closest_node`, `augmented_edges`, `diagnostics`, `parameters`, `schema_version`; for object input, AnnData/`sctidy_object` with that dict in `uns['monocle3_graph']`.
+**Returns:** for DataFrame input, a dict with `embedding`, `partitions`, `clusters`, `partition_codes`, `node_partition_codes`, `nodes`, `edges`, `projection`, `closest_node`, `augmented_edges`, `diagnostics`, `parameters`, `schema_version`; for object input, AnnData/`sctidy_object` with that dict in `uns['monocle3_graph']`. For a user call on a DataFrame the graph dict is a `sctidy_plot_dict` (see `sctidy.plot_data`) drawn with `.plot_monocle3_graph()`.
 
 **Example:**
 
@@ -12224,7 +12413,7 @@ Drops genes whose sample SD is <= `min_std` (`0` drops constant genes only), sta
 | `max_iter` | `1000` | Maximum iterations; integer >= 1. |
 | `memory_budget_mb` | `512` | Positive budget in MiB for a conservative array-size estimate checked before dense conversion (not an RSS limit); exceeding it raises `MemoryError`. |
 
-**Returns:** dict with `expression` (retained genes, original scale), `standardized`, `membership` (genes x clusters, 1-based labels), `clusters` (`cluster`, `membership`, `is_core` per gene), `cluster_summary` (`cluster`, `n_genes`, `n_core_genes`), `centers`, `core_genes`, `excluded_features` (removed genes), `parameters` (`cluster_count`, `min_std`, `min_membership`, `fuzzifier`, `random_seed`), `diagnostics` (m and its source, standard FPC, seed, iterations, convergence status, objective history, backend, budget and axis details).
+**Returns:** dict with `expression` (retained genes, original scale), `standardized`, `membership` (genes x clusters, 1-based labels), `clusters` (`cluster`, `membership`, `is_core` per gene), `cluster_summary` (`cluster`, `n_genes`, `n_core_genes`), `centers`, `core_genes`, `excluded_features` (removed genes), `parameters` (`cluster_count`, `min_std`, `min_membership`, `fuzzifier`, `random_seed`), `diagnostics` (m and its source, standard FPC, seed, iterations, convergence status, objective history, backend, budget and axis details). For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_mfuzz_clusters()`.
 
 **Example:**
 
@@ -12992,7 +13181,7 @@ Summarises AUC per cell group (or per group x sample). By default group means ar
 | `min_cells_per_sample_group` | `1` | Positive integer minimum number of valid (non-NA) cells for a sample x group x regulon mean to be computed. |
 | `cell_policy` | `'exact'` | Only `'exact'` is supported (barcode sets must match exactly). |
 
-**Returns:** `pandas.DataFrame`. For `level='group'`: `regulon`, `cell_group`, `mean_auc`, `n_cells_total`, `n_cells_valid`, `n_cells_participating`, `n_samples_participating`, `n_comparable_samples`, `paired_consistency`, `comparable_rest_groups_min`, `comparable_rest_groups_max`. For `level='sample'`: `regulon`, `cell_group`, `sample_id`, `n_cells_total`, `n_cells_valid`, `valid_fraction`, `sample_group_eligible`, `mean_auc`. `attrs` records the mean mode, sample column and minimum cell count.
+**Returns:** `pandas.DataFrame`. For `level='group'`: `regulon`, `cell_group`, `mean_auc`, `n_cells_total`, `n_cells_valid`, `n_cells_participating`, `n_samples_participating`, `n_comparable_samples`, `paired_consistency`, `comparable_rest_groups_min`, `comparable_rest_groups_max`. For `level='sample'`: `regulon`, `cell_group`, `sample_id`, `n_cells_total`, `n_cells_valid`, `valid_fraction`, `sample_group_eligible`, `mean_auc`. `attrs` records the mean mode, sample column and minimum cell count. For a user call with `level='sample'` it is a `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_pyscenic_sample_diagnostics()`.
 
 **Example:**
 
@@ -13775,7 +13964,7 @@ Port of nichenetr `nichenet_seuratobj_aggregate`: expressed genes per cell type,
 | `top_n_targets` | `200` | Positive integer `n` passed to `get_weighted_ligand_target_links`. |
 | `cutoff_visualization` | `0.33` | Quantile in `[0, 1]` passed as `cutoff` to `prepare_ligand_target_visualization`. |
 
-**Returns:** `dict` with keys `ligand_activities`, `top_ligands`, `top_targets`, `top_receptors`, `ligand_target_matrix`, `ligand_target_df`, `ligand_activity_matrix`, `ligand_receptor_matrix`, `ligand_receptor_df`, `ligand_lfc_matrix`, `sender_de`, `receiver_de`, `geneset_oi`, `background_expressed_genes`, `expressed_ligands`, `expressed_receptors`, `potential_ligands`, `parameters`, `provenance`.
+**Returns:** `dict` with keys `ligand_activities`, `top_ligands`, `top_targets`, `top_receptors`, `ligand_target_matrix`, `ligand_target_df`, `ligand_activity_matrix`, `ligand_receptor_matrix`, `ligand_receptor_df`, `ligand_lfc_matrix`, `sender_de`, `receiver_de`, `geneset_oi`, `background_expressed_genes`, `expressed_ligands`, `expressed_receptors`, `potential_ligands`, `parameters`, `provenance`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_nichenet_ligand_target_heatmap()`.
 
 **Example:**
 
@@ -13941,7 +14130,7 @@ Computes CellChat communication probabilities for every source-target group pair
 | `population_size` | `True` | Strict bool. `True` (the R default) multiplies scores by the source and target cell fractions; `False` leaves them unweighted. |
 | `min_cells_per_group` | `None` | `None` or a positive integer. Groups whose `n_cells` is less than or equal to this value get probability 0. |
 
-**Returns:** `dict` with the following keys:
+**Returns:** `dict` with the following keys: For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_cellchat_communication_dotplot()`.
 
 - `interactions`: `interaction_id`, `source`, `target`, `pathway_name`, `prob`, `p_value` and `significant`, where `significant` means `prob > 0` and `p_value < threshold`.
 - `pathways`: the full grid of `source`, `target`, `pathway_name` and `prob`.
@@ -14122,7 +14311,7 @@ The input is not modified.
 | `significant_means` | — | `pandas.DataFrame`, the native wide `significant_means` table. It must contain or index `interacting_pair`, and it must not already have `cell_pair` or `means` columns. |
 | `separator` | `'\|'` | Nonempty string that joins the two cell types in the pair column names. |
 
-**Returns:** new `pandas.DataFrame` that keeps the id columns and adds `cell_pair` and `means`. Rows are in melt order, grouped by cell pair, with a fresh `RangeIndex`.
+**Returns:** new `pandas.DataFrame` that keeps the id columns and adds `cell_pair` and `means`. Rows are in melt order, grouped by cell pair, with a fresh `RangeIndex`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_cellphonedb_interactions()`.
 
 **Example:**
 
@@ -14581,7 +14770,7 @@ Returns a complete sample x selected-group table of cell counts and proportions.
 | `missing` | `'error'` | `'error'` rejects missing group labels; `'drop'` ignores missing group labels (cells stay in `n_total`). |
 | `format` | `'pandas'` | Output format; only `'pandas'` is accepted. |
 
-**Returns:** DataFrame with one row per sample x group: sample columns (`sample_id` plus any covariates), `group`, `n_cells`, `n_total`, `n_labeled`, `n_missing`, `denominator_n`, `proportion`.
+**Returns:** DataFrame with one row per sample x group: sample columns (`sample_id` plus any covariates), `group`, `n_cells`, `n_total`, `n_labeled`, `n_missing`, `denominator_n`, `proportion`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_composition()`.
 
 **Example:**
 

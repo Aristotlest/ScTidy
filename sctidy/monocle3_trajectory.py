@@ -13,6 +13,7 @@ from sctidy._monocle3_core import (_calc_principal_graph, _kmeans_with_init,
     search_nn_matrix, _connect_tips, _prune_tree, _project2mst)
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['fit_monocle3_simpleppt', 'learn_monocle3_graph', 'order_monocle3_cells',
            'plot_monocle3_graph']
@@ -333,6 +334,7 @@ def _obs_labels(a, value, name):
     return value
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None,
@@ -422,7 +424,9 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     for DataFrame input, a dict with ``embedding``, ``partitions``, ``clusters``,
     ``partition_codes``, ``node_partition_codes``, ``nodes``, ``edges``, ``projection``,
     ``closest_node``, ``augmented_edges``, ``diagnostics``, ``parameters``, ``schema_version``; for
-    object input, AnnData/``sctidy_object`` with that dict in ``uns['monocle3_graph']``.
+    object input, AnnData/``sctidy_object`` with that dict in ``uns['monocle3_graph']``. For a user
+    call on a DataFrame the graph dict is a ``sctidy_plot_dict`` (see ``sctidy.plot_data``) drawn
+    with ``.plot_monocle3_graph()``.
 
     Examples
     --------

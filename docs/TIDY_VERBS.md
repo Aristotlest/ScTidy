@@ -5,7 +5,8 @@
 over pandas (`DataFrame.eval`, column selection) and the existing
 `single_cell.subset`; no new storage format. Conditions are query strings or
 deferred column expressions built from `col` ([below](#column-expressions-col)). The same verbs
-exist as functions in `sctidy.verbs` for the `>>>` pipeline
+chain as methods (`obj.filter(...).mutate(...).count(...)`); they also exist as
+functions in `sctidy.verbs` for the optional `>>>` pipeline
 ([pipeline.py](../sctidy/pipeline.py)).
 
 ```python
@@ -27,7 +28,7 @@ with `c(...)`, scTidy takes one Python list `[...]`
 takes them as separate arguments (`count(sample, celltype)`), so does scTidy
 (`obj.count("sample", "celltype")`).
 
-| R (dplyr / Seurat) | scTidy method | `>>>` pipeline form |
+| R (dplyr / Seurat) | scTidy method | `>>>` pipeline form (optional) |
 | --- | --- | --- |
 | `obj@meta.data` | `obj.metadata` (alias of `obj.meta`) | – |
 | `obj$celltype` | `obj["celltype"]` | – |
@@ -87,7 +88,7 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `readRDS("obj.rds")` | `st.read_sc_object("obj.rds")` | also h5ad and 10x matrices |
 | `obj.list[c("A", "B")]` | `samples.pick_sub_dict(["A", "B"])` | still a sample dict |
 | `scDblFinder(sce, samples = "sample")` + `subset(singlets)` | `samples.remove_doublets_scdblfinder()` | per sample; or `run_scdblfinder` + `remove_doublets` |
-| `PercentageFeatureSet` + MAD thresholds + `subset` | `st.run_qc_report(samples)["obj_filtered"]` | thresholds per sample, with tables and plots |
+| `PercentageFeatureSet` + MAD thresholds + `subset` | `samples.run_qc_report()["obj_filtered"]` | thresholds per sample, with tables and plots |
 | SoupX `load10X` + `autoEstCont` + `adjustCounts` | `filtered.remove_ambient_rna("auto")` | raw droplets found next to each filtered matrix |
 | `merge(x, y = list(...), add.cell.ids = names)` + `JoinLayers` | inside `st.run_samples_integration(samples, ...)` | union of genes; cells `<sample>_<barcode>` |
 | `NormalizeData()` | `st.normalize_log1p(obj, source="layer:counts", flavor="seurat")` | `layers["lognorm"]` |
@@ -98,11 +99,11 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `RunPCA()` | `st.run_pca(obj, source="layer:scaled", mask_var="highly_variable")` | `obsm["X_pca"]` |
 | `IntegrateLayers(method = HarmonyIntegration)` | `st.run_harmony(obj, batch_column="sample_id", backend="harmony_r")` | `obsm["X_pca_harmony"]` |
 | `IntegrateLayers(method = CCAIntegration / RPCAIntegration)` | `st.run_seurat_integration(obj, source=..., batch_column="sample_id", method="cca")` | |
-| merge → `NormalizeData` → … → Harmony (`run_seurat_integration.R`) | `st.run_samples_integration(samples, source="layer:counts")` | one call; `run_cell_cycle=True` adds the cell-cycle step |
+| merge → `NormalizeData` → … → Harmony (`run_seurat_integration.R`) | `samples.run_samples_integration(source="layer:counts")` | one call; `run_cell_cycle=True` adds the cell-cycle step |
 | `FindNeighbors()` | `st.build_snn_graph(obj, reduction="pca_harmony", n_dims=30)` | `obsp["snn"]` |
 | `FindClusters(resolution = 0.5)` | `st.find_snn_clusters(obj, resolutions=0.5)` | column `seurat_louvain_res_0_5` |
 | `RunUMAP(dims = 1:30)` | `st.run_seurat_umap(obj, reduction="pca_harmony", dims=30)` | `obsm["X_umap"]` |
-| `FindNeighbors` + `FindClusters(resolution = seq(0.1, 0.9, 0.1))` + `RunUMAP` (`run_seurat_clustering.R`) | `st.run_samples_clustering(obj, reduction="pca_harmony", dims=30)` | one call |
+| `FindNeighbors` + `FindClusters(resolution = seq(0.1, 0.9, 0.1))` + `RunUMAP` (`run_seurat_clustering.R`) | `obj.run_samples_clustering(reduction="pca_harmony", dims=30)` | one call |
 | `Idents(obj) <- "seurat_clusters"` | `obj.set_idents("seurat_louvain_res_0_5")` | |
 | `FindAllMarkers()` | `st.find_all_markers(obj, source="layer:lognorm", groupby="seurat_louvain_res_0_5")` | DataFrame |
 | `SplitObject(obj, split.by = "sample")` | `obj.split_by_sample(sample_column="sample_id")` | list of objects, one per sample |

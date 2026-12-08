@@ -7,8 +7,10 @@ import pandas as pd
 from pandas.api.types import is_bool_dtype, is_complex_dtype, is_numeric_dtype
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0,
@@ -54,7 +56,8 @@ def run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0
     ``core_genes``, ``excluded_features`` (removed genes), ``parameters`` (``cluster_count``,
     ``min_std``, ``min_membership``, ``fuzzifier``, ``random_seed``), ``diagnostics`` (m and its
     source, standard FPC, seed, iterations, convergence status, objective history, backend, budget
-    and axis details).
+    and axis details). For a user call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see
+    ``sctidy.plot_data``) drawn with ``.plot_mfuzz_clusters()``.
 
     Examples
     --------

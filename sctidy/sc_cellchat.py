@@ -8,6 +8,7 @@ import anndata as ad
 from sctidy._species import DEFAULT_SPECIES, feature_names, resolve_species
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 # CellChat 2.2.0 as installed in the legacy R 4.4.3 / Bioconductor 3.20 baseline
 # (DESCRIPTION RemoteSha); the earlier compute pin was 75253cd (see licenses/cellchat/).
@@ -134,6 +135,7 @@ def _score(avg, row, gene_index, Kh, n):
         score *= factor[:, None] * factor[None, :]
     return score
 
+@plot_data
 @sctidy_io
 @single_threaded
 def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator="triMean", kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None):
@@ -196,7 +198,9 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
 
     Returns
     -------
-    ``dict`` with the following keys:
+    ``dict`` with the following keys: For a user call it is a ``sctidy_plot_dict`` or
+    ``sctidy_plot_table`` (see ``sctidy.plot_data``) drawn with
+    ``.plot_cellchat_communication_dotplot()``.
 
     Examples
     --------

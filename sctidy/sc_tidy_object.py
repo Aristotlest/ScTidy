@@ -3881,17 +3881,20 @@ class sctidy_object:
 
         Returns
         -------
-        ``dict`` as from ``correlate_gene_scores``, plus ``'gene_sets'`` (``requested``, ``used``,
-        ``missing``, ``overlap``); ``'parameters'`` also records source and ranks.
+        ``sctidy_plot_dict`` as from ``correlate_gene_scores``, plus ``'gene_sets'``
+        (``requested``, ``used``, ``missing``, ``overlap``); ``'parameters'`` also records source
+        and ranks. Drawn with ``.plot_gene_score_correlation()``.
 
         Examples
         --------
         >>> corr = obj.calculate_gene_score_correlation(['CD3E', 'CD3D', 'CD2'], ['GZMB', 'PRF1', 'NKG7'], score_names=('t_cell', 'cytotoxic'), source='layer:lognorm', groupby='celltype')
         """
         from sctidy.gene_score_correlation import calculate_gene_score_correlation
-        return calculate_gene_score_correlation(self, gene_vec1, gene_vec2, score_names=score_names,
-            source=source, groupby=groupby, sample_column=sample_column,
-            correlation_method=correlation_method, max_rank=max_rank, facet_column=facet_column)
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        return make_plot_data(calculate_gene_score_correlation(
+            self, gene_vec1, gene_vec2, score_names=score_names, source=source, groupby=groupby,
+            sample_column=sample_column, correlation_method=correlation_method,
+            max_rank=max_rank, facet_column=facet_column), 'calculate_gene_score_correlation')
 
     def __repr__(self):
         head = f"sctidy_object(cells={self._adata.n_obs}, features={self._adata.n_vars})"
@@ -4458,6 +4461,456 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
+    def plot_embedding(self, *, reduction, color=None, components=(0, 1), palette=None,
+                       na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None):
+        """Scatter plot of two embedding components, optionally coloured by an ``obs`` column.
+
+        Method form of ``sctidy.visualization.plot_embedding`` applied to this object.
+
+        Parameters
+        ----------
+        reduction : required
+            Embedding name resolved in ``obsm`` (ndarray, sparse or index-aligned DataFrame).
+        color : default None
+            Optional existing ``obs`` column; ``None`` draws uniform points.
+        components : default (0, 1)
+            Two distinct zero-based integer components.
+        palette : default None
+            Dict whose keys exactly match the observed discrete labels; only for discrete ``color``
+            (default ``tab20``; ``uns`` palettes are never used).
+        na_color : default '#bdbdbd'
+            Valid Matplotlib colour for missing values.
+        point_size : default 8.0
+            Positive finite marker size.
+        alpha : default 0.8
+            Point alpha in [0, 1].
+        ax : default None
+            Optional Matplotlib ``Axes`` to draw on; otherwise a new figure is created.
+
+        Returns
+        -------
+        ``matplotlib.axes.Axes`` (as ``plot_embedding``).
+
+        Examples
+        --------
+        >>> ax = obj.plot_embedding(reduction='umap', color='seurat_louvain_res_0_5')
+        """
+        from sctidy.visualization import plot_embedding
+        return plot_embedding(self, reduction=reduction, color=color, components=components,
+            palette=palette, na_color=na_color, point_size=point_size, alpha=alpha, ax=ax)
+
+    @single_threaded
+    def plot_feature(self, *, reduction, source, feature, components=(0, 1), cmap='viridis',
+                     na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None):
+        """Embedding points coloured by one feature from an explicit source, values unchanged.
+
+        Method form of ``sctidy.visualization.plot_feature`` applied to this object.
+
+        Parameters
+        ----------
+        reduction : required
+            Embedding name resolved in ``obsm``.
+        source : required
+            Explicit expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+        feature : required
+            Non-empty exact feature ID.
+        components : default (0, 1)
+            Two distinct zero-based integer components.
+        cmap : default 'viridis'
+            Matplotlib colormap name or ``Colormap``.
+        na_color : default '#bdbdbd'
+            Valid Matplotlib colour for missing values.
+        point_size : default 8.0
+            Positive finite marker size.
+        alpha : default 0.8
+            Point alpha in [0, 1].
+        ax : default None
+            Optional Matplotlib ``Axes`` to draw on.
+        feature_label : default None
+            Optional column on the source feature axis used for display text only; missing or blank
+            values fall back to the ID.
+
+        Returns
+        -------
+        ``matplotlib.axes.Axes`` (as ``plot_feature``).
+
+        Examples
+        --------
+        >>> ax = obj.plot_feature(reduction='umap', source='layer:lognorm', feature='CD3E')
+        """
+        from sctidy.visualization import plot_feature
+        return plot_feature(self, reduction=reduction, source=source, feature=feature,
+            components=components, cmap=cmap, na_color=na_color, point_size=point_size, alpha=alpha,
+            ax=ax, feature_label=feature_label)
+
+    @single_threaded
+    def plot_qc_overview(self, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'),
+                         log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',),
+                         thresholds=None, batch_column=None, scatter_x='nCount_RNA',
+                         scatter_y='nFeature_RNA', color_column='pct_mt', title=None,
+                         metric_limits=None, raw_limits=None, bins=50, point_size=0.3,
+                         point_alpha=0.5):
+        """One row of QC panels (metric distributions and a scatter), as R ``plot_qc_overview``.
+
+        Method form of ``sctidy.sc_qc_plotting.plot_qc_overview`` applied to this object.
+
+        Parameters
+        ----------
+        qc_columns : default ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
+            Sequence of unique numeric obs columns, one raw-scale distribution panel each.
+        log_columns : default ('nFeature_RNA', 'nCount_RNA')
+            Columns drawn on log10(x + 1) in the scatters.
+        sqrt_columns : default ('pct_mt',)
+            Long-tailed columns: drawn on a square-root axis with raw-value tick labels in the
+            scatters, and their distribution panel x axis is cut at max(Q3 + 3 IQR, cutoffs) plus
+            5%; ignored for columns in ``log_columns``, absent from ``obs`` or with negative
+            values. ``None`` or ``()`` keeps the raw scale and the full range.
+        thresholds : default None
+            ``None`` (no lines), the ``thresholds`` table returned by ``filter_qc_mad`` /
+            ``run_qc_report``, or ``{metric: (min, max)}`` on the raw scale (``None`` = no bound).
+        batch_column : default None
+            Optional obs column; one density curve (and cutoff line colour) per batch.
+        scatter_x : default 'nCount_RNA'
+            Numeric obs column for the scatter x axis.
+        scatter_y : default 'nFeature_RNA'
+            Numeric obs column for the first scatter y axis.
+        color_column : default 'pct_mt'
+            Numeric obs column on the y axis of the second scatter (with a linear fit and
+            correlations); that scatter is skipped when the column is absent, ``None``, or equal to
+            ``scatter_x``/``scatter_y``.
+        title : default None
+            Optional figure title (shown with the cell count above the first scatter).
+        metric_limits : default None
+            Optional ``{column: (min, max)}`` axis ranges on the plotted (scatter) scale, used to
+            share axes between a before and an after figure; distribution panels not in
+            ``raw_limits`` use the same ranges converted back to raw units.
+        raw_limits : default None
+            Optional ``{column: (min, max)}`` x ranges of the distribution panels in raw units, to
+            share the cut range of ``sqrt_columns`` between a before and an after figure; ``None``
+            cuts ``sqrt_columns`` from this figure's data and cutoffs.
+        bins : default 50
+            Positive number of histogram bins.
+        point_size : default 0.3
+            Scatter point size (>= 0).
+        point_alpha : default 0.5
+            Scatter point transparency in (0, 1].
+
+        Returns
+        -------
+        plotnine figure (as ``plot_qc_overview``).
+
+        Examples
+        --------
+        >>> fig = obj.plot_qc_overview()
+        """
+        from sctidy.sc_qc_plotting import plot_qc_overview
+        return plot_qc_overview(self, qc_columns=qc_columns, log_columns=log_columns,
+            sqrt_columns=sqrt_columns, thresholds=thresholds, batch_column=batch_column,
+            scatter_x=scatter_x, scatter_y=scatter_y, color_column=color_column, title=title,
+            metric_limits=metric_limits, raw_limits=raw_limits, bins=bins, point_size=point_size,
+            point_alpha=point_alpha)
+
+    @single_threaded
+    def plot_annotated_heatmap(self, *, features, sort_by, source, annotation_columns=None,
+                               annotation_colors=None, limits=(-2, 0, 2), colors=('#4575b4',
+                               'white', '#d73027'), cluster_rows=False, cluster_columns=False,
+                               show_column_names=False, row_font_size=12):
+        """Cells ordered by ``sort_by`` with annotation bars, as ComplexHeatmap.
+
+        Method form of ``sctidy.sc_annotated_heatmap.plot_annotated_heatmap`` applied to this object.
+
+        Parameters
+        ----------
+        features : required
+            Feature name or sequence of names (heatmap rows), de-duplicated in order; absent
+            features are dropped with a warning and none present is an error.
+        sort_by : required
+            ``obs`` column or columns ordering cells (later columns break ties, missing values
+            last, ties keep ``obs`` order); columns must be numeric, bool, string or categorical.
+        source : required
+            ``'X'``, ``'layer:<key>'`` or ``'raw'``; numeric, no infinite values. Seurat defaults
+            to ``scale.data``, so pass the scaled matrix explicitly.
+        annotation_columns : default None
+            ``obs`` column or columns drawn as top annotation bars (R ``anno.var``); numeric
+            columns use a three-colour ramp at (min, median, max), others one colour per present
+            level; missing values are grey.
+        annotation_colors : default None
+            R ``anno.colors``: a mapping keyed by annotation column or a sequence with one entry
+            per column; ``None`` entries use defaults (blue-white-red numeric,
+            ``scales::hue_pal()`` categorical). Numeric columns need three colours; categorical
+            colours are assigned to levels by position. Requires ``annotation_columns``.
+        limits : default (-2, 0, 2)
+            Finite numeric body colour breakpoints (R ``hm.limit``); same length as ``colors``, at
+            least two distinct values.
+        colors : default ('#4575b4', 'white', '#d73027')
+            Body colours (R ``hm.colors``); semi-transparent colours are not supported.
+        cluster_rows : default False
+            Cluster features (euclidean, complete linkage, dendrogram reordered by negative row
+            means) and draw the dendrogram; requires no missing values.
+        cluster_columns : default False
+            Cluster cells the same way (overrides ``sort_by``) and draw the dendrogram; requires no
+            missing values.
+        show_column_names : default False
+            Bool; draw cell names under the body.
+        row_font_size : default 12
+            Positive finite font size of the feature names.
+
+        Returns
+        -------
+        ``matplotlib.figure.Figure`` (as ``plot_annotated_heatmap``).
+
+        Examples
+        --------
+        >>> fig = obj.plot_annotated_heatmap(features=['CD3E', 'LYZ'], sort_by='seurat_louvain_res_0_5', source='layer:scaled')
+        """
+        from sctidy.sc_annotated_heatmap import plot_annotated_heatmap
+        return plot_annotated_heatmap(self._adata, features=features, sort_by=sort_by,
+            source=source, annotation_columns=annotation_columns,
+            annotation_colors=annotation_colors, limits=limits, colors=colors,
+            cluster_rows=cluster_rows, cluster_columns=cluster_columns,
+            show_column_names=show_column_names, row_font_size=row_font_size)
+
+    @single_threaded
+    def plot_expression_violin(self, features, groupby='groups_', comparisons=None, *,
+                               sample_metadata=None, source=None, group_order=None,
+                               plot_n_columns=None, point_size=None, p_value_label_offset=None,
+                               random_seed=42, color_values=None, gene_column=0,
+                               sample_column='sample_id', log_transform=True, feature_aliases=None,
+                               row_names=None, sample_names=None, facet_column=None,
+                               facet_n_columns=None):
+        """Violin plots of features by group, with optional comparisons, as R ``plot_expression_violin``.
+
+        Method form of ``sctidy.expression_violin.plot_expression_violin`` applied to this object.
+
+        Parameters
+        ----------
+        features : required
+            Unique feature IDs.
+        groupby : default 'groups_'
+            Group column (``obs`` for cells, ``sample_metadata`` for bulk).
+        comparisons : default None
+            Unique unordered group pairs; required for bulk, optional for cells.
+        sample_metadata : default None
+            Bulk only: sample metadata ``DataFrame``; must be ``None`` for AnnData.
+        source : default None
+            Cells only: ``'X'``, ``'raw'``, ``'layer:<key>'`` or ``'obs'``; must be ``None`` for
+            bulk.
+        group_order : default None
+            Groups to place first in this order.
+        plot_n_columns : default None
+            Plots per row; ``None`` gives at most 3 (cells), 5 (bulk) or ``min(n, 5)`` (faceted
+            bulk).
+        point_size : default None
+            Jitter point size; ``None`` gives 0.02 (cells) or 1.0 (bulk).
+        p_value_label_offset : default None
+            Label offset; ``None`` gives 0.03 (cells) or 0.12 (bulk).
+        random_seed : default 42
+            Seed for the local plot jitter.
+        color_values : default None
+            Mapping group -> colour or a colour sequence in final group order; ``None`` keeps R
+            defaults.
+        gene_column : default 0
+            Bulk only: gene ID column name or zero-based position.
+        sample_column : default 'sample_id'
+            Bulk only: metadata sample ID column.
+        log_transform : default True
+            Bulk only: apply ``log2(x+1)``; ignored for cells.
+        feature_aliases : default None
+            Bulk only: mapping requested -> actual feature IDs.
+        row_names : default None
+            Bulk NumPy input only: gene IDs.
+        sample_names : default None
+            Bulk NumPy input only: sample IDs.
+        facet_column : default None
+            Optional categorical metadata column for faceted plots and per-facet tests.
+        facet_n_columns : default None
+            Positive integer facet panels per row.
+
+        Returns
+        -------
+        figure (as ``plot_expression_violin``).
+
+        Examples
+        --------
+        >>> fig = obj.plot_expression_violin(['CD3E'], groupby='seurat_louvain_res_0_5', source='layer:lognorm')
+        """
+        from sctidy.expression_violin import plot_expression_violin
+        return plot_expression_violin(self, features, groupby, comparisons,
+            sample_metadata=sample_metadata, source=source, group_order=group_order,
+            plot_n_columns=plot_n_columns, point_size=point_size,
+            p_value_label_offset=p_value_label_offset, random_seed=random_seed,
+            color_values=color_values, gene_column=gene_column, sample_column=sample_column,
+            log_transform=log_transform, feature_aliases=feature_aliases, row_names=row_names,
+            sample_names=sample_names, facet_column=facet_column, facet_n_columns=facet_n_columns)
+
+    @single_threaded
+    def summarize_expression(self, *, source, features, groupby, groups=None,
+                             expression_threshold=0.0, missing_groups='error', statistics=None,
+                             sample_column=None, nonzero_only=False):
+        """Per-group expression summary table (mean, percentage expressing, ...) of selected features.
+
+        Method form of ``sctidy.visualization.summarize_expression`` applied to this object.
+
+        Parameters
+        ----------
+        source : required
+            Explicit expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
+        features : required
+            Non-empty sequence of unique feature IDs, matched exactly on the source feature axis.
+        groupby : required
+            Existing ``obs`` column of string or string-categorical labels.
+        groups : default None
+            Optional non-empty sequence of unique groups to report, in the given order; unknown
+            groups raise.
+        expression_threshold : default 0.0
+            Finite real threshold for ``pct_expressing`` (values strictly above it); negative
+            values are allowed.
+        missing_groups : default 'error'
+            ``'error'`` raises on cells with missing group or sample labels; ``'exclude'`` drops
+            them with a warning.
+        statistics : default None
+            Value columns in the requested order from ``'mean'``, ``'median'``, ``'sd'``,
+            ``'min'``, ``'max'``, ``'q25'``, ``'q75'``, ``'sum'``, ``'pct_expressing'``; ``None``
+            means ``('mean', 'pct_expressing')``.
+        sample_column : default None
+            Existing ``obs`` column of sample IDs; when given, rows are group x sample x feature
+            and every statistic is computed within one sample.
+        nonzero_only : default False
+            Bool; value statistics (not ``pct_expressing``) use only non-zero valid values.
+
+        Returns
+        -------
+        ``sctidy_plot_table`` (the ``summarize_expression`` table).
+
+        Examples
+        --------
+        >>> fig = obj.summarize_expression(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_expression_summary(feature='CD3E')
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.visualization import summarize_expression
+        return make_plot_data(summarize_expression(self, source=source, features=features,
+            groupby=groupby, groups=groups, expression_threshold=expression_threshold,
+            missing_groups=missing_groups, statistics=statistics, sample_column=sample_column,
+            nonzero_only=nonzero_only), 'summarize_expression')
+
+    @single_threaded
+    def summarize_composition(self, *, sample_column, groupby, samples=None, groups=None,
+                              denominator='all', missing='error', format='pandas'):
+        """Sample x group composition table (counts and proportions).
+
+        Method form of ``sctidy.sample_analysis.summarize_composition`` applied to this object.
+
+        Parameters
+        ----------
+        sample_column : required
+            ``obs`` column of nonempty string sample IDs (no missing values).
+        groupby : required
+            ``obs`` column of nonempty string group labels (e.g. cell types).
+        samples : default None
+            Optional DataFrame with a ``sample_id`` column covering every ``obs`` sample (may add
+            samples and covariate columns, which are carried to the output; reserved output names
+            are rejected). ``None`` uses the observed samples.
+        groups : default None
+            Optional list of observed (or declared categorical) groups to report; ``None`` reports
+            all.
+        denominator : default 'all'
+            ``'all'`` divides by all cells of the sample; ``'labeled'`` divides by cells with a
+            nonmissing group label.
+        missing : default 'error'
+            ``'error'`` rejects missing group labels; ``'drop'`` ignores missing group labels
+            (cells stay in ``n_total``).
+        format : default 'pandas'
+            Output format; only ``'pandas'`` is accepted.
+
+        Returns
+        -------
+        ``sctidy_plot_table`` (the ``summarize_composition`` table).
+
+        Examples
+        --------
+        >>> fig = obj.summarize_composition(sample_column='sample_id', groupby='seurat_louvain_res_0_5').plot_composition()
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.sample_analysis import summarize_composition
+        return make_plot_data(summarize_composition(self, sample_column=sample_column,
+            groupby=groupby, samples=samples, groups=groups, denominator=denominator,
+            missing=missing, format=format), 'summarize_composition')
+
+    @single_threaded
+    def run_samples_clustering(self, *, method='seurat', reduction='pca_harmony', dims=30,
+                               resolutions=None, resolution_start=0.1, resolution_end=0.9,
+                               resolution_step=0.1, random_seed=42, cluster_prefix=None,
+                               default_resolution=None, umap_min_dist=None, n_neighbors=None,
+                               spread=None, cluster_method=None, overwrite=False, inplace=False):
+        """Neighbour graph, clustering at a grid of resolutions and UMAP, as the Seurat workflow
+        (``FindNeighbors``, ``FindClusters``, ``RunUMAP``); one label column per resolution.
+
+        Method form of ``sctidy.sc_workflow.run_samples_clustering`` applied to this object.
+
+        Parameters
+        ----------
+        method : default 'seurat'
+            ``'seurat'`` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or ``'scanpy'`` (scanpy
+            neighbours, scanpy Leiden/Louvain, scanpy UMAP).
+        reduction : default 'pca_harmony'
+            Lowercase reduction name (``'pca_harmony'`` reads ``obsm['X_pca_harmony']``).
+        dims : default 30
+            Positive integer; the leading ``dims`` columns are used (Seurat ``dims = 1:dims``).
+        resolutions : default None
+            Optional explicit sequence of unique positive resolutions; ``None`` builds the R grid
+            from ``resolution_start``, ``resolution_end`` and ``resolution_step``.
+        resolution_start : default 0.1
+            Nonnegative first resolution of the grid (zero is dropped).
+        resolution_end : default 0.9
+            Last resolution of the grid (>= ``resolution_start``).
+        resolution_step : default 0.1
+            Positive grid step.
+        random_seed : default 42
+            Integer in [0, 2**31-1] for graph, clustering and UMAP.
+        cluster_prefix : default None
+            Optional prefix prepended to the label columns (R renames the columns instead).
+        default_resolution : default None
+            Resolution whose labels become the active identity (match within 1e-10); a value
+            matching none warns, as in R; ``None`` keeps the last resolution.
+        umap_min_dist : default None
+            Positive UMAP ``min_dist``; ``None`` uses 0.3 (``'seurat'``) or 0.5 (``'scanpy'``).
+        n_neighbors : default None
+            ``method='scanpy'`` only: integer in [2, n_cells-1]; ``None`` uses ``min(15, n_cells -
+            1)``.
+        spread : default None
+            ``method='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses
+            1.0.
+        cluster_method : default None
+            Clustering algorithm; ``None`` uses the route default. ``method='seurat'``:
+            ``'louvain'`` (default), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'`` (Seurat
+            algorithms 1-4; Leiden needs leidenalg). ``method='scanpy'``: ``'leiden'`` (default),
+            ``'leiden_leidenalg'``, ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the
+            ``louvain`` package).
+        overwrite : default False
+            Bool; allow replacing existing graphs, label columns and UMAP of an earlier run.
+        inplace : default False
+            Bool; modify and return ``data``.
+
+        Returns
+        -------
+        ``sctidy_object`` with the neighbour graph, one label column per resolution,
+        ``obsm['X_umap']`` and the active identity (this object when ``inplace=True``).
+
+        Examples
+        --------
+        >>> clustered = integrated.run_samples_clustering(reduction='pca_harmony', dims=30)
+        """
+        from sctidy.sc_workflow import run_samples_clustering
+        result = run_samples_clustering(
+            self, method=method, reduction=reduction, dims=dims, resolutions=resolutions,
+            resolution_start=resolution_start, resolution_end=resolution_end,
+            resolution_step=resolution_step, random_seed=random_seed,
+            cluster_prefix=cluster_prefix, default_resolution=default_resolution,
+            umap_min_dist=umap_min_dist, n_neighbors=n_neighbors, spread=spread,
+            cluster_method=cluster_method, overwrite=overwrite, inplace=inplace)
+        return self if inplace else result
+
+    @single_threaded
     def find_all_markers(self, *, source, groupby, method='seurat', features=None, groups=None,
                        logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None,
                        max_cells_per_ident=None, random_seed=None, min_cells_group=3,
@@ -4613,7 +5066,7 @@ class sctidy_object:
 
         Returns
         -------
-        ``dict`` with keys ``ligand_activities``, ``top_ligands``, ``top_targets``,
+        ``sctidy_plot_dict`` with keys ``ligand_activities``, ``top_ligands``, ``top_targets``,
         ``top_receptors``, ``ligand_target_matrix``, ``ligand_target_df``,
         ``ligand_activity_matrix``, ``ligand_receptor_matrix``, ``ligand_receptor_df``,
         ``ligand_lfc_matrix``, ``sender_de``, ``receiver_de``, ``geneset_oi``,
@@ -4624,13 +5077,14 @@ class sctidy_object:
         --------
         >>> nichenet = obj.run_nichenet(source='layer:lognorm', groupby='celltype', receiver='T cell', condition_column='condition', condition_oi='stim', condition_reference='ctrl', species='human', cache_dir='nichenet_cache')
         """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
         from sctidy.sc_nichenet import run_nichenet
-        return run_nichenet(self, source=source, groupby=groupby, receiver=receiver,
+        return make_plot_data(run_nichenet(self, source=source, groupby=groupby, receiver=receiver,
             condition_column=condition_column, condition_oi=condition_oi,
             condition_reference=condition_reference, sender=sender, species=species, prior=prior,
             cache_dir=cache_dir, expression_pct=expression_pct, log2_fc_cutoff=log2_fc_cutoff,
             regulation=regulation, filter_top_ligands=filter_top_ligands, top_n_ligands=top_n_ligands,
-            top_n_targets=top_n_targets, cutoff_visualization=cutoff_visualization)
+            top_n_targets=top_n_targets, cutoff_visualization=cutoff_visualization), 'run_nichenet')
 
 
 # AnnData attributes forwarded by sctidy_object (explicit list; no catch-all

@@ -34,6 +34,7 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_mean, r_quantile7
 from sctidy._boundary import sctidy_io
 from sctidy._checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 NICHENETR_VERSION = '2.2.1.1'
 NICHENETR_COMMIT = '66f90d5'
@@ -656,6 +657,7 @@ def _cells(labels, values):
 # --------------------------------------------------------------------------
 # one-shot workflow
 # --------------------------------------------------------------------------
+@plot_data
 @sctidy_io
 @single_threaded
 def run_nichenet(data, *, source, groupby, receiver, condition_column, condition_oi,
@@ -740,7 +742,9 @@ def run_nichenet(data, *, source, groupby, receiver, condition_column, condition
     ``ligand_target_matrix``, ``ligand_target_df``, ``ligand_activity_matrix``,
     ``ligand_receptor_matrix``, ``ligand_receptor_df``, ``ligand_lfc_matrix``, ``sender_de``,
     ``receiver_de``, ``geneset_oi``, ``background_expressed_genes``, ``expressed_ligands``,
-    ``expressed_receptors``, ``potential_ligands``, ``parameters``, ``provenance``.
+    ``expressed_receptors``, ``potential_ligands``, ``parameters``, ``provenance``. For a user call
+    it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) drawn with
+    ``.plot_nichenet_ligand_target_heatmap()``.
 
     Examples
     --------
