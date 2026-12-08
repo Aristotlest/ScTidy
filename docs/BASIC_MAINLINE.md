@@ -84,7 +84,7 @@ above with fixed arguments and records them in the history:
 `run_samples_integration` uses Seurat v3 variable
 genes and Harmony with the Seurat `HarmonyIntegration` settings;
 `run_samples_clustering` (default `method='seurat'`) computes resolutions 0.1 to 0.9. The code is
-[README quick start 3](../README.md#quick-start-3--seven-calls-for-automation).
+the [README quick start](../README.md#run-it).
 Use the step-by-step calls when a step needs other settings.
 
 ## What this notebook leaves out
@@ -108,8 +108,8 @@ samples = st.load_samples(
 )  # {sample_id: sctidy_object}; obj.adata is the AnnData
 ```
 
-See [README](../README.md#quick-start) for the one-sample and multi-sample
-versions of the full chain.
+See the [README quick start](../README.md#run-it) for the full chain (one sample or many,
+the same calls).
 
 ## Checks in the test suite
 
