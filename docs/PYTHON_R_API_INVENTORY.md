@@ -1458,8 +1458,8 @@ Source: [object_io.py](../sctidy/object_io.py); package module.
 
 ```python
 read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)
-find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)
-load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
+find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)
+load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
 create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)
 read_h5ad_dict(directory)
 read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)

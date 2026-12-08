@@ -73,11 +73,12 @@ def _raw_counts(spec, sample, genes, source, counts_source):
     from sctidy.object_io import load_10x_samples
     from sctidy.sc_ambient_rna import _source_matrix, _unwrap
     if isinstance(spec, Path):
-        adata = load_10x_samples({sample: spec}, min_cells=0, min_features=0, add_qc_metrics=False,
+        adata = load_10x_samples({sample: spec}, matrix='raw', add_qc_metrics=False,
                                  return_type='anndata')[sample]
         csr, raw_genes = _source_matrix(adata, 'layer:counts', False)
     else:
         adata = _unwrap(spec, 'raw')
+        _check_unfiltered(adata, sample)
         csr, raw_genes = _source_matrix(adata, source, counts_source)
     where = raw_genes.get_indexer(genes)
     if (where < 0).any():
@@ -85,6 +86,35 @@ def _raw_counts(spec, sample, genes, source, counts_source):
         raise ValueError(f'sample {sample!r}: {int((where < 0).sum())} cell genes are absent from the '
                          f'raw droplets (e.g. {missing}); read both with the same feature names')
     return csr[:, where], adata.obs_names
+
+
+def _check_unfiltered(adata, sample):
+    """Raise when a raw object from load_10x_samples holds called cells or filtered droplets."""
+    record = adata.uns.get('sctidy', {})
+    record = record.get('import', {}) if isinstance(record, Mapping) else {}
+    if not isinstance(record, Mapping) or record.get('format') != '10x-mtx':
+        return
+    fix = 'read them with load_10x_samples(find_10x_sample_paths(..., matrix=\'raw\'), matrix=\'raw\')'
+    from sctidy.object_io import _matrix_kind
+    path = record.get('path')
+    if isinstance(path, str) and _matrix_kind([Path(path).name]) == 'filtered':
+        raise ValueError(f'sample {sample!r}: raw holds the filtered (called-cell) matrix, which has '
+                         f'no empty droplets for the ambient profile; {fix}')
+    used = {k: record[k] for k in ('min_cells', 'min_features') if k in record and record[k] != 0}
+    if used:
+        settings = ', '.join(f'{k}={v}' for k, v in used.items())
+        raise ValueError(f'sample {sample!r}: the raw droplets were read with {settings}, which drops '
+                         f'the empty droplets and rare genes the ambient profile needs; {fix}')
+
+
+def _raw_source(spec):
+    """Where the raw droplets came from, for the record: a path, or 'object'."""
+    if isinstance(spec, Path):
+        return str(spec)
+    record = spec.uns.get('sctidy', {})
+    record = record.get('import', {}) if isinstance(record, Mapping) else {}
+    path = record.get('path') if isinstance(record, Mapping) else None
+    return str(path) if isinstance(path, str) else 'object'
 
 
 def _bare(csr, obs_names, var_names, obs=None):
@@ -179,7 +209,7 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
     common = dict(source='X', capture_column='capture')
     profile = estimate_ambient_profile(raw_a, raw_unfiltered=True, called_cells=list(barcodes),
                                        soup_range=soup_range, **common)
-    record = dict(method='subtraction', source=source, raw=str(spec) if isinstance(spec, Path) else 'object',
+    record = dict(method='subtraction', source=source, raw=_raw_source(spec),
                   clusters=cluster_origin, n_clusters=int(len(set(clusters))),
                   round_to_int=round_to_int, random_seed=int(random_seed),
                   soup_range=[float(v) for v in profile['params']['soup_range']],
@@ -284,8 +314,10 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
         containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), or for one
         sample one path or object. A path is a 10x ``raw_feature_bc_matrix`` directory, read as
-        ``load_10x_samples(min_cells=0, min_features=0)``; an object must hold the counts in
-        ``source``. Must contain every cell barcode and every gene of the cells.
+        ``load_10x_samples(matrix='raw')``; an object must hold the counts in ``source``, e.g. the
+        ``ScTidyDict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
+        matrix='raw')`` (a filtered or cell-filtered one raises). Must contain every cell barcode
+        and every gene of the cells.
     source : default 'layer:counts'
         Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the corrected
         counts (``X`` too when it holds the same matrix as the layer).
@@ -334,8 +366,10 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
 
     Examples
     --------
+    >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
     >>> from sctidy.sc_ambient_workflow import remove_ambient_rna
-    >>> corrected = remove_ambient_rna(samples, 'data/{sample}/outs/raw_feature_bc_matrix')
+    >>> raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+    >>> corrected = remove_ambient_rna(samples, raw)
     """
     import anndata as ad
     from sctidy.sc_tidy_object import ScTidyObject

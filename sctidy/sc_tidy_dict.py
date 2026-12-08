@@ -158,9 +158,11 @@ class ScTidyDict(dict):
         raw : required
             Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
             containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``). A path
-            is a 10x ``raw_feature_bc_matrix`` directory, read as ``load_10x_samples(min_cells=0,
-            min_features=0)``; an object must hold the counts in ``source``. Must contain every
-            cell barcode and every gene of the cells.
+            is a 10x ``raw_feature_bc_matrix`` directory, read as
+            ``load_10x_samples(matrix='raw')``; an object must hold the counts in ``source``, e.g.
+            the ``ScTidyDict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
+            matrix='raw')`` (a filtered or cell-filtered one raises). Must contain every cell
+            barcode and every gene of the cells.
         source : default 'layer:counts'
             Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the
             corrected counts (``X`` too when it holds the same matrix as the layer).
@@ -207,7 +209,8 @@ class ScTidyDict(dict):
 
         Examples
         --------
-        >>> corrected = samples.remove_ambient_rna('data/{sample}/outs/raw_feature_bc_matrix')
+        >>> raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+        >>> corrected = samples.remove_ambient_rna(raw)
         """
         from sctidy._boundary import to_sctidy
         from sctidy.sc_ambient_workflow import remove_ambient_rna

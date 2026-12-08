@@ -1,5 +1,6 @@
 """remove_ambient_rna: per-sample SoupX workflow on one object or a ScTidyDict (synthetic data)."""
 import gzip
+import shutil
 import warnings
 
 import anndata as ad
@@ -115,6 +116,36 @@ def test_dict_method_equals_function(runs, corrected):
         assert (got[name].layers['counts'] != out[name].layers['counts']).nnz == 0
         assert got[name].uns['sctidy']['ambient_rna']['rho'] == out[name].uns['sctidy']['ambient_rna']['rho']
         assert 'ambient_rna' not in fresh[name].uns['sctidy']      # the dict is not modified
+
+
+def test_raw_dict_from_find_and_load_10x_samples(runs, corrected):
+    root, _ = runs
+    _, out = corrected
+    for name in ('S1', 'S2'):                       # Cell Ranger layout: <sample>/outs/<kind>_...
+        outs = root / 'cellranger' / name / 'outs'
+        outs.mkdir(parents=True, exist_ok=True)
+        for kind in ('raw', 'filtered'):
+            target = outs / f'{kind}_feature_bc_matrix'
+            if not target.exists():
+                shutil.copytree(root / name / kind, target)
+    runs_dir = root / 'cellranger'
+    samples = st.load_10x_samples(st.find_10x_sample_paths(runs_dir), min_cells=0, min_features=0)
+    raw = st.load_10x_samples(st.find_10x_sample_paths(runs_dir, matrix='raw'), matrix='raw')
+    assert type(raw) is ScTidyDict and list(raw) == ['S1', 'S2']
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        got = samples.remove_ambient_rna(raw)
+    for name in out:
+        assert (got[name].layers['counts'] != out[name].layers['counts']).nnz == 0
+        record = got[name].uns['sctidy']['ambient_rna']
+        assert record['rho'] == out[name].uns['sctidy']['ambient_rna']['rho']
+        assert record['raw'].endswith('raw_feature_bc_matrix')
+    with pytest.raises(ValueError, match='filtered .called-cell. matrix'):
+        samples.remove_ambient_rna(samples, contamination=0.1)
+    cut = st.load_10x_samples(st.find_10x_sample_paths(runs_dir, matrix='raw'), matrix='raw')
+    cut['S1'].adata.uns['sctidy']['import']['min_features'] = 200   # as if read with filtering
+    with pytest.raises(ValueError, match='min_features=200'):
+        samples.remove_ambient_rna(cut, contamination=0.1)
 
 
 def test_dict_method_signature_matches_function():

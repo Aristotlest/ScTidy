@@ -3979,8 +3979,8 @@
   "object_io": {
     "public": {
       "read_sc_objects": "paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True",
-      "find_10x_sample_paths": "data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None",
-      "load_10x_samples": "sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object'",
+      "find_10x_sample_paths": "data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None",
+      "load_10x_samples": "sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object'",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
       "read_h5ad_dict": "directory",
       "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options"
@@ -3994,6 +3994,7 @@
       "_counts_matrix",
       "_metadata",
       "_is_10x_matrix_dir",
+      "_matrix_kind",
       "_matrix_dir_in_sample",
       "_samples_from_subdirectories",
       "_samples_from_prefixed",
@@ -4061,8 +4062,8 @@
     },
     "top_level_functions": {
       "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)",
-      "find_10x_sample_paths": "find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)",
-      "load_10x_samples": "load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')",
+      "find_10x_sample_paths": "find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)",
+      "load_10x_samples": "load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
       "read_h5ad_dict": "read_h5ad_dict(directory)",
       "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)"
@@ -4452,6 +4453,8 @@
       "_rho",
       "_raw_spec",
       "_raw_counts",
+      "_check_unfiltered",
+      "_raw_source",
       "_bare",
       "_quick_clusters",
       "_same_matrix",
@@ -4473,6 +4476,7 @@
         "run_pca"
       ],
       "object_io": [
+        "_matrix_kind",
         "load_10x_samples"
       ],
       "sc_ambient_rna": [

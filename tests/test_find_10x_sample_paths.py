@@ -53,8 +53,12 @@ def test_subdirectories_sorted_and_cellranger_prefers_filtered(subdirectory_root
 
 
 def test_ambiguous_matrix_directories_raise(subdirectory_root):
-    with pytest.raises(ValueError, match='several matrix directories'):
+    _write_matrix(subdirectory_root / 'S3' / 'rerun' / 'filtered_feature_bc_matrix')
+    with pytest.raises(ValueError, match='several filtered matrix directories'):
+        find_10x_sample_paths(subdirectory_root)
+    with pytest.raises(ValueError, match='several filtered matrix directories'):
         find_10x_sample_paths(subdirectory_root, matrix_subdirectory='other')
+    assert list(find_10x_sample_paths(subdirectory_root, matrix='raw', pattern='S3')) == ['S3']
 
 
 def test_paths_feed_read_sc_object(subdirectory_root):
@@ -124,3 +128,67 @@ def test_returns_sc_tidy_dict(subdirectory_root):
     assert type(paths) is ScTidyDict
     first = next(iter(paths))
     assert paths.pick_sub_dict(first) == {first: paths[first]}
+
+
+def test_matrix_selects_raw_or_filtered_with_the_same_sample_ids(tmp_path):
+    root = tmp_path / 'runs'
+    for s in ('S1', 'S2'):
+        _write_matrix(root / s / 'outs' / 'filtered_feature_bc_matrix')
+        _write_matrix(root / s / 'outs' / 'raw_feature_bc_matrix')
+    _write_matrix(root / 'S3' / 'filtered_gene_bc_matrices' / 'GRCh38')      # Cell Ranger v2
+    _write_matrix(root / 'S3' / 'raw_gene_bc_matrices' / 'GRCh38')
+    filtered = find_10x_sample_paths(root)
+    raw = find_10x_sample_paths(root, matrix='raw')
+    assert list(filtered) == list(raw) == ['S1', 'S2', 'S3']
+    assert all(Path(p).name == 'filtered_feature_bc_matrix' for k, p in filtered.items() if k != 'S3')
+    assert all(Path(p).name == 'raw_feature_bc_matrix' for k, p in raw.items() if k != 'S3')
+    assert Path(filtered['S3']).parent.name == 'filtered_gene_bc_matrices'
+    assert Path(raw['S3']).parent.name == 'raw_gene_bc_matrices'
+    assert find_10x_sample_paths(root, matrix='filtered') == filtered
+    assert list(find_10x_sample_paths(root, matrix='raw', pattern='S1')) == ['S1']
+
+
+def test_matrix_kind_from_a_data_directory_named_raw(tmp_path):
+    for kind in ('raw', 'filtered'):
+        _write_matrix(tmp_path / kind / 'S1')
+        _write_matrix(tmp_path / kind / 'S2')
+    assert find_10x_sample_paths(tmp_path / 'raw', matrix='raw') == {
+        s: str((tmp_path / 'raw' / s).resolve()) for s in ('S1', 'S2')}
+    with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S1', 'S2'\]"):
+        find_10x_sample_paths(tmp_path / 'raw')
+    plain = tmp_path / 'raw_data'                          # only an exact 'raw' name labels
+    _write_matrix(plain / 'S1')
+    assert list(find_10x_sample_paths(plain)) == ['S1']
+
+
+def test_a_sample_without_the_requested_kind_raises(tmp_path, subdirectory_root):
+    # S1 and S2 are unlabelled (count as filtered); only S3 has a raw matrix.
+    with pytest.raises(ValueError, match=r"no raw matrix for samples \['S1', 'S2'\]"):
+        find_10x_sample_paths(subdirectory_root, matrix='raw')
+    assert list(find_10x_sample_paths(subdirectory_root, matrix='raw', pattern='S3')) == ['S3']
+    only_raw = tmp_path / 'only_raw'
+    _write_matrix(only_raw / 'S1' / 'outs' / 'raw_feature_bc_matrix')
+    with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S1'\]"):
+        find_10x_sample_paths(only_raw)
+    with pytest.raises(ValueError, match='matrix must be'):
+        find_10x_sample_paths(subdirectory_root, matrix='unfiltered')
+
+
+def test_prefixed_layout_splits_raw_and_filtered(tmp_path):
+    root = tmp_path / 'geo'
+    for sample in ('GSM1_S1', 'GSM2_S2'):
+        _write_matrix(root, prefix=f'{sample}_raw_')
+        _write_matrix(root, prefix=f'{sample}_filtered_')
+    before = {p.name: p.read_bytes() for p in root.iterdir()}
+    filtered = find_10x_sample_paths(root, link_directory=tmp_path / 'lf')
+    raw = find_10x_sample_paths(root, matrix='raw', link_directory=tmp_path / 'lr')
+    assert list(filtered) == list(raw) == ['GSM1_S1', 'GSM2_S2']
+    assert os.readlink(Path(raw['GSM1_S1']) / 'matrix.mtx.gz') == str(root / 'GSM1_S1_raw_matrix.mtx.gz')
+    assert os.readlink(Path(filtered['GSM1_S1']) / 'matrix.mtx.gz') == str(
+        root / 'GSM1_S1_filtered_matrix.mtx.gz')
+    assert {p.name: p.read_bytes() for p in root.iterdir()} == before
+    lonely = tmp_path / 'lonely'
+    _write_matrix(lonely, prefix='S9_raw_')
+    with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S9'\]"):
+        find_10x_sample_paths(lonely, link_directory=tmp_path / 'l9')
+    assert not (tmp_path / 'l9').exists()                  # nothing created on failure

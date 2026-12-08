@@ -298,13 +298,18 @@ QC columns are recomputed. Each object also gets `obs['ambient_rho']` and the
 record `uns['sctidy']['ambient_rna']`. A sample whose automatic estimate is
 unavailable raises instead of falling back. A second call on corrected objects
 raises unless `overwrite=True`. On a `ScTidyDict` the same call is also
-available as the method `samples.remove_ambient_rna(raw, ...)`.
+available as the method `samples.remove_ambient_rna(raw, ...)`. The raw droplets can be
+collected like the cells: `find_10x_sample_paths('data', matrix='raw')` returns the
+`raw_feature_bc_matrix` folder of each sample under the same sample IDs, and
+`load_10x_samples(..., matrix='raw')` reads them without cell or gene filtering.
+A filtered or filtered-on-read object passed as `raw` raises.
 
 ```python
 import sctidy as st
 samples = st.load_10x_samples(st.find_10x_sample_paths('data'), min_cells=0)
+raw = st.load_10x_samples(st.find_10x_sample_paths('data', matrix='raw'), matrix='raw')
 filtered = st.run_qc_report(st.remove_doublets_scdblfinder(samples))['obj_filtered']
-corrected = st.remove_ambient_rna(filtered, 'data/{sample}/outs/raw_feature_bc_matrix')
+corrected = filtered.remove_ambient_rna(raw)    # or a path template 'data/{sample}/outs/raw_feature_bc_matrix'
 for sample, obj in corrected.items():
     print(sample, obj.uns['sctidy']['ambient_rna']['rho'])
 ```

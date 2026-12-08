@@ -867,57 +867,59 @@ objects = read_sc_objects({'ctrl': 'ctrl.rds', 'treated': 'treated.rds'}, data_l
 #### `find_10x_sample_paths`
 
 ```python
-find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)
+find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)
 ```
 
-Collects 10x matrix directories into a `{sample_id: path}` dictionary, as `find_10x_sample_paths.R`. Recognises one subdirectory per sample (the matrix directory is searched inside it, directly or e.g. under `outs/filtered_feature_bc_matrix`; the sample ID is the subdirectory name) or GEO-style prefixed files in one directory (`<prefix>_matrix.mtx.gz`, `<prefix>_barcodes.tsv.gz`, `<prefix>_features.tsv.gz` or `_genes.tsv.gz`), for which a per-prefix folder of symbolic links with the standard 10x names is created; the originals are never modified. Only the file system is inspected; no matrix is read.
+Collects 10x matrix directories into a `{sample_id: path}` dictionary, as `find_10x_sample_paths.R`. Recognises one subdirectory per sample (the matrix directory is searched inside it, directly or e.g. under `outs/filtered_feature_bc_matrix`; the sample ID is the subdirectory name) or GEO-style prefixed files in one directory (`<prefix>_matrix.mtx.gz`, `<prefix>_barcodes.tsv.gz`, `<prefix>_features.tsv.gz` or `_genes.tsv.gz`), for which a per-prefix folder of symbolic links with the standard 10x names is created; the originals are never modified. `matrix` selects the called cells (`filtered_feature_bc_matrix`, default) or all droplets (`raw_feature_bc_matrix`, e.g. for `remove_ambient_rna`), so the two kinds are collected by separate calls with the same sample IDs. Only the file system is inspected; no matrix is read.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data_directory` | — | Existing directory containing the samples. |
+| `matrix` | `'filtered'` | `'filtered'` (called cells) or `'raw'` (all droplets, e.g. for `remove_ambient_rna`). A folder's kind is the deepest `raw`/`filtered` word in its path below the sample directory (`raw_feature_bc_matrix`, `filtered_gene_bc_matrices`, `sample_filtered_feature_bc_matrix`), else `data_directory` itself when it is named exactly `raw` or `filtered`; for prefixed files it is that word in the prefix, which is removed from the sample ID (`S1_raw_matrix.mtx.gz` -> `S1`). Unlabelled matrices count as filtered. A sample with matrices of the other kind only raises `ValueError` naming it. |
 | `layout` | `'auto'` | `'auto'` (subdirectories if any sample is found there, otherwise prefixed files), `'subdirectories'` or `'prefixed'`. |
-| `matrix_subdirectory` | `'filtered_feature_bc_matrix'` | Preferred matrix folder name when a sample subdirectory holds several matrix directories. |
+| `matrix_subdirectory` | `None` | Preferred folder name when a sample holds several matrix directories of the chosen kind. `None` uses `'filtered_feature_bc_matrix'` or `'raw_feature_bc_matrix'`. |
 | `link_directory` | `None` | Where per-sample link folders are created for the prefixed layout; must be empty or absent. `None` creates a new temporary directory (not removed automatically). |
 | `pattern` | `None` | Optional regular expression (`re.search`); only matching sample IDs are kept. |
 
-**Returns:** `ScTidyDict` mapping sample ID -> absolute directory path (`str`), sorted by sample ID (code point order); each path can be passed to `read_sc_object`.
+**Returns:** `ScTidyDict` mapping sample ID -> absolute directory path (`str`), sorted by sample ID (code point order); each path can be passed to `read_sc_object` or `load_10x_samples`.
 
 **Example:**
 
 ```python
-from sctidy.object_io import find_10x_sample_paths, read_sc_object
+from sctidy.object_io import find_10x_sample_paths, load_10x_samples
 paths = find_10x_sample_paths('data')
-one = paths.pick_sub_dict('S1')
-objects = {sample: read_sc_object(path) for sample, path in paths.items()}
+raw_paths = find_10x_sample_paths('data', matrix='raw')
+raw = load_10x_samples(raw_paths, matrix='raw')
 ```
 
 #### `load_10x_samples`
 
 ```python
-load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
+load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
 ```
 
-Reads several 10x count directories into a `{sample_id: ScTidyObject}` dictionary (or `{sample_id: AnnData}` with `return_type='anndata'`), as `load_10x_samples.R`. Each directory is read like Seurat `Read10X` (feature names are the symbols of column 2, made unique with R `make.unique`; underscores become dashes as in `CreateSeuratObject`) and filtered like `CreateSeuratObject(min.cells, min.features)`: first cells with fewer than `min_features` detected genes are dropped, then genes detected in fewer than `min_cells` of the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not merged; pass the dict to per-sample steps, or concatenate the AnnData objects (`obj.adata`) with `anndata.concat`.
+Reads several 10x count directories into a `{sample_id: ScTidyObject}` dictionary (or `{sample_id: AnnData}` with `return_type='anndata'`), as `load_10x_samples.R`. Each directory is read like Seurat `Read10X` (feature names are the symbols of column 2, made unique with R `make.unique`; underscores become dashes as in `CreateSeuratObject`) and filtered like `CreateSeuratObject(min.cells, min.features)`: first cells with fewer than `min_features` detected genes are dropped, then genes detected in fewer than `min_cells` of the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not merged; pass the dict to per-sample steps, or concatenate the AnnData objects (`obj.adata`) with `anndata.concat`. `matrix='raw'` reads the unfiltered droplet matrices (`raw_feature_bc_matrix`) with no cell or gene filtering, the form `remove_ambient_rna` needs for SoupX.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `sample_paths` | — | Mapping `sample_id -> directory` (e.g. from `find_10x_sample_paths`) or a sequence of directories, whose basenames are then the sample IDs. Each directory holds `matrix.mtx(.gz)`, `barcodes.tsv(.gz)` and `features.tsv(.gz)`/`genes.tsv`. IDs must be unique nonblank strings. |
+| `matrix` | `'filtered'` | `'filtered'` (called cells) or `'raw'` (all droplets, every gene kept). `'raw'` on a directory named as filtered raises `ValueError`, and so does cell or gene filtering of a directory named as raw (e.g. `raw_feature_bc_matrix` with the filtered defaults); such a directory read with `min_cells=0, min_features=0` is recorded as raw. |
 | `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; gene patterns of `add_qc_metrics`. When omitted, human is used and mouse-like gene names emit a `UserWarning`. |
-| `min_cells` | `3` | Non-negative number; genes detected in fewer cells are removed (`min.cells`). |
-| `min_features` | `200` | Non-negative number; cells with fewer detected genes are removed (`min.features`). |
+| `min_cells` | `None` | Non-negative number; genes detected in fewer cells are removed (`min.cells`). `None` uses 3 for `matrix='filtered'` and 0 for `'raw'`, which only accepts 0. |
+| `min_features` | `None` | Non-negative number; cells with fewer detected genes are removed (`min.features`). `None` uses 200 for `matrix='filtered'` and 0 for `'raw'`, which only accepts 0. |
 | `gene_expression_name` | `'Gene Expression'` | Feature type kept when the features file lists several types (column 3). |
 | `sample_column` | `'sample_id'` | Obs column receiving the sample ID. |
 | `add_qc_metrics` | `True` | Python bool. `True` adds `pct_mt`, `pct_hb` and `pct_rb` with `add_qc_metrics`. |
 | `return_type` | `'object'` | `'object'` wraps each sample in a `ScTidyObject`; `'anndata'` returns the `AnnData` objects themselves. |
 
-**Returns:** `ScTidyDict` mapping sample ID -> `ScTidyObject` (default) or `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`).
+**Returns:** `ScTidyDict` mapping sample ID -> `ScTidyObject` (default) or `AnnData` (cells x genes, input order), with raw counts in `X` and `layers['counts']` (sparse) and obs `sample_column`, `nCount_RNA`, `nFeature_RNA` (plus the three percentages when `add_qc_metrics=True`); `uns['sctidy']['import']` records the directory, `matrix`, `min_cells` and `min_features`.
 
 **Example:**
 
 ```python
 from sctidy.object_io import find_10x_sample_paths, load_10x_samples
 samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
-adata = samples['donorA'].adata
+raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
 ```
 
 #### `create_sc_object`
@@ -3832,7 +3834,7 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`). A path is a 10x `raw_feature_bc_matrix` directory, read as `load_10x_samples(min_cells=0, min_features=0)`; an object must hold the counts in `source`. Must contain every cell barcode and every gene of the cells. |
+| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`). A path is a 10x `raw_feature_bc_matrix` directory, read as `load_10x_samples(matrix='raw')`; an object must hold the counts in `source`, e.g. the `ScTidyDict` of `load_10x_samples(find_10x_sample_paths(..., matrix='raw'), matrix='raw')` (a filtered or cell-filtered one raises). Must contain every cell barcode and every gene of the cells. |
 | `source` | `'layer:counts'` | Raw UMI counts of the cells: `'X'` or `'layer:<key>'`; it is replaced by the corrected counts (`X` too when it holds the same matrix as the layer). |
 | `counts_source` | `False` | Python bool. Declares `source` as raw UMI counts when it is not registered as counts. |
 | `cluster_column` | `None` | Obs column of cluster labels used for marker selection and the per-cluster subtraction. `None` clusters each sample quickly (log-normalize, `n_variable_features` Seurat HVGs, scale with `max_value=10`, `cluster_dims` PCs, SNN graph, Louvain at `cluster_resolution`). |
@@ -3853,7 +3855,8 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 **Example:**
 
 ```python
-corrected = samples.remove_ambient_rna('data/{sample}/outs/raw_feature_bc_matrix')
+raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+corrected = samples.remove_ambient_rna(raw)
 ```
 
 ### `sctidy.session_io`
@@ -6199,7 +6202,7 @@ Removes ambient RNA sample by sample: a `ScTidyDict` (or any `{sample_id: object
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `ScTidyObject`/`AnnData` of the called cells of one sample (one 10x run), or a non-empty mapping `{sample_id: object}` such as a `ScTidyDict`; each sample is processed separately and the key is its sample ID. Barcodes must be the raw-matrix barcodes and the counts in `source` the uncorrected raw counts. |
-| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), or for one sample one path or object. A path is a 10x `raw_feature_bc_matrix` directory, read as `load_10x_samples(min_cells=0, min_features=0)`; an object must hold the counts in `source`. Must contain every cell barcode and every gene of the cells. |
+| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), or for one sample one path or object. A path is a 10x `raw_feature_bc_matrix` directory, read as `load_10x_samples(matrix='raw')`; an object must hold the counts in `source`, e.g. the `ScTidyDict` of `load_10x_samples(find_10x_sample_paths(..., matrix='raw'), matrix='raw')` (a filtered or cell-filtered one raises). Must contain every cell barcode and every gene of the cells. |
 | `source` | `'layer:counts'` | Raw UMI counts of the cells: `'X'` or `'layer:<key>'`; it is replaced by the corrected counts (`X` too when it holds the same matrix as the layer). |
 | `counts_source` | `False` | Python bool. Declares `source` as raw UMI counts when it is not registered as counts. |
 | `cluster_column` | `None` | Obs column of cluster labels used for marker selection and the per-cluster subtraction. `None` clusters each sample quickly (log-normalize, `n_variable_features` Seurat HVGs, scale with `max_value=10`, `cluster_dims` PCs, SNN graph, Louvain at `cluster_resolution`). |
@@ -6220,8 +6223,10 @@ Removes ambient RNA sample by sample: a `ScTidyDict` (or any `{sample_id: object
 **Example:**
 
 ```python
+from sctidy.object_io import find_10x_sample_paths, load_10x_samples
 from sctidy.sc_ambient_workflow import remove_ambient_rna
-corrected = remove_ambient_rna(samples, 'data/{sample}/outs/raw_feature_bc_matrix')
+raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+corrected = remove_ambient_rna(samples, raw)
 ```
 
 ### `sctidy.sc_doublets`

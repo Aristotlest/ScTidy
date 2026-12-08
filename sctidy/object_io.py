@@ -251,50 +251,100 @@ def _is_10x_matrix_dir(path):
             and any(re.match(r'^(features|genes)\.tsv(\.gz)?$', n) for n in names))
 
 
-def _matrix_dir_in_sample(sample_dir, preferred):
-    if _is_10x_matrix_dir(sample_dir):
-        return [sample_dir]
+_KIND_TOKEN = re.compile(r'(?:^|[._-])(raw|filtered)(?=$|[._-])', re.IGNORECASE)
+_MATRIX_KINDS = ('filtered', 'raw')
+
+
+def _matrix_kind(parts):
+    """'raw', 'filtered' or None from path parts or a file prefix; the deepest labelled part wins."""
+    for part in reversed(list(parts)):
+        hit = _KIND_TOKEN.search(part)
+        if hit:
+            return hit.group(1).lower()
+    return None
+
+
+def _matrix_dir_in_sample(sample_dir, preferred, matrix, root_kind):
+    """(matrix directories of kind ``matrix`` in one sample directory, whether any matrix exists).
+
+    A folder's kind is the deepest ``raw``/``filtered`` label below the sample directory, else
+    ``data_directory``'s kind when it is named ``raw``/``filtered`` (``root_kind``); unlabelled
+    folders count as filtered.
+    """
     candidates = sorted({p.parent for p in sample_dir.rglob('*')
                          if p.is_file() and _MATRIX_FILE.match(p.name)})
     candidates = [c for c in candidates if _is_10x_matrix_dir(c)]
-    if len(candidates) > 1:
-        chosen = [c for c in candidates if c.name == preferred]
+    kinds = {c: _matrix_kind(c.relative_to(sample_dir).parts) or root_kind for c in candidates}
+    hits = [c for c in candidates if kinds[c] == matrix]
+    if not hits and matrix == 'filtered':                 # unlabelled folders count as cells
+        hits = [c for c in candidates if kinds[c] is None]
+    if len(hits) > 1:
+        chosen = [c for c in hits if c.name == preferred]
         if len(chosen) == 1:
-            candidates = chosen
-    if len(candidates) > 1:
-        raise ValueError(f'sample {sample_dir.name} has several matrix directories: '
-                         + ', '.join(map(str, candidates)))
-    return candidates
+            hits = chosen
+    if len(hits) > 1:
+        raise ValueError(f'sample {sample_dir.name} has several {matrix} matrix directories: '
+                         + ', '.join(map(str, hits)))
+    return hits, bool(candidates)
 
 
-def _samples_from_subdirectories(root, preferred):
-    found = {}
+def _samples_from_subdirectories(root, preferred, matrix, keep):
+    found, lacking = {}, []
+    root_kind = root.name.lower() if root.name.lower() in _MATRIX_KINDS else None
     for sample_dir in sorted(p for p in root.iterdir() if p.is_dir()):
-        hit = _matrix_dir_in_sample(sample_dir, preferred)
-        if hit:
-            found[sample_dir.name] = hit[0]
-    return found
+        if not keep(sample_dir.name):
+            continue
+        hits, any_matrix = _matrix_dir_in_sample(sample_dir, preferred, matrix, root_kind)
+        if hits:
+            found[sample_dir.name] = hits[0]
+        elif any_matrix:
+            lacking.append(sample_dir.name)
+    return found, lacking
 
 
-def _samples_from_prefixed(root, link_directory):
+def _samples_from_prefixed(root, link_directory, matrix, keep):
     import os
     import tempfile
     files = sorted(p.name for p in root.iterdir() if p.is_file())
     matrix_files = [f for f in files if re.search(r'matrix\.mtx(\.gz)?$', f)]
     prefixes = [re.sub(r'[._-]?matrix\.mtx(\.gz)?$', '', f) for f in matrix_files]
     if not prefixes or not all(prefixes):
-        return {}
+        return {}, []
     duplicated = sorted({p for p in prefixes if prefixes.count(p) > 1})
     if duplicated:
         raise ValueError('duplicated matrix prefixes (both .mtx and .mtx.gz?): ' + ', '.join(duplicated))
+    # Sample ID = prefix without its raw/filtered token, so both kinds share one ID.
+    groups = {}
+    for matrix_file, prefix in zip(matrix_files, prefixes):
+        kind = _matrix_kind([prefix])
+        sample = _KIND_TOKEN.sub('', prefix, count=1).strip('._-') if kind else prefix
+        if not sample:
+            raise ValueError(f'matrix prefix {prefix!r} leaves no sample ID after removing {kind!r}')
+        groups.setdefault(sample, []).append((kind, matrix_file, prefix))
+    selected, lacking = {}, []
+    for sample, entries in groups.items():
+        if not keep(sample):
+            continue
+        hits = [e for e in entries if e[0] == matrix]
+        if not hits and matrix == 'filtered':
+            hits = [e for e in entries if e[0] is None]
+        if len(hits) > 1:
+            raise ValueError(f'sample {sample}: several {matrix} matrix prefixes: '
+                             + ', '.join(e[2] for e in hits))
+        if hits:
+            selected[sample] = hits[0][1:]
+        else:
+            lacking.append(sample)
+    if not selected or lacking:
+        return {}, sorted(lacking)
     if link_directory is None:
         link_directory = Path(tempfile.mkdtemp(prefix='sctidy_10x_samples_by_prefix_'))
     link_directory = Path(link_directory)
     if link_directory.exists() and (not link_directory.is_dir() or any(link_directory.iterdir())):
         raise ValueError(f'link_directory must be empty or absent: {link_directory}')
-    link_directory.mkdir(parents=True, exist_ok=True)
     found = {}
-    for matrix_file, prefix in zip(matrix_files, prefixes):
+    planned = []
+    for sample, (matrix_file, prefix) in sorted(selected.items()):
         def pick(kind):
             regex = re.compile('^' + re.escape(prefix) + r'[._-]?' + kind + '$')
             hit = [f for f in files if f.startswith(prefix) and regex.match(f)]
@@ -309,17 +359,19 @@ def _samples_from_prefixed(root, link_directory):
                              'gzipped or all uncompressed')
         standard = (('matrix.mtx.gz', 'barcodes.tsv.gz', 'features.tsv.gz') if all(gz)
                     else ('matrix.mtx', 'barcodes.tsv', 'genes.tsv'))
-        target = link_directory / prefix
+        planned.append((sample, (matrix_file, barcodes, features), standard))
+    link_directory.mkdir(parents=True, exist_ok=True)
+    for sample, sources, standard in planned:
+        target = link_directory / sample
         target.mkdir()
-        for source, name in zip((matrix_file, barcodes, features), standard):
+        for source, name in zip(sources, standard):
             os.symlink(root / source, target / name)
-        found[prefix] = target.resolve()
-    return found
+        found[sample] = target.resolve()
+    return found, []
 
 
-def find_10x_sample_paths(data_directory, *, layout='auto',
-                          matrix_subdirectory='filtered_feature_bc_matrix',
-                          link_directory=None, pattern=None):
+def find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto',
+                          matrix_subdirectory=None, link_directory=None, pattern=None):
     """Collect 10x matrix directories into a ``{sample_id: path}`` dict (find_10x_sample_paths.R).
 
     Two layouts are recognised under ``data_directory``: one subdirectory per sample (the matrix
@@ -327,18 +379,29 @@ def find_10x_sample_paths(data_directory, *, layout='auto',
     the sample ID is the subdirectory name), or GEO-style prefixed files in one directory
     (``<prefix>_matrix.mtx.gz``, ``<prefix>_barcodes.tsv.gz``, ``<prefix>_features.tsv.gz`` or
     ``_genes.tsv.gz``), for which a per-prefix folder of symbolic links with the standard 10x
-    file names is created under ``link_directory``; the originals are never modified. Only the
-    file system is inspected; no matrix is read.
+    file names is created under ``link_directory``; the originals are never modified. ``matrix``
+    selects the called cells (``filtered_feature_bc_matrix``) or all droplets
+    (``raw_feature_bc_matrix``), so the two kinds are collected by separate calls with the same
+    sample IDs. Only the file system is inspected; no matrix is read.
 
     Parameters
     ----------
     data_directory : required
         Existing directory containing the samples.
+    matrix : default 'filtered'
+        ``'filtered'`` (called cells) or ``'raw'`` (all droplets, e.g. for ``remove_ambient_rna``).
+        A folder's kind is the deepest ``raw``/``filtered`` word in its path below the sample
+        directory (``raw_feature_bc_matrix``, ``filtered_gene_bc_matrices``,
+        ``sample_filtered_feature_bc_matrix``), else ``data_directory`` itself when it is named
+        exactly ``raw`` or ``filtered``; for prefixed files it is that word in the prefix, which is
+        removed from the sample ID (``S1_raw_matrix.mtx.gz`` -> ``S1``). Unlabelled matrices count
+        as filtered. A sample with matrices of the other kind only raises ``ValueError`` naming it.
     layout : default 'auto'
         ``'auto'`` (subdirectories if any sample is found there, otherwise prefixed files),
         ``'subdirectories'`` or ``'prefixed'``.
-    matrix_subdirectory : default 'filtered_feature_bc_matrix'
-        Preferred matrix folder name when a sample subdirectory holds several matrix directories.
+    matrix_subdirectory : default None
+        Preferred folder name when a sample holds several matrix directories of the chosen kind.
+        ``None`` uses ``'filtered_feature_bc_matrix'`` or ``'raw_feature_bc_matrix'``.
     link_directory : default None
         Where per-sample link folders are created for the prefixed layout; must be empty or absent.
         ``None`` creates a new temporary directory (not removed automatically).
@@ -348,37 +411,42 @@ def find_10x_sample_paths(data_directory, *, layout='auto',
     Returns
     -------
     ``ScTidyDict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID
-    (code point order); each path can be passed to ``read_sc_object``.
+    (code point order); each path can be passed to ``read_sc_object`` or ``load_10x_samples``.
 
     Examples
     --------
-    >>> from sctidy.object_io import find_10x_sample_paths, read_sc_object
+    >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
     >>> paths = find_10x_sample_paths('data')
-    >>> one = paths.pick_sub_dict('S1')
-    >>> objects = {sample: read_sc_object(path) for sample, path in paths.items()}
+    >>> raw_paths = find_10x_sample_paths('data', matrix='raw')
+    >>> raw = load_10x_samples(raw_paths, matrix='raw')
     """
+    if matrix not in _MATRIX_KINDS:
+        raise ValueError("matrix must be 'filtered' or 'raw'")
     if layout not in ('auto', 'subdirectories', 'prefixed'):
         raise ValueError("layout must be 'auto', 'subdirectories' or 'prefixed'")
     if not isinstance(data_directory, (str, Path)) or not Path(data_directory).is_dir():
         raise ValueError('data_directory must be one existing directory')
+    if matrix_subdirectory is None:
+        matrix_subdirectory = f'{matrix}_feature_bc_matrix'
     if not isinstance(matrix_subdirectory, str) or not matrix_subdirectory:
-        raise ValueError('matrix_subdirectory must be a non-empty string')
+        raise ValueError('matrix_subdirectory must be None or a non-empty string')
     if pattern is not None:
         if not isinstance(pattern, str):
             raise TypeError('pattern must be None or one regular expression string')
         regex = re.compile(pattern)
+    keep = (lambda sample: True) if pattern is None else (lambda sample: bool(regex.search(sample)))
     root = Path(data_directory).resolve()
-    if layout == 'subdirectories':
-        found = _samples_from_subdirectories(root, matrix_subdirectory)
-    elif layout == 'prefixed':
-        found = _samples_from_prefixed(root, link_directory)
-    else:
-        found = (_samples_from_subdirectories(root, matrix_subdirectory)
-                 or _samples_from_prefixed(root, link_directory))
-    if pattern is not None:
-        found = {k: v for k, v in found.items() if regex.search(k)}
+    found, lacking = {}, []
+    if layout in ('auto', 'subdirectories'):
+        found, lacking = _samples_from_subdirectories(root, matrix_subdirectory, matrix, keep)
+    if layout == 'prefixed' or (layout == 'auto' and not found and not lacking):
+        found, lacking = _samples_from_prefixed(root, link_directory, matrix, keep)
+    if lacking:
+        other = 'raw' if matrix == 'filtered' else 'filtered'
+        raise ValueError(f'no {matrix} matrix for samples {lacking} in {root} (only {other} or '
+                         f'unlabelled matrices); check the folders or use pattern to skip them')
     if not found:
-        raise ValueError(f"no 10x samples found in {root} (layout={layout!r})")
+        raise ValueError(f"no 10x samples found in {root} (matrix={matrix!r}, layout={layout!r})")
     from sctidy.sc_tidy_dict import ScTidyDict
     return ScTidyDict((k, str(found[k])) for k in sorted(found))
 
@@ -439,9 +507,9 @@ def _read_10x_directory(path, sample_id, gene_expression_name):
 
 
 @single_threaded
-def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200,
-                     gene_expression_name='Gene Expression', sample_column='sample_id',
-                     add_qc_metrics=True, return_type='object'):
+def load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None,
+                     min_features=None, gene_expression_name='Gene Expression',
+                     sample_column='sample_id', add_qc_metrics=True, return_type='object'):
     """Read several 10x count directories into a ``{sample_id: AnnData}`` dict (load_10x_samples.R).
 
     Each directory is read like Seurat ``Read10X`` (feature names are the symbols of column 2, made
@@ -450,6 +518,8 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
     ``min_features`` detected genes are dropped, then genes detected in fewer than ``min_cells`` of
     the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not
     merged; pass the dict to per-sample steps, or concatenate it with ``anndata.concat``.
+    ``matrix='raw'`` reads the unfiltered droplet matrices (``raw_feature_bc_matrix``) with no
+    cell or gene filtering, the form ``remove_ambient_rna`` needs for SoupX.
 
     Parameters
     ----------
@@ -458,13 +528,20 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         directories, whose basenames are then the sample IDs. Each directory holds
         ``matrix.mtx(.gz)``, ``barcodes.tsv(.gz)`` and ``features.tsv(.gz)``/``genes.tsv``. IDs
         must be unique nonblank strings.
+    matrix : default 'filtered'
+        ``'filtered'`` (called cells) or ``'raw'`` (all droplets, every gene kept). ``'raw'`` on a
+        directory named as filtered raises ``ValueError``, and so does cell or gene filtering of a
+        directory named as raw (e.g. ``raw_feature_bc_matrix`` with the filtered defaults); such a
+        directory read with ``min_cells=0, min_features=0`` is recorded as raw.
     species : default DEFAULT_SPECIES
         ``'human'`` or ``'mouse'``; gene patterns of ``add_qc_metrics``. When omitted, human is
         used and mouse-like gene names emit a ``UserWarning``.
-    min_cells : default 3
-        Non-negative number; genes detected in fewer cells are removed (``min.cells``).
-    min_features : default 200
+    min_cells : default None
+        Non-negative number; genes detected in fewer cells are removed (``min.cells``). ``None``
+        uses 3 for ``matrix='filtered'`` and 0 for ``'raw'``, which only accepts 0.
+    min_features : default None
         Non-negative number; cells with fewer detected genes are removed (``min.features``).
+        ``None`` uses 200 for ``matrix='filtered'`` and 0 for ``'raw'``, which only accepts 0.
     gene_expression_name : default 'Gene Expression'
         Feature type kept when the features file lists several types (column 3).
     sample_column : default 'sample_id'
@@ -480,13 +557,14 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
     ``ScTidyDict`` mapping sample ID -> ``ScTidyObject`` (default) or ``AnnData`` (cells x genes,
     input order), with raw counts in ``X`` and ``layers['counts']`` (sparse) and obs
     ``sample_column``, ``nCount_RNA``, ``nFeature_RNA`` (plus the three percentages when
-    ``add_qc_metrics=True``).
+    ``add_qc_metrics=True``); ``uns['sctidy']['import']`` records the directory, ``matrix``,
+    ``min_cells`` and ``min_features``.
 
     Examples
     --------
     >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
     >>> samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
-    >>> adata = samples['donorA'].adata
+    >>> raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
     """
     import numbers
     from collections.abc import Mapping
@@ -505,10 +583,30 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
     missing = [str(v) for _, v in items if not isinstance(v, (str, Path)) or not Path(v).is_dir()]
     if missing:
         raise ValueError('directories not found: ' + ', '.join(missing))
+    if matrix not in _MATRIX_KINDS:
+        raise ValueError("matrix must be 'filtered' or 'raw'")
+    defaults = (3, 200) if matrix == 'filtered' else (0, 0)
+    min_cells = defaults[0] if min_cells is None else min_cells
+    min_features = defaults[1] if min_features is None else min_features
+    kinds = {k: _matrix_kind([Path(v).name]) for k, v in items}
+    if matrix == 'raw':
+        other = [f'{k}: {v}' for k, v in items if kinds[k] == 'filtered']
+        if other:
+            raise ValueError("matrix='raw' but these directories hold filtered (called-cell) "
+                             'matrices: ' + ', '.join(other))
     for name, value in (('min_cells', min_cells), ('min_features', min_features)):
         if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
                 or not np.isfinite(value) or value < 0):
             raise ValueError(f'{name} must be one finite non-negative number')
+    if matrix == 'raw' and (min_cells != 0 or min_features != 0):
+        raise ValueError("matrix='raw' keeps every droplet and gene; min_cells and min_features "
+                         'must be None or 0')
+    if min_cells != 0 or min_features != 0:
+        other = [f'{k}: {v}' for k, v in items if kinds[k] == 'raw']
+        if other:
+            raise ValueError('these directories hold raw (unfiltered) droplet matrices and would be '
+                             f'filtered with min_cells={min_cells}, min_features={min_features}; '
+                             "pass matrix='raw' (no filtering): " + ', '.join(other))
     for name, value in (('sample_column', sample_column), ('gene_expression_name', gene_expression_name)):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f'{name} must be one nonblank string')
@@ -520,25 +618,25 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         raise ValueError("return_type must be 'object' or 'anndata'")
     out = {}
     for sample_id, path in items:
-        matrix, symbols, barcodes = _read_10x_directory(path, sample_id, gene_expression_name)
+        counts, symbols, barcodes = _read_10x_directory(path, sample_id, gene_expression_name)
         symbols = [s.replace('_', '-') for s in symbols]       # CreateSeuratObject feature names
         if len(set(symbols)) != len(symbols):
             raise ValueError(f'sample {sample_id}: feature names are not unique after replacing "_" by "-"')
         if len(set(barcodes)) != len(barcodes) or any(not b.strip() for b in barcodes):
             raise ValueError(f'sample {sample_id}: barcodes must be unique and nonblank')
-        detected = matrix.copy()
+        detected = counts.copy()
         detected.data = (detected.data > 0).astype(np.int64)
-        cells = np.arange(matrix.shape[1])
+        cells = np.arange(counts.shape[1])
         if min_features > 0:                                   # SeuratObject: cells first
             cells = np.flatnonzero(np.asarray(detected.sum(axis=0)).ravel() >= min_features)
-            matrix, detected = matrix[:, cells], detected[:, cells]
-        genes = np.arange(matrix.shape[0])
+            counts, detected = counts[:, cells], detected[:, cells]
+        genes = np.arange(counts.shape[0])
         if min_cells > 0:
             genes = np.flatnonzero(np.asarray(detected.sum(axis=1)).ravel() >= min_cells)
-            matrix, detected = matrix[genes], detected[genes]
-        if matrix.shape[1] == 0:
+            counts, detected = counts[genes], detected[genes]
+        if counts.shape[1] == 0:
             raise ValueError(f'sample {sample_id} has no cells left after min_features = {min_features}')
-        x = sparse.csr_matrix(matrix.T)
+        x = sparse.csr_matrix(counts.T)
         obs = pd.DataFrame({sample_column: [sample_id] * x.shape[0],
                             'nCount_RNA': np.asarray(x.sum(axis=1), dtype=float).ravel(),
                             'nFeature_RNA': np.asarray(detected.sum(axis=0)).ravel().astype(np.int64)},
@@ -547,7 +645,10 @@ def load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_
         a.layers['counts'] = a.X.copy()
         a.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
                            'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0',
-                           'import': {'format': '10x-mtx', 'path': str(Path(path).resolve())}}
+                           'import': {'format': '10x-mtx', 'path': str(Path(path).resolve()),
+                                      'matrix': 'raw' if kinds[sample_id] == 'raw' else matrix,
+                                      'min_cells': min_cells,
+                                      'min_features': min_features}}
         if add_qc_metrics:
             a = _add_qc_metrics(a, source='layer:counts', species=species)
         out[sample_id] = a

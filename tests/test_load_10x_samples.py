@@ -156,3 +156,37 @@ def test_inputs_and_errors(tmp_path):
         load_10x_samples([s1], species='human', min_features=10_000)
     with pytest.raises(TypeError):
         load_10x_samples(str(s1), species='human')
+
+
+def test_matrix_raw_keeps_every_droplet_and_gene(tmp_path):
+    s1, _ = _fixture(tmp_path / 'data')
+    import shutil
+    raw_dir = tmp_path / 'S1' / 'outs' / 'raw_feature_bc_matrix'
+    shutil.copytree(s1, raw_dir)
+    filtered_dir = tmp_path / 'S1' / 'outs' / 'filtered_feature_bc_matrix'
+    shutil.copytree(s1, filtered_dir)
+    full = load_10x_samples({'S1': s1}, species='human', min_cells=0, min_features=0,
+                            add_qc_metrics=False)['S1']
+    raw = load_10x_samples({'S1': raw_dir}, matrix='raw', species='human', add_qc_metrics=False)['S1']
+    assert raw.adata.shape == full.adata.shape
+    assert (raw.adata.layers['counts'] != full.adata.layers['counts']).nnz == 0
+    record = raw.adata.uns['sctidy']['import']
+    assert (record['matrix'], record['min_cells'], record['min_features']) == ('raw', 0, 0)
+    cells = load_10x_samples({'S1': filtered_dir}, species='human', min_cells=2, min_features=4,
+                             add_qc_metrics=False)['S1']
+    record = cells.adata.uns['sctidy']['import']
+    assert (record['matrix'], record['min_cells'], record['min_features']) == ('filtered', 2, 4)
+    with pytest.raises(ValueError, match='no cells left'):       # filtered defaults 3 / 200
+        load_10x_samples({'S1': filtered_dir}, species='human')
+    with pytest.raises(ValueError, match="matrix='raw' keeps every droplet"):
+        load_10x_samples({'S1': raw_dir}, matrix='raw', species='human', min_features=200)
+    with pytest.raises(ValueError, match="pass matrix='raw'"):
+        load_10x_samples({'S1': raw_dir}, species='human')
+    with pytest.raises(ValueError, match='hold filtered'):
+        load_10x_samples({'S1': filtered_dir}, matrix='raw', species='human')
+    legacy = load_10x_samples({'S1': raw_dir}, species='human', min_cells=0, min_features=0,
+                              add_qc_metrics=False)['S1']                # previous raw read
+    assert legacy.adata.uns['sctidy']['import']['matrix'] == 'raw'
+    assert (legacy.adata.layers['counts'] != raw.adata.layers['counts']).nnz == 0
+    with pytest.raises(ValueError, match='matrix must be'):
+        load_10x_samples({'S1': s1}, matrix='all', species='human')
