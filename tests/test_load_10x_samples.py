@@ -287,3 +287,54 @@ def test_pct_mt_uses_symbols(tmp_path):
     a = load_samples({'S1': _small_matrix(tmp_path / 'S1', ['AAAC-1', 'CCCG-1'])}, platform='10x_chromium',
                      species='human', min_cells=0, min_features=0, return_type='anndata')['S1']
     np.testing.assert_allclose(a.obs['pct_mt'], [100.0, 0.0])
+
+
+R_MERGE = r'''
+a <- commandArgs(TRUE)
+suppressPackageStartupMessages({library(jsonlite); library(Seurat); library(Matrix)})
+e <- new.env()
+sys.source(file.path(a[1], "split_seurat_by_ident.R"), envir = e)
+sys.source(file.path(a[1], "load_10x_samples.R"), envir = e)
+lst <- suppressMessages(suppressWarnings(e$load_10x_samples(c(S1 = a[2], S2 = a[3]),
+    species = "hsa", min_cells = 3, min_features = 4)))
+# the merge call of r_scripts/run_seurat_integration.R
+m <- merge(x = lst[[1]], y = lst[-1], add.cell.ids = names(lst), project = "merged", merge.data = FALSE)
+m[["RNA"]] <- SeuratObject::JoinLayers(m[["RNA"]])
+x <- as(LayerData(m, layer = "counts"), "TsparseMatrix")
+per <- lapply(lst, rownames)
+writeLines(toJSON(list(genes = rownames(m), cells = colnames(m), i = x@i, j = x@j, x = x@x,
+                       per_sample = per), auto_unbox = FALSE, digits = NA), a[4])
+'''
+
+
+@pytest.mark.skipif(not HAVE_R, reason='reference R or r_scripts missing')
+def test_sample_merge_matches_seurat_merge(tmp_path):
+    """Samples filtered by min_cells hold different genes; the merge must equal Seurat merge."""
+    from sctidy.sc_workflow import _merge_samples
+    s1, s2 = _fixture(tmp_path / 'data')
+    # make the per-sample gene sets differ: S2 detects 'EDGE' in 3+ cells, S1 only in 2
+    s2_dir = tmp_path / 'data2' / 'S2'
+    counts = io.mmread(gzip.open(s1 / 'matrix.mtx.gz')).toarray()[:40, ::-1].copy()
+    features = pd.read_csv(gzip.open(s1 / 'features.tsv.gz'), sep='\t', header=None,
+                           keep_default_na=False).iloc[:40, :2]
+    edge, rare = 16, 17
+    counts[edge, :6] = 3
+    counts[rare] = 0                                # S2 lacks RARE entirely
+    _write_10x(s2_dir, counts, features, [f'TTTG{i:04d}-1' for i in range(counts.shape[1])], gz=False)
+    script = tmp_path / 'merge.R'
+    script.write_text(R_MERGE)
+    out = tmp_path / 'merge.json'
+    proc = subprocess.run([_paths.RSCRIPT, '--vanilla', str(script), str(R_DIR), str(s1), str(s2_dir),
+                           str(out)], capture_output=True, text=True, env=_paths.r_env())
+    assert proc.returncode == 0, proc.stderr[-3000:]
+    want = json.loads(out.read_text())
+    samples = load_samples({'S1': s1, 'S2': s2_dir}, platform='10x_chromium', species='human',
+                           min_cells=3, min_features=4)
+    per = {k: v.adata.var_names.tolist() for k, v in samples.items()}
+    assert per == want['per_sample'] and per['S1'] != per['S2']      # the gene sets differ
+    merged = _merge_samples(samples, 'sample_id')
+    assert merged.var_names.tolist() == want['genes']
+    assert merged.obs_names.tolist() == want['cells']
+    ref = sparse.coo_matrix((want['x'], (want['i'], want['j'])),
+                            shape=(len(want['genes']), len(want['cells']))).toarray().T
+    np.testing.assert_array_equal(merged.layers['counts'].toarray(), ref)

@@ -7318,7 +7318,7 @@ One call for merge (mapping input such as the `sctidy_dict` from `remove_doublet
 
 | Parameter | Default | Description |
 |---|---|---|
-| `data` | — | AnnData or sctidy_object (one or more batches in `batch_column`), or a mapping such as a `sctidy_dict` `{sample_id: AnnData or sctidy_object}` with identical `var_names`, e.g. the output of `remove_doublets_scdblfinder` (cell names become `<sample>_<cell>` when there is more than one sample). |
+| `data` | — | AnnData or sctidy_object (one or more batches in `batch_column`), or a mapping such as a `sctidy_dict` `{sample_id: AnnData or sctidy_object}`, e.g. the output of `remove_doublets_scdblfinder` or `run_qc_report` (cell names become `<sample>_<cell>` when there is more than one sample). Samples are merged as Seurat `merge` does: the genes are the union over samples (first sample's order, then genes new in each later sample) and a gene a sample lacks, e.g. after per-sample `min_cells` filtering in `load_samples`, has zero counts there. |
 | `source` | — | Integer counts source (`'X'`, `'raw'` or `'layer:<key>'`) sharing the main var axis. |
 | `batch_column` | `'sample_id'` | Obs column of nonblank string batch labels (Seurat split layers and Harmony `group.by`); written from the mapping keys for mapping input. |
 | `mitochondrial_pattern` | `'^MT-'` | Regular expression (Python `re.search`) for mitochondrial genes, used only when `obs['pct_mt']` is absent (Seurat `PercentageFeatureSet`; NaN for zero totals). |

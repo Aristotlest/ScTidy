@@ -306,10 +306,41 @@ def test_integration_rejects_missing_batches_and_bad_input():
     with pytest.raises(ValueError, match='at least one sample'):
         run_samples_integration({}, source='X')
     b = _adata(('s1',), per=30)
-    c = b[:, ::-1].copy()
+    c = b.copy()
+    c.var_names = ['G0'] + list(b.var_names[1:-1]) + ['G0']
     with pytest.warns(UserWarning, match='overwriting existing obs column'), \
-            pytest.raises(ValueError, match='var_names'):
+            pytest.raises(ValueError, match="sample 'y' has duplicated var_names"):
         run_samples_integration({'x': b, 'y': c}, source='layer:counts')
+
+
+def test_mapping_merge_takes_the_union_of_genes_like_seurat():
+    from scipy import sparse
+    from sctidy.sc_workflow import _merge_samples
+    a = _adata(('s1', 's2'), per=40)
+    a.var['gene_ids'] = [f'ID{i}' for i in range(a.n_vars)]
+    parts = {name: a[a.obs.sample_id == name].copy() for name in ('s1', 's2')}
+    # per-sample min_cells filtering: s1 lacks G299, s2 lacks G298 and its genes are reordered
+    parts['s1'] = parts['s1'][:, parts['s1'].var_names != 'G299'].copy()
+    s2 = parts['s2'][:, parts['s2'].var_names != 'G298']
+    parts['s2'] = s2[:, s2.var_names[::-1]].copy()
+    parts['s2'].X = sparse.csr_matrix(parts['s2'].X)
+    parts['s2'].layers['counts'] = sparse.csr_matrix(parts['s2'].layers['counts'])
+    merged = _merge_samples(parts, 'sample_id')
+    expected = list(parts['s1'].var_names) + ['G299']          # Seurat: x's order, then y's new
+    assert list(merged.var_names) == expected
+    assert list(merged.var['gene_ids']) == list(a.var.loc[expected, 'gene_ids'])
+    dense = lambda m: m.toarray() if sparse.issparse(m) else np.asarray(m)
+    counts = dense(merged.layers['counts'])
+    for name, part in parts.items():
+        rows = (merged.obs['sample_id'] == name).to_numpy()
+        np.testing.assert_array_equal(counts[rows][:, merged.var_names.get_indexer(part.var_names)],
+                                      dense(part.layers['counts']))
+        lacking = ~merged.var_names.isin(part.var_names)
+        assert lacking.sum() == 1 and not counts[rows][:, lacking].any()
+    np.testing.assert_array_equal(counts[:, :-1][(merged.obs['sample_id'] == 's1').to_numpy()],
+                                  dense(parts['s1'].layers['counts']))
+    out = _quiet(run_samples_integration, parts, source='layer:counts', variable_feature_count=FEATURES)
+    assert list(out.var_names) == expected and 'X_pca_harmony' in out.obsm
 
 
 @pytest.mark.parametrize('kwargs, match', [

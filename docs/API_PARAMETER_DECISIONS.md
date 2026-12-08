@@ -879,6 +879,10 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - Rule: `fastq_workflow.import_cellranger_result` is removed; `load_samples({sample: run_dir}, platform='10x_chromium', matrix='filtered'|'raw')` reads the same run with the same names.
 - Rule: `remove_ambient_rna(raw='auto')` uses the raw matrix of the run each sample was read from: `uns['sctidy']['fastq_workflow']['raw_counts_path']`, else the sibling of the recorded filtered matrix (`filtered` -> `raw` in its name: Cell Ranger `raw_feature_bc_matrix[.h5]`, STARsolo `Gene/raw`). No recorded run raises. A raw path may now also be a `.h5` or a run directory.
 
+### Sample merge takes the union of genes (2026-12-08, user request)
+
+- Rule: `run_samples_integration` (and every mapping input through `sc_workflow._merge_samples`) merges samples as Seurat `merge` + `JoinLayers` in `r_scripts/run_seurat_integration.R`: the genes are the union over samples in the first sample's order followed by the genes new in each later sample, and a gene a sample lacks has zero counts in that sample's cells. Feature metadata (`var`) comes from the first sample holding each gene. Before, samples had to have identical `var_names` and a `ValueError` was raised; per-sample `min_cells` filtering in `load_samples` (default 3, as `CreateSeuratObject(min.cells = 3)`) made that fail on real data. Duplicated `var_names` within one sample still raise. R check: `tests/test_load_10x_samples.py::test_sample_merge_matches_seurat_merge` (gene order, cell names and counts equal).
+
 ## Current parameters per module (AST)
 
 Each row is one function. Parameters are listed in source order. `/` is the positional-only separator and a bare `*` is the keyword-only separator; `*args` / `**kwargs` keep their prefixes. Separators are not parameters and have no status. Functions without parameters are recorded as "no parameters". This table records full parameter names without expanding defaults or annotations, and does not change the original signatures.

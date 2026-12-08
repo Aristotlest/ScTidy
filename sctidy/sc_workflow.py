@@ -111,14 +111,24 @@ def _merge_samples(samples, batch_column):
         if len(names) > 1:                       # Seurat merge(add.cell.ids = sample names)
             part.obs_names = [f'{name}_{cell}' for cell in part.obs_names]
         parts.append(part)
-    first = parts[0].var_names
-    if any(not p.var_names.equals(first) for p in parts[1:]):
-        raise ValueError('all samples must have identical var_names in the same order')
+    for name, part in zip(names, parts):
+        if not part.var_names.is_unique:
+            raise ValueError(f'sample {name!r} has duplicated var_names')
+    # Seurat merge: the union of the samples' features (first sample's order, then the
+    # features new in each later sample), with zero counts where a sample lacks a feature
+    # (e.g. after per-sample min.cells filtering in CreateSeuratObject / load_samples).
+    features = parts[0].var_names
+    for part in parts[1:]:
+        if not part.var_names.equals(features):
+            features = features.append(part.var_names[~part.var_names.isin(features)])
     if len(parts) == 1:
         merged = parts[0]
     else:
-        merged = ad.concat(parts, axis=0, join='inner', merge='same')
-        merged.var = _copy_metadata(parts[0].var)
+        merged = ad.concat(parts, axis=0, join='outer', merge='same', fill_value=0)
+        merged = merged[:, features].copy()
+        # feature metadata from the first sample that holds each feature
+        var = pd.concat([_copy_metadata(p.var) for p in parts], axis=0)
+        merged.var = var[~var.index.duplicated(keep='first')].reindex(features)
         # concat drops uns; keep each sample's scTidy records (import, QC, ambient RNA, ...).
         records = {name: _copy_uns(part.uns['sctidy']) for name, part in zip(names, parts)
                    if isinstance(part.uns.get('sctidy'), Mapping) and part.uns['sctidy']}
@@ -195,7 +205,9 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port):
 
     1. ``data`` mapping: samples are concatenated (Seurat ``merge``; cell names
-       become ``<sample>_<cell>`` when there is more than one sample), the
+       become ``<sample>_<cell>`` when there is more than one sample; the genes
+       are the union over samples, first sample's order then the genes new in
+       each later sample, with zero counts where a sample lacks a gene), the
        mapping key is written to ``batch_column`` and each sample's
        ``uns['sctidy']`` records (import, QC, ambient RNA, ...) are kept under
        ``uns['sctidy']['samples'][sample_id]``. One AnnData/sctidy_object may
@@ -235,9 +247,12 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     ----------
     data : required
         AnnData or sctidy_object (one or more batches in ``batch_column``), or a mapping such as a
-        ``sctidy_dict`` ``{sample_id: AnnData or sctidy_object}`` with identical ``var_names``,
-        e.g. the output of ``remove_doublets_scdblfinder`` (cell names become ``<sample>_<cell>``
-        when there is more than one sample).
+        ``sctidy_dict`` ``{sample_id: AnnData or sctidy_object}``, e.g. the output of
+        ``remove_doublets_scdblfinder`` or ``run_qc_report`` (cell names become ``<sample>_<cell>``
+        when there is more than one sample). Samples are merged as Seurat ``merge`` does: the genes
+        are the union over samples (first sample's order, then genes new in each later sample) and
+        a gene a sample lacks, e.g. after per-sample ``min_cells`` filtering in ``load_samples``,
+        has zero counts there.
     source : required
         Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var axis.
     batch_column : default 'sample_id'
