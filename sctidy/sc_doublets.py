@@ -645,7 +645,7 @@ def remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='
     ----------
     data : required
         ``AnnData`` or ``sctidy_object``, or a non-empty mapping ``{sample_id: AnnData or
-        sctidy_object}`` (e.g. the output of ``load_10x_samples``).
+        sctidy_object}`` (e.g. the output of ``load_samples``).
     source : default 'layer:counts'
         Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
     library_column : default 'sample_id'

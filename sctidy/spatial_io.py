@@ -14,12 +14,11 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.object_io import create_sc_object, read_sc_object, _validated_ids, _validate_count_values
+from sctidy.object_io import create_sc_object, _validated_ids, _validate_count_values
 from sctidy._threads import single_threaded
-from sctidy._species import DEFAULT_SPECIES
 from sctidy._boundary import sctidy_io
 
-__all__ = ['read_visium', 'read_visium_list', 'read_visium_hd', 'read_stereoseq']
+__all__ = ['read_visium', 'read_visium_hd', 'read_stereoseq']
 _POSITION_COLUMNS = ['barcode', 'in_tissue', 'array_row', 'array_col',
                      'pxl_row_in_fullres', 'pxl_col_in_fullres']
 
@@ -147,10 +146,13 @@ def _read_10x_spatial(root, *, sample_id, library_id, platform, bin_size,
         matrix_path = Path(matrix_file)
         if not matrix_path.is_absolute():
             matrix_path = root / matrix_path
-    # Reuse existing 10x schema/count validation; rebuild to detach counts and metadata.
-    source = read_sc_object(matrix_path, format='10x').adata
+    # Shared 10x reader (load_samples conventions): Seurat feature names = symbols, IDs in
+    # var['gene_ids'], Gene Expression only; spot barcodes unchanged.
+    from sctidy.object_io import _read_10x_matrix
+    matrix, features, barcodes, _ = _read_10x_matrix(matrix_path, sample_id, 'Gene Expression')
+    source = ad.AnnData(matrix, obs=pd.DataFrame(index=pd.Index(barcodes)), var=features)
     _validated_ids(source.obs_names, 'matrix barcodes')
-    _validated_ids(source.var_names, 'feature IDs')
+    _validated_ids(source.var_names, 'feature names')
     if positions_file is None:
         names = ['tissue_positions.parquet'] if platform == 'visium_hd' else ['tissue_positions.csv', 'tissue_positions_list.csv']
         paths = [spatial_dir / name for name in names if (spatial_dir / name).is_file()]
@@ -236,97 +238,6 @@ def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_f
     return _read_10x_spatial(path, sample_id=sample_id, library_id=library_id,
         platform='visium', bin_size=None, matrix_file=matrix_file, positions_file=positions_file,
         tissue_only=tissue_only, load_images=load_images, image_resolution=image_resolution)
-
-
-@sctidy_io
-@single_threaded
-def read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True,
-                     sample_column='sample', add_qc_metrics=True, load_images=False,
-                     image_resolution='hires'):
-    """Read several Visium outs directories as one named list, without concatenation.
-
-    Port of R ``load_visium_spatial``: every directory goes through ``read_visium``
-    with its own sample ID, so each object keeps its coordinate frame and image.
-    No normalisation, variable-feature selection or concatenation is performed.
-
-    Parameters
-    ----------
-    paths : required
-        Non-empty mapping (or pandas ``Series``) ``{sample_id: outs directory}``, or a sequence of
-        directories whose sample IDs are their basenames. IDs must be unique, non-blank and free of
-        ``:``, which is also used as the ``uns['spatial']`` key.
-    species : default DEFAULT_SPECIES
-        ``'human'`` or ``'mouse'``; selects the gene-name patterns used by ``add_qc_metrics``.
-        Ignored when ``add_qc_metrics=False``.
-    matrix_file : default None
-        Passed to every ``read_visium`` call; ``None`` selects the sole H5 or MTX matrix.
-    tissue_only : default True
-        Bool; ``True`` keeps only spots with ``in_tissue == 1``, as R ``filter.matrix = TRUE``.
-    sample_column : default 'sample'
-        Obs column receiving the sample ID (``obs['sample_id']`` is always present). Writing over
-        an existing column is allowed only when it already holds this sample ID.
-    add_qc_metrics : default True
-        Bool; ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` from ``layers['counts']``.
-    load_images : default False
-        Bool; ``True`` loads each tissue PNG and ``scalefactors_json.json`` (R ``Load10X_Spatial``
-        always loads it).
-    image_resolution : default 'hires'
-        Image to load when ``load_images=True``: ``'hires'`` or ``'lowres'``.
-
-    Returns
-    -------
-    ``dict`` ``{sample_id: AnnData}`` in input order; each object has the ``read_visium`` layout
-    plus the ``sample_column`` column.
-
-    Examples
-    --------
-    >>> from sctidy.spatial_io import read_visium_list
-    >>> samples = read_visium_list({'A1': 'spaceranger/A1/outs', 'B1': 'spaceranger/B1/outs'})
-    """
-    from collections.abc import Mapping, Sequence
-    if isinstance(paths, (str, bytes)):
-        raise TypeError('paths must be a mapping or a sequence of directories')
-    if isinstance(paths, pd.Series):
-        items = list(paths.items())
-    elif isinstance(paths, Mapping):
-        items = list(paths.items())
-    elif isinstance(paths, Sequence):
-        items = [(Path(path).name, path) for path in paths]
-    else:
-        raise TypeError('paths must be a mapping or a sequence of directories')
-    if not items:
-        raise ValueError('paths must not be empty')
-    if type(add_qc_metrics) is not bool or type(tissue_only) is not bool or type(load_images) is not bool:
-        raise TypeError('add_qc_metrics, tissue_only and load_images must be Python bool')
-    if not isinstance(sample_column, str) or not sample_column.strip():
-        raise ValueError('sample_column must be one non-empty column name')
-    names, seen = [], set()
-    for name, path in items:
-        sid = _text(name, 'sample ID')
-        if sid in seen:
-            raise ValueError('sample IDs must be unique')
-        seen.add(sid)
-        if not isinstance(path, (str, Path)):
-            raise TypeError('each sample path must be a string or pathlib.Path')
-        names.append(sid)
-    missing = [str(path) for _, path in items if not Path(path).is_dir()]
-    if missing:
-        raise FileNotFoundError('Visium directories not found: ' + ', '.join(missing))
-    from sctidy.sc_qc import add_qc_metrics as _add_qc_metrics
-    samples = {}
-    for sid, path in zip(names, (path for _, path in items)):
-        spot = read_visium(path, sample_id=sid, tissue_only=tissue_only, matrix_file=matrix_file,
-                           load_images=load_images, image_resolution=image_resolution)
-        if add_qc_metrics:
-            spot = _add_qc_metrics(spot, source='layer:counts', species=species)
-        if sample_column in spot.obs:
-            values = spot.obs[sample_column].astype(str)
-            if not (values == sid).all():
-                raise ValueError(f'obs column {sample_column!r} already holds other values')
-        else:
-            spot.obs[sample_column] = sid
-        samples[sid] = spot
-    return samples
 
 
 @sctidy_io
@@ -691,6 +602,23 @@ def _read_gef(path):
                 offset_x=offset_x, offset_y=offset_y, provenance=provenance)
 
 
+def _seurat_feature_names(var):
+    """Stereo-seq var with the load_samples feature names: geneName (missing -> geneID) made unique
+    with R ``make.unique`` and ``_`` -> ``-``; the IDs move to ``var['gene_ids']``."""
+    from sctidy.object_io import _r_make_unique
+    ids = [str(i) for i in var.index]
+    names = var['gene_name'].tolist() if 'gene_name' in var else [None] * len(ids)
+    symbols = [i if n is None or (isinstance(n, float) and np.isnan(n)) or not str(n).strip() else str(n)
+               for n, i in zip(names, ids)]
+    symbols = [x.replace('_', '-') for x in _r_make_unique(symbols)]
+    if len(set(symbols)) != len(symbols):
+        raise ValueError('feature names are not unique after replacing "_" by "-"')
+    out = var.copy(deep=True)
+    out.insert(0, 'gene_ids', ids)
+    out.index = pd.Index(symbols, name=None)
+    return out
+
+
 def _finish_square_bins(matrix, bin_x, bin_y, var, *, sample_id, library_id, bin_size,
                         coordinate, provenance):
     """Build the same AnnData layout as ``_finish`` for integer-derived, unique bin IDs.
@@ -713,8 +641,7 @@ def _finish_square_bins(matrix, bin_x, bin_y, var, *, sample_id, library_id, bin
     xy = np.column_stack([bin_x, bin_y]).astype(float) * bin_size
     if not np.isfinite(xy).all():
         raise ValueError('spatial coordinates must be finite x,y for every observation')
-    var = var.copy(deep=True)
-    var.index = var.index.rename(None)
+    var = _seurat_feature_names(var)
     result = ad.AnnData(X=matrix, obs=obs, var=var)
     result.layers['counts'] = matrix.copy()
     result.obsm['spatial'] = xy

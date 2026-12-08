@@ -65,14 +65,14 @@ Single-sample 10x Gene Expression FASTQ orchestration: Cell Ranger `count` for g
 run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)
 ```
 
-Unified FASTQ entry point that delegates to the existing vendor workflow for an explicitly named platform: Cell Ranger count (`single_cell`), Space Ranger (`visium`, `visium_hd`) or SAW 8.3 `saw count` (`stereoseq`). No H5AD is saved; native vendor outputs and logs are retained, including on failure.
+Unified FASTQ entry point that delegates to the existing vendor workflow for an explicitly named platform: Cell Ranger count (`10x_chromium`), Space Ranger (`visium`, `visium_hd`) or SAW 8.3 `saw count` (`stereoseq`). No H5AD is saved; native vendor outputs and logs are retained, including on failure.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `platform` | — | Required; one of `'single_cell'`, `'visium'`, `'visium_hd'`, `'stereoseq'`. The assay is never inferred from FASTQ names. |
+| `platform` | — | Required; one of `'10x_chromium'` (10x Chromium single-cell or single-nucleus Gene Expression), `'visium'`, `'visium_hd'`, `'stereoseq'`. The assay is never inferred from FASTQ names; the former name `'single_cell'` raises with this hint. |
 | `sample_id` | — | Sample identifier forwarded to the selected workflow. |
 | `output_dir` | — | Output directory forwarded to the selected workflow. |
-| `run` | `False` | Bool. `False` returns the plan only; `True` launches the vendor tool. For `single_cell`, the Cell Ranger output is parsed to validate the counts. |
+| `run` | `False` | Bool. `False` returns the plan only; `True` launches the vendor tool. For `10x_chromium`, the Cell Ranger output is read as `load_samples(platform='10x_chromium')` reads it, validating the counts. |
 | `return_result` | `False` | Bool. When `True` together with `run=True`, the imported data are returned as a `sctidy_object` in `result`. |
 | `reader_options` | `None` | Dict for Visium/Visium HD only, with keys limited to `matrix_file`, `positions_file` and `load_images` (bool; set to `False` if absent). Rejected for other platforms. |
 | `**kwargs` | — | Parameters of the selected workflow (`run_cellranger_workflow`, `run_visium_workflow`, `run_visium_hd_workflow` or `run_stereoseq_workflow`). |
@@ -83,7 +83,7 @@ Unified FASTQ entry point that delegates to the existing vendor workflow for an 
 
 ```python
 from sctidy.fastq_workflow import run_omics_workflow
-result = run_omics_workflow(platform='single_cell', sample_id='PBMC1', output_dir='runs/',
+result = run_omics_workflow(platform='10x_chromium', sample_id='PBMC1', output_dir='runs/',
                             fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A')
 ```
 
@@ -112,7 +112,7 @@ Runs `run_omics_workflow` for several samples of one platform. Every sample is p
 
 ```python
 from sctidy.fastq_workflow import run_omics_workflow_batch
-batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='single_cell', output_dir='runs/',
+batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='10x_chromium', output_dir='runs/',
                                  fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A',
                                  run=True, return_result=True)
 adatas = {sid: r['result'].adata for sid, r in batch['samples'].items()}
@@ -271,29 +271,6 @@ from sctidy.fastq_workflow import fastq_to_object
 obj = fastq_to_object('PBMC1', 'fastq/', 'refdata-gex-GRCh38-2024-A', 'runs/', backend='cellranger', run=True)
 ```
 
-#### `import_cellranger_result`
-
-```python
-import_cellranger_result(cellranger_dir, *, sample_id, matrix)
-```
-
-Explicit in-memory import of one existing Cell Ranger `count` run; nothing is saved. `matrix='filtered'` reads the called cells exactly as `fastq_to_object(backend='cellranger')` does; `matrix='raw'` reads every droplet barcode of the same run (empty droplets included), the unfiltered droplet matrix required by `sctidy.sc_ambient_rna.estimate_ambient_profile`. Both use one convention, so a filtered object is an exact subset of the raw object: obs names `<sample_id>:<barcode>`, obs `sample_id` (one count run is one capture) and `original_barcode`, Gene Expression features only (others are dropped with a warning), and identical integer counts in `X` and `layers['counts']`, registered as counts. The H5 is authoritative when present (a corrupt H5 raises, no MTX fallback).
-
-| Parameter | Default | Description |
-| --- | --- | --- |
-| `cellranger_dir` | — | Cell Ranger run directory containing `outs/` (for example `runs/PBMC1`, or `uns['sctidy']['fastq_workflow']['cellranger_dir']` of a `fastq_to_object` result). |
-| `sample_id` | — | Sample name used as the obs-name prefix and the `sample_id` column; ASCII letters, digits, underscore and hyphen. Must equal the `sample_id` of the paired filtered object. |
-| `matrix` | — | `'filtered'` (`outs/filtered_feature_bc_matrix[.h5]`) or `'raw'` (`outs/raw_feature_bc_matrix[.h5]`). |
-
-**Returns:** `sctidy_object`; provenance (`matrix`, `counts_path`, `counts_format`, `bam`, cell/droplet and gene counts; for `'filtered'` also `raw_counts_path`) is in `uns['sctidy']['fastq_workflow']`.
-
-**Example:**
-
-```python
-from sctidy.fastq_workflow import import_cellranger_result
-droplets = import_cellranger_result('runs/PBMC1', sample_id='PBMC1', matrix='raw')
-```
-
 ### `sctidy.starsolo_workflow`
 
 Explicit 10x 3' STARsolo planning and execution (Gene + Velocyto features, coordinate-sorted BAM with samtools verification) and import of existing STARsolo outputs as sparse count and splice layers.
@@ -371,12 +348,12 @@ plan = run_starsolo('PBMC1', 'fastq/', 'star_index/', '3M-february-2018.txt', 'r
 read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)
 ```
 
-Reads an existing STARsolo run without running tools: `Solo.out/Gene/filtered` counts define the authoritative cells and genes, and the `spliced`, `unspliced` and `ambiguous` layers are aligned by ID from `Solo.out/Velocyto/filtered` (or `raw` only if the filtered directory is absent). Obs names are `<sample_id>:<barcode>` with `-1` appended to bare barcodes; `original_barcode` keeps the STARsolo value.
+Reads an existing STARsolo run without running tools: `Solo.out/Gene/filtered` counts define the authoritative cells and genes, and the `spliced`, `unspliced` and `ambiguous` layers are aligned by ID from `Solo.out/Velocyto/filtered` (or `raw` only if the filtered directory is absent). Counts are read as `load_samples(platform='10x_chromium')` reads them: obs names are the barcodes with the Cell Ranger GEM suffix `-1` appended to bare barcodes (`original_barcode` keeps the STARsolo value), var names are the Seurat feature names (symbols, made unique) with the IDs in `var['gene_ids']`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `run_dir` | — | STARsolo run directory containing `Solo.out` (and optionally `Log.out` and the BAM). |
-| `sample_id` | — | Sample name (letters, digits, underscore, hyphen) used for obs names and the `sample_id` column. |
+| `sample_id` | — | Sample name (letters, digits, underscore, hyphen) stored in the `sample_id` column. |
 | `output_h5ad` | `None` | Optional explicit H5AD save path; the parent directory must exist. |
 | `overwrite` | `False` | Bool; allow replacing an existing `output_h5ad`. |
 
@@ -721,7 +698,7 @@ Explicit readers for Space Ranger Visium / Visium HD outputs and Stereo-seq SAW 
 read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
 ```
 
-Reads one Space Ranger `outs` directory: the 10x matrix (validated as counts) is aligned by barcode to the tissue positions table, keeping all matrix spots by default. Coordinates stay in full-resolution pixels (`obsm['spatial']` = `pxl_col_in_fullres`, `pxl_row_in_fullres`) and are never rescaled to a thumbnail.
+Reads one Space Ranger `outs` directory: the 10x matrix (validated as counts; Gene Expression features named as in `load_samples`, symbols made unique with the IDs in `var['gene_ids']`) is aligned by barcode to the tissue positions table, keeping all matrix spots by default. Coordinates stay in full-resolution pixels (`obsm['spatial']` = `pxl_col_in_fullres`, `pxl_row_in_fullres`) and are never rescaled to a thumbnail.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -741,34 +718,6 @@ Reads one Space Ranger `outs` directory: the 10x matrix (validated as counts) is
 ```python
 from sctidy.spatial_io import read_visium
 adata = read_visium('spaceranger_runs/S1/outs', sample_id='S1', tissue_only=True, load_images=True)
-```
-
-#### `read_visium_list`
-
-```python
-read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires')
-```
-
-Port of R `load_visium_spatial`: reads every Space Ranger `outs` directory with `read_visium` and returns one named list in input order. Each object keeps its own coordinate frame, image and sample ID; nothing is normalised, feature-selected or concatenated. A failing directory aborts the whole call, so a result is never partial.
-
-| Parameter | Default | Description |
-| --- | --- | --- |
-| `paths` | — | Non-empty mapping (or pandas `Series`) `{sample_id: outs directory}`, or a sequence of directories whose sample IDs are their basenames. IDs must be unique, non-blank and free of `:`, which is also used as the `uns['spatial']` key. |
-| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`; selects the gene-name patterns used by `add_qc_metrics`. Ignored when `add_qc_metrics=False`. |
-| `matrix_file` | `None` | Passed to every `read_visium` call; `None` selects the sole H5 or MTX matrix. |
-| `tissue_only` | `True` | Bool; `True` keeps only spots with `in_tissue == 1`, as R `filter.matrix = TRUE`. |
-| `sample_column` | `'sample'` | Obs column receiving the sample ID (`obs['sample_id']` is always present). Writing over an existing column is allowed only when it already holds this sample ID. |
-| `add_qc_metrics` | `True` | Bool; `True` adds `pct_mt`, `pct_hb` and `pct_rb` from `layers['counts']`. |
-| `load_images` | `False` | Bool; `True` loads each tissue PNG and `scalefactors_json.json` (R `Load10X_Spatial` always loads it). |
-| `image_resolution` | `'hires'` | Image to load when `load_images=True`: `'hires'` or `'lowres'`. |
-
-**Returns:** `dict` `{sample_id: AnnData}` in input order; each object has the `read_visium` layout plus the `sample_column` column.
-
-**Example:**
-
-```python
-from sctidy.spatial_io import read_visium_list
-samples = read_visium_list({'A1': 'spaceranger/A1/outs', 'B1': 'spaceranger/B1/outs'})
 ```
 
 #### `read_visium_hd`
@@ -819,7 +768,7 @@ Aggregates a SAW 8 square-bin GEF (`geneExp/bin1` is read and re-binned) or a bi
 | `origin` | `'unknown'` | Non-empty description of the coordinate origin, recorded in the metadata. |
 | `y_direction` | `'unknown'` | `'unknown'`, `'up'` or `'down'`, recorded in the metadata. |
 
-**Returns:** `sctidy_object` with sparse integer counts in `X` and `layers['counts']`, obs columns `bin_x`, `bin_y`, `original_barcode`, `sample_id`, `library_id`, `platform` (`'stereoseq'`), `observation_unit` (`'square_bin'`), var sorted by gene ID with optional `gene_name`, `obsm['spatial']` (bin lower edges, bin index x `bin_size`), coordinate metadata (offsets, units, and `physical_bin_size` when a pitch is declared) in `uns['spatial'][library_id]`, and provenance in `uns['sctidy']['import']`.
+**Returns:** `sctidy_object` with sparse integer counts in `X` and `layers['counts']`, obs columns `bin_x`, `bin_y`, `original_barcode`, `sample_id`, `library_id`, `platform` (`'stereoseq'`), `observation_unit` (`'square_bin'`), var sorted by gene ID, named as in `load_samples` (`gene_name`, a missing name replaced by the ID, made unique with R `make.unique`, `_` -> `-`) with the IDs in `gene_ids` and the original `gene_name` kept, `obsm['spatial']` (bin lower edges, bin index x `bin_size`), coordinate metadata (offsets, units, and `physical_bin_size` when a pitch is declared) in `uns['spatial'][library_id]`, and provenance in `uns['sctidy']['import']`.
 
 **Example:**
 

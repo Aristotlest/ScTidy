@@ -27,7 +27,7 @@ def run_omics_workflow(
 ):
     """One FASTQ entry, one dict; delegate to existing vendor workflows.
 
-    platform is explicitly single_cell, visium, visium_hd or stereoseq; FASTQ
+    platform is explicitly 10x_chromium, visium, visium_hd or stereoseq; FASTQ
     filenames cannot establish the assay. Default run=False plans without writes.
     Single-cell uses Cell Ranger count only, not implicit velocity analysis;
     stereoseq uses SAW 8.3 ``saw count`` and always validates the chosen GEF.
@@ -70,14 +70,12 @@ def run_omics_workflow(
     Examples
     --------
     >>> from sctidy.fastq_workflow import run_omics_workflow
-    >>> result = run_omics_workflow(platform='single_cell', sample_id='PBMC1', output_dir='runs/',
+    >>> result = run_omics_workflow(platform='10x_chromium', sample_id='PBMC1', output_dir='runs/',
     ...                             fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A')
     """
-    platforms = ('single_cell', 'visium', 'visium_hd', 'stereoseq')
-    if platform not in platforms:
-        raise ValueError(
-            f'platform must be explicitly one of {platforms}; FASTQ auto detection is unsupported'
-        )
+    from sctidy.object_io import _check_platform
+
+    platform = _check_platform(platform)
     if type(run) is not bool or type(return_result) is not bool:
         raise ValueError('run and return_result must be bool')
     if reader_options is not None and not isinstance(reader_options, dict):
@@ -90,7 +88,7 @@ def run_omics_workflow(
     if 'load_images' in options and type(options['load_images']) is not bool:
         raise ValueError('load_images must be bool')
     args = dict(kwargs, sample_id=sample_id, output_dir=output_dir)
-    if platform == 'single_cell':
+    if platform == '10x_chromium':
         if run:
             from sctidy.scanpy_workflow import _require_backend
 
@@ -108,12 +106,11 @@ def run_omics_workflow(
             workflow = runner(**args, run=run, **options)
     native = None
     validation = dict(workflow.get('verified_output', {}))
-    if run and platform == 'single_cell':
-        from sctidy.object_io import read_sc_object
-
-        # Existing executor checks files; parsing additionally verifies counts.
+    if run and platform == '10x_chromium':
+        # Existing executor checks files; parsing additionally verifies counts. Same reader and
+        # names as fastq_to_object and load_samples, so raw droplets of the run pair with it.
         try:
-            native = read_sc_object(workflow['matrix_path'], format='10x', source_kind='counts').adata
+            native = _read_cellranger_counts(workflow['run_dir'], sample_id=sample_id)
             if not native.n_obs or not native.n_vars:
                 raise ValueError('empty count axes')
         except Exception as exc:
@@ -137,10 +134,6 @@ def run_omics_workflow(
     if run and return_result:
         from sctidy.sc_tidy_object import sctidy_object
 
-        # The legacy single-cell 10x reader aliases counts and X. The unified
-        # workflow result must keep raw counts stable if users later edit X.
-        if 'counts' in native.layers:
-            native.layers['counts'] = native.layers['counts'].copy()
         result = sctidy_object(native)
     # Keep large data only at result, not duplicated inside workflow metadata.
     workflow = {k: v for k, v in workflow.items() if k != 'result'}
@@ -265,7 +258,7 @@ def run_omics_workflow_batch(
     Examples
     --------
     >>> from sctidy.fastq_workflow import run_omics_workflow_batch
-    >>> batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='single_cell', output_dir='runs/',
+    >>> batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='10x_chromium', output_dir='runs/',
     ...                                  fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A',
     ...                                  run=True, return_result=True)
     >>> adatas = {sid: r['result'].adata for sid, r in batch['samples'].items()}
@@ -596,9 +589,9 @@ def _cellranger_matrix_path(root, matrix):
 
 
 def _read_cellranger_counts(cellranger_dir, *, sample_id, matrix='filtered'):
-    """Read Cell Ranger filtered (called cells) or raw (all droplets) Gene Expression counts as
-    native AnnData; no splice layers. Both matrices share one ID, feature and source convention."""
-    from sctidy.object_io import read_sc_object
+    """Cell Ranger filtered (called cells) or raw (all droplets) Gene Expression counts as native
+    AnnData through the shared 10x reader (``load_samples`` conventions); no splice layers."""
+    from sctidy.object_io import _read_10x_sample
 
     if (
         not isinstance(sample_id, str)
@@ -610,48 +603,11 @@ def _read_cellranger_counts(cellranger_dir, *, sample_id, matrix='filtered'):
     if not isinstance(matrix, str) or matrix not in _CELLRANGER_MATRICES:
         raise ValueError(f'matrix must be one of {_CELLRANGER_MATRICES}; got {matrix!r}')
     root = Path(cellranger_dir)
-    h5 = root / 'outs' / f'{matrix}_feature_bc_matrix.h5'
     mtx = _cellranger_matrix_path(root, matrix)
     if not mtx.exists():
-        raise FileNotFoundError(f'Cell Ranger {matrix} matrix not found: expected {h5} or {mtx}/')
-    cr = read_sc_object(mtx, format='10x', source_kind='counts').adata
-    if 'feature_type' in cr.var:
-        keep = np.asarray(cr.var['feature_type'].astype(str) == 'Gene Expression')
-    elif 'genome' in cr.var:
-        keep = np.ones(cr.n_vars, dtype=bool)
-    else:
-        raise ValueError('cannot establish Gene Expression features')
-    if not keep.any():
-        raise ValueError('no Gene Expression features in Cell Ranger output')
-    if not keep.all():
-        warnings.warn('non-Gene Expression features excluded from Cell Ranger gene counts', UserWarning)
-    cr = cr[:, keep].copy()
-    cids = list(map(str, cr.obs_names))
-    gids = list(map(str, cr.var_names))
-    if (
-        len(set(cids)) != len(cids)
-        or len(set(gids)) != len(gids)
-        or any(not x or any(ch.isspace() for ch in x) for x in cids + gids)
-    ):
-        raise ValueError('duplicate or blank authoritative IDs')
-    x = cr.X.copy()
-    x = x.tocsr() if sparse.issparse(x) else sparse.csr_matrix(np.asarray(x))
-    xd = x.data
-    if (
-        np.iscomplexobj(xd)
-        or not np.isfinite(xd).all()
-        or (xd < 0).any()
-        or not np.equal(xd, np.floor(xd)).all()
-    ):
-        raise ValueError('Cell Ranger X must contain nonnegative finite integer counts')
-    obs = cr.obs.copy()
-    obs.index = pd.Index([f'{sample_id}:{bc}' for bc in cids])
-    obs['sample_id'] = sample_id
-    obs['original_barcode'] = cids
-    var = cr.var.copy()
-    var.index = pd.Index(gids, name=None)
-    a = ad.AnnData(X=x, obs=obs, var=var)
-    a.layers['counts'] = x.copy()
+        raise FileNotFoundError(f'Cell Ranger {matrix} matrix not found under {root / "outs"}')
+    a = _read_10x_sample(mtx, sample_id, matrix=matrix)
+    a.obs = a.obs[['sample_id']]
     definition = {
         'filtered': 'Cell Ranger filtered gene-expression counts',
         'raw': 'Cell Ranger raw (unfiltered, all droplets) gene-expression counts',
@@ -668,76 +624,31 @@ def _read_cellranger_counts(cellranger_dir, *, sample_id, matrix='filtered'):
     if matrix == 'filtered':
         raw = _cellranger_matrix_path(root, 'raw')
         sizes = {
-            'filtered_cells': len(cids),
-            'filtered_genes': len(gids),
-            # Unfiltered droplets for ambient RNA estimation; read with matrix='raw'.
+            'filtered_cells': a.n_obs,
+            'filtered_genes': a.n_vars,
+            # Unfiltered droplets for ambient RNA estimation (remove_ambient_rna(raw='auto')).
             'raw_counts_path': str(raw.resolve()) if raw.exists() else None,
         }
     else:
-        sizes = {'raw_droplets': len(cids), 'raw_genes': len(gids)}
+        sizes = {'raw_droplets': a.n_obs, 'raw_genes': a.n_vars}
     a.uns['sctidy'] = {
         'schema_version': '1.0',
         'defaults': {'source': 'layer:counts'},
         'sources': sources,
+        'import': a.uns['sctidy']['import'],
         'fastq_workflow': {
             'backend': 'cellranger',
             'sample_id': sample_id,
             'cellranger_dir': str(root.resolve()),
             'matrix': matrix,
             'counts_path': str(mtx.resolve()),
-            'counts_format': '10x-h5' if mtx == h5 else '10x-mtx',
+            'counts_format': '10x-h5' if mtx.is_file() else '10x-mtx',
             'bam': str((root / 'outs' / 'possorted_genome_bam.bam').resolve()),
             **sizes,
             'velocity_layers': False,
         },
     }
     return a
-
-
-@single_threaded
-def import_cellranger_result(cellranger_dir, *, sample_id, matrix):
-    """Explicit in-memory import of one existing Cell Ranger ``count`` run; nothing is saved.
-
-    ``matrix='filtered'`` reads the called cells, exactly as ``fastq_to_object(backend='cellranger')``
-    does; ``matrix='raw'`` reads every droplet barcode of the same run (empty droplets included),
-    the unfiltered droplet matrix required by ``sctidy.sc_ambient_rna.estimate_ambient_profile``.
-    Both use one convention, so a filtered object is an exact subset of the raw object: obs names
-    ``<sample_id>:<barcode>``, obs ``sample_id`` (one Cell Ranger count run is one capture) and
-    ``original_barcode``, only Gene Expression features (others are dropped with a warning), and
-    identical nonnegative integer counts in ``X`` and ``layers['counts']``, registered as counts.
-    The H5 is authoritative when present (a corrupt H5 raises, no MTX fallback).
-
-    Parameters
-    ----------
-    cellranger_dir : required
-        Cell Ranger run directory containing ``outs/`` (for example ``runs/PBMC1``, or
-        ``uns['sctidy']['fastq_workflow']['cellranger_dir']`` of a ``fastq_to_object`` result).
-    sample_id : required
-        Sample name used as the obs-name prefix and the ``sample_id`` column; ASCII letters,
-        digits, underscore and hyphen. Must equal the ``sample_id`` of the paired filtered object.
-    matrix : required
-        ``'filtered'`` (``outs/filtered_feature_bc_matrix[.h5]``) or ``'raw'``
-        (``outs/raw_feature_bc_matrix[.h5]``).
-
-    Returns
-    -------
-    ``sctidy_object``; provenance (``matrix``, ``counts_path``, ``counts_format``, ``bam``,
-    cell/droplet and gene counts; for ``'filtered'`` also ``raw_counts_path``) is in
-    ``uns['sctidy']['fastq_workflow']``.
-
-    Examples
-    --------
-    >>> from sctidy.fastq_workflow import import_cellranger_result
-    >>> droplets = import_cellranger_result('runs/PBMC1', sample_id='PBMC1', matrix='raw')
-    """
-    from sctidy.sc_tidy_object import sctidy_object
-
-    if not isinstance(matrix, str) or matrix not in _CELLRANGER_MATRICES:
-        raise ValueError(f'matrix must be one of {_CELLRANGER_MATRICES}; got {matrix!r}')
-    if not isinstance(cellranger_dir, (str, os.PathLike)) or not (Path(cellranger_dir) / 'outs').is_dir():
-        raise FileNotFoundError(f'Cell Ranger run directory with an outs/ subdirectory required: {cellranger_dir!r}')
-    a = _read_cellranger_counts(cellranger_dir, sample_id=sample_id, matrix=matrix)
-    return sctidy_object(a, validate='strict')
 
 
 def _private_write_h5ad(a, dest, *, overwrite=False):

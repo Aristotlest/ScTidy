@@ -370,20 +370,55 @@ def _samples_from_prefixed(root, link_directory, matrix, keep):
     return found, []
 
 
-def find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto',
-                          matrix_subdirectory=None, link_directory=None, pattern=None):
-    """Collect 10x matrix directories into a ``{sample_id: path}`` dict (find_10x_sample_paths.R).
+def _spatial_sample_paths(data_directory, pattern):
+    """``{sample: outs directory}`` of Space Ranger runs, one per subdirectory of ``data_directory``."""
+    if not isinstance(data_directory, (str, Path)) or not Path(data_directory).is_dir():
+        raise ValueError('data_directory must be one existing directory')
+    if pattern is not None and not isinstance(pattern, str):
+        raise TypeError('pattern must be None or one regular expression string')
+    regex = re.compile(pattern) if pattern is not None else None
+    found = {}
+    for sample_dir in sorted(p for p in Path(data_directory).resolve().iterdir() if p.is_dir()):
+        if regex is not None and not regex.search(sample_dir.name):
+            continue
+        for outs in (sample_dir / 'outs', sample_dir):
+            if (outs / 'spatial').is_dir() or (outs / 'binned_outputs').is_dir():
+                found[sample_dir.name] = str(outs)
+                break
+    if not found:
+        raise ValueError(f'no Space Ranger outs directories found in {data_directory}')
+    from sctidy.sc_tidy_dict import sctidy_dict
+    return sctidy_dict(found)
 
-    Two layouts are recognised under ``data_directory``: one subdirectory per sample (the matrix
-    directory is searched inside it, directly or e.g. under ``outs/filtered_feature_bc_matrix``;
-    the sample ID is the subdirectory name), or GEO-style prefixed files in one directory
-    (``<prefix>_matrix.mtx.gz``, ``<prefix>_barcodes.tsv.gz``, ``<prefix>_features.tsv.gz`` or
-    ``_genes.tsv.gz``), for which a per-prefix folder of symbolic links with the standard 10x
-    file names is created under ``link_directory``; the originals are never modified. ``matrix``
-    selects the called cells (``filtered_feature_bc_matrix``) or all droplets
-    (``raw_feature_bc_matrix``), so the two kinds are collected by separate calls with the same
-    sample IDs. Only the file system is inspected; no matrix is read.
 
+PLATFORMS = ('10x_chromium', 'visium', 'visium_hd', 'stereoseq')
+
+
+def _check_platform(platform):
+    if platform == 'single_cell':
+        raise ValueError("platform='single_cell' was renamed: use platform='10x_chromium' (10x "
+                         'Chromium single-cell / single-nucleus Gene Expression)')
+    if not isinstance(platform, str) or platform not in PLATFORMS:
+        raise ValueError(f'platform must be explicitly one of {PLATFORMS}; got {platform!r}')
+    return platform
+
+
+def find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto',
+                      matrix_subdirectory=None, link_directory=None, pattern=None):
+    """Collect per-sample count directories into a ``{sample_id: path}`` dict (find_10x_sample_paths.R).
+
+    ``platform='10x_chromium'`` collects 10x matrix directories. Two layouts are recognised under
+    ``data_directory``: one subdirectory per sample (the matrix directory is searched inside it,
+    directly or e.g. under ``outs/filtered_feature_bc_matrix`` or STARsolo
+    ``Solo.out/Gene/filtered``; the sample ID is the subdirectory name), or GEO-style prefixed
+    files in one directory (``<prefix>_matrix.mtx.gz``, ``<prefix>_barcodes.tsv.gz``,
+    ``<prefix>_features.tsv.gz`` or ``_genes.tsv.gz``), for which a per-prefix folder of symbolic
+    links with the standard 10x file names is created under ``link_directory``; the originals are
+    never modified. ``matrix`` selects the called cells (``filtered``) or all droplets (``raw``),
+    so the two kinds are collected by separate calls with the same sample IDs.
+    ``platform='visium'``/``'visium_hd'`` collects the Space Ranger ``outs`` directory of each
+    sample subdirectory (``<sample>/outs`` or ``<sample>`` itself when it holds ``spatial/``).
+    Only the file system is inspected; no matrix is read.
     Parameters
     ----------
     data_directory : required
@@ -420,6 +455,15 @@ def find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto',
     >>> raw_paths = find_10x_sample_paths('data', matrix='raw')
     >>> raw = load_10x_samples(raw_paths, matrix='raw')
     """
+    platform = _check_platform(platform)
+    if platform == 'stereoseq':
+        raise ValueError("platform='stereoseq' has one GEF/GEM file per sample; pass "
+                         '{sample_id: file} to load_samples directly')
+    if platform in ('visium', 'visium_hd'):
+        if (matrix, layout, matrix_subdirectory, link_directory) != ('filtered', 'auto', None, None):
+            raise ValueError('matrix, layout, matrix_subdirectory and link_directory apply only to '
+                             "platform='10x_chromium'")
+        return _spatial_sample_paths(data_directory, pattern)
     if matrix not in _MATRIX_KINDS:
         raise ValueError("matrix must be 'filtered' or 'raw'")
     if layout not in ('auto', 'subdirectories', 'prefixed'):
@@ -467,13 +511,28 @@ def _r_make_unique(names):
     return out
 
 
-def _read_10x_directory(path, sample_id, gene_expression_name):
-    """Seurat ``Read10X(data.dir)`` for one directory -> (features x cells CSC, symbols, barcodes).
+def _read_10x_files(path, sample_id):
+    """(features x cells CSC, feature table [id, symbol, type or None], barcodes) of one 10x matrix.
 
-    Feature names are column 2 (symbols; ``NA`` replaced by the column-1 ID) made unique with R
-    ``make.unique``; several feature types (column 3) keep only ``gene_expression_name``.
+    ``path`` is an MTX directory (``matrix.mtx``, ``barcodes.tsv``, ``features.tsv``/``genes.tsv``,
+    each optionally gzipped) or a Cell Ranger feature-barcode H5.
     """
     p = Path(path)
+    if p.is_file():
+        import h5py
+        with h5py.File(p, 'r') as handle:
+            if 'matrix' not in handle:
+                raise ValueError(f'sample {sample_id}: {p} is not a Cell Ranger v3+ feature-barcode H5')
+            g = handle['matrix']
+            text = lambda name: [v.decode() if isinstance(v, bytes) else str(v) for v in g[name][()]]
+            shape = tuple(int(v) for v in g['shape'][()])
+            matrix = sparse.csc_matrix((g['data'][()], g['indices'][()], g['indptr'][()]), shape=shape)
+            barcodes = text('barcodes')
+            f = g['features']
+            ftext = lambda name: [v.decode() if isinstance(v, bytes) else str(v) for v in f[name][()]]
+            features = pd.DataFrame({'id': ftext('id'), 'symbol': ftext('name')})
+            features['type'] = ftext('feature_type') if 'feature_type' in f else None
+        return matrix, features, barcodes
     picks = {}
     for kind, regex in (('matrix', r'^matrix\.mtx(\.gz)?$'), ('barcodes', r'^barcodes\.tsv(\.gz)?$'),
                         ('features', r'^(features|genes)\.tsv(\.gz)?$')):
@@ -485,128 +544,234 @@ def _read_10x_directory(path, sample_id, gene_expression_name):
         matrix = sparse.csc_matrix(io.mmread(handle))
     barcodes = pd.read_csv(picks['barcodes'], sep='\t', header=None, dtype=str,
                            keep_default_na=False).iloc[:, 0].tolist()
-    features = pd.read_csv(picks['features'], sep='\t', header=None, dtype=str, keep_default_na=False)
-    if matrix.shape != (len(features), len(barcodes)):
+    table = pd.read_csv(picks['features'], sep='\t', header=None, dtype=str, keep_default_na=False)
+    features = pd.DataFrame({'id': table.iloc[:, 0].tolist(),
+                             'symbol': (table.iloc[:, 1] if table.shape[1] > 1 else table.iloc[:, 0]).tolist()})
+    features['type'] = table.iloc[:, 2].tolist() if table.shape[1] > 2 else None
+    return matrix, features, barcodes
+
+
+def _read_10x_matrix(path, sample_id, gene_expression_name, *, barcode_suffix=False):
+    """Seurat ``Read10X`` of one 10x matrix -> (cells x genes CSR, var, barcodes, original barcodes).
+
+    var_names are the symbols (``NA`` replaced by the ID, R ``make.unique``, then ``_`` -> ``-`` as
+    ``CreateSeuratObject``); ``var`` keeps ``gene_ids`` and, when present, ``feature_type``. With
+    several feature types only ``gene_expression_name`` is kept. ``barcode_suffix=True`` (STARsolo)
+    appends the Cell Ranger GEM suffix ``-1`` to barcodes without a ``-<n>`` suffix.
+    """
+    matrix, features, original = _read_10x_files(path, sample_id)
+    if matrix.shape != (len(features), len(original)):
         raise ValueError(f'sample {sample_id}: matrix dimensions do not match features/barcodes')
-    ids = features.iloc[:, 0].tolist()
-    symbols = features.iloc[:, 1].tolist() if features.shape[1] > 1 else list(ids)
-    symbols = [i if s == 'NA' else s for s, i in zip(symbols, ids)]   # Read10X NA replacement
+    ids = features['id'].tolist()
+    if any(not i.strip() for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError(f'sample {sample_id}: feature IDs must be unique and nonblank')
+    symbols = [i if s in ('NA', '') else s for s, i in zip(features['symbol'], ids)]   # Read10X
     symbols = _r_make_unique(symbols)
-    if features.shape[1] > 2:
-        types = features.iloc[:, 2].to_numpy()
+    keep = np.arange(len(ids))
+    types = features['type']
+    if types.notna().all():
         levels = sorted(set(types))
         if len(levels) > 1:
             if gene_expression_name not in levels:
                 raise ValueError(f'sample {sample_id}: Read10X returned modalities {", ".join(levels)} '
                                  f"without '{gene_expression_name}'")
-            keep = np.flatnonzero(types == gene_expression_name)
-            matrix = matrix[keep]
-            symbols = [symbols[i] for i in keep]
+            keep = np.flatnonzero(types.to_numpy() == gene_expression_name)
+    matrix = matrix[keep]
     _check_counts(matrix)
-    return matrix, symbols, barcodes
+    symbols = [symbols[i].replace('_', '-') for i in keep]   # CreateSeuratObject feature names
+    if len(set(symbols)) != len(symbols):
+        raise ValueError(f'sample {sample_id}: feature names are not unique after replacing "_" by "-"')
+    var = pd.DataFrame({'gene_ids': [ids[i] for i in keep]}, index=pd.Index(symbols))
+    if types.notna().all():
+        var['feature_type'] = [types.iloc[i] for i in keep]
+    if len(set(original)) != len(original) or any(not b.strip() for b in original):
+        raise ValueError(f'sample {sample_id}: barcodes must be unique and nonblank')
+    barcodes = ([b if re.search(r'-\d+$', b) else f'{b}-1' for b in original] if barcode_suffix
+                else list(original))
+    if len(set(barcodes)) != len(barcodes):
+        raise ValueError(f'sample {sample_id}: barcodes are not unique after adding the -1 suffix')
+    return sparse.csr_matrix(matrix.T), var, barcodes, list(original)
+
+
+def _vendor_matrix(path, matrix):
+    """(matrix path, layout) for a 10x matrix of kind ``matrix`` under ``path``.
+
+    ``path`` may be the matrix itself (MTX directory or ``.h5``), a Cell Ranger run or ``outs``
+    directory (the H5 wins over the MTX), or a STARsolo run, ``Solo.out`` or ``Solo.out/Gene``
+    directory. Layout is ``'cellranger'``, ``'starsolo'`` or ``'mtx'``.
+    """
+    p = Path(path)
+    if p.is_file():
+        return p, 'cellranger'
+    for root in (p, p / 'outs'):
+        h5 = root / f'{matrix}_feature_bc_matrix.h5'
+        mtx = root / f'{matrix}_feature_bc_matrix'
+        if h5.is_file():
+            return h5, 'cellranger'
+        if mtx.is_dir():
+            return mtx, 'cellranger'
+    for gene in (p / 'Solo.out' / 'Gene', p / 'Gene', p):
+        if gene.name == 'Gene' and (gene / matrix).is_dir():
+            return gene / matrix, 'starsolo'
+    if p.is_dir() and _is_10x_matrix_dir(p):
+        starsolo = p.parent.name == 'Gene' and p.name in _MATRIX_KINDS
+        return p, 'starsolo' if starsolo else 'mtx'
+    raise FileNotFoundError(f'no 10x {matrix} matrix in {p}: expected a matrix directory or H5, a Cell '
+                            'Ranger run/outs directory or a STARsolo run/Solo.out directory')
+
+
+def _read_10x_sample(path, sample_id, *, matrix, gene_expression_name='Gene Expression',
+                     sample_column='sample_id', min_cells=0, min_features=0):
+    """One 10x sample (matrix, Cell Ranger or STARsolo layout) as AnnData, Seurat conventions.
+
+    Shared by ``load_samples``, the FASTQ readers and ``remove_ambient_rna`` so that filtered and
+    raw matrices of one run get the same cell and gene names. Cells are filtered by
+    ``min_features`` first, then genes by ``min_cells`` (SeuratObject order).
+    """
+    found, layout = _vendor_matrix(path, matrix)
+    kind = _matrix_kind([found.name]) or (matrix if layout == 'cellranger' else None)
+    if matrix == 'raw' and kind == 'filtered':
+        raise ValueError(f"sample {sample_id}: matrix='raw' but {found} holds the filtered "
+                         '(called-cell) matrix')
+    if (min_cells != 0 or min_features != 0) and kind == 'raw':
+        raise ValueError(f'sample {sample_id}: {found} holds raw (unfiltered) droplets and would be '
+                         f'filtered with min_cells={min_cells}, min_features={min_features}; '
+                         "pass matrix='raw' (no filtering)")
+    x, var, barcodes, original = _read_10x_matrix(found, sample_id, gene_expression_name,
+                                                  barcode_suffix=layout == 'starsolo')
+    detected = x.copy()
+    detected.data = (detected.data > 0).astype(np.int64)
+    cells = np.arange(x.shape[0])
+    if min_features > 0:                                   # SeuratObject: cells first
+        cells = np.flatnonzero(np.asarray(detected.sum(axis=1)).ravel() >= min_features)
+        x, detected = x[cells], detected[cells]
+    genes = np.arange(x.shape[1])
+    if min_cells > 0:
+        genes = np.flatnonzero(np.asarray(detected.sum(axis=0)).ravel() >= min_cells)
+        x, detected = x[:, genes], detected[:, genes]
+    if x.shape[0] == 0:
+        raise ValueError(f'sample {sample_id} has no cells left after min_features = {min_features}')
+    x = sparse.csr_matrix(x)
+    obs = pd.DataFrame({sample_column: [sample_id] * x.shape[0],
+                        'nCount_RNA': np.asarray(x.sum(axis=1), dtype=float).ravel(),
+                        'nFeature_RNA': np.asarray(detected.sum(axis=1)).ravel().astype(np.int64)},
+                       index=pd.Index([barcodes[i] for i in cells]))
+    if layout == 'starsolo':
+        obs['original_barcode'] = [original[i] for i in cells]    # STARsolo value = BAM CB tag
+    a = ad.AnnData(x, obs=obs, var=var.iloc[genes].copy())
+    a.layers['counts'] = a.X.copy()
+    a.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
+                       'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0',
+                       'import': {'format': '10x-h5' if found.is_file() else '10x-mtx',
+                                  'path': str(found.resolve()), 'layout': layout,
+                                  'matrix': kind or matrix, 'min_cells': min_cells,
+                                  'min_features': min_features}}
+    return a
+
+
+_SPATIAL_READERS = {'visium': 'read_visium', 'visium_hd': 'read_visium_hd', 'stereoseq': 'read_stereoseq'}
 
 
 @single_threaded
-def load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None,
-                     min_features=None, gene_expression_name='Gene Expression',
-                     sample_column='sample_id', add_qc_metrics=True, return_type='object'):
-    """Read several 10x count directories into a ``{sample_id: AnnData}`` dict (load_10x_samples.R).
+def load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None,
+                 min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id',
+                 add_qc_metrics=True, reader_options=None, return_type='object'):
+    """Read several samples of one platform into a ``{sample_id: object}`` dict (load_10x_samples.R).
 
-    Each directory is read like Seurat ``Read10X`` (feature names are the symbols of column 2, made
-    unique with R ``make.unique``; underscores become dashes as in ``CreateSeuratObject``) and
-    filtered like ``CreateSeuratObject(min.cells, min.features)``: first cells with fewer than
-    ``min_features`` detected genes are dropped, then genes detected in fewer than ``min_cells`` of
-    the remaining cells. Cell IDs are the barcodes, unchanged. The objects are independent and not
-    merged; pass the dict to per-sample steps, or concatenate it with ``anndata.concat``.
-    ``matrix='raw'`` reads the unfiltered droplet matrices (``raw_feature_bc_matrix``) with no
-    cell or gene filtering, the form ``remove_ambient_rna`` needs for SoupX.
+    ``platform`` is required and never inferred from the files. ``'10x_chromium'``: each path is
+    a 10x matrix (MTX directory or ``.h5``), a Cell Ranger run or ``outs`` directory, or a STARsolo
+    run / ``Solo.out`` directory; ``matrix`` picks the called cells or all droplets. Each matrix is
+    read like Seurat ``Read10X`` (feature names are the symbols, ``NA`` replaced by the ID, made
+    unique with R ``make.unique``; underscores become dashes as in ``CreateSeuratObject``; the IDs
+    are kept in ``var['gene_ids']``; with several feature types only ``gene_expression_name`` is
+    kept) and filtered like ``CreateSeuratObject(min.cells, min.features)``: first cells with
+    fewer than ``min_features`` detected genes are dropped, then genes detected in fewer than
+    ``min_cells`` of the remaining cells. Cell IDs are the barcodes, unchanged; STARsolo barcodes
+    get the Cell Ranger GEM suffix ``-1`` (``obs['original_barcode']`` keeps the STARsolo value),
+    so both backends name the same cell alike. ``matrix='raw'`` reads the unfiltered droplets with
+    no cell or gene filtering, the form ``remove_ambient_rna`` needs for SoupX.
+    ``'visium'``, ``'visium_hd'`` and ``'stereoseq'`` read each path with ``read_visium``,
+    ``read_visium_hd`` or ``read_stereoseq`` (each keeps its own coordinates and image; port of R
+    ``load_visium_spatial`` for Visium). The objects are independent and not merged; pass the dict
+    to per-sample steps, or merge it with ``run_samples_integration``.
 
     Parameters
     ----------
     sample_paths : required
-        Mapping ``sample_id -> directory`` (e.g. from ``find_10x_sample_paths``) or a sequence of
-        directories, whose basenames are then the sample IDs. Each directory holds
-        ``matrix.mtx(.gz)``, ``barcodes.tsv(.gz)`` and ``features.tsv(.gz)``/``genes.tsv``. IDs
-        must be unique nonblank strings.
+        Mapping ``sample_id -> path`` (e.g. from ``find_sample_paths``) or a sequence of paths,
+        whose basenames are then the sample IDs. IDs must be unique nonblank strings.
+    platform : required
+        ``'10x_chromium'``, ``'visium'``, ``'visium_hd'`` or ``'stereoseq'``.
     matrix : default 'filtered'
-        ``'filtered'`` (called cells) or ``'raw'`` (all droplets, every gene kept). ``'raw'`` on a
-        directory named as filtered raises ``ValueError``, and so does cell or gene filtering of a
-        directory named as raw (e.g. ``raw_feature_bc_matrix`` with the filtered defaults); such a
-        directory read with ``min_cells=0, min_features=0`` is recorded as raw.
+        ``'10x_chromium'`` only: ``'filtered'`` (called cells) or ``'raw'`` (all droplets, every
+        gene kept). ``'raw'`` on a matrix named as filtered raises ``ValueError``, and so does
+        cell or gene filtering of a matrix named as raw. Spatial platforms accept only
+        ``'filtered'``; select another matrix with ``reader_options={'matrix_file': ...}``.
     species : default DEFAULT_SPECIES
         ``'human'`` or ``'mouse'``; gene patterns of ``add_qc_metrics``. When omitted, human is
         used and mouse-like gene names emit a ``UserWarning``.
     min_cells : default None
-        Non-negative number; genes detected in fewer cells are removed (``min.cells``). ``None``
-        uses 3 for ``matrix='filtered'`` and 0 for ``'raw'``, which only accepts 0.
+        ``'10x_chromium'`` only. Non-negative number; genes detected in fewer cells are removed
+        (``min.cells``). ``None`` uses 3 for ``matrix='filtered'`` and 0 for ``'raw'``, which only
+        accepts 0.
     min_features : default None
-        Non-negative number; cells with fewer detected genes are removed (``min.features``).
-        ``None`` uses 200 for ``matrix='filtered'`` and 0 for ``'raw'``, which only accepts 0.
+        ``'10x_chromium'`` only. Non-negative number; cells with fewer detected genes are removed
+        (``min.features``). ``None`` uses 200 for ``matrix='filtered'`` and 0 for ``'raw'``, which
+        only accepts 0.
     gene_expression_name : default 'Gene Expression'
-        Feature type kept when the features file lists several types (column 3).
+        ``'10x_chromium'``: feature type kept when the matrix lists several types.
     sample_column : default 'sample_id'
-        Obs column receiving the sample ID.
+        Obs column receiving the sample ID (spatial objects always also have ``sample_id``).
     add_qc_metrics : default True
         Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with ``add_qc_metrics``.
+    reader_options : default None
+        Spatial platforms only: dict of keyword arguments for the reader shared by all samples
+        (``read_visium``/``read_visium_hd``: e.g. ``bin_size``, ``tissue_only``, ``matrix_file``,
+        ``load_images``; ``read_stereoseq``: ``bin_size`` (required), ``lattice_pitch``, ...).
+        ``tissue_only`` defaults to ``True`` here (R ``filter.matrix = TRUE``).
     return_type : default 'object'
         ``'object'`` wraps each sample in a ``sctidy_object``; ``'anndata'`` returns the
         ``AnnData`` objects themselves.
 
     Returns
     -------
-    ``sctidy_dict`` mapping sample ID -> ``sctidy_object`` (default) or ``AnnData`` (cells x genes,
-    input order), with raw counts in ``X`` and ``layers['counts']`` (sparse) and obs
+    ``sctidy_dict`` mapping sample ID -> ``sctidy_object`` (default) or ``AnnData`` (input order),
+    with raw counts in ``X`` and ``layers['counts']`` (sparse). ``'10x_chromium'``: obs
     ``sample_column``, ``nCount_RNA``, ``nFeature_RNA`` (plus the three percentages when
-    ``add_qc_metrics=True``); ``uns['sctidy']['import']`` records the directory, ``matrix``,
-    ``min_cells`` and ``min_features``.
+    ``add_qc_metrics=True``), var ``gene_ids`` (and ``feature_type``); ``uns['sctidy']['import']``
+    records the matrix path, format, layout, ``matrix``, ``min_cells`` and ``min_features``.
+    Spatial: the reader's layout plus ``sample_column``.
 
     Examples
     --------
-    >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
-    >>> samples = load_10x_samples(find_10x_sample_paths('data'), species='human')
-    >>> raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+    >>> from sctidy.object_io import find_sample_paths, load_samples
+    >>> samples = load_samples(find_sample_paths('data', platform='10x_chromium'),
+    ...                        platform='10x_chromium', species='human')
+    >>> raw = load_samples({'PBMC1': 'runs/PBMC1'}, platform='10x_chromium', matrix='raw')
+    >>> slides = load_samples({'A1': 'spaceranger/A1/outs'}, platform='visium')
     """
     import numbers
     from collections.abc import Mapping
     from sctidy.sc_qc import add_qc_metrics as _add_qc_metrics
-    if isinstance(sample_paths, Mapping):
+    platform = _check_platform(platform)
+    if isinstance(sample_paths, pd.Series):
+        items = list(sample_paths.items())
+    elif isinstance(sample_paths, Mapping):
         items = [(k, v) for k, v in sample_paths.items()]
-    elif isinstance(sample_paths, (str, Path)) or not hasattr(sample_paths, '__iter__'):
-        raise TypeError('sample_paths must be a mapping sample_id -> directory or a sequence of directories')
+    elif isinstance(sample_paths, (str, bytes, Path)) or not hasattr(sample_paths, '__iter__'):
+        raise TypeError('sample_paths must be a mapping sample_id -> path or a sequence of paths')
     else:
         items = [(Path(v).name, v) for v in sample_paths]
     if not items:
         raise ValueError('sample_paths must not be empty')
     ids = [k for k, _ in items]
     if (any(not isinstance(k, str) or not k.strip() for k in ids) or len(set(ids)) != len(ids)):
-        raise ValueError('sample IDs (mapping keys or directory basenames) must be unique and nonblank')
-    missing = [str(v) for _, v in items if not isinstance(v, (str, Path)) or not Path(v).is_dir()]
+        raise ValueError('sample IDs (mapping keys or path basenames) must be unique and nonblank')
+    missing = [str(v) for _, v in items if not isinstance(v, (str, Path)) or not Path(v).exists()]
     if missing:
-        raise ValueError('directories not found: ' + ', '.join(missing))
+        raise ValueError('paths not found: ' + ', '.join(missing))
     if matrix not in _MATRIX_KINDS:
         raise ValueError("matrix must be 'filtered' or 'raw'")
-    defaults = (3, 200) if matrix == 'filtered' else (0, 0)
-    min_cells = defaults[0] if min_cells is None else min_cells
-    min_features = defaults[1] if min_features is None else min_features
-    kinds = {k: _matrix_kind([Path(v).name]) for k, v in items}
-    if matrix == 'raw':
-        other = [f'{k}: {v}' for k, v in items if kinds[k] == 'filtered']
-        if other:
-            raise ValueError("matrix='raw' but these directories hold filtered (called-cell) "
-                             'matrices: ' + ', '.join(other))
-    for name, value in (('min_cells', min_cells), ('min_features', min_features)):
-        if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
-                or not np.isfinite(value) or value < 0):
-            raise ValueError(f'{name} must be one finite non-negative number')
-    if matrix == 'raw' and (min_cells != 0 or min_features != 0):
-        raise ValueError("matrix='raw' keeps every droplet and gene; min_cells and min_features "
-                         'must be None or 0')
-    if min_cells != 0 or min_features != 0:
-        other = [f'{k}: {v}' for k, v in items if kinds[k] == 'raw']
-        if other:
-            raise ValueError('these directories hold raw (unfiltered) droplet matrices and would be '
-                             f'filtered with min_cells={min_cells}, min_features={min_features}; '
-                             "pass matrix='raw' (no filtering): " + ', '.join(other))
     for name, value in (('sample_column', sample_column), ('gene_expression_name', gene_expression_name)):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f'{name} must be one nonblank string')
@@ -616,45 +781,51 @@ def load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES
         raise TypeError('add_qc_metrics must be Python bool')
     if return_type not in ('object', 'anndata'):
         raise ValueError("return_type must be 'object' or 'anndata'")
+    if reader_options is not None and not isinstance(reader_options, Mapping):
+        raise TypeError('reader_options must be a dict or None')
     out = {}
-    for sample_id, path in items:
-        counts, symbols, barcodes = _read_10x_directory(path, sample_id, gene_expression_name)
-        symbols = [s.replace('_', '-') for s in symbols]       # CreateSeuratObject feature names
-        if len(set(symbols)) != len(symbols):
-            raise ValueError(f'sample {sample_id}: feature names are not unique after replacing "_" by "-"')
-        if len(set(barcodes)) != len(barcodes) or any(not b.strip() for b in barcodes):
-            raise ValueError(f'sample {sample_id}: barcodes must be unique and nonblank')
-        detected = counts.copy()
-        detected.data = (detected.data > 0).astype(np.int64)
-        cells = np.arange(counts.shape[1])
-        if min_features > 0:                                   # SeuratObject: cells first
-            cells = np.flatnonzero(np.asarray(detected.sum(axis=0)).ravel() >= min_features)
-            counts, detected = counts[:, cells], detected[:, cells]
-        genes = np.arange(counts.shape[0])
-        if min_cells > 0:
-            genes = np.flatnonzero(np.asarray(detected.sum(axis=1)).ravel() >= min_cells)
-            counts, detected = counts[genes], detected[genes]
-        if counts.shape[1] == 0:
-            raise ValueError(f'sample {sample_id} has no cells left after min_features = {min_features}')
-        x = sparse.csr_matrix(counts.T)
-        obs = pd.DataFrame({sample_column: [sample_id] * x.shape[0],
-                            'nCount_RNA': np.asarray(x.sum(axis=1), dtype=float).ravel(),
-                            'nFeature_RNA': np.asarray(detected.sum(axis=0)).ravel().astype(np.int64)},
-                           index=pd.Index([barcodes[i] for i in cells]))
-        a = ad.AnnData(x, obs=obs, var=pd.DataFrame(index=pd.Index([symbols[i] for i in genes])))
-        a.layers['counts'] = a.X.copy()
-        a.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
-                           'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0',
-                           'import': {'format': '10x-mtx', 'path': str(Path(path).resolve()),
-                                      'matrix': 'raw' if kinds[sample_id] == 'raw' else matrix,
-                                      'min_cells': min_cells,
-                                      'min_features': min_features}}
-        if add_qc_metrics:
-            a = _add_qc_metrics(a, source='layer:counts', species=species)
-        out[sample_id] = a
+    if platform == '10x_chromium':
+        if reader_options:
+            raise ValueError("reader_options applies only to spatial platforms")
+        defaults = (3, 200) if matrix == 'filtered' else (0, 0)
+        min_cells = defaults[0] if min_cells is None else min_cells
+        min_features = defaults[1] if min_features is None else min_features
+        for name, value in (('min_cells', min_cells), ('min_features', min_features)):
+            if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+                    or not np.isfinite(value) or value < 0):
+                raise ValueError(f'{name} must be one finite non-negative number')
+        if matrix == 'raw' and (min_cells != 0 or min_features != 0):
+            raise ValueError("matrix='raw' keeps every droplet and gene; min_cells and min_features "
+                             'must be None or 0')
+        for sample_id, path in items:
+            out[sample_id] = _read_10x_sample(path, sample_id, matrix=matrix,
+                                              gene_expression_name=gene_expression_name,
+                                              sample_column=sample_column, min_cells=min_cells,
+                                              min_features=min_features)
+    else:
+        if matrix != 'filtered':
+            raise ValueError(f"platform={platform!r} accepts only matrix='filtered'; select another "
+                             "matrix with reader_options={'matrix_file': ...}")
+        if min_cells is not None or min_features is not None:
+            raise ValueError('min_cells and min_features apply only to platform=\'10x_chromium\'')
+        options = dict(reader_options or {})
+        if platform != 'stereoseq':
+            options.setdefault('tissue_only', True)
+        if 'sample_id' in options:
+            raise ValueError('reader_options cannot set sample_id; it comes from sample_paths')
+        import sctidy.spatial_io as spatial_io
+        reader = getattr(spatial_io, _SPATIAL_READERS[platform])
+        for sample_id, path in items:
+            a = reader(path, sample_id=sample_id, **options)
+            a = getattr(a, 'adata', a)                     # internal call -> AnnData already
+            if sample_column in a.obs and not (a.obs[sample_column].astype(str) == sample_id).all():
+                raise ValueError(f'obs column {sample_column!r} already holds other values')
+            a.obs[sample_column] = sample_id
+            out[sample_id] = a
+    if add_qc_metrics:
+        out = {k: _add_qc_metrics(a, source='layer:counts', species=species) for k, a in out.items()}
     from sctidy.sc_tidy_dict import sctidy_dict
     if return_type == 'object':
-        from sctidy.sc_tidy_object import sctidy_object
         out = {sample_id: sctidy_object(a) for sample_id, a in out.items()}
     return sctidy_dict(out)
 

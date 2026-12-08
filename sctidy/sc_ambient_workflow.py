@@ -34,10 +34,38 @@ def _rho(value, label):
     return rho
 
 
-def _raw_spec(raw, sample):
-    """The raw-droplet entry for one sample: a directory Path or an AnnData."""
+def _auto_raw(adata, sample):
+    """Raw droplet matrix next to the filtered matrix the cells were read from (``raw='auto'``)."""
+    root = adata.uns.get('sctidy', {}) if adata is not None else {}
+    root = root if isinstance(root, Mapping) else {}
+    record = root.get('fastq_workflow', {})
+    if isinstance(record, Mapping) and isinstance(record.get('raw_counts_path'), str):
+        return Path(record['raw_counts_path'])
+    record = root.get('import', {})
+    path = record.get('path') if isinstance(record, Mapping) else None
+    layout = record.get('layout') if isinstance(record, Mapping) else None
+    if isinstance(path, str) and record.get('matrix') == 'filtered':
+        path = Path(path)
+        if layout == 'cellranger':
+            candidate = path.with_name(path.name.replace('filtered_feature_bc_matrix', 'raw_feature_bc_matrix'))
+            if candidate != path and candidate.exists():
+                return candidate
+            other = path.parent / 'raw_feature_bc_matrix'
+            if other.exists():
+                return other
+        if layout == 'starsolo' and (path.parent / 'raw').is_dir():
+            return path.parent / 'raw'
+    raise ValueError(f"sample {sample!r}: raw='auto' needs cells read by load_samples or "
+                     'fastq_to_object from a Cell Ranger or STARsolo run that kept its raw matrix; '
+                     'pass the raw droplets explicitly')
+
+
+def _raw_spec(raw, sample, adata=None):
+    """The raw-droplet entry for one sample: a Path (matrix, H5 or run directory) or an AnnData."""
     import anndata as ad
     from sctidy.sc_tidy_object import sctidy_object
+    if isinstance(raw, str) and raw == 'auto':
+        return _auto_raw(adata, sample)
     if isinstance(raw, Mapping):
         if sample not in raw:
             raise KeyError(f'raw has no entry for sample {sample!r}')
@@ -50,22 +78,19 @@ def _raw_spec(raw, sample):
         return raw
     if isinstance(raw, (str, Path)):
         path = Path(raw)
-        if path.suffix.lower() == '.h5':
-            raise ValueError(f'sample {sample!r}: {path} is a 10x .h5 file; pass the '
-                             'raw_feature_bc_matrix directory or an AnnData of the raw droplets')
-        if not path.is_dir():
-            raise FileNotFoundError(f'sample {sample!r}: raw droplet directory {path} not found')
+        if not path.exists():
+            raise FileNotFoundError(f'sample {sample!r}: raw droplet path {path} not found')
         return path
-    raise TypeError(f'sample {sample!r}: raw must be a directory path, AnnData or sctidy_object')
+    raise TypeError(f'sample {sample!r}: raw must be a path, AnnData, sctidy_object or \'auto\'')
 
 
 def _raw_counts(spec, sample, genes, source, counts_source):
     """(csr droplets x genes in ``genes`` order, barcodes) of the raw droplets."""
-    from sctidy.object_io import load_10x_samples
+    from sctidy.object_io import _read_10x_sample
     from sctidy.sc_ambient_rna import _source_matrix, _unwrap
     if isinstance(spec, Path):
-        adata = load_10x_samples({sample: spec}, matrix='raw', add_qc_metrics=False,
-                                 return_type='anndata')[sample]
+        # Same reader and names as load_samples / fastq_to_object, so raw and cells pair.
+        adata = _read_10x_sample(spec, sample, matrix='raw')
         csr, raw_genes = _source_matrix(adata, 'layer:counts', False)
     else:
         adata = _unwrap(spec, 'raw')
@@ -80,15 +105,13 @@ def _raw_counts(spec, sample, genes, source, counts_source):
 
 
 def _check_unfiltered(adata, sample):
-    """Raise when a raw object from load_10x_samples holds called cells or filtered droplets."""
+    """Raise when a raw object from load_samples holds called cells or filtered droplets."""
     record = adata.uns.get('sctidy', {})
     record = record.get('import', {}) if isinstance(record, Mapping) else {}
-    if not isinstance(record, Mapping) or record.get('format') != '10x-mtx':
+    if not isinstance(record, Mapping) or record.get('format') not in ('10x-mtx', '10x-h5'):
         return
-    fix = 'read them with load_10x_samples(find_10x_sample_paths(..., matrix=\'raw\'), matrix=\'raw\')'
-    from sctidy.object_io import _matrix_kind
-    path = record.get('path')
-    if isinstance(path, str) and _matrix_kind([Path(path).name]) == 'filtered':
+    fix = "read them with load_samples(..., platform='10x_chromium', matrix='raw')"
+    if record.get('matrix') == 'filtered':
         raise ValueError(f'sample {sample!r}: raw holds the filtered (called-cell) matrix, which has '
                          f'no empty droplets for the ambient profile; {fix}')
     used = {k: record[k] for k in ('min_cells', 'min_features') if k in record and record[k] != 0}
@@ -179,7 +202,7 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
         raise ValueError(f'sample {sample!r}: obs[{present[0]!r}] exists; pass overwrite=True')
     csr, genes = _source_matrix(adata, source, counts_source)
     barcodes = adata.obs_names
-    spec = _raw_spec(raw, sample)
+    spec = _raw_spec(raw, sample, adata)
     raw_csr, raw_barcodes = _raw_counts(spec, sample, genes, source, counts_source)
 
     if cluster_column is None:
@@ -408,8 +431,9 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         if any(not isinstance(s, str) or not s.strip() for s in samples):
             raise ValueError('sample IDs (mapping keys) must be nonblank strings')
         objects = dict(data)
-        if isinstance(raw, (str, Path)) and not (isinstance(raw, str) and '{sample}' in raw):
-            raise ValueError("for several samples raw must be a mapping or a path template with '{sample}'")
+        if isinstance(raw, (str, Path)) and not (isinstance(raw, str) and ('{sample}' in raw or raw == 'auto')):
+            raise ValueError("for several samples raw must be a mapping, a path template with '{sample}' "
+                             "or 'auto'")
     else:
         if isinstance(data, Mapping):
             raise TypeError('data must be AnnData, sctidy_object or a mapping of them')

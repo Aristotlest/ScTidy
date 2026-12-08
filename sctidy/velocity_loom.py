@@ -3,7 +3,7 @@
 For data that did not go through the scTidy FASTQ workflow: velocyto ``run10x`` /
 ``run`` output (or any loom with ``spliced`` and ``unspliced`` layers) is matched
 to the cells and genes of an object that was loaded, QC-filtered, clustered and
-embedded elsewhere (``load_10x_samples``, an h5ad, a converted Seurat object).
+embedded elsewhere (``load_samples``, an h5ad, a converted Seurat object).
 Only layers are added; X, obs, var, embeddings, graphs and records are kept.
 scTidy still does not run velocyto itself.
 """

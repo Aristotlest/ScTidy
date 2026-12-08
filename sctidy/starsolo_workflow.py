@@ -471,8 +471,7 @@ def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=Fa
     run_dir : required
         STARsolo run directory containing ``Solo.out`` (and optionally ``Log.out`` and the BAM).
     sample_id : required
-        Sample name (letters, digits, underscore, hyphen) used for obs names and the ``sample_id``
-        column.
+        Sample name (letters, digits, underscore, hyphen) stored in the ``sample_id`` column.
     output_h5ad : default None
         Optional explicit H5AD save path; the parent directory must exist.
     overwrite : default False
@@ -498,8 +497,15 @@ def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=Fa
     root = Path(run_dir).resolve()
     filtered = root / 'Solo.out/Gene/filtered'
     velocity, scope = _velocity_folder(root / 'Solo.out')
-    rows, genes, cells = _axes(filtered)
     _, source_genes, source_cells = _axes(velocity)
+    from sctidy.object_io import _read_10x_sample
+    # Counts through the shared 10x reader: Seurat feature names (symbols, IDs in var['gene_ids'])
+    # and the Cell Ranger GEM suffix '-1' on bare STARsolo barcodes, as load_samples does.
+    a = _read_10x_sample(filtered, sample_id, matrix='filtered')
+    genes = a.var['gene_ids'].tolist()
+    cells = a.obs['original_barcode'].tolist()
+    suffixed = [n != c for n, c in zip(a.obs_names, cells)]
+    a.obs = a.obs[['sample_id', 'original_barcode']]
     gi = {g: i for i, g in enumerate(source_genes)}
     ci = {c: i for i, c in enumerate(source_cells)}
     target_genes = set(genes)
@@ -508,19 +514,6 @@ def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=Fa
     missingc = [c for c in cells if c not in ci]
     if missingg or missingc:
         raise ValueError(f'{scope} Velocyto missing target IDs: genes={missingg[:5]}, cells={missingc[:5]}')
-    x = _matrix(_file(filtered, 'matrix.mtx'), (len(genes), len(cells))).T.tocsr()
-    var = pd.DataFrame({'gene_ids': genes, 'gene_symbols': [r[1] for r in rows]}, index=genes)
-    if len(rows[0]) == 3:
-        var['feature_type'] = [r[2] for r in rows]
-    # Cell Ranger convention: obs names carry the GEM-group suffix '-1'. STARsolo writes bare barcodes,
-    # so '-1' is appended unless a '-<n>' suffix is already present; original_barcode keeps the
-    # STARsolo value (matches the BAM CB tag).
-    suffixed = [not re.search(r'-\d+$', c) for c in cells]
-    names = [f'{sample_id}:{c}-1' if s else f'{sample_id}:{c}' for c, s in zip(cells, suffixed)]
-    a = ad.AnnData(
-        x, obs=pd.DataFrame({'sample_id': sample_id, 'original_barcode': cells}, index=names), var=var
-    )
-    a.layers['counts'] = x.copy()
     paths = {'counts': str(_file(filtered, 'matrix.mtx'))}
     for name in ('spliced', 'unspliced', 'ambiguous'):
         path = _file(velocity, name + '.mtx')
