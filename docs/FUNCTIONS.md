@@ -3821,12 +3821,12 @@ Save and load a session checkpoint: any Python objects in one file, like R `save
 save_session(objects, path, *, overwrite=False, compress=True)
 ```
 
-Saves `objects` with everything it references to `path`. The file starts with a header recording the format, the creation time (UTC) and the Python and package versions (sctidy, anndata, numpy, pandas, scipy, plotnine, matplotlib, cloudpickle). It is written to a temporary file in the same directory and moved into place only when complete; with `overwrite=False` an existing file is never replaced. Also available as `sctidy.save_session`.
+Saves `objects` with everything it references to `path`. The file name must end in `.sctidy.pkl.gz` (`.sctidy.pkl` with `compress=False`) so that it shows what the file holds; the name is used as given, and any other ending raises `ValueError` before anything is written. The file starts with a header recording the format, the creation time (UTC) and the Python and package versions (sctidy, anndata, numpy, pandas, scipy, plotnine, matplotlib, cloudpickle). It is written to a temporary file in the same directory and moved into place only when complete; with `overwrite=False` an existing file is never replaced. Also available as `sctidy.save_session`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `objects` | — | The object to save, usually a dict such as `{'obj': obj, 'qc': qc}`; everything it references is saved with it. |
-| `path` | — | Output file (e.g. `'analysis.session.gz'`); the parent directory must exist. |
+| `path` | — | Output file ending in `.sctidy.pkl.gz` (`.sctidy.pkl` with `compress=False`), e.g. `'analysis.sctidy.pkl.gz'`; the parent directory must exist. |
 | `overwrite` | `False` | Python bool. `False` raises `FileExistsError` when `path` exists. |
 | `compress` | `True` | Python bool. `True` gzip-compresses the file. |
 
@@ -3836,7 +3836,7 @@ Saves `objects` with everything it references to `path`. The file starts with a 
 
 ```python
 from sctidy.session_io import save_session
-save_session({'obj': obj, 'qc': qc}, 'analysis.session.gz')
+save_session({'obj': obj, 'qc': qc}, 'analysis.sctidy.pkl.gz')
 ```
 
 #### `load_session`
@@ -3845,7 +3845,7 @@ save_session({'obj': obj, 'qc': qc}, 'analysis.session.gz')
 load_session(path)
 ```
 
-Loads the object saved by `save_session` (compressed or not, detected from the file). A file without the session header raises `ValueError`. When the saved Python or package versions differ from the running ones, a `UserWarning` lists them; if loading then fails, the error carries the same list. Load trusted files only. Also available as `sctidy.load_session`.
+Loads the object saved by `save_session` (compressed or not, detected from the file content, not the name). A file without the session header raises `ValueError`. When the saved Python or package versions differ from the running ones, a `UserWarning` lists them; if loading then fails, the error carries the same list. Load trusted files only. Also available as `sctidy.load_session`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -3857,7 +3857,7 @@ Loads the object saved by `save_session` (compressed or not, detected from the f
 
 ```python
 from sctidy.session_io import load_session
-session = load_session('analysis.session.gz')
+session = load_session('analysis.sctidy.pkl.gz')
 qc = session['qc']
 ```
 
