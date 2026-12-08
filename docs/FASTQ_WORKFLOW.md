@@ -43,7 +43,9 @@ The old workflow refers to an internal Snakemake workflow (`sc_workflow.smk`, `r
 
 This route does not promise support for general non-10x, multimodal or multi-sample data; plate, snRNA, 5′ protocols, VDJ, ATAC or multiome need separate validation. `run=False` only builds a plan; it does not check that tools are executable and does not run any analysis. `run=True` really uses compute resources. Before starting, the Cell Ranger backend only requires `cellranger` to be available; the STARsolo backend requires STAR and samtools (gzip FASTQ also needs zcat). velocyto is no longer needed. Cell Ranger cannot be installed with pip; if `cellranger` is not on PATH, give the path to its executable explicitly.
 
-### Removed velocyto/loom interfaces and migration
+### Removed velocyto run step and migration
+
+ScTidy no longer runs velocyto from FASTQ. Existing velocyto loom files made elsewhere are still read with `velocity_loom.add_velocity_layers_from_loom` (see the last row).
 
 | Old interface | New approach |
 | --- | --- |
@@ -114,7 +116,7 @@ adata = obj.adata  # layers: counts, spliced, unspliced, ambiguous
 
 ### Historical validation limits
 
-The removed Cell Ranger + velocyto loom route once had synthetic tests with `53 passed`. That record applies only to the removed old scope and does not represent the current interface. External tools were mocked only; no real FASTQ.
+The removed Cell Ranger + velocyto-run route once had synthetic tests with `53 passed`. That record applies only to the removed old scope and does not represent the current interface. (Running velocyto from FASTQ is gone; reading an existing velocyto loom is a separate, supported path via `velocity_loom.add_velocity_layers_from_loom`.) External tools were mocked only; no real FASTQ.
 
 
 ## Automatic resource resolution and manual limits
