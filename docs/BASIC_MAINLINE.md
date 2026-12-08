@@ -77,13 +77,13 @@ above with fixed arguments and records them in the history:
 | `remove_doublets_scdblfinder` | 3 (scDblFinder) |
 | `run_qc_report` (on the sample dict) | 2 |
 | `run_samples_integration` | merge, 4, 5 (Harmony) |
-| `run_seurat_clustering` | 6 |
+| `run_samples_clustering` | 6 |
 | `find_all_markers` | 8 |
 | `methods_text` | 10 |
 
 `run_samples_integration` uses Seurat v3 variable
 genes and Harmony with the Seurat `HarmonyIntegration` settings;
-`run_seurat_clustering` computes resolutions 0.1 to 0.9. The code is
+`run_samples_clustering` (default `method='seurat'`) computes resolutions 0.1 to 0.9. The code is
 [README quick start 3](../README.md#quick-start-3--seven-calls-for-automation).
 Use the step-by-step calls when a step needs other settings.
 

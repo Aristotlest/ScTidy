@@ -7509,7 +7509,7 @@
   "sc_workflow": {
     "public": {
       "run_samples_integration": "data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False, **removed",
-      "run_seurat_clustering": "data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False"
+      "run_samples_clustering": "data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False"
     },
     "private": [
       "_warn",
@@ -7524,7 +7524,10 @@
       "_percentage_feature_set",
       "_commit",
       "_record",
-      "_resolution_grid"
+      "_resolution_grid",
+      "_resolution_values",
+      "_usable_dims",
+      "_scanpy_clustering"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -7544,6 +7547,9 @@
       "sc_cell_cycle": [
         "CC_GENES_2019",
         "score_cell_cycle"
+      ],
+      "sc_clustering": [
+        "run_clustering"
       ],
       "sc_integration": [
         "_copy_uns",
@@ -7571,7 +7577,7 @@
     },
     "top_level_functions": {
       "run_samples_integration": "run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False, **removed)",
-      "run_seurat_clustering": "run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False)"
+      "run_samples_clustering": "run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)"
     }
   },
   "scanpy_workflow": {

@@ -622,6 +622,26 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `plot_qc_overview` gains `sqrt_columns=('pct_mt',)`: these columns are drawn on a square-root axis with raw-value ticks (histogram/density, scatter axes and the colour bar), so a few cells with high `pct_mt` no longer squeeze the bulk of cells against zero. Display only: cutoffs, filtering and subtitles stay on the raw scale. Columns in `log_columns`, absent columns and columns with negative values keep their scale; `sqrt_columns=None` restores the R raw-scale drawing.
 - Rule: the `plot_qc_overview` figure has three rows: (1) the metric distributions on the decision/display scale, (2) the same distributions on the raw scale (`<metric> (raw scale)`), for reading cutoffs in raw units before a manual `obj.subset(cells="nFeature_RNA > 200")`, and (3) grey scatters `scatter_x` vs `scatter_y` and `scatter_x` vs `color_column`, the latter with a least-squares line on the drawn axes and Pearson r / Spearman rho. The first scatter is no longer coloured by `color_column`. Cutoff lines in the scatters use the colours of the distribution panels (red, or one colour per batch).
 
+### `run_seurat_clustering` renamed to `run_samples_clustering` with `method` (2026-12-08, user request)
+
+- `run_samples_clustering(data, *, method='seurat', ...)` replaces `run_seurat_clustering`, named in
+  line with `run_samples_integration`. The old name is removed, not aliased (user decision; it was
+  public in 0.3.3).
+- `method='seurat'` is the former function unchanged (same defaults, outputs and labels).
+  `method='scanpy'` calls `sc_clustering.run_clustering` on a private copy with `n_pcs=dims`; no step
+  is reimplemented and the result equals a direct `run_clustering` call with the same arguments.
+- Shared arguments keep the Seurat names (`dims`, the resolution grid, `default_resolution`,
+  `umap_min_dist`). Defaults that differ by route are `None` in the signature and resolved per
+  route: `umap_min_dist` 0.3 / 0.5. `n_neighbors` (15), `spread` (1.0) and `cluster_method`
+  ('leiden') belong to the scanpy route and raise with `method='seurat'` instead of being ignored.
+- Both routes use `random_seed=42` (user decision); `run_clustering` itself keeps its default 0.
+- Both routes set the active identity the same way (last resolution or `default_resolution`; a
+  value matching none warns) and record `method` in
+  `uns['sctidy']['workflows']['run_samples_clustering']`. `run_clustering` refuses to rerun while
+  one of its own label columns is the active identity; with `overwrite=True` the wrapper clears that
+  stale identity on its private copy first.
+- `run_clustering` and `ScTidyObject.RunClustering` are unchanged.
+
 ### `remove_ambient_rna` on a `ScTidyDict` (2026-12-08, user request)
 
 - Rule: `remove_ambient_rna(data, raw, ...)` (new module `sctidy.sc_ambient_workflow`, top-level `st.remove_ambient_rna`) replaces the helper defined in README quick start 3. It accepts one object or a `{sample_id: object}` mapping and processes every sample separately (one profile and one `rho` per sample), returning a `ScTidyDict` in input order. It only composes `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` and the quick clustering of the README (Seurat LogNormalize, 2000 Seurat HVGs, `max_value=10` scaling, 30 PCs, SNN, Louvain 0.5); the clean-room module is unchanged.

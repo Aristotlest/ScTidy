@@ -3,9 +3,11 @@
 ``run_samples_integration`` mirrors the R helper ``run_seurat_integration`` of the
 user's R scripts (``run_seurat_integration.R``: merge,
 LogNormalize, split-layer VST features, optional cell-cycle scoring, ScaleData
-with regression, PCA, HarmonyIntegration) and ``run_seurat_clustering`` mirrors
-``run_seurat_clustering.R`` (FindNeighbors, FindClusters over a resolution grid,
-RunUMAP). Both only compose existing public ScTidy functions with fixed
+with regression, PCA, HarmonyIntegration) and ``run_samples_clustering`` runs
+the clustering step: ``method='seurat'`` mirrors ``run_seurat_clustering.R``
+(FindNeighbors, FindClusters over a resolution grid, RunUMAP) and
+``method='scanpy'`` runs ``sc_clustering.run_clustering`` (scanpy neighbours,
+Leiden, UMAP). Both only compose existing public ScTidy functions with fixed
 arguments; no step is reimplemented. The R script's optional scDblFinder step is
 not part of the workflow: remove doublets first with ``remove_doublets_scdblfinder``.
 See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
@@ -23,7 +25,7 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
 
-__all__ = ['run_samples_integration', 'run_seurat_clustering']
+__all__ = ['run_samples_integration', 'run_samples_clustering']
 
 _SEED_MAX = 2 ** 31 - 1           # harmony_r and find_snn_clusters accept signed 32-bit seeds
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
@@ -434,36 +436,140 @@ def _resolution_grid(start, end, step):
     return values
 
 
+def _resolution_values(resolutions, start, end, step):
+    if resolutions is None:
+        return _resolution_grid(start, end, step)
+    if isinstance(resolutions, (str, bytes)) or not isinstance(resolutions, Sequence) or not resolutions:
+        raise ValueError('resolutions must be None or a nonempty sequence')
+    values = [_real(v, 'resolution') for v in resolutions]
+    if len(set(values)) != len(values):
+        raise ValueError('resolutions must be unique')
+    return values
+
+
+def _usable_dims(adata, reduction, requested):
+    """(use_rep, n_dims): Seurat ``1:dims`` capped at the reduction width (warns), >= 2."""
+    from sctidy._api_utils import resolve_reduction
+    use_rep = resolve_reduction(adata, reduction)
+    width = np.asarray(adata.obsm[use_rep]).shape[1]
+    n_dims = min(requested, width)
+    if n_dims < requested:
+        _warn(f'Requested dimensions beyond the available {width} dimensions were dropped; using '
+              f'dims: 1:{n_dims}')
+    if n_dims < 2:
+        raise ValueError(f'Not enough dimensions available in reduction: {reduction}')
+    return use_rep, n_dims
+
+
+def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, resolution_end,
+                       resolution_step, random_seed, cluster_prefix, default_resolution,
+                       umap_min_dist, n_neighbors, spread, cluster_method, overwrite, inplace):
+    """``run_samples_clustering(method='scanpy')``: run_clustering on a private copy."""
+    from sctidy._api_utils import cluster_column
+    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_tidy_object import ScTidyObject
+    _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
+    wrapped = isinstance(data, ScTidyObject)
+    adata = data.adata if wrapped else data
+    if not isinstance(adata, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _writable(adata, not inplace)
+    if adata.isbacked:
+        raise ValueError('backed input unsupported; call .to_memory() explicitly')
+    seed = _int(random_seed, 'random_seed', 0, _SEED_MAX)
+    requested = _int(dims, 'dims', 1)
+    min_dist = _real(umap_min_dist, 'umap_min_dist')
+    if cluster_prefix is not None:
+        _name(cluster_prefix, 'cluster_prefix')
+    if cluster_method not in ('leiden', 'louvain'):
+        raise ValueError(f"cluster_method must be 'leiden' or 'louvain', not {cluster_method!r}")
+    values = _resolution_values(resolutions, resolution_start, resolution_end, resolution_step)
+    default = None if default_resolution is None else _real(default_resolution, 'default_resolution', False)
+    n = adata.n_obs
+    if n < 4:
+        raise ValueError("method='scanpy' requires at least four cells")
+    neighbors = min(15, n - 1) if n_neighbors is None else n_neighbors
+    use_rep, n_dims = _usable_dims(adata, reduction, requested)
+    columns = [cluster_column('scanpy', cluster_method, v, prefix=cluster_prefix) for v in values]
+    candidate = _private_copy(adata)
+    root = candidate.uns.get('sctidy')
+    if overwrite and isinstance(root, dict) and isinstance(root.get('defaults'), dict) \
+            and root['defaults'].get('idents') in columns:
+        # An earlier run made one of these columns the active identity; it is replaced below.
+        root['defaults'] = {k: v for k, v in root['defaults'].items() if k != 'idents'}
+    candidate = run_clustering(candidate, reduction=reduction, resolutions=values, n_pcs=n_dims,
+                               cluster_method=cluster_method, cluster_prefix=cluster_prefix,
+                               n_neighbors=neighbors, min_dist=min_dist, spread=spread,
+                               random_seed=seed, overwrite=overwrite)
+    identity = columns[-1]
+    selected = 'unset'
+    if default is not None:
+        matches = [c for v, c in zip(values, columns) if abs(v - default) <= 1e-10]
+        if len(matches) == 1:
+            identity = selected = matches[0]
+        else:
+            _warn(f'Requested default_resolution not found: {default!r}')
+            selected = 'not_found'
+    ScTidyObject(candidate, validate=False).SetIdents(identity, inplace=True)
+    config = dict(method='scanpy', config_version='1.0', use_rep=use_rep, dims_requested=requested,
+                  n_dims=int(n_dims), n_neighbors=int(neighbors), resolutions=values,
+                  cluster_columns=columns, algorithm=cluster_method, random_seed=seed,
+                  cluster_prefix='unset' if cluster_prefix is None else cluster_prefix,
+                  umap_min_dist=min_dist, umap_spread=float(spread),
+                  default_resolution='unset' if default is None else default,
+                  default_column=selected, idents=identity)
+    _record(candidate, 'run_samples_clustering', config)
+    if inplace:
+        return _commit(data, adata, candidate, wrapped)
+    return ScTidyObject(candidate, validate=False) if wrapped else candidate
+
+
+_METHODS = ('seurat', 'scanpy')
+#: Arguments of the scanpy route only (``method='scanpy'``).
+_SCANPY_ONLY = ('n_neighbors', 'spread', 'cluster_method')
+
+
 @single_threaded
-def run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None,
-                          resolution_start=0.1, resolution_end=0.9, resolution_step=0.1,
-                          random_seed=42, cluster_prefix=None, default_resolution=None,
-                          umap_min_dist=0.3, overwrite=False, inplace=False):
-    """Seurat FindNeighbors, FindClusters over a resolution grid and RunUMAP in one call.
+def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30,
+                           resolutions=None, resolution_start=0.1, resolution_end=0.9,
+                           resolution_step=0.1, random_seed=42, cluster_prefix=None,
+                           default_resolution=None, umap_min_dist=None, n_neighbors=None,
+                           spread=None, cluster_method=None, overwrite=False, inplace=False):
+    """Neighbour graph, clusters over a resolution grid and UMAP in one call (Seurat or Scanpy route).
 
-    Mirrors ``run_seurat_clustering.R`` with existing ScTidy functions:
-    ``build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))`` (graphs
-    ``obsp['snn']`` and ``obsp['snn_nn']``), ``find_snn_clusters`` (Louvain,
-    ``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
-    dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist,
-    random_seed)`` into ``obsm['X_umap']``. ``dims`` is Seurat ``1:dims``;
-    dimensions beyond the reduction width are dropped with a warning, and
-    fewer than two remaining raise, as in R.
+    ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing ScTidy
+    functions: ``build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))``
+    (graphs ``obsp['snn']`` and ``obsp['snn_nn']``), ``find_snn_clusters``
+    (Louvain, ``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
+    dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist, random_seed)``
+    into ``obsm['X_umap']``. Label columns are ``seurat_louvain_res_<r>``.
 
-    Label columns follow ``find_snn_clusters``: ``seurat_louvain_res_<r>``
-    (``r`` from ``_api_utils.format_resolution``, e.g. ``seurat_louvain_res_0_5``),
-    with ``cluster_prefix`` prepended when given (R ``RNA_snn_res.0.5``; R's
-    ``cluster_prefix`` renames, here it prefixes). AnnData has no Seurat
-    ``Idents``; the active identity is the ScTidy registry entry
-    ``uns['sctidy']['defaults']['idents']`` (``ScTidyObject.SetIdents``). As
-    after Seurat ``FindClusters`` it is the last resolution column, or the
-    ``default_resolution`` column when that matches one resolution within
-    1e-10; a ``default_resolution`` that matches none warns, as in R.
+    ``method='scanpy'`` runs ``sc_clustering.run_clustering`` on the same
+    reduction and dimensions: scanpy neighbours (``n_neighbors``, default 15) in
+    ``obsp['connectivities']``/``obsp['distances']``, igraph Leiden (or Louvain
+    with ``cluster_method='louvain'``) for every resolution, and scanpy UMAP
+    (``umap_min_dist`` default 0.5, ``spread`` default 1.0) into ``obsm['X_umap']``.
+    Label columns are ``scanpy_leiden_res_<r>`` (``scanpy_louvain_res_<r>``).
+    ``run_clustering`` itself (default seed 0) stays available for its other
+    options; here both routes use ``random_seed=42``.
+
+    ``r`` comes from ``_api_utils.format_resolution`` (``seurat_louvain_res_0_5``);
+    ``cluster_prefix`` is prepended when given. ``dims`` is Seurat ``1:dims``:
+    dimensions beyond the reduction width are dropped with a warning, and fewer
+    than two remaining raise. The active identity
+    (``uns['sctidy']['defaults']['idents']``, ``ScTidyObject.SetIdents``) is the
+    last resolution column, or the ``default_resolution`` column when that matches
+    one resolution within 1e-10; a ``default_resolution`` that matches none warns,
+    as in R. Arguments of one route only raise for the other route.
 
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned) with at least three cells.
+        AnnData or ScTidyObject (same type returned) with at least three cells (four for
+        ``method='scanpy'``).
+    method : default 'seurat'
+        ``'seurat'`` (SNN graph, Seurat Louvain, Seurat RunUMAP) or ``'scanpy'`` (scanpy
+        neighbours, igraph Leiden/Louvain, scanpy UMAP).
     reduction : default 'pca_harmony'
         Lowercase reduction name (``'pca_harmony'`` reads ``obsm['X_pca_harmony']``).
     dims : default 30
@@ -478,31 +584,56 @@ def run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions
     resolution_step : default 0.1
         Positive grid step.
     random_seed : default 42
-        Integer in [0, 2**31-1] for FindClusters and UMAP.
+        Integer in [0, 2**31-1] for graph, clustering and UMAP.
     cluster_prefix : default None
         Optional prefix prepended to the label columns (R renames the columns instead).
     default_resolution : default None
         Resolution whose labels become the active identity (match within 1e-10); a value matching
         none warns, as in R; ``None`` keeps the last resolution.
-    umap_min_dist : default 0.3
-        Positive UMAP ``min.dist``.
+    umap_min_dist : default None
+        Positive UMAP ``min_dist``; ``None`` uses 0.3 (``'seurat'``) or 0.5 (``'scanpy'``).
+    n_neighbors : default None
+        ``method='scanpy'`` only: integer in [2, n_cells-1]; ``None`` uses ``min(15, n_cells -
+        1)``.
+    spread : default None
+        ``method='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses 1.0.
+    cluster_method : default None
+        ``method='scanpy'`` only: ``'leiden'`` or ``'louvain'``; ``None`` uses ``'leiden'``.
     overwrite : default False
-        Bool; allow replacing existing graphs, label columns and UMAP.
+        Bool; allow replacing existing graphs, label columns and UMAP of an earlier run.
     inplace : default False
         Bool; modify and return ``data``.
 
     Returns
     -------
-    Object of the input type with ``obsp['snn']``/``obsp['snn_nn']``, one categorical label column
-    per resolution, ``obsm['X_umap']``, the active identity, and a record in
-    ``uns['sctidy']['workflows']['run_seurat_clustering']``.
+    Object of the input type with the neighbour graph, one categorical label column per resolution,
+    ``obsm['X_umap']``, the active identity, and a record in
+    ``uns['sctidy']['workflows']['run_samples_clustering']`` (``method`` included).
 
     Examples
     --------
-    >>> from sctidy.sc_workflow import run_seurat_clustering
-    >>> adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
+    >>> from sctidy.sc_workflow import run_samples_clustering
+    >>> adata = run_samples_clustering(adata, method='seurat', reduction='pca_harmony', dims=30, default_resolution=0.5)
     """
-    from sctidy._api_utils import cluster_column, resolve_reduction
+    if not isinstance(method, str) or method not in _METHODS:
+        raise ValueError(f"method must be 'seurat' or 'scanpy', not {method!r}")
+    if method == 'seurat':
+        given = [k for k, v in (('n_neighbors', n_neighbors), ('spread', spread),
+                                ('cluster_method', cluster_method)) if v is not None]
+        if given:
+            raise ValueError(f"{', '.join(given)} apply to method='scanpy' only")
+    min_dist = (0.3 if method == 'seurat' else 0.5) if umap_min_dist is None else umap_min_dist
+    if method == 'scanpy':
+        return _scanpy_clustering(
+            data, reduction=reduction, dims=dims, resolutions=resolutions,
+            resolution_start=resolution_start, resolution_end=resolution_end,
+            resolution_step=resolution_step, random_seed=random_seed, cluster_prefix=cluster_prefix,
+            default_resolution=default_resolution, umap_min_dist=min_dist, n_neighbors=n_neighbors,
+            spread=1.0 if spread is None else spread,
+            cluster_method='leiden' if cluster_method is None else cluster_method,
+            overwrite=overwrite, inplace=inplace)
+    umap_min_dist = min_dist
+    from sctidy._api_utils import cluster_column
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
     from sctidy.sc_tidy_object import ScTidyObject
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
@@ -518,26 +649,12 @@ def run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions
     min_dist = _real(umap_min_dist, 'umap_min_dist')
     if cluster_prefix is not None:
         _name(cluster_prefix, 'cluster_prefix')
-    if resolutions is None:
-        values = _resolution_grid(resolution_start, resolution_end, resolution_step)
-    else:
-        if isinstance(resolutions, (str, bytes)) or not isinstance(resolutions, Sequence) or not resolutions:
-            raise ValueError('resolutions must be None or a nonempty sequence')
-        values = [_real(v, 'resolution') for v in resolutions]
-        if len(set(values)) != len(values):
-            raise ValueError('resolutions must be unique')
+    values = _resolution_values(resolutions, resolution_start, resolution_end, resolution_step)
     default = None if default_resolution is None else _real(default_resolution, 'default_resolution', False)
     n = adata.n_obs
     if n < 3:
         raise ValueError('At least three cells are required for neighbors and UMAP.')
-    use_rep = resolve_reduction(adata, reduction)
-    width = np.asarray(adata.obsm[use_rep]).shape[1]
-    n_dims = min(requested, width)
-    if n_dims < requested:
-        _warn(f'Requested dimensions beyond the available {width} dimensions were dropped; using '
-              f'dims: 1:{n_dims}')
-    if n_dims < 2:
-        raise ValueError(f'Not enough dimensions available in reduction: {reduction}')
+    use_rep, n_dims = _usable_dims(adata, reduction, requested)
     candidate = _private_copy(adata)
     build_snn_graph(candidate, reduction=reduction, n_dims=n_dims, k_param=min(20, n - 1),
                     overwrite=overwrite, inplace=True)
@@ -564,7 +681,7 @@ def run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions
                   umap_n_neighbors=int(min(30, n - 1)), umap_min_dist=min_dist,
                   default_resolution='unset' if default is None else default,
                   default_column=selected, idents=identity)
-    _record(candidate, 'run_seurat_clustering', config)
+    _record(candidate, 'run_samples_clustering', {'method': 'seurat', **config})
     if inplace:
         return _commit(data, adata, candidate, wrapped)
     return ScTidyObject(candidate, validate=False) if wrapped else candidate

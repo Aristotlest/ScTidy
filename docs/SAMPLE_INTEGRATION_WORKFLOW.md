@@ -1,8 +1,9 @@
-# Sample integration and Seurat clustering workflow
+# Sample integration and clustering workflow
 
-`sctidy.sc_workflow` provides two one-call wrappers that mirror the R helpers
-`run_seurat_integration()` (`run_seurat_integration.R`) and `run_seurat_clustering()`
-(`run_seurat_clustering.R`). Each wrapper only calls existing public ScTidy functions with fixed
+`sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, which mirrors the R
+helper `run_seurat_integration()` (`run_seurat_integration.R`), and `run_samples_clustering`, whose
+`method='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
+`method='scanpy'` route runs `sc_clustering.run_clustering`. Each wrapper only calls existing public ScTidy functions with fixed
 arguments; no step is reimplemented, so the numerical behaviour and validation status of every step is
 that of the underlying function (see [VALIDATION.md](VALIDATION.md)). The wrappers themselves have not
 been compared end to end with the R scripts.
@@ -13,11 +14,13 @@ to `run_samples_integration`.
 
 ```python
 from sctidy.sc_doublets import remove_doublets_scdblfinder
-from sctidy.sc_workflow import run_samples_integration, run_seurat_clustering
+from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
 
 cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # ScTidyDict
 adata = run_samples_integration(cleaned, source='layer:counts')
-adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
+adata = run_samples_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
+# Scanpy route: neighbours, Leiden and UMAP from sc_clustering.run_clustering
+adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resolution=0.5)
 ```
 
 ## `run_samples_integration`
@@ -48,7 +51,12 @@ Differences from the R script:
   `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError`.
 - Nothing is saved and no plots are drawn.
 
-## `run_seurat_clustering`
+## `run_samples_clustering`
+
+The Python name was `run_seurat_clustering` up to ScTidy 0.3.3; it was renamed (2026-12-08) when
+the Scanpy route was added, and the old name was removed.
+
+### `method='seurat'` (default)
 
 `build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))`, `find_snn_clusters` (Louvain,
 `random_seed`) over every resolution and `run_seurat_umap(n_neighbors=min(30, n_cells - 1),
@@ -65,6 +73,19 @@ identity is stored as the ScTidy default (`uns['sctidy']['defaults']['idents']`,
 
 The kNN search is exact (Seurat `nn.method = 'rann'`); UMAP coordinates are computed with umap-learn
 and are not bitwise uwot output.
+
+### `method='scanpy'`
+
+`sc_clustering.run_clustering` on the leading `dims` columns of the same reduction (`n_pcs=dims`
+after the same width check): scanpy neighbours (`n_neighbors`, default `min(15, n_cells - 1)`) in
+`obsp['connectivities']`/`obsp['distances']`, igraph Leiden for every resolution (or multilevel
+Louvain with `cluster_method='louvain'`), and scanpy UMAP (`umap_min_dist` default 0.5, `spread`
+default 1.0) in `obsm['X_umap']`. Label columns are `[<cluster_prefix>_]scanpy_leiden_res_<r>`. The
+result equals a direct `run_clustering` call with the same arguments (tested). Two choices differ
+from calling `run_clustering` directly: the seed is `random_seed=42` (`run_clustering` defaults to
+0), and the active identity is set as in the Seurat route (last resolution or
+`default_resolution`) without an extra identity column. `n_neighbors`, `spread` and
+`cluster_method` apply to this route only and raise with `method='seurat'`.
 
 ## Records
 

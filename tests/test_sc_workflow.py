@@ -1,4 +1,4 @@
-"""Synthetic contracts for sc_workflow (run_samples_integration, run_seurat_clustering)."""
+"""Synthetic contracts for sc_workflow (run_samples_integration, run_samples_clustering)."""
 import warnings
 
 import anndata as ad
@@ -11,7 +11,7 @@ pytest.importorskip('scanpy')
 
 from sctidy.sc_cell_cycle import CC_GENES_2019
 from sctidy.sc_tidy_object import ScTidyObject
-from sctidy.sc_workflow import run_samples_integration, run_seurat_clustering
+from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
 
 FEATURES = 100
 
@@ -121,7 +121,7 @@ def test_single_sample_copies_pca_with_warning_and_clusters_end_to_end():
     assert out.obsm['X_pca_harmony'] is not out.obsm['X_pca']
     record = out.uns['sctidy']['workflows']['run_samples_integration']
     assert record['harmony'] == 'copy_of_pca' and record['hvg_batch_combine'] == 'none'
-    clustered = _quiet(run_seurat_clustering, out, dims=20, resolutions=[0.3, 0.8],
+    clustered = _quiet(run_samples_clustering, out, dims=20, resolutions=[0.3, 0.8],
                        default_resolution=0.3)
     for column in ('seurat_louvain_res_0_3', 'seurat_louvain_res_0_8'):
         assert isinstance(clustered.obs[column].dtype, pd.CategoricalDtype)
@@ -152,15 +152,15 @@ def test_clustering_equals_building_blocks_and_records():
     for column in ('seurat_louvain_res_0_4', 'seurat_louvain_res_0_9'):
         pd.testing.assert_series_equal(got.obs[column], b.obs[column])
     np.testing.assert_array_equal(got.obsm['X_umap'], b.obsm['X_umap'])
-    record = got.uns['sctidy']['workflows']['run_seurat_clustering']
-    assert record['n_dims'] == 50 and record['dims_requested'] == 60
+    record = got.uns['sctidy']['workflows']['run_samples_clustering']
+    assert record['method'] == 'seurat' and record['n_dims'] == 50 and record['dims_requested'] == 60
     assert record['idents'] == 'seurat_louvain_res_0_9' and record['default_column'] == 'unset'
 
 
 def _quiet_clustering(data, **kwargs):
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='.*(Tensorflow|deprecated).*')
-        return run_seurat_clustering(data, **kwargs)
+        return run_samples_clustering(data, **kwargs)
 
 
 def test_resolution_grid_prefix_and_missing_default_resolution():
@@ -169,7 +169,7 @@ def test_resolution_grid_prefix_and_missing_default_resolution():
     with pytest.warns(UserWarning, match='default_resolution not found'):
         got = _quiet_clustering(integrated, dims=10, resolution_start=0.2, resolution_end=0.6,
                                 resolution_step=0.2, cluster_prefix='harmony', default_resolution=0.5)
-    record = got.uns['sctidy']['workflows']['run_seurat_clustering']
+    record = got.uns['sctidy']['workflows']['run_samples_clustering']
     assert record['resolutions'] == [0.2, 0.4, 0.6]
     assert record['cluster_columns'] == [f'harmony_seurat_louvain_res_0_{d}' for d in (2, 4, 6)]
     assert record['default_column'] == 'not_found' and record['idents'] == 'harmony_seurat_louvain_res_0_6'
@@ -260,10 +260,10 @@ def test_methods_text_describes_both_wrappers():
     out = _quiet(run_samples_integration, _adata(('s1', 's2')), source='layer:counts',
                  variable_feature_count=FEATURES)
     clustered = _quiet_clustering(out, dims=10, resolutions=[0.5])
-    assert list(get_history(clustered)['function']) == ['run_samples_integration', 'run_seurat_clustering']
+    assert list(get_history(clustered)['function']) == ['run_samples_integration', 'run_samples_clustering']
     text = methods_text(clustered)
     assert 'ScTidy run_samples_integration' in text and 'harmony 2.1.0' in text
-    assert 'ScTidy run_seurat_clustering' in text and 'variable_feature_count=100' in text
+    assert 'ScTidy run_samples_clustering' in text and 'variable_feature_count=100' in text
 
 
 @pytest.mark.parametrize('kwargs, error, match', [
@@ -311,20 +311,27 @@ def test_integration_rejects_missing_batches_and_bad_input():
     (dict(umap_min_dist=0), 'umap_min_dist'),
     (dict(cluster_prefix='a b'), 'cluster_prefix'),
     (dict(reduction='X_pca'), 'reduction'),
+    (dict(method='harmony'), 'method'),
+    (dict(method='Seurat'), 'method'),
+    (dict(n_neighbors=10), "method='scanpy' only"),
+    (dict(spread=1.0, cluster_method='leiden'), "spread, cluster_method apply to method='scanpy'"),
+    (dict(method='scanpy', cluster_method='slm'), 'cluster_method'),
+    (dict(method='scanpy', n_neighbors=1), 'n_neighbors'),
+    (dict(method='scanpy', umap_min_dist=2.0), 'min_dist'),
 ])
 def test_clustering_validation(kwargs, match):
     a = _adata(('s1',), per=30)
     a.obsm['X_pca_harmony'] = np.random.default_rng(0).normal(size=(a.n_obs, 5))
     a.obsm['X_pca'] = a.obsm['X_pca_harmony'].copy()
     with pytest.raises((ValueError, KeyError), match=match):
-        run_seurat_clustering(a, **kwargs)
+        run_samples_clustering(a, **kwargs)
 
 
 def test_clustering_needs_two_dims():
     a = _adata(('s1',), per=30)
     a.obsm['X_pca_harmony'] = np.ones((a.n_obs, 1))
     with pytest.warns(UserWarning, match='beyond'), pytest.raises(ValueError, match='Not enough dimensions'):
-        run_seurat_clustering(a, dims=5)
+        run_samples_clustering(a, dims=5)
 
 
 def test_cleaned_sample_dict_input_and_no_doublet_step():
@@ -351,3 +358,70 @@ def test_removed_doublet_arguments_point_to_remove_doublets_scdblfinder(old):
         run_samples_integration(_adata(('s1',), per=30), source='layer:counts', **old)
     with pytest.raises(TypeError, match='unexpected keyword'):
         run_samples_integration(_adata(('s1',), per=30), source='layer:counts', bogus=1)
+
+
+# --------------------------------------------------------------------------- method='scanpy'
+def _scanpy_input(per=60):
+    a = _adata(('s1', 's2'), per=per)
+    a.obsm['X_pca_harmony'] = np.random.default_rng(3).normal(size=(a.n_obs, 12))
+    return a
+
+
+def test_scanpy_route_equals_run_clustering_and_records():
+    from sctidy.sc_clustering import run_clustering
+    a = _scanpy_input()
+    before = a.copy()
+    got = _quiet_clustering(a, method='scanpy', dims=10, resolutions=[0.3, 0.8],
+                            default_resolution=0.3)
+    ref = _quiet(run_clustering, a, reduction='pca_harmony', resolutions=[0.3, 0.8], n_pcs=10,
+                 n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=42)
+    for column in ('scanpy_leiden_res_0_3', 'scanpy_leiden_res_0_8'):
+        pd.testing.assert_series_equal(got.obs[column], ref.obs[column])
+    np.testing.assert_array_equal(got.obsm['X_umap'], ref.obsm['X_umap'])
+    assert (got.obsp['connectivities'] != ref.obsp['connectivities']).nnz == 0
+    assert got.uns['sctidy']['defaults']['idents'] == 'scanpy_leiden_res_0_3'
+    record = got.uns['sctidy']['workflows']['run_samples_clustering']
+    assert record['method'] == 'scanpy' and record['algorithm'] == 'leiden'
+    assert record['random_seed'] == 42 and record['n_dims'] == 10 and record['n_neighbors'] == 15
+    assert record['umap_min_dist'] == 0.5 and record['idents'] == 'scanpy_leiden_res_0_3'
+    assert 'X_umap' not in a.obsm and 'sctidy' not in a.uns          # input untouched
+    assert list(a.obs.columns) == list(before.obs.columns)
+
+
+def test_scanpy_route_louvain_prefix_wrapper_inplace_and_rerun():
+    a = _scanpy_input(per=40)
+    obj = ScTidyObject(a, validate=False)
+    out = _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
+                            cluster_prefix='harmony', inplace=True)
+    assert out is obj and 'harmony_scanpy_louvain_res_0_5' in obj.obs
+    assert obj.uns['sctidy']['defaults']['idents'] == 'harmony_scanpy_louvain_res_0_5'
+    with pytest.raises(ValueError):
+        _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
+                          cluster_prefix='harmony')
+    again = _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
+                              cluster_prefix='harmony', overwrite=True)
+    pd.testing.assert_series_equal(again.obs['harmony_scanpy_louvain_res_0_5'],
+                                   obj.obs['harmony_scanpy_louvain_res_0_5'])
+    assert again.uns['sctidy']['defaults']['idents'] == 'harmony_scanpy_louvain_res_0_5'
+
+
+def test_scanpy_route_dims_warning_and_methods_text():
+    from sctidy.history import get_history, methods_text
+    a = _scanpy_input(per=40)
+    with pytest.warns(UserWarning, match='beyond the available 12'):
+        got = _quiet_clustering(a, method='scanpy', dims=30, resolutions=[0.5])
+    assert got.uns['sctidy']['workflows']['run_samples_clustering']['n_dims'] == 12
+    assert list(get_history(got)['function']) == ['run_samples_clustering']
+    text = methods_text(got)
+    assert 'Scanpy k-nearest-neighbour graph with the Leiden algorithm' in text
+    assert "method='scanpy'" in text and 'ScTidy run_samples_clustering' in text
+    seurat = _quiet_clustering(a, dims=10, resolutions=[0.5])
+    assert 'ports of Seurat FindNeighbors' in methods_text(seurat)
+
+
+def test_old_name_is_gone():
+    import sctidy
+    import sctidy.sc_workflow as workflow
+    assert not hasattr(workflow, 'run_seurat_clustering')
+    with pytest.raises(AttributeError):
+        sctidy.run_seurat_clustering

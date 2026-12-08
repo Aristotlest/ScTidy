@@ -7311,7 +7311,7 @@ adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.
 
 ### `sctidy.sc_workflow`
 
-Seurat v5 style sample integration and clustering wrappers mirroring the R scripts `run_seurat_integration.R` and `run_seurat_clustering.R`; every step is an existing ScTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
+Seurat v5 style sample integration (mirroring the R script `run_seurat_integration.R`) and clustering with a Seurat route (mirroring `run_seurat_clustering.R`) or a Scanpy route (`sc_clustering.run_clustering`); every step is an existing ScTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
 
 #### `run_samples_integration`
 
@@ -7349,37 +7349,41 @@ from sctidy.sc_workflow import run_samples_integration
 integrated = run_samples_integration(cleaned, source='layer:counts')
 ```
 
-#### `run_seurat_clustering`
+#### `run_samples_clustering`
 
 ```python
-run_seurat_clustering(data, *, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=0.3, overwrite=False, inplace=False)
+run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)
 ```
 
-Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` Louvain over a resolution grid (`find_snn_clusters`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`) in one call. Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. Label columns are `[<cluster_prefix>_]seurat_louvain_res_<r>`; the active identity (`uns['sctidy']['defaults']['idents']`, `ScTidyObject.SetIdents`) is the last resolution column, or the `default_resolution` column.
+Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` Louvain (`find_snn_clusters`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_louvain_res_<r>`. `method='scanpy'`: `sc_clustering.run_clustering` on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; igraph Leiden, or Louvain with `cluster_method='louvain'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_leiden_res_<r>`. Both routes use `random_seed=42` (`run_clustering` alone defaults to 0). Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `ScTidyObject.SetIdents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
 
 | Parameter | Default | Description |
 |---|---|---|
-| `data` | — | AnnData or ScTidyObject (same type returned) with at least three cells. |
+| `data` | — | AnnData or ScTidyObject (same type returned) with at least three cells (four for `method='scanpy'`). |
+| `method` | `'seurat'` | `'seurat'` (SNN graph, Seurat Louvain, Seurat RunUMAP) or `'scanpy'` (scanpy neighbours, igraph Leiden/Louvain, scanpy UMAP). |
 | `reduction` | `'pca_harmony'` | Lowercase reduction name (`'pca_harmony'` reads `obsm['X_pca_harmony']`). |
 | `dims` | `30` | Positive integer; the leading `dims` columns are used (Seurat `dims = 1:dims`). |
 | `resolutions` | `None` | Optional explicit sequence of unique positive resolutions; `None` builds the R grid from `resolution_start`, `resolution_end` and `resolution_step`. |
 | `resolution_start` | `0.1` | Nonnegative first resolution of the grid (zero is dropped). |
 | `resolution_end` | `0.9` | Last resolution of the grid (>= `resolution_start`). |
 | `resolution_step` | `0.1` | Positive grid step. |
-| `random_seed` | `42` | Integer in [0, 2**31-1] for FindClusters and UMAP. |
+| `random_seed` | `42` | Integer in [0, 2**31-1] for graph, clustering and UMAP. |
 | `cluster_prefix` | `None` | Optional prefix prepended to the label columns (R renames the columns instead). |
 | `default_resolution` | `None` | Resolution whose labels become the active identity (match within 1e-10); a value matching none warns, as in R; `None` keeps the last resolution. |
-| `umap_min_dist` | `0.3` | Positive UMAP `min.dist`. |
-| `overwrite` | `False` | Bool; allow replacing existing graphs, label columns and UMAP. |
+| `umap_min_dist` | `None` | Positive UMAP `min_dist`; `None` uses 0.3 (`'seurat'`) or 0.5 (`'scanpy'`). |
+| `n_neighbors` | `None` | `method='scanpy'` only: integer in [2, n_cells-1]; `None` uses `min(15, n_cells - 1)`. |
+| `spread` | `None` | `method='scanpy'` only: positive UMAP spread (>= `umap_min_dist`); `None` uses 1.0. |
+| `cluster_method` | `None` | `method='scanpy'` only: `'leiden'` or `'louvain'`; `None` uses `'leiden'`. |
+| `overwrite` | `False` | Bool; allow replacing existing graphs, label columns and UMAP of an earlier run. |
 | `inplace` | `False` | Bool; modify and return `data`. |
 
-**Returns:** Object of the input type with `obsp['snn']`/`obsp['snn_nn']`, one categorical label column per resolution, `obsm['X_umap']`, the active identity, and a record in `uns['sctidy']['workflows']['run_seurat_clustering']`.
+**Returns:** Object of the input type with the neighbour graph, one categorical label column per resolution, `obsm['X_umap']`, the active identity, and a record in `uns['sctidy']['workflows']['run_samples_clustering']` (`method` included).
 
 **Example:**
 
 ```python
-from sctidy.sc_workflow import run_seurat_clustering
-adata = run_seurat_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
+from sctidy.sc_workflow import run_samples_clustering
+adata = run_samples_clustering(adata, method='seurat', reduction='pca_harmony', dims=30, default_resolution=0.5)
 ```
 
 ### `sctidy.sc_subcluster`

@@ -161,7 +161,7 @@ TEMPLATES = {
                            'with a native port of R harmony 2.1.0 RunHarmony with Seurat '
                            'HarmonyIntegration settings', ('scanpy', 'scikit-misc'),
                            SEURAT + ('harmony_korsunsky2019',)),
-    'seurat_clustering': ('Cells were clustered with ports of Seurat FindNeighbors (shared-nearest-'
+    'samples_clustering': ('Cells were clustered with ports of Seurat FindNeighbors (shared-nearest-'
                           'neighbour graph) and FindClusters (Louvain modularity optimisation over a '
                           'grid of resolutions), and a UMAP embedding was computed following Seurat '
                           'RunUMAP', ('umap-learn',), SEURAT),
@@ -312,7 +312,7 @@ _MEMBERS = {
     'seurat_integration': ('run_seurat_integration', 'ScTidyObject.IntegrateLayers'),
     'fastmnn': ('run_fastmnn',),
     'sample_integration': ('run_samples_integration',),
-    'seurat_clustering': ('run_seurat_clustering',),
+    'samples_clustering': ('run_samples_clustering',),
     'cell_cycle': ('score_cell_cycle', 'ScTidyObject.CellCycleScoring'),
     'module_score': ('add_module_score', 'ScTidyObject.AddModuleScore'),
     'ucell': ('add_ucell_score', 'score_ucell_bulk'),
@@ -406,8 +406,9 @@ KEY_PARAMETERS = {
     'sample_integration': ('batch_column', 'mitochondrial_pattern',
                            'variable_feature_count', 'exclude_genes', 'run_cell_cycle',
                            'regress_variables', 'harmony_lambda', 'random_seed'),
-    'seurat_clustering': ('reduction', 'dims', 'resolutions', 'resolution_start', 'resolution_end',
-                          'resolution_step', 'random_seed', 'umap_min_dist'),
+    'samples_clustering': ('method', 'reduction', 'dims', 'resolutions', 'resolution_start',
+                           'resolution_end', 'resolution_step', 'random_seed', 'umap_min_dist',
+                           'n_neighbors', 'spread', 'cluster_method'),
     'fastmnn': ('batch_column', 'reduction', 'features', 'k', 'prop_k', 'cos_norm', 'n_dist', 'n_comps',
                 'weights', 'merge_order', 'auto_merge', 'min_batch_skip', 'nn_method'),
     'cell_cycle': ('species', 'n_bins', 'random_seed'),
@@ -509,6 +510,16 @@ HARMONY_R = ('The embedding was integrated across batches with a native port of 
              'RunHarmony', (), ('harmony_korsunsky2019',))
 
 
+# run_samples_clustering(method='scanpy'): sc_clustering.run_clustering route.
+SAMPLES_CLUSTERING_SCANPY = ('Cells were clustered on a Scanpy k-nearest-neighbour graph with the '
+                             'Leiden algorithm over a grid of resolutions, and a UMAP embedding was '
+                             'computed with Scanpy', ('scanpy', 'igraph', 'umap-learn'), ())
+SAMPLES_CLUSTERING_SCANPY_LOUVAIN = ('Cells were clustered on a Scanpy k-nearest-neighbour graph with '
+                                     'igraph multilevel Louvain community detection over a grid of '
+                                     'resolutions, and a UMAP embedding was computed with Scanpy',
+                                     ('scanpy', 'igraph', 'umap-learn'), ())
+
+
 def _flavour_template(category, params):
     """Opening for a non-default flavour of ``category``, else None."""
     if category == 'normalisation' and params.get('flavor') == 'seurat':
@@ -523,6 +534,9 @@ def _flavour_template(category, params):
         return HARMONY_R
     if category == 'leiden' and params.get('cluster_method') == 'louvain':
         return TEMPLATES['louvain']  # igraph multilevel Louvain, not Scanpy Leiden
+    if category == 'samples_clustering' and params.get('method') == 'scanpy':
+        return SAMPLES_CLUSTERING_SCANPY_LOUVAIN if params.get('cluster_method') == 'louvain' \
+            else SAMPLES_CLUSTERING_SCANPY
     return None
 
 # category -> execution parameters (otherwise plumbing) that change the numerical
