@@ -794,8 +794,9 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     batch_summary_table (None without batch_column) and plots {scatter, violin,
     density, before, after} (plotnine). before/after are dicts: 'all' pools all
     samples as in R, plus one QC overview per sample ({sample_id: figure}, that
-    sample's cutoffs, before and after on shared axes). pct_mt is drawn on a
-    square-root axis labelled in percent (display only). R's printed preview
+    sample's cutoffs, before and after on shared axes), each one row: the
+    raw-scale metric panels (pct_mt x axis cut to the bulk of cells), the QC
+    scatter and the linear-fit scatter (display only). R's printed preview
     (``verbose``) and file outputs (output_directory/prefix/save_plot/
     save_table/plot size) are not part of this API: use preview_qc_mad and
     save explicitly.
@@ -854,8 +855,9 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     pools all samples on shared axes, followed by one entry per ``batch_column`` level as ``str``
     (one entry keyed ``sample_name`` when ``batch_column`` is ``None``; ``after[sample_id]`` is
     ``None`` for a sample with no cells left), drawn with that sample's cutoffs and with
-    before/after on shared axes. A sample named ``'all'`` raises ``ValueError``. ``pct_mt`` is
-    drawn on a square-root axis in all overviews. For a mapping: ``obj_filtered`` is a
+    before/after on shared axes. A sample named ``'all'`` raises ``ValueError``. Each overview is
+    one row of panels; the ``pct_mt`` distribution x axis is cut to the bulk of cells and
+    ``pct_mt`` is on a square-root axis in the scatter. For a mapping: ``obj_filtered`` is a
     ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in input order, ``outlier_cells`` a ``ScTidyDict``
     ``{sample_id: [cell IDs]}``, ``summary_table`` has one row per sample,
     ``qc_table``/``thresholds``/``batch_summary_table`` are the per-sample tables stacked in input
@@ -979,7 +981,7 @@ def _qc_overview_setup(obs, look):
     # nCount_*/nFeature_* are drawn on log10(x + 1) also with fixed thresholds (display only), as in R.
     logged = list(dict.fromkeys(list(look['log_columns']) + [c for c in columns
                                                              if re.match(r'^n(Count|Feature)_', c)]))
-    # pct_mt is drawn on a square-root axis (display only), the same in every figure.
+    # pct_mt: square-root axis in the scatter, cut x range in its distribution (display only).
     root = _sqrt_display(obs, ['pct_mt'], logged)
     shared = dict(qc_columns=metrics, log_columns=logged, sqrt_columns=root,
                   scatter_x=look['scatter_x'], scatter_y=look['scatter_y'])
@@ -987,8 +989,11 @@ def _qc_overview_setup(obs, look):
 
 
 def _qc_limits(obs, thresholds, setup):
-    from sctidy.sc_qc_plotting import _overview_limits
-    return _overview_limits(obs, setup['columns'], setup['log'], thresholds, setup['sqrt'])
+    """Shared before/after axes: plotted-scale limits and the raw-unit long-tail zoom."""
+    from sctidy.sc_qc_plotting import _overview_limits, _overview_raw_limits
+    return dict(metric_limits=_overview_limits(obs, setup['columns'], setup['log'], thresholds,
+                                               setup['sqrt']),
+                raw_limits=_overview_raw_limits(obs, setup['sqrt'], thresholds))
 
 
 def _qc_pooled_plots(a, after, plot_table, thresholds, sample_name, setup, look):
@@ -1006,10 +1011,10 @@ def _qc_pooled_plots(a, after, plot_table, thresholds, sample_name, setup, look)
     lim = _qc_limits(a.obs, thresholds, setup)
     plots['before'] = {'all': plot_qc_overview(
         a, title=f'{sample_name}: before QC', thresholds=thresholds, batch_column=batch_column,
-        metric_limits=lim, **setup['shared'])}
+        **lim, **setup['shared'])}
     plots['after'] = {'all': plot_qc_overview(
         after, title=f'{sample_name}: after QC', thresholds=thresholds, batch_column=batch_column,
-        metric_limits=lim, **setup['shared'])}
+        **lim, **setup['shared'])}
     return plots
 
 
@@ -1025,10 +1030,10 @@ def _qc_group_overviews(plots, a, after, thresholds, groups, setup):
         sample_before = a[in_before]
         lim = _qc_limits(sample_before.obs, own, setup)
         plots['before'][sid] = plot_qc_overview(
-            sample_before, title=f'{sid}: before QC', thresholds=own, metric_limits=lim,
+            sample_before, title=f'{sid}: before QC', thresholds=own, **lim,
             **setup['shared'])
         plots['after'][sid] = (plot_qc_overview(
-            after[in_after], title=f'{sid}: after QC', thresholds=own, metric_limits=lim,
+            after[in_after], title=f'{sid}: after QC', thresholds=own, **lim,
             **setup['shared']) if in_after.any() else None)
 
 

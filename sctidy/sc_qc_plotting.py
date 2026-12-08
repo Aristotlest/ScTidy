@@ -310,6 +310,28 @@ def _overview_limits(obs, columns, log_columns=(), thresholds=None, sqrt_columns
     return out
 
 
+def _overview_raw_limits(obs, columns, thresholds=None):
+    """Raw-unit x range for long-tailed columns: up to max(Q3 + 3 IQR, finite cutoffs) plus 5%,
+    never beyond the data and cutoffs; (min, max) when nothing is cut. Display only."""
+    thr = _overview_thresholds(thresholds)
+    out = {}
+    for column in [c for c in columns if c in obs]:
+        v = pd.to_numeric(obs[column], errors='coerce').to_numpy(dtype=float, na_value=np.nan)
+        v = v[np.isfinite(v)]
+        if not v.size:
+            continue
+        sel = thr.metric == column
+        cuts = np.concatenate([thr.lower[sel].to_numpy(float), thr.upper[sel].to_numpy(float)])
+        cuts = cuts[np.isfinite(cuts)]
+        lo = float(min(v.min(), cuts.min())) if cuts.size else float(v.min())
+        full = float(max(v.max(), cuts.max())) if cuts.size else float(v.max())
+        q1, q3 = np.quantile(v, [.25, .75])
+        want = max(float(q3 + 3. * (q3 - q1)), float(cuts.max()) if cuts.size else -np.inf)
+        hi = want + .05 * (want - lo)
+        out[column] = (lo, hi) if lo < hi < full else (lo, full)
+    return out
+
+
 def _fmt(v):
     return 'none' if pd.isna(v) else f'{v:.4g}'
 
@@ -318,39 +340,40 @@ def _fmt(v):
 def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'),
         log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None,
         batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt',
-        title=None, metric_limits=None, bins=50, point_size=.3, point_alpha=.5):
-    """R plot_qc_overview: QC distributions with cutoffs plus scatters in one figure (three rows).
+        title=None, metric_limits=None, raw_limits=None, bins=50, point_size=.3, point_alpha=.5):
+    """R plot_qc_overview: QC distributions with cutoffs plus scatters in one row.
 
-    Row 1: one panel per QC metric with a histogram and density curve (one
-    density curve per batch with ``batch_column``) and dashed cutoff lines;
-    subtitle ``cutoff <lower> to <upper>`` (``per-batch cutoffs`` with several
-    rows) and ``outside k of n (p%)`` for the valid cells. ``log_columns`` are
-    drawn on log10(x + 1), the scale of the MAD decision; ``sqrt_columns``
-    (default ``pct_mt``) on a square-root axis labelled in raw units, so the
-    bulk of cells is not squeezed against zero by a few high values. Row 2: the
-    same panels on the raw scale (``<metric> (raw scale)``), to read cutoffs in
-    raw units for a manual ``obj.subset(cells="nFeature_RNA > 200")``. Row 3:
-    grey scatters of ``scatter_x`` vs ``scatter_y`` and of ``scatter_x`` vs
-    ``color_column``, the latter with a least-squares line on the drawn axes
-    and Pearson r / Spearman rho in the subtitle. Cutoff lines are red, or
-    coloured per batch as the density curves when thresholds are per batch.
-    Cutoffs are always given on the raw scale; transformed axes are display
-    only (R draws one raw-scale row and colours the first scatter). Read-only.
-    plotnine has no ``plot_annotation``: the figure title and cell count are the
-    title of the first scatter panel.
+    One panel per QC metric on the raw scale (``<metric> (raw scale)``) with a
+    histogram and density curve (one density curve per batch with
+    ``batch_column``) and dashed cutoff lines; subtitle ``cutoff <lower> to
+    <upper>`` (``per-batch cutoffs`` with several rows) and ``outside k of n
+    (p%)`` for the valid cells. For ``sqrt_columns`` (default ``pct_mt``) the x
+    axis ends at max(Q3 + 3 IQR, cutoffs) plus 5%, so a few high values do not
+    squeeze the bulk of cells against zero; the histogram bins cover that range,
+    the density uses all cells and the x label gives the number of cells beyond
+    the axis. Then grey scatters of ``scatter_x`` vs ``scatter_y`` (titled with
+    ``title`` and the cell count) and of ``scatter_x`` vs ``color_column``, the
+    latter with a least-squares line on the drawn axes and Pearson r / Spearman
+    rho in the subtitle; scatter axes use log10(x + 1) for ``log_columns`` and a
+    square-root axis with raw-unit ticks for ``sqrt_columns``. Cutoff lines are
+    red, or coloured per batch as the density curves when thresholds are per
+    batch. Cutoffs are always given on the raw scale; transformed axes are
+    display only (R draws the distributions on the log scale and colours the
+    first scatter). Read-only.
 
     Parameters
     ----------
     data : required
         ``AnnData`` or ``ScTidyObject`` with the QC metrics in ``obs``.
     qc_columns : default ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
-        Sequence of unique numeric obs columns, one top-row panel each.
+        Sequence of unique numeric obs columns, one raw-scale distribution panel each.
     log_columns : default ('nFeature_RNA', 'nCount_RNA')
-        Columns drawn on log10(x + 1).
+        Columns drawn on log10(x + 1) in the scatters.
     sqrt_columns : default ('pct_mt',)
-        Columns drawn on a square-root axis with raw-value tick labels; ignored for columns in
-        ``log_columns``, absent from ``obs`` or with negative values. ``None`` or ``()`` keeps the
-        raw scale.
+        Long-tailed columns: drawn on a square-root axis with raw-value tick labels in the
+        scatters, and their distribution panel x axis is cut at max(Q3 + 3 IQR, cutoffs) plus 5%;
+        ignored for columns in ``log_columns``, absent from ``obs`` or with negative values.
+        ``None`` or ``()`` keeps the raw scale and the full range.
     thresholds : default None
         ``None`` (no lines), the ``thresholds`` table returned by ``filter_qc_mad`` /
         ``run_qc_report``, or ``{metric: (min, max)}`` on the raw scale (``None`` = no bound).
@@ -367,9 +390,13 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
     title : default None
         Optional figure title (shown with the cell count above the first scatter).
     metric_limits : default None
-        Optional ``{column: (min, max)}`` axis ranges on the plotted scale, used to share axes
-        between a before and an after figure; the raw-scale row uses the same ranges converted back
-        to raw units.
+        Optional ``{column: (min, max)}`` axis ranges on the plotted (scatter) scale, used to share
+        axes between a before and an after figure; distribution panels not in ``raw_limits`` use
+        the same ranges converted back to raw units.
+    raw_limits : default None
+        Optional ``{column: (min, max)}`` x ranges of the distribution panels in raw units, to
+        share the cut range of ``sqrt_columns`` between a before and an after figure; ``None`` cuts
+        ``sqrt_columns`` from this figure's data and cutoffs.
     bins : default 50
         Positive number of histogram bins.
     point_size : default 0.3
@@ -379,8 +406,9 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
 
     Returns
     -------
-    plotnine composition (``Stack`` of three rows), sized ``(max(4 * n_metrics + 1, 9), 11.5)``
-    inches; change it with ``fig & plotnine.theme(figure_size=(w, h))``.
+    plotnine composition (``Beside``, one row: the metric panels then the scatters), sized ``(4.4 *
+    n_panels (+ 1 with batch_column), 4.6)`` inches; change it with ``fig &
+    plotnine.theme(figure_size=(w, h))``.
 
     Examples
     --------
@@ -408,6 +436,8 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
     if metric_limits is not None and not isinstance(metric_limits, dict):
         raise ValueError('metric_limits must be None or a dict of (min, max)')
     metric_limits = metric_limits or {}
+    if raw_limits is not None and not isinstance(raw_limits, dict):
+        raise ValueError('raw_limits must be None or a dict of (min, max)')
     if title is not None and not isinstance(title, str):
         raise ValueError('title must be None or one string')
     obs = a.obs
@@ -445,8 +475,13 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
             lim = (v.min(), v.max()) if v.size else None
         return None if lim is None else _sqrt_breaks(*lim)
 
-    def raw_limits(column):
-        # metric_limits are on the plotted scale; invert them for the raw-scale row.
+    zoom = (_overview_raw_limits(obs, sqrt_columns, thresholds) if raw_limits is None
+            else {k: tuple(float(x) for x in v) for k, v in raw_limits.items()})
+
+    def raw_range(column):
+        # Raw-unit x range: raw_limits / the long-tail zoom, else metric_limits converted back.
+        if column in zoom:
+            return zoom[column]
         lim = metric_limits.get(column)
         if lim is None:
             return None
@@ -455,16 +490,19 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
             return tuple(10. ** lim - 1.)
         return tuple(lim ** 2) if column in sqrt_columns else tuple(lim)
 
-    def metric_panel(column, legend, raw=False):
-        # raw=True: the same panel on the untransformed scale, to read cutoffs in raw units.
+    def metric_panel(column, legend):
+        # Distribution on the raw scale, cutoffs in raw units.
         values = obs[column].to_numpy(dtype=float, na_value=np.nan)
-        shown = (lambda v: np.asarray(v, dtype=float)) if raw else (lambda v: plotted(column, v))
-        df = pd.DataFrame({'value': shown(values)})
+        df = pd.DataFrame({'value': values})
         th = thr[thr.metric == column].reset_index(drop=True)
+        lim = raw_range(column)
+        # Zoomed (long-tailed) columns: bins span the drawn range, the density still uses all cells.
+        width = (dict(binwidth=(lim[1] - lim[0]) / bins, boundary=lim[0])
+                 if column in zoom and lim[1] > lim[0] else dict(bins=int(bins)))
         if batch is None:
             p = (ggplot(df, aes('value'))
-                 + geom_histogram(aes(y=after_stat('density')), bins=int(bins), fill='#CCCCCC',
-                                  color='none', na_rm=True)
+                 + geom_histogram(aes(y=after_stat('density')), fill='#CCCCCC', color='none',
+                                  na_rm=True, **width)
                  + geom_density(color='#3C5488', size=.7, na_rm=True))
         else:
             df['batch'] = pd.Categorical(batch, categories=batch_levels)
@@ -486,7 +524,7 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
             n_valid, n_out = int(valid.sum()), int(outside.sum())
             subtitle = (f'{cutoff}\noutside {n_out} of {n_valid} '
                         f'({100. * n_out / n_valid if n_valid else 0.:.1f}%)')
-            lines = pd.DataFrame({'x': shown(np.concatenate([th.lower, th.upper])),
+            lines = pd.DataFrame({'x': np.concatenate([th.lower, th.upper]).astype(float),
                                   'batch': list(th.batch) * 2})
             lines = lines[np.isfinite(lines.x)]
             if len(lines):
@@ -497,14 +535,15 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
                     p = p + geom_vline(lines, aes(xintercept='x'), color=_CUT_COLOR, linetype='dashed', size=.6)
         if (~valid).any():
             subtitle += f'; missing {int((~valid).sum())}'
-        lim = raw_limits(column) if raw else metric_limits.get(column)
+        xlabel = column
         if lim is not None:
             p = p + coord_cartesian(xlim=lim)
-        ticks = sqrt_ticks(column, df['value']) if column in sqrt_columns and not raw else None
-        if ticks is not None:
-            p = p + scale_x_continuous(breaks=ticks[0], labels=ticks[1])
-        p = p + theme_classic() + labs(title=f'{column} (raw scale)' if raw else column, subtitle=subtitle,
-                                       x=column if raw else axis_label(column), y='Density')
+            with np.errstate(invalid='ignore'):
+                beyond = int((values > lim[1]).sum())
+            if column in zoom and beyond:
+                xlabel = f'{column} (axis cut at {_fmt(lim[1])}; {beyond} cells beyond)'
+        p = p + theme_classic() + labs(title=f'{column} (raw scale)', subtitle=subtitle,
+                                       x=xlabel, y='Density')
         return p if legend else p + theme(legend_position='none')
 
     def cut_lines(column):
@@ -526,7 +565,7 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
         r = stats.pearsonr(ok.x, ok.y)[0]
         rho = stats.spearmanr(ok.x, ok.y)[0]
         return (float(intercept), float(slope)), \
-            f'linear fit on the drawn axes\nPearson r = {r:.3f}, Spearman \u03c1 = {rho:.3f}, n = {len(ok)}'
+            f'linear fit on the drawn axes, n = {len(ok)}\nPearson r = {r:.3f}, Spearman \u03c1 = {rho:.3f}'
 
     def scatter_panel(x, y, header, fit=False):
         # Grey points; the trend line (fit=True) is the least-squares line on the drawn axes.
@@ -557,13 +596,12 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
 
     last = len(qc_columns) - 1
     legend = [batch is not None and i == last for i in range(len(qc_columns))]
-    top = [metric_panel(c, lg) for c, lg in zip(qc_columns, legend)]
-    raw_row = [metric_panel(c, False, raw=True) for c in qc_columns]
+    metrics = [metric_panel(c, lg) for c, lg in zip(qc_columns, legend)]
     header = f'{title} ({a.n_obs} cells)' if title else f'{a.n_obs} cells'
-    bottom = [scatter_panel(scatter_x, scatter_y, header)]
+    scatters = [scatter_panel(scatter_x, scatter_y, header)]
     if color_column is not None and color_column not in (scatter_x, scatter_y):
-        bottom.append(scatter_panel(scatter_x, color_column, None, fit=True))
-    row = lambda panels: reduce(lambda l, r: l | r, panels)
-    fig = row(top) / row(raw_row) / row(bottom)
-    # Composition size comes from the plots' theme; override with ``fig & theme(figure_size=...)``.
-    return fig & theme(figure_size=(max(4. * len(top) + 1., 9.), 11.5))
+        scatters.append(scatter_panel(scatter_x, color_column, None, fit=True))
+    panels = metrics + scatters
+    fig = reduce(lambda l, r: l | r, panels)
+    # One row; override the size with ``fig & theme(figure_size=...)``.
+    return fig & theme(figure_size=(4.4 * len(panels) + (1. if batch is not None else 0.), 4.6))
