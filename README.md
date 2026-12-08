@@ -291,30 +291,31 @@ The plotting functions are imported from their modules:
 | GSEA running score | `plot_preranked_gsea_gene` | `sctidy.gsea_plotting` |
 | Gene–score correlation | `plot_gene_score_correlation` | `sctidy.gene_score_correlation_plotting` |
 
-For example, after the quick start:
+A `prepare_*` function returns the plot data, which carries its plot functions as methods:
+`prepare_seurat_umap(...).plot_umap()` is `plot_umap(prepare_seurat_umap(...))`, and `.plot()`
+draws the default one. Dict results come back as `sctidy_plot_dict`, tables as
+`sctidy_plot_table` (a `pandas.DataFrame`), so the data can be inspected before drawing; a plot
+method that does not fit the data raises an error naming the one that does
+([`sctidy.plot_data`](docs/FUNCTIONS.md#sctidyplot_data)). For example, after the quick start:
 
 ```python
-from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
-from sctidy.sc_embedding_plotting import plot_umap, prepare_seurat_umap
+from sctidy.sc_dotplot import prepare_seurat_dotplot
+from sctidy.sc_embedding_plotting import prepare_seurat_umap
 from sctidy.sc_qc_plotting import plot_qc_overview
 
 plot_qc_overview(samples["donorA"]).save("qc_donorA.png", dpi=150)
-umap = plot_umap(
-    prepare_seurat_umap(
-        clustered,
-        reduction="umap",
-        cell_type_column="seurat_louvain_res_0_5",
-    )
-)
+umap = prepare_seurat_umap(
+    clustered,
+    reduction="umap",
+    cell_type_column="seurat_louvain_res_0_5",
+).plot_umap()
 umap.save("umap.png", width=6, height=6, dpi=150)
-dots = plot_dotplot(
-    prepare_seurat_dotplot(
-        clustered,
-        source="layer:lognorm",
-        cell_type_column="seurat_louvain_res_0_5",
-        features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],
-    )
-)
+dots = prepare_seurat_dotplot(
+    clustered,
+    source="layer:lognorm",
+    cell_type_column="seurat_louvain_res_0_5",
+    features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],
+).plot_dotplot()
 dots.save("dotplot.png", width=6, height=4, dpi=150)
 ```
 

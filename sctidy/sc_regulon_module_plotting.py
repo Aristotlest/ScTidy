@@ -6,6 +6,7 @@ import pandas as pd
 from sctidy._r_hclust import DIST_METHODS, LINKAGE_METHODS, r_dist, r_hclust, r_linkage_name
 from sctidy._threads import single_threaded
 from sctidy._checks import _whole_number as _whole  # noqa: F401  (shared helper)
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
 def _names(value, name):
@@ -42,6 +43,7 @@ def _module_palette(color_palette):
     return colors
 
 
+@plot_data
 @single_threaded
 def prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None,
         group_order=None, cluster_number=None, cluster_columns=False,
@@ -91,7 +93,9 @@ def prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None,
     -------
     ``pandas.DataFrame`` (copy of ``module_result``) with an added boolean ``selected`` column and
     ordered categorical ``cell_group``. ``attrs`` adds ``module_plot_group_order``,
-    ``module_plot_regulon_order`` and ``cluster_columns``.
+    ``module_plot_regulon_order`` and ``cluster_columns``. For a user call it is a
+    ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------

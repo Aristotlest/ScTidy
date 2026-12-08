@@ -1429,6 +1429,286 @@ class sctidy_object:
         return plot_clustree_overlay(prepared, **plot_options)
 
     @single_threaded
+    def prepare_seurat_umap(self, *, reduction='umap', cell_type_column=None, features=None,
+                            source=None, split_by=None, split_levels=None, filter_unassigned=False,
+                            order=True, facet_column=None):
+        """UMAP plot data for this object; draw it with ``.plot_umap()``.
+
+        Parameters
+        ----------
+        reduction : default 'umap'
+            Lowercase reduction name (``'umap'`` reads ``obsm['X_umap']``); the first two
+            dimensions are used.
+        cell_type_column : default None
+            Categorical ``obs`` column to colour by; exactly one of this and ``features`` is
+            required.
+        features : default None
+            One feature name (continuous colouring) or a sequence of names, which returns one
+            prepared panel per feature.
+        source : default None
+            Required for gene features: ``'X'``, ``'raw'`` or ``'layer:<key>'``; ``'obs'`` reads a
+            numeric ``obs`` column.
+        split_by : default None
+            ``obs`` column defining facet panels; ``True`` means ``'sample_id'``. Split labels of
+            selected cells must be non-missing and non-empty.
+        split_levels : default None
+            Panels to keep and their order (requires ``split_by``); otherwise first appearance or
+            ``facet_column`` levels.
+        filter_unassigned : default False
+            Bool; exclude missing/empty categories instead of labelling them ``'unassigned'``.
+        order : default True
+            Bool; for continuous features, sort cells by value so higher values are drawn last.
+        facet_column : default None
+            Categorical ``obs`` column with non-missing labels; sets ``split_by`` to it (a given
+            ``split_by`` must match) and orders panels by its levels.
+
+        Returns
+        -------
+        ``sctidy_plot_dict`` (the ``prepare_seurat_umap`` result).
+
+        Examples
+        --------
+        >>> fig = obj.prepare_seurat_umap(cell_type_column='seurat_louvain_res_0_5').plot_umap()
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.sc_embedding_plotting import prepare_seurat_umap
+        return make_plot_data(prepare_seurat_umap(
+            self, reduction=reduction, cell_type_column=cell_type_column, features=features,
+            source=source, split_by=split_by, split_levels=split_levels,
+            filter_unassigned=filter_unassigned, order=order, facet_column=facet_column),
+            'prepare_seurat_umap')
+
+    @single_threaded
+    def prepare_seurat_dotplot(self, *, source, cell_type_column, features=None,
+                               additional_features=None, group_order=None, input_scale='log1p',
+                               scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True,
+                               facet_column=None, feature_label=None):
+        """Dot-plot table for this object; draw it with ``.plot_dotplot()``.
+
+        Parameters
+        ----------
+        source : required
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` with non-negative expression on the declared
+            ``input_scale``.
+        cell_type_column : required
+            ``obs`` column with group labels; string groups are ordered by C-locale sort,
+            categorical groups by category order.
+        features : default None
+            Sequence of feature IDs, or a mapping panel name -> feature IDs (named panels);
+            duplicates are removed as R ``unique()``.
+        additional_features : default None
+            Extra feature IDs; with named panels they form a final panel named ``''``.
+        group_order : default None
+            Groups to keep, in order; other groups (and cells with missing labels) are dropped with
+            a warning before aggregation. Without it, missing labels are rejected.
+        input_scale : default 'log1p'
+            ``'log1p'`` or ``'linear'``.
+        scale : default True
+            Bool; standardise ``log1p(avg_exp)`` per gene across groups. Skipped with a warning
+            when only one group/combination is retained.
+        scale_min : default 0
+            Lower clip of the scaled colour value; must be below ``scale_max``.
+        scale_max : default 2.5
+            Upper clip of the scaled colour value.
+        sort_by_percent : default True
+            Bool; order features (within panels) by decreasing maximum ``pct_exp``.
+        facet_column : default None
+            Optional categorical ``obs`` column with non-missing labels; summaries are computed per
+            observed group x facet combination (column ``plot_facet``).
+        feature_label : default None
+            Optional column on the source feature axis used as display text (``feature_label``
+            column; blank falls back to the ID, duplicates get an `` [ID]`` suffix).
+
+        Returns
+        -------
+        ``sctidy_plot_table`` (the ``prepare_seurat_dotplot`` result).
+
+        Examples
+        --------
+        >>> fig = obj.prepare_seurat_dotplot(source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E', 'MS4A1']).plot_dotplot()
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.sc_dotplot import prepare_seurat_dotplot
+        return make_plot_data(prepare_seurat_dotplot(
+            self, source=source, cell_type_column=cell_type_column, features=features,
+            additional_features=additional_features, group_order=group_order,
+            input_scale=input_scale, scale=scale, scale_min=scale_min, scale_max=scale_max,
+            sort_by_percent=sort_by_percent, facet_column=facet_column,
+            feature_label=feature_label), 'prepare_seurat_dotplot')
+
+    @single_threaded
+    def prepare_seurat_violin(self, *, source, features, groupby, group_order=None,
+                              facet_column=None):
+        """Violin-plot table for this object; draw it with ``.plot_seurat_violin()``.
+
+        Parameters
+        ----------
+        source : required
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` for genes, or ``'obs'`` for numeric metadata
+            features.
+        features : required
+            Feature IDs (or ``obs`` column names with ``source='obs'``); must differ from
+            ``groupby``.
+        groupby : required
+            ``obs`` column with group labels (whitespace stripped; empty labels excluded). Groups
+            are sorted.
+        group_order : default None
+            Groups to place first in this order; others follow.
+        facet_column : default None
+            Optional categorical ``obs`` column (non-missing labels) added as ``facet_value``.
+
+        Returns
+        -------
+        ``sctidy_plot_table`` (the ``prepare_seurat_violin`` result).
+
+        Examples
+        --------
+        >>> fig = obj.prepare_seurat_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_seurat_violin()
+        """
+        from sctidy.expression_violin import prepare_seurat_violin
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        return make_plot_data(prepare_seurat_violin(
+            self, source=source, features=features, groupby=groupby, group_order=group_order,
+            facet_column=facet_column), 'prepare_seurat_violin')
+
+    @single_threaded
+    def prepare_seurat_spatial(self, *, coordinate_key=None, coordinate_columns=None,
+                               cell_type_column=None, features=None, source=None, split_by=None,
+                               max_cell_count=200000, random_seed=42, order=False,
+                               library_column=None, image_mapping=None, facet_column=None,
+                               visium=None):
+        """Spatial plot data for this object; draw it with ``.plot_spatial()``.
+
+        Parameters
+        ----------
+        coordinate_key : default None
+            ``obsm`` key whose first two columns are x then y. Exactly one of ``coordinate_key`` or
+            ``coordinate_columns`` is required. With ``visium``, must hold full-resolution pixel
+            coordinates (column, row).
+        coordinate_columns : default None
+            Two ``obs`` column names (x then y).
+        cell_type_column : default None
+            ``obs`` column for a categorical colour plot. Exactly one of ``cell_type_column`` or
+            ``features`` is required.
+        features : default None
+            Feature name or list of names for continuous colour plots; one panel per feature.
+        source : default None
+            Required with ``features``: ``'X'``, ``'raw'``, ``'layer:<key>'`` or ``'obs'`` (read
+            features as numeric ``obs`` columns). Must be ``None`` for categorical plots.
+        split_by : default None
+            Optional ``obs`` column whose values define facets (missing values kept in a final "NA"
+            facet); levels are categories, or sorted labels for strings.
+        max_cell_count : default 200000
+            Positive integer; when there are more observations, this many are sampled with the
+            R-compatible RNG. ``None`` disables sampling.
+        random_seed : default 42
+            Integer in 0..2147483647 for the sampling RNG.
+        order : default False
+            Bool stored in the result; when ``True``, drawing stably sorts points by feature value.
+            Rejected on the Visium path.
+        library_column : default None
+            ``obs`` column of library IDs; used together with ``image_mapping`` for multiple
+            libraries/images.
+        image_mapping : default None
+            Mapping ``{image_id: {'library', 'coordinate_unit', 'y_direction' ('up'/'down'),
+            optional 'image', 'image_extent'}}`` covering every observed library; coordinates are
+            never transformed or combined.
+        facet_column : default None
+            Categorical ``obs`` column with nonmissing nonblank labels; sets ``split_by`` to this
+            column (a given ``split_by`` must match) and orders facets by its levels.
+        visium : default None
+            Dict ``{'library_id': key of uns['spatial'], 'image_scale': 'lowres' or 'hires',
+            'pt_size_factor': ...}`` selecting the native Seurat image path for one Visium library;
+            ``order`` and ``image_mapping`` are rejected there.
+
+        Returns
+        -------
+        ``sctidy_plot_dict`` (the ``prepare_seurat_spatial`` result).
+
+        Examples
+        --------
+        >>> fig = obj.prepare_seurat_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatial()
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.sc_spatial_plotting import prepare_seurat_spatial
+        return make_plot_data(prepare_seurat_spatial(
+            self, coordinate_key=coordinate_key, coordinate_columns=coordinate_columns,
+            cell_type_column=cell_type_column, features=features, source=source,
+            split_by=split_by, max_cell_count=max_cell_count, random_seed=random_seed,
+            order=order, library_column=library_column, image_mapping=image_mapping,
+            facet_column=facet_column, visium=visium), 'prepare_seurat_spatial')
+
+    @single_threaded
+    def prepare_clustree_overlay(self, *, prefix='seurat_louvain_res_', reduction='umap',
+                                 components=(0, 1), library_column=None):
+        """Clustree overlay data for this object; draw it with ``.plot_clustree_overlay()``.
+
+        Parameters
+        ----------
+        prefix : default 'seurat_louvain_res_'
+            Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
+            matches ``find_snn_clusters``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy route). At
+            least two are required.
+        reduction : default 'umap'
+            Embedding name (``'umap'`` reads ``obsm['X_umap']``).
+        components : default (0, 1)
+            Two zero-based embedding components used as x and y.
+        library_column : default None
+            Optional ``obs`` column checked to contain exactly one non-missing library; ``None``
+            means the caller asserts a single library.
+
+        Returns
+        -------
+        ``sctidy_plot_dict`` (the ``prepare_clustree_overlay`` result).
+
+        Examples
+        --------
+        >>> fig = obj.prepare_clustree_overlay(prefix='seurat_louvain_res_').plot_clustree_overlay()
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.sc_clustree_plotting import prepare_clustree_overlay
+        return make_plot_data(prepare_clustree_overlay(
+            self, prefix=prefix, reduction=reduction, components=components,
+            library_column=library_column), 'prepare_clustree_overlay')
+
+    @single_threaded
+    def prepare_seurat_cell_type_percentage(self, groupby='sample_id', cell_type_column='celltype',
+                                            *, group_order=None, cell_type_order=None,
+                                            facet_column=None):
+        """Cell-type percentages from this object's ``obs``; draw with
+        ``.plot_cell_type_percentage()``.
+
+        Parameters
+        ----------
+        groupby : default 'sample_id'
+            Non-empty name of the grouping column (bars).
+        cell_type_column : default 'celltype'
+            Non-empty name of the cell-type column (stack categories).
+        group_order : default None
+            Optional non-empty unique string(s) moved to the front of the group levels (otherwise
+            first-appearance order); unobserved names are ignored.
+        cell_type_order : default None
+            Same as ``group_order``, for cell-type levels.
+        facet_column : default None
+            Optional existing column of non-missing, non-blank labels used as facets; levels follow
+            category order for categoricals, otherwise first appearance.
+
+        Returns
+        -------
+        ``sctidy_plot_dict`` (the ``prepare_seurat_cell_type_percentage`` result).
+
+        Examples
+        --------
+        >>> fig = obj.prepare_seurat_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
+        """
+        from sctidy.plot_data import _make_plot_data as make_plot_data
+        from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
+        return make_plot_data(prepare_seurat_cell_type_percentage(
+            self._adata.obs, groupby, cell_type_column, group_order=group_order,
+            cell_type_order=cell_type_order, facet_column=facet_column),
+            'prepare_seurat_cell_type_percentage')
+
+    @single_threaded
     def transfer_cell_labels(self, source, *, columns, overwrite=True,
                            unmatched='keep', source_only='error',
                            missing_labels='error', inplace=False,

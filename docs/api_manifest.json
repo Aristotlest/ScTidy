@@ -2448,6 +2448,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
@@ -2831,6 +2834,9 @@
       ],
       "overrepresentation": [
         "_gene_sets"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "tidy_table": [
         "_real_values",
@@ -3299,6 +3305,9 @@
       "monocle2_smooth": [
         "_design",
         "fit_monocle2_gene_trends"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ]
     },
     "top_level_functions": {
@@ -3584,6 +3593,9 @@
     "internal_from_imports": {
       "_threads": [
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "sc_regulon_heatmap": [
         "_facet_factor"
@@ -3932,6 +3944,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_regulon_io": [
         "_ids",
         "_numeric"
@@ -4199,6 +4214,45 @@
       "disable_pipeline": "disable_pipeline(shell=None)",
       "pipeline_enabled": "pipeline_enabled(shell=None)"
     }
+  },
+  "plot_data": {
+    "public": {
+      "sctidy_plot_dict": {
+        "kind": "class",
+        "constructor": "self, *args, prepared_by, **kwargs",
+        "methods": {
+          "native": "self"
+        },
+        "props": []
+      },
+      "sctidy_plot_table": {
+        "kind": "class",
+        "constructor": null,
+        "methods": {
+          "native": "self"
+        },
+        "props": [
+          "_constructor"
+        ]
+      }
+    },
+    "private": [
+      "_plot_paths",
+      "_draw",
+      "_PlotMethods",
+      "_plot_method",
+      "_rebuild_dict",
+      "_rebuild_table",
+      "_make_plot_data",
+      "_from_package",
+      "_plot_data_decorator"
+    ],
+    "internal_from_imports": {
+      "sc_tidy_dict": [
+        "sctidy_dict"
+      ]
+    },
+    "top_level_functions": {}
   },
   "preranked_gsea": {
     "public": {
@@ -5090,6 +5144,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_annotation_transfer": [
         "_native"
       ],
@@ -5171,6 +5228,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_embedding_plotting": [
         "_colors",
         "_facet_values"
@@ -5203,6 +5263,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "sc_embedding_plotting": [
         "_facet_values"
@@ -5316,6 +5379,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "sc_regulon_io": [
         "_positive_int"
@@ -6102,6 +6168,9 @@
         "_facet_labels",
         "_facet_levels"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_qc_filter": [
         "_r_fixed_thresholds",
         "_r_levels",
@@ -6213,6 +6282,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ],
       "sc_annotation_transfer": [
         "_native"
@@ -6387,6 +6459,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_regulon_heatmap": [
         "_facet_factor"
       ],
@@ -6495,6 +6570,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "plot_data": [
+        "_plot_data_decorator"
       ]
     },
     "top_level_functions": {
@@ -7092,6 +7170,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "plot_data": [
+        "_plot_data_decorator"
+      ],
       "sc_embedding_plotting": [
         "_facet_values"
       ],
@@ -7245,6 +7326,12 @@
           "summarize_state_expression": "self, *, source, state_values, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000",
           "summarize_cluster_transitions": "self, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1)",
           "plot_clustree_overlay": "self, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None, **plot_options",
+          "prepare_seurat_umap": "self, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None",
+          "prepare_seurat_dotplot": "self, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None",
+          "prepare_seurat_violin": "self, *, source, features, groupby, group_order=None, facet_column=None",
+          "prepare_seurat_spatial": "self, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None",
+          "prepare_clustree_overlay": "self, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None",
+          "prepare_seurat_cell_type_percentage": "self, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None",
           "transfer_cell_labels": "self, source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None",
           "predict_cell_labels": "self, reference, *, label_column, reference_source, query_source, same_scale, scale_description, features=None, n_components=30, n_neighbors=15, min_support=None, min_score_margin=None, max_dense_bytes=268435456, random_seed=42",
           "find_transfer_anchors": "self, reference, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456",
@@ -7350,6 +7437,9 @@
         "run_pca",
         "run_umap"
       ],
+      "expression_violin": [
+        "prepare_seurat_violin"
+      ],
       "gene_score_correlation": [
         "calculate_gene_score_correlation"
       ],
@@ -7370,6 +7460,9 @@
       "monocle3_trajectory": [
         "learn_monocle3_graph",
         "order_monocle3_cells"
+      ],
+      "plot_data": [
+        "_make_plot_data"
       ],
       "sc_anchor_transfer": [
         "find_transfer_anchors"
@@ -7398,10 +7491,19 @@
         "plot_clustree_overlay",
         "prepare_clustree_overlay"
       ],
+      "sc_composition_plotting": [
+        "prepare_seurat_cell_type_percentage"
+      ],
+      "sc_dotplot": [
+        "prepare_seurat_dotplot"
+      ],
       "sc_doublets": [
         "remove_doublets",
         "run_scdblfinder",
         "run_scrublet"
+      ],
+      "sc_embedding_plotting": [
+        "prepare_seurat_umap"
       ],
       "sc_expression_comparison": [
         "summarize_celltype_state_expression",
@@ -7460,6 +7562,9 @@
       "sc_snn_clustering": [
         "build_snn_graph",
         "find_snn_clusters"
+      ],
+      "sc_spatial_plotting": [
+        "prepare_seurat_spatial"
       ],
       "sc_subcluster": [
         "run_subcluster_workflow"

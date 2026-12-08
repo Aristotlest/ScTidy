@@ -1,0 +1,231 @@
+"""Prepared plot data that knows its plot functions: ``prepare_*(...).plot_*()``.
+
+A ``prepare_*`` function returns a ``sctidy_plot_dict`` (a ``sctidy_dict``) or a
+``sctidy_plot_table`` (a ``pandas.DataFrame``) that records which function made it
+and which ``plot_*`` functions draw it. ``prepared.plot_umap(...)`` is
+``plot_umap(prepared, ...)``, ``prepared.plot(...)`` calls the first (default) plot
+function, and a plot method that does not belong to this data raises an error naming
+the ones that do. The data are the same values the function form returns: the dict
+keeps its keys, the table its columns, index, dtypes and ``attrs``, and selecting
+from or copying the table gives a plain ``DataFrame``.
+
+The plot functions of each ``prepare_*`` are listed in ``_PLOTS``; the decorator
+``_plot_data_decorator`` converts the result of a ``prepare_*`` call made from outside the
+package (calls between scTidy modules receive the native result unchanged).
+"""
+import sys
+from functools import wraps
+from importlib import import_module
+
+import pandas as pd
+
+from sctidy.sc_tidy_dict import sctidy_dict
+
+__all__ = ['sctidy_plot_dict', 'sctidy_plot_table']
+
+#: ``prepare_*`` function -> its ``plot_*`` functions as ``'module.function'``; the first is
+#: the default drawn by ``.plot()``.
+_PLOTS = {
+    'prepare_seurat_umap': ('sc_embedding_plotting.plot_umap',),
+    'prepare_seurat_dotplot': ('sc_dotplot.plot_dotplot',),
+    'prepare_seurat_violin': ('expression_violin.plot_seurat_violin',),
+    'prepare_bulk_violin': ('expression_violin.plot_bulk_violin',),
+    'prepare_seurat_spatial': ('sc_spatial_plotting.plot_spatial',),
+    'prepare_clustree_overlay': ('sc_clustree_plotting.plot_clustree_overlay',),
+    'prepare_seurat_cell_type_percentage': ('sc_composition_plotting.plot_cell_type_percentage',),
+    'prepare_qc_plots': ('sc_qc_plotting.plot_qc_metrics', 'sc_qc_plotting.plot_qc_scatter'),
+    'prepare_preranked_gsea_curve': ('gsea_plotting.plot_preranked_gsea_gene',),
+    'prepare_monocle2_pseudotime_heatmap': ('monocle2_heatmap.plot_monocle2_heatmap',),
+    'prepare_monocle2_branched_heatmap': ('monocle2_heatmap.plot_monocle2_heatmap',),
+    'prepare_monocle2_branch_volcano': ('monocle2_volcano_plotting.plot_monocle2_branch_volcano',),
+    'prepare_monocle_trajectory': (
+        'monocle_trajectory_plotting.plot_monocle_trajectory',
+        'monocle_trajectory_plotting.plot_monocle2_trajectory',
+        'monocle_trajectory_plotting.plot_monocle3_trajectory',
+        'pseudotime_composition_plotting.plot_monocle2_pseudotime_composition_breakpoints'),
+    'prepare_pyscenic_auc': ('sc_regulon_auc_plotting.plot_pyscenic_auc',),
+    'prepare_pyscenic_auc_by_group': ('sc_regulon_group_plotting.plot_pyscenic_auc_by_group',),
+    'prepare_pyscenic_modules_heatmap': ('sc_regulon_module_plotting.plot_pyscenic_modules',),
+}
+
+#: Every plot function named in _PLOTS (sorted); each is a method of both plot data types.
+_PLOT_NAMES = tuple(sorted({path.rsplit('.', 1)[1] for paths in _PLOTS.values() for path in paths}))
+
+
+def _plot_paths(prepared_by):
+    try:
+        return _PLOTS[prepared_by]
+    except KeyError:
+        raise ValueError(f'unknown prepare function {prepared_by!r}; one of {sorted(_PLOTS)}') from None
+
+
+def _draw(data, name, args, kwargs):
+    paths = _plot_paths(data.prepared_by)
+    for path in paths:
+        module, function = path.rsplit('.', 1)
+        if function == name:
+            native = data.native()
+            return getattr(import_module(f'sctidy.{module}'), function)(native, *args, **kwargs)
+    names = ', '.join(f'.{p.rsplit(".", 1)[1]}()' for p in paths)
+    raise TypeError(f'{name} does not draw the result of {data.prepared_by}; use {names}')
+
+
+class _PlotMethods:
+    """``plot``, ``plot_functions`` and one ``plot_*`` method per name in _PLOT_NAMES."""
+
+    __slots__ = ()
+
+    @property
+    def plot_functions(self):
+        """Names of the plot functions that draw this data, default first (read only)."""
+        return tuple(p.rsplit('.', 1)[1] for p in _plot_paths(self.prepared_by))
+
+    def plot(self, *args, **kwargs):
+        """Draw with the default plot function (the first of ``plot_functions``)."""
+        return _draw(self, self.plot_functions[0], args, kwargs)
+
+
+def _plot_method(name):
+    def method(self, *args, **kwargs):
+        return _draw(self, name, args, kwargs)
+    method.__name__ = method.__qualname__ = name
+    method.__doc__ = (f'``{name}(self, ...)``; raises ``TypeError`` naming the right method when '
+                      f'``{name}`` does not draw this data.')
+    return method
+
+
+for _name in _PLOT_NAMES:
+    setattr(_PlotMethods, _name, _plot_method(_name))
+del _name
+
+
+class sctidy_plot_dict(_PlotMethods, sctidy_dict):
+    """``sctidy_dict`` returned by a ``prepare_*`` function, with its plot functions as methods.
+
+    The keys and values are those of the function's documented result. ``prepared_by`` names
+    the ``prepare_*`` function; ``plot_functions`` lists the plot functions that draw it.
+
+    Parameters
+    ----------
+    *args
+        As for ``dict``.
+    prepared_by : required
+        Name of a ``prepare_*`` function in the table above.
+    **kwargs
+        As for ``dict``.
+
+    Examples
+    --------
+    >>> from sctidy.plot_data import sctidy_plot_dict
+    >>> umap = sctidy_plot_dict(prepared_umap, prepared_by='prepare_seurat_umap')
+    >>> fig = umap.plot_umap()
+    """
+
+    __slots__ = ('prepared_by',)
+
+    def __init__(self, *args, prepared_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        _plot_paths(prepared_by)
+        self.prepared_by = prepared_by
+
+    def __reduce__(self):
+        return (_rebuild_dict, (dict(self), self.prepared_by))
+
+    def native(self):
+        """The result as a plain ``dict`` (values shared, not copied).
+
+        Returns
+        -------
+        ``dict`` with the same keys and values (not copied).
+
+        Examples
+        --------
+        >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap
+        >>> plain = prepare_seurat_umap(obj, cell_type_column='seurat_louvain_res_0_5').native()
+        """
+        return dict(self)
+
+
+def _rebuild_dict(items, prepared_by):
+    return sctidy_plot_dict(items, prepared_by=prepared_by)
+
+
+class sctidy_plot_table(_PlotMethods, pd.DataFrame):
+    """``pandas.DataFrame`` returned by a ``prepare_*`` function, with its plot functions as methods.
+
+    Columns, index, dtypes and ``attrs`` are those of the function's documented result;
+    selecting, copying or computing on it gives a plain ``DataFrame``. ``prepared_by`` names the
+    ``prepare_*`` function. ``.plot()`` draws the default plot function, so pandas' own plot
+    accessor is reached through ``table.native().plot``.
+
+    Examples
+    --------
+    >>> from sctidy.plot_data import sctidy_plot_table
+    >>> dots = sctidy_plot_table(dot_table)
+    >>> dots.prepared_by = 'prepare_seurat_dotplot'
+    >>> fig = dots.plot_dotplot()
+    """
+
+    _metadata = ['prepared_by']
+
+    @property
+    def _constructor(self):
+        return pd.DataFrame
+
+    def native(self):
+        """The result as a plain ``DataFrame`` (data shared, not copied).
+
+        Returns
+        -------
+        ``pandas.DataFrame`` with the same data (not copied) and ``attrs``.
+
+        Examples
+        --------
+        >>> from sctidy.sc_dotplot import prepare_seurat_dotplot
+        >>> plain = prepare_seurat_dotplot(obj, source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E']).native()
+        """
+        out = pd.DataFrame(self, copy=False)
+        out.attrs = self.attrs
+        return out
+
+    def __reduce__(self):
+        return (_rebuild_table, (self.native(), self.prepared_by))
+
+
+def _rebuild_table(frame, prepared_by):
+    return _make_plot_data(frame, prepared_by)
+
+
+def _make_plot_data(value, prepared_by):
+    """``value`` (a dict or DataFrame result of ``prepared_by``) as plot data; others unchanged."""
+    if isinstance(value, dict):
+        return sctidy_plot_dict(value, prepared_by=prepared_by)
+    if type(value) is pd.DataFrame:
+        table = sctidy_plot_table(value, copy=False)
+        table.attrs = value.attrs
+        table.prepared_by = prepared_by
+        return table
+    return value
+
+
+def _from_package(frame):
+    name = frame.f_globals.get('__name__') or ''
+    return name == 'sctidy' or name.startswith('sctidy.')
+
+
+def _plot_data_decorator(function):
+    """Decorator for a ``prepare_*`` listed in _PLOTS: user calls receive plot data.
+
+    Apply it outermost (above ``sctidy_io``). A call from inside the package gets the
+    function's native result, so scTidy code that prepares and draws internally is unchanged.
+    """
+    _plot_paths(function.__name__)
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        result = function(*args, **kwargs)
+        if _from_package(sys._getframe(1)):
+            return result
+        return _make_plot_data(result, function.__name__)
+    wrapper._plot_data = True
+    return wrapper

@@ -20,6 +20,7 @@ from sctidy._threads import single_threaded
 from sctidy._r_stats import p_adjust_bh, r_wilcox_test_p
 from sctidy._api_utils import nonempty_strings
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['plot_expression_violin', 'prepare_bulk_violin', 'plot_bulk_violin',
            'prepare_seurat_violin', 'compare_seurat_violin_groups', 'plot_seurat_violin']
@@ -477,6 +478,7 @@ def _fresh_stack(rows):
     return FacetStack(rows)
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_bulk_violin(expression_data, sample_metadata, features, comparisons, *,
@@ -554,7 +556,9 @@ def prepare_bulk_violin(expression_data, sample_metadata, features, comparisons,
     -------
     ``dict`` with ``'stats'``, ``'df'`` (long sample table), ``'sample_metadata'``, ``'palette'``,
     ``'log_transform'``, ``'point_size'``, ``'plot_n_columns'``, ``'random_seed'``, plus
-    ``'facet_column'`` and ``'facet_n_columns'`` when faceted.
+    ``'facet_column'`` and ``'facet_n_columns'`` when faceted. For a user call it is a
+    ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------
@@ -825,6 +829,7 @@ def _plot_bulk(result):
             + _x_scale(groups))
 
 
+@plot_data
 @single_threaded
 def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
                           facet_column=None):
@@ -856,7 +861,9 @@ def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
     Returns
     -------
     ``DataFrame`` with ``obs:*`` columns, ``cell_id``, ``feature``, ``group``, ``value``,
-    ``selected`` (and ``facet_value``); settings in ``attrs``.
+    ``selected`` (and ``facet_value``); settings in ``attrs``. For a user call it is a
+    ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------

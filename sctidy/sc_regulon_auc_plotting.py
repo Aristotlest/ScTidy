@@ -11,6 +11,7 @@ from sctidy.sc_regulon_heatmap import _facet_factor, _positive_int
 from sctidy.visualization import _real
 from sctidy._threads import single_threaded
 from sctidy._checks import _whole_number as _whole  # noqa: F401  (shared helper)
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['prepare_pyscenic_auc', 'plot_pyscenic_auc']
 
@@ -70,6 +71,7 @@ def _r_palette(values):
     return colors
 
 
+@plot_data
 @single_threaded
 def prepare_pyscenic_auc(activity_result, data, *, cell_type_column,
         top_n=None, regulon_names=None, group_order=None, scale_rows=True,
@@ -141,7 +143,8 @@ def prepare_pyscenic_auc(activity_result, data, *, cell_type_column,
     long ``pandas.DataFrame`` with columns ``cell_id``, ``regulon``, ``auc_raw``, ``auc_score``,
     ``cell_group``, ``cluster`` (row cluster, nullable Int64), ``row_order``, ``selected`` and
     optionally ``facet_value``. ``attrs`` records ``cell_order``, ``regulon_order``,
-    ``group_order``, ``scale_rows``, ``cluster_rows``.
+    ``group_order``, ``scale_rows``, ``cluster_rows``. For a user call it is a ``sctidy_plot_dict``
+    or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot functions as methods.
 
     Examples
     --------

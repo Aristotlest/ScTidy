@@ -5,8 +5,10 @@ from sctidy.sc_regulon_io import _ids, _numeric
 from sctidy.visualization import _real
 from sctidy._plotnine_compat import free_facet_wrap
 from sctidy._threads import single_threaded
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @single_threaded
 def prepare_qc_plots(metadata, qc_table=None):
     """Return metadata with exact barcode-aligned saved flags; no QC detection.
@@ -27,7 +29,8 @@ def prepare_qc_plots(metadata, qc_table=None):
     Returns
     -------
     ``pandas.DataFrame`` copy of ``metadata`` with ``cell_id`` (first column) and ``is_outlier``
-    added.
+    added. For a user call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see
+    ``sctidy.plot_data``) with its plot functions as methods.
 
     Examples
     --------

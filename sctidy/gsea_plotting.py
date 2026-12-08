@@ -10,8 +10,10 @@ from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._api_utils import (renamed_column_error,
                                RETIRED_ENRICHMENT_COLUMNS)
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @single_threaded
 def prepare_preranked_gsea_curve(ranking, *, gene_sets, gene_set_id, weight=1.0,
                                   gsea_result=None, result_format='gseapy'):
@@ -48,7 +50,8 @@ def prepare_preranked_gsea_curve(ranking, *, gene_sets, gene_set_id, weight=1.0,
     DataFrame with ``gene_id``, ``rank``, ``rank_metric``, ``running_es`` and ``is_hit`` over the
     full ranking. ``attrs`` holds ``gene_set_id``, ``weight``, ``es``, ``backend`` and ``nperm=0``.
     When ``gsea_result`` is given, ``attrs`` also holds ``nes``, ``p_value``, ``fdr``, optionally
-    ``description``, and ``statistics_source``.
+    ``description``, and ``statistics_source``. For a user call it is a ``sctidy_plot_dict`` or
+    ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot functions as methods.
 
     Examples
     --------

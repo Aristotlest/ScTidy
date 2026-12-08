@@ -184,7 +184,7 @@ def test_auc_ggplot_facet_grid():
     assert layout[['facet_value', 'cell_group']].to_numpy().tolist() == [['x', 'B'], ['x', 'A'], ['y', 'B']]
     # Faceting changes neither clustering nor selected rows.
     plain, _ = prepared_and_plot(None)
-    assert_frame_equal(frame.drop(columns='facet_value'), plain)
+    assert_frame_equal(frame.drop(columns='facet_value'), plain.native())
 
 
 def test_auc_ggplot_facet_validation():

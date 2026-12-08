@@ -16,6 +16,7 @@ from sctidy._rplot_scales import r_hcl_colors
 from sctidy._api_utils import parse_resolution
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['prepare_clustree_overlay', 'plot_clustree_overlay']
 
@@ -102,6 +103,7 @@ def _cluster_matrix(obs, columns):
     return out, numeric
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='umap',
@@ -145,7 +147,8 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     Returns
     -------
     ``dict`` with ``'cells'``, ``'nodes'``, ``'edges'``, ``'resolutions'``, ``'reduction'``,
-    ``'components'`` and ``'library_column'``.
+    ``'components'`` and ``'library_column'``. For a user call it is a ``sctidy_plot_dict`` or
+    ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot functions as methods.
 
     Examples
     --------

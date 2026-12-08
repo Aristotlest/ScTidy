@@ -7,8 +7,10 @@ from sctidy.visualization import _start, _labels, _obs_column, _expression, _col
 from sctidy._rplot_scales import icu_numeric_sort
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
@@ -73,7 +75,9 @@ def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
     -------
     ``dict`` with ``'df'``, ``'counts'``, ``'medians'``, ``'continuous'``, ``'color_name'``,
     ``'reduction'``, ``'split_by'``, ``'dim_names'``, ``'n_invalid'`` (and ``'facet_column'``); for
-    several features ``{'feature_panels': {name: dict}}``.
+    several features ``{'feature_panels': {name: dict}}``. For a user call it is a
+    ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------

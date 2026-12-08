@@ -14,6 +14,7 @@ from sctidy.monocle2_branch_metrics import _curves, _basis_predict, _ancestor_an
 from sctidy.monocle2_smooth import fit_monocle2_gene_trends, _design
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['prepare_monocle2_pseudotime_heatmap', 'prepare_monocle2_branched_heatmap',
            'plot_monocle2_heatmap']
@@ -131,6 +132,7 @@ def _prepare(matrix, columns, *, genes, symbols=None, pseudocount=1.,
                 column_metadata=columns.copy(), linkage=tree, row_distance=distance, diagnostics=diag)
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
@@ -193,7 +195,9 @@ def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
     -------
     dict with ``matrix`` (scaled, row-ordered), ``smoothed_matrix``, ``transformed_matrix``,
     ``long_data``, ``gene_modules``, ``row_order``, ``column_metadata``, ``linkage``,
-    ``row_distance`` and ``diagnostics`` (including per-gene ``row_diagnostics``).
+    ``row_distance`` and ``diagnostics`` (including per-gene ``row_diagnostics``). For a user call
+    it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------
@@ -244,6 +248,7 @@ def prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes,
                          fit_diagnostics=d['diagnostics']))
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None,
@@ -296,7 +301,8 @@ def prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None
     Returns
     -------
     dict with the same keys as ``prepare_monocle2_pseudotime_heatmap``; ``column_metadata`` holds
-    ``Pseudotime``, ``branch`` and ``region``.
+    ``Pseudotime``, ``branch`` and ``region``. For a user call it is a ``sctidy_plot_dict`` or
+    ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot functions as methods.
 
     Examples
     --------

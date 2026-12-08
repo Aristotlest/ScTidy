@@ -7,8 +7,10 @@ from sctidy.sc_regulon_io import _auc, _ids
 from sctidy.sc_regulon_heatmap import _facet_factor
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names,
@@ -49,7 +51,9 @@ def prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names
     ``dict`` with keys ``df`` (long ``pandas.DataFrame`` with ``obs:``-prefixed metadata,
     ``cell_id``, ``cell_group``, ``regulon_name``, ``auc``, ``selected`` and optionally
     ``facet_value``) and ``diagnostics`` (``pandas.DataFrame`` with ``regulon_name``, ``n_cells``,
-    ``n_valid``, ``n_plotted``, ``value_range``, ``central_range``, ``narrow``, ``threshold``).
+    ``n_valid``, ``n_plotted``, ``value_range``, ``central_range``, ``narrow``, ``threshold``). For
+    a user call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``)
+    with its plot functions as methods.
 
     Examples
     --------

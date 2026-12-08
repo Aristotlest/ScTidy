@@ -11,6 +11,7 @@ import pandas as pd
 from sctidy.sc_embedding_plotting import _colors, _facet_values
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 # ggplot2 .pt: text size in mm -> points.
 _PT = 72.27 / 25.4
@@ -41,6 +42,7 @@ def _levels(order, observed):
     return [x for x in order if x in seen] + [x for x in observed if x not in set(order)]
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *,
@@ -78,7 +80,9 @@ def prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type
     Returns
     -------
     ``dict`` with ``'table'``, ``'group_levels'`` and ``'cell_type_levels'`` (plus
-    ``'facet_column'`` and ``'facet_levels'`` when faceted).
+    ``'facet_column'`` and ``'facet_levels'`` when faceted). For a user call it is a
+    ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------

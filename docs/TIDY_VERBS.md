@@ -106,8 +106,8 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `Idents(obj) <- "seurat_clusters"` | `obj.set_idents("seurat_louvain_res_0_5")` | |
 | `FindAllMarkers()` | `st.find_all_markers(obj, source="layer:lognorm", groupby="seurat_louvain_res_0_5")` | DataFrame |
 | `SplitObject(obj, split.by = "sample")` | `obj.split_by_sample(sample_column="sample_id")` | list of objects, one per sample |
-| `DimPlot()` / `FeaturePlot()` | `plot_umap(prepare_seurat_umap(obj, cell_type_column=...))` | `sctidy.sc_embedding_plotting` |
-| `DotPlot()` | `plot_dotplot(prepare_seurat_dotplot(obj, source="layer:lognorm", cell_type_column=..., features=...))` | `sctidy.sc_dotplot` |
+| `DimPlot()` / `FeaturePlot()` | `prepare_seurat_umap(obj, cell_type_column=...).plot_umap()` | `sctidy.sc_embedding_plotting`; or `obj.prepare_seurat_umap(...).plot_umap()` |
+| `DotPlot()` | `prepare_seurat_dotplot(obj, source="layer:lognorm", cell_type_column=..., features=...).plot_dotplot()` | `sctidy.sc_dotplot` |
 | `saveRDS(obj, "obj.rds")` / `readRDS` | `obj.write_h5ad("obj.h5ad")` / `st.read_sc_object("obj.h5ad")` | the history travels in the file |
 | `saveRDS(obj.list, ...)` for a list of samples | `samples.write_h5ad("dir")` / `st.read_h5ad_dict("dir")` | one `.h5ad` per sample in `dir`, plus `sctidy_dict.json` |
 | `save(a, b, file = "x.RData")` / `load("x.RData")` | `st.save_session({"a": a, "b": b}, "x.session.gz")` / `s = st.load_session("x.session.gz")` | returns the object: assign it; same environment and own files only |

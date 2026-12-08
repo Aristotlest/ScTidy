@@ -3,8 +3,10 @@ import numpy as np
 import pandas as pd
 from sctidy.visualization import _real
 from sctidy._threads import single_threaded
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @single_threaded
 def prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_name,
         *, highlighted_genes=None, fold_change_cutoff=1.5, adjusted_p_value_cutoff=.01,
@@ -43,7 +45,8 @@ def prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_n
     Returns
     -------
     DataFrame (copy of the input with the added columns); group names, thresholds, palette,
-    highlights and facet column in ``.attrs``.
+    highlights and facet column in ``.attrs``. For a user call it is a ``sctidy_plot_dict`` or
+    ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot functions as methods.
 
     Examples
     --------

@@ -10,8 +10,10 @@ import pandas as pd
 from sctidy.visualization import _expression, _column, _labels, _obs_column, _start, _real, _requests
 from sctidy._threads import single_threaded
 from sctidy._r_stats import r_mean
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 
+@plot_data
 @single_threaded
 def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
         additional_features=None, group_order=None, input_scale='log1p',
@@ -87,7 +89,9 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
     -------
     ``DataFrame`` with ``group``, ``feature``, ``n_cells``, ``n_valid``, ``n_missing``,
     ``avg_exp``, ``pct_exp``, ``avg_exp_log1p``, ``avg_exp_scaled``, plus ``plot_facet``,
-    ``feature_label``, ``feature_panel`` when applicable; settings in ``attrs``.
+    ``feature_label``, ``feature_panel`` when applicable; settings in ``attrs``. For a user call it
+    is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its plot
+    functions as methods.
 
     Examples
     --------

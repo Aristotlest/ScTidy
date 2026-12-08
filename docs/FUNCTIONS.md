@@ -1906,6 +1906,114 @@ Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
 plot = obj.plot_clustree_overlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
 ```
 
+##### `sctidy_object.prepare_seurat_umap`
+
+```python
+sctidy_object.prepare_seurat_umap(*, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
+```
+
+UMAP plot data for this object, drawn with `.plot_umap()`.
+
+Delegates to `sctidy.sc_embedding_plotting.prepare_seurat_umap`.
+
+**Returns:** `sctidy_plot_dict` (the `prepare_seurat_umap` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_seurat_umap(cell_type_column='seurat_louvain_res_0_5').plot_umap()
+```
+
+##### `sctidy_object.prepare_seurat_dotplot`
+
+```python
+sctidy_object.prepare_seurat_dotplot(*, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
+```
+
+Dot-plot table for this object, drawn with `.plot_dotplot()`.
+
+Delegates to `sctidy.sc_dotplot.prepare_seurat_dotplot`.
+
+**Returns:** `sctidy_plot_table` (the `prepare_seurat_dotplot` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_seurat_dotplot(source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E', 'MS4A1']).plot_dotplot()
+```
+
+##### `sctidy_object.prepare_seurat_violin`
+
+```python
+sctidy_object.prepare_seurat_violin(*, source, features, groupby, group_order=None, facet_column=None)
+```
+
+Violin-plot table for this object, drawn with `.plot_seurat_violin()`.
+
+Delegates to `sctidy.expression_violin.prepare_seurat_violin`.
+
+**Returns:** `sctidy_plot_table` (the `prepare_seurat_violin` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_seurat_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_seurat_violin()
+```
+
+##### `sctidy_object.prepare_seurat_spatial`
+
+```python
+sctidy_object.prepare_seurat_spatial(*, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
+```
+
+Spatial plot data for this object, drawn with `.plot_spatial()`.
+
+Delegates to `sctidy.sc_spatial_plotting.prepare_seurat_spatial`.
+
+**Returns:** `sctidy_plot_dict` (the `prepare_seurat_spatial` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_seurat_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatial()
+```
+
+##### `sctidy_object.prepare_clustree_overlay`
+
+```python
+sctidy_object.prepare_clustree_overlay(*, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None)
+```
+
+Clustree overlay data for this object, drawn with `.plot_clustree_overlay()`.
+
+Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
+
+**Returns:** `sctidy_plot_dict` (the `prepare_clustree_overlay` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_clustree_overlay(prefix='seurat_louvain_res_').plot_clustree_overlay()
+```
+
+##### `sctidy_object.prepare_seurat_cell_type_percentage`
+
+```python
+sctidy_object.prepare_seurat_cell_type_percentage(groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
+```
+
+Cell-type percentages from this object's `obs` (passed as `metadata`), drawn with `.plot_cell_type_percentage()`.
+
+Delegates to `sctidy.sc_composition_plotting.prepare_seurat_cell_type_percentage`.
+
+**Returns:** `sctidy_plot_dict` (the `prepare_seurat_cell_type_percentage` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_seurat_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
+```
+
 ##### `sctidy_object.transfer_cell_labels`
 
 ```python
@@ -3809,6 +3917,87 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 
 ```python
 corrected = samples.remove_ambient_rna('auto')
+```
+
+### `sctidy.plot_data`
+
+Prepared plot data that knows its plot functions, so a figure is one chain: `prepare_seurat_umap(obj, ...).plot_umap()`. Every `prepare_*` function with a matching plot function returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it and `.plot()` for the first (default) of them; any other `plot_*` method raises `TypeError` naming the right one. Calls between scTidy modules receive the native dict or DataFrame unchanged.
+
+| `prepare_*` | Plot methods (default first) |
+| --- | --- |
+| `prepare_seurat_umap` | `plot_umap` |
+| `prepare_seurat_dotplot` | `plot_dotplot` |
+| `prepare_seurat_violin` | `plot_seurat_violin` |
+| `prepare_bulk_violin` | `plot_bulk_violin` |
+| `prepare_seurat_spatial` | `plot_spatial` |
+| `prepare_clustree_overlay` | `plot_clustree_overlay` |
+| `prepare_seurat_cell_type_percentage` | `plot_cell_type_percentage` |
+| `prepare_qc_plots` | `plot_qc_metrics`, `plot_qc_scatter` |
+| `prepare_preranked_gsea_curve` | `plot_preranked_gsea_gene` |
+| `prepare_monocle2_pseudotime_heatmap`, `prepare_monocle2_branched_heatmap` | `plot_monocle2_heatmap` |
+| `prepare_monocle2_branch_volcano` | `plot_monocle2_branch_volcano` |
+| `prepare_monocle_trajectory` | `plot_monocle_trajectory`, `plot_monocle2_trajectory`, `plot_monocle3_trajectory`, `plot_monocle2_pseudotime_composition_breakpoints` |
+| `prepare_pyscenic_auc` | `plot_pyscenic_auc` |
+| `prepare_pyscenic_auc_by_group` | `plot_pyscenic_auc_by_group` |
+| `prepare_pyscenic_modules_heatmap` | `plot_pyscenic_modules` |
+
+`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it). `sctidy_object` has the object-level `prepare_*` functions as methods (`obj.prepare_seurat_umap(...).plot_umap()`).
+
+#### `sctidy_plot_dict`
+
+```python
+sctidy_plot_dict(*args, prepared_by, **kwargs)
+```
+
+A `sctidy_dict` returned by a `prepare_*` function. `prepared_by` names that function and `plot_functions` lists the plot functions that draw it, default first; `native()` returns the plain `dict`. Pickles with its `prepared_by`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `*args` | — | As for `dict`. |
+| `prepared_by` | — | Name of a `prepare_*` function in the table above. |
+| `**kwargs` | — | As for `dict`. |
+
+**Example:**
+
+```python
+from sctidy.plot_data import sctidy_plot_dict
+umap = sctidy_plot_dict(prepared_umap, prepared_by='prepare_seurat_umap')
+fig = umap.plot_umap()
+```
+
+##### `sctidy_plot_dict.native`
+
+**Returns:** `dict` with the same keys and values (not copied).
+
+**Example:**
+
+```python
+from sctidy.sc_embedding_plotting import prepare_seurat_umap
+plain = prepare_seurat_umap(obj, cell_type_column='seurat_louvain_res_0_5').native()
+```
+
+#### `sctidy_plot_table`
+
+A `pandas.DataFrame` returned by a `prepare_*` function, with the same `prepared_by`, `plot_functions`, plot methods, `.plot()` and `native()` (the plain `DataFrame`, `attrs` kept) as `sctidy_plot_dict`. Columns, index, dtypes and `attrs` are those of the documented result; selecting, copying or computing on it gives a plain `DataFrame`. `.plot()` draws the default plot function, so pandas' own plot accessor is `table.native().plot`.
+
+**Example:**
+
+```python
+from sctidy.plot_data import sctidy_plot_table
+dots = sctidy_plot_table(dot_table)
+dots.prepared_by = 'prepare_seurat_dotplot'
+fig = dots.plot_dotplot()
+```
+
+##### `sctidy_plot_table.native`
+
+**Returns:** `pandas.DataFrame` with the same data (not copied) and `attrs`.
+
+**Example:**
+
+```python
+from sctidy.sc_dotplot import prepare_seurat_dotplot
+plain = prepare_seurat_dotplot(obj, source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E']).native()
 ```
 
 ### `sctidy.session_io`
@@ -5855,7 +6044,7 @@ Copies the metadata, adds a `cell_id` column from the index and an `is_outlier` 
 | `metadata` | — | `pandas.DataFrame` of cell metadata with unique columns and a valid cell-ID index; must not already contain `cell_id` or `is_outlier`. |
 | `qc_table` | `None` | Optional DataFrame with columns `cell_id` and boolean (or nullable boolean) `is_outlier`, for example the `qc_table` from `filter_qc_mad`. `None` sets all flags to `False`. |
 
-**Returns:** `pandas.DataFrame` copy of `metadata` with `cell_id` (first column) and `is_outlier` added.
+**Returns:** `pandas.DataFrame` copy of `metadata` with `cell_id` (first column) and `is_outlier` added. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -8827,7 +9016,7 @@ Computes per group (and facet) and feature: `avg_exp` (mean of `expm1(x)` for lo
 | `facet_column` | `None` | Optional categorical `obs` column with non-missing labels; summaries are computed per observed group x facet combination (column `plot_facet`). |
 | `feature_label` | `None` | Optional column on the source feature axis used as display text (`feature_label` column; blank falls back to the ID, duplicates get an ` [ID]` suffix). |
 
-**Returns:** `DataFrame` with `group`, `feature`, `n_cells`, `n_valid`, `n_missing`, `avg_exp`, `pct_exp`, `avg_exp_log1p`, `avg_exp_scaled`, plus `plot_facet`, `feature_label`, `feature_panel` when applicable; settings in `attrs`.
+**Returns:** `DataFrame` with `group`, `feature`, `n_cells`, `n_valid`, `n_missing`, `avg_exp`, `pct_exp`, `avg_exp_log1p`, `avg_exp_scaled`, plus `plot_facet`, `feature_label`, `feature_panel` when applicable; settings in `attrs`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -8888,7 +9077,7 @@ Builds the plotting data for one categorical `obs` column or one continuous feat
 | `order` | `True` | Bool; for continuous features, sort cells by value so higher values are drawn last. |
 | `facet_column` | `None` | Categorical `obs` column with non-missing labels; sets `split_by` to it (a given `split_by` must match) and orders panels by its levels. |
 
-**Returns:** `dict` with `'df'`, `'counts'`, `'medians'`, `'continuous'`, `'color_name'`, `'reduction'`, `'split_by'`, `'dim_names'`, `'n_invalid'` (and `'facet_column'`); for several features `{'feature_panels': {name: dict}}`.
+**Returns:** `dict` with `'df'`, `'counts'`, `'medians'`, `'continuous'`, `'color_name'`, `'reduction'`, `'split_by'`, `'dim_names'`, `'n_invalid'` (and `'facet_column'`); for several features `{'feature_panels': {name: dict}}`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -8965,7 +9154,7 @@ Aligns a genes x samples table with sample metadata, keeps samples in the compar
 | `facet_column` | `None` | Optional categorical metadata column (non-missing labels) aligned by sample ID; tests run per feature x facet x comparison. |
 | `facet_n_columns` | `None` | Positive integer number of facet panels per row. |
 
-**Returns:** `dict` with `'stats'`, `'df'` (long sample table), `'sample_metadata'`, `'palette'`, `'log_transform'`, `'point_size'`, `'plot_n_columns'`, `'random_seed'`, plus `'facet_column'` and `'facet_n_columns'` when faceted.
+**Returns:** `dict` with `'stats'`, `'df'` (long sample table), `'sample_metadata'`, `'palette'`, `'log_transform'`, `'point_size'`, `'plot_n_columns'`, `'random_seed'`, plus `'facet_column'` and `'facet_n_columns'` when faceted. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -9013,7 +9202,7 @@ Builds a long cell x feature table with the original `obs` metadata (prefixed `o
 | `group_order` | `None` | Groups to place first in this order; others follow. |
 | `facet_column` | `None` | Optional categorical `obs` column (non-missing labels) added as `facet_value`. |
 
-**Returns:** `DataFrame` with `obs:*` columns, `cell_id`, `feature`, `group`, `value`, `selected` (and `facet_value`); settings in `attrs`.
+**Returns:** `DataFrame` with `obs:*` columns, `cell_id`, `feature`, `group`, `value`, `selected` (and `facet_value`); settings in `attrs`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -9252,7 +9441,7 @@ Builds the clustree node and edge tables: one node per cluster and resolution (m
 | `components` | `(0, 1)` | Two zero-based embedding components used as x and y. |
 | `library_column` | `None` | Optional `obs` column checked to contain exactly one non-missing library; `None` means the caller asserts a single library. |
 
-**Returns:** `dict` with `'cells'`, `'nodes'`, `'edges'`, `'resolutions'`, `'reduction'`, `'components'` and `'library_column'`.
+**Returns:** `dict` with `'cells'`, `'nodes'`, `'edges'`, `'resolutions'`, `'reduction'`, `'components'` and `'library_column'`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -9350,7 +9539,7 @@ Counts cells per group and cell type, completes missing combinations with zero (
 | `cell_type_order` | `None` | Same as `group_order`, for cell-type levels. |
 | `facet_column` | `None` | Optional existing column of non-missing, non-blank labels used as facets; levels follow category order for categoricals, otherwise first appearance. |
 
-**Returns:** `dict` with `'table'`, `'group_levels'` and `'cell_type_levels'` (plus `'facet_column'` and `'facet_levels'` when faceted).
+**Returns:** `dict` with `'table'`, `'group_levels'` and `'cell_type_levels'` (plus `'facet_column'` and `'facet_levels'` when faceted). For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -10669,7 +10858,7 @@ Predicts each requested gene's fixed-size NB trend on a pseudotime grid (fitting
 | `hclust_method` | `'ward'` | One of `'ward'` (Ward, R `ward.D2`), `'complete'`, `'average'`, `'single'`. |
 | `symbols` | `None` | Optional gene-ID-indexed Series of display labels covering the genes; missing labels fall back to the ID. |
 
-**Returns:** dict with `matrix` (scaled, row-ordered), `smoothed_matrix`, `transformed_matrix`, `long_data`, `gene_modules`, `row_order`, `column_metadata`, `linkage`, `row_distance` and `diagnostics` (including per-gene `row_diagnostics`).
+**Returns:** dict with `matrix` (scaled, row-ordered), `smoothed_matrix`, `transformed_matrix`, `long_data`, `gene_modules`, `row_order`, `column_metadata`, `linkage`, `row_distance` and `diagnostics` (including per-gene `row_diagnostics`). For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -10704,7 +10893,7 @@ Builds the Monocle 2 branched heatmap layout from BEAM curves: branch A reversed
 | `hclust_method` | `'ward'` | One of `'ward'` (Ward, R `ward.D2`), `'complete'`, `'average'`, `'single'`. |
 | `symbols` | `None` | Optional gene-ID-indexed Series of display labels. |
 
-**Returns:** dict with the same keys as `prepare_monocle2_pseudotime_heatmap`; `column_metadata` holds `Pseudotime`, `branch` and `region`.
+**Returns:** dict with the same keys as `prepare_monocle2_pseudotime_heatmap`; `column_metadata` holds `Pseudotime`, `branch` and `region`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -10805,7 +10994,7 @@ Copies a comparison table and adds display-only columns: `plot_fdr` (NA -> 1, 0 
 | `adjusted_p_value_cutoff` | `0.01` | Value in (0, 1]; drawn as the horizontal reference line. |
 | `facet_column` | `None` | Optional column of non-missing, non-blank labels; adds `facet_value` for `facet_wrap`. |
 
-**Returns:** DataFrame (copy of the input with the added columns); group names, thresholds, palette, highlights and facet column in `.attrs`.
+**Returns:** DataFrame (copy of the input with the added columns); group names, thresholds, palette, highlights and facet column in `.attrs`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -11039,7 +11228,7 @@ Validates and aligns cell coordinates, metadata and an optional principal graph 
 | `edges` | `None` | DataFrame with `source`/`target` node IDs; supply together with `nodes`. |
 | `root_nodes` | `None` | Sequence of node IDs (Monocle 3 `root_pr_nodes`); requires `nodes`/`edges`. Labelled by `plot_cells` and excluded from branch/leaf labels. |
 
-**Returns:** dict with `cells` (metadata plus `cell_id`, `x`, `y`), `nodes` (copy or `None`), `segments` (edges with `x`, `y`, `xend`, `yend`) and `root_nodes` (list).
+**Returns:** dict with `cells` (metadata plus `cell_id`, `x`, `y`), `nodes` (copy or `None`), `segments` (edges with `x`, `y`, `xend`, `yend`) and `root_nodes` (list). For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -13233,7 +13422,7 @@ Matches AUC to annotated cells, orders cells by group (input order within groups
 | `max_plot_entries` | `2000000` | Positive integer upper bound on regulons x cells in the returned table; exceeding it raises. |
 | `facet_column` | `None` | Optional categorical `obs` column; adds a barcode-aligned `facet_value` column used for faceting (selection and clustering unchanged). |
 
-**Returns:** long `pandas.DataFrame` with columns `cell_id`, `regulon`, `auc_raw`, `auc_score`, `cell_group`, `cluster` (row cluster, nullable Int64), `row_order`, `selected` and optionally `facet_value`. `attrs` records `cell_order`, `regulon_order`, `group_order`, `scale_rows`, `cluster_rows`.
+**Returns:** long `pandas.DataFrame` with columns `cell_id`, `regulon`, `auc_raw`, `auc_score`, `cell_group`, `cluster` (row cluster, nullable Int64), `row_order`, `selected` and optionally `facet_value`. `attrs` records `cell_order`, `regulon_order`, `group_order`, `scale_rows`, `cluster_rows`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -13290,7 +13479,7 @@ Matches overlapping barcodes in metadata order and builds one long table per req
 | `group_order` | `None` | Optional sequence of group labels placed first in this order; absent labels warn. |
 | `facet_column` | `None` | Optional categorical metadata column; adds a barcode-aligned `facet_value` column used for faceting. |
 
-**Returns:** `dict` with keys `df` (long `pandas.DataFrame` with `obs:`-prefixed metadata, `cell_id`, `cell_group`, `regulon_name`, `auc`, `selected` and optionally `facet_value`) and `diagnostics` (`pandas.DataFrame` with `regulon_name`, `n_cells`, `n_valid`, `n_plotted`, `value_range`, `central_range`, `narrow`, `threshold`).
+**Returns:** `dict` with keys `df` (long `pandas.DataFrame` with `obs:`-prefixed metadata, `cell_id`, `cell_group`, `regulon_name`, `auc`, `selected` and optionally `facet_value`) and `diagnostics` (`pandas.DataFrame` with `regulon_name`, `n_cells`, `n_valid`, `n_plotted`, `value_range`, `central_range`, `narrow`, `threshold`). For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -13344,7 +13533,7 @@ Marks which rows of the module analysis are drawn (tree-eligible regulons, optio
 | `column_hclust_method` | `'complete'` | Linkage (R `hclust` port): `'ward_d'` (R `ward.D`), `'ward'` (R `ward.D2`), `'single'`, `'complete'`, `'average'`, `'mcquitty'`, `'median'` or `'centroid'`. |
 | `max_plot_entries` | `2000000` | Positive integer upper bound on drawn tiles; exceeding it raises. |
 
-**Returns:** `pandas.DataFrame` (copy of `module_result`) with an added boolean `selected` column and ordered categorical `cell_group`. `attrs` adds `module_plot_group_order`, `module_plot_regulon_order` and `cluster_columns`.
+**Returns:** `pandas.DataFrame` (copy of `module_result`) with an added boolean `selected` column and ordered categorical `cell_group`. `attrs` adds `module_plot_group_order`, `module_plot_regulon_order` and `cluster_columns`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -14329,7 +14518,7 @@ Builds detached per-panel plotting tables (coordinates, colour values, split lab
 | `facet_column` | `None` | Categorical `obs` column with nonmissing nonblank labels; sets `split_by` to this column (a given `split_by` must match) and orders facets by its levels. |
 | `visium` | `None` | Dict `{'library_id': key of uns['spatial'], 'image_scale': 'lowres' or 'hires', 'pt_size_factor': ...}` selecting the native Seurat image path for one Visium library; `order` and `image_mapping` are rejected there. |
 
-**Returns:** dict with `panels` (per colour name: `df` table, `continuous`, `color_name`, `factor_levels`), `metadata` (detached copy of `obs`), `split_by`, `source`, `coordinate_key`, `coordinate_columns`, `order`, `seed`, `max_cell_count`, plus `facet_column`, `library_column`/`image_mapping` or Visium entries when used.
+**Returns:** dict with `panels` (per colour name: `df` table, `continuous`, `color_name`, `factor_levels`), `metadata` (detached copy of `obs`), `split_by`, `source`, `coordinate_key`, `coordinate_columns`, `order`, `seed`, `max_cell_count`, plus `facet_column`, `library_column`/`image_mapping` or Visium entries when used. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 
@@ -15511,7 +15700,7 @@ Computes the running enrichment score of one gene set over the full ranking with
 | `gsea_result` | `None` | Optional DataFrame of GSEA results; the single row for `gene_set_id` supplies ES, NES, p-value and FDR. |
 | `result_format` | `'gseapy'` | `'gseapy'` (columns `Term`, `ES`, `NES`, `NOM p-val`, `FDR q-val`) or `'clusterprofiler'` (`run_fgsea_gsea` columns `term_id`, `enrichment_score`, `nes`, `p_value`, `adjusted_p_value`, plus `term_description` if present). |
 
-**Returns:** DataFrame with `gene_id`, `rank`, `rank_metric`, `running_es` and `is_hit` over the full ranking. `attrs` holds `gene_set_id`, `weight`, `es`, `backend` and `nperm=0`. When `gsea_result` is given, `attrs` also holds `nes`, `p_value`, `fdr`, optionally `description`, and `statistics_source`.
+**Returns:** DataFrame with `gene_id`, `rank`, `rank_metric`, `running_es` and `is_hit` over the full ranking. `attrs` holds `gene_set_id`, `weight`, `es`, `backend` and `nperm=0`. When `gsea_result` is given, `attrs` also holds `nes`, `p_value`, `fdr`, optionally `description`, and `statistics_source`. For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) with its plot functions as methods.
 
 **Example:**
 

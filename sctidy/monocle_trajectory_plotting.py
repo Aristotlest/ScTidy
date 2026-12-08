@@ -16,6 +16,7 @@ import pandas as pd
 from sctidy.sc_regulon_io import _ids, _numeric
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 _PT = 72.27 / 25.4                      # ggplot2 .pt: text size mm -> points
 # X11 rgb.txt values used by the R sources (not a linear formula: grey50 = 127).
@@ -84,6 +85,7 @@ def _as_prepared(prepared):
     return prepare_monocle_trajectory(prepared)
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None):
@@ -119,7 +121,9 @@ def prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=
     Returns
     -------
     dict with ``cells`` (metadata plus ``cell_id``, ``x``, ``y``), ``nodes`` (copy or ``None``),
-    ``segments`` (edges with ``x``, ``y``, ``xend``, ``yend``) and ``root_nodes`` (list).
+    ``segments`` (edges with ``x``, ``y``, ``xend``, ``yend``) and ``root_nodes`` (list). For a
+    user call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with
+    its plot functions as methods.
 
     Examples
     --------

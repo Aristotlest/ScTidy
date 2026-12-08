@@ -23,6 +23,7 @@ from sctidy._rplot_scales import (R_VIRIDIS_256, r_colour_ramp, r_color_ramp_pal
 from sctidy._r_random import _RUnif, _r_sample  # noqa: F401  (shared R RNG port; tests use ssp._r_sample)
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['prepare_seurat_spatial', 'plot_spatial']
 
@@ -126,6 +127,7 @@ def _numeric(value, label):
     return np.array(value, dtype=float, copy=True)
 
 
+@plot_data
 @sctidy_io
 @single_threaded
 def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None,
@@ -219,7 +221,9 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
     dict with ``panels`` (per colour name: ``df`` table, ``continuous``, ``color_name``,
     ``factor_levels``), ``metadata`` (detached copy of ``obs``), ``split_by``, ``source``,
     ``coordinate_key``, ``coordinate_columns``, ``order``, ``seed``, ``max_cell_count``, plus
-    ``facet_column``, ``library_column``/``image_mapping`` or Visium entries when used.
+    ``facet_column``, ``library_column``/``image_mapping`` or Visium entries when used. For a user
+    call it is a ``sctidy_plot_dict`` or ``sctidy_plot_table`` (see ``sctidy.plot_data``) with its
+    plot functions as methods.
 
     Examples
     --------
