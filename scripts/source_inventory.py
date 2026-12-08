@@ -55,7 +55,7 @@ R_MODULES = {
     'plot_spatial': ('sc_spatial_plotting',),
     'plot_umap': ('sc_embedding_plotting',),
     'read_pyscenic_regulon_activity': ('sc_regulon_io', 'sc_aucell_thresholds', 'sc_regulon_group_plotting'),
-    'remove_ambient_rna_soupx': ('sc_ambient_rna',),
+    'remove_ambient_rna_soupx': ('sc_ambient_rna', 'sc_ambient_workflow'),
     'rerun_seurat_umap': ('dimensionality',),
     'run_bulk_deseq2': ('bulk_deseq2',),
     'run_bulk_limma': ('bulk_limma',),

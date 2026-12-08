@@ -1,0 +1,178 @@
+"""remove_ambient_rna: per-sample SoupX workflow on one object or a ScTidyDict (synthetic data)."""
+import gzip
+import warnings
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import io, sparse
+
+import sctidy as st
+from sctidy.sc_tidy_dict import ScTidyDict
+from sctidy.sc_tidy_object import ScTidyObject
+
+N_TYPES, PER_TYPE, N_EMPTY, N_MARKERS = 6, 60, 2000, 20
+
+
+def _sample(seed, rho, n_genes=800, marker_level=4e-3):
+    """Six cell types with 20 private markers each, as fixture R2 of the SoupX oracle
+    (tests/fixtures/soupx_oracle/soupx_fixtures.py), smaller; plus empty droplets."""
+    rng = np.random.default_rng(seed)
+    genes = [f'G{i:04d}' for i in range(n_genes - 4)] + ['MT-A', 'MT-B', 'RPS1', 'HBA1']
+    base = rng.lognormal(0.0, 3.0, n_genes)
+    markers = np.arange(N_TYPES * N_MARKERS).reshape(N_TYPES, N_MARKERS)
+    base[markers.ravel()] = 0.0
+    base /= base.sum()
+    programs = np.empty((N_TYPES, n_genes))
+    for t in range(N_TYPES):
+        p = base * (1 - N_MARKERS * marker_level)
+        p[markers[t]] = marker_level
+        programs[t] = p / p.sum()
+    soup = programs.mean(axis=0)
+    rows = []
+    for t in range(N_TYPES):
+        totals = rng.integers(1000, 5001, PER_TYPE).astype(float)
+        mu = (1 - rho) * totals[:, None] * programs[t] + rho * totals[:, None] * soup
+        rows.append(rng.poisson(mu))
+    n_cells = N_TYPES * PER_TYPE
+    rows.append(np.vstack([rng.multinomial(t, soup) for t in rng.integers(1, 51, N_EMPTY)]))
+    matrix = sparse.csr_matrix(np.vstack(rows).astype(np.int64))
+    barcodes = [f'S{seed}C{i:06d}-1' for i in range(matrix.shape[0])]
+    return genes, matrix, barcodes, n_cells
+
+
+def _write_10x(directory, genes, matrix, barcodes):
+    directory.mkdir(parents=True)
+    with gzip.open(directory / 'matrix.mtx.gz', 'wb') as handle:
+        io.mmwrite(handle, sparse.csr_matrix(matrix.T))
+    pd.DataFrame({'id': [f'ENSG{i:05d}' for i in range(len(genes))], 'symbol': genes,
+                  'type': 'Gene Expression'}).to_csv(directory / 'features.tsv.gz', sep='\t',
+                                                     header=False, index=False)
+    pd.Series(barcodes).to_csv(directory / 'barcodes.tsv.gz', sep='\t', header=False, index=False)
+
+
+@pytest.fixture(scope='module')
+def runs(tmp_path_factory):
+    root = tmp_path_factory.mktemp('ambient')
+    truth = {}
+    for name, seed, rho in (('S1', 1, 0.05), ('S2', 2, 0.15)):
+        genes, matrix, barcodes, n_cells = _sample(seed, rho)
+        _write_10x(root / name / 'raw', genes, matrix, barcodes)
+        _write_10x(root / name / 'filtered', genes, matrix[:n_cells], barcodes[:n_cells])
+        truth[name] = rho
+    return root, truth
+
+
+def _samples(root):
+    return st.load_10x_samples({k: root / k / 'filtered' for k in ('S1', 'S2')},
+                               min_cells=0, min_features=0)
+
+
+@pytest.fixture(scope='module')
+def corrected(runs):
+    root, _ = runs
+    samples = _samples(root)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        out = st.remove_ambient_rna(samples, str(root / '{sample}' / 'raw'))
+    return samples, out
+
+
+def test_dict_input_returns_dict_with_per_sample_estimates(runs, corrected):
+    _, truth = runs
+    samples, out = corrected
+    assert type(out) is ScTidyDict and list(out) == ['S1', 'S2']
+    for name, obj in out.items():
+        assert type(obj) is ScTidyObject
+        record = obj.uns['sctidy']['ambient_rna']
+        assert record['estimated'] and record['clusters'] == 'quick_clustering'
+        assert record['n_clusters'] == N_TYPES
+        assert record['rho_low'] <= truth[name] <= record['rho_high']
+        # The SoupX estimator is biased low at higher rho (docs/AMBIENT_RNA.md, R2 cap1:
+        # SoupX .123 for truth .15); on this small fixture the bias is larger, so the
+        # point check is tight only at low rho and one-sided otherwise.
+        if truth[name] <= 0.05:
+            assert abs(record['rho'] - truth[name]) < 0.03
+        else:
+            assert 0.5 * truth[name] < record['rho'] < truth[name] + 0.03
+        assert record['removed_fraction'] == pytest.approx(record['rho'], abs=0.01)
+        assert (obj.obs['ambient_rho'] == record['rho']).all()
+    assert out['S1'].uns['sctidy']['ambient_rna']['rho'] < out['S2'].uns['sctidy']['ambient_rna']['rho']
+
+
+def test_counts_are_replaced_consistently_and_inputs_untouched(runs, corrected):
+    root, _ = runs
+    samples, out = corrected
+    fresh = _samples(root)
+    for name, obj in out.items():
+        before = fresh[name].layers['counts']
+        after = obj.layers['counts']
+        assert sparse.issparse(after) and after.dtype == before.dtype
+        assert (after != np.round(after)).nnz == 0 and (after > before).nnz == 0
+        assert (obj.adata.X != after).nnz == 0                       # X held the counts too
+        assert obj.uns['sctidy']['ambient_rna']['replaced'] == ["layers['counts']", 'X']
+        np.testing.assert_allclose(obj.obs['nCount_RNA'], np.asarray(after.sum(axis=1)).ravel())
+        np.testing.assert_array_equal(obj.obs['nFeature_RNA'], np.diff(sparse.csr_matrix(after).indptr))
+        assert (obj.obs['pct_mt'] != fresh[name].obs['pct_mt']).any()
+        assert (samples[name].layers['counts'] != before).nnz == 0   # input not modified
+        assert 'ambient_rna' not in samples[name].uns['sctidy']
+        assert list(obj.obs_names) == list(samples[name].obs_names)
+
+
+def test_fixed_contamination_mapping_raw_objects_and_single_sample(runs):
+    root, _ = runs
+    samples = _samples(root)
+    raw = st.load_10x_samples({'S2': root / 'S2' / 'raw'}, min_cells=0, min_features=0,
+                              add_qc_metrics=False)['S2']
+    out = st.remove_ambient_rna(samples, {'S1': root / 'S1' / 'raw', 'S2': raw},
+                                contamination={'S1': 0.05, 'S2': 0.15})
+    assert {k: v.uns['sctidy']['ambient_rna']['rho'] for k, v in out.items()} == {'S1': 0.05, 'S2': 0.15}
+    assert all(not v.uns['sctidy']['ambient_rna']['estimated'] for v in out.values())
+    one = st.remove_ambient_rna(samples['S1'], root / 'S1' / 'raw', contamination=0.1)
+    assert type(one) is ScTidyObject and one.uns['sctidy']['ambient_rna']['rho'] == 0.1
+    np.testing.assert_allclose(one.uns['sctidy']['ambient_rna']['removed_fraction'], 0.1, atol=2e-3)
+
+
+def test_cluster_column_is_used_instead_of_quick_clustering(runs):
+    root, _ = runs
+    samples = _samples(root)
+    obj = samples['S1'].copy()
+    obj.obs['cell_type'] = [f't{i // PER_TYPE}' for i in range(obj.n_obs)]
+    out = st.remove_ambient_rna(obj, root / 'S1' / 'raw', cluster_column='cell_type')
+    record = out.uns['sctidy']['ambient_rna']
+    assert record['clusters'] == 'cell_type' and record['n_clusters'] == N_TYPES
+    assert 'cluster_resolution' not in record and abs(record['rho'] - 0.05) < 0.04
+
+
+def test_second_call_and_bad_inputs_raise(runs, corrected):
+    root, _ = runs
+    _, out = corrected
+    template = str(root / '{sample}' / 'raw')
+    with pytest.raises(ValueError, match='overwrite=True'):
+        st.remove_ambient_rna(out, template, contamination=0.1)
+    samples = _samples(root)
+    with pytest.raises(KeyError, match='S2'):
+        st.remove_ambient_rna(samples, template, contamination={'S1': 0.1})
+    with pytest.raises(ValueError, match='0 <= rho < 1'):
+        st.remove_ambient_rna(samples, template, contamination=1.0)
+    with pytest.raises(ValueError, match="'{sample}'"):
+        st.remove_ambient_rna(samples, root / 'S1' / 'raw', contamination=0.1)
+    with pytest.raises(KeyError, match='raw has no entry'):
+        st.remove_ambient_rna(samples, {'S1': root / 'S1' / 'raw'}, contamination=0.1)
+    with pytest.raises(FileNotFoundError):
+        st.remove_ambient_rna(samples, str(root / '{sample}' / 'missing'), contamination=0.1)
+    with pytest.raises(ValueError, match='fingerprint|absent'):       # S2 cells against S1 raw
+        st.remove_ambient_rna({'S1': samples['S2']}, {'S1': root / 'S1' / 'raw'}, contamination=0.1)
+    with pytest.raises(ValueError, match='estimate_arguments cannot set'):
+        st.remove_ambient_rna(samples, template, estimate_arguments={'cluster_column': 'x'})
+    with pytest.raises(TypeError):
+        st.remove_ambient_rna(samples, template, round_to_int=1)
+
+
+def test_unavailable_estimate_raises_with_hint(runs):
+    root, _ = runs
+    samples = _samples(root)
+    with pytest.raises(ValueError, match=r"automatic contamination estimate unavailable.*contamination="):
+        st.remove_ambient_rna(samples.pick_sub_dict('S1'), str(root / '{sample}' / 'raw'),
+                              estimate_arguments={'tfidf_min': 50.0})

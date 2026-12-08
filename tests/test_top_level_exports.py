@@ -41,6 +41,7 @@ MAINLINE = {
     'run_seurat_clustering': 'sctidy.sc_workflow',
     'methods_text': 'sctidy.history',
     'read_h5ad_dict': 'sctidy.object_io',
+    'remove_ambient_rna': 'sctidy.sc_ambient_workflow',
     'save_session': 'sctidy.session_io',
     'load_session': 'sctidy.session_io',
 }

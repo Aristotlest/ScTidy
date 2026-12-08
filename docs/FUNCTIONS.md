@@ -6148,6 +6148,46 @@ from sctidy.sc_ambient_rna import correct_ambient_counts
 adata = correct_ambient_counts(adata, profile=ambient_profile, contamination=contamination, source='layer:counts', capture_column='sample', cluster_column='seurat_louvain_res_0_5')
 ```
 
+### `sctidy.sc_ambient_workflow`
+
+One-call, per-sample ambient RNA correction composed from the `sctidy.sc_ambient_rna` steps and a quick per-sample clustering, as the R helper `remove_ambient_rna_soupx.R` and the SoupX vignette do; nothing is reimplemented.
+
+#### `remove_ambient_rna`
+
+```python
+remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False)
+```
+
+Removes ambient RNA sample by sample: a `ScTidyDict` (or any `{sample_id: object}` mapping, e.g. from `load_10x_samples`, `remove_doublets_scdblfinder` or `run_qc_report(...)['obj_filtered']`) returns a `ScTidyDict` in the same order; one object returns one `ScTidyObject`. For each sample the ambient profile comes from the droplets of its raw matrix with `soup_range[0] < total counts < soup_range[1]`, excluding the sample's cells (`estimate_ambient_profile`). The contamination fraction `rho` is estimated from cluster marker genes (`auto_estimate_ambient_contamination`, defaults unless `estimate_arguments` changes them); `rho * N` counts are then subtracted per cluster (`correct_ambient_counts` with stochastic rounding). Clusters are `cluster_column` or a quick clustering of the sample's own counts: Seurat log-normalisation, `n_variable_features` Seurat HVGs, scaling with `max_value=10`, `cluster_dims` PCs, SNN graph and Louvain at `cluster_resolution`, as in the README example this function replaces. A sample whose automatic estimate is unavailable raises (give `contamination` for it); a low-support estimate (fewer than 10 marker x cluster pairs) warns. Each sample's cells must be one 10x run with uncorrected counts whose barcodes and genes appear in its raw matrix (checked through count fingerprints). The corrected counts replace `source`, and also `X` (or `layers['counts']`) when it held the same matrix. With `recompute_qc=True`, existing `nCount_RNA`, `nFeature_RNA`, `pct_mt`, `pct_hb` and `pct_rb` columns are recomputed from them. Other layers (e.g. `lognorm`), embeddings and graphs are not recomputed. Inputs are not modified and nothing is saved. Also available as `sctidy.remove_ambient_rna`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | `ScTidyObject`/`AnnData` of the called cells of one sample (one 10x run), or a non-empty mapping `{sample_id: object}` such as a `ScTidyDict`; each sample is processed separately and the key is its sample ID. Barcodes must be the raw-matrix barcodes and the counts in `source` the uncorrected raw counts. |
+| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), or for one sample one path or object. A path is a 10x `raw_feature_bc_matrix` directory, read as `load_10x_samples(min_cells=0, min_features=0)`; an object must hold the counts in `source`. Must contain every cell barcode and every gene of the cells. |
+| `source` | `'layer:counts'` | Raw UMI counts of the cells: `'X'` or `'layer:<key>'`; it is replaced by the corrected counts (`X` too when it holds the same matrix as the layer). |
+| `counts_source` | `False` | Python bool. Declares `source` as raw UMI counts when it is not registered as counts. |
+| `cluster_column` | `None` | Obs column of cluster labels used for marker selection and the per-cluster subtraction. `None` clusters each sample quickly (log-normalize, `n_variable_features` Seurat HVGs, scale with `max_value=10`, `cluster_dims` PCs, SNN graph, Louvain at `cluster_resolution`). |
+| `contamination` | `None` | `None` estimates `rho` per sample (`auto_estimate_ambient_contamination`); a sample whose estimate is unavailable raises. A number in [0, 1) sets `rho` for every sample; a mapping `{sample_id: rho}` sets it per sample (all samples). |
+| `cluster_resolution` | `0.5` | Positive resolution of the quick clustering. |
+| `cluster_dims` | `30` | Integer >= 2: principal components of the quick clustering (capped by the data size). |
+| `n_variable_features` | `2000` | Integer >= 2: highly variable genes of the quick clustering. |
+| `round_to_int` | `True` | Python bool. `True` rounds the corrected counts stochastically to integers (needed by count-based steps such as doublet detection or SCTransform). |
+| `random_seed` | `42` | Non-negative integer seeding the quick clustering and the stochastic rounding. |
+| `soup_range` | `(0, 100)` | `(lower, upper)`: droplets with `lower < total counts < upper` form the ambient pool. |
+| `recompute_qc` | `True` | Python bool. Recomputes existing `nCount_RNA`, `nFeature_RNA`, `pct_mt`, `pct_hb` and `pct_rb` columns from the corrected counts. |
+| `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`: gene patterns of the recomputed percentage columns. |
+| `estimate_arguments` | `None` | Optional dict of extra arguments for `auto_estimate_ambient_contamination` (e.g. `{'tfidf_min': 1.0, 'soup_quantile': 0.9}`). |
+| `overwrite` | `False` | Python bool. `False` raises when a sample already carries an ambient RNA record or an `ambient_rho` column. |
+
+**Returns:** `ScTidyObject` for one sample, or `ScTidyDict` `{sample_id: ScTidyObject}` in input order, with corrected counts, `obs['ambient_rho']` and the record `uns['sctidy']['ambient_rna']` (`rho`, its interval and support when estimated, clusters used, removed fraction).
+
+**Example:**
+
+```python
+from sctidy.sc_ambient_workflow import remove_ambient_rna
+corrected = remove_ambient_rna(samples, 'data/{sample}/outs/raw_feature_bc_matrix')
+```
+
 ### `sctidy.sc_doublets`
 
 Doublet scoring run independently per capture library on integer counts, with two backends (embedded official Scrublet 0.2.3 and a Python port of the scDblFinder 1.28.0 random/cluster stages), and a separate audited removal step. Scoring never changes expression or axes; unassessed cells get NA, never a singlet call.

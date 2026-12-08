@@ -152,6 +152,7 @@ CI_TEST_FILES = [
     'tests/test_sample_analysis.py',
     'tests/test_sample_differential_abundance.py',
     'tests/test_sc_ambient_rna.py',
+    'tests/test_sc_ambient_workflow.py',
     'tests/test_sc_anchor_transfer.py',
     'tests/test_sc_aucell_thresholds_oracle.py',
     'tests/test_sc_cell_calling.py',

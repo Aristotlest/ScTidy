@@ -4435,6 +4435,71 @@
       "correct_ambient_counts": "correct_ambient_counts(cells, *, profile, contamination, source, capture_column, counts_source=False, cluster_column=None, round_to_int=False, random_seed=0, max_dense_bytes=64 * 2 ** 20)"
     }
   },
+  "sc_ambient_workflow": {
+    "public": {
+      "remove_ambient_rna": "data, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False"
+    },
+    "private": [
+      "_warn",
+      "_bool",
+      "_rho",
+      "_raw_spec",
+      "_raw_counts",
+      "_bare",
+      "_quick_clusters",
+      "_same_matrix",
+      "_as_input_type",
+      "_one"
+    ],
+    "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
+      "_species": [
+        "DEFAULT_SPECIES"
+      ],
+      "_threads": [
+        "SKIP_PACKAGE_FRAMES",
+        "single_threaded"
+      ],
+      "dimensionality": [
+        "run_pca"
+      ],
+      "object_io": [
+        "load_10x_samples"
+      ],
+      "sc_ambient_rna": [
+        "_finite_real",
+        "_positive_int",
+        "_source_matrix",
+        "_unwrap",
+        "auto_estimate_ambient_contamination",
+        "correct_ambient_counts",
+        "estimate_ambient_profile"
+      ],
+      "sc_qc": [
+        "add_qc_metrics"
+      ],
+      "sc_snn_clustering": [
+        "build_snn_graph",
+        "find_snn_clusters"
+      ],
+      "sc_tidy_dict": [
+        "ScTidyDict"
+      ],
+      "sc_tidy_object": [
+        "ScTidyObject"
+      ],
+      "scanpy_workflow": [
+        "normalize_log1p",
+        "scale_data",
+        "select_highly_variable"
+      ]
+    },
+    "top_level_functions": {
+      "remove_ambient_rna": "remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False)"
+    }
+  },
   "sc_anchor_transfer": {
     "public": {
       "find_transfer_anchors": "reference, query, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456",

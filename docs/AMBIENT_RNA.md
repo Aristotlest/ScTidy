@@ -283,6 +283,38 @@ budget, **not** a process RSS guarantee: inputs, sparse copies, fingerprints and
 returned profile copies consume additional memory. Large dense input was already
 allocated by the caller. No performance/scale claims beyond synthetic tests.
 
+## Per-sample workflow: `remove_ambient_rna`
+
+`sctidy.remove_ambient_rna(data, raw, ...)` (module `sctidy.sc_ambient_workflow`)
+runs the three steps above for every sample of a `ScTidyDict` (or for one
+object), the way the R helper `remove_ambient_rna_soupx.R` and the SoupX
+vignette do: per sample, the profile from its raw droplets, `rho` from
+`auto_estimate_ambient_contamination` (or a given value), and the per-cluster
+subtraction with stochastic rounding. Clusters come from `cluster_column` or a
+quick clustering of the sample (Seurat log-normalisation, 2000 HVGs, 30 PCs,
+SNN, Louvain at resolution 0.5). The corrected counts replace the counts source
+(and `X` or `layers['counts']` when it held the same matrix), and the existing
+QC columns are recomputed. Each object also gets `obs['ambient_rho']` and the
+record `uns['sctidy']['ambient_rna']`. A sample whose automatic estimate is
+unavailable raises instead of falling back. A second call on corrected objects
+raises unless `overwrite=True`.
+
+```python
+import sctidy as st
+samples = st.load_10x_samples(st.find_10x_sample_paths('data'), min_cells=0)
+filtered = st.run_qc_report(st.remove_doublets_scdblfinder(samples))['obj_filtered']
+corrected = st.remove_ambient_rna(filtered, 'data/{sample}/outs/raw_feature_bc_matrix')
+for sample, obj in corrected.items():
+    print(sample, obj.uns['sctidy']['ambient_rna']['rho'])
+```
+
+Synthetic check only (tests/test_sc_ambient_workflow.py, two samples with 6 cell
+types and true contamination 0.05 and 0.15): the quick clustering recovers the six
+types, the true value lies inside `[rho_low, rho_high]`, the corrected counts never
+exceed the input counts, and the removed fraction equals `rho`. The point estimate is
+close at 0.05 but low at 0.15 (about 0.10 on this small fixture), the same low bias
+SoupX shows on R2 cap1 below. No real-data validation.
+
 ## Validation
 
 Local tests (approved Python, no R):
