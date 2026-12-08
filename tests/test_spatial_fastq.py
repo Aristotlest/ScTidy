@@ -294,7 +294,8 @@ def test_saw8_synthetic_execute_validates(tmp_path, monkeypatch, bin_size, read_
     env_names = json.loads((out / 's' / 'child_env_names.json').read_text())
     assert 'PATH' in env_names and 'SCTIDY_TEST_API_KEY' not in env_names
     assert 'result' not in plan and not list(tmp_path.rglob('*.h5ad'))
-    assert sf.execute_stereoseq_workflow(plan, run=False) is plan
+    same = sf.execute_stereoseq_workflow(plan, run=False)
+    assert same == plan and type(same).__name__ == 'ScTidyDict'
 
 
 def test_saw8_no_bam_and_import(tmp_path):

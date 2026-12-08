@@ -187,6 +187,7 @@ def _read_10x_spatial(root, *, sample_id, library_id, platform, bin_size,
     return a
 
 
+@sctidy_io
 @single_threaded
 def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None,
                 positions_file=None, load_images=False, image_resolution='hires'):
@@ -221,8 +222,8 @@ def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_f
 
     Returns
     -------
-    ``anndata.AnnData`` with sparse raw counts in ``X`` and ``layers['counts']``, obs columns from
-    the positions table plus ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
+    ``ScTidyObject`` with sparse raw counts in ``X`` and ``layers['counts']``, obs columns from the
+    positions table plus ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
     (``'visium'``), ``observation_unit`` (``'spot'``), ``obsm['spatial']``,
     ``uns['spatial'][library_id]`` (coordinate metadata, images, scalefactors) and import
     provenance in ``uns['sctidy']['import']``.
@@ -328,6 +329,7 @@ def read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue
     return samples
 
 
+@sctidy_io
 @single_threaded
 def read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False,
                    matrix_file=None, positions_file=None, load_images=False, image_resolution='hires'):
@@ -362,7 +364,7 @@ def read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_on
 
     Returns
     -------
-    ``anndata.AnnData`` with the layout of ``read_visium``, with ``platform='visium_hd'``,
+    ``ScTidyObject`` with the layout of ``read_visium``, with ``platform='visium_hd'``,
     ``observation_unit='square_bin'`` and ``bin_size`` (micrometer) in the coordinate metadata.
 
     Examples
@@ -724,6 +726,7 @@ def _finish_square_bins(matrix, bin_x, bin_y, var, *, sample_id, library_id, bin
     return result
 
 
+@sctidy_io
 @single_threaded
 def read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None,
                    lattice_pitch_unit=None, origin='unknown', y_direction='unknown'):
@@ -765,7 +768,7 @@ def read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=
 
     Returns
     -------
-    ``anndata.AnnData`` with sparse integer counts in ``X`` and ``layers['counts']``, obs columns
+    ``ScTidyObject`` with sparse integer counts in ``X`` and ``layers['counts']``, obs columns
     ``bin_x``, ``bin_y``, ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
     (``'stereoseq'``), ``observation_unit`` (``'square_bin'``), var sorted by gene ID with optional
     ``gene_name``, ``obsm['spatial']`` (bin lower edges, bin index x ``bin_size``), coordinate

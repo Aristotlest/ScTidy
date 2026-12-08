@@ -286,6 +286,7 @@ def _run_space(plan, *, hd=False, run=False, matrix_file=None, positions_file=No
     return plan
 
 
+@sctidy_io
 @single_threaded
 def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
     """Explicit in-memory import after raw processing; no H5AD save.
@@ -305,7 +306,7 @@ def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
 
     Returns
     -------
-    ``anndata.AnnData`` as returned by ``read_visium``.
+    ``ScTidyObject`` as returned by ``read_visium``.
 
     Examples
     --------
@@ -315,6 +316,7 @@ def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
     return read_visium(outs_dir, sample_id=sample_id, matrix_file=matrix_file, **kwargs)
 
 
+@sctidy_io
 @single_threaded
 def import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs):
     """Explicit in-memory import of one Visium HD square-bin output via ``read_visium_hd``; nothing is
@@ -336,7 +338,7 @@ def import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwa
 
     Returns
     -------
-    ``anndata.AnnData`` as returned by ``read_visium_hd``.
+    ``ScTidyObject`` as returned by ``read_visium_hd``.
 
     Examples
     --------
@@ -356,6 +358,7 @@ def _canonical_space(p):
 _VISIUM_PLATFORMS = ('visium', 'visium_hd')
 
 
+@sctidy_io
 @single_threaded
 def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, positions_file=None,
                             load_images=True):
@@ -383,7 +386,7 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
 
     Returns
     -------
-    with ``run=False``, the input plan; with ``run=True``, a copy of the plan with
+    ``ScTidyDict``: with ``run=False``, the input plan; with ``run=True``, a copy of the plan with
     ``steps[0]['returncode']``, ``log``, ``log_redaction``, ``verified_output`` (``n_obs``,
     ``n_vars``) and ``status='validated'``.
 
@@ -755,6 +758,7 @@ def _same_square_bins(a, b):
             and np.array_equal(a.obsm['spatial'], b.obsm['spatial']))
 
 
+@sctidy_io
 @single_threaded
 def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
     """Execute a ``plan_stereoseq_workflow`` plan with SAW 8.3 and validate its output.
@@ -786,9 +790,9 @@ def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
 
     Returns
     -------
-    with ``run=False``, the input plan; with ``run=True``, a copy with ``log``, ``saw_version``,
-    ``steps[0]['returncode']``, ``log_redaction``, ``verified_output`` (``n_obs``, ``n_vars``,
-    ``total_counts``), ``status='validated'`` and, if requested, ``result``.
+    ``ScTidyDict``: with ``run=False``, the input plan; with ``run=True``, a copy with ``log``,
+    ``saw_version``, ``steps[0]['returncode']``, ``log_redaction``, ``verified_output`` (``n_obs``,
+    ``n_vars``, ``total_counts``), ``status='validated'`` and, if requested, ``result``.
 
     Examples
     --------
@@ -872,6 +876,7 @@ def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
     return done
 
 
+@sctidy_io
 @single_threaded
 def run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs):
     """``plan_stereoseq_workflow`` followed by ``execute_stereoseq_workflow``.
@@ -901,6 +906,7 @@ def run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs):
     return execute_stereoseq_workflow(plan_stereoseq_workflow(*args, **kwargs), run=run, return_result=return_result)
 
 
+@sctidy_io
 @single_threaded
 def import_stereoseq_result(path, *, sample_id, bin_size, **kwargs):
     """Read an explicitly named SAW GEF (square-bin ``geneExp``) or GEM file.
@@ -922,7 +928,7 @@ def import_stereoseq_result(path, *, sample_id, bin_size, **kwargs):
 
     Returns
     -------
-    ``anndata.AnnData`` as returned by ``read_stereoseq``.
+    ``ScTidyObject`` as returned by ``read_stereoseq``.
 
     Examples
     --------

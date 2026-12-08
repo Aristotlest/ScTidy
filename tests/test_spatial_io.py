@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 from scipy import io, sparse
 from sctidy.spatial_io import read_visium, read_visium_list, read_visium_hd, read_stereoseq
+from sctidy.sc_tidy_object import ScTidyObject
 
 
 def fixture_10x(root, h5=False, old=False):
@@ -66,7 +67,7 @@ def test_visium_alignment_roundtrip(tmp_path, h5, old):
     root = fixture_10x(tmp_path / 'outs', h5=h5, old=old)
     before = snapshot(root)
     a = read_visium(root, sample_id='s')
-    assert isinstance(a, ad.AnnData)
+    assert isinstance(a, ScTidyObject) and isinstance(a.adata, ad.AnnData)
     assert list(a.obs_names) == ['s:AA', 's:BB', 's:NA']
     np.testing.assert_array_equal(a.obsm['spatial'], [[0, 0], [200, 20], [300, 30]])
     np.testing.assert_array_equal(a.X.toarray(), [[1, 0], [0, 2], [3, 0]])
@@ -173,7 +174,7 @@ def test_gem_sparse_bins_roundtrip(tmp_path, suffix, count):
     assert sparse.issparse(a.X) and a.X.sum() == 6
     assert a.obs['bin_x'].tolist() == [-1, 0, 1]
     np.testing.assert_array_equal(a.obsm['spatial'], [[-2, 0], [0, 0], [2, 0]])
-    assert a[a.obs['bin_x'] == 0, 'g1'].X.sum() == 3
+    assert a.adata[a.obs['bin_x'] == 0, 'g1'].X.sum() == 3
     assert list(a.var_names) == ['NA', 'g1', 'g2']
     assert pd.isna(a.var.loc['NA', 'gene_name'])
     assert a.var.loc['g1', 'gene_name'] == a.var.loc['g2', 'gene_name'] == 'shared'
@@ -394,8 +395,8 @@ def test_gef_matches_gem(tmp_path, bin_size, offset):
 def test_gef_offset_gives_absolute_bins(tmp_path):
     a = read_stereoseq(gef(tmp_path / 'o.gef', min_x=1000, min_y=2000), sample_id='s', bin_size=1)
     assert 's:1060_2003' in a.obs_names and a.obs['bin_x'].min() == 1000 and a.obs['bin_y'].min() == 2000
-    np.testing.assert_array_equal(a[['s:1005_2007']].obsm['spatial'], [[1005, 2007]])
-    assert a[['s:1005_2007']].X.sum() == 5
+    np.testing.assert_array_equal(a.adata[['s:1005_2007']].obsm['spatial'], [[1005, 2007]])
+    assert a.adata[['s:1005_2007']].X.sum() == 5
     b = read_stereoseq(gef(tmp_path / 'o2.gef', min_x=1000, min_y=2000), sample_id='s', bin_size=50)
     # floor((x + 1000) / 50), floor((y + 2000) / 50)
     assert list(b.obs_names) == ['s:20_40', 's:21_40'] and b.X.sum() == 18

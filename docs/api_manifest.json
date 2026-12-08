@@ -8113,6 +8113,9 @@
       "_sctransform"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_sct_glmgampoi_design": [
         "_batch_design",
         "_design",

@@ -229,10 +229,11 @@ respective upstream distributions.
 
 ## Entry points and contracts
 
-`spatial_io.read_visium`, `read_visium_hd`, and `read_stereoseq` return native,
-in-memory AnnData, not vendor-specific objects. They do not write files, modify
-input files, run alignment, or concatenate samples. Wrap with
-`ScTidyObject(a)` for the existing method interface. One call = one sample,
+`spatial_io.read_visium`, `read_visium_hd`, and `read_stereoseq` return an
+in-memory `ScTidyObject` (the object shared by single cell and spatial) around a
+native AnnData, not vendor-specific objects. AnnData attributes are forwarded;
+use `obj.adata` where a native AnnData is required (slicing, Scanpy). They do
+not write files, modify input files, run alignment, or concatenate samples. One call = one sample,
 one library and one resolution; use distinct `sample_id` values across samples.
 `sample_id` and `library_id` are required/nonempty identifiers without colons
 (`library_id` defaults to `sample_id`). Global uniqueness depends on the caller

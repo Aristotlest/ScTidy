@@ -847,6 +847,10 @@ Same-named checks that differ in behaviour were not merged, because merging woul
 
 Output shape rule for later steps (not yet applied to every function): one object in -> the same object type out; a `ScTidyDict` of samples in -> a `ScTidyDict` with the same keys and order; several results -> one `ScTidyDict` keyed by result name (samples inside each result); DataFrames and figures are returned as they are.
 
+### Step 2, spatial batch (2026-12-08)
+
+`sctransform_glmgampoi`, `sctransform_v2`, `sctransform_glmgampoi_offset`, `sctransform_nb`, `sctransform_nb_offset`, `sctransform_nb_theta_given`, `read_visium`, `read_visium_hd`, `read_stereoseq`, `import_visium_result`, `import_visium_hd_result`, `import_stereoseq_result`, `execute_visium_workflow`, `execute_stereoseq_workflow` and `run_stereoseq_workflow` carry `sctidy_io`, like the rest of the spatial readers and FASTQ entries. A user call with AnnData or `ScTidyObject` input returns a `ScTidyObject` (plans: `ScTidyDict`); calls from inside the package are unchanged. AnnData attributes are forwarded, but slicing an object needs `obj.adata[...]` (or `subset`), and `execute_*_workflow(plan, run=False)` returns an equal `ScTidyDict`, no longer the same dict object.
+
 ## Current parameters per module (AST)
 
 Each row is one function. Parameters are listed in source order. `/` is the positional-only separator and a bare `*` is the keyword-only separator; `*args` / `**kwargs` keep their prefixes. Separators are not parameters and have no status. Functions without parameters are recorded as "no parameters". This table records full parameter names without expanding defaults or annotations, and does not change the original signatures.

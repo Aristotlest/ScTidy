@@ -16,6 +16,8 @@ All four pinned synthetic fixture directories (public design, sampling,
 glmGamPoi stages, Cox-Reid grid) were regenerated under 0.4.3 / 1.26.0 with
 the earlier oracle scripts (only the version guard changed).
 
+Called from user code, every public `sctransform_*` entry returns its one copied result as a `ScTidyObject` (AnnData input included); "AnnData" below refers to the wrapped object, reachable as `result.adata`.
+
 ## Batch implementation partition 1 (private, not a public capability)
 
 `_batch_design` constructs `~ (latent_var):batch + batch + 0`: declared-order

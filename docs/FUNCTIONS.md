@@ -476,7 +476,7 @@ Explicit in-memory import of an existing Space Ranger `outs` directory via `read
 | `matrix_file` | — | Matrix to read, passed to `read_visium` (`None` auto-selects only when exactly one filtered H5/MTX exists). |
 | `**kwargs` | — | Forwarded to `read_visium` (`library_id`, `tissue_only`, `positions_file`, `load_images`, `image_resolution`). |
 
-**Returns:** `anndata.AnnData` as returned by `read_visium`.
+**Returns:** `ScTidyObject` as returned by `read_visium`.
 
 **Example:**
 
@@ -501,7 +501,7 @@ Explicit in-memory import of one Visium HD square-bin output via `read_visium_hd
 | `matrix_file` | — | Matrix to read, passed to `read_visium_hd`. |
 | `**kwargs` | — | Forwarded to `read_visium_hd` (`library_id`, `tissue_only`, `positions_file`, `load_images`, `image_resolution`). |
 
-**Returns:** `anndata.AnnData` as returned by `read_visium_hd`.
+**Returns:** `ScTidyObject` as returned by `read_visium_hd`.
 
 **Example:**
 
@@ -527,7 +527,7 @@ Executes a plan from `plan_visium_workflow` or `plan_visium_hd_workflow`. With `
 | `positions_file` | `None` | Positions file passed to the validating reader. |
 | `load_images` | `True` | Passed to the validating reader (`load_images`). |
 
-**Returns:** with `run=False`, the input plan; with `run=True`, a copy of the plan with `steps[0]['returncode']`, `log`, `log_redaction`, `verified_output` (`n_obs`, `n_vars`) and `status='validated'`.
+**Returns:** `ScTidyDict`: with `run=False`, the input plan; with `run=True`, a copy of the plan with `steps[0]['returncode']`, `log`, `log_redaction`, `verified_output` (`n_obs`, `n_vars`) and `status='validated'`.
 
 **Example:**
 
@@ -649,7 +649,7 @@ Executes a `plan_stereoseq_workflow` plan. With `run=True` the plan is rebuilt c
 | `run` | `False` | Bool; `False` returns the plan unchanged. |
 | `return_result` | `False` | Bool; `True` adds the validated `AnnData` under the `result` key. |
 
-**Returns:** with `run=False`, the input plan; with `run=True`, a copy with `log`, `saw_version`, `steps[0]['returncode']`, `log_redaction`, `verified_output` (`n_obs`, `n_vars`, `total_counts`), `status='validated'` and, if requested, `result`.
+**Returns:** `ScTidyDict`: with `run=False`, the input plan; with `run=True`, a copy with `log`, `saw_version`, `steps[0]['returncode']`, `log_redaction`, `verified_output` (`n_obs`, `n_vars`, `total_counts`), `status='validated'` and, if requested, `result`.
 
 **Example:**
 
@@ -702,7 +702,7 @@ Reads an explicitly named SAW square-bin GEF or molecule GEM file with `read_ste
 | `bin_size` | — | Positive integer bin size in lattice steps. |
 | `**kwargs` | — | Forwarded to `read_stereoseq` (`library_id`, `lattice_pitch`, `lattice_pitch_unit`, `origin`, `y_direction`). |
 
-**Returns:** `anndata.AnnData` as returned by `read_stereoseq`.
+**Returns:** `ScTidyObject` as returned by `read_stereoseq`.
 
 **Example:**
 
@@ -734,7 +734,7 @@ Reads one Space Ranger `outs` directory: the 10x matrix (validated as counts) is
 | `load_images` | `False` | Bool; `True` loads the tissue PNG and `scalefactors_json.json` into `uns['spatial'][library_id]`. |
 | `image_resolution` | `'hires'` | Image to load when `load_images=True`: `'hires'` or `'lowres'`. |
 
-**Returns:** `anndata.AnnData` with sparse raw counts in `X` and `layers['counts']`, obs columns from the positions table plus `original_barcode`, `sample_id`, `library_id`, `platform` (`'visium'`), `observation_unit` (`'spot'`), `obsm['spatial']`, `uns['spatial'][library_id]` (coordinate metadata, images, scalefactors) and import provenance in `uns['sctidy']['import']`.
+**Returns:** `ScTidyObject` with sparse raw counts in `X` and `layers['counts']`, obs columns from the positions table plus `original_barcode`, `sample_id`, `library_id`, `platform` (`'visium'`), `observation_unit` (`'spot'`), `obsm['spatial']`, `uns['spatial'][library_id]` (coordinate metadata, images, scalefactors) and import provenance in `uns['sctidy']['import']`.
 
 **Example:**
 
@@ -791,7 +791,7 @@ Reads exactly one Visium HD square-bin directory (`square_002um`, `square_008um`
 | `load_images` | `False` | As in `read_visium`. |
 | `image_resolution` | `'hires'` | As in `read_visium`. |
 
-**Returns:** `anndata.AnnData` with the layout of `read_visium`, with `platform='visium_hd'`, `observation_unit='square_bin'` and `bin_size` (micrometer) in the coordinate metadata.
+**Returns:** `ScTidyObject` with the layout of `read_visium`, with `platform='visium_hd'`, `observation_unit='square_bin'` and `bin_size` (micrometer) in the coordinate metadata.
 
 **Example:**
 
@@ -819,7 +819,7 @@ Aggregates a SAW 8 square-bin GEF (`geneExp/bin1` is read and re-binned) or a bi
 | `origin` | `'unknown'` | Non-empty description of the coordinate origin, recorded in the metadata. |
 | `y_direction` | `'unknown'` | `'unknown'`, `'up'` or `'down'`, recorded in the metadata. |
 
-**Returns:** `anndata.AnnData` with sparse integer counts in `X` and `layers['counts']`, obs columns `bin_x`, `bin_y`, `original_barcode`, `sample_id`, `library_id`, `platform` (`'stereoseq'`), `observation_unit` (`'square_bin'`), var sorted by gene ID with optional `gene_name`, `obsm['spatial']` (bin lower edges, bin index x `bin_size`), coordinate metadata (offsets, units, and `physical_bin_size` when a pitch is declared) in `uns['spatial'][library_id]`, and provenance in `uns['sctidy']['import']`.
+**Returns:** `ScTidyObject` with sparse integer counts in `X` and `layers['counts']`, obs columns `bin_x`, `bin_y`, `original_barcode`, `sample_id`, `library_id`, `platform` (`'stereoseq'`), `observation_unit` (`'square_bin'`), var sorted by gene ID with optional `gene_name`, `obsm['spatial']` (bin lower edges, bin index x `bin_size`), coordinate metadata (offsets, units, and `physical_bin_size` when a pitch is declared) in `uns['spatial'][library_id]`, and provenance in `uns['sctidy']['import']`.
 
 **Example:**
 
@@ -6661,7 +6661,7 @@ sctransform 0.4.3 glmGamPoi entry with a free log10-depth slope and explicit reg
 | `batch_column` | `None` | `None` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA) for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset; cannot overlap predictors, nonreg_predictors or covariates. |
 | `max_dense_bytes` | `4294967296` | Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never changes results. |
 
-**Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+**Returns:** One copied `ScTidyObject` with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
 **Example:**
 
@@ -6710,7 +6710,7 @@ Native sctransform vst v2 0.4.3 with fixed-offset CR NB fitting and fitting subs
 | `batch_column` | `None` | `None` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA) for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset; cannot overlap predictors, nonreg_predictors or covariates. |
 | `max_dense_bytes` | `4294967296` | Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never changes results. |
 
-**Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+**Returns:** One copied `ScTidyObject` with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
 **Example:**
 
@@ -6758,7 +6758,7 @@ sctransform 0.4.3 glmGamPoi_offset entry: `log(mu) = intercept + log(depth)` (sl
 | `batch_column` | `None` | `None` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA) for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset; cannot overlap predictors, nonreg_predictors or covariates. |
 | `max_dense_bytes` | `4294967296` | Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never changes results. |
 
-**Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+**Returns:** One copied `ScTidyObject` with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
 **Example:**
 
@@ -6784,7 +6784,7 @@ sctransform 0.4.3 nb_offset-compatible SCT; fits all eligible genes and cells wi
 | `random_seed` | — | Unsigned 32-bit integer seed; validated and recorded only, since this method does no subsampling. |
 | `min_cells` | `5` | Positive integer; genes must be detected in at least this many cells to be fitted. |
 
-**Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+**Returns:** One copied `ScTidyObject` with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
 **Example:**
 
@@ -6810,7 +6810,7 @@ sctransform 0.4.3 `nb` method: MASS-style free log10-depth slope and theta, regu
 | `random_seed` | — | Unsigned 32-bit integer seed; validated and recorded only, since this method does no subsampling. |
 | `min_cells` | `5` | Positive integer; genes must be detected in at least this many cells to be fitted. |
 
-**Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+**Returns:** One copied `ScTidyObject` with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
 **Example:**
 
@@ -6860,7 +6860,7 @@ sctransform 0.4.3 `nb_theta_given`: NB mean fitting with user-supplied per-gene 
 | `batch_column` | `None` | `None` or an obs column with explicit categorical safe-ASCII levels (at least 2, no NA) for batch-specific intercepts and slopes; incompatible with fix flags and geometric offset; cannot overlap predictors, nonreg_predictors or covariates. |
 | `max_dense_bytes` | `4294967296` | Positive integer memory guard (48 bytes per spot-gene entry) checked before fitting; never changes results. |
 
-**Returns:** One copied AnnData with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
+**Returns:** One copied `ScTidyObject` with `layers['sct_residuals']` (dense) and `layers['sct_corrected']` (CSR, when requested) plus metadata under `uns['sct_<method>']`; X, counts, axes and spatial metadata are preserved. Raises if the output layers or any `sct_*` metadata key already exist.
 
 **Example:**
 
