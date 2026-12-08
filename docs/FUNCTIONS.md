@@ -3848,7 +3848,7 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 | `recompute_qc` | `True` | Python bool. Recomputes existing `nCount_RNA`, `nFeature_RNA`, `pct_mt`, `pct_hb` and `pct_rb` columns from the corrected counts. |
 | `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`: gene patterns of the recomputed percentage columns. |
 | `estimate_arguments` | `None` | Optional dict of extra arguments for `auto_estimate_ambient_contamination` (e.g. `{'tfidf_min': 1.0, 'soup_quantile': 0.9}`). |
-| `overwrite` | `False` | Python bool. `False` raises when a sample already carries an ambient RNA record or an `ambient_rho` column. |
+| `overwrite` | `False` | Python bool. `False` raises when a sample already carries an ambient RNA record or an `ambient_removed_fraction` (or older `ambient_rho`) column; `True` replaces them. |
 
 **Returns:** `ScTidyDict` `{sample_id: ScTidyObject}` in the same order.
 
@@ -6216,9 +6216,9 @@ Removes ambient RNA sample by sample: a `ScTidyDict` (or any `{sample_id: object
 | `recompute_qc` | `True` | Python bool. Recomputes existing `nCount_RNA`, `nFeature_RNA`, `pct_mt`, `pct_hb` and `pct_rb` columns from the corrected counts. |
 | `species` | `DEFAULT_SPECIES` | `'human'` or `'mouse'`: gene patterns of the recomputed percentage columns. |
 | `estimate_arguments` | `None` | Optional dict of extra arguments for `auto_estimate_ambient_contamination` (e.g. `{'tfidf_min': 1.0, 'soup_quantile': 0.9}`). |
-| `overwrite` | `False` | Python bool. `False` raises when a sample already carries an ambient RNA record or an `ambient_rho` column. |
+| `overwrite` | `False` | Python bool. `False` raises when a sample already carries an ambient RNA record or an `ambient_removed_fraction` (or older `ambient_rho`) column; `True` replaces them. |
 
-**Returns:** `ScTidyObject` for one sample, or `ScTidyDict` `{sample_id: ScTidyObject}` in input order, with corrected counts, `obs['ambient_rho']` and the record `uns['sctidy']['ambient_rna']` (`rho`, its interval and support when estimated, clusters used, removed fraction).
+**Returns:** `ScTidyObject` for one sample, or `ScTidyDict` `{sample_id: ScTidyObject}` in input order, with corrected counts, `obs['ambient_removed_fraction']` (per cell, the share of its counts removed) and the record `uns['sctidy']['ambient_rna']` (the sample's `rho`, its interval and support when estimated, clusters used, removed fraction). `rho` is one value per sample, so it is not repeated in `obs`.
 
 **Example:**
 
@@ -7383,7 +7383,7 @@ One call for merge (mapping input such as the `ScTidyDict` from `remove_doublets
 | `inplace` | `False` | Bool; modify and return `data` (not allowed for mapping input). |
 | `**removed` | — | Former doublet arguments `run_doublet_detection`, `min_cells_for_doublet`, `scdblfinder_arguments`: rejected with a `TypeError` pointing to `remove_doublets_scdblfinder`. |
 
-**Returns:** Object of the input type (AnnData for mapping input) with `obs['pct_mt']`, HVG `var` columns, `layers['lognorm']` and `layers['scaled']`, PCA (`obsm['X_pca']`, `varm['PCs']`, `uns['pca']`), `obsm['X_pca_harmony']` and a record in `uns['sctidy']['workflows']['run_samples_integration']`.
+**Returns:** Object of the input type (AnnData for mapping input) with `obs['pct_mt']`, HVG `var` columns, `layers['lognorm']` and `layers['scaled']`, PCA (`obsm['X_pca']`, `varm['PCs']`, `uns['pca']`), `obsm['X_pca_harmony']` and a record in `uns['sctidy']['workflows']['run_samples_integration']`; for a mapping of several samples, each sample's own `uns['sctidy']` records (import, QC, ambient RNA, ...) are kept under `uns['sctidy']['samples'][sample_id]`.
 
 **Example:**
 

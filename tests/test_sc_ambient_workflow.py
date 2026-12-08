@@ -98,7 +98,13 @@ def test_dict_input_returns_dict_with_per_sample_estimates(runs, corrected):
         else:
             assert 0.5 * truth[name] < record['rho'] < truth[name] + 0.03
         assert record['removed_fraction'] == pytest.approx(record['rho'], abs=0.01)
-        assert (obj.obs['ambient_rho'] == record['rho']).all()
+        # rho is one value per sample: kept in the record, not repeated in obs
+        assert 'ambient_rho' not in obj.obs
+        frac = obj.obs['ambient_removed_fraction'].to_numpy()
+        assert np.all((frac >= 0) & (frac < 1)) and np.unique(frac).size > 1
+        before = np.asarray(samples[name].layers['counts'].sum(axis=1), dtype=float).ravel()
+        assert np.average(frac, weights=before) == pytest.approx(record['removed_fraction'], rel=1e-9)
+        assert obj.n_obs == samples[name].n_obs                    # counts corrected, no cell filtering
     assert out['S1'].uns['sctidy']['ambient_rna']['rho'] < out['S2'].uns['sctidy']['ambient_rna']['rho']
 
 

@@ -187,6 +187,16 @@ def test_mapping_input_merges_like_seurat():
     merged = a.copy()
     merged.obs_names = [f'{s}_{c}' for s, c in zip(a.obs.sample_id, a.obs_names)]
     _same_outputs(out, _quiet(_manual, merged, multi=True))
+    for name, part in parts.items():
+        part.uns['sctidy'] = {'ambient_rna': {'rho': 0.1 if name == 's1' else 0.2}}
+    kept = _quiet(run_samples_integration, parts, source='layer:counts', variable_feature_count=FEATURES)
+    assert kept.uns['sctidy']['samples']['s1']['ambient_rna']['rho'] == 0.1
+    assert kept.uns['sctidy']['samples']['s2']['ambient_rna']['rho'] == 0.2
+    assert 'run_samples_integration' in kept.uns['sctidy']['workflows']
+    kept.uns['sctidy']['samples']['s1']['ambient_rna']['rho'] = 9.0
+    assert parts['s1'].uns['sctidy']['ambient_rna']['rho'] == 0.1     # copied, not shared
+    for part in parts.values():
+        del part.uns['sctidy']
     single = _quiet(run_samples_integration, {'s1': parts['s1']}, source='layer:counts',
                     variable_feature_count=FEATURES)
     assert single.obs_names.equals(parts['s1'].obs_names)       # no prefix for one sample

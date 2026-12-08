@@ -294,8 +294,12 @@ subtraction with stochastic rounding. Clusters come from `cluster_column` or a
 quick clustering of the sample (Seurat log-normalisation, 2000 HVGs, 30 PCs,
 SNN, Louvain at resolution 0.5). The corrected counts replace the counts source
 (and `X` or `layers['counts']` when it held the same matrix), and the existing
-QC columns are recomputed. Each object also gets `obs['ambient_rho']` and the
-record `uns['sctidy']['ambient_rna']`. A sample whose automatic estimate is
+QC columns are recomputed. Each object also gets `obs['ambient_removed_fraction']`
+(per cell, the share of its counts removed; `rho` itself is one value per
+sample and is kept only in the record `uns['sctidy']['ambient_rna']`). Cells are
+not removed: SoupX corrects counts, so the cell number is unchanged and cell
+filtering stays with QC and doublet removal. `run_samples_integration` keeps
+each sample's record under `uns['sctidy']['samples'][sample_id]`. A sample whose automatic estimate is
 unavailable raises instead of falling back. A second call on corrected objects
 raises unless `overwrite=True`. On a `ScTidyDict` the same call is also
 available as the method `samples.remove_ambient_rna(raw, ...)`. The raw droplets can be

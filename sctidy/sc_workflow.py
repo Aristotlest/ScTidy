@@ -119,6 +119,11 @@ def _merge_samples(samples, batch_column):
     else:
         merged = ad.concat(parts, axis=0, join='inner', merge='same')
         merged.var = _copy_metadata(parts[0].var)
+        # concat drops uns; keep each sample's ScTidy records (import, QC, ambient RNA, ...).
+        records = {name: _copy_uns(part.uns['sctidy']) for name, part in zip(names, parts)
+                   if isinstance(part.uns.get('sctidy'), Mapping) and part.uns['sctidy']}
+        if records:
+            merged.uns['sctidy'] = {'samples': records}
     if not merged.obs_names.is_unique:
         raise ValueError('cell names are not unique after merging')
     merged.obs[batch_column] = pd.Categorical(merged.obs[batch_column].astype(str), categories=names)
@@ -190,8 +195,10 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port):
 
     1. ``data`` mapping: samples are concatenated (Seurat ``merge``; cell names
-       become ``<sample>_<cell>`` when there is more than one sample) and the
-       mapping key is written to ``batch_column``. One AnnData/ScTidyObject may
+       become ``<sample>_<cell>`` when there is more than one sample), the
+       mapping key is written to ``batch_column`` and each sample's
+       ``uns['sctidy']`` records (import, QC, ambient RNA, ...) are kept under
+       ``uns['sctidy']['samples'][sample_id]``. One AnnData/ScTidyObject may
        already hold one or more batches in ``batch_column``. Doublets are not
        removed here: pass samples already cleaned by ``remove_doublets_scdblfinder``
        (the R script's in-workflow scDblFinder step is a separate call).
@@ -275,7 +282,9 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     Object of the input type (AnnData for mapping input) with ``obs['pct_mt']``, HVG ``var``
     columns, ``layers['lognorm']`` and ``layers['scaled']``, PCA (``obsm['X_pca']``,
     ``varm['PCs']``, ``uns['pca']``), ``obsm['X_pca_harmony']`` and a record in
-    ``uns['sctidy']['workflows']['run_samples_integration']``.
+    ``uns['sctidy']['workflows']['run_samples_integration']``; for a mapping of several samples,
+    each sample's own ``uns['sctidy']`` records (import, QC, ambient RNA, ...) are kept under
+    ``uns['sctidy']['samples'][sample_id]``.
 
     Examples
     --------

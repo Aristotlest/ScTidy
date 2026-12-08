@@ -21,7 +21,8 @@ from sctidy._checks import _python_bool as _bool, _warn_user as _warn  # noqa: F
 __all__ = ['remove_ambient_rna']
 
 _RECORD = 'ambient_rna'
-_RHO_COLUMN = 'ambient_rho'
+_REMOVED_COLUMN = 'ambient_removed_fraction'
+_OLD_RHO_COLUMN = 'ambient_rho'          # written by earlier versions; dropped on overwrite
 _QC_PERCENT = ('pct_mt', 'pct_hb', 'pct_rb')
 
 
@@ -173,8 +174,9 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
         raise ValueError(f'sample {sample!r} already carries an ambient RNA correction record '
                          f"(uns['sctidy'][{_RECORD!r}]); pass overwrite=True only if {source} "
                          'holds uncorrected counts again')
-    if not overwrite and _RHO_COLUMN in adata.obs:
-        raise ValueError(f'sample {sample!r}: obs[{_RHO_COLUMN!r}] exists; pass overwrite=True')
+    present = [c for c in (_REMOVED_COLUMN, _OLD_RHO_COLUMN) if c in adata.obs]
+    if not overwrite and present:
+        raise ValueError(f'sample {sample!r}: obs[{present[0]!r}] exists; pass overwrite=True')
     csr, genes = _source_matrix(adata, source, counts_source)
     barcodes = adata.obs_names
     spec = _raw_spec(raw, sample)
@@ -254,7 +256,13 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
             out.X = new.copy()
             replaced.append('X')
     record['replaced'] = replaced
-    out.obs[_RHO_COLUMN] = np.full(out.n_obs, float(record['rho']))
+    # rho is one value per sample (kept in the record); per cell, the share of its counts removed.
+    before = np.asarray(csr.sum(axis=1), dtype=float).ravel()
+    after = np.asarray(matrix.sum(axis=1), dtype=float).ravel()
+    with np.errstate(invalid='ignore', divide='ignore'):
+        out.obs[_REMOVED_COLUMN] = np.where(before > 0, (before - after) / before, 0.0)
+    if _OLD_RHO_COLUMN in out.obs:
+        del out.obs[_OLD_RHO_COLUMN]
     if recompute_qc:
         updated = []
         if 'nCount_RNA' in out.obs:
@@ -345,14 +353,15 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``).
     overwrite : default False
         Python bool. ``False`` raises when a sample already carries an ambient RNA record or an
-        ``ambient_rho`` column.
+        ``ambient_removed_fraction`` (or older ``ambient_rho``) column; ``True`` replaces them.
 
     Returns
     -------
     ``ScTidyObject`` for one sample, or ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in input
-    order, with corrected counts, ``obs['ambient_rho']`` and the record
-    ``uns['sctidy']['ambient_rna']`` (``rho``, its interval and support when estimated, clusters
-    used, removed fraction).
+    order, with corrected counts, ``obs['ambient_removed_fraction']`` (per cell, the share of its
+    counts removed) and the record ``uns['sctidy']['ambient_rna']`` (the sample's ``rho``, its
+    interval and support when estimated, clusters used, removed fraction). ``rho`` is one value per
+    sample, so it is not repeated in ``obs``.
 
     Examples
     --------

@@ -201,7 +201,7 @@ class ScTidyDict(dict):
             ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``).
         overwrite : default False
             Python bool. ``False`` raises when a sample already carries an ambient RNA record or an
-            ``ambient_rho`` column.
+            ``ambient_removed_fraction`` (or older ``ambient_rho``) column; ``True`` replaces them.
 
         Returns
         -------
