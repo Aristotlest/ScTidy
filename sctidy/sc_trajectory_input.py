@@ -128,7 +128,7 @@ def _r_sample_rows(rng, groups, alloc, selected):
 
 def _r_downsample(group, sample, *, target_cells, fraction, balance_samples, seed, groupby, sample_column):
     """Port of r_scripts downsample_seurat_cells (R RNG and level order)."""
-    from sctidy.sc_cell_cycle import _RRandom
+    from sctidy._r_random import _RRandom
     selected, quota = [], None
     if fraction is not None:
         rng = _RRandom(seed)

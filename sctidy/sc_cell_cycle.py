@@ -30,12 +30,12 @@ import warnings
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from scipy.special import ndtri
 
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate, get_expression
 from sctidy._species import DEFAULT_SPECIES, check_species, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_quantile7
+from sctidy._r_random import _RRandom  # noqa: F401  (moved; re-exported)
 
 __all__ = ['add_module_score', 'score_cell_cycle',
            'CC_GENES_2019']
@@ -64,80 +64,6 @@ _RECORD = 'module_score'
 # --------------------------------------------------------------------------
 # R RNG port: RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 # --------------------------------------------------------------------------
-_MT_N, _MT_M = 624, 397
-_I2_32M1 = 2.328306437080797e-10
-
-
-class _RRandom:
-    """R's default RNG stream after ``set.seed(seed)`` (R >= 3.6)."""
-
-    def __init__(self, seed):
-        s = int(seed) & 0xFFFFFFFF
-        for _ in range(50):                       # RNG_Init initial scrambling
-            s = (69069 * s + 1) & 0xFFFFFFFF
-        state = []
-        for _ in range(_MT_N + 1):                # dummy[0] (mti) + mt[624]
-            s = (69069 * s + 1) & 0xFFFFFFFF
-            state.append(s)
-        self._mt = state[1:]
-        self._mti = _MT_N                         # FixupSeeds(initial=TRUE)
-
-    def _genrand(self):
-        mt = self._mt
-        if self._mti >= _MT_N:
-            for kk in range(_MT_N):
-                y = (mt[kk] & 0x80000000) | (mt[(kk + 1) % _MT_N] & 0x7FFFFFFF)
-                mt[kk] = mt[(kk + _MT_M) % _MT_N] ^ (y >> 1) ^ (0x9908B0DF if y & 1 else 0)
-            self._mti = 0
-        y = mt[self._mti]
-        self._mti += 1
-        y ^= y >> 11
-        y ^= (y << 7) & 0x9D2C5680
-        y ^= (y << 15) & 0xEFC60000
-        y ^= y >> 18
-        return y * 2.3283064365386963e-10
-
-    def unif_rand(self):
-        value = self._genrand()
-        if value <= 0.0:
-            return 0.5 * _I2_32M1
-        if 1.0 - value <= 0.0:
-            return 1.0 - 0.5 * _I2_32M1
-        return value
-
-    def norm_rand(self):
-        big = 134217728.0                         # 2^27, R's INVERSION
-        u = self.unif_rand()
-        u = int(big * u) + self.unif_rand()
-        return float(ndtri(u / big))
-
-    def _rbits(self, bits):
-        v = 0
-        for _ in range(0, bits + 1, 16):
-            v = 65536 * v + int(np.floor(self.unif_rand() * 65536))
-        return v & ((1 << bits) - 1)
-
-    def _unif_index(self, n):
-        if n <= 0:
-            return 0
-        bits = int(np.ceil(np.log2(n)))
-        while True:
-            value = self._rbits(bits)
-            if n > value:
-                return value
-
-    def sample_int(self, n, size):
-        """Zero-based positions, as R ``sample.int(n, size)`` without replacement."""
-        if size > n:
-            raise ValueError('cannot take a sample larger than the population')
-        pool = list(range(n))
-        out = []
-        for _ in range(size):
-            j = self._unif_index(n)
-            out.append(pool[j])
-            n -= 1
-            pool[j] = pool[n]
-        return out
 
 
 # --------------------------------------------------------------------------

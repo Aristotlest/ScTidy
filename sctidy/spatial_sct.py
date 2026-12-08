@@ -5,6 +5,7 @@ from scipy import sparse
 from sctidy.sample_analysis import _counts
 from sctidy.single_cell import _validate
 from sctidy._sct_kernels import _fit_library
+from sctidy._sct_glmgampoi_design import _batch_design, _predictor_matrix  # noqa: F401  (moved; re-exported)
 from sctidy._threads import single_threaded
 
 __all__ = ['sctransform_nb_offset', 'sctransform_nb',
@@ -672,94 +673,6 @@ def sctransform_nb_theta_given(adata, *, source, library_column, predictors, cov
         use_geometric_mean_offset=use_geometric_mean_offset,
         fix_intercept=fix_intercept, fix_slope=fix_slope, batch_column=batch_column,
                         max_dense_bytes=max_dense_bytes)
-
-
-def _predictor_matrix(obs, names, *, binary=False):
-    """Expand explicitly declared factors with deterministic treatment contrasts."""
-    import pandas as pd
-    columns, values, factors = [], [], {}
-    for name in names:
-        if name not in obs:
-            raise ValueError(f'predictor {name!r} is absent from obs')
-        s = obs[name]
-        if isinstance(s.dtype, pd.CategoricalDtype):
-            levels = list(s.cat.categories)
-            if (s.isna().any() or len(levels) < 2
-                    or any(not isinstance(x, str) or not x.strip() for x in levels)):
-                raise ValueError(f'categorical predictor {name!r} requires >=2 nonempty string levels without missing values')
-            if any(not (s == level).any() for level in levels):
-                raise ValueError(f'categorical predictor {name!r} has unused levels')
-            expanded = [name + level for level in levels[1:]]
-            values.extend((s == level).to_numpy(dtype=float) for level in levels[1:])
-            columns.extend(expanded)
-            factors[name] = dict(levels=levels, reference=levels[0],
-                                 columns=expanded, coding='contr_treatment',
-                                 ordered=bool(s.cat.ordered))
-        else:
-            if s.dtype.kind not in ('iufb' if binary else 'iuf') or not np.isfinite(s.to_numpy(dtype=float)).all():
-                raise ValueError(f'predictor {name!r} must be finite numeric or explicit categorical')
-            values.append(s.to_numpy(dtype=float)); columns.append(name)
-    if len(set(columns)) != len(columns) or set(columns) & {'intercept', 'log10_depth', 'log_umi', 'theta', 'poisson', 'outlier'}:
-        raise ValueError('expanded predictor columns collide with coefficient names')
-    return (np.column_stack(values) if values else np.empty((len(obs), 0)), columns, factors)
-
-
-def _batch_design(obs, latent_var, batch_column, *, _check_rank=True):
-    """Private source design: ~(latent_var):batch + batch + 0.
-
-    Factors use explicit treatment contrasts, including ordered factors. Batch
-    levels are never dropped or sorted. Call on each library (and sampled
-    subset) with its original categorical schema before attempting a fit.
-    """
-    import pandas as pd
-    from sctidy._sct_glmgampoi_design import _design
-
-    if not isinstance(batch_column, str) or batch_column not in obs:
-        raise ValueError('batch_column must name an explicit categorical obs column')
-    if not isinstance(latent_var, (list, tuple)) or not latent_var or any(
-            not isinstance(k, str) for k in latent_var) or len(set(latent_var)) != len(latent_var):
-        raise ValueError('latent_var must be a nonempty list of unique column names')
-    if batch_column in latent_var:
-        raise ValueError('batch_column cannot also be a latent variable')
-    s = obs[batch_column]
-    if not isinstance(s.dtype, pd.CategoricalDtype):
-        raise ValueError('batch_column requires explicit categorical levels in this partition')
-    levels = list(s.cat.categories)
-    if (s.isna().any() or len(levels) < 2 or any(
-            not isinstance(k, str) or not k.strip() for k in levels)):
-        raise ValueError('batch_column requires >=2 nonempty string levels without missing values')
-    if any(not (s == k).any() for k in levels):
-        raise ValueError('batch_column has unused or sampled-missing levels; no level dropped')
-    indicators = [(s == k).to_numpy(dtype=float) for k in levels]
-    names = [batch_column + k for k in levels]
-    values = list(indicators)
-    owners = list(levels)
-    factors = {}
-    for term in latent_var:
-        # Expand one term at a time: R orders factor contrasts within each batch.
-        if term == 'log_umi':
-            if term not in obs or obs[term].dtype.kind not in 'iuf' or not np.isfinite(obs[term]).all():
-                raise ValueError('log_umi must contain finite full-source log10 depth')
-            v, cols, f = obs[[term]].to_numpy(dtype=float), [term], {}
-        else:
-            v, cols, f = _predictor_matrix(obs, [term], binary=True)
-        factors.update(f)
-        for level, indicator in zip(levels, indicators):
-            for j, col in enumerate(cols):
-                names.append(col + ':' + batch_column + level)
-                values.append(v[:, j] * indicator)
-                owners.append(level)
-    if len(set(names)) != len(names):
-        raise ValueError('batch coefficient names collide')
-    x = np.column_stack(values)
-    # Correction substitutes medians before model.matrix; its target is allowed
-    # to be rank deficient (it is evaluated, never fitted).
-    if _check_rank:
-        _design(x, len(obs))
-    return dict(matrix=x, coefficient_names=names, coefficient_batches=owners,
-                batch_column=batch_column, levels=levels, factors=factors,
-                formula='~ (' + ' + '.join(latent_var) + ') : ' + batch_column
-                        + ' + ' + batch_column + ' + 0')
 
 
 def _sctransform(adata, *, source, library_key, covariates, seed, min_cells, method,

@@ -76,7 +76,7 @@ def _folds(y, samples, nfolds, seed):
 def _glmnet_folds(y, samples, nfolds, rng, max_attempts=100):
     """R .psn_make_folds (sample_grouped): shuffled unique samples, round-robin.
 
-    rng is the R stream (sc_cell_cycle._RRandom) shared across groups and
+    rng is the R stream (_r_random._RRandom) shared across groups and
     repeats, so each attempt draws sample.int(n_samples) exactly as R does.
     Validity is the R rule (both classes in every train and test split).
     """
@@ -295,7 +295,7 @@ def select_pyscenic_elastic_net(auc, metadata, *, cell_type_column='celltype',
     if backend == 'glmnet':
         # R semantics: cells in AUC order, groups as R levels (observed factor
         # levels, else first appearance), one set.seed() stream for all draws.
-        from sctidy.sc_cell_cycle import _RRandom
+        from sctidy._r_random import _RRandom
         if random_seed >= 2**31:
             raise ValueError("backend='glmnet' follows R set.seed: random_seed must be < 2**31")
         order = metadata.index.get_indexer(auc.index)

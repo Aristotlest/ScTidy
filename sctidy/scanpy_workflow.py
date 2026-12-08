@@ -12,8 +12,9 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import (_writable, _ids, _columns, _copy_metadata,
+from sctidy.single_cell import (_writable, _ids, _copy_metadata,
                          _detach_target_metadata)
+from sctidy.single_cell import _source  # noqa: F401  (moved; re-exported)
 from sctidy.sample_analysis import _counts, _count_source, _column, _strings
 from sctidy._api_utils import accepts_sctidy_object, single_cell_only, qc_assay
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
@@ -66,20 +67,6 @@ def _target(adata, copy):
     _detach_target_metadata(result)
     result.obs = _copy_metadata(adata.obs)
     return result
-
-
-def _source(adata, source):
-    if source == 'X':
-        matrix, var = adata.X, adata.var
-    elif source == 'raw' and adata.raw is not None:
-        matrix, var = adata.raw.X, adata.raw.var
-    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in adata.layers:
-        matrix, var = adata.layers[source[6:]], adata.var
-    else:
-        raise ValueError("source must be 'X', an existing 'layer:<key>', or available 'raw'")
-    _ids(var.index, 'source var_names')
-    _columns(var)
-    return matrix, var
 
 
 def _same_axis(adata, source):

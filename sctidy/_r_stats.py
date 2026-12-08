@@ -9,6 +9,8 @@ oracle tests of the modules that use them (fgsea, expression violin, cell
 cycle, AUCell thresholds, QC report, dot plot, Louvain, gene-score
 correlation, NicheNet, ambient RNA, cell calling, Monocle).
 """
+import math
+
 import numpy as np
 
 P_ADJUST_METHODS = ('holm', 'hochberg', 'hommel', 'bonferroni', 'BH', 'BY', 'fdr', 'none')
@@ -277,3 +279,87 @@ def r_wilcox_test_p(x, y, *, exact=None, correct=True):
         return float('nan')
     p = float(ndtr(z / sigma))
     return float(2 * min(p, 1 - p))
+
+
+# R sd / signif / seq.int / dnorm / bw.nrd0 / BinDist / approx (formerly in
+# sc_aucell_thresholds; moved unchanged so plotting modules can share them).
+_LD = np.longdouble
+
+
+def _sd(x):
+    """R ``sd`` (cov.c two-pass in long double); NaN for fewer than two values."""
+    x = np.asarray(x, dtype=_LD)
+    n = x.size
+    if n < 2:
+        return math.nan
+    m = np.sum(x) / n
+    m = m + np.sum(x - m) / n
+    return math.sqrt(float(np.sum((x - m) * (x - m)) / (n - 1)))
+
+def _signif(x, digits):
+    """R ``signif`` (fprec) for finite x."""
+    if x == 0 or not math.isfinite(x):
+        return x
+    sgn = -1.0 if x < 0 else 1.0
+    x = abs(x)
+    l10 = math.log10(x)
+    e10 = int(digits - 1 - math.floor(l10))
+    if e10 > 0:
+        p10 = 10.0 ** e10
+        return sgn * (np.rint(x * p10) / p10)
+    p10 = 10.0 ** (-e10)
+    return sgn * (np.rint(x / p10) * p10)
+
+def _seq_len_out(start, stop, n):
+    """R ``seq.int(from, to, length.out = n)``: ``from + i * by`` with the last value ``to``."""
+    out = start + np.arange(n) * ((stop - start) / (n - 1)) if n > 1 else np.array([start])
+    out[-1] = stop
+    return out
+
+def _dnorm(x, sd):
+    """R ``dnorm(x, 0, sd)`` (dnorm4 with the large-x split), vectorized."""
+    z = np.abs(x / sd)
+    out = np.zeros_like(z)
+    small = z < 5
+    out[small] = 0.398942280401432677939946059934 * np.exp(-0.5 * z[small] * z[small]) / sd
+    big = (~small) & (z <= math.sqrt(-2 * math.log(2) * (-1021 + 1 - 53)))
+    zb = z[big]
+    x1 = np.ldexp(np.rint(np.ldexp(zb, 16)), -16)
+    x2 = zb - x1
+    out[big] = 0.398942280401432677939946059934 / sd * (
+        np.exp(-0.5 * x1 * x1) * np.exp((-0.5 * x2 - x1) * x2))
+    return out
+
+def _bw_nrd0(x):
+    hi = _sd(x)
+    q = r_quantile7(np.asarray(x, dtype=float), np.array([0.25, 0.75]))
+    lo = min(hi, (q[1] - q[0]) / 1.34)
+    if not lo:
+        lo = hi or abs(float(x[0])) or 1.0
+    return 0.9 * lo * len(x) ** (-0.2)
+
+def _bin_dist(x, lo, hi, n):
+    """R C_BinDist with equal weights 1/nx (length 2n output)."""
+    y = np.zeros(2 * n)
+    w = 1.0 / x.size
+    delta = (hi - lo) / (n - 1)
+    pos = (x - lo) / delta
+    ix = np.floor(pos).astype(np.int64)
+    fx = pos - ix
+    inner = (ix >= 0) & (ix <= n - 2)
+    np.add.at(y, ix[inner], w * (1 - fx[inner]))
+    np.add.at(y, ix[inner] + 1, w * fx[inner])
+    left = ix == -1
+    np.add.at(y, np.zeros(left.sum(), dtype=np.int64), w * fx[left])
+    right = ix == n - 1
+    np.add.at(y, ix[right], w * (1 - fx[right]))
+    return y
+
+def _approx(xp, fp, x):
+    """R ``approx`` linear interpolation (approx1 formula), xp strictly increasing."""
+    i = np.clip(np.searchsorted(xp, x, side='right') - 1, 0, xp.size - 2)
+    j = i + 1
+    out = fp[i] + (fp[j] - fp[i]) * ((x - xp[i]) / (xp[j] - xp[i]))
+    out = np.where(x == xp[j], fp[j], out)
+    out = np.where(x == xp[i], fp[i], out)
+    return out

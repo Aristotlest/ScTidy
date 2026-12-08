@@ -122,7 +122,7 @@ def _r_character(x):
 
 def _r_signif_label(x):
     """R ``paste0(signif(x, 3))``."""
-    from sctidy.sc_aucell_thresholds import _signif
+    from sctidy._r_stats import _signif
     x = float(x)
     return _r_character(_signif(x, 3) if np.isfinite(x) else x)
 
@@ -160,7 +160,7 @@ def _r_approx1(x, y, v):
 def _r_density(y, bw, start, stop, n=512):
     """R 4.4 ``density(y, bw = bw, n = n, from = start, to = stop)`` (gaussian,
     linear binning + FFT, new coordinates); returns (grid, density)."""
-    from sctidy.sc_aucell_thresholds import _approx, _bin_dist, _dnorm, _seq_len_out
+    from sctidy._r_stats import _approx, _bin_dist, _dnorm, _seq_len_out
     lo, up = start - 4 * bw, stop + 4 * bw
     binned = _bin_dist(y, lo, up, n)
     kords = _seq_len_out(0.0, (2 * n - 1) / (n - 1) * (up - lo), 2 * n)
@@ -177,7 +177,7 @@ def _r_ydensity_group(data):
     n = 512, quantiles 0.25/0.5/0.75 appended, grid rows equal to a quantile
     removed). Groups with fewer than two values are dropped with a warning."""
     import warnings
-    from sctidy.sc_aucell_thresholds import _bw_nrd0
+    from sctidy._r_stats import _bw_nrd0
     from sctidy._r_stats import r_quantile7
     y = data['y'].to_numpy(dtype=float)
     if len(y) < 2:

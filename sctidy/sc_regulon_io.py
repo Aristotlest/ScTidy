@@ -7,29 +7,13 @@ import numbers
 
 import numpy as np
 import pandas as pd
-from pandas.api.types import is_numeric_dtype, is_bool_dtype, is_complex_dtype
 from sctidy._threads import single_threaded
-
-
-def _ids(values, name):
-    idx = pd.Index(values)
-    if not len(idx) or not idx.is_unique or any(not isinstance(x, str) or not x.strip() for x in idx):
-        raise ValueError(f'{name} must contain unique nonblank string IDs')
-    return idx
+from sctidy.tidy_table import _table_ids as _ids, _real_values as _numeric  # noqa: F401  (moved; re-exported)
 
 
 def _positive_int(value, name):
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < 1:
         raise ValueError(f'{name} must be a positive integer')
-
-
-def _numeric(values, name, nonnegative=False):
-    if not is_numeric_dtype(values.dtype) or is_bool_dtype(values.dtype) or is_complex_dtype(values.dtype):
-        raise TypeError(f'{name} must have a real numeric dtype (not bool or strings)')
-    a = values.to_numpy(dtype=float, na_value=np.nan, copy=True)
-    if np.isinf(a).any() or (nonnegative and (a < 0).any()):
-        raise ValueError(f'{name} must be finite or NA' + (' and nonnegative' if nonnegative else ''))
-    return a
 
 
 def _auc(auc):

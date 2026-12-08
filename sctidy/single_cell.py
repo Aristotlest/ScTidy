@@ -58,6 +58,22 @@ def _validate(adata):
     _columns(adata.var)
 
 
+# Expression source selector shared by analysis, plotting and spatial modules (formerly
+# scanpy_workflow._source; moved unchanged).
+def _source(adata, source):
+    if source == 'X':
+        matrix, var = adata.X, adata.var
+    elif source == 'raw' and adata.raw is not None:
+        matrix, var = adata.raw.X, adata.raw.var
+    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in adata.layers:
+        matrix, var = adata.layers[source[6:]], adata.var
+    else:
+        raise ValueError("source must be 'X', an existing 'layer:<key>', or available 'raw'")
+    _ids(var.index, 'source var_names')
+    _columns(var)
+    return matrix, var
+
+
 def _select(index, requested, label, order='original'):
     if order not in ('original', 'request'):
         raise ValueError("order must be 'original' or 'request'")

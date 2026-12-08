@@ -32,7 +32,7 @@ from scipy.special import betaincinv, polygamma
 from sctidy import _fgsea_core as _core
 from sctidy._r_stats import P_ADJUST_METHODS, p_adjust, r_sum
 from sctidy._qvalue import calculate_qvalue
-from sctidy.sc_cell_cycle import _RRandom
+from sctidy._r_random import _RRandom
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 __all__ = ['fgsea_multilevel', 'run_fgsea_gsea']

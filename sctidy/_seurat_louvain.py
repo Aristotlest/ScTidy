@@ -444,7 +444,7 @@ def run_leiden(snn, *, resolution=0.8, n_iter=10, random_seed=0):
 
 def group_singletons(ids, snn, *, group_singletons=True):
     """Seurat ``GroupSingletons``; ``ids`` are labels (strings) per cell, returned as strings."""
-    from sctidy.sc_cell_cycle import _RRandom
+    from sctidy._r_random import _RRandom
     ids = np.asarray(ids, dtype=object).copy()
     snn = sparse.csr_matrix(snn)
     labels, counts = np.unique(ids.astype(str), return_counts=True)

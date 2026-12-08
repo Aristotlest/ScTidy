@@ -660,7 +660,7 @@ def _seurat_find_markers(prepared, cells1, cells2, *, min_pct, min_diff_pct, log
     Prefilter on all cells, then ``set.seed(random.seed)`` + ``sample`` of each
     side above ``max.cells.per.ident``, then the test (``test.use``).
     """
-    from sctidy.sc_cell_cycle import _RRandom
+    from sctidy._r_random import _RRandom
     csc = prepared['csc']
     tested, fc, pct1, pct2 = _seurat_prefilter(
         csc, prepared['expm1'], cells1, cells2, min_pct=min_pct, min_diff_pct=min_diff_pct,

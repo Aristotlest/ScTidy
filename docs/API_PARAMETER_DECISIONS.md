@@ -811,6 +811,24 @@ No alias is kept for the old meaning of `run_monocle2_trajectory`: a call with a
 
 **Pseudotime column named `Pseudotime` everywhere (2026-12-04, user request).** The 2026-12-01 change above set the `pseudotime_column` defaults to `'Pseudotime'`, but the DDRTree ordering output (`order_monocle2_cells` / `fit_monocle2_trajectory` / `run_monocle2_trajectory` `cells`) still wrote `pseudotime`, so a DDRTree result passed to `fit_monocle2_gene_trends` with defaults failed (seen in `examples/monocle2_heatmap_example.py`). Every column that holds pseudotime itself is now `Pseudotime`, matching `State`, the ICA ordering output and R Monocle 2 `pData`: the Monocle 2 `cells` table; the gene-trend `predictions` / `observations` long tables (the 12-01 note kept them lowercase; they now follow); the per-gene `detect_monocle2_bifurcation_points` table; heatmap `column_metadata`; the `monocle2_ext_qc` table and `monocle2_ext_sample` units; the `sc_pseudotime_composition` cell tables and the composition-plot marker table; the Monocle 3 ordering DataFrame (`order_monocle3_cells(...)['pseudotime']['Pseudotime']`) and the `prepare_monocle_trajectory` / `plot_monocle3_trajectory` colour column (`color_column='Pseudotime'`). Unchanged: compound names (`monocle3_pseudotime`, `beam_pseudotime`, `geometric_pseudotime`, `mean_pseudotime`, `{key_added}_pseudotime`, `pseudotime_min`/`pseudotime_max`), the `pseudotime_column` parameter name, result-dict keys (`'pseudotime'` of the Monocle 3 ordering dict, slingshot storage keys), and pySCENIC evidence labels. No alias column is written.
 
+## Module layers and shared helpers (2026-12-08, user approved)
+
+The package is organised in five layers by import direction (see [MODULE_LAYERS.md](MODULE_LAYERS.md), enforced by `tests/test_module_layers.py`): core (types, tables, IO, shared R numerics) -> analysis and plotting -> single cell -> spatial. `ScTidyObject` and `ScTidyDict` stay in core as the object shared by single cell and spatial and keep all their methods; the methods load higher layers lazily.
+
+Step 1a moved private helpers that made lower layers import from higher ones. Each body is moved verbatim and the old module re-exports the name, so behaviour and old private imports are unchanged:
+
+| Helper | From | To |
+| --- | --- | --- |
+| `_RRandom` (R Mersenne-Twister / Inversion RNG) | `sc_cell_cycle` | `_r_random` |
+| `_sd`, `_signif`, `_seq_len_out`, `_dnorm`, `_bw_nrd0`, `_bin_dist`, `_approx` (R `density` numerics) | `sc_aucell_thresholds` | `_r_stats` |
+| `_source` (expression source parser) | `scanpy_workflow` | `single_cell` |
+| `_ids`, `_numeric` (table ID / numeric checks) | `sc_regulon_io` | `tidy_table` as `_table_ids`, `_real_values` |
+| `_predictor_matrix`, `_batch_design` (SCT design) | `spatial_sct` | `_sct_glmgampoi_design` |
+
+`sample_analysis`, `_glmgampoi_overdisp`, `_glmgampoi_122` and the `_sct_*` modules are assigned to analysis: they are platform-independent models used by both single cell and spatial.
+
+Output shape rule for later steps (not yet applied to every function): one object in -> the same object type out; a `ScTidyDict` of samples in -> a `ScTidyDict` with the same keys and order; several results -> one `ScTidyDict` keyed by result name (samples inside each result); DataFrames and figures are returned as they are.
+
 ## Current parameters per module (AST)
 
 Each row is one function. Parameters are listed in source order. `/` is the positional-only separator and a bare `*` is the keyword-only separator; `*args` / `**kwargs` keep their prefixes. Separators are not parameters and have no status. Functions without parameters are recorded as "no parameters". This table records full parameter names without expanding defaults or annotations, and does not change the original signatures.

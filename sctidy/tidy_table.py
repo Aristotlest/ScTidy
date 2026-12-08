@@ -1,4 +1,4 @@
-"""Pandas-only metadata helpers shared by ``single_cell`` and the tidy verbs.
+"""Table (pandas/NumPy) helpers shared by ``single_cell``, the tidy verbs and table-input modules.
 
 Table operations (filter, select, mutate, rename, arrange, distinct, join, ...)
 are the tidy verbs in ``sctidy.verbs``, which accept DataFrames directly. The
@@ -6,7 +6,10 @@ helpers here detach pandas buffers and object cells where practical; pandas
 deep copies do not recursively isolate arbitrary nested/custom Python objects.
 """
 import copy
+
+import numpy as np
 import pandas as pd
+from pandas.api.types import is_bool_dtype, is_complex_dtype, is_numeric_dtype
 
 
 def _metadata_columns(frame):
@@ -34,3 +37,21 @@ def _copy_metadata(frame):
                 raise TypeError(f'cannot deepcopy metadata column {name!r}') from exc
             result[name] = pd.Series(values, index=frame.index, dtype=object)
     return result
+
+
+# Table ID and real-number checks shared by table-input analysis and plotting modules
+# (formerly sc_regulon_io._ids / _numeric; moved unchanged).
+def _table_ids(values, name):
+    idx = pd.Index(values)
+    if not len(idx) or not idx.is_unique or any(not isinstance(x, str) or not x.strip() for x in idx):
+        raise ValueError(f'{name} must contain unique nonblank string IDs')
+    return idx
+
+
+def _real_values(values, name, nonnegative=False):
+    if not is_numeric_dtype(values.dtype) or is_bool_dtype(values.dtype) or is_complex_dtype(values.dtype):
+        raise TypeError(f'{name} must have a real numeric dtype (not bool or strings)')
+    a = values.to_numpy(dtype=float, na_value=np.nan, copy=True)
+    if np.isinf(a).any() or (nonnegative and (a < 0).any()):
+        raise ValueError(f'{name} must be finite or NA' + (' and nonnegative' if nonnegative else ''))
+    return a

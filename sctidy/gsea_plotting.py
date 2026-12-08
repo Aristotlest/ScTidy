@@ -4,7 +4,7 @@ from collections.abc import Mapping
 import warnings
 import numpy as np
 import pandas as pd
-from sctidy.sc_regulon_io import _ids, _numeric
+from sctidy.tidy_table import _table_ids as _ids, _real_values as _numeric
 from sctidy.overrepresentation import _gene_sets
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded

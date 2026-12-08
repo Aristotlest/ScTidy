@@ -253,7 +253,7 @@ def _batch_inputs(counts, parameters, cell_attr, latent_var, batch_column, gene_
     """Validate exact private axes and rebuild the full-cell source design."""
     import pandas as pd
     from scipy import sparse
-    from sctidy.spatial_sct import _batch_design
+    from sctidy._sct_glmgampoi_design import _batch_design
 
     genes = pd.Index(gene_ids)
     cells = cell_attr.index
@@ -276,7 +276,7 @@ def _batch_inputs(counts, parameters, cell_attr, latent_var, batch_column, gene_
 def _fit_batch_nonreg(counts, parameters, cell_attr, latent_var, nonreg_var,
                       batch_column, *, gene_ids):
     """Private pinned full-cell fixed-theta NB with regularized logMu offset."""
-    from sctidy.spatial_sct import _batch_design
+    from sctidy._sct_glmgampoi_design import _batch_design
     c, pars, design, genes = _batch_inputs(
         counts, parameters, cell_attr, latent_var, batch_column, gene_ids)
     nonreg = _batch_design(cell_attr, nonreg_var, batch_column)
@@ -297,7 +297,7 @@ def _derive_batch(counts, parameters, cell_attr, latent_var, batch_column, *, ge
     Factor latent terms are legal for residuals/as_is but source correct rejects
     them for median substitution. No dummy-column medians or additive proxy.
     """
-    from sctidy.spatial_sct import _batch_design
+    from sctidy._sct_glmgampoi_design import _batch_design
     c, pars, design, genes = _batch_inputs(
         counts, parameters, cell_attr, latent_var, batch_column, gene_ids)
     for name, value in [('as_is', as_is), ('do_round', do_round), ('do_pos', do_pos),
@@ -378,7 +378,7 @@ def _fit_library_batch(counts, cell_attr, batch_design, *, gene_ids, selection,
                        do_regularize, exclude_poisson, theta_regularization,
                        bw_adjust, gmean_eps, use_geometric_mean, **outputs):
     """Public integration of accepted private stages; preserve exact axes."""
-    from sctidy.spatial_sct import _batch_design
+    from sctidy._sct_glmgampoi_design import _batch_design
     genes = np.asarray(gene_ids, dtype=str)
     eligible = np.flatnonzero(np.asarray((counts > 0).sum(axis=0)).ravel() >= min_cells)
     selected = selection['genes']

@@ -2,13 +2,13 @@
 
 The AST basis is [api_manifest.json](api_manifest.json); `scripts/source_inventory.py` can recompute it, and tests compare it item by item. Below are all internal from-imports (including imports inside functions); no acyclicity promise is written by hand. The dynamic compiler loader also loads pipeline by file path, so it does not depend only on the from-import graph.
 
-The public API's compatibility contract is API_REFERENCE. Underscore helpers are implementation coupling between modules, not stable user interfaces. This page is only an inventory; it does not move or re-export helpers.
+The public API's compatibility contract is API_REFERENCE. Underscore helpers are implementation coupling between modules, not stable user interfaces. This page is an inventory; the allowed import direction between layers is in [MODULE_LAYERS.md](MODULE_LAYERS.md) and is enforced by `tests/test_module_layers.py`.
 
 ## Internal from-import edges
 
 - `differential_expression → sample_analysis`: `_column`, `_counts`, `_strings`, `check_sample_design`
 - `differential_expression → single_cell`: `_columns`, `_copy_metadata`, `_ids`, `_validate`, `get_expression`
-- `dimensionality → scanpy_workflow`: `_bool`, `_positive_int`, `_positive_real`, `_same_axis`, `_source`, `_target`
+- `dimensionality → scanpy_workflow`: `_bool`, `_positive_int`, `_positive_real`, `_same_axis`, `_source` (re-export of `single_cell._source`), `_target`
 - `dimensionality → single_cell`: `_columns`, `_copy_metadata`, `_writable`
 - `paired_differential_expression → differential_expression`: `_STATS`, `_label`, `_positive`
 - `paired_differential_expression → sample_analysis`: `_column`, `_counts`, `_strings`, `check_sample_design`
@@ -16,8 +16,7 @@ The public API's compatibility contract is API_REFERENCE. Underscore helpers are
 - `sample_analysis → single_cell`: `_columns`, `_copy_metadata`, `_ids`, `_input_table`, `_table`, `_validate`
 - `scanpy_workflow → sample_analysis`: `_column`, `_counts`, `_strings`
 - `scanpy_workflow → single_cell`: `_columns`, `_copy_metadata`, `_detach_target_metadata`, `_ids`, `_writable`
-- `visualization → scanpy_workflow`: `_source`
-- `visualization → single_cell`: `_columns`, `_ids`, `_select`, `_validate`
+- `visualization → single_cell`: `_columns`, `_ids`, `_select`, `_source`, `_validate`
 - `sc_tidy_object → single_cell`: `_copy_metadata`, `_validate`, `get_embedding`, `get_expression`
 - `object_io → sc_tidy_object`: `ScTidyObject`
 - `object_io → r_object_bridge`: function-local `_read_r_adata`/`_read_r_object` (lazy R bridge)
@@ -103,7 +102,7 @@ Responsibilities by module: pipeline does lexing/AST lowering; interactive handl
 | `_start` | scanpy_workflow |
 | `_audit` | scanpy_workflow |
 | `_target` | scanpy_workflow; dimensionality |
-| `_source` | scanpy_workflow; dimensionality, visualization |
+| `_source` | moved to single_cell (re-exported here); dimensionality |
 | `_same_axis` | scanpy_workflow; dimensionality |
 | `_positive_int` | scanpy_workflow; dimensionality |
 | `_positive_real` | scanpy_workflow; dimensionality |
@@ -118,6 +117,7 @@ Responsibilities by module: pipeline does lexing/AST lowering; interactive handl
 | `_columns` | single_cell; differential_expression, dimensionality, paired_differential_expression, sample_analysis, scanpy_workflow, visualization |
 | `_validate` | single_cell; differential_expression, paired_differential_expression, sample_analysis, visualization |
 | `_select` | single_cell; visualization |
+| `_source` | single_cell; scanpy_workflow (re-export), visualization |
 | `_names` | single_cell |
 | `_copy_metadata` | single_cell; differential_expression, dimensionality, paired_differential_expression, sample_analysis, scanpy_workflow |
 | `_detach_target_metadata` | single_cell; scanpy_workflow |
@@ -147,8 +147,6 @@ Responsibilities by module: pipeline does lexing/AST lowering; interactive handl
 | `_continuous` | visualization |
 
 ## Potential coupling (not moved for now)
-
-visualization takes `_source` from scanpy_workflow but does not actually call Scanpy; the import chain still goes through single_cell and needs the scientific base packages.
 
 paired imports `_positive/_label/_STATS` from differential_expression and does not call the old independent DE model. Both interfaces call the built-in native DESeq2 1.54.0 port (`sctidy._vendor.deseq2`) through `_fit_deseq2`.
 

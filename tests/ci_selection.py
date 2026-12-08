@@ -90,6 +90,7 @@ CI_TEST_FILES = [
     'tests/test_marker_methods.py',
     'tests/test_marker_similarity.py',
     'tests/test_methods_text.py',
+    'tests/test_module_layers.py',
     'tests/test_monocle2_beam.py',
     'tests/test_monocle2_branch_metrics.py',
     'tests/test_monocle2_design.py',

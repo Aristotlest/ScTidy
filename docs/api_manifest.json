@@ -1294,7 +1294,8 @@
       "_revsort",
       "_sample_prob",
       "_sample_prob_replace",
-      "_sample_prob_certified"
+      "_sample_prob_certified",
+      "_RRandom"
     ],
     "internal_from_imports": {},
     "top_level_functions": {}
@@ -1313,7 +1314,14 @@
       "_wilcox_counts",
       "_r_pwilcox",
       "_r_dpermdist2",
-      "_r_pwilcox_ties"
+      "_r_pwilcox_ties",
+      "_sd",
+      "_signif",
+      "_seq_len_out",
+      "_dnorm",
+      "_bw_nrd0",
+      "_bin_dist",
+      "_approx"
     ],
     "internal_from_imports": {},
     "top_level_functions": {
@@ -1545,7 +1553,9 @@
       "_separated",
       "_fit_mean",
       "_ids",
-      "_fit_glmgampoi"
+      "_fit_glmgampoi",
+      "_predictor_matrix",
+      "_batch_design"
     ],
     "internal_from_imports": {
       "_sct_glmgampoi_shrinkage": [
@@ -1605,6 +1615,7 @@
         "r_log_offset"
       ],
       "_sct_glmgampoi_design": [
+        "_batch_design",
         "_design",
         "_fit_glmgampoi"
       ],
@@ -1619,9 +1630,6 @@
       "_sct_sampling": [
         "_abundance_options",
         "_gene_abundance"
-      ],
-      "spatial_sct": [
-        "_batch_design"
       ]
     },
     "top_level_functions": {}
@@ -1712,11 +1720,11 @@
       "_order_by_size"
     ],
     "internal_from_imports": {
+      "_r_random": [
+        "_RRandom"
+      ],
       "_r_stats": [
         "r_mean"
-      ],
-      "sc_cell_cycle": [
-        "_RRandom"
       ]
     },
     "top_level_functions": {
@@ -2391,6 +2399,12 @@
         "free_facet_wrap"
       ],
       "_r_stats": [
+        "_approx",
+        "_bin_dist",
+        "_bw_nrd0",
+        "_dnorm",
+        "_seq_len_out",
+        "_signif",
         "p_adjust_bh",
         "r_quantile7",
         "r_wilcox_test_p"
@@ -2402,14 +2416,6 @@
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_aucell_thresholds": [
-        "_approx",
-        "_bin_dist",
-        "_bw_nrd0",
-        "_dnorm",
-        "_seq_len_out",
-        "_signif"
       ],
       "sc_tidy_object": [
         "ScTidyObject"
@@ -2575,6 +2581,9 @@
       "_qvalue": [
         "calculate_qvalue"
       ],
+      "_r_random": [
+        "_RRandom"
+      ],
       "_r_stats": [
         "P_ADJUST_METHODS",
         "p_adjust",
@@ -2583,9 +2592,6 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
-      ],
-      "sc_cell_cycle": [
-        "_RRandom"
       ]
     },
     "top_level_functions": {
@@ -2793,9 +2799,9 @@
       "overrepresentation": [
         "_gene_sets"
       ],
-      "sc_regulon_io": [
-        "_ids",
-        "_numeric"
+      "tidy_table": [
+        "_real_values",
+        "_table_ids"
       ]
     },
     "top_level_functions": {
@@ -4695,15 +4701,8 @@
       "_rnorm",
       "_runif",
       "_sum",
-      "_sd",
-      "_signif",
       "_fmt",
-      "_seq_len_out",
       "_qnorm",
-      "_dnorm",
-      "_bw_nrd0",
-      "_bin_dist",
-      "_approx",
       "_density",
       "_hist_low_counts",
       "_psmirnov_exact_upper",
@@ -4720,16 +4719,22 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_r_random": [
+        "_RRandom"
+      ],
       "_r_stats": [
-        "r_mean",
-        "r_quantile7"
+        "_approx",
+        "_bin_dist",
+        "_bw_nrd0",
+        "_dnorm",
+        "_sd",
+        "_seq_len_out",
+        "_signif",
+        "r_mean"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
-      ],
-      "sc_cell_cycle": [
-        "_RRandom"
       ]
     },
     "top_level_functions": {
@@ -4788,7 +4793,6 @@
       "score_cell_cycle": "data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False"
     },
     "private": [
-      "_RRandom",
       "_r_probs",
       "_cut_number",
       "_column_means",
@@ -4804,6 +4808,9 @@
       "_write"
     ],
     "internal_from_imports": {
+      "_r_random": [
+        "_RRandom"
+      ],
       "_r_stats": [
         "r_quantile7"
       ],
@@ -5568,6 +5575,9 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_r_random": [
+        "_RRandom"
+      ],
       "_scran_markers": [
         "group_stats_and_auc"
       ],
@@ -5577,9 +5587,6 @@
       ],
       "sample_analysis": [
         "_strings"
-      ],
-      "sc_cell_cycle": [
-        "_RRandom"
       ],
       "sc_features": [
         "_memory_only"
@@ -6264,11 +6271,11 @@
         "GlmnetConvergenceWarning",
         "cv_glmnet_binomial"
       ],
+      "_r_random": [
+        "_RRandom"
+      ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_cell_cycle": [
-        "_RRandom"
       ],
       "sc_regulon_io": [
         "_positive_int"
@@ -6385,14 +6392,16 @@
       "binarize_pyscenic_activity": "auc, thresholds, *, missing_threshold='error'"
     },
     "private": [
-      "_ids",
       "_positive_int",
-      "_numeric",
       "_auc"
     ],
     "internal_from_imports": {
       "_threads": [
         "single_threaded"
+      ],
+      "tidy_table": [
+        "_real_values",
+        "_table_ids"
       ]
     },
     "top_level_functions": {
@@ -7507,12 +7516,12 @@
       "_sampling_record"
     ],
     "internal_from_imports": {
+      "_r_random": [
+        "_RRandom"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
-      ],
-      "sc_cell_cycle": [
-        "_RRandom"
       ],
       "sc_tidy_object": [
         "ScTidyObject"
@@ -7614,7 +7623,6 @@
       "_start",
       "_audit",
       "_target",
-      "_source",
       "_same_axis",
       "_positive_int",
       "_positive_real",
@@ -7657,10 +7665,10 @@
         "_strings"
       ],
       "single_cell": [
-        "_columns",
         "_copy_metadata",
         "_detach_target_metadata",
         "_ids",
+        "_source",
         "_writable"
       ]
     },
@@ -7709,6 +7717,7 @@
     "private": [
       "_ids",
       "_validate",
+      "_source",
       "_select",
       "_names",
       "_detach_target_metadata",
@@ -8042,13 +8051,13 @@
       "sctransform_nb_theta_given": "adata, *, source, library_column, predictors, covariates, random_seed, theta_given, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296"
     },
     "private": [
-      "_predictor_matrix",
-      "_batch_design",
       "_sctransform"
     ],
     "internal_from_imports": {
       "_sct_glmgampoi_design": [
-        "_design"
+        "_batch_design",
+        "_design",
+        "_predictor_matrix"
       ],
       "_sct_glmgampoi_pipeline": [
         "_derive_options",
@@ -8156,7 +8165,9 @@
     "public": {},
     "private": [
       "_metadata_columns",
-      "_copy_metadata"
+      "_copy_metadata",
+      "_table_ids",
+      "_real_values"
     ],
     "internal_from_imports": {},
     "top_level_functions": {}
@@ -8637,13 +8648,11 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
-      "scanpy_workflow": [
-        "_source"
-      ],
       "single_cell": [
         "_columns",
         "_ids",
         "_select",
+        "_source",
         "_validate"
       ]
     },

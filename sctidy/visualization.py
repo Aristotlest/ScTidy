@@ -12,8 +12,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _validate, _ids, _columns, _select
-from sctidy.scanpy_workflow import _source
+from sctidy.single_cell import _validate, _ids, _columns, _select, _source
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 __all__ = ['summarize_expression', 'plot_embedding', 'plot_feature',
