@@ -947,6 +947,27 @@ from sctidy.object_io import create_sc_object
 obj = create_sc_object(counts_df, obs=cell_metadata)
 ```
 
+#### `read_h5ad_dict`
+
+```python
+read_h5ad_dict(directory)
+```
+
+Reads a directory written by `ScTidyDict.write_h5ad`: the keys, their order and the files come from `sctidy_dict.json`, and each file is read like an `.h5ad` in `read_sc_object`. A missing or invalid manifest, a file name that leaves the directory, or a missing file raises before any object is read. Values converted on writing come back in their converted form (see `ScTidyObject.write_h5ad`).
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `directory` | — | Directory holding `sctidy_dict.json` and one `.h5ad` per key. |
+
+**Returns:** `ScTidyDict` `{key: ScTidyObject}` in the saved key order.
+
+**Example:**
+
+```python
+from sctidy.object_io import read_h5ad_dict
+samples = read_h5ad_dict('samples_h5ad')
+```
+
 #### `read_sc_object`
 
 ```python
@@ -1516,7 +1537,7 @@ backup = obj.copy()
 
 Writes the wrapped AnnData to an `.h5ad` file (`AnnData.write_h5ad`); explicit save only.
 
-`ScTidyDict` values stored in `uns` (for example `obj.uns['qc'] = qc`) are written as plain dicts and read back as `dict`; sctidy registers `ScTidyDict` with anndata's h5ad/zarr writers, so `obj.adata.write_h5ad`, `write_zarr` and `scanpy.write` accept them too.
+Before writing, `uns`, `obs` and `var` are checked; the object itself is never changed. Values that have an unambiguous h5ad form are written in that form and read back as it (one `UserWarning` lists every conversion): `ScTidyDict` -> `dict`; nested `ScTidyObject` -> AnnData; non-string dict keys -> strings; tuples and sets -> lists (sets sorted); lists holding `None`, dicts, lists or arrays -> a dict keyed `'0'`, `'1'`, ...; `pandas.Series` -> a one-column DataFrame; dates, times and paths -> strings; DataFrame (`uns`, `obs`, `var`) columns of mixed objects, dates or strings with missing values -> categorical strings (missing kept), booleans with missing values -> nullable boolean, non-string column names and MultiIndex labels -> strings. Values with no h5ad form (figures, `bytes`, functions, arbitrary objects) raise one `TypeError` listing every location before anything is written; remove them, save figures with `.save(...)`, or keep everything with `save_session`. The file is written to a temporary file in the same directory and renamed over `filename` only when complete, so a failed write leaves no partial file (a backed object is written in place). Read it back with `read_sc_object`. sctidy also registers `ScTidyDict` with anndata's h5ad/zarr writers, so `obj.adata.write_h5ad`, `write_zarr` and `scanpy.write` accept `ScTidyDict` values in `uns` (without the other checks).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -3719,7 +3740,7 @@ Dict type for functions that return several named results; imports only the stan
 ScTidyDict(*args, **kwargs)
 ```
 
-A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with two extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `remove_doublets_scdblfinder`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. `results.type` is the class name `'ScTidyDict'` (read only). Also available as `sctidy.ScTidyDict`.
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `write_h5ad` and `remove_doublets_scdblfinder`. ScTidy functions that return several results return a `ScTidyDict`; inside it, AnnData values are `ScTidyObject` and nested dicts are `ScTidyDict` as well. `results.type` is the class name `'ScTidyDict'` (read only). Also available as `sctidy.ScTidyDict`.
 
 **Example:**
 
@@ -3742,6 +3763,28 @@ results = ScTidyDict(plots=plots, thresholds=thresholds)
 ```python
 from sctidy.sc_tidy_dict import ScTidyDict
 plots = ScTidyDict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
+```
+
+##### `ScTidyDict.write_h5ad`
+
+```python
+ScTidyDict.write_h5ad(directory, *, overwrite=False, **kwargs)
+```
+
+Writes a dict whose values are all `ScTidyObject` or AnnData (e.g. the output of `load_10x_samples`) to a directory: one `.h5ad` per key, written as `ScTidyObject.write_h5ad` (same checks, conversions and atomic write), plus the manifest `sctidy_dict.json` holding the keys in order and their files. Keys must be strings; file names are the keys with characters other than letters, digits, `.`, `_` and `-` replaced by `_` (made unique). Every object is checked before any file is written; the manifest is written last. A dict holding other values (plots, tables, nested dicts) raises `TypeError`; keep such results with `save_session`. Read the directory back with `read_h5ad_dict`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `directory` | — | Output directory; created if absent (its parent must exist). |
+| `overwrite` | `False` | Python bool. `False` raises `FileExistsError` when the manifest or any target file already exists; `True` replaces them. Other files are never deleted. |
+| `**kwargs` | `{}` | Passed to `AnnData.write_h5ad` for every file (e.g. `compression='gzip'`). |
+
+**Returns:** `None`.
+
+**Example:**
+
+```python
+samples.write_h5ad('samples_h5ad')
 ```
 
 ##### `ScTidyDict.remove_doublets_scdblfinder`
@@ -3775,6 +3818,56 @@ Delegates to `sctidy.sc_doublets.remove_doublets_scdblfinder`.
 
 ```python
 cleaned = samples.remove_doublets_scdblfinder(expected_doublet_rate=0.06)
+```
+
+### `sctidy.session_io`
+
+Save and load a session checkpoint: any Python objects in one file, like R `save`/`load`. The object is pickled with `cloudpickle` (installed with `joblib`), which also stores the plotnine figures that the standard `pickle` cannot; `ScTidyObject`, `ScTidyDict`, DataFrames and figures come back with their original types. A session file is a short-term checkpoint for the same environment, not an archive: unpickling depends on the installed package versions, and it runs code, so load only files you trust. For long-term storage keep data in `.h5ad` (`ScTidyObject.write_h5ad`, `ScTidyDict.write_h5ad`) and figures as image files.
+
+#### `save_session`
+
+```python
+save_session(objects, path, *, overwrite=False, compress=True)
+```
+
+Saves `objects` with everything it references to `path`. The file starts with a header recording the format, the creation time (UTC) and the Python and package versions (sctidy, anndata, numpy, pandas, scipy, plotnine, matplotlib, cloudpickle). It is written to a temporary file in the same directory and moved into place only when complete; with `overwrite=False` an existing file is never replaced. Also available as `sctidy.save_session`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `objects` | — | The object to save, usually a dict such as `{'obj': obj, 'qc': qc}`; everything it references is saved with it. |
+| `path` | — | Output file (e.g. `'analysis.session.gz'`); the parent directory must exist. |
+| `overwrite` | `False` | Python bool. `False` raises `FileExistsError` when `path` exists. |
+| `compress` | `True` | Python bool. `True` gzip-compresses the file. |
+
+**Returns:** `None`.
+
+**Example:**
+
+```python
+from sctidy.session_io import save_session
+save_session({'obj': obj, 'qc': qc}, 'analysis.session.gz')
+```
+
+#### `load_session`
+
+```python
+load_session(path)
+```
+
+Loads the object saved by `save_session` (compressed or not, detected from the file). A file without the session header raises `ValueError`. When the saved Python or package versions differ from the running ones, a `UserWarning` lists them; if loading then fails, the error carries the same list. Load trusted files only. Also available as `sctidy.load_session`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `path` | — | File written by `save_session` (compressed or not). |
+
+**Returns:** The saved object, with its original types (e.g. a `dict` of `ScTidyObject`, `ScTidyDict` and plots).
+
+**Example:**
+
+```python
+from sctidy.session_io import load_session
+session = load_session('analysis.session.gz')
+qc = session['qc']
 ```
 
 ### `sctidy.verbs`

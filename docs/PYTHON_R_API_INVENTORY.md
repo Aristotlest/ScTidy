@@ -1461,6 +1461,7 @@ read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', 
 find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)
 load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
 create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)
+read_h5ad_dict(directory)
 read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)
 ```
 
@@ -2266,6 +2267,15 @@ normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=Fals
 mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)
 scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
 select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)
+```
+
+### `session_io.py`
+
+Source: [session_io.py](../sctidy/session_io.py); package module.
+
+```python
+save_session(objects, path, *, overwrite=False, compress=True)
+load_session(path)
 ```
 
 ### `single_cell.py`

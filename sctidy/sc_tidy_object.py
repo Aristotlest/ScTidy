@@ -707,21 +707,14 @@ class ScTidyObject:
         --------
         >>> obj.write_h5ad('cleaned.h5ad')
         """
-        from sctidy._h5ad_io import register
-        if register():                       # anndata writes ScTidyDict as dict
-            self._adata.write_h5ad(filename, **kwargs)
-            return
-        from sctidy._boundary import plain_dicts   # fallback: registry unavailable
-        uns = self._adata.uns
-        plain = plain_dicts(dict(uns))
-        if all(plain[k] is v for k, v in uns.items()):
-            self._adata.write_h5ad(filename, **kwargs)
-            return
-        self._adata.uns = plain
-        try:
-            self._adata.write_h5ad(filename, **kwargs)
-        finally:
-            self._adata.uns = uns
+        from sctidy._h5ad_io import plan_h5ad, warn_conversions, write_atomic
+        adata = self._adata
+        plan = plan_h5ad(adata)              # TypeError before anything is written
+        if adata.is_view and plan.swaps:     # never turn the wrapped view into a copy
+            adata = adata.copy()
+            plan = plan_h5ad(adata)
+        warn_conversions(plan)
+        write_atomic(adata, filename, plan, **kwargs)
 
     def validate(self, strict=False):
         """Checks the AnnData and the ``uns['sctidy']`` registry.

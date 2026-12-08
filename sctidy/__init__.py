@@ -19,6 +19,9 @@ _LAZY_EXPORTS = {
     'find_10x_sample_paths': 'sctidy.object_io',
     'load_10x_samples': 'sctidy.object_io',
     'read_sc_object': 'sctidy.object_io',
+    'read_h5ad_dict': 'sctidy.object_io',
+    'save_session': 'sctidy.session_io',
+    'load_session': 'sctidy.session_io',
     # Doublets and QC
     'run_scdblfinder': 'sctidy.sc_doublets',
     'run_scrublet': 'sctidy.sc_doublets',

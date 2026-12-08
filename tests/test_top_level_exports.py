@@ -40,6 +40,9 @@ MAINLINE = {
     'run_samples_integration': 'sctidy.sc_workflow',
     'run_seurat_clustering': 'sctidy.sc_workflow',
     'methods_text': 'sctidy.history',
+    'read_h5ad_dict': 'sctidy.object_io',
+    'save_session': 'sctidy.session_io',
+    'load_session': 'sctidy.session_io',
 }
 
 

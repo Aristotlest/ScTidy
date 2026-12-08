@@ -822,6 +822,30 @@ VALUE_TYPES = ('counts', 'tpm', 'fpkm', 'protein', 'log_expression')
 BULK_ORIENTATIONS = ('genes_by_samples', 'samples_by_genes')
 
 
+
+def read_h5ad_dict(directory):
+    """Reads a directory written by ``ScTidyDict.write_h5ad`` back into a dict of objects.
+
+    Parameters
+    ----------
+    directory : required
+        Directory holding ``sctidy_dict.json`` and one ``.h5ad`` per key.
+
+    Returns
+    -------
+    ``ScTidyDict`` ``{key: ScTidyObject}`` in the saved key order.
+
+    Examples
+    --------
+    >>> from sctidy.object_io import read_h5ad_dict
+    >>> samples = read_h5ad_dict('samples_h5ad')
+    """
+    from sctidy._h5ad_io import read_dict_manifest
+    from sctidy.sc_tidy_dict import ScTidyDict
+    keys, paths = read_dict_manifest(directory)
+    return ScTidyDict((key, _manifest(ad.read_h5ad(paths[key]))) for key in keys)
+
+
 @single_threaded
 def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None,
                    source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None,

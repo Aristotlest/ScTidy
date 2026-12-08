@@ -81,6 +81,7 @@ CI_TEST_FILES = [
     'tests/test_gsea_plotting.py',
     'tests/test_gsva_analysis.py',
     'tests/test_gsva_score_comparison.py',
+    'tests/test_h5ad_session_io.py',
     'tests/test_harmony_r_port.py',
     'tests/test_infercnv_vendor.py',
     'tests/test_kernel_pls.py',

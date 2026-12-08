@@ -2,7 +2,8 @@
 
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``isinstance(x, dict)`` keep working. It adds :meth:`ScTidyDict.pick_sub_dict` and, for a
-``{sample_id: object}`` dict, :meth:`ScTidyDict.remove_doublets_scdblfinder`.
+``{sample_id: object}`` dict, :meth:`ScTidyDict.write_h5ad` and
+:meth:`ScTidyDict.remove_doublets_scdblfinder`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
@@ -62,6 +63,30 @@ class ScTidyDict(dict):
         if absent and missing == 'error':
             raise KeyError(f'keys not present: {absent!r}; available: {list(self)!r}')
         return ScTidyDict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
+
+    def write_h5ad(self, directory, *, overwrite=False, **kwargs):
+        """Writes a ``{key: object}`` dict to a directory: one ``.h5ad`` per key plus a manifest.
+
+        Parameters
+        ----------
+        directory : required
+            Output directory; created if absent (its parent must exist).
+        overwrite : default False
+            Python bool. ``False`` raises ``FileExistsError`` when the manifest or any target file
+            already exists; ``True`` replaces them. Other files are never deleted.
+        **kwargs
+            Passed to ``AnnData.write_h5ad`` for every file (e.g. ``compression='gzip'``).
+
+        Returns
+        -------
+        ``None``.
+
+        Examples
+        --------
+        >>> samples.write_h5ad('samples_h5ad')
+        """
+        from sctidy._h5ad_io import write_dict
+        write_dict(self, directory, overwrite=overwrite, **kwargs)
 
     def remove_doublets_scdblfinder(self, *, source='layer:counts', library_column='sample_id',
                                     unassessed='keep', expected_doublet_rate=None,

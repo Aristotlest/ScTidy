@@ -713,17 +713,49 @@
   "_h5ad_io": {
     "public": {
       "registered": "",
-      "register": ""
+      "register": "",
+      "H5adPlan": {
+        "kind": "class",
+        "constructor": "self",
+        "methods": {
+          "applied": "self"
+        },
+        "props": []
+      },
+      "plan_h5ad": "adata, label=''",
+      "warn_conversions": "plan, stacklevel=3",
+      "write_atomic": "adata, filename, plan, **kwargs",
+      "write_dict": "objects, directory, *, overwrite=False, **kwargs",
+      "read_dict_manifest": "directory"
     },
-    "private": [],
+    "private": [
+      "_registry_types",
+      "_qualname",
+      "_str_key",
+      "_is_np_scalar",
+      "_scalar_kind",
+      "_clean_frame",
+      "_text",
+      "_clean",
+      "_plan_adata",
+      "_file_stem"
+    ],
     "internal_from_imports": {
       "sc_tidy_dict": [
         "ScTidyDict"
+      ],
+      "sc_tidy_object": [
+        "ScTidyObject"
       ]
     },
     "top_level_functions": {
       "registered": "registered()",
-      "register": "register()"
+      "register": "register()",
+      "plan_h5ad": "plan_h5ad(adata, label='')",
+      "warn_conversions": "warn_conversions(plan, stacklevel=3)",
+      "write_atomic": "write_atomic(adata, filename, plan, **kwargs)",
+      "write_dict": "write_dict(objects, directory, *, overwrite=False, **kwargs)",
+      "read_dict_manifest": "read_dict_manifest(directory)"
     }
   },
   "_harmony_r": {
@@ -3943,6 +3975,7 @@
       "find_10x_sample_paths": "data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None",
       "load_10x_samples": "sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object'",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
+      "read_h5ad_dict": "directory",
       "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options"
     },
     "private": [
@@ -3980,6 +4013,9 @@
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
+      ],
+      "_h5ad_io": [
+        "read_dict_manifest"
       ],
       "_species": [
         "DEFAULT_SPECIES"
@@ -4021,6 +4057,7 @@
       "find_10x_sample_paths": "find_10x_sample_paths(data_directory, *, layout='auto', matrix_subdirectory='filtered_feature_bc_matrix', link_directory=None, pattern=None)",
       "load_10x_samples": "load_10x_samples(sample_paths, *, species=DEFAULT_SPECIES, min_cells=3, min_features=200, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
+      "read_h5ad_dict": "read_h5ad_dict(directory)",
       "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)"
     }
   },
@@ -6984,6 +7021,7 @@
         "constructor": null,
         "methods": {
           "pick_sub_dict": "self, keys, *, missing='error'",
+          "write_h5ad": "self, directory, *, overwrite=False, **kwargs",
           "remove_doublets_scdblfinder": "self, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False"
         },
         "props": [
@@ -6995,6 +7033,9 @@
     "internal_from_imports": {
       "_boundary": [
         "to_sctidy"
+      ],
+      "_h5ad_io": [
+        "write_dict"
       ],
       "sc_doublets": [
         "remove_doublets_scdblfinder"
@@ -7123,11 +7164,11 @@
       "_forwarded"
     ],
     "internal_from_imports": {
-      "_boundary": [
-        "plain_dicts"
-      ],
       "_h5ad_io": [
-        "register"
+        "plan_h5ad",
+        "register",
+        "warn_conversions",
+        "write_atomic"
       ],
       "_pandas_methods": [
         "register"
@@ -7537,6 +7578,20 @@
       "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
       "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)",
       "select_highly_variable": "select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)"
+    }
+  },
+  "session_io": {
+    "public": {
+      "save_session": "objects, path, *, overwrite=False, compress=True",
+      "load_session": "path"
+    },
+    "private": [
+      "_versions"
+    ],
+    "internal_from_imports": {},
+    "top_level_functions": {
+      "save_session": "save_session(objects, path, *, overwrite=False, compress=True)",
+      "load_session": "load_session(path)"
     }
   },
   "single_cell": {
