@@ -806,7 +806,7 @@ def _selected_csr_dense(matrix, columns, features, order='C'):
 @single_threaded
 @accepts_sctidy_object
 def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None,
-               mask_var=None, allow_dense=False, max_dense_bytes=1_000_000_000,
+               mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000,
                flavor='scanpy', vars_to_regress=None,
                overwrite=False, inplace=False):
     """Optional per-feature scaling into a separate layer; counts remain intact.
@@ -850,7 +850,7 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
         scales all features.
     allow_dense : default False
         Bool. Must be ``True`` to densify a sparse source.
-    max_dense_bytes : default 1_000_000_000
+    max_dense_bytes : default 20_000_000_000
         Positive limit in bytes on the dense work array plus the output layer; exceeding it raises
         an error.
     flavor : default 'scanpy'

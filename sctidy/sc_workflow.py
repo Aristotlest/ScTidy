@@ -196,7 +196,7 @@ def _record(candidate, name, config):
 def run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-',
                             variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False,
                             s_genes=None, g2m_genes=None, regress_variables=('pct_mt',),
-                            harmony_lambda=1., random_seed=42, max_dense_bytes=1_000_000_000,
+                            harmony_lambda=1., random_seed=42, max_dense_bytes=20_000_000_000,
                             overwrite=False, inplace=False, **removed):
     """Seurat v5 style merge, LogNormalize, HVG, ScaleData, PCA and Harmony in one call.
 
@@ -281,7 +281,7 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
         Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
     random_seed : default 42
         Integer in [0, 2**31-1] for PCA and Harmony.
-    max_dense_bytes : default 1_000_000_000
+    max_dense_bytes : default 20_000_000_000
         Positive byte limit forwarded to ``scale_data``.
     overwrite : default False
         Bool; allow replacing existing outputs of the composed steps.

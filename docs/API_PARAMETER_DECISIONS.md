@@ -487,7 +487,7 @@ Continues batch 4: no old-name aliases are kept, and old keywords raise `TypeErr
 | `top_n_genes` | `top_n` | `run_overrepresentation_analysis` |
 | `num` | `n_grid_points` | `calculate_monocle2_abcs`, `calculate_monocle2_ilrs`, `prepare_monocle2_pseudotime_heatmap`, `prepare_monocle2_branched_heatmap` |
 | `resolution_parameter` | `resolution` | `cluster_monocle2_cells` |
-| `max_dense_gb=1.0` | `max_dense_bytes=1_000_000_000` | `scale_data`, `sctidy_object.scale_data`, `rerun_subclustering` (compares `dense_bytes > max_dense_bytes`, equivalent to the original `1.0 * 1e9`) |
+| `max_dense_gb=1.0` | `max_dense_bytes=20_000_000_000` | `scale_data`, `sctidy_object.scale_data`, `rerun_subclustering`, `run_samples_integration` (compares `dense_bytes > max_dense_bytes`; the original limit `1.0 * 1e9` was raised to 20 GB on 2026-12-08 so that ordinary datasets scale without an explicit budget) |
 | `max_dense_elements=100000000` | `max_dense_bytes=800_000_000` | `run_rctd` (converted at 8 bytes per float64 element; equivalent to the original element limit) |
 
 Record keys that were already written follow the public parameter renames (2026-12-01, see "Record keys" below). The earlier exceptions (2026-12-01, see "Record keys" below): `parameters['padj_cutoff']` of `compare_marker_sets` -> `adjusted_p_value_cutoff`, the attrs key `p_val_adj_threshold` of `filter_all_markers` -> `adjusted_p_value_cutoff`, the `gsea_plotting` curve attrs keys `pvalue`/`p_adjust` -> `p_value`/`adjusted_p_value`. Backend call keywords (gseapy `min_size`, enrichit `min_gs_size` and so on) are unchanged.

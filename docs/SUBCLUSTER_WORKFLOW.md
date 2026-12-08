@@ -27,7 +27,7 @@ child = run_subcluster_workflow(
     counts_source='layer:counts', resolutions=[0.3, 0.6],
     n_top_genes=2000, n_comps=20, n_neighbors=15,
     output_prefix='rerun_sub', target_sum=10000.0,
-    scale=False, allow_dense=False, max_dense_bytes=1_000_000_000,
+    scale=False, allow_dense=False, max_dense_bytes=20_000_000_000,
     integration_method='none', batch_column=None, harmony_n_clusters=None,
     min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat',
 )

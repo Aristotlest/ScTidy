@@ -900,6 +900,7 @@
       "_samples_clustering",
       "_flavour_template",
       "_value",
+      "_is_data_summary",
       "_parameters",
       "_join",
       "_package",
@@ -7123,7 +7124,7 @@
   "sc_subcluster": {
     "public": {
       "find_subclusters": "data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42",
-      "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=1000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat'",
+      "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat'",
       "run_subcluster_workflow": "data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters"
     },
     "private": [
@@ -7163,7 +7164,7 @@
     },
     "top_level_functions": {
       "find_subclusters": "find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)",
-      "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=1000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')",
+      "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')",
       "run_subcluster_workflow": "run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)"
     }
   },
@@ -7295,7 +7296,7 @@
           "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
           "mark_low_expression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
           "select_highly_variable": "self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False",
-          "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
+          "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
           "add_module_score": "self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "build_snn_graph": "self, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15, key_added='snn', overwrite=False, inplace=False",
           "find_snn_clusters": "self, *, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False",
@@ -7603,7 +7604,7 @@
   },
   "sc_workflow": {
     "public": {
-      "run_samples_integration": "data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False, **removed",
+      "run_samples_integration": "data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed",
       "run_samples_clustering": "data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False"
     },
     "private": [
@@ -7675,7 +7676,7 @@
       ]
     },
     "top_level_functions": {
-      "run_samples_integration": "run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1000000000, overwrite=False, inplace=False, **removed)",
+      "run_samples_integration": "run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed)",
       "run_samples_clustering": "run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)"
     }
   },
@@ -7684,7 +7685,7 @@
       "calculate_scanpy_qc": "data, *, source, qc_vars=None, percent_top=None, overwrite=False, inplace=False",
       "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
       "mark_low_expression": "data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
+      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
       "select_highly_variable": "data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False"
     },
     "private": [
@@ -7745,7 +7746,7 @@
       "calculate_scanpy_qc": "calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None, overwrite=False, inplace=False)",
       "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)",
       "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
-      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)",
+      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)",
       "select_highly_variable": "select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)"
     }
   },

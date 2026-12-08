@@ -3366,7 +3366,7 @@ obj = obj.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_
 ##### `sctidy_object.scale_data`
 
 ```python
-sctidy_object.scale_data(*, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
+sctidy_object.scale_data(*, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
 ```
 
 Per-feature scaling into a separate layer; the source is unchanged. Without `mask_var` the layer is dense float64 over all features; with `mask_var` only the selected features are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled values raise an error.
@@ -3381,7 +3381,7 @@ Delegates to `sctidy.scanpy_workflow.scale_data`.
 | `max_value` | `None` | Positive clipping value, or `None` for no clipping. `'scanpy'` clips both tails (only the upper tail when `zero_center=False`); `'seurat'` clips only the upper tail (Seurat's default is 10). |
 | `mask_var` | `None` | Name of a nonmissing boolean `var` column selecting the features to scale; `None` scales all features. |
 | `allow_dense` | `False` | Bool. Must be `True` to densify a sparse source. |
-| `max_dense_bytes` | `1000000000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
+| `max_dense_bytes` | `20000000000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
 | `flavor` | `'scanpy'` | `'scanpy'` (`scanpy.pp.scale`) or `'seurat'` (mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping). |
 | `vars_to_regress` | `None` | Obs column name or list of unique names regressed out by OLS with intercept before scaling (numeric columns as is, string/categorical treatment-coded). Requires `flavor='seurat'`. |
 | `overwrite` | `False` | Bool. Required if the target layer already exists. |
@@ -6462,7 +6462,7 @@ adata = mark_low_expression(adata, source='layer:counts', min_cells=3)
 #### `scale_data`
 
 ```python
-scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
+scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
 ```
 
 Per-feature scaling into a separate layer; the source is unchanged. Without `mask_var` the layer is dense float64 over all features; with `mask_var` only the selected features are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled values raise an error.
@@ -6476,7 +6476,7 @@ Per-feature scaling into a separate layer; the source is unchanged. Without `mas
 | `max_value` | `None` | Positive clipping value, or `None` for no clipping. `'scanpy'` clips both tails (only the upper tail when `zero_center=False`); `'seurat'` clips only the upper tail (Seurat's default is 10). |
 | `mask_var` | `None` | Name of a nonmissing boolean `var` column selecting the features to scale; `None` scales all features. |
 | `allow_dense` | `False` | Bool. Must be `True` to densify a sparse source. |
-| `max_dense_bytes` | `1_000_000_000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
+| `max_dense_bytes` | `20_000_000_000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
 | `flavor` | `'scanpy'` | `'scanpy'` (`scanpy.pp.scale`) or `'seurat'` (mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping). |
 | `vars_to_regress` | `None` | Obs column name or list of unique names regressed out by OLS with intercept before scaling (numeric columns as is, string/categorical treatment-coded). Requires `flavor='seurat'`. |
 | `overwrite` | `False` | Bool. Required if the target layer already exists. |
@@ -7311,7 +7311,7 @@ Seurat v5 style sample integration (mirroring the R script `run_seurat_integrati
 #### `run_samples_integration`
 
 ```python
-run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=1_000_000_000, overwrite=False, inplace=False, **removed)
+run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False, inplace=False, **removed)
 ```
 
 One call for merge (mapping input such as the `sctidy_dict` from `remove_doublets_scdblfinder` or `run_qc_report`), `pct_mt`, Seurat LogNormalize (`layers['lognorm']`), seurat_v3 HVGs (Seurat split-layer consensus when there are several batches), optional cell-cycle scoring, Seurat ScaleData with regression (`layers['scaled']`), PCA (`n_comps=min(50, n_cells - 1, n_hvg - 1)`) and R harmony 2.1.0 with Seurat HarmonyIntegration settings into `obsm['X_pca_harmony']`. With one batch Harmony is skipped with a warning and `X_pca_harmony` is a copy of `X_pca`, as in R. Not the Seurat IntegrateLayers CCA/RPCA port (`run_seurat_integration`). Nothing is saved. Doublets are not removed here: run `remove_doublets_scdblfinder` on the samples first (the former `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError` naming it; other unknown keywords raise `TypeError` as usual).
@@ -7330,7 +7330,7 @@ One call for merge (mapping input such as the `sctidy_dict` from `remove_doublet
 | `regress_variables` | `('pct_mt',)` | Obs columns regressed out in `scale_data`; missing columns warn and are dropped; an empty sequence disables regression. |
 | `harmony_lambda` | `1.0` | Positive Harmony ridge penalty, or `None` for R harmony's automatic lambda. |
 | `random_seed` | `42` | Integer in [0, 2**31-1] for PCA and Harmony. |
-| `max_dense_bytes` | `1_000_000_000` | Positive byte limit forwarded to `scale_data`. |
+| `max_dense_bytes` | `20_000_000_000` | Positive byte limit forwarded to `scale_data`. |
 | `overwrite` | `False` | Bool; allow replacing existing outputs of the composed steps. |
 | `inplace` | `False` | Bool; modify and return `data` (not allowed for mapping input). |
 | `**removed` | — | Former doublet arguments `run_doublet_detection`, `min_cells_for_doublet`, `scdblfinder_arguments`: rejected with a `TypeError` pointing to `remove_doublets_scdblfinder`. |
@@ -7415,7 +7415,7 @@ adata = find_subclusters(adata, groupby='celltype', groups=['T cell'], neighbors
 #### `rerun_subclustering`
 
 ```python
-rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=1_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')
+rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')
 ```
 
 Rerun route: reprocesses the selected cells' counts through log-normalisation, HVG selection, optional scaling (no regression), PCA, optional Harmony, a new neighbours graph, multi-resolution Leiden and UMAP. All outputs use `<output_prefix>_<slot>` names (`_lognorm`, `_pca`, `_neighbors`, `_umap`, HVG columns, ...) and the whole namespace must be unused; inherited HVG flags are preserved.
@@ -7434,7 +7434,7 @@ Rerun route: reprocesses the selected cells' counts through log-normalisation, H
 | `target_sum` | `10000.0` | Library-size target for `normalize_log1p`. |
 | `scale` | `False` | Bool; scale the HVGs (`scale_data`) before PCA. |
 | `allow_dense` | `False` | Bool forwarded to `scale_data` (used only when `scale=True`). |
-| `max_dense_bytes` | `1_000_000_000` | Dense-memory limit in bytes forwarded to `scale_data` (used only when `scale=True`). |
+| `max_dense_bytes` | `20_000_000_000` | Dense-memory limit in bytes forwarded to `scale_data` (used only when `scale=True`). |
 | `integration_method` | `'none'` | `'none'` or `'harmony'` (run `run_harmony` on the subset PCA). |
 | `batch_column` | `None` | Obs column with at least two batches among selected cells; required for, and only allowed with, `'harmony'`. |
 | `harmony_n_clusters` | `None` | `n_clusters` forwarded to `run_harmony`; only allowed with `'harmony'`. |

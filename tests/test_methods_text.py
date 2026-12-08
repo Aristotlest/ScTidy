@@ -455,3 +455,41 @@ def test_harmony_steps_cite_korsunsky_2019_for_both_backends(function, params):
     text, refs = _one(function, params)
     assert text.endswith(' [1].')
     assert refs.strip() == f"[1] {FULL_REFERENCES['harmony_korsunsky2019']}."
+
+
+# ---------------------------------------------------------------- 2026-12-08: per-sample steps
+def test_identical_per_sample_steps_are_described_once():
+    entry = {'function': 'run_scdblfinder', 'versions': {}, 'params': {'library_column': 'sample_id'},
+             'defaults': {'n_features': 1352, 'random_seed': 42}}
+    removal = {'function': 'remove_doublets', 'versions': {}, 'params': {'method': 'scdblfinder'}}
+    text = registry.compose([entry, removal] * 3)
+    assert text.count('Doublets were scored per capture library') == 1
+    assert text.count('Predicted doublets were removed') == 1
+    other = {**entry, 'params': {'library_column': 'sample_id', 'n_features': 500}}
+    assert registry.compose([entry, other]).count('Doublets were scored') == 2
+
+
+def test_remove_ambient_rna_cites_soupx_and_omits_raw_and_sample_dicts():
+    params = {'data': {'A': '<sctidy_object 5×4>', 'B': '<sctidy_object 6×4>'},
+              'raw': 'data/{sample}/outs/raw_feature_bc_matrix'}
+    text, refs = _one('remove_ambient_rna', params)
+    assert text.startswith('Ambient RNA was removed per sample with an independent implementation '
+                           'of the SoupX method')
+    assert 'raw=' not in text and 'data ' not in text and 'values)' not in text
+    assert text.endswith(' [1].') and refs.strip() == f"[1] {registry.REFERENCES['soupx'][0]}."
+    fixed, _ = _one('remove_ambient_rna', {**params, 'contamination': 0.1})
+    assert 'for the given contamination fraction' in fixed and 'contamination=0.1' in fixed
+
+
+def test_load_samples_states_the_effective_seurat_filters():
+    defaults = {'matrix': 'filtered', 'min_cells': None, 'min_features': None, 'species': 'human'}
+    entry = {'function': 'load_samples', 'versions': {}, 'defaults': defaults,
+             'params': {'sample_paths': {'A': 'data/A'}, 'platform': '10x_chromium'}}
+    text = registry.compose([entry])
+    assert 'read as Seurat Read10X does and filtered as CreateSeuratObject does' in text
+    assert "platform='10x_chromium', matrix='filtered', min_cells=3, min_features=200" in text
+    assert 'sample_paths' not in text
+    raw = registry.compose([{**entry, 'params': {**entry['params'], 'matrix': 'raw'}}])
+    assert 'min_cells=0, min_features=0' in raw
+    spatial = registry.compose([{**entry, 'params': {'platform': 'visium'}}])
+    assert 'reader of its platform' in spatial and 'min_cells=3' not in spatial

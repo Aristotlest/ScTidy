@@ -1036,7 +1036,7 @@ select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None,
 
 ```python
 scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None,
-           mask_var=None, allow_dense=False, max_dense_bytes=1_000_000_000,
+           mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000,
            flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
 ```
 
@@ -1265,7 +1265,7 @@ Independent child objects. direct reuses the exactly induced subgraph of the exi
 
 ```python
 find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)
-rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=1_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')
+rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')
 run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
 ```
 

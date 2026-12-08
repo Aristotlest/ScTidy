@@ -139,8 +139,9 @@ skipped with a warning (`X_pca_harmony` is then a copy of `X_pca`, so the next
 call is unchanged).
 
 **Large datasets.** ScaleData writes a dense cells x 2,000 matrix, as in
-Seurat. `run_samples_integration` stops with an error when this needs more
-than 1 GB; pass, e.g., `max_dense_bytes=8e9` to allow more memory.
+Seurat (about 1.5 GB for 37,000 cells). `run_samples_integration` stops with an
+error when this needs more than `max_dense_bytes` (20 GB by default, enough for
+about 500,000 cells); raise it for larger data, or lower it on a small machine.
 
 **Saving.** `write_h5ad` on a sample dict writes one `.h5ad` file per sample
 into one directory, plus `sctidy_dict.json`; `st.read_h5ad_dict` reads the

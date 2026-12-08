@@ -3788,7 +3788,7 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False):
+    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False):
         """Per-feature scaling into a separate layer; the source is unchanged. Without ``mask_var``
         the layer is dense float64 over all features; with ``mask_var`` only the selected features
         are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled
@@ -3814,7 +3814,7 @@ class sctidy_object:
             scales all features.
         allow_dense : default False
             Bool. Must be ``True`` to densify a sparse source.
-        max_dense_bytes : default 1000000000
+        max_dense_bytes : default 20000000000
             Positive limit in bytes on the dense work array plus the output layer; exceeding it
             raises an error.
         flavor : default 'scanpy'

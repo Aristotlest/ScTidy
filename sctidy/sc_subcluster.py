@@ -168,7 +168,7 @@ def find_subclusters(data, *, groupby, groups, neighbors_key, resolutions,
 def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
                        n_top_genes, n_comps, n_neighbors, output_prefix='subcluster',
                        target_sum=10000.0, scale=False, allow_dense=False,
-                       max_dense_bytes=1_000_000_000, integration_method='none', batch_column=None,
+                       max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None,
                        harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42,
                        hvg_flavor='seurat'):
     """Reprocess explicit subset counts through lognorm/HVG/PCA/[Harmony]/graph.
@@ -212,7 +212,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
         Bool; scale the HVGs (``scale_data``) before PCA.
     allow_dense : default False
         Bool forwarded to ``scale_data`` (used only when ``scale=True``).
-    max_dense_bytes : default 1_000_000_000
+    max_dense_bytes : default 20_000_000_000
         Dense-memory limit in bytes forwarded to ``scale_data`` (used only when ``scale=True``).
     integration_method : default 'none'
         ``'none'`` or ``'harmony'`` (run ``run_harmony`` on the subset PCA).

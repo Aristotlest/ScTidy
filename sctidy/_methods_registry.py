@@ -104,11 +104,20 @@ PACKAGE_NAMES = {
 # module docstrings and licence notices of this repository.
 TEMPLATES = {
     'import': ('Expression data were imported into an AnnData object', (), ()),
+    'sample_import': ('The count matrix of each sample was read as Seurat Read10X does and '
+                      'filtered as CreateSeuratObject does (cells with fewer than min_features '
+                      'detected genes, then genes detected in fewer than min_cells cells, were '
+                      'removed)', (), ()),
     'features': ('Features were annotated with gene identifiers and quality-control feature sets', (), ()),
     'cell_calling': ('Cell-containing barcodes were distinguished from empty droplets with an '
                      'emptyDrops-style multinomial test derived from DropletUtils and edgeR', (), ()),
     'ambient': ('Ambient RNA contamination was estimated and corrected with an independent '
                 'implementation of the SoupX method', (), ('soupx',)),
+    'ambient_removal': ('Ambient RNA was removed per sample with an independent implementation of '
+                        'the SoupX method: the ambient profile was estimated from the empty '
+                        'droplets of the raw matrix, the contamination fraction was estimated '
+                        'from cluster marker genes, and the expected ambient counts were '
+                        'subtracted from every cell', (), ('soupx',)),
     'qc_metrics': ('Per-cell quality-control metrics were computed', (), ()),
     'qc_flag': ('Cells were flagged on quality-control metrics without removing them', (), ()),
     'qc_filter': ('Cells were filtered on quality-control metrics', (), ()),
@@ -278,6 +287,8 @@ _MEMBERS = {
     'cell_calling': ('call_droplet_cells', 'select_droplet_cells', 'sctidy_object.call_droplet_cells'),
     'ambient': ('estimate_ambient_profile', 'estimate_ambient_contamination',
                 'auto_estimate_ambient_contamination', 'correct_ambient_counts'),
+    'ambient_removal': ('remove_ambient_rna',),
+    'sample_import': ('load_samples',),
     'qc_metrics': ('calculate_qc', 'calculate_gene_qc', 'calculate_qc_metrics',
                    'add_qc_metrics', 'calculate_scanpy_qc', 'sctidy_object.calculate_qc',
                    'sctidy_object.calculate_gene_qc', 'sctidy_object.calculate_qc_metrics'),
@@ -371,8 +382,11 @@ CATEGORY = {name: category for category, names in _MEMBERS.items() for name in n
 # value (explicit, else the recorded default) when the step's function has them.
 KEY_PARAMETERS = {
     'features': ('species', 'from_type'),
+    'sample_import': ('platform', 'matrix', 'min_cells', 'min_features', 'species'),
     'cell_calling': ('lower', 'n_iter', 'fdr_cutoff'),
     'ambient': ('max_markers', 'maximum_contamination', 'round_to_int'),
+    'ambient_removal': ('contamination', 'cluster_column', 'cluster_resolution', 'cluster_dims',
+                        'n_variable_features', 'soup_range', 'round_to_int', 'random_seed'),
     'qc_flag': ('method', 'thresholds', 'n_mads', 'batch_column'),
     'qc_filter': ('method', 'thresholds', 'n_mads', 'batch_column'),
     'scrublet': ('expected_doublet_rate', 'n_prin_comps', 'sim_doublet_ratio', 'threshold',
@@ -506,6 +520,12 @@ HVG_SEURAT_V3 = ('Highly variable genes were selected', ('scanpy', 'scikit-misc'
 HVG_SEURAT_CONSENSUS = ('Highly variable genes were selected per batch and combined with a '
                         'native port of the Seurat 6.0.1 FindVariableFeatures split-layer consensus',
                         ('scanpy', 'scikit-misc'), ('scanpy_wolf2018',) + SEURAT)
+AMBIENT_REMOVAL_FIXED = ('Ambient RNA was removed per sample with an independent implementation of '
+                         'the SoupX method: the ambient profile was estimated from the empty '
+                         'droplets of the raw matrix and the expected ambient counts for the given '
+                         'contamination fraction were subtracted from every cell', (), ('soupx',))
+SAMPLE_IMPORT_SPATIAL = ('Each sample was read with the scTidy reader of its platform, keeping its '
+                         'spatial coordinates and images', (), ())
 HARMONY_R = ('The embedding was integrated across batches with a native port of R harmony 2.1.0 '
              'RunHarmony', (), ('harmony_korsunsky2019',))
 
@@ -571,6 +591,10 @@ def _flavour_template(category, params):
         return SNN_CLUSTERS_LEIDEN
     if category == 'samples_clustering':
         return _samples_clustering(params)
+    if category == 'ambient_removal' and params.get('contamination') is not None:
+        return AMBIENT_REMOVAL_FIXED
+    if category == 'sample_import' and params.get('platform') != '10x_chromium':
+        return SAMPLE_IMPORT_SPATIAL
     return None
 
 # category -> execution parameters (otherwise plumbing) that change the numerical
@@ -596,7 +620,7 @@ PLUMBING_NAMES = frozenset({
     'rscript', 'cellranger', 'samtools', 'star', 'run', 'store_ranks',
     'memory_gb', 'total_memory_gb', 'bam_sort_memory_gb', 'memory_budget_mb',
     'max_memory_bytes', 'max_dense_bytes',
-    'allow_dense', 'max_values',
+    'allow_dense', 'max_values', 'raw',
 })
 PLUMBING_SUFFIXES = ('_dir', '_path', '_paths', '_file', '_source', '_layer')
 
@@ -630,6 +654,14 @@ def _value(value):
     return repr(value)
 
 
+def _is_data_summary(value):
+    """True for a recorded data summary ('<AnnData 2x2>') or a dict/list of them (sample dicts)."""
+    if isinstance(value, str):
+        return value.startswith('<')
+    items = list(value.values()) if isinstance(value, dict) else value if isinstance(value, list) else None
+    return bool(items) and all(isinstance(v, str) and v.startswith('<') for v in items)
+
+
 def _parameters(params, defaults, key_names):
     """Key parameters (effective values) first, then other explicit method parameters.
 
@@ -643,7 +675,7 @@ def _parameters(params, defaults, key_names):
         if is_plumbing(name) and name not in key_names:
             continue
         value = params[name] if name in params else defaults[name]
-        if isinstance(value, str) and value.startswith('<'):
+        if _is_data_summary(value):
             continue  # data/object summaries carry no method parameter
         text = _value(value)
         if len(text) > _MAX_VALUE:
@@ -752,8 +784,16 @@ def compose(entries):
         elif category == 'milo_da' and _milo_edger(effective):
             keys = MILO_DA_EDGER_KEYS
             defaults = {k: v for k, v in defaults.items() if k not in ('reml', 'max_iter', 'tol')}
+        if category == 'sample_import' and effective.get('platform') == '10x_chromium':
+            # min_cells/min_features None: 3/200 for the filtered matrix, 0 for the raw one
+            raw = effective.get('matrix') == 'raw'
+            for name, value in (('min_cells', 3), ('min_features', 200)):
+                if name in params and params[name] is None:
+                    params = {**params, name: 0 if raw else value}
+                elif name not in params and defaults.get(name, 0) is None:
+                    defaults = {**defaults, name: 0 if raw else value}
         shown = _parameters(params, defaults, keys + RESULT_AFFECTING.get(category, ()))
-        explicit = [n for n, v in params.items() if not (isinstance(v, str) and v.startswith('<'))]
+        explicit = [n for n, v in params.items() if not _is_data_summary(v)]
         if shown:
             sentence += ' with ' + _join(shown)
         elif not explicit:
@@ -766,7 +806,8 @@ def compose(entries):
             marks.append(str(cited.index(reference) + 1))
         if marks:
             sentence += f' [{", ".join(marks)}]'
-        paragraphs.append(sentence + '.')
+        if sentence + '.' not in paragraphs:  # one sentence per identical step (e.g. per sample)
+            paragraphs.append(sentence + '.')
     lines = ['\n\n'.join(paragraphs), '', 'References', '']
     if cited:
         lines.extend(f'[{i}] {REFERENCES[r][0]}.' for i, r in enumerate(cited, 1))
