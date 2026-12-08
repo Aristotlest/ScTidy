@@ -6,7 +6,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.gene_annotation_db import convert_gene_ids_to_symbol as rename
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from test_bulk_gene_symbol_rename import database, offline
 
 
@@ -78,10 +78,10 @@ def preserved(a, b, renamed=False):
 def test_preserve_and_actual_h5ad(database, kind, inplace, facade, tmp_path):
     a = make(database, kind)
     before = a.copy()
-    data = ScTidyObject(a) if facade else a
+    data = sctidy_object(a) if facade else a
     out = run(data, database, inplace=inplace)
-    # the result is a ScTidyObject (boundary); inplace returns the input wrapper or wraps the input AnnData
-    assert type(out) is ScTidyObject
+    # the result is a sctidy_object (boundary); inplace returns the input wrapper or wraps the input AnnData
+    assert type(out) is sctidy_object
     assert (out is data) is (inplace and facade)
     out = out.adata
     assert (out is a) is inplace

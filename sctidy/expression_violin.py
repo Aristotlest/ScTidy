@@ -839,7 +839,7 @@ def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         ``'X'``, ``'raw'`` or ``'layer:<key>'`` for genes, or ``'obs'`` for numeric metadata
         features.
@@ -863,8 +863,8 @@ def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
     >>> from sctidy.expression_violin import prepare_seurat_violin
     >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    if isinstance(data, ScTidyObject):
+    from sctidy.sc_tidy_object import sctidy_object
+    if isinstance(data, sctidy_object):
         data = data.adata
     _start(data)
     wanted = list(_requests(features,'features'))
@@ -1188,7 +1188,7 @@ def plot_expression_violin(data, features, groupby='groups_', comparisons=None, 
     unique feature sequence; ``groupby`` names the group metadata column
     (default 'groups_'). ``comparisons`` contains unique unordered group pairs.
     Bulk ``sample_metadata`` requires unique ``sample_column='sample_id'`` IDs;
-    AnnData/ScTidyObject instead uses obs and requires an explicit ``source``
+    AnnData/sctidy_object instead uses obs and requires an explicit ``source``
     ('X', 'raw', 'layer:<key>', or 'obs' for numeric metadata features).
     ``group_order`` moves listed observed groups first without dropping others;
     bulk retains only the union of comparison groups.
@@ -1202,7 +1202,7 @@ def plot_expression_violin(data, features, groupby='groups_', comparisons=None, 
     ``log_transform=True`` (R default) applies bulk log2(x+1) and the y title
     'log2(TPM + 1)', so bulk input is expected on a linear scale such as TPM;
     already-log data must pass ``log_transform=False`` explicitly (y title
-    'Expression'). As in R it is ignored for AnnData/ScTidyObject (cells).
+    'Expression'). As in R it is ignored for AnnData/sctidy_object (cells).
     ``feature_aliases`` explicitly maps requested to actual bulk feature IDs.
     ``random_seed=42`` controls local plot jitter, not global RNG state.
     ``color_values`` maps groups to colors (extra names allowed) or is a color
@@ -1234,7 +1234,7 @@ def plot_expression_violin(data, features, groupby='groups_', comparisons=None, 
     Parameters
     ----------
     data : required
-        AnnData/``ScTidyObject`` (cells) or a bulk genes x samples ``DataFrame``/NumPy array.
+        AnnData/``sctidy_object`` (cells) or a bulk genes x samples ``DataFrame``/NumPy array.
     features : required
         Unique feature IDs.
     groupby : default 'groups_'
@@ -1285,8 +1285,8 @@ def plot_expression_violin(data, features, groupby='groups_', comparisons=None, 
     >>> violin = plot_expression_violin(adata, ['CD3E', 'MS4A1'], groupby='celltype', comparisons=[('T cells', 'B cells')], source='layer:lognorm')
     """
     from anndata import AnnData
-    from sctidy.sc_tidy_object import ScTidyObject
-    cell = isinstance(data, (AnnData, ScTidyObject))
+    from sctidy.sc_tidy_object import sctidy_object
+    cell = isinstance(data, (AnnData, sctidy_object))
     size = (.02 if cell else 1.) if point_size is None else point_size
     offset = (.03 if cell else .12) if p_value_label_offset is None else p_value_label_offset
     _style(size, offset, plot_n_columns, random_seed)

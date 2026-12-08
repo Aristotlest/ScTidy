@@ -33,8 +33,8 @@ class ClusterTransitions(NamedTuple):
 
 
 def _input(data, prefix, reduction, dims):
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     _validate(a)
     if a.isbacked:
         raise ValueError('backed input requires explicit to_memory()')
@@ -63,7 +63,7 @@ def _input(data, prefix, reduction, dims):
     for col in a.obs.columns:
         if not col.startswith(prefix):
             continue
-        # ScTidy resolution token only (scanpy_leiden_res_0_8 -> 0.8); other suffixes are ignored.
+        # scTidy resolution token only (scanpy_leiden_res_0_8 -> 0.8); other suffixes are ignored.
         resolution = parse_resolution(col[len(prefix):])
         if resolution is None:
             continue
@@ -80,9 +80,9 @@ def _input(data, prefix, reduction, dims):
 def summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1)):
     """Return observed nodes and unfiltered same-cell edges between adjacent resolutions.
 
-    Columns are ``<prefix><r>`` with the ScTidy resolution token ``r``
+    Columns are ``<prefix><r>`` with the scTidy resolution token ``r``
     (``scanpy_leiden_res_0_8`` -> 0.8); they sort numerically and other prefixed
-    annotations are ignored. The default prefix matches the ScTidy scanpy
+    annotations are ignored. The default prefix matches the scTidy scanpy
     Leiden route; pass e.g. ``'seurat_louvain_res_'`` for ``find_snn_clusters``.
     Raw cluster labels retain their identity (including numeric versus string labels).
     Node IDs are local integers; source/target IDs refer to nodes.node_id.
@@ -90,12 +90,12 @@ def summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reductio
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` with at least one cell.
+        In-memory AnnData or ``sctidy_object`` with at least one cell.
     prefix : default 'scanpy_leiden_res_'
         Prefix of the clustering columns; e.g. ``'seurat_louvain_res_'`` for ``find_snn_clusters``
         output. Columns without a resolution token are ignored.
     reduction : default 'umap'
-        Embedding in ``obsm`` (resolved like other ScTidy reductions) used for node positions.
+        Embedding in ``obsm`` (resolved like other scTidy reductions) used for node positions.
     dims : default (0, 1)
         Two distinct zero-based embedding dimensions; values must be finite.
 

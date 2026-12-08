@@ -18,7 +18,7 @@ from threadpoolctl import threadpool_info, threadpool_limits
 
 from sctidy import _threads
 from sctidy._threads import require_single_thread, single_thread, single_threaded
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def pool_threads():
@@ -103,7 +103,7 @@ def test_other_threads_keep_their_numba_setting(two_threads):
 def test_signatures_and_metadata_preserved():
     from sctidy.velocity_analysis import run_velocity
     from sctidy.fastq_resources import resolve_fastq_resources
-    for fn in (run_velocity, resolve_fastq_resources, ScTidyObject.RunVelocity):
+    for fn in (run_velocity, resolve_fastq_resources, sctidy_object.run_velocity):
         assert hasattr(fn, '__wrapped__')
         assert inspect.signature(fn) == inspect.signature(fn.__wrapped__)
         assert fn.__name__ == fn.__wrapped__.__name__ and fn.__doc__ == fn.__wrapped__.__doc__
@@ -205,15 +205,15 @@ def test_aucell_rejects_two_accepts_one():
     assert scores.shape == (3, 1) and scores.dtypes.iloc[0] == np.float64
 
 
-@pytest.mark.parametrize('method,parameter', [('RunScDblFinder', 'n_jobs'), ('RunVelocity', 'n_jobs'),
-                                              ('RunCellRankTransition', 'n_jobs'), ('RunCellRankFate', 'n_jobs')])
+@pytest.mark.parametrize('method,parameter', [('run_scdblfinder', 'n_jobs'), ('run_velocity', 'n_jobs'),
+                                              ('run_cellrank_transition', 'n_jobs'), ('run_cellrank_fate', 'n_jobs')])
 def test_object_methods_reject_two(method, parameter):
-    obj = ScTidyObject(_adata())
+    obj = sctidy_object(_adata())
     fn = getattr(obj, method)
     assert inspect.signature(fn).parameters[parameter].default == 1
     assert 'only' in fn.__doc__ and f'{parameter}=1' in fn.__doc__
-    kwargs = {'RunScDblFinder': dict(source='X', library_column='lib'),
-              'RunCellRankFate': dict(terminal_states=['x'])}.get(method, {})
+    kwargs = {'run_scdblfinder': dict(source='X', library_column='lib'),
+              'run_cellrank_fate': dict(terminal_states=['x'])}.get(method, {})
     with pytest.raises(ValueError, match=f'{parameter}=2: multi-threaded'):
         fn(**kwargs, **{parameter: 2})
 

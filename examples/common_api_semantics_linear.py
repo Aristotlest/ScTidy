@@ -32,14 +32,14 @@ metadata = pd.DataFrame({'synthetic_population': pd.Categorical(['T'] * 24 + ['B
                          'synthetic_library': ['library_A', 'library_B'] * 36},
                         index=[f'cell_{i}' for i in range(72)])
 created = create_sc_object(counts, obs=metadata, obs_ids=metadata.index, feature_ids=feature_ids)
-annotated = created.AnnotateScFeatures(species='human', from_type='SYMBOL')
-qc = annotated.CalculateQC(source='layer:counts')
-filtered = qc.FilterQC(method='fixed', thresholds={'nCount_RNA': (1, None)})
-normalized = filtered.NormalizeData(source='layer:counts', set_x=False)
-hvg = normalized.FindVariableFeatures(source='layer:lognorm', flavor='seurat', n_top_genes=18)
-pca = hvg.RunPCA(source='layer:lognorm', mask_var='highly_variable', n_comps=5, random_seed=17)
-neighbors = pca.FindNeighbors(reduction='pca', n_neighbors=8, random_seed=17)
-umap = neighbors.RunUMAP(neighbors_key='neighbors', random_seed=17)
+annotated = created.annotate_sc_features(species='human', from_type='SYMBOL')
+qc = annotated.calculate_qc(source='layer:counts')
+filtered = qc.filter_qc(method='fixed', thresholds={'nCount_RNA': (1, None)})
+normalized = filtered.normalize_log1p(source='layer:counts', set_x=False)
+hvg = normalized.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=18)
+pca = hvg.run_pca(source='layer:lognorm', mask_var='highly_variable', n_comps=5, random_seed=17)
+neighbors = pca.build_neighbors(reduction='pca', n_neighbors=8, random_seed=17)
+umap = neighbors.run_umap(neighbors_key='neighbors', random_seed=17)
 # There is no facade ClusterLeiden method: the native API accepts AnnData.
 clustered = cluster_leiden(umap.adata, neighbors_key='neighbors', resolution=0.5, random_seed=17)
 from sctidy.sc_markers import find_all_markers

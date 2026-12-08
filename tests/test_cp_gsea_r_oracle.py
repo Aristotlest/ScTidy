@@ -19,7 +19,7 @@ from sctidy.fgsea_gsea import GSEA_PUBLIC_COLUMNS, run_fgsea_gsea
 
 FIX = Path(__file__).resolve().parent / 'fixtures' / 'cp_gsea' / 'fixture'
 RTOL = 1e-10
-R_NAMES = {new: old for old, new in GSEA_PUBLIC_COLUMNS.items()}  # ScTidy -> clusterProfiler
+R_NAMES = {new: old for old, new in GSEA_PUBLIC_COLUMNS.items()}  # scTidy -> clusterProfiler
 
 
 def _read(name):
@@ -104,7 +104,7 @@ CASES = [
 
 
 def _r_warning_text(line):
-    """enrichit warnings name R arguments and columns; ScTidy names the Python ones."""
+    """enrichit warnings name R arguments and columns; scTidy names the Python ones."""
     return (line.replace('reportNA = TRUE', 'report_na=True').replace('nPermSimple', 'n_perm_simple')
             .replace('pvalue, NES and log2err', 'p_value, nes and log2err'))
 

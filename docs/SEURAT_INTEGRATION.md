@@ -17,7 +17,7 @@ run_seurat_integration(data, *, source, batch_column, method='cca', reduction='p
     sample_tree=None, preserve_order=False, weight_reduction=None,
     normalization_method='LogNormalize', nn_method='exact', key_added=None,
     overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
-ScTidyObject.IntegrateLayers(...)   # same keyword arguments, delegates
+sctidy_object.run_seurat_integration(...)   # same keyword arguments, delegates
 ```
 
 ## Exact mode
@@ -25,7 +25,7 @@ ScTidyObject.IntegrateLayers(...)   # same keyword arguments, delegates
 Seurat's default run is not deterministic across implementations: it uses
 `irlba` (CCA; `RSpectra` when the cell-by-cell cross product has at least 1e6
 entries), `EigenGramPCA`/`irlba` (per-batch PCA in RPCA) and Annoy approximate
-neighbours (`nn.method = "annoy"`). ScTidy implements the declared exact mode:
+neighbours (`nn.method = "annoy"`). scTidy implements the declared exact mode:
 
 - CCA: exact SVD of the standardized cross product (thin QR of both batches, then
   SVD of the small core); column signs follow Seurat (`sign(cca.data[1, ])`).
@@ -54,7 +54,7 @@ neighbours (`nn.method = "annoy"`). ScTidy implements the declared exact mode:
   scaling is joint over all cells (`ScaleData` on joined layers, `by.layer=FALSE`),
   which is what CCAIntegration reads. For `method='rpca'` the user scale.data is
   ignored by Seurat: `ScaleData` and `RunPCA(npcs = max(dims))` run on each batch;
-  ScTidy does the same.
+  scTidy does the same.
 - `scale_source` (CCA only): CCAIntegration reads the user's `scale.data` layer, so
   when that layer was made with `ScaleData(vars.to.regress = ...)` the anchors use
   the regressed values. Pass those values as `scale_source` (for example the
@@ -65,13 +65,13 @@ neighbours (`nn.method = "annoy"`). ScTidy implements the declared exact mode:
   `method='rpca'` raises, because Seurat 6.0.1 RPCAIntegration rescales each batch
   without regression. The record stores `scale_source` (`'recomputed'` for None).
   Oracle: `test_cca_scale_source_regressed_matches_seurat` (R `ScaleData` with
-  `vars.to.regress`, R scale.data and PCA fed to ScTidy, `integrated.dr` to 1e-10).
+  `vars.to.regress`, R scale.data and PCA fed to scTidy, `integrated.dr` to 1e-10).
 
-## Upstream to ScTidy names
+## Upstream to scTidy names
 
-| Seurat 6.0.1 | ScTidy |
+| Seurat 6.0.1 | scTidy |
 |---|---|
-| `IntegrateLayers(object, method = CCAIntegration)` | `run_seurat_integration(data, method='cca')`, `ScTidyObject.IntegrateLayers` |
+| `IntegrateLayers(object, method = CCAIntegration)` | `run_seurat_integration(data, method='cca')`, `sctidy_object.run_seurat_integration` |
 | `method = RPCAIntegration` | `method='rpca'` |
 | layers from `split(f = batch)` | `batch_column` |
 | `data` layer | `source` |
@@ -110,7 +110,7 @@ input; an existing key needs `overwrite=True`. Nothing is saved.
   `ReciprocalProject` uses the features kept in both batches. A non-constant row
   never has zero variance. For a row of one repeated value c (typically a feature
   that is all zero within a batch) the C++ `RowVar` returns 0 iff its Eigen mean
-  equals c bitwise; ScTidy emulates Eigen's vectorized sum redux
+  equals c bitwise; scTidy emulates Eigen's vectorized sum redux
   (`LinearVectorizedTraversal`, two packet accumulators, packet size 2 doubles =
   SSE2) and reproduces the decision of the reference build: Seurat 6.0.1 on R 4.6.2,
   x86-64 with SSE2 packets (checked against `Seurat:::RowVar` on constant rows and
@@ -147,9 +147,9 @@ configurations with selected features set to zero within one batch (CCA 2 batche
 CCA 3 batches with a computed sample tree; CCA 4 batches with `k_filter`; RPCA 3
 batches, also with a nonzero constant within a batch), chosen so that both the
 "drop" and the "keep" RowVar decisions occur; and RPCA at default `k_weight=100`,
-where both Seurat and ScTidy stop with the same message. The feature sets returned
+where both Seurat and scTidy stop with the same message. The feature sets returned
 by `CheckFeatures` (per pair) and `PrepDR`/`PrepDR5` (per batch) are traced in R and
-must equal ScTidy's. A separate test compares the RowVar emulation with
+must equal scTidy's. A separate test compares the RowVar emulation with
 `Seurat:::RowVar` on constant rows (n = 2 to 24562, 13 values each).
 
 Tolerances: anchors (cells, datasets, order) must be identical; anchor scores
@@ -159,7 +159,7 @@ anchors per case), maximum anchor-score difference 6.7e-16, maximum
 embedding difference 1.5e-14; CheckFeatures/PrepDR feature sets identical; the
 k.weight error message is identical.
 
-R default mode (irlba/EigenGramPCA + Annoy, unmodified) versus ScTidy exact mode,
+R default mode (irlba/EigenGramPCA + Annoy, unmodified) versus scTidy exact mode,
 reported as a diagnostic only (zero-feature configurations: Jaccard 1.0,
 embedding max |diff| 1.8e-7 and 2.2e-7 for CCA with default `dims`, 0.038 for
 CCA with `k_filter`, 0.043 for RPCA): anchor sets identical in all configurations

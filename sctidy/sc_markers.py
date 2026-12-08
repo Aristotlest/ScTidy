@@ -875,7 +875,7 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` (in memory).
+        AnnData or ``sctidy_object`` (in memory).
     source : required
         Expression matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'``; its feature IDs and order must
         equal the main ``var_names``.
@@ -950,7 +950,7 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
     >>> from sctidy.sc_markers import find_all_markers
     >>> markers = find_all_markers(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', only_pos=True)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if not isinstance(method, str) or method not in _METHOD_DEFAULTS:
         raise ValueError("method must be 'seurat' or 'scanpy'")
     given = dict(features=features, groups=groups, min_diff_pct=min_diff_pct, only_pos=only_pos,
@@ -966,9 +966,9 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
                 if method == 'seurat' else '')
         raise ValueError(f"{', '.join(passed)} only apply to method='{other}', not "
                          f"method='{method}'{hint}")
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     _validate(a)
     options = {k: v for k, v in dict(given, min_pct=min_pct, random_seed=random_seed).items()
@@ -1060,7 +1060,7 @@ def find_conserved_markers(data, *, source, groupby, group, grouping_column, ref
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` (in memory).
+        AnnData or ``sctidy_object`` (in memory).
     source : required
         ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p values on the main feature axis.
     groupby : required
@@ -1112,10 +1112,10 @@ def find_conserved_markers(data, *, source, groupby, group, grouping_column, ref
     >>> conserved = find_conserved_markers(adata, source='layer:lognorm', groupby='celltype', group='T cells', grouping_column='condition', only_pos=True)
     """
     import warnings
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     _validate(a)
     test = _seurat_test(test)
@@ -1392,7 +1392,7 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
 
 
 _SCORE_EFFECTS = ('logFC.cohen', 'AUC', 'logFC.detected')
-# scran effect names -> ScTidy column stems (mean_/min_/median_/max_/rank_ prefixes).
+# scran effect names -> scTidy column stems (mean_/min_/median_/max_/rank_ prefixes).
 _SCORE_EFFECT_PUBLIC = {'logFC.cohen': 'log_fc_cohen', 'AUC': 'auc', 'logFC.detected': 'log_fc_detected'}
 
 
@@ -1448,7 +1448,7 @@ def score_markers(data, *, source, groupby, features=None):
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` (in memory).
+        AnnData or ``sctidy_object`` (in memory).
     source : required
         ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p values on the main feature axis.
     groupby : required
@@ -1468,11 +1468,11 @@ def score_markers(data, *, source, groupby, features=None):
     >>> from sctidy.sc_markers import score_markers
     >>> marker_scores = score_markers(adata, source='layer:lognorm', groupby='celltype')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy._scran_markers import group_stats_and_auc
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     _validate(a)
     if not isinstance(groupby, str) or groupby not in a.obs:
@@ -1574,7 +1574,7 @@ def summarize_marker_consistency(data, *, source, groupby, sample_column,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` (in memory).
+        AnnData or ``sctidy_object`` (in memory).
     source : required
         ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p values on the main feature axis;
         detection is a non-zero value.
@@ -1601,8 +1601,8 @@ def summarize_marker_consistency(data, *, source, groupby, sample_column,
     >>> from sctidy.sc_markers import summarize_marker_consistency
     >>> consistency = summarize_marker_consistency(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', sample_column='sample', markers=markers)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     _memory_only(a)
     _validate(a)
     for column in (groupby, sample_column):

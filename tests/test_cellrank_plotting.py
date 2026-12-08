@@ -19,7 +19,7 @@ from matplotlib.figure import Figure
 from scipy import sparse
 
 from sctidy.cellrank_analysis import plot_cellrank_result, run_cellrank_fate
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 PY_SCRIPTS = Path(_paths.setting('SCTIDY_PY_SCRIPTS') or _paths.MISSING_DIR)
 STATES = {'A': ['end_A'], 'B': ['end_B'], 'C': ['end_C1', 'end_C2']}
@@ -117,9 +117,9 @@ def test_layout_extra_axes_and_wrapper():
     figure = figures['fate_probabilities']
     # 3 panels + 3 colorbars in one row; py_scripts uses at most three columns.
     assert len(figure.axes) == 6
-    wrapped = ScTidyObject(a).PlotCellRankResult()
+    wrapped = sctidy_object(a).plot_cellrank_result()
     assert set(wrapped) == {'terminal_states', 'fate_probabilities'}
-    assert not hasattr(ScTidyObject, 'plot_cellrank_result')
+    assert not hasattr(sctidy_object, 'PlotCellRankResult')
 
 
 def broken(kind):
@@ -174,7 +174,7 @@ def test_removed_size_parameters(kwargs):
     with pytest.raises(TypeError):
         plot_cellrank_result(mocked_fate(), **kwargs)
     with pytest.raises(TypeError):
-        ScTidyObject(mocked_fate()).PlotCellRankResult(**kwargs)
+        sctidy_object(mocked_fate()).plot_cellrank_result(**kwargs)
     assert plt.get_fignums() == []
 
 

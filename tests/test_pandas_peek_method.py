@@ -48,8 +48,8 @@ class PandasPeekMethodTests(unittest.TestCase):
                   'sctidy.load_10x_samples\n'
                   'print(hasattr(pd.DataFrame, "peek"), hasattr(pd.Series, "peek"), hasattr(pd.DataFrame, "f_filter"))')
         self.assertEqual(out.splitlines(), ['False False', 'True True True'])
-        # ScTidyObject use registers it too
-        out = run('import pandas as pd\nfrom sctidy.sc_tidy_object import ScTidyObject\n'
+        # sctidy_object use registers it too
+        out = run('import pandas as pd\nfrom sctidy.sc_tidy_object import sctidy_object\n'
                   'print(hasattr(pd.DataFrame, "peek"))')
         self.assertEqual(out, 'True')
 
@@ -106,12 +106,12 @@ class PeekChainAndNameTests(unittest.TestCase):
         import anndata as ad
         import numpy as np
         import sctidy  # noqa: F401
-        from sctidy.sc_tidy_dict import ScTidyDict
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_dict import sctidy_dict
+        from sctidy.sc_tidy_object import sctidy_object
         a = ad.AnnData(np.ones((3, 2)), obs=pd.DataFrame({'type': ['x', 'y', 'x']}, index=['c1', 'c2', 'c3']))
-        obj = ScTidyObject(a, validate=False)
-        samples = ScTidyDict(S1=obj)
-        self.assertEqual((obj.type, samples.type, obj.metadata.type), ('ScTidyObject', 'ScTidyDict', 'DataFrame'))
+        obj = sctidy_object(a, validate=False)
+        samples = sctidy_dict(S1=obj)
+        self.assertEqual((obj.type, samples.type, obj.metadata.type), ('sctidy_object', 'sctidy_dict', 'DataFrame'))
         self.assertEqual(obj.shape, (3, 2))
         self.assertEqual(obj.metadata.shape, (3, 1))
         self.assertIsInstance(obj.metadata.shape, tuple)
@@ -130,10 +130,10 @@ class PeekChainAndNameTests(unittest.TestCase):
     def test_colnames_through_sc_tidy_dict_metadata(self):
         import anndata as ad
         import numpy as np
-        from sctidy.sc_tidy_dict import ScTidyDict
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_dict import sctidy_dict
+        from sctidy.sc_tidy_object import sctidy_object
         a = ad.AnnData(np.ones((2, 1)), obs=pd.DataFrame({'sample_id': ['S1', 'S1']}, index=['c1', 'c2']))
-        cleaned = ScTidyDict(CC_1=ScTidyObject(a, validate=False))
+        cleaned = sctidy_dict(CC_1=sctidy_object(a, validate=False))
         self.assertEqual(cleaned.get('CC_1').metadata.colnames, ['sample_id'])
         self.assertEqual(cleaned.get('CC_1').metadata.rownames, ['c1', 'c2'])
 

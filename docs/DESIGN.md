@@ -1,10 +1,10 @@
-# ScTidy design and data contracts
+# scTidy design and data contracts
 
-This page summarises the design principles and the data contracts that ScTidy functions follow. Module-specific behaviour is documented in the individual pages under `docs/`.
+This page summarises the design principles and the data contracts that scTidy functions follow. Module-specific behaviour is documented in the individual pages under `docs/`.
 
 ## Design philosophy
 
-`ScTidyObject` draws inspiration from the tidyverse in R: consistent data semantics, predictable verbs, and composable workflows. It adapts these principles to single-cell analysis in Python while retaining native `AnnData` as its sole data container. Rather than introducing a new storage format or reimplementing established algorithms, `ScTidyObject` provides a lightweight semantic interface to `AnnData` and the Scanpy ecosystem.
+`sctidy_object` draws inspiration from the tidyverse in R: consistent data semantics, predictable verbs, and composable workflows. It adapts these principles to single-cell analysis in Python while retaining native `AnnData` as its sole data container. Rather than introducing a new storage format or reimplementing established algorithms, `sctidy_object` provides a lightweight semantic interface to `AnnData` and the Scanpy ecosystem.
 
 ### Clear semantics on native data
 
@@ -12,29 +12,29 @@ Expression representations, cell metadata, feature metadata, embeddings, and ana
 
 ### Predictable, verb-oriented operations
 
-The method interface uses familiar Seurat-style names where appropriate, while the underlying function API uses Python-style `snake_case`; both share the same implementation. Important choices, including expression sources and grouping, are explicit. This naming convention is a design direction, not a claim that every method is implemented; consult the API documentation for actual availability.
+Workflows follow the Seurat order of steps, but every name is Python-style `snake_case`: an object method has the name of the module function it delegates to, and both share the same implementation. Important choices, including expression sources and grouping, are explicit. This naming convention is a design direction, not a claim that every method is implemented; consult the API documentation for actual availability.
 
 ### Non-mutating operations by default
 
-Data-modifying methods return an independent `ScTidyObject` by default; explicit `inplace=True` modifies the current object. Return types follow purpose: data transformations return objects, accessors return native structures, statistical summaries return tables, and plotting returns native plotting objects. This is not strict immutability: native data remain writable through the escape hatch, and large copies carry an explicit memory cost.
+Data-modifying methods return an independent `sctidy_object` by default; explicit `inplace=True` modifies the current object. Return types follow purpose: data transformations return objects, accessors return native structures, statistical summaries return tables, and plotting returns native plotting objects. This is not strict immutability: native data remain writable through the escape hatch, and large copies carry an explicit memory cost.
 
 ### Native interoperability and an explicit escape hatch
 
-`ScTidyObject` is a thin wrapper, not a replacement for `AnnData`; `.adata` exposes the underlying native object for compatible tools. Existing `.h5ad` files require neither mandatory restructuring nor fabricated provenance. External tools may modify native data without updating the registry. Validation can detect inconsistencies, but does not silently repair them or guarantee detection of every change. Interoperability depends on each tool's actual input requirements, not a blanket compatibility promise.
+`sctidy_object` is a thin wrapper, not a replacement for `AnnData`; `.adata` exposes the underlying native object for compatible tools. Existing `.h5ad` files require neither mandatory restructuring nor fabricated provenance. External tools may modify native data without updating the registry. Validation can detect inconsistencies, but does not silently repair them or guarantee detection of every change. Interoperability depends on each tool's actual input requirements, not a blanket compatibility promise.
 
 ### A human-first interface
 
 The interface is designed for experimental biologists and R/Seurat users moving to Python. Clear errors, explicit defaults, and lightweight validation help users understand their data and operations without hiding scientific choices or introducing unnecessary abstractions.
 
-> `ScTidyObject` is not a replacement for `AnnData` or Scanpy. It is a lightweight, opt-in semantic contract built on top of them.
+> `sctidy_object` is not a replacement for `AnnData` or Scanpy. It is a lightweight, opt-in semantic contract built on top of them.
 
 ## Threading
 
-This release runs single-threaded. Each public function and each computing `ScTidyObject` method runs inside `sctidy._threads.single_thread()`, which, for the duration of the call:
+This release runs single-threaded. Each public function and each computing `sctidy_object` method runs inside `sctidy._threads.single_thread()`, which, for the duration of the call:
 
 - limits BLAS and OpenMP thread pools (OpenBLAS, MKL, BLIS, libgomp/libomp and others detected by threadpoolctl) to one thread, including runtimes that are first loaded during the call;
 - sets numba's thread count to 1;
-- sets torch intra-op threads to 1 if torch is already imported (ScTidy never imports torch for this).
+- sets torch intra-op threads to 1 if torch is already imported (scTidy never imports torch for this).
 
 The caller's settings are restored when the call returns or raises. Nested calls do not re-apply or restore limits; only the outermost call does. The tidy verbs (`verbs`, `_tidy_frame`, `tidy_table`), the pipeline compiler and simple accessors are not wrapped because they do no numerical work and must stay importable without scipy.
 
@@ -69,7 +69,7 @@ Parallel execution is planned for a later release. Internal parallel paths (jobl
 ## Table interface
 
 - pandas is the default table foundation. Lightweight tidy functions accept/return native DataFrames and work with the existing `>>>`; no separate wrapper container is built.
-- DataFrame table operations are unified in `sctidy.verbs` (which accepts both ScTidyObject/AnnData and pandas DataFrame): filter/select/mutate/arrange/distinct/rename/slice_head/slice_sample/count/group_by/summarise/join/separate/unite and the value functions case_when/recode/coalesce/str_c/n. The pure pandas core is in the private `_tidy_frame.py`; the object side and public signatures are in `verbs.py`. Only the commonly used, clearly defined parts of dplyr are taken, and they are made stricter where mistakes are easy (join checks many-to-one by default, NA keys do not match, key types must match; recode checks for keys that do not exist; mixed value types raise an error). `tidy_table.py` keeps only shared metadata copy/validation helpers. bind_rows, pivot_longer and pivot_wider accept only DataFrames (when binding, value types must match and row names must be unique; pivot_wider raises an error on duplicate combinations); for objects, take `obj.meta` or `fetch` first.
+- DataFrame table operations are unified in `sctidy.verbs` (which accepts both sctidy_object/AnnData and pandas DataFrame): filter/select/mutate/arrange/distinct/rename/slice_head/slice_sample/count/group_by/summarise/join/separate/unite and the value functions case_when/recode/coalesce/str_c/n. The pure pandas core is in the private `_tidy_frame.py`; the object side and public signatures are in `verbs.py`. Only the commonly used, clearly defined parts of dplyr are taken, and they are made stricter where mistakes are easy (join checks many-to-one by default, NA keys do not match, key types must match; recode checks for keys that do not exist; mixed value types raise an error). `tidy_table.py` keeps only shared metadata copy/validation helpers. bind_rows, pivot_longer and pivot_wider accept only DataFrames (when binding, value types must match and row names must be unique; pivot_wider raises an error on duplicate combinations); for objects, take `obj.meta` or `fetch` first.
 - AnnData, sparse matrices, Scanpy and the DESeq2/edgeR ports keep native scientific computation; matrices are not made fully dense or fully copied just for table style.
 - Table operations must state the semantics of ID alignment, NA versus a real 0, categorical levels, row order, NA in groups and unobserved combinations. join must state how key cardinality, unmatched items and row-count inflation are checked and handled. Writes must fill back explicitly by ID; there is no implicit write-back.
 - tidypyrs will not be introduced or kept as a required project dependency, and no type conversions are written specially for it.

@@ -69,7 +69,7 @@ def run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIE
     Parameters
     ----------
     data : required
-        In-memory ``AnnData`` or ``ScTidyObject``. Backed AnnData is rejected.
+        In-memory ``AnnData`` or ``sctidy_object``. Backed AnnData is rejected.
     source : required
         Expression matrix: ``'X'``, ``'raw'`` or ``'layer:<key>'``. It must be registered in
         ``uns['sctidy']['sources']`` with kind ``log1p_normalized``. Values must be real, finite,
@@ -113,10 +113,10 @@ def run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIE
     >>> from sctidy.sc_cellphonedb import run_cellphonedb_statistical
     >>> cpdb_res = run_cellphonedb_statistical(adata, source='layer:lognorm', groupby='celltype', counts_data='hgnc_symbol', database_zip='cellphonedb.zip', n_permutations=1000)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     species = resolve_species(species, a.var_names, caller='run_cellphonedb_statistical')
     if species != 'human':
         raise ValueError("CellPhoneDB supports species='human' only; mouse/ortholog conversion is unsupported")

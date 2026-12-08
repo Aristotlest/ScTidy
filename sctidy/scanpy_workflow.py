@@ -200,7 +200,7 @@ def calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (not bulk).
+        ``AnnData`` or ``sctidy_object`` (not bulk).
     source : required
         Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite nonnegative integers.
     qc_vars : default None
@@ -319,7 +319,7 @@ def normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``.
+        ``AnnData`` or ``sctidy_object``.
     source : required
         Counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) with nonnegative integers; its
         feature axis must exactly match the main ``var``.
@@ -618,7 +618,7 @@ def mark_low_expression(data, *, source, min_cells=3, min_counts=0,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``.
+        ``AnnData`` or ``sctidy_object``.
     source : required
         Counts source with the same feature axis as main ``var``.
     min_cells : default 3
@@ -833,7 +833,7 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``.
+        ``AnnData`` or ``sctidy_object``.
     source : required
         Finite numeric source (``'X'``, ``'raw'`` or ``'layer:<key>'``) with the same feature axis
         as main ``var``.
@@ -1072,7 +1072,7 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``.
+        ``AnnData`` or ``sctidy_object``.
     source : required
         Source with the same feature axis as main ``var``: natural-log1p normalised values for
         ``'seurat'``, integer counts for ``'seurat_v3'``.

@@ -3,7 +3,7 @@
 ## Unified input entry
 
 `from sctidy.object_io import read_sc_object` provides one entry returning one
-`ScTidyObject` for single-cell, spatial and bulk inputs. Its default is
+`sctidy_object` for single-cell, spatial and bulk inputs. Its default is
 `data_type='single_cell'`; spatial inputs need `data_type='auto'` or an explicit platform. It delegates to the
 existing readers; no counting or spatial algorithm is duplicated.
 
@@ -46,7 +46,7 @@ platform planners/runners; platform-specific arguments are unchanged and passed
 through, and invalid or irrelevant arguments fail rather than being ignored.
 Default `run=False` returns a dry-run plan without creating outputs. Set
 `run=True` only to execute a vendor workflow. `return_result=True` opts into one
-in-memory ScTidyObject at `result`; no H5AD is automatically saved. Successful
+in-memory sctidy_object at `result`; no H5AD is automatically saved. Successful
 count outputs are parsed/validated before status is `validated`; failures raise
 and preserve vendor logs/native outputs. Cell Ranger dispatch here is count-only
 (it does not implicitly run velocyto). Stereo-seq runs SAW 8.3 `saw count` and
@@ -97,7 +97,7 @@ controls post-run object import only.
   4.1.x–4.x boundary and `count --help`, retains an exclusive log on failure, and
   refuses an existing output root. Real execution (2026-11-28): Space Ranger 4.1.0
   through `run_visium_workflow(run=True)` on the tiny inputs bundled with Space
-  Ranger (slide V19L29-035, area A1) produced 3,354 spots x 48 genes; the ScTidy
+  Ranger (slide V19L29-035, area A1) produced 3,354 spots x 48 genes; the scTidy
   AnnData equals an independent `scanpy.read_10x_h5` of the same outs. Against the
   vendor `spaceranger testrun` matrix the barcodes are identical and counts differ
   by at most 2, because `testrun` disables polyA/TSO trimming while `count`
@@ -138,7 +138,7 @@ nothing and returns one argv step:
   `STAR/Genome`. `organism`/`tissue` are single tokens (letters, digits, `_.-`).
 - FASTQ discovery: SAW 8.3 accepts only FASTQ *folders* (`--fastqs`, help text
   "Path(s) to folder(s), containing all needed FASTQs") and scans them inside
-  its compiled binary. ScTidy therefore never passes a user folder: `fastq_r1`
+  its compiled binary. scTidy therefore never passes a user folder: `fastq_r1`
   and `fastq_r2` are explicit equal-length lists, and execution stages
   symlinks with exactly those basenames into `output_dir/fastqs`, the only
   folder passed. Names must be `<stem>_1.fq.gz`/`<stem>_2.fq.gz` or
@@ -190,7 +190,7 @@ unchanged. The `--version` / `count -h` probes use the same environment. SAW 8.3
 writes its whole environment into `pipeline-logs/stereo_log` as
 `<timestamp> [environ] NAME=value` lines, so after SAW exits (success or
 failure, before output validation can raise) every such line keeps timestamp,
-tag and NAME while the value becomes `<redacted by ScTidy>`; any other line
+tag and NAME while the value becomes `<redacted by scTidy>`; any other line
 containing the full value (length >= 8) of a credential-pattern variable of the
 parent environment has that value replaced as well. The rewrite is atomic
 (temporary file + replace), keeps the file mode and never drops lines. The run
@@ -214,7 +214,7 @@ that writes SAW 8.3-shaped folders, GEF and GEM files; they cover the command,
 staging, validation and failure contracts, not alignment. Separately, one real
 SAW 8.3.0 run (2026-11-28; chip SS200000135TL_D1, mouse brain, kit
 `Stereo-seq T FF V1.2`, `PE100_50+100`, one lane `*_read_1/2.fq.gz`,
-`--skip-cellbin --no-bam`, GRCm39 reference) was produced outside ScTidy with
+`--skip-cellbin --no-bam`, GRCm39 reference) was produced outside scTidy with
 the same `saw count` flags. Its `tissue.gef` (66,021,093 bin1 rows,
 27,626 genes, 38,289,917 spots) and the `geftools view -b 1` GEM export read
 to identical AnnData at `bin_size=1` and `50`. `--create-gem`, BAM output,
@@ -230,7 +230,7 @@ respective upstream distributions.
 ## Entry points and contracts
 
 `spatial_io.read_visium`, `read_visium_hd`, and `read_stereoseq` return an
-in-memory `ScTidyObject` (the object shared by single cell and spatial) around a
+in-memory `sctidy_object` (the object shared by single cell and spatial) around a
 native AnnData, not vendor-specific objects. AnnData attributes are forwarded;
 use `obj.adata` where a native AnnData is required (slicing, Scanpy). They do
 not write files, modify input files, run alignment, or concatenate samples. One call = one sample,
@@ -296,7 +296,7 @@ GEF: `geneExp/bin1` is read with h5py in blocks: the `gene` table (`geneID`,
 exactly. GEF files without `geneID` (pre-version-4 gene tables), `cellBin`
 groups or a non-`Bin` `bin_type` raise NotImplementedError. Only genes with
 expression rows enter `var`. The stored `x`/`y` are relative to the
-`expression` attributes `minX`/`minY`; ScTidy adds them to obtain absolute
+`expression` attributes `minX`/`minY`; scTidy adds them to obtain absolute
 lattice coordinates. This follows from SAW 8.3.0 `saw convert gem2gef` on a
 GEM declaring `#OffsetX=1000`/`#OffsetY=2000`: the GEF keeps `x`/`y`
 unchanged and records `minX=1000`/`minY=2000`, and `gef2gem` writes the same
@@ -421,7 +421,7 @@ python -B examples/spatial_platforms.py
 
 ## Spatial-native downstream (third batch)
 
-`spatial_analysis.py` accepts native AnnData and `ScTidyObject` through the same
+`spatial_analysis.py` accepts native AnnData and `sctidy_object` through the same
 implementation. Graph construction returns the same container type and copies
 by default; `inplace=True` returns the input. Table functions are read-only.
 No additional wrapper pipeline or implicit default expression source is created.

@@ -1,12 +1,12 @@
 # Clustering resolution overlay
 
-`sc_cluster_visualization` reads AnnData or ScTidyObject without changing any slot,
+`sc_cluster_visualization` reads AnnData or sctidy_object without changing any slot,
 registry, identity or graph. It never clusters or chooses a best resolution.
 Use `summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap',
 dims=(0, 1))` to obtain `ClusterTransitions(nodes, edges)`, a native NamedTuple
 of pandas DataFrames. `plot_clustree_overlay` returns a native plotnine ggplot;
 tables are independently accessible and the plot does not return a result wrapper.
-ScTidyObject exposes `SummarizeClusterTransitions` and `PlotSeuratClustreeOverlay` thin methods.
+sctidy_object exposes `summarize_cluster_transitions` and `plot_clustree_overlay` thin methods.
 
 `run_clustering` produces `scanpy_leiden_res_0_2`; the overlay prefix
 includes `_res_`: `scanpy_leiden_res_` (Seurat route: `seurat_louvain_res_`). Only canonical resolution tokens

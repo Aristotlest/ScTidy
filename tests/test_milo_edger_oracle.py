@@ -6,10 +6,10 @@ index cells and kth-neighbour distances are loaded into an R ``Milo`` object
 and ``testNhoods(design, design.df)`` runs with its defaults (TMM,
 estimateDisp, glmQLFit(robust=TRUE, legacy=TRUE), glmQLFTest, k-distance
 spatial FDR). ``nhoodDistances`` holds one 1 x k matrix per index cell whose
-kth smallest positive entry is the ScTidy ``kth_distance``, so the R
-k-distance weights equal the ScTidy weights by construction.
+kth smallest positive entry is the scTidy ``kth_distance``, so the R
+k-distance weights equal the scTidy weights by construction.
 
-With ``model_contrasts`` the ScTidy/pertpy design drops the intercept
+With ``model_contrasts`` the scTidy/pertpy design drops the intercept
 (``+ 0``); the R call uses the same intercept-free formula.
 
 Synthetic data only; R runs in a temporary directory with --vanilla.
@@ -40,7 +40,7 @@ COLUMNS = {'logFC': 'log_fc', 'logCPM': 'log_cpm', 'F': 'f_statistic', 'PValue':
            'FDR': 'fdr', 'SpatialFDR': 'spatial_fdr'}
 
 CASES = {
-    # name: (ScTidy design, model_contrasts, R design)
+    # name: (scTidy design, model_contrasts, R design)
     'condition': ('~ condition', None, '~ condition'),
     'batch_condition': ('~ batch + condition', None, '~ batch + condition'),
     'age_condition': ('~ age + condition', None, '~ age + condition'),

@@ -68,7 +68,7 @@ def align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     reduction : required
         Lowercase reduction name of the embedding to align (e.g. ``'monocle3_pca'``).
     alignment_group : default None
@@ -91,7 +91,7 @@ def align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obsm[output_key]`` and ``uns[result_key]`` (keys
+    AnnData (or ``sctidy_object``) with ``obsm[output_key]`` and ``uns[result_key]`` (keys
     ``embedding_key``, ``output_key``, ``alignment_group``, ``residual``, ``mnn``, ``backend``,
     ``schema_version``).
 

@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from sctidy import sc_qc as qc
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture(csr=False):
@@ -74,11 +74,11 @@ def test_alias_wrapper_signature_and_inplace():
     assert not hasattr(qc, 'CalculateQCMetrics')
     assert str(inspect.signature(qc.calculate_qc_metrics)) == '(data, *, source, overwrite=False, inplace=False)'
     for wrapped in (False, True):
-        a = fixture(); obj = ScTidyObject(a) if wrapped else a
+        a = fixture(); obj = sctidy_object(a) if wrapped else a
         out = qc.calculate_qc_metrics(obj, source='X')
         assert type(out) is type(obj) and out is not obj
         if wrapped:
-            assert isinstance(obj.CalculateQCMetrics(source='X'), ScTidyObject)
+            assert isinstance(obj.calculate_qc_metrics(source='X'), sctidy_object)
         refs = (a.X, a.raw, a.layers['counts'], a.obsm['frame'], a.varm['frame'], a.obs.nested.iloc[0])
         assert qc.calculate_qc_metrics(obj, source='X', inplace=True) is obj
         assert all(x is y for x, y in zip(refs, (a.X, a.raw, a.layers['counts'], a.obsm['frame'], a.varm['frame'], a.obs.nested.iloc[0])))

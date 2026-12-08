@@ -5,7 +5,7 @@
 predicts labels by uniform Euclidean kNN. This adds reusable fit/map capability to
 the existing label-prediction module, not a new biological prediction method.
 These read-only functions return named dictionaries and accept native AnnData or
-ScTidyObject. There is no writer, persistence, download, normalization, integration,
+sctidy_object. There is no writer, persistence, download, normalization, integration,
 UMAP or batch correction. Existing `transfer_cell_labels` remains **exact shared
 barcode copying**, not inference; `sc_annotation_transfer` is unchanged.
 

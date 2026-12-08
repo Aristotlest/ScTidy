@@ -9,7 +9,7 @@ from scipy import sparse
 
 from sctidy.sc_expression_comparison import (summarize_celltype_state_expression,
                                       summarize_state_expression)
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def call(data, **kw):
@@ -40,7 +40,7 @@ class ExpressionComparisonTests(unittest.TestCase):
             np.testing.assert_allclose(r['statistics'].mean_group_2, [3,1])
             np.testing.assert_allclose(r['statistics'].log2_fc, [0,0], atol=1e-14)
             self.assertEqual(list(r), ['statistics','sample_statistics','group_info','diagnostics','parameters'])
-            wrapped = ScTidyObject(a).SummarizeCelltypeStateExpression(
+            wrapped = sctidy_object(a).summarize_celltype_state_expression(
                 source='X', group_1=('T',0), group_2=('T',1), cell_type_column='celltype',
                 state_column='State', sample_column='donor', expression_scale='linear_nonnegative',
                 normalization_method='size_factor', size_factor_column='sf', pseudocount=.1)

@@ -64,12 +64,12 @@ def _summary_rows(adata):
     return [(label, text if len(text) <= 400 else text[:397] + '...') for label, text in rows]
 
 
-_register_pandas_methods()   # df.peek() once ScTidyObject is in use
+_register_pandas_methods()   # df.peek() once sctidy_object is in use
 from sctidy._h5ad_io import register as _register_h5ad_io
-_register_h5ad_io()          # ScTidyDict in uns writable by anndata's h5ad/zarr writers
+_register_h5ad_io()          # sctidy_dict in uns writable by anndata's h5ad/zarr writers
 
 
-class ScTidyObject:
+class sctidy_object:
     """Wraps an in-memory ``AnnData`` (backed AnnData is rejected; call ``.to_memory()`` first). By
     default the wrapper shares the AnnData object; analysis methods follow the module contracts
     (most return a new object unless ``inplace=True``). ``obj['col']`` returns a detached obs
@@ -77,7 +77,7 @@ class ScTidyObject:
 
     Properties: ``adata`` (the wrapped AnnData), ``meta`` / ``metadata`` (obs), ``features`` (var),
     ``idents`` (categorical copy of the registered active identity column), ``type`` (the class
-    name ``'ScTidyObject'``).
+    name ``'sctidy_object'``).
 
     AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working:
     ``X``, ``obs``, ``var``, ``layers``, ``obsm``, ``varm``, ``obsp``, ``varp``, ``uns``, ``raw``,
@@ -107,53 +107,56 @@ class ScTidyObject:
     - ``results(kind, name=None)``: deep copy of a recorded result in
     ``uns['sctidy']['analyses']``.
 
-    - ``SetIdents(column, *, levels=None, ordered=None, inplace=False)``: registers a categorical
+    - ``set_idents(column, *, levels=None, ordered=None, inplace=False)``: registers a categorical
     active identity column.
 
-    - ``SetDefaultSource(source, *, inplace=False)``: registers ``'X'``, ``'raw'`` or
+    - ``set_default_source(source, *, inplace=False)``: registers ``'X'``, ``'raw'`` or
     ``'layer:<name>'`` as the default expression source.
 
-    - ``History()``, ``MethodsText()``: recorded analysis history and Methods text (see
+    - ``get_history()``, ``methods_text()``: recorded analysis history and Methods text (see
     ``sctidy.history``).
 
-    Analysis aliases (each delegates to the named function):
+    Analysis methods: each has the name of the function it delegates to, with the object as
+    ``data`` (``obj.filter_qc(...)`` is ``filter_qc(obj, ...)``). The Seurat name of the
+    corresponding R function is given in parentheses where it differs:
 
-    - Input and QC: ``CheckScInput`` (``check_sc_input``), ``AnnotateScFeatures``
-    (``annotate_sc_features``), ``CalculateQC`` / ``CalculateGeneQC`` / ``CalculateQCMetrics``
-    (``sc_qc``), ``PreviewQC`` (``preview_qc``), ``FilterQC`` (``filter_qc``), ``FlagSCQC`` /
-    ``FilterFlaggedCells`` / ``SummarizeCellRetention`` (``sc_qc_flags``), ``CallDropletCells``
-    (``call_droplet_cells``), ``RunScrublet`` / ``RunScDblFinder`` / ``RemoveDoublets``
-    (``sc_doublets``).
+    - Input and QC: ``check_sc_input``, ``annotate_sc_features``, ``calculate_qc``,
+    ``calculate_gene_qc``, ``calculate_qc_metrics``, ``preview_qc``, ``filter_qc``,
+    ``flag_sc_qc``, ``filter_flagged_cells``, ``summarize_cell_retention``,
+    ``call_droplet_cells``, ``run_scrublet``, ``run_scdblfinder``, ``remove_doublets``.
 
-    - Normalisation, features and reductions: ``NormalizeData`` (``normalize_log1p``),
-    ``MarkLowExpression``, ``FindVariableFeatures`` (``select_highly_variable``), ``ScaleData``,
-    ``SCTransform`` (``run_sctransform``), ``AddModuleScore``, ``CellCycleScoring``
-    (``score_cell_cycle``), ``RunPCA``, ``FindNeighbors`` (``build_neighbors``), ``RunUMAP``.
+    - Normalisation, features and reductions: ``normalize_log1p`` (NormalizeData),
+    ``mark_low_expression``, ``select_highly_variable`` (FindVariableFeatures), ``scale_data``
+    (ScaleData), ``run_sctransform`` (SCTransform), ``add_module_score`` (AddModuleScore),
+    ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``build_neighbors``
+    (FindNeighbors), ``run_umap`` (RunUMAP).
 
-    - Integration and clustering: ``RunHarmony``, ``IntegrateLayers`` (``run_seurat_integration``),
-    ``RunClustering``, ``FindNeighborsSNN`` (``build_snn_graph``), ``FindClustersSNN``
-    (``find_snn_clusters``), ``RunSubclusterWorkflow``, ``SummarizeClusterTransitions``,
-    ``PlotSeuratClustreeOverlay``.
+    - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
+    (IntegrateLayers), ``run_clustering``, ``build_snn_graph`` (FindNeighbors SNN),
+    ``find_snn_clusters`` (FindClusters), ``run_subcluster_workflow``,
+    ``summarize_cluster_transitions``, ``plot_clustree_overlay``.
 
-    - Markers and annotation: ``FindAllMarkers`` (``find_all_markers``), ``AnnotateCellsManual``,
-    ``SummarizeCelltypeQC``, ``TransferCellLabels``, ``PredictCellLabels``,
-    ``FindTransferAnchors``, ``ApplyCellLabelPrediction``, ``CalculateGeneScoreCorrelation``,
-    ``SummarizeCelltypeStateExpression``, ``SummarizeStateExpression``.
+    - Markers and annotation: ``find_all_markers`` (FindAllMarkers), ``annotate_cells_manual``,
+    ``summarize_celltype_qc``, ``transfer_cell_labels``, ``predict_cell_labels``,
+    ``find_transfer_anchors`` (FindTransferAnchors), ``apply_cell_label_prediction``,
+    ``calculate_gene_score_correlation``, ``summarize_celltype_state_expression``,
+    ``summarize_state_expression``.
 
-    - Sample handling: ``SplitBySample``, ``SplitByIdent``, ``RenameCellsToBarcode``,
-    ``RemoveCellPrefix`` (``sc_sample_split``).
+    - Sample handling: ``split_by_sample``, ``split_by_ident``, ``rename_cells_to_barcode``,
+    ``remove_cell_prefix``.
 
-    - Trajectories: ``PreprocessCDS``, ``AlignCDS``, ``ReduceDimension``, ``ClusterCells``,
-    ``LearnMonocle3Graph``, ``OrderMonocle3Cells`` (Monocle 3 modules), ``DownsampleCells``,
-    ``BuildTrajectoryInput``, ``PrepareTrajectoryInput``, ``RunPAGA``, ``RunDPT``,
-    ``SelectPseudotimeCompositionBins``, ``ComparePseudotimeCompositionBinSensitivity``,
-    ``ApplyPseudotimeCompositionBins``.
+    - Trajectories: ``preprocess_monocle3_cds``, ``align_monocle3_cds``,
+    ``reduce_monocle3_dimension``, ``cluster_monocle3_cells``, ``learn_monocle3_graph``,
+    ``order_monocle3_cells`` (Monocle 3), ``downsample_cells``, ``build_trajectory_input``,
+    ``prepare_trajectory_input``, ``run_paga``, ``run_dpt``,
+    ``select_pseudotime_composition_bins``, ``compare_pseudotime_composition_bin_sensitivity``,
+    ``apply_pseudotime_composition_bins``.
 
-    - Velocity and fate: ``AddVelocityLayersFromLoom`` (``velocity_loom``), ``PrepareVelocityInput``, ``RunVelocity``, ``PlotRnaVelocity``,
-    ``PlotVelocityResult`` (``velocity_analysis``), ``RunCellRankTransition``, ``RunCellRankFate``,
-    ``PlotCellRankResult`` (``cellrank_analysis``).
+    - Velocity and fate: ``add_velocity_layers_from_loom``, ``prepare_velocity_input``,
+    ``run_velocity``, ``plot_rna_velocity``, ``plot_velocity_result``,
+    ``run_cellrank_transition``, ``run_cellrank_fate``, ``plot_cellrank_result``.
 
-    - Cell-cell communication: ``RunNicheNet`` (``run_nichenet``).
+    - Cell-cell communication: ``run_nichenet``.
 
     Parameters
     ----------
@@ -168,12 +171,12 @@ class ScTidyObject:
 
     Examples
     --------
-    >>> from sctidy.sc_tidy_object import ScTidyObject
-    >>> obj = ScTidyObject(adata, validate='strict')
+    >>> from sctidy.sc_tidy_object import sctidy_object
+    >>> obj = sctidy_object(adata, validate='strict')
     """
     def __init__(self, adata, *, copy=False, validate='basic'):
-        if isinstance(adata, ScTidyObject): adata = adata._adata   # re-wrapping shares the same AnnData
-        if not isinstance(adata, ad.AnnData): raise TypeError('expected native AnnData or ScTidyObject')
+        if isinstance(adata, sctidy_object): adata = adata._adata   # re-wrapping shares the same AnnData
+        if not isinstance(adata, ad.AnnData): raise TypeError('expected native AnnData or sctidy_object')
         if adata.isbacked: raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
         if not isinstance(copy, bool): raise TypeError('copy must be bool')
         if validate not in ('basic', 'strict', False): raise ValueError("validate must be 'basic', 'strict', or False")
@@ -187,7 +190,7 @@ class ScTidyObject:
     def adata(self): return self._adata
     @property
     def type(self):
-        """Class name, ``'ScTidyObject'`` (read only); see also ``shape``."""
+        """Class name, ``'sctidy_object'`` (read only); see also ``shape``."""
         return type(self).__name__
     @property
     def meta(self): return self._adata.obs
@@ -220,13 +223,13 @@ class ScTidyObject:
             Bool; ``True`` removes categorical levels no kept row uses and trims
             ``uns['<column>_colors']`` to the kept levels.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        filtered ``ScTidyObject`` (expression and metadata subset), or a detached ``DataFrame`` for
-        DataFrame input. Raises if no cell is kept (object input only; DataFrame input may return
-        an empty table).
+        filtered ``sctidy_object`` (expression and metadata subset), or a detached ``DataFrame``
+        for DataFrame input. Raises if no cell is kept (object input only; DataFrame input may
+        return an empty table).
 
         Examples
         --------
@@ -246,12 +249,12 @@ class ScTidyObject:
         na_position : default 'last'
             ``'last'`` or ``'first'``: where missing values go.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) rebinds the wrapper to the reordered AnnData and
+            Bool; ``True`` (sctidy_object only) rebinds the wrapper to the reordered AnnData and
             returns it.
 
         Returns
         -------
-        reordered ``ScTidyObject``, or a detached ``DataFrame`` for DataFrame input.
+        reordered ``sctidy_object``, or a detached ``DataFrame`` for DataFrame input.
 
         Examples
         --------
@@ -271,11 +274,11 @@ class ScTidyObject:
         drop : default None
             Name, selector or list of them to exclude.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        ``ScTidyObject`` with the selected obs columns (expression matrices are shared, metadata
+        ``sctidy_object`` with the selected obs columns (expression matrices are shared, metadata
         copied), or a ``DataFrame`` for DataFrame input.
 
         Examples
@@ -295,11 +298,11 @@ class ScTidyObject:
         drop : default None
             Name, selector or list of them to exclude.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        ``ScTidyObject`` with the selected var columns.
+        ``sctidy_object`` with the selected var columns.
 
         Examples
         --------
@@ -317,7 +320,7 @@ class ScTidyObject:
             Column name or list (dplyr ``.by``): each value is evaluated within each group; row
             order is kept; grouping columns cannot be overwritten.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
         **columns
             ``name=value``, where value is an expression string, a ``col`` expression or value
             function (``case_when``, ``recode``, ``coalesce``, ``str_c``, ``n``), a callable taking
@@ -325,7 +328,7 @@ class ScTidyObject:
 
         Returns
         -------
-        ``ScTidyObject`` with updated obs, or a new ``DataFrame`` for DataFrame input.
+        ``sctidy_object`` with updated obs, or a new ``DataFrame`` for DataFrame input.
 
         Examples
         --------
@@ -348,11 +351,11 @@ class ScTidyObject:
         drop_levels : default False
             Bool; as in ``filter``.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        subset ``ScTidyObject``. Raises if nothing is selected.
+        subset ``sctidy_object``. Raises if nothing is selected.
 
         Examples
         --------
@@ -484,11 +487,11 @@ class ScTidyObject:
         order_by : default None
             ``arrange`` key or list of keys (e.g. ``desc('score')``); missing values last.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+            Bool; ``True`` (sctidy_object only) rebinds the wrapper and returns it.
 
         Returns
         -------
-        ``ScTidyObject`` (raises if no cell is kept) or ``DataFrame``.
+        ``sctidy_object`` (raises if no cell is kept) or ``DataFrame``.
 
         Examples
         --------
@@ -515,11 +518,11 @@ class ScTidyObject:
         random_seed : default 0
             Nonnegative int seed.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+            Bool; ``True`` (sctidy_object only) rebinds the wrapper and returns it.
 
         Returns
         -------
-        ``ScTidyObject`` (cell order kept) or ``DataFrame``.
+        ``sctidy_object`` (cell order kept) or ``DataFrame``.
 
         Examples
         --------
@@ -538,11 +541,11 @@ class ScTidyObject:
         keep : default 'first'
             ``'first'``, ``'last'`` or ``False`` (drop every repeated row).
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+            Bool; ``True`` (sctidy_object only) rebinds the wrapper and returns it.
 
         Returns
         -------
-        ``ScTidyObject`` or ``DataFrame``.
+        ``sctidy_object`` or ``DataFrame``.
 
         Examples
         --------
@@ -559,11 +562,11 @@ class ScTidyObject:
         mapping : required
             ``dict`` ``{'old': 'new'}`` of non-empty names.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        ``ScTidyObject`` or ``DataFrame``.
+        ``sctidy_object`` or ``DataFrame``.
 
         Examples
         --------
@@ -592,11 +595,11 @@ class ScTidyObject:
         remove : default True
             Bool; drop ``column``.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        ``ScTidyObject`` or ``DataFrame``.
+        ``sctidy_object`` or ``DataFrame``.
 
         Examples
         --------
@@ -621,11 +624,11 @@ class ScTidyObject:
         skip_na : default False
             Bool; join the values present instead of giving NA (NA when all are missing).
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        ``ScTidyObject`` or ``DataFrame``.
+        ``sctidy_object`` or ``DataFrame``.
 
         Examples
         --------
@@ -653,11 +656,11 @@ class ScTidyObject:
         suffix : default None
             ``(x_suffix, y_suffix)`` for shared non-key columns.
         inplace : default False
-            Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+            Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
         Returns
         -------
-        ``ScTidyObject`` with added obs columns (cells unchanged) or ``DataFrame``.
+        ``sctidy_object`` with added obs columns (cells unchanged) or ``DataFrame``.
 
         Examples
         --------
@@ -677,17 +680,17 @@ class ScTidyObject:
         return s.copy(deep=True) if isinstance(s.dtype, pd.CategoricalDtype) else pd.Series(pd.Categorical(s), index=s.index, name=s.name)
 
     def copy(self):
-        """Independent deep copy (AnnData and metadata copied), as ``ScTidyObject(obj, copy=True)``.
+        """Independent deep copy (AnnData and metadata copied), as ``sctidy_object(obj, copy=True)``.
 
         Returns
         -------
-        ``ScTidyObject`` wrapping a copy of the AnnData.
+        ``sctidy_object`` wrapping a copy of the AnnData.
 
         Examples
         --------
         >>> backup = obj.copy()
         """
-        return ScTidyObject(self._adata, copy=True, validate=False)
+        return sctidy_object(self._adata, copy=True, validate=False)
 
     def write_h5ad(self, filename, **kwargs):
         """Writes the wrapped AnnData to an ``.h5ad`` file (``AnnData.write_h5ad``); explicit save only.
@@ -822,7 +825,7 @@ class ScTidyObject:
         return get_embedding(self._adata,physical)
 
     @single_threaded
-    def PreprocessCDS(self, *, source, method='PCA', n_dims=50, normalization_method='log',
+    def preprocess_monocle3_cds(self, *, source, method='PCA', n_dims=50, normalization_method='log',
                       use_genes=None, scaling=True, random_seed=2016, output_key=None,
                       size_factor_column='monocle3_size_factor',
                       result_key='monocle3_preprocessing', inplace=False):
@@ -862,12 +865,12 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject`` when given one) with ``obs[size_factor_column]``,
+        AnnData (or ``sctidy_object`` when given one) with ``obs[size_factor_column]``,
         ``obsm[output_key]`` and ``uns[result_key]`` added.
 
         Examples
         --------
-        >>> obj = obj.PreprocessCDS(source='layer:counts', method='PCA', n_dims=50)
+        >>> obj = obj.preprocess_monocle3_cds(source='layer:counts', method='PCA', n_dims=50)
         """
         from sctidy.monocle3_preprocessing import preprocess_monocle3_cds
         return preprocess_monocle3_cds(self, source=source, method=method,
@@ -876,7 +879,7 @@ class ScTidyObject:
             size_factor_column=size_factor_column, result_key=result_key, inplace=inplace)
 
     @single_threaded
-    def AlignCDS(self, *, reduction, alignment_group=None, alignment_k=20,
+    def align_monocle3_cds(self, *, reduction, alignment_group=None, alignment_k=20,
                  residual_model_formula_str=None, batch_order=None,
                  output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False):
         """Monocle3 align_cds; see align_monocle3_cds.
@@ -906,13 +909,13 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``obsm[output_key]`` and ``uns[result_key]`` (keys
+        AnnData (or ``sctidy_object``) with ``obsm[output_key]`` and ``uns[result_key]`` (keys
         ``embedding_key``, ``output_key``, ``alignment_group``, ``residual``, ``mnn``, ``backend``,
         ``schema_version``).
 
         Examples
         --------
-        >>> obj = obj.AlignCDS(reduction='monocle3_pca', alignment_group='sample')
+        >>> obj = obj.align_monocle3_cds(reduction='monocle3_pca', alignment_group='sample')
         """
         from sctidy.monocle3_alignment import align_monocle3_cds
         return align_monocle3_cds(self, reduction=reduction,
@@ -921,7 +924,7 @@ class ScTidyObject:
             output_key=output_key, result_key=result_key, inplace=inplace)
 
     @single_threaded
-    def ReduceDimension(self, *, reduction, output_key='X_monocle3_umap',
+    def reduce_monocle3_dimension(self, *, reduction, output_key='X_monocle3_umap',
                         result_key='monocle3_umap', n_neighbors=15, min_dist=0.1,
                         metric='cosine', n_dims=2, random_seed=2016, inplace=False):
         """Monocle3 reduce_dimension (UMAP); see reduce_monocle3_dimension.
@@ -950,11 +953,11 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``obsm[output_key]`` and ``uns[result_key]`` added.
+        AnnData (or ``sctidy_object``) with ``obsm[output_key]`` and ``uns[result_key]`` added.
 
         Examples
         --------
-        >>> obj = obj.ReduceDimension(reduction='monocle3_aligned')
+        >>> obj = obj.reduce_monocle3_dimension(reduction='monocle3_aligned')
         """
         from sctidy.monocle3_preprocessing import reduce_monocle3_dimension
         return reduce_monocle3_dimension(self, reduction=reduction,
@@ -963,7 +966,7 @@ class ScTidyObject:
             inplace=inplace)
 
     @single_threaded
-    def ClusterCells(self, *, reduction, k=20, cluster_method='leiden', n_iter=2,
+    def cluster_monocle3_cells(self, *, reduction, k=20, cluster_method='leiden', n_iter=2,
                      resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean',
                      random_seed=42, cluster_column='monocle3_clusters',
                      partition_column='monocle3_partitions', result_key='monocle3_clustering',
@@ -1005,12 +1008,12 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``obs[cluster_column]``, ``obs[partition_column]`` and
+        AnnData (or ``sctidy_object``) with ``obs[cluster_column]``, ``obs[partition_column]`` and
         ``uns[result_key]`` added.
 
         Examples
         --------
-        >>> obj = obj.ClusterCells(reduction='monocle3_umap', k=20)
+        >>> obj = obj.cluster_monocle3_cells(reduction='monocle3_umap', k=20)
         """
         from sctidy.monocle3_clustering import cluster_monocle3_cells
         return cluster_monocle3_cells(self, reduction=reduction, k=k,
@@ -1021,7 +1024,7 @@ class ScTidyObject:
             max_memory_bytes=max_memory_bytes, inplace=inplace)
 
     @single_threaded
-    def LearnMonocle3Graph(self, *, reduction, partitions=None, clusters=None, n_centers=None,
+    def learn_monocle3_graph(self, *, reduction, partitions=None, clusters=None, n_centers=None,
                            random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5,
                            sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10,
                            euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3,
@@ -1086,11 +1089,11 @@ class ScTidyObject:
         for DataFrame input, a dict with ``embedding``, ``partitions``, ``clusters``,
         ``partition_codes``, ``node_partition_codes``, ``nodes``, ``edges``, ``projection``,
         ``closest_node``, ``augmented_edges``, ``diagnostics``, ``parameters``, ``schema_version``;
-        for object input, AnnData/``ScTidyObject`` with that dict in ``uns['monocle3_graph']``.
+        for object input, AnnData/``sctidy_object`` with that dict in ``uns['monocle3_graph']``.
 
         Examples
         --------
-        >>> obj = obj.LearnMonocle3Graph(reduction='monocle3_umap', partitions='monocle3_partitions', clusters='monocle3_clusters')
+        >>> obj = obj.learn_monocle3_graph(reduction='monocle3_umap', partitions='monocle3_partitions', clusters='monocle3_clusters')
         """
         from sctidy.monocle3_trajectory import learn_monocle3_graph
         return learn_monocle3_graph(self, reduction=reduction, partitions=partitions,
@@ -1104,7 +1107,7 @@ class ScTidyObject:
             orthogonal_proj_tip=orthogonal_proj_tip, inplace=inplace, overwrite=overwrite)
 
     @single_threaded
-    def OrderMonocle3Cells(self, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False):
+    def order_monocle3_cells(self, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False):
         """Order cells on uns['monocle3_graph']; see order_monocle3_cells.
 
         Parameters
@@ -1123,12 +1126,12 @@ class ScTidyObject:
         Returns
         -------
         for dict input, a dict with ``pseudotime`` (DataFrame with column ``Pseudotime``),
-        ``root_pr_nodes``, ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
+        ``root_pr_nodes``, ``root_nearest_cells``; for object input, AnnData/``sctidy_object`` with
         ``obs['monocle3_pseudotime']`` and that dict in ``uns['monocle3_ordering']``.
 
         Examples
         --------
-        >>> obj = obj.OrderMonocle3Cells(root_pr_nodes=['Y_1'])
+        >>> obj = obj.order_monocle3_cells(root_pr_nodes=['Y_1'])
         """
         from sctidy.monocle3_trajectory import order_monocle3_cells
         return order_monocle3_cells(self, root_cells=root_cells, root_pr_nodes=root_pr_nodes,
@@ -1161,7 +1164,7 @@ class ScTidyObject:
         return deepcopy(value)
 
     @single_threaded
-    def SetIdents(self,column,*,levels=None,ordered=None,inplace=False):
+    def set_idents(self,column,*,levels=None,ordered=None,inplace=False):
         """Choose categorical identities; plain numeric labels require explicit conversion.
 
         Existing numeric categorical levels are preserved when levels is omitted.
@@ -1182,11 +1185,11 @@ class ScTidyObject:
 
         Returns
         -------
-        ``ScTidyObject`` with the identity registered (``self`` when ``inplace=True``).
+        ``sctidy_object`` with the identity registered (``self`` when ``inplace=True``).
 
         Examples
         --------
-        >>> obj = obj.SetIdents('celltype')
+        >>> obj = obj.set_idents('celltype')
         """
         if not isinstance(inplace,bool): raise TypeError('inplace must be bool')
         if ordered is not None and not isinstance(ordered,bool): raise TypeError('ordered must be bool or None')
@@ -1210,7 +1213,7 @@ class ScTidyObject:
         isord=ordered if ordered is not None else (s.cat.ordered if isinstance(s.dtype,pd.CategoricalDtype) else False)
         result=pd.Series(pd.Categorical(s,categories=cats,ordered=isord),index=s.index,name=s.name)
         if result.isna().sum() > s.isna().sum(): raise ValueError('identity levels would discard observed labels')
-        target = self if inplace else ScTidyObject(self._adata, copy=True)
+        target = self if inplace else sctidy_object(self._adata, copy=True)
         r = _record(target._adata)
         if not r:
             r = {'schema_version':'1.0', 'sources':{}, 'reductions':{}, 'defaults':{}}
@@ -1223,7 +1226,7 @@ class ScTidyObject:
         return target
 
     @single_threaded
-    def SetDefaultSource(self,source,*,inplace=False):
+    def set_default_source(self,source,*,inplace=False):
         """Registers the default expression source used by ``expression()`` and by methods called
         without ``source``.
 
@@ -1236,11 +1239,11 @@ class ScTidyObject:
 
         Returns
         -------
-        ``ScTidyObject`` with the default registered (``self`` when ``inplace=True``).
+        ``sctidy_object`` with the default registered (``self`` when ``inplace=True``).
 
         Examples
         --------
-        >>> obj = obj.SetDefaultSource('layer:lognorm')
+        >>> obj = obj.set_default_source('layer:lognorm')
         """
         if not isinstance(inplace,bool): raise TypeError('inplace must be bool')
         if source=='X': exists=self._adata.X is not None
@@ -1250,7 +1253,7 @@ class ScTidyObject:
         if not exists: raise ValueError(f'source {source!r} has no physical matrix')
         r=_record(self._adata); sources=_mapping(r,'sources'); defaults=_mapping(r,'defaults')
         if source in sources and not isinstance(sources[source],dict): raise ValueError(f'invalid source registration for {source!r}')
-        target = self if inplace else ScTidyObject(self._adata, copy=True)
+        target = self if inplace else sctidy_object(self._adata, copy=True)
         q = _record(target._adata)
         if not q:
             q = {'schema_version':'1.0', 'sources':{}, 'reductions':{}, 'defaults':{}}
@@ -1262,7 +1265,7 @@ class ScTidyObject:
         return target
 
     @single_threaded
-    def SummarizeCelltypeStateExpression(self, *, source, group_1, group_2,
+    def summarize_celltype_state_expression(self, *, source, group_1, group_2,
             cell_type_column, state_column, sample_column, expression_scale,
             normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000):
         """Return descriptive expression tables without changing this object.
@@ -1309,7 +1312,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> comparison = obj.SummarizeCelltypeStateExpression(source='layer:counts', group_1=('T cell', 'stim'), group_2=('T cell', 'ctrl'), cell_type_column='celltype', state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1)
+        >>> comparison = obj.summarize_celltype_state_expression(source='layer:counts', group_1=('T cell', 'stim'), group_2=('T cell', 'ctrl'), cell_type_column='celltype', state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1)
         """
         from sctidy.sc_expression_comparison import summarize_celltype_state_expression
         return summarize_celltype_state_expression(self, source=source, group_1=group_1,
@@ -1319,7 +1322,7 @@ class ScTidyObject:
             pseudocount=pseudocount, feature_ids=feature_ids, max_values=max_values)
 
     @single_threaded
-    def SummarizeStateExpression(self, *, source, state_values, state_column,
+    def summarize_state_expression(self, *, source, state_values, state_column,
             sample_column, expression_scale, normalization_method, size_factor_column,
             pseudocount, feature_ids=None, max_values=1000000):
         """Return cell-weighted pooled and observed sample/group means.
@@ -1355,7 +1358,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> comparison = obj.SummarizeStateExpression(source='layer:counts', state_values=('stim', 'ctrl'), state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1)
+        >>> comparison = obj.summarize_state_expression(source='layer:counts', state_values=('stim', 'ctrl'), state_column='condition', sample_column='sample', expression_scale='linear_nonnegative', normalization_method='none', size_factor_column=None, pseudocount=1)
         """
         from sctidy.sc_expression_comparison import summarize_state_expression
         return summarize_state_expression(self, source=source, state_values=state_values,
@@ -1365,7 +1368,7 @@ class ScTidyObject:
             feature_ids=feature_ids, max_values=max_values)
 
     @single_threaded
-    def SummarizeClusterTransitions(self, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1)):
+    def summarize_cluster_transitions(self, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1)):
         """Read-only native nodes/edges tables; see sc_cluster_visualization.
 
         Parameters
@@ -1374,7 +1377,7 @@ class ScTidyObject:
             Prefix of the clustering columns; e.g. ``'seurat_louvain_res_'`` for
             ``find_snn_clusters`` output. Columns without a resolution token are ignored.
         reduction : default 'umap'
-            Embedding in ``obsm`` (resolved like other ScTidy reductions) used for node positions.
+            Embedding in ``obsm`` (resolved like other scTidy reductions) used for node positions.
         dims : default (0, 1)
             Two distinct zero-based embedding dimensions; values must be finite.
 
@@ -1386,20 +1389,20 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> transitions = obj.SummarizeClusterTransitions(prefix='seurat_louvain_res_', reduction='umap')
+        >>> transitions = obj.summarize_cluster_transitions(prefix='seurat_louvain_res_', reduction='umap')
         """
         from sctidy.sc_cluster_visualization import summarize_cluster_transitions
         return summarize_cluster_transitions(self, prefix=prefix, reduction=reduction, dims=dims)
 
     @single_threaded
-    def PlotSeuratClustreeOverlay(self, *, prefix='seurat_louvain_res_', reduction='umap',
+    def plot_clustree_overlay(self, *, prefix='seurat_louvain_res_', reduction='umap',
                                   components=(0, 1), library_column=None, **plot_options):
         """prepare_clustree_overlay then plot_clustree_overlay; returns the plot.
 
         Parameters
         ----------
         prefix : default 'seurat_louvain_res_'
-            Prefix of clustering columns ``<prefix><r>`` with a ScTidy resolution token (default
+            Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
             matches ``find_snn_clusters``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy route). At
             least two are required.
         reduction : default 'umap'
@@ -1418,7 +1421,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> plot = obj.PlotSeuratClustreeOverlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
+        >>> plot = obj.plot_clustree_overlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
         """
         from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
         prepared = prepare_clustree_overlay(self, prefix=prefix, reduction=reduction,
@@ -1426,7 +1429,7 @@ class ScTidyObject:
         return plot_clustree_overlay(prepared, **plot_options)
 
     @single_threaded
-    def TransferCellLabels(self, source, *, columns, overwrite=True,
+    def transfer_cell_labels(self, source, *, columns, overwrite=True,
                            unmatched='keep', source_only='error',
                            missing_labels='error', inplace=False,
                            output_column=None, fallback_column=None):
@@ -1435,7 +1438,7 @@ class ScTidyObject:
         Parameters
         ----------
         source : required
-            In-memory AnnData or ``ScTidyObject`` providing the labels.
+            In-memory AnnData or ``sctidy_object`` providing the labels.
         columns : required
             Non-empty sequence of unique ``source.obs`` column names (not a single string;
             ``'obs_id'`` not allowed).
@@ -1463,7 +1466,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.TransferCellLabels(ref, columns=['celltype'], unmatched='keep', source_only='ignore')
+        >>> obj = obj.transfer_cell_labels(ref, columns=['celltype'], unmatched='keep', source_only='ignore')
         """
         from sctidy.sc_annotation_transfer import transfer_cell_labels
         return transfer_cell_labels(self, source, columns=columns, overwrite=overwrite,
@@ -1472,7 +1475,7 @@ class ScTidyObject:
             output_column=output_column, fallback_column=fallback_column)
 
     @single_threaded
-    def PredictCellLabels(self, reference, *, label_column, reference_source,
+    def predict_cell_labels(self, reference, *, label_column, reference_source,
                           query_source, same_scale, scale_description, features=None,
                           n_components=30, n_neighbors=15, min_support=None,
                           min_score_margin=None, max_dense_bytes=268435456, random_seed=42):
@@ -1481,7 +1484,7 @@ class ScTidyObject:
         Parameters
         ----------
         reference : required
-            Reference AnnData or ``ScTidyObject`` (in memory).
+            Reference AnnData or ``sctidy_object`` (in memory).
         label_column : required
             Reference ``obs`` column with at least two classes (non-blank strings or integers).
         reference_source : required
@@ -1516,7 +1519,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> predictions = obj.PredictCellLabels(ref, label_column='celltype', reference_source='layer:lognorm', query_source='layer:lognorm', same_scale=True, scale_description='log1p of counts per 10,000')
+        >>> predictions = obj.predict_cell_labels(ref, label_column='celltype', reference_source='layer:lognorm', query_source='layer:lognorm', same_scale=True, scale_description='log1p of counts per 10,000')
         """
         from sctidy.sc_label_prediction import predict_cell_labels
         return predict_cell_labels(reference, self, label_column=label_column,
@@ -1527,7 +1530,7 @@ class ScTidyObject:
             min_score_margin=min_score_margin)
 
     @single_threaded
-    def FindTransferAnchors(self, reference, *, features=None, reference_source, query_source,
+    def find_transfer_anchors(self, reference, *, features=None, reference_source, query_source,
                             normalization_method='LogNormalize', reduction='pcaproject',
                             expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None,
                             l2_norm=True, nn_method='exact', approx_pca=False,
@@ -1537,7 +1540,7 @@ class ScTidyObject:
         Parameters
         ----------
         reference : required
-            Reference AnnData or ``ScTidyObject`` (in memory).
+            Reference AnnData or ``sctidy_object`` (in memory).
         features : default None
             Ordered unique feature IDs present in both sources; ``None`` uses reference
             ``var['highly_variable']`` (bool, no NA) intersected with both sources.
@@ -1580,7 +1583,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> anchors = obj.FindTransferAnchors(ref, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', reduction='pcaproject', n_pcs=30)
+        >>> anchors = obj.find_transfer_anchors(ref, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', reduction='pcaproject', n_pcs=30)
         """
         from sctidy.sc_anchor_transfer import find_transfer_anchors
         return find_transfer_anchors(reference, self, features=features,
@@ -1591,7 +1594,7 @@ class ScTidyObject:
             max_dense_bytes=max_dense_bytes)
 
     @single_threaded
-    def ApplyCellLabelPrediction(self, predictions, *, prefix='label_prediction_',
+    def apply_cell_label_prediction(self, predictions, *, prefix='label_prediction_',
                                  overwrite=False, inplace=False):
         """Apply a separately reviewed prediction table to this object.
 
@@ -1612,14 +1615,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.ApplyCellLabelPrediction(predictions)
+        >>> obj = obj.apply_cell_label_prediction(predictions)
         """
         from sctidy.sc_label_prediction import apply_cell_label_prediction
         return apply_cell_label_prediction(self, predictions, prefix=prefix,
             overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def SplitBySample(self, *, sample_column, missing='error', keep_metadata_columns=None):
+    def split_by_sample(self, *, sample_column, missing='error', keep_metadata_columns=None):
         """Return a Python list of independent sample wrappers.
 
         Parameters
@@ -1635,18 +1638,18 @@ class ScTidyObject:
 
         Returns
         -------
-        list of AnnData or ``ScTidyObject`` children (same type as input), one per sample.
+        list of AnnData or ``sctidy_object`` children (same type as input), one per sample.
 
         Examples
         --------
-        >>> children = obj.SplitBySample(sample_column='sample')
+        >>> children = obj.split_by_sample(sample_column='sample')
         """
         from sctidy.sc_sample_split import split_by_sample
         return split_by_sample(self, sample_column=sample_column, missing=missing,
                                keep_metadata_columns=keep_metadata_columns)
 
     @single_threaded
-    def SplitByIdent(self, *, source, identity_column='sample_id', species=DEFAULT_SPECIES,
+    def split_by_ident(self, *, source, identity_column='sample_id', species=DEFAULT_SPECIES,
                      keep_metadata_columns=None, preserve_existing_mitochondrial=False,
                      run_qc=False, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), n_mads=4,
                      directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'),
@@ -1690,7 +1693,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> per_sample = obj.SplitByIdent(source='layer:counts', identity_column='sample', species='human')
+        >>> per_sample = obj.split_by_ident(source='layer:counts', identity_column='sample', species='human')
         """
         from sctidy.sc_sample_split import split_by_ident
         return split_by_ident(self, source=source, identity_column=identity_column, species=species,
@@ -1700,7 +1703,7 @@ class ScTidyObject:
                               log_columns=log_columns, return_qc_report=return_qc_report)
 
     @single_threaded
-    def RenameCellsToBarcode(self):
+    def rename_cells_to_barcode(self):
         """Return a copy whose cell names are their terminal barcodes.
 
         Returns
@@ -1709,13 +1712,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RenameCellsToBarcode()
+        >>> obj = obj.rename_cells_to_barcode()
         """
         from sctidy.sc_sample_split import rename_cells_to_barcode
         return rename_cells_to_barcode(self)
 
     @single_threaded
-    def RemoveCellPrefix(self, *, prefix=None, identity_column='sample_id'):
+    def remove_cell_prefix(self, *, prefix=None, identity_column='sample_id'):
         """Return a copy with sample prefixes removed from cell names.
 
         Parameters
@@ -1733,13 +1736,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RemoveCellPrefix(identity_column='sample')
+        >>> obj = obj.remove_cell_prefix(identity_column='sample')
         """
         from sctidy.sc_sample_split import remove_cell_prefix
         return remove_cell_prefix(self, prefix=prefix, identity_column=identity_column)
 
     @single_threaded
-    def RunSubclusterWorkflow(self, *, mode, groupby, groups, resolutions,
+    def run_subcluster_workflow(self, *, mode, groupby, groups, resolutions,
                               random_seed=42, **route_parameters):
         """Return an independent child via the explicit direct/rerun engine.
 
@@ -1765,7 +1768,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> sub = obj.RunSubclusterWorkflow(mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
+        >>> sub = obj.run_subcluster_workflow(mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
         """
         from sctidy.sc_subcluster import run_subcluster_workflow
         return run_subcluster_workflow(self, mode=mode, groupby=groupby,
@@ -1773,7 +1776,7 @@ class ScTidyObject:
             **route_parameters)
 
     @single_threaded
-    def RunClustering(self, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9),
+    def run_clustering(self, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9),
                       n_pcs=None, neighbors_key='neighbors', cluster_method='leiden',
                       cluster_prefix=None, umap_key='umap',
                       n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0,
@@ -1828,7 +1831,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunClustering(reduction='pca_harmony', resolutions=[0.2, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
+        >>> obj = obj.run_clustering(reduction='pca_harmony', resolutions=[0.2, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
         """
         from sctidy.sc_clustering import run_clustering
         return run_clustering(self, reduction=reduction, resolutions=resolutions, n_pcs=n_pcs,
@@ -1839,7 +1842,7 @@ class ScTidyObject:
             overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def RunHarmony(self, *, batch_column, reduction='pca', key_added='X_pca_harmony',
+    def run_harmony(self, *, batch_column, reduction='pca', key_added='X_pca_harmony',
                    random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None,
                    max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None,
                    epsilon_cluster=1e-5, backend='harmonypy', overwrite=False, inplace=False):
@@ -1892,7 +1895,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunHarmony(batch_column='sample', reduction='pca')
+        >>> obj = obj.run_harmony(batch_column='sample', reduction='pca')
         """
         from sctidy.sc_integration import run_harmony
         return run_harmony(self, batch_column=batch_column, reduction=reduction,
@@ -1903,7 +1906,7 @@ class ScTidyObject:
                            backend=backend, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def IntegrateLayers(self, *, source, batch_column, method='cca', reduction='pca',
+    def run_seurat_integration(self, *, source, batch_column, method='cca', reduction='pca',
                         features=None, dims=30, k_anchor=5, k_score=30, k_filter=None,
                         max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100,
                         sd_weight=1., reference=None, sample_tree=None, preserve_order=False,
@@ -1987,7 +1990,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.IntegrateLayers(source='layer:lognorm', batch_column='sample', method='rpca', dims=30)
+        >>> obj = obj.run_seurat_integration(source='layer:lognorm', batch_column='sample', method='rpca', dims=30)
         """
         from sctidy.sc_seurat_integration import run_seurat_integration
         return run_seurat_integration(
@@ -2001,7 +2004,7 @@ class ScTidyObject:
             scale_source=scale_source)
 
     @single_threaded
-    def SCTransform(self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5,
+    def run_sctransform(self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5,
                     variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None,
                     do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None,
                     conserve_memory=False, residual_features=None, return_only_var_genes=True,
@@ -2073,7 +2076,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.SCTransform(source='layer:counts', variable_features_n=3000)
+        >>> obj = obj.run_sctransform(source='layer:counts', variable_features_n=3000)
         """
         from sctidy.sc_sctransform import run_sctransform
         return run_sctransform(
@@ -2087,7 +2090,7 @@ class ScTidyObject:
             chunk_size=chunk_size, inplace=inplace, overwrite=overwrite)
 
     @single_threaded
-    def PrepareVelocityInput(self, velocity_data, *, source, spliced_source,
+    def prepare_velocity_input(self, velocity_data, *, source, spliced_source,
                              unspliced_source, obs_ids=None, feature_ids=None,
                              barcode_map=None, cell_policy='exact', gene_policy='exact',
                              overwrite=False, inplace=False):
@@ -2096,7 +2099,7 @@ class ScTidyObject:
         Parameters
         ----------
         velocity_data : required
-            Donor AnnData or ``ScTidyObject`` holding the splice counts.
+            Donor AnnData or ``sctidy_object`` holding the splice counts.
         source : required
             Target count matrix copied to X: ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported).
         spliced_source : required
@@ -2123,14 +2126,14 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject`` when ``data`` is one) with aligned cells/features, counts in
+        AnnData (or ``sctidy_object`` when ``data`` is one) with aligned cells/features, counts in
         X, ``spliced``/``unspliced`` layers, and a record (alignment counts, cell/feature support,
         barcode mapping, inherited-status table) in
         ``uns['sctidy']['analyses']['prepare_velocity_input']``.
 
         Examples
         --------
-        >>> obj = obj.PrepareVelocityInput(velocity_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced', cell_policy='intersection')
+        >>> obj = obj.prepare_velocity_input(velocity_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced', cell_policy='intersection')
         """
         from sctidy.velocity_analysis import prepare_velocity_input
         return prepare_velocity_input(
@@ -2140,7 +2143,7 @@ class ScTidyObject:
             overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def AddVelocityLayersFromLoom(self, loom_files, *, sample_column='sample_id',
+    def add_velocity_layers_from_loom(self, loom_files, *, sample_column='sample_id',
                                   gene_attribute='Gene', var_column=None,
                                   layers=('spliced', 'unspliced', 'ambiguous'),
                                   min_cell_fraction=0.9, overwrite=False):
@@ -2166,13 +2169,13 @@ class ScTidyObject:
 
         Returns
         -------
-        ``ScTidyObject`` with integer sparse ``spliced``/``unspliced`` (and ``ambiguous``) layers
+        ``sctidy_object`` with integer sparse ``spliced``/``unspliced`` (and ``ambiguous``) layers
         and a record in ``uns['sctidy']['analyses']['velocity_loom']``; X, embeddings and graphs
         are unchanged.
 
         Examples
         --------
-        >>> obj = obj.AddVelocityLayersFromLoom({'S1': 'velocyto/S1.loom', 'S2': 'velocyto/S2.loom'})
+        >>> obj = obj.add_velocity_layers_from_loom({'S1': 'velocyto/S1.loom', 'S2': 'velocyto/S2.loom'})
         """
         from sctidy.velocity_loom import add_velocity_layers_from_loom
         return add_velocity_layers_from_loom(
@@ -2181,7 +2184,7 @@ class ScTidyObject:
             overwrite=overwrite)
 
     @single_threaded
-    def RunVelocity(self, *, method='scvelo', n_jobs=1, random_seed=42,
+    def run_velocity(self, *, method='scvelo', n_jobs=1, random_seed=42,
                     min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30,
                     dynamical=False, counts_source='layer:counts', velocity_data=None,
                     spliced_source=None, unspliced_source=None, barcode_map=None,
@@ -2214,7 +2217,7 @@ class ScTidyObject:
             ``'X'`` or ``'layer:<key>'`` holding raw integer counts written (filtered, normalized,
             log1p) to output X; cannot be a spliced/unspliced or model output layer.
         velocity_data : default None
-            Optional donor AnnData or ``ScTidyObject`` with the splice counts; when given,
+            Optional donor AnnData or ``sctidy_object`` with the splice counts; when given,
             ``prepare_velocity_input`` runs first. ``None`` expects ``spliced``/``unspliced``
             layers in ``data``.
         spliced_source : default None
@@ -2243,7 +2246,7 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) restricted to the retained genes, with log1p X, layers
+        AnnData (or ``sctidy_object``) restricted to the retained genes, with log1p X, layers
         ``Ms``, ``Mu``, ``velocity``, ``variance_velocity``, normalized ``spliced``/``unspliced``
         and raw ``spliced_counts``/``unspliced_counts``, ``obsm['X_pca']``, neighbors graphs,
         ``uns['velocity_graph']``, the ``add_metrics`` columns in ``obs``, and a record in
@@ -2251,7 +2254,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunVelocity(counts_source='layer:counts', n_top_genes=2000)
+        >>> obj = obj.run_velocity(counts_source='layer:counts', n_top_genes=2000)
         """
         from sctidy.velocity_analysis import run_velocity
         return run_velocity(self, method=method, n_jobs=n_jobs, random_seed=random_seed,
@@ -2262,7 +2265,7 @@ class ScTidyObject:
             gene_policy=gene_policy, add_metrics=add_metrics, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def PlotRnaVelocity(self, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0):
+    def plot_rna_velocity(self, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0):
         """Read-only scVelo plot(s) on a detached copy; see velocity_analysis.
 
         Parameters
@@ -2285,14 +2288,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> ax = obj.PlotRnaVelocity(color='celltype', plot='stream')
+        >>> ax = obj.plot_rna_velocity(color='celltype', plot='stream')
         """
         from sctidy.velocity_analysis import plot_rna_velocity
         return plot_rna_velocity(self, color=color, plot=plot, reduction=reduction, smooth=smooth,
             min_mass=min_mass)
 
     @single_threaded
-    def PlotVelocityResult(self, *, method, annotation_column, smooth=0.8, min_mass=1.0,
+    def plot_velocity_result(self, *, method, annotation_column, smooth=0.8, min_mass=1.0,
                            time_cmap='coolwarm'):
         """Read-only method-specific velocity panels; see velocity_analysis.
 
@@ -2317,14 +2320,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> figs = obj.PlotVelocityResult(method='scvelo', annotation_column='celltype')
+        >>> figs = obj.plot_velocity_result(method='scvelo', annotation_column='celltype')
         """
         from sctidy.velocity_analysis import plot_velocity_result
         return plot_velocity_result(self, method=method, annotation_column=annotation_column,
             smooth=smooth, min_mass=min_mass, time_cmap=time_cmap)
 
     @single_threaded
-    def RunCellRankTransition(self, *, expression_source='layer:Ms', velocity_source='layer:velocity',
+    def run_cellrank_transition(self, *, expression_source='layer:Ms', velocity_source='layer:velocity',
                               neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42,
                               transition_key='cellrank_transition', overwrite=False, inplace=False):
         """Delegate deterministic CPU transition calculation on a copy; only ``n_jobs=1`` is supported in this release.
@@ -2355,12 +2358,12 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``obsp[transition_key]`` (CSR) and a record in
+        AnnData (or ``sctidy_object``) with ``obsp[transition_key]`` (CSR) and a record in
         ``uns['sctidy']['analyses']['cellrank_transition']``.
 
         Examples
         --------
-        >>> obj = obj.RunCellRankTransition()
+        >>> obj = obj.run_cellrank_transition()
         """
         from sctidy.cellrank_analysis import run_cellrank_transition
         return run_cellrank_transition(self, expression_source=expression_source,
@@ -2369,7 +2372,7 @@ class ScTidyObject:
             overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def RunCellRankFate(self, *, terminal_states, transition_key='cellrank_transition',
+    def run_cellrank_fate(self, *, terminal_states, transition_key='cellrank_transition',
                        n_jobs=1, overwrite=False, inplace=False):
         """Delegate direct absorption probabilities for user-specified terminal barcodes; only ``n_jobs=1`` is supported in this release.
 
@@ -2389,7 +2392,7 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``obsm['cellrank_fate_probabilities']`` (DataFrame,
+        AnnData (or ``sctidy_object``) with ``obsm['cellrank_fate_probabilities']`` (DataFrame,
         cells x terminal states in input order) and a record in
         ``uns['sctidy']['analyses']['cellrank_fate']`` (including the terminal-state barcode
         table).
@@ -2397,14 +2400,14 @@ class ScTidyObject:
         Examples
         --------
         >>> plasma_cells = obj.meta.index[obj.meta['celltype'] == 'Plasma cell'].tolist()
-        >>> obj = obj.RunCellRankFate(terminal_states={'Plasma': plasma_cells})
+        >>> obj = obj.run_cellrank_fate(terminal_states={'Plasma': plasma_cells})
         """
         from sctidy.cellrank_analysis import run_cellrank_fate
         return run_cellrank_fate(self, terminal_states=terminal_states,
             transition_key=transition_key, n_jobs=n_jobs, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def PlotCellRankResult(self):
+    def plot_cellrank_result(self):
         """Read-only terminal-state and fate-probability figures; see cellrank_analysis.
 
         Returns
@@ -2413,13 +2416,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> figs = obj.PlotCellRankResult()
+        >>> figs = obj.plot_cellrank_result()
         """
         from sctidy.cellrank_analysis import plot_cellrank_result
         return plot_cellrank_result(self)
 
     @single_threaded
-    def AnnotateScFeatures(self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True,
+    def annotate_sc_features(self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True,
                            qc_feature_sets=None, overwrite=False, inplace=False):
         """Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and
         haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or
@@ -2455,7 +2458,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.AnnotateScFeatures(species='human', from_type='SYMBOL')
+        >>> obj = obj.annotate_sc_features(species='human', from_type='SYMBOL')
         """
         from sctidy.sc_features import annotate_sc_features
         return annotate_sc_features(
@@ -2465,7 +2468,7 @@ class ScTidyObject:
         )
 
     @single_threaded
-    def CalculateQC(self, *, source, overwrite=False, inplace=False):
+    def calculate_qc(self, *, source, overwrite=False, inplace=False):
         """Writes eight per-cell obs columns: ``nCount_<assay>``, ``nFeature_<assay>``, ``pct_mt``,
         ``pct_rb``, ``pct_hb`` and ``pct_mt_unknown``/``pct_rb_unknown``/``pct_hb_unknown``
         (``<assay>`` is ``Spatial`` when ``uns['sctidy']['assay'] == 'Spatial'``, else ``RNA``).
@@ -2492,18 +2495,18 @@ class ScTidyObject:
 
         Returns
         -------
-        Same type as ``data`` (``AnnData`` or ``ScTidyObject``) with the QC columns and record
+        Same type as ``data`` (``AnnData`` or ``sctidy_object``) with the QC columns and record
         added.
 
         Examples
         --------
-        >>> obj = obj.CalculateQC(source='layer:counts')
+        >>> obj = obj.calculate_qc(source='layer:counts')
         """
         from sctidy.sc_qc import calculate_qc
         return calculate_qc(self, source=source, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def CalculateGeneQC(self, *, source, overwrite=False, inplace=False):
+    def calculate_gene_qc(self, *, source, overwrite=False, inplace=False):
         """Writes per-feature detection and count summaries to ``var`` without filtering features:
         ``gene_qc_n_cells_detected``, ``gene_qc_pct_cells_detected`` (0-100),
         ``gene_qc_total_counts`` and ``gene_qc_mean_counts``. Zero-total features get valid zeros.
@@ -2530,13 +2533,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.CalculateGeneQC(source='layer:counts')
+        >>> obj = obj.calculate_gene_qc(source='layer:counts')
         """
         from sctidy.sc_qc import calculate_gene_qc
         return calculate_gene_qc(self, source=source, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def CalculateQCMetrics(self, *, source, overwrite=False, inplace=False):
+    def calculate_qc_metrics(self, *, source, overwrite=False, inplace=False):
         """Runs ``calculate_qc`` and ``calculate_gene_qc`` on an isolated candidate and commits both
         results together, so a failure in either leaves the input unchanged. Counts are not changed
         and nothing is filtered.
@@ -2562,13 +2565,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.CalculateQCMetrics(source='layer:counts')
+        >>> obj = obj.calculate_qc_metrics(source='layer:counts')
         """
         from sctidy.sc_qc import calculate_qc_metrics
         return calculate_qc_metrics(self, source=source, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def PreviewQC(self, *, method='mad', thresholds=None, qc_columns=None,
+    def preview_qc(self, *, method='mad', thresholds=None, qc_columns=None,
                   batch_column=None, n_mads=4, directions=None, log_columns=None,
                   min_cells=3, missing='drop'):
         """Read-only preview that runs exactly the ``filter_qc`` decision engine with
@@ -2617,7 +2620,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> qc_report = obj.PreviewQC(method='mad', batch_column='sample', n_mads=4)
+        >>> qc_report = obj.preview_qc(method='mad', batch_column='sample', n_mads=4)
         """
         from sctidy.sc_qc import preview_qc
         return preview_qc(self, method=method, thresholds=thresholds, qc_columns=qc_columns,
@@ -2625,7 +2628,7 @@ class ScTidyObject:
             log_columns=log_columns, min_cells=min_cells, missing=missing)
 
     @single_threaded
-    def FilterQC(self, *, method='mad', thresholds=None, qc_columns=None,
+    def filter_qc(self, *, method='mad', thresholds=None, qc_columns=None,
                  batch_column=None, n_mads=4, directions=None, log_columns=None,
                  min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object'):
         """Removes cells whose obs QC metrics fall outside fixed inclusive bounds or outside per-batch
@@ -2681,13 +2684,13 @@ class ScTidyObject:
 
         Returns
         -------
-        For ``'object'``, the filtered ``AnnData``/``ScTidyObject``. For ``'report'``, a ``dict``
+        For ``'object'``, the filtered ``AnnData``/``sctidy_object``. For ``'report'``, a ``dict``
         with keys ``config``, ``thresholds``, ``cells`` and ``summary``. For ``'both'``, a ``dict``
         with keys ``object`` and ``report``.
 
         Examples
         --------
-        >>> obj = obj.FilterQC(method='fixed', thresholds={'nCount_RNA': (500, None), 'pct_mt': (None, 20)})
+        >>> obj = obj.filter_qc(method='fixed', thresholds={'nCount_RNA': (500, None), 'pct_mt': (None, 20)})
         """
         from sctidy.sc_qc_filter import filter_qc
         result = filter_qc(
@@ -2699,7 +2702,7 @@ class ScTidyObject:
         return result
 
     @single_threaded
-    def CallDropletCells(self, *, raw_droplets, source, library_column,
+    def call_droplet_cells(self, *, raw_droplets, source, library_column,
                          lower=100, retain=float('inf'), null_model='multinomial',
                          n_iter=10000, random_seed=42, batch_size=256, test_ambient=False):
         """For each capture library, pools droplets with ``Total <= lower`` into an ambient profile
@@ -2751,7 +2754,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> droplets = obj.CallDropletCells(raw_droplets=True, source='layer:counts', library_column='sample', lower=100)
+        >>> droplets = obj.call_droplet_cells(raw_droplets=True, source='layer:counts', library_column='sample', lower=100)
         """
         from sctidy.sc_cell_calling import call_droplet_cells
         return call_droplet_cells(self, raw_droplets=raw_droplets, source=source,
@@ -2760,7 +2763,7 @@ class ScTidyObject:
             batch_size=batch_size, test_ambient=test_ambient)
 
     @single_threaded
-    def RunScrublet(self, *, source, library_column, n_prin_comps=30,
+    def run_scrublet(self, *, source, library_column, n_prin_comps=30,
                     n_neighbors=None, sim_doublet_ratio=2.0,
                     expected_doublet_rate=0.1, threshold=None, min_cells=30,
                     random_seed=42, overwrite=False, inplace=False):
@@ -2813,7 +2816,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunScrublet(source='layer:counts', library_column='sample', expected_doublet_rate=0.08)
+        >>> obj = obj.run_scrublet(source='layer:counts', library_column='sample', expected_doublet_rate=0.08)
         """
         from sctidy.sc_doublets import run_scrublet
         return run_scrublet(self, source=source, library_column=library_column,
@@ -2823,7 +2826,7 @@ class ScTidyObject:
             min_cells=min_cells, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def RunScDblFinder(self, *, source, library_column, expected_doublet_rate=None,
+    def run_scdblfinder(self, *, source, library_column, expected_doublet_rate=None,
                        cluster_column=None, n_features=1352, n_components=20,
                        n_artificial=None, n_iter=3, min_cells=30, random_seed=42,
                        n_jobs=1, overwrite=False, inplace=False):
@@ -2871,7 +2874,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunScDblFinder(source='layer:counts', library_column='sample', expected_doublet_rate=0.08)
+        >>> obj = obj.run_scdblfinder(source='layer:counts', library_column='sample', expected_doublet_rate=0.08)
         """
         from sctidy.sc_doublets import run_scdblfinder
         return run_scdblfinder(self, source=source, library_column=library_column,
@@ -2881,7 +2884,7 @@ class ScTidyObject:
             n_jobs=n_jobs, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def RemoveDoublets(self, *, method='auto', unassessed='keep', inplace=False):
+    def remove_doublets(self, *, method='auto', unassessed='keep', inplace=False):
         """Removes the cells called ``doublet`` by one backend's own recorded scoring, after
         re-verifying the obs scores and classes against the stored audit. The removal policy is
         recorded under the backend record's ``removal`` key; a warning notes that inherited graphs
@@ -2906,13 +2909,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RemoveDoublets(method='scrublet', unassessed='keep')
+        >>> obj = obj.remove_doublets(method='scrublet', unassessed='keep')
         """
         from sctidy.sc_doublets import remove_doublets
         return remove_doublets(self, method=method, unassessed=unassessed, inplace=inplace)
 
     @single_threaded
-    def FlagSCQC(self, *, method='mad', thresholds=None, qc_columns=None,
+    def flag_sc_qc(self, *, method='mad', thresholds=None, qc_columns=None,
                  batch_column=None, n_mads=4, directions=None, log_columns=None,
                  min_cells=3, missing='error', review_metrics=None,
                  overwrite=False, inplace=False):
@@ -2968,7 +2971,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.FlagSCQC(method='mad', batch_column='sample')
+        >>> obj = obj.flag_sc_qc(method='mad', batch_column='sample')
         """
         from sctidy.sc_qc_flags import flag_sc_qc
         return flag_sc_qc(
@@ -2979,7 +2982,7 @@ class ScTidyObject:
         )
 
     @single_threaded
-    def FilterFlaggedCells(self, *, flag_column='qc_flag', review_column='qc_review',
+    def filter_flagged_cells(self, *, flag_column='qc_flag', review_column='qc_review',
                            exclude_review=False, sample_column=None,
                            overwrite=False, inplace=False):
         """Subsets cells using only the explicitly named boolean flag columns; review-only cells are
@@ -3014,7 +3017,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.FilterFlaggedCells(sample_column='sample')
+        >>> obj = obj.filter_flagged_cells(sample_column='sample')
         """
         from sctidy.sc_qc_flags import filter_flagged_cells
         return filter_flagged_cells(
@@ -3024,7 +3027,7 @@ class ScTidyObject:
         )
 
     @single_threaded
-    def SummarizeCellRetention(self, *, sample_column=None):
+    def summarize_cell_retention(self, *, sample_column=None):
         """Counts each cell once across the current object and the recorded ``qc_filter``,
         ``qc_flag_filter`` and ``scrublet`` audits, and reports why absent cells were removed.
         Missing stage history is reported as ``unknown``, never inferred. Read-only.
@@ -3048,13 +3051,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> retention = obj.SummarizeCellRetention(sample_column='sample')
+        >>> retention = obj.summarize_cell_retention(sample_column='sample')
         """
         from sctidy.sc_qc_flags import summarize_cell_retention
         return summarize_cell_retention(self, sample_column=sample_column)
 
     @single_threaded
-    def AnnotateCellsManual(self, *, groupby, mapping, column, evidence=None,
+    def annotate_cells_manual(self, *, groupby, mapping, column, evidence=None,
                             unmapped='uncertain', uncertain_label='Uncertain',
                             overwrite=True, inplace=False):
         """Assigns user-declared labels to groups of an existing ``obs`` column and records the
@@ -3094,7 +3097,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.AnnotateCellsManual(groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual')
+        >>> obj = obj.annotate_cells_manual(groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual')
         """
         from sctidy.sc_annotation import annotate_cells_manual
         return annotate_cells_manual(
@@ -3104,7 +3107,7 @@ class ScTidyObject:
         )
 
     @single_threaded
-    def SummarizeCelltypeQC(self, *, sample_column, cell_type_column,
+    def summarize_celltype_qc(self, *, sample_column, cell_type_column,
                             qc_flag_column='qc_flag', qc_review_column='qc_review',
                             qc_missing_column='qc_missing',
                             doublet_column='scrublet_class', missing='error'):
@@ -3141,7 +3144,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> qc_table = obj.SummarizeCelltypeQC(sample_column='sample', cell_type_column='celltype')
+        >>> qc_table = obj.summarize_celltype_qc(sample_column='sample', cell_type_column='celltype')
         """
         from sctidy.sc_annotation import summarize_celltype_qc
         return summarize_celltype_qc(
@@ -3152,7 +3155,7 @@ class ScTidyObject:
         )
 
     @single_threaded
-    def CheckScInput(self, *, source=None, sample_column=None, library_column=None,
+    def check_sc_input(self, *, source=None, sample_column=None, library_column=None,
                      gene_symbol_column=None, species=None, cell_calling='unknown'):
         """Checks obs/feature IDs and column names, the source registry in ``uns['sctidy']``, the
         declared kind of the selected source (raw counts required), the matrix values (finite,
@@ -3191,7 +3194,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> issues = obj.CheckScInput(source='layer:counts', sample_column='sample', species='human', cell_calling='filtered')
+        >>> issues = obj.check_sc_input(source='layer:counts', sample_column='sample', species='human', cell_calling='filtered')
         """
         from sctidy.sc_input import check_sc_input
         return check_sc_input(self, source=source, sample_column=sample_column,
@@ -3199,7 +3202,7 @@ class ScTidyObject:
                               species=species, cell_calling=cell_calling)
 
     @single_threaded
-    def DownsampleCells(self, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy'):
+    def downsample_cells(self, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy'):
         """Deterministically samples cells stratified by group: a global target with proportional
         allocation (at least one cell per group when the target allows), a per-group fraction, or a
         per-sample balanced cap. Selected cells keep input order; the configuration is recorded in
@@ -3238,13 +3241,13 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) subset to the sampled cells, with
+        AnnData (or ``sctidy_object``) subset to the sampled cells, with
         ``uns['sctidy']['sampling']`` (mode, grouping, options, seed, input/output counts,
         per-sample quota when balanced).
 
         Examples
         --------
-        >>> obj = obj.DownsampleCells(groupby='celltype', target_cells=5000)
+        >>> obj = obj.downsample_cells(groupby='celltype', target_cells=5000)
         """
         from sctidy.sc_trajectory_input import downsample_cells
         return downsample_cells(self, groupby=groupby, target_cells=target_cells, fraction=fraction,
@@ -3252,7 +3255,7 @@ class ScTidyObject:
                                 random_seed=random_seed, rng=rng)
 
     @single_threaded
-    def BuildTrajectoryInput(self, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1):
+    def build_trajectory_input(self, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1):
         """Validates an explicit same-axis count source (finite, nonnegative, integer-valued) and
         keeps genes detected in enough cells and with a high enough mean count; the source itself
         is not modified. Sparse input is not densified.
@@ -3275,12 +3278,12 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) subset to the kept genes, with the filter settings in
+        AnnData (or ``sctidy_object``) subset to the kept genes, with the filter settings in
         ``uns['sctidy']['trajectory_input']``. Raises an error if no gene passes.
 
         Examples
         --------
-        >>> obj = obj.BuildTrajectoryInput(source='layer:counts', groupby='celltype')
+        >>> obj = obj.build_trajectory_input(source='layer:counts', groupby='celltype')
         """
         from sctidy.sc_trajectory_input import build_trajectory_input
         return build_trajectory_input(self, source=source, groupby=groupby,
@@ -3288,7 +3291,7 @@ class ScTidyObject:
                                       min_mean_counts=min_mean_counts)
 
     @single_threaded
-    def PrepareTrajectoryInput(self, *, source, groupby, target_cells=None, fraction=None,
+    def prepare_trajectory_input(self, *, source, groupby, target_cells=None, fraction=None,
                                balance_samples=False, sample_column=None, random_seed=42,
                                min_cells_expressed=20, min_mean_counts=0.1, rng='numpy'):
         """Validates counts, optionally samples cells with ``downsample_cells``, then filters genes
@@ -3324,12 +3327,12 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with sampled cells and filtered genes, and
+        AnnData (or ``sctidy_object``) with sampled cells and filtered genes, and
         ``uns['sctidy']['sampling']`` and ``uns['sctidy']['trajectory_input']`` records.
 
         Examples
         --------
-        >>> obj = obj.PrepareTrajectoryInput(source='layer:counts', groupby='celltype', target_cells=3000, balance_samples=True, sample_column='sample')
+        >>> obj = obj.prepare_trajectory_input(source='layer:counts', groupby='celltype', target_cells=3000, balance_samples=True, sample_column='sample')
         """
         from sctidy.sc_trajectory_input import prepare_trajectory_input
         return prepare_trajectory_input(self, source=source, groupby=groupby,
@@ -3338,7 +3341,7 @@ class ScTidyObject:
             min_cells_expressed=min_cells_expressed, min_mean_counts=min_mean_counts, rng=rng)
 
     @single_threaded
-    def RunPAGA(self, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False):
+    def run_paga(self, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False):
         """Runs Scanpy ``tl.paga`` (model ``v1.2``, no RNA velocity) on an isolated copy of the
         neighbors graph and stores the undirected group connectivity. Returns a detached object by
         default; output keys must be new.
@@ -3361,13 +3364,13 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``uns[key_added]`` containing ``connectivities`` (CSR),
+        AnnData (or ``sctidy_object``) with ``uns[key_added]`` containing ``connectivities`` (CSR),
         optional ``connectivities_tree``, ``category_order``, ``params``, ``sctidy_kind``; the call
         is recorded under ``uns['sctidy']['trajectory']['run_paga']``.
 
         Examples
         --------
-        >>> obj = obj.RunPAGA(groupby='celltype', neighbors_key='neighbors')
+        >>> obj = obj.run_paga(groupby='celltype', neighbors_key='neighbors')
         """
         from sctidy.sc_trajectory import run_paga
         result = run_paga(self, groupby=groupby, neighbors_key=neighbors_key,
@@ -3375,7 +3378,7 @@ class ScTidyObject:
         return self if inplace else result
 
     @single_threaded
-    def RunDPT(self, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
+    def run_dpt(self, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
                random_seed=42, key_added='trajectory_dpt', inplace=False):
         """Runs Scanpy ``tl.diffmap`` and ``tl.dpt`` (no branchings) from an explicit root cell.
         Pseudotime is in [0, 1] within the root's connected graph component (at least three cells)
@@ -3403,14 +3406,14 @@ class ScTidyObject:
 
         Returns
         -------
-        AnnData (or ``ScTidyObject``) with ``obs[f'{key_added}_pseudotime']``,
+        AnnData (or ``sctidy_object``) with ``obs[f'{key_added}_pseudotime']``,
         ``obs[f'{key_added}_component']`` (graph component labels), ``obsm[f'X_{key_added}']``
         (diffusion coordinates) and ``uns[key_added]`` (``diffmap_evals``, ``root_cell``,
         ``root_index``, ``neighbors_key``, ``params``, cell counts, ``sctidy_kind``).
 
         Examples
         --------
-        >>> obj = obj.RunDPT(root_cell='AAACCTGAGAAACCAT-1', neighbors_key='neighbors')
+        >>> obj = obj.run_dpt(root_cell='AAACCTGAGAAACCAT-1', neighbors_key='neighbors')
         """
         from sctidy.sc_trajectory import run_dpt
         result = run_dpt(self, root_cell=root_cell, neighbors_key=neighbors_key,
@@ -3419,7 +3422,7 @@ class ScTidyObject:
         return self if inplace else result
 
     @single_threaded
-    def SelectPseudotimeCompositionBins(self, *, pseudotime_column, groupby,
+    def select_pseudotime_composition_bins(self, *, pseudotime_column, groupby,
                                        sample_column=None, bin_candidates=None,
                                        min_cells_candidates=None, max_bins=40,
                                        auto_merge=True, group_order=None):
@@ -3467,7 +3470,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> bins = obj.SelectPseudotimeCompositionBins(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype', sample_column='sample')
+        >>> bins = obj.select_pseudotime_composition_bins(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype', sample_column='sample')
         """
         from sctidy.sc_pseudotime_composition import select_pseudotime_composition_bins
         return select_pseudotime_composition_bins(self, pseudotime_column=pseudotime_column,
@@ -3476,7 +3479,7 @@ class ScTidyObject:
             auto_merge=auto_merge, group_order=group_order)
 
     @single_threaded
-    def ComparePseudotimeCompositionBinSensitivity(self, *, pseudotime_column, groupby,
+    def compare_pseudotime_composition_bin_sensitivity(self, *, pseudotime_column, groupby,
                                                   sample_column=None, bin_candidates=None,
                                                   min_cells_values=(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40), max_bins=40,
                                                   auto_merge=True, group_order=None):
@@ -3515,7 +3518,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> sensitivity = obj.ComparePseudotimeCompositionBinSensitivity(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype', min_cells_values=(10, 20, 30))
+        >>> sensitivity = obj.compare_pseudotime_composition_bin_sensitivity(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype', min_cells_values=(10, 20, 30))
         """
         from sctidy.sc_pseudotime_composition import compare_pseudotime_composition_bin_sensitivity
         return compare_pseudotime_composition_bin_sensitivity(self,
@@ -3524,7 +3527,7 @@ class ScTidyObject:
             auto_merge=auto_merge, group_order=group_order)
 
     @single_threaded
-    def ApplyPseudotimeCompositionBins(self, *, binning, pseudotime_column, groupby,
+    def apply_pseudotime_composition_bins(self, *, binning, pseudotime_column, groupby,
                                       sample_column=None, group_order=None):
         """Replays a stored ``binning`` specification after validating its version, source cell
         IDs/pseudotime/groups (including excluded rows), ``auto_merge`` mode, recomputed cuts,
@@ -3554,8 +3557,8 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> bins = obj.SelectPseudotimeCompositionBins(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype')
-        >>> applied = obj.ApplyPseudotimeCompositionBins(binning=bins['binning'], pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype')
+        >>> bins = obj.select_pseudotime_composition_bins(pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype')
+        >>> applied = obj.apply_pseudotime_composition_bins(binning=bins['binning'], pseudotime_column='trajectory_dpt_pseudotime', groupby='celltype')
         """
         from sctidy.sc_pseudotime_composition import apply_pseudotime_composition_bins
         return apply_pseudotime_composition_bins(self, binning=binning,
@@ -3563,7 +3566,7 @@ class ScTidyObject:
             sample_column=sample_column, group_order=group_order)
 
     @single_threaded
-    def CalculateGeneScoreCorrelation(self, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'),
+    def calculate_gene_score_correlation(self, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'),
                                        source='X', groupby=None, sample_column=None,
                                        correlation_method='spearman', max_rank=1500,
                                        facet_column=None):
@@ -3603,7 +3606,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> corr = obj.CalculateGeneScoreCorrelation(['CD3E', 'CD3D', 'CD2'], ['GZMB', 'PRF1', 'NKG7'], score_names=('t_cell', 'cytotoxic'), source='layer:lognorm', groupby='celltype')
+        >>> corr = obj.calculate_gene_score_correlation(['CD3E', 'CD3D', 'CD2'], ['GZMB', 'PRF1', 'NKG7'], score_names=('t_cell', 'cytotoxic'), source='layer:lognorm', groupby='celltype')
         """
         from sctidy.gene_score_correlation import calculate_gene_score_correlation
         return calculate_gene_score_correlation(self, gene_vec1, gene_vec2, score_names=score_names,
@@ -3611,7 +3614,7 @@ class ScTidyObject:
             correlation_method=correlation_method, max_rank=max_rank, facet_column=facet_column)
 
     def __repr__(self):
-        head = f"ScTidyObject(cells={self._adata.n_obs}, features={self._adata.n_vars})"
+        head = f"sctidy_object(cells={self._adata.n_obs}, features={self._adata.n_vars})"
         return '\n'.join([head] + [f'{label}: {text}' for label, text in _summary_rows(self._adata)])
 
     def _repr_html_(self):
@@ -3621,11 +3624,11 @@ class ScTidyObject:
                        for label, text in _summary_rows(self._adata))
         return (f'<div style="border:1px solid #ccc;border-radius:4px;padding:6px 10px;'
                 f'display:inline-block;font-family:monospace;font-size:12px">'
-                f'<div style="font-weight:bold;margin-bottom:4px">ScTidyObject '
+                f'<div style="font-weight:bold;margin-bottom:4px">sctidy_object '
                 f'{escape(str(self._adata.n_obs))} cells &times; {escape(str(self._adata.n_vars))} features'
                 f'</div><table style="border-collapse:collapse">{rows}</table></div>')
 
-    def History(self):
+    def get_history(self):
         """Recorded analysis history as a DataFrame; see sctidy.history.get_history.
 
         Returns
@@ -3637,12 +3640,12 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> history = obj.History()
+        >>> history = obj.get_history()
         """
         from sctidy.history import get_history
         return get_history(self)
 
-    def MethodsText(self):
+    def methods_text(self):
         """English Methods text for the recorded history; see sctidy.history.methods_text.
 
         Returns
@@ -3651,13 +3654,13 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> methods = obj.MethodsText()
+        >>> methods = obj.methods_text()
         """
         from sctidy.history import methods_text
         return methods_text(self)
 
     @single_threaded
-    def NormalizeData(self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False):
+    def normalize_log1p(self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False):
         """Library-size normalisation followed by natural ``log1p``, written as a float CSR layer;
         counts are never replaced. Zero-library cells stay zero with a warning.
 
@@ -3691,14 +3694,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.NormalizeData(source='layer:counts', target_sum=1e4, layer='lognorm')
+        >>> obj = obj.normalize_log1p(source='layer:counts', target_sum=1e4, layer='lognorm')
         """
         from sctidy.scanpy_workflow import normalize_log1p
         result = normalize_log1p(self, source=source, target_sum=target_sum, layer=layer, set_x=set_x, flavor=flavor, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def MarkLowExpression(self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False):
+    def mark_low_expression(self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False):
         """Adds a boolean ``var`` column marking features detected (``count > min_counts``) in fewer
         than ``min_cells`` cells. Features are not removed and the matrix is unchanged.
 
@@ -3726,14 +3729,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.MarkLowExpression(source='layer:counts', min_cells=3)
+        >>> obj = obj.mark_low_expression(source='layer:counts', min_cells=3)
         """
         from sctidy.scanpy_workflow import mark_low_expression
         result = mark_low_expression(self, source=source, min_cells=min_cells, min_counts=min_counts, key_added=key_added, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def FindVariableFeatures(self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False):
+    def select_highly_variable(self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False):
         """Marks (never subsets) highly variable genes with ``scanpy.pp.highly_variable_genes``,
         writing the Scanpy HVG columns (``highly_variable``, ``means``, ...) to ``var`` and
         settings to ``uns['hvg']``. Existing HVG columns are reserved and cleared only with
@@ -3778,14 +3781,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.FindVariableFeatures(source='layer:lognorm', flavor='seurat', n_top_genes=2000)
+        >>> obj = obj.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=2000)
         """
         from sctidy.scanpy_workflow import select_highly_variable
         result = select_highly_variable(self, source=source, flavor=flavor, n_top_genes=n_top_genes, batch_column=batch_column, n_bins=n_bins, span=span, batch_combine=batch_combine, exclude_genes=exclude_genes, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def ScaleData(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False):
+    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=1_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False):
         """Per-feature scaling into a separate layer; the source is unchanged. Without ``mask_var``
         the layer is dense float64 over all features; with ``mask_var`` only the selected features
         are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled
@@ -3833,14 +3836,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.ScaleData(source='layer:lognorm', mask_var='highly_variable', max_value=10, allow_dense=True)
+        >>> obj = obj.scale_data(source='layer:lognorm', mask_var='highly_variable', max_value=10, allow_dense=True)
         """
         from sctidy.scanpy_workflow import scale_data
         result = scale_data(self, source=source, layer=layer, zero_center=zero_center, max_value=max_value, mask_var=mask_var, allow_dense=allow_dense, max_dense_bytes=max_dense_bytes, flavor=flavor, vars_to_regress=vars_to_regress, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def AddModuleScore(self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1,
+    def add_module_score(self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1,
                        split_column=None, overwrite=False, inplace=False):
         """For each module, the pool genes are binned by mean expression; each module gene draws
         ``n_ctrl`` control genes without replacement from its own bin, and the score is mean(module
@@ -3884,7 +3887,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.AddModuleScore(source='layer:lognorm', features={'t_cell_score': ['CD3E', 'CD3D', 'CD2']})
+        >>> obj = obj.add_module_score(source='layer:lognorm', features={'t_cell_score': ['CD3E', 'CD3D', 'CD2']})
         """
         from sctidy.sc_cell_cycle import add_module_score
         result = add_module_score(self, source=source, features=features, pool=pool, n_bins=n_bins,
@@ -3893,7 +3896,7 @@ class ScTidyObject:
         return self if inplace else result
 
     @single_threaded
-    def FindNeighborsSNN(self, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15,
+    def build_snn_graph(self, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15,
                          key_added='snn', overwrite=False, inplace=False):
         """Seurat ``FindNeighbors`` on an embedding: exact Euclidean kNN (self included),
         shared-neighbour weights ``v / (2k - v)`` and pruning. Graphs match Seurat
@@ -3927,7 +3930,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.FindNeighborsSNN(reduction='pca', n_dims=30, k_param=20)
+        >>> obj = obj.build_snn_graph(reduction='pca', n_dims=30, k_param=20)
         """
         from sctidy.sc_snn_clustering import build_snn_graph
         result = build_snn_graph(self, reduction=reduction, n_dims=n_dims, k_param=k_param,
@@ -3935,7 +3938,7 @@ class ScTidyObject:
         return self if inplace else result
 
     @single_threaded
-    def FindClustersSNN(self, *, graph_key='snn', resolutions=0.8, algorithm=1,
+    def find_snn_clusters(self, *, graph_key='snn', resolutions=0.8, algorithm=1,
                         modularity_function=1, n_start=10, n_iter=10, random_seed=0,
                         group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False):
         """Exact port of Seurat's ``FindClusters`` modularity optimiser (algorithms 1-3)
@@ -3985,7 +3988,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.FindClustersSNN(graph_key='snn', resolutions=[0.5, 0.8])
+        >>> obj = obj.find_snn_clusters(graph_key='snn', resolutions=[0.5, 0.8])
         """
         from sctidy.sc_snn_clustering import find_snn_clusters
         result = find_snn_clusters(self, graph_key=graph_key, resolutions=resolutions,
@@ -3995,11 +3998,11 @@ class ScTidyObject:
         target = self if inplace else result
         # Active identities follow the last resolution column (Seurat FindClusters).
         column = target.adata.uns['sctidy']['snn_clustering']['find_snn_clusters']['columns'][-1]
-        target.SetIdents(column, inplace=True)
+        target.set_idents(column, inplace=True)
         return target
 
     @single_threaded
-    def CellCycleScoring(self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None,
+    def score_cell_cycle(self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None,
                          n_ctrl=None, n_bins=24, random_seed=1, split_column=None,
                          overwrite=False, inplace=False):
         """Computes ``S_Score`` and ``G2M_Score`` with the module-score procedure and assigns
@@ -4043,7 +4046,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.CellCycleScoring(source='layer:lognorm', species='human')
+        >>> obj = obj.score_cell_cycle(source='layer:lognorm', species='human')
         """
         from sctidy.sc_cell_cycle import score_cell_cycle
         result = score_cell_cycle(self, source=source, species=species, s_genes=s_genes,
@@ -4052,7 +4055,7 @@ class ScTidyObject:
         return self if inplace else result
 
     @single_threaded
-    def RunPCA(self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False):
+    def run_pca(self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False):
         """Centred arpack PCA (Scanpy ``pp.pca``) on an explicit source matrix. Only ``mask_var``
         features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant
         data raise instead of being repaired.
@@ -4088,14 +4091,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunPCA(source='layer:scaled', n_comps=50, mask_var='highly_variable')
+        >>> obj = obj.run_pca(source='layer:scaled', n_comps=50, mask_var='highly_variable')
         """
         from sctidy.dimensionality import run_pca
         result = run_pca(self, source=source, n_comps=n_comps, mask_var=mask_var, key_added=key_added, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def FindNeighbors(self, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False):
+    def build_neighbors(self, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False):
         """Euclidean UMAP-method kNN graph (Scanpy ``pp.neighbors``) built from an explicit reduction,
         never from X. Single-cell data only.
 
@@ -4129,14 +4132,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.FindNeighbors(reduction='pca', n_neighbors=15, n_pcs=30)
+        >>> obj = obj.build_neighbors(reduction='pca', n_neighbors=15, n_pcs=30)
         """
         from sctidy.dimensionality import build_neighbors
         result = build_neighbors(self, reduction=reduction, n_neighbors=n_neighbors, n_pcs=n_pcs, key_added=key_added, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def RunUMAP(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False):
+    def run_umap(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False):
         """Exploratory UMAP (Scanpy ``tl.umap``) on an existing neighbors graph, with random
         initialisation and 200 epochs. Single-cell data only.
 
@@ -4168,14 +4171,14 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> obj = obj.RunUMAP(neighbors_key='neighbors', min_dist=0.3)
+        >>> obj = obj.run_umap(neighbors_key='neighbors', min_dist=0.3)
         """
         from sctidy.dimensionality import run_umap
         result = run_umap(self, neighbors_key=neighbors_key, key_added=key_added, min_dist=min_dist, spread=spread, n_components=n_components, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def FindAllMarkers(self, *, source, groupby, method='seurat', features=None, groups=None,
+    def find_all_markers(self, *, source, groupby, method='seurat', features=None, groups=None,
                        logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None,
                        max_cells_per_ident=None, random_seed=None, min_cells_group=3,
                        return_thresh=None, pseudocount=None, base=None, test=None,
@@ -4259,7 +4262,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> markers = obj.FindAllMarkers(source='layer:lognorm', groupby='celltype', method='seurat', only_pos=True)
+        >>> markers = obj.find_all_markers(source='layer:lognorm', groupby='celltype', method='seurat', only_pos=True)
         """
         from sctidy.sc_markers import find_all_markers
         return find_all_markers(self, source=source, groupby=groupby, method=method,
@@ -4273,7 +4276,7 @@ class ScTidyObject:
             gene_symbol_column=gene_symbol_column)
 
     @single_threaded
-    def RunNicheNet(self, *, source, groupby, receiver, condition_column, condition_oi,
+    def run_nichenet(self, *, source, groupby, receiver, condition_column, condition_oi,
                     condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None,
                     cache_dir=None, expression_pct=0.10, log2_fc_cutoff=0.25, regulation='DE',
                     filter_top_ligands=True, top_n_ligands=30, top_n_targets=200,
@@ -4339,7 +4342,7 @@ class ScTidyObject:
 
         Examples
         --------
-        >>> nichenet = obj.RunNicheNet(source='layer:lognorm', groupby='celltype', receiver='T cell', condition_column='condition', condition_oi='stim', condition_reference='ctrl', species='human', cache_dir='nichenet_cache')
+        >>> nichenet = obj.run_nichenet(source='layer:lognorm', groupby='celltype', receiver='T cell', condition_column='condition', condition_oi='stim', condition_reference='ctrl', species='human', cache_dir='nichenet_cache')
         """
         from sctidy.sc_nichenet import run_nichenet
         return run_nichenet(self, source=source, groupby=groupby, receiver=receiver,
@@ -4350,7 +4353,7 @@ class ScTidyObject:
             top_n_targets=top_n_targets, cutoff_visualization=cutoff_visualization)
 
 
-# AnnData attributes forwarded by ScTidyObject (explicit list; no catch-all
+# AnnData attributes forwarded by sctidy_object (explicit list; no catch-all
 # __getattr__, so typos still raise and AnnData methods are not exposed implicitly).
 _ANNDATA_SETTABLE = ('X', 'obs', 'var', 'layers', 'obsm', 'varm', 'obsp', 'varp', 'uns', 'raw',
                      'obs_names', 'var_names')
@@ -4369,7 +4372,7 @@ def _forwarded(name, settable):
 
 
 for _name in _ANNDATA_SETTABLE + _ANNDATA_READ_ONLY:
-    if _name in vars(ScTidyObject):
-        raise RuntimeError(f'ScTidyObject already defines {_name!r}')
-    setattr(ScTidyObject, _name, _forwarded(_name, _name in _ANNDATA_SETTABLE))
+    if _name in vars(sctidy_object):
+        raise RuntimeError(f'sctidy_object already defines {_name!r}')
+    setattr(sctidy_object, _name, _forwarded(_name, _name in _ANNDATA_SETTABLE))
 del _name

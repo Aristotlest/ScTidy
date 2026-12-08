@@ -1,6 +1,6 @@
 """Standalone table-based pySCENIC-compatible AUCell scoring and GRN inference.
 
-Both run on ScTidy native ports (sctidy._pyscenic_native, sctidy._grn_native);
+Both run on scTidy native ports (sctidy._pyscenic_native, sctidy._grn_native);
 no pySCENIC, arboreto, ctxcore or Dask import is needed.
 """
 import math
@@ -217,7 +217,7 @@ def run_pyscenic_grn(expression, *, tf_names, expression_scale,
     or target filtering is performed. Importance has no regulatory sign and
     is not causal evidence. Empty networks remain empty.
 
-    Runs the ScTidy port of arboreto 0.1.6 GRNBoost2/GENIE3 (one scikit-learn
+    Runs the scTidy port of arboreto 0.1.6 GRNBoost2/GENIE3 (one scikit-learn
     regression per target, ``random_state=random_seed`` for every target) in
     the current process; no Dask scheduler, environment variable or network
     service is used. ``n_jobs``: only 1 is supported in this release;

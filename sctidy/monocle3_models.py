@@ -140,7 +140,7 @@ def fit_monocle3_models(data, model_formula_str, *, source, expression_family='q
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     model_formula_str : required
         One-sided Patsy formula of ``obs`` covariates (e.g. ``'~ x + C(group)'``); only column
         names, ``C()``, ``Q()`` and ``ns(column, df=...)`` are allowed, no formula ``offset()``.

@@ -9,7 +9,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_integration import run_harmony
 
 
@@ -52,14 +52,14 @@ class HarmonyTests(unittest.TestCase):
 
     def test_wrapper_and_inplace(self):
         for wrapped in (False, True):
-            a=fixture(); obj=ScTidyObject(a) if wrapped else a
+            a=fixture(); obj=sctidy_object(a) if wrapped else a
             with patch('sctidy._vendor.harmony.harmony.run_harmony', side_effect=backend):
                 b=run_harmony(obj,batch_column='batch')
                 c=run_harmony(obj,batch_column='batch',inplace=True)
             self.assertIs(c,obj); self.assertIsInstance(b,type(obj))
             if wrapped:
                 with patch('sctidy.sc_integration.run_harmony', return_value='delegated') as m:
-                    self.assertEqual(obj.RunHarmony(batch_column='batch'),'delegated')
+                    self.assertEqual(obj.run_harmony(batch_column='batch'),'delegated')
                     self.assertIs(m.call_args.args[0], obj)
 
     def test_view_and_backed(self):

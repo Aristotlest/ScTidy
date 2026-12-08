@@ -1,9 +1,9 @@
 # clusterProfiler / enrichit / GOSemSim / qvalue / enrichplot ports
 
-ScTidy's over-representation, GO-simplify, GSEA and GSEA-plot routes reproduce the
+scTidy's over-representation, GO-simplify, GSEA and GSEA-plot routes reproduce the
 arithmetic of the clusterProfiler 4.22 family without an R runtime:
 
-| ScTidy module | Upstream behaviour reproduced |
+| scTidy module | Upstream behaviour reproduced |
 | --- | --- |
 | `_ora_stats.py` | enrichit 0.2.7 `ora_gson` + `get_enriched` (engine of `enrichGO`/`enrichKEGG`) |
 | `_qvalue.py` | qvalue 2.46 `pi0est`/`qvalue`; enrichit 0.2.7 `calculate_qvalue` cascade |
@@ -27,7 +27,7 @@ reference environment are reproduced here):
 `Artistic-2.0.txt` and `LGPL-3.txt` are R's copies of these licences. The Free
 Software Foundation lists the Artistic License 2.0 as compatible with the GPL; qvalue's
 unversioned LGPL permits use under LGPL-3, which is compatible with GPL-3. The
-modules are conveyed as part of ScTidy under the terms in the top-level NOTICE.md.
+modules are conveyed as part of scTidy under the terms in the top-level NOTICE.md.
 
 Validation: `tests/test_overrepresentation_oracle.py`,
 `tests/test_regulon_clusterprofiler_oracle.py`, `tests/test_cp_gsea_r_oracle.py`,

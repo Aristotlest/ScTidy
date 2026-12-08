@@ -73,13 +73,13 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     ``qc_flag`` means a non-review fail; ``qc_review`` means a review-only flag
     (high counts are always review-only). ``qc_missing`` records missing values
     only when ``missing='flag'``. Fixed bounds are inclusive; MAD uses the same
-    1.4826 consistency constant and explicit batch column as FilterQC. This
+    1.4826 consistency constant and explicit batch column as filter_qc. This
     function never calls a doublet method.
 
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory) with the metrics in ``obs``. The return type
+        ``AnnData`` or ``sctidy_object`` (in memory) with the metrics in ``obs``. The return type
         matches the input.
     method : default 'mad'
         ``'mad'`` or ``'fixed'``.
@@ -123,7 +123,7 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     >>> from sctidy.sc_qc_flags import flag_sc_qc
     >>> adata = flag_sc_qc(adata, method='mad', batch_column='sample', missing='flag')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
@@ -138,10 +138,10 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     metrics, dirs, logs, fixed = _options(method, thresholds, qc_columns, directions, log_columns,
                                           qc_assay(data))
     review = _review_set(metrics, review_metrics)
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -257,7 +257,7 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     target.uns['sctidy'] = new_root
     if inplace:
         return data
-    return ScTidyObject(target, validate=False) if wrapper else target
+    return sctidy_object(target, validate=False) if wrapper else target
 
 
 @single_threaded
@@ -276,7 +276,7 @@ def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_revie
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory).
+        ``AnnData`` or ``sctidy_object`` (in memory).
     flag_column : default 'qc_flag'
         Existing nonmissing boolean obs column; ``True`` cells are removed.
     review_column : default 'qc_review'
@@ -303,15 +303,15 @@ def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_revie
     >>> from sctidy.sc_qc_flags import filter_flagged_cells
     >>> adata = filter_flagged_cells(adata, exclude_review=False, sample_column='sample')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace),
                         ('exclude_review', exclude_review)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -381,7 +381,7 @@ def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_revie
     else:
         target.uns['sctidy'].pop('qc_filter', None)
     target.uns['sctidy']['qc_flag_filter'] = record
-    warnings.warn('FilterFlaggedCells subsets cells only; inherited graphs and representations '
+    warnings.warn('filter_flagged_cells subsets cells only; inherited graphs and representations '
                   'require reassessment. No result is saved automatically.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     if inplace:
         if wrapper:
@@ -399,7 +399,7 @@ def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_revie
                     if isinstance(value, pd.DataFrame):
                         a.raw.varm[key] = value
         return data
-    return ScTidyObject(target, validate=False) if wrapper else target
+    return sctidy_object(target, validate=False) if wrapper else target
 
 
 def _audit(a, key):
@@ -441,7 +441,7 @@ def summarize_cell_retention(data, *, sample_column=None):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory).
+        ``AnnData`` or ``sctidy_object`` (in memory).
     sample_column : default None
         Existing obs column providing sample labels (also read from recorded audits when present;
         conflicting labels are reported). ``None`` assigns all cells to ``all_cells``; removed
@@ -459,11 +459,11 @@ def summarize_cell_retention(data, *, sample_column=None):
     >>> from sctidy.sc_qc_flags import summarize_cell_retention
     >>> table = summarize_cell_retention(adata, sample_column='sample')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapper = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     _validate(a)
     qc = _audit(a, 'qc_filter')

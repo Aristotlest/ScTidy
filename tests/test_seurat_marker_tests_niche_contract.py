@@ -9,7 +9,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.sc_markers import _minimump, find_all_markers, find_conserved_markers
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.spatial_niche import build_niche_assay
 
 
@@ -34,7 +34,7 @@ def test_find_all_markers_test_selector(test):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         out = find_all_markers(a, source='X', groupby='cl', test=test)
-        facade = ScTidyObject(a).FindAllMarkers(source='X', groupby='cl', test=test)
+        facade = sctidy_object(a).find_all_markers(source='X', groupby='cl', test=test)
     assert list(out.columns) == ['p_value', 'avg_log2_fc', 'pct_1', 'pct_2', 'adjusted_p_value', 'cluster',
                                  'gene_id']
     assert out.attrs['test'].startswith(test)
@@ -153,10 +153,10 @@ def test_build_niche_assay_contract(tmp_path):
     again = build_niche_assay(out, coordinate_key='spatial', groupby='ct', n_neighbors=8,
                               n_niches=3, overwrite=True)
     pd.testing.assert_series_equal(again.obs['niches'], out.obs['niches'])
-    wrapped = ScTidyObject(a.copy())
+    wrapped = sctidy_object(a.copy())
     res = build_niche_assay(wrapped, coordinate_key='spatial', groupby='ct', n_neighbors=8,
                             n_niches=3)
-    assert isinstance(res, ScTidyObject) and 'niches' not in wrapped.adata.obs
+    assert isinstance(res, sctidy_object) and 'niches' not in wrapped.adata.obs
     target = a.copy()
     assert build_niche_assay(target, coordinate_key='spatial', groupby='ct', n_neighbors=8,
                              n_niches=3, inplace=True) is target

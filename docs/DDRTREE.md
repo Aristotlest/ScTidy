@@ -165,7 +165,7 @@ DESCRIPTION (version, date, authors/maintainer, SystemRequirements), MD5, the
 NEWS file name and one URL scheme in `man/DDRTree.Rd` differ. Source snapshots
 were stored outside the package.
 
-Citation (2026-11-30): ScTidy Methods text cites (verified via Crossref 2026-11-30):
+Citation (2026-11-30): scTidy Methods text cites (verified via Crossref 2026-11-30):
 Mao Q, Wang L, Goodison S, et al. Dimensionality reduction via graph structure
 learning. Proceedings of the 21st ACM SIGKDD International Conference on
 Knowledge Discovery and Data Mining, 765-774 (2015). doi:10.1145/2783258.2783309.

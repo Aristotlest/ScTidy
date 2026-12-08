@@ -9,7 +9,7 @@ No runtime R, normalization, SCT, RCTD, graph construction, plotting or saving.
 ## Contract
 
 Explicit `source='X'`, `'layer:<name>'` or `'raw'`; raw has its own feature axis.
-Input is AnnData or ScTidyObject. `features` are nonempty unique exact source IDs.
+Input is AnnData or sctidy_object. `features` are nonempty unique exact source IDs.
 `coordinate_key` names a finite real n×2 obsm matrix; `library_column` must be
 complete. `library` selects exactly one slice; all other libraries are ignored,
 not pooled, including their expression values. At least three selected points,

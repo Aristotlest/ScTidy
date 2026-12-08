@@ -588,7 +588,7 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
     Parameters
     ----------
     data : required
-        AnnData, ``ScTidyObject``, or a trajectory dict containing ``cds`` (one of those objects).
+        AnnData, ``sctidy_object``, or a trajectory dict containing ``cds`` (one of those objects).
         Backed or empty objects are rejected.
     state_to_group : required
         Non-empty mapping from State labels (non-empty strings) to group labels (non-empty
@@ -606,8 +606,8 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
 
     Returns
     -------
-    the updated object of the same kind (AnnData, ``ScTidyObject``, or trajectory dict with updated
-    ``cds``).
+    the updated object of the same kind (AnnData, ``sctidy_object``, or trajectory dict with
+    updated ``cds``).
 
     Examples
     --------
@@ -616,7 +616,7 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
     """
     from copy import deepcopy
     from sctidy.sc_annotation_transfer import _native
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import set_metadata
 
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
@@ -641,8 +641,8 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
     values = [state_to_group.get(s, s if default_group_label is None else default_group_label) for s in states]
     frame = pd.DataFrame({'obs_id': a.obs_names, output_column: values})
     result = set_metadata(a, frame, columns=[output_column], overwrite=overwrite, inplace=inplace)
-    if isinstance(original, ScTidyObject):
-        result = original if inplace else ScTidyObject(result)
+    if isinstance(original, sctidy_object):
+        result = original if inplace else sctidy_object(result)
     if not is_dict:
         return result
     if inplace:

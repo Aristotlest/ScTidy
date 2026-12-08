@@ -1,15 +1,15 @@
-"""Let anndata's h5ad/zarr writers store ``ScTidyDict`` like a plain ``dict`` (private).
+"""Let anndata's h5ad/zarr writers store ``sctidy_dict`` like a plain ``dict`` (private).
 
-anndata picks a writer by the exact value type, so a ``ScTidyDict`` stored in
+anndata picks a writer by the exact value type, so a ``sctidy_dict`` stored in
 ``uns`` (``obj.uns['qc'] = qc``) would raise ``IORegistryError`` in
-``write_h5ad``/``write_zarr``/``sc.write``. :func:`register` adds ``ScTidyDict``
+``write_h5ad``/``write_zarr``/``sc.write``. :func:`register` adds ``sctidy_dict``
 to anndata's IO registry with the ``dict`` encoding and writer, so the file is
 identical to one written from a plain dict and reads back as a plain dict.
 
 The registry is anndata-internal (``anndata._io.specs.registry._REGISTRY``; no
 public API in anndata 0.12). If it is missing or changed, :func:`register`
-warns once and returns False; ``ScTidyObject.write_h5ad`` still works, because
-it writes a checked copy of ``uns`` in which every ``ScTidyDict`` is a ``dict``
+warns once and returns False; ``sctidy_object.write_h5ad`` still works, because
+it writes a checked copy of ``uns`` in which every ``sctidy_dict`` is a ``dict``
 (:func:`plan_h5ad`).
 """
 import sys
@@ -19,12 +19,12 @@ _state = None          # None: not tried; True: registered; False: unavailable
 
 
 def registered():
-    """True once ScTidyDict is registered with anndata's writers."""
+    """True once sctidy_dict is registered with anndata's writers."""
     return _state is True
 
 
 def register():
-    """Register ScTidyDict with anndata's h5ad and zarr writers (idempotent).
+    """Register sctidy_dict with anndata's h5ad and zarr writers (idempotent).
 
     Does nothing until anndata is imported. Returns True when registered.
     """
@@ -37,17 +37,17 @@ def register():
         from anndata._io.specs import methods
         from anndata._io.specs.registry import _REGISTRY
         from anndata.compat import H5Group, ZarrGroup
-        from sctidy.sc_tidy_dict import ScTidyDict
+        from sctidy.sc_tidy_dict import sctidy_dict
         spec = _REGISTRY.write_specs[dict]
         for group in (H5Group, ZarrGroup):
             if (group, dict, frozenset()) not in _REGISTRY.write:
                 raise LookupError(f'no dict writer for {group.__name__}')
-            if (group, ScTidyDict, frozenset()) not in _REGISTRY.write:
-                _REGISTRY.register_write(group, ScTidyDict, spec)(methods.write_mapping)
+            if (group, sctidy_dict, frozenset()) not in _REGISTRY.write:
+                _REGISTRY.register_write(group, sctidy_dict, spec)(methods.write_mapping)
     except Exception as exc:   # anndata internals moved: fall back, never break import
         _state = False
-        warnings.warn(f'could not register ScTidyDict with the anndata writers ({type(exc).__name__}: '
-                      f'{exc}); ScTidyObject.write_h5ad converts ScTidyDict values in uns to dict, '
+        warnings.warn(f'could not register sctidy_dict with the anndata writers ({type(exc).__name__}: '
+                      f'{exc}); sctidy_object.write_h5ad converts sctidy_dict values in uns to dict, '
                       'other writers need dict values', UserWarning, stacklevel=2)
         return False
     _state = True
@@ -235,7 +235,7 @@ def _clean(value, path, plan, writable):
     import pandas as pd
     from pathlib import PurePath
     adata_cls = getattr(sys.modules.get('anndata'), 'AnnData', None)
-    wrapper_cls = getattr(sys.modules.get('sctidy.sc_tidy_object'), 'ScTidyObject', None)
+    wrapper_cls = getattr(sys.modules.get('sctidy.sc_tidy_object'), 'sctidy_object', None)
 
     if value is None or isinstance(value, _LEAF_SCALARS) or isinstance(value, (np.number, np.bool_, np.str_)):
         return value
@@ -382,14 +382,14 @@ def _file_stem(key, used):
 
 
 def write_dict(objects, directory, *, overwrite=False, **kwargs):
-    """Write a ``{str: ScTidyObject | AnnData}`` dict as one h5ad per key plus a manifest."""
+    """Write a ``{str: sctidy_object | AnnData}`` dict as one h5ad per key plus a manifest."""
     import json
     import os
     import secrets
     from pathlib import Path
     import anndata as ad
     from sctidy import __version__
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if not isinstance(overwrite, bool):
         raise TypeError('overwrite must be True or False')
     if not objects:
@@ -397,9 +397,9 @@ def write_dict(objects, directory, *, overwrite=False, **kwargs):
     bad_keys = [k for k in objects if not isinstance(k, str)]
     if bad_keys:
         raise TypeError(f'keys must be strings (they become file names); got {bad_keys!r}')
-    bad = {k: _qualname(v) for k, v in objects.items() if not isinstance(v, (ScTidyObject, ad.AnnData))}
+    bad = {k: _qualname(v) for k, v in objects.items() if not isinstance(v, (sctidy_object, ad.AnnData))}
     if bad:
-        raise TypeError('write_h5ad needs a dict whose values are all ScTidyObject or AnnData; other '
+        raise TypeError('write_h5ad needs a dict whose values are all sctidy_object or AnnData; other '
                         f'values: {bad!r}. Use sctidy.save_session to keep mixed results (plots, tables, '
                         'nested dicts) together.')
     target = Path(directory)
@@ -412,7 +412,7 @@ def write_dict(objects, directory, *, overwrite=False, **kwargs):
     existing = [n for n in [DICT_MANIFEST, *files.values()] if (target / n).exists()]
     if existing and not overwrite:
         raise FileExistsError(f'{target} already holds {existing!r}; pass overwrite=True to replace them')
-    adatas = {k: (v.adata if isinstance(v, ScTidyObject) else v) for k, v in objects.items()}
+    adatas = {k: (v.adata if isinstance(v, sctidy_object) else v) for k, v in objects.items()}
     plans, errors = {}, []
     for key, adata in adatas.items():          # check every object before writing any file
         try:
@@ -454,10 +454,10 @@ def read_dict_manifest(directory):
     path = root / DICT_MANIFEST
     if not path.is_file():
         raise FileNotFoundError(f'{path} not found; read_h5ad_dict reads a directory written by '
-                                'ScTidyDict.write_h5ad (use read_sc_object for one .h5ad file)')
+                                'sctidy_dict.write_h5ad (use read_sc_object for one .h5ad file)')
     manifest = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(manifest, dict) or manifest.get('format') != DICT_FORMAT:
-        raise ValueError(f'{path} is not a ScTidyDict h5ad manifest')
+        raise ValueError(f'{path} is not a sctidy_dict h5ad manifest')
     version = manifest.get('format_version')
     if not isinstance(version, int) or version > DICT_FORMAT_VERSION:
         raise ValueError(f'{path} has format_version {version!r}; this sctidy reads up to '

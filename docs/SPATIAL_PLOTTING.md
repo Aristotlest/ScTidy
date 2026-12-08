@@ -1,6 +1,6 @@
 # Native spatial plotting (R plot-data parity, 2026-11-22)
 
-`sc_spatial_plotting.prepare_seurat_spatial` accepts AnnData or ScTidyObject;
+`sc_spatial_plotting.prepare_seurat_spatial` accepts AnnData or sctidy_object;
 `plot_spatial` consumes the prepared dictionary and returns a plotnine
 plot or native composition. Preparation does not draw, and neither function
 reads/saves files, normalizes values, infers coordinates, or updates an object.

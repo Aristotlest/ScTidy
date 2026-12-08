@@ -1,4 +1,4 @@
-"""Minimal native ctxcore pieces used by ScTidy's pySCENIC-compatible workflow.
+"""Minimal native ctxcore pieces used by scTidy's pySCENIC-compatible workflow.
 
 Ported from ctxcore 0.2.0 (Copyright Bram Van de Sande, Gert Hulselmans and
 contributors; GPL-3.0; see licenses/ctxcore/). Ported: genesig.py

@@ -1,4 +1,4 @@
-"""Tidy verbs (dplyr/Seurat-style) on ScTidyObject metadata: synthetic, pure Python."""
+"""Tidy verbs (dplyr/Seurat-style) on sctidy_object metadata: synthetic, pure Python."""
 import json
 from pathlib import Path
 import warnings
@@ -11,7 +11,7 @@ from scipy import sparse
 
 from sctidy import verbs as tv
 from sctidy.pipeline import exec_pipeline
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.verbs import col_contains, col_ends_with, col_matches, col_starts_with, everything
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,7 +68,7 @@ def a():
 
 @pytest.fixture
 def obj(a):
-    return ScTidyObject(a)
+    return sctidy_object(a)
 
 
 # ----------------------------------------------------------------- access ---
@@ -128,7 +128,7 @@ def test_selectors_resolve_like_tidyselect():
 def test_select_keeps_only_obs_columns(obj, a):
     snap = snapshot(a)
     out = obj.select('sample', col_starts_with('nc'))
-    assert isinstance(out, ScTidyObject) and out is not obj and out.adata is not a
+    assert isinstance(out, sctidy_object) and out is not obj and out.adata is not a
     assert out.meta.columns.tolist() == ['sample', 'nCount_RNA']
     assert out.adata.shape == a.shape
     pd.testing.assert_frame_equal(out.features, a.var)
@@ -253,7 +253,7 @@ def test_filter_inplace_rebinds_wrapper(obj, a):
     assert obj.filter("sample == 's2'", inplace=True) is obj
     assert obj.adata.n_obs == 3 and obj.adata is not a
     assert obj.meta['celltype'].cat.categories.tolist() == ['B', 'T', 'NK', 'unused']
-    # The AnnData originally wrapped is not sliced (wrapper rebinding, as FilterQC).
+    # The AnnData originally wrapped is not sliced (wrapper rebinding, as filter_qc).
     assert_unchanged(a, snap)
 
 
@@ -361,7 +361,7 @@ def test_fetch_metadata_genes_and_embeddings(obj, a):
 def test_fetch_ambiguity_and_errors(a):
     a.obs['NKG7'] = 1.0
     a.obs['umap_1'] = 0.0
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     with pytest.raises(ValueError, match="ambiguous.*'obs:NKG7', 'feature:NKG7'"):
         obj.fetch('NKG7')
     with pytest.raises(ValueError, match="'obs:umap_1', 'embedding:umap_1'"):
@@ -397,26 +397,26 @@ def test_fetch_ambiguity_and_errors(a):
         obj.fetch(['CD3E', ['NKG7']])
     a.uns['sctidy']['defaults'] = {}
     with pytest.raises(ValueError, match='no expression source') as info:
-        ScTidyObject(a).fetch('CD3E')
+        sctidy_object(a).fetch('CD3E')
     message = str(info.value)
     assert "'X'" in message and "'layer:counts'" in message
     assert "obj.fetch('CD3E', source='layer:counts')" in message
-    assert "obj = obj.SetDefaultSource('layer:counts')" in message
-    assert ScTidyObject(a).fetch('sample').shape == (6, 1)   # metadata needs no source
+    assert "obj = obj.set_default_source('layer:counts')" in message
+    assert sctidy_object(a).fetch('sample').shape == (6, 1)   # metadata needs no source
 
 
 def test_fetch_raw_and_ambiguous_embedding_keys(a):
     a.raw = a.copy()
-    obj = ScTidyObject(a[:, ['CD3E', 'NKG7']].copy())
+    obj = sctidy_object(a[:, ['CD3E', 'NKG7']].copy())
     np.testing.assert_array_equal(obj.fetch('GNLY', source='raw')['GNLY'], a.X[:, 3])
     with pytest.raises(KeyError):
         obj.fetch('GNLY', source='X')
     b = make_adata()
     b.obsm['X_UMAP'] = np.zeros((6, 2))
     with pytest.raises(ValueError, match='several embeddings'):
-        ScTidyObject(b).fetch('umap_1')
+        sctidy_object(b).fetch('umap_1')
     b.uns['sctidy']['reductions']['umap'] = 'X_UMAP'          # registered names take precedence
-    assert (ScTidyObject(b).fetch('umap_1')['umap_1'] == 0).all()
+    assert (sctidy_object(b).fetch('umap_1')['umap_1'] == 0).all()
 
 
 # ------------------------------------------------------------------ count ---
@@ -517,15 +517,15 @@ def test_dataframe_inputs(a):
     with pytest.raises(TypeError, match='DataFrame'):
         tv.mutate(frame, x=1, inplace=True)
     for verb in (tv.fetch, tv.subset, tv.select_features):
-        with pytest.raises(TypeError, match='ScTidyObject or AnnData'):
+        with pytest.raises(TypeError, match='sctidy_object or AnnData'):
             verb(frame, 'sample')
 
 
 def test_anndata_inputs_are_wrapped_without_mutation(a):
     snap = snapshot(a)
     out = tv.filter(a, "sample == 's1'")
-    assert isinstance(out, ScTidyObject) and out.adata.n_obs == 3
-    assert isinstance(tv.select(a, 'sample'), ScTidyObject)
+    assert isinstance(out, sctidy_object) and out.adata.n_obs == 3
+    assert isinstance(tv.select(a, 'sample'), sctidy_object)
     assert tv.mutate(a, z=1).meta['z'].tolist() == [1] * 6
     assert tv.fetch(a, 'CD3E').shape == (6, 1)
     assert tv.subset(a, features=['GNLY']).adata.n_vars == 1
@@ -534,7 +534,7 @@ def test_anndata_inputs_are_wrapped_without_mutation(a):
     assert_unchanged(a, snap)
     with pytest.raises(TypeError, match='wrap the AnnData'):
         tv.select(a, 'sample', inplace=True)
-    with pytest.raises(TypeError, match='ScTidyObject or AnnData'):
+    with pytest.raises(TypeError, match='sctidy_object or AnnData'):
         tv.filter([1, 2], 'x')
 
 
@@ -624,7 +624,7 @@ def test_manifest_records_verbs_and_methods():
                  'bind_rows', 'pivot_longer', 'pivot_wider'):
         assert name in public
     assert 'summarize' not in public
-    methods = current['sc_tidy_object']['public']['ScTidyObject']
+    methods = current['sc_tidy_object']['public']['sctidy_object']
     assert 'metadata' in methods['props']
     for name in ('filter', 'arrange', 'select', 'select_features', 'mutate', 'subset', 'fetch',
                  'count', 'group_by', 'summarise', 'distinct', 'rename', 'slice_head', 'slice_sample',

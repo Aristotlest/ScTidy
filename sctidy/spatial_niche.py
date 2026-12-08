@@ -18,7 +18,7 @@ from scipy.spatial import cKDTree
 from sctidy._r_kmeans import r_kmeans
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.sc_annotation_transfer import _candidate, _native
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import _bool, _positive_int
 from sctidy.spatial_banksy import _coordinates  # noqa: F401  (shared helper)
 
@@ -111,7 +111,7 @@ def build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_n
     neighbourhoods are then searched within each library only (no cross-library
     neighbours), while scaling and k-means run once over all cells so that niche
     labels are shared across libraries. Seurat's function handles one FOV at a
-    time; the shared clustering is a ScTidy extension. Neighbour ties at the
+    time; the shared clustering is a scTidy extension. Neighbour ties at the
     ``n_neighbors``-th distance (coincident cells) follow cKDTree order and may
     differ from Seurat's Annoy index, which is approximate in general.
 
@@ -128,7 +128,7 @@ def build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_n
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     coordinate_key : required
         ``obsm`` key of finite real (x, y) coordinates with exactly two columns.
     groupby : required
@@ -159,7 +159,7 @@ def build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_n
 
     Returns
     -------
-    AnnData or ``ScTidyObject`` (same type as input) with categorical ``obs[key_added]``
+    AnnData or ``sctidy_object`` (same type as input) with categorical ``obs[key_added]``
     (``'1'``..``str(n_niches)``), int64 neighbourhood counts and float64 scaled counts in ``obsm``,
     and ``uns[key_added]`` holding labels, k-means centers, ``withinss``, ``size``,
     ``tot_withinss``, ``totss``, ``betweenss``, ``iter``, ``ifault`` and the parameters.
@@ -228,4 +228,4 @@ def build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_n
     target.obsm[count_key] = counts
     target.obsm[scaled_key] = scaled
     target.uns[key_added] = metadata
-    return data if inplace else (ScTidyObject(target) if isinstance(data, ScTidyObject) else target)
+    return data if inplace else (sctidy_object(target) if isinstance(data, sctidy_object) else target)

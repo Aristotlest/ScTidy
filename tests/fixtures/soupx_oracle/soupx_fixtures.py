@@ -6,7 +6,7 @@ from scipy import sparse
 
 
 def fixture_r1():
-    """Fixture of the ScTidy test file A: 8 droplets, 2 captures."""
+    """Fixture of the scTidy test file A: 8 droplets, 2 captures."""
     x = np.array([[8, 2, 0], [2, 8, 0], [1, 9, 0], [9, 1, 0],
                   [1, 19, 0], [9, 11, 0], [18, 2, 0], [2, 18, 0]])
     raw = ad.AnnData(sparse.csr_matrix(x.astype(float)),

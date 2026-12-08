@@ -29,7 +29,7 @@ def compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=2
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     reduction : required
         Reduction name of the embedding used for neighbors (e.g. ``'monocle3_umap'``).
     neighbor_graph : default 'knn'
@@ -156,7 +156,7 @@ def run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         Raw counts to test, ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported).
     reduction : required

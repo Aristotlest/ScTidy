@@ -12,12 +12,12 @@ exactly 100 kept, a type left with exactly 25 cells) and no type above 10000.
   Reference size and per-type counts, raw ``get_cell_type_info`` profiles
   rtol <= 1e-12 (the pre-batch-22 all-cell average differs by > 1e-2).
 * Error conditions (default): a type pushed below 25 cells by the filter (24 and
-  0 cells) and no cell with UMI >= 100 stop R and raise ``ValueError`` in ScTidy.
+  0 cells) and no cell with UMI >= 100 stop R and raise ``ValueError`` in scTidy.
 * Opt-in (``SCTIDY_RUN_R_ORACLES=1``, ~2 min): end to end with the same
   ``set.seed``, full and doublet: identical sigma-fit spots, sigma history and
   final sigma, profiles rtol <= 1e-12, weights atol <= 1e-9, identical doublet
   classes and pairs; and a type above 10000 cells plus a type whose cells are all
-  below 100 UMI: R's downsampling ``droplevels`` drops that type; ScTidy drops it
+  below 100 UMI: R's downsampling ``droplevels`` drops that type; scTidy drops it
   with a RuntimeWarning and matches R's types, profiles and weights.
 """
 import _paths

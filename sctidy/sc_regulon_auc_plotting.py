@@ -100,7 +100,7 @@ def prepare_pyscenic_auc(activity_result, data, *, cell_type_column,
         AUC ``pandas.DataFrame`` (either orientation; exactly one axis must overlap the cell
         barcodes) or a mapping with key ``auc_matrix`` or legacy ``auc_mtx``.
     data : required
-        In-memory ``AnnData`` or ``ScTidyObject`` providing cell metadata in ``obs``.
+        In-memory ``AnnData`` or ``sctidy_object`` providing cell metadata in ``obs``.
     cell_type_column : required
         ``obs`` column with cell groups; matched cells with missing or empty labels are excluded
         with a warning.

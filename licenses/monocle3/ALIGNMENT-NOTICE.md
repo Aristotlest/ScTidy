@@ -22,7 +22,7 @@ The reducedMNN modified core `_monocle3_mnn.py`, including its R-reference
 adaptations, is supplied under GPL-3, preserving the Python source's Artistic
 notices as well. This is not a claim that upstream Python's single Artistic
 label removes the underlying GPL requirements. Combined distribution must
-respect GPL requirements; ScTidy's umbrella notice is not a replacement or a
+respect GPL requirements; scTidy's umbrella notice is not a replacement or a
 legal clearance of the combined distribution. The local wheel contains Python
 source, not only bytecode. No external publication is performed here.
 
@@ -34,8 +34,8 @@ doi:10.1038/nbt.4091. Retain this citation in scientific use.
 ## Modifications / scope
 
 - Explicit cell-by-dimension embedding and new output/result keys; native
-  AnnData / ScTidyObject; copy default and atomic validation before writing.
-- Safe one-sided Patsy formula reuses existing ScTidy validator. No textual
+  AnnData / sctidy_object; copy default and atomic validation before writing.
+- Safe one-sided Patsy formula reuses existing scTidy validator. No textual
   renaming of dotted columns (use Q("name.with.dots")); no column collision.
   Unused categories dropped. Reject no-intercept, NA, nonfinite, rank-deficient
   and zero-residual-df designs. Retain intercept, subtract non-intercept OLS.

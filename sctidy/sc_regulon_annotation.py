@@ -658,7 +658,7 @@ def annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=
                 result = _cp_enrich_go(code, etype[3:], key_type, query, p_cut, q_cut)
             if len(result):
                 found[name] = result
-        # Public boundary: clusterProfiler column names -> ScTidy names (port keeps R names).
+        # Public boundary: clusterProfiler column names -> scTidy names (port keeps R names).
         full_results[etype] = {name: result.rename(columns=PUBLIC_COLUMNS) for name, result in found.items()}
         for name, result in found.items():
             top = result.head(top_n_terms)

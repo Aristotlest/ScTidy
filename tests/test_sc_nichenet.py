@@ -221,8 +221,8 @@ def test_run_nichenet_contract(data, prior, result):
 
 
 def test_scTidy_object_facade(data, prior, result):
-    from sctidy.sc_tidy_object import ScTidyObject
-    out = ScTidyObject(data.copy()).RunNicheNet(prior=prior, **RUN)
+    from sctidy.sc_tidy_object import sctidy_object
+    out = sctidy_object(data.copy()).run_nichenet(prior=prior, **RUN)
     pd.testing.assert_frame_equal(out['ligand_activities'], result['ligand_activities'])
 
 
@@ -364,7 +364,7 @@ def test_plot_ligand_target_heatmap(result):
 
 
 def test_process_table_to_ic_rejects_retired_seurat_columns():
-    # R/Seurat exports keep p_val/p_val_adj; they are not aliases of the ScTidy names.
+    # R/Seurat exports keep p_val/p_val_adj; they are not aliases of the scTidy names.
     lr = pd.DataFrame({'from': ['L'], 'to': ['R']})
     table = pd.DataFrame({'gene_id': ['L', 'R'], 'avg_log2_fc': [1.0, 2.0],
                           'p_val': [0.1, 0.1], 'p_val_adj': [0.2, 0.2]})

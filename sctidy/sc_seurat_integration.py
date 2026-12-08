@@ -423,7 +423,7 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
 
     - ``method='cca'``: CCAIntegration reads the user's ``scale.data`` layer,
       which in the v5 workflow is ``ScaleData`` on the joined layers
-      (``by.layer=FALSE``), i.e. one scaling over all cells. ScTidy computes
+      (``by.layer=FALSE``), i.e. one scaling over all cells. scTidy computes
       exactly that when ``scale_source=None``. If the Seurat scale.data was made
       with ``ScaleData(vars.to.regress=...)``, CCA anchors use the regressed
       values; pass those values with ``scale_source`` (e.g. the
@@ -433,7 +433,7 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
       screen.
     - ``method='rpca'``: RPCAIntegration ignores the user scale.data and runs
       ``ScaleData`` (no regression) then ``RunPCA(npcs=max(dims))`` on each
-      batch separately; ScTidy does the same, with an exact uncentered SVD
+      batch separately; scTidy does the same, with an exact uncentered SVD
       instead of EigenGramPCA. ``scale_source`` must therefore be ``None``.
 
     Exact mode: CCA uses an exact SVD (R: irlba, seed 42, or RSpectra when the
@@ -462,7 +462,7 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned); obs_names must be unique.
+        AnnData or sctidy_object (same type returned); obs_names must be unique.
     source : required
         Explicit nonnegative LogNormalize expression (Seurat ``data`` layer, e.g.
         ``'layer:lognorm'``), never counts.
@@ -539,8 +539,8 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     >>> from sctidy.sc_seurat_integration import run_seurat_integration
     >>> adata = run_seurat_integration(adata, source='layer:lognorm', batch_column='sample', method='rpca', dims=30)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     adata = _native(data)
     _bool(inplace, 'inplace'); _bool(overwrite, 'overwrite')
     _bool(l2_norm, 'l2_norm'); _bool(preserve_order, 'preserve_order')
@@ -726,7 +726,7 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
     target = _target(adata, not inplace)
     uns = dict(target.uns) if inplace else _copy_uns(adata.uns)
     uns['sctidy'] = candidate
-    result = data if inplace else (ScTidyObject(target) if wrapped else target)
+    result = data if inplace else (sctidy_object(target) if wrapped else target)
     target.obsm[key] = output
     target.uns = uns
     return result

@@ -292,7 +292,7 @@ def test_r_random_variates_bitwise(tmp_path, backend):
 # (a) PyDESeq2 alone falls back to the mean trend
 # ---------------------------------------------------------------------------
 @needs_r
-@pytest.mark.xfail(reason='scipy 1.18.0 L-BFGS-B segfault in pydeseq2.dispersion_trend_gamma_glm on this data; scipy 1.15.2 works. Upstream issue, not ScTidy bug.')
+@pytest.mark.xfail(reason='scipy 1.18.0 L-BFGS-B segfault in pydeseq2.dispersion_trend_gamma_glm on this data; scipy 1.15.2 works. Upstream issue, not scTidy bug.')
 def test_a_parametric_trend_where_pydeseq2_falls_back(tmp_path):
     x, n_ctrl = _ds_pyfallback()
     pb = _adata(x, n_ctrl)
@@ -434,7 +434,7 @@ def test_d_cook_refit(tmp_path):
 def _route_stats(label, res, genes, keep):
     """Route columns vs R results() (rtol 1e-10, NaN pattern equal; formerly PyDESeq2, recorded only)."""
     out = res.loc[keep].reset_index(drop=True)
-    # R results() keep DESeq2 names; map them to the ScTidy columns.
+    # R results() keep DESeq2 names; map them to the scTidy columns.
     genes = genes.rename(columns={'baseMean': 'base_mean', 'log2FoldChange': 'log2_fold_change',
                                   'pvalue': 'p_value', 'padj': 'fdr'})
     for name in ('base_mean', 'log2_fold_change', 'stat', 'p_value', 'fdr'):

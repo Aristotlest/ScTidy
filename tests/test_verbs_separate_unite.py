@@ -10,7 +10,7 @@ import pytest
 
 import _paths
 from sctidy import verbs as tv
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def labels():
@@ -78,7 +78,7 @@ def _assert_frame(result, expected):
 def test_separate_matches_tidyr(r_oracle, key, into, kwargs):
     result = tv.separate(labels(), 'id', into, **kwargs)
     expected = dict(r_oracle[key])
-    if key == 'keep':     # tidyr appends the kept column after the new ones; ScTidy keeps it first
+    if key == 'keep':     # tidyr appends the kept column after the new ones; scTidy keeps it first
         expected = {'id': expected.pop('id'), **expected}
     _assert_frame(result, expected)
     assert result.index.equals(labels().index)
@@ -165,7 +165,7 @@ def test_unite_missing_values_text_and_placement():
 def obj():
     obs = pd.DataFrame({'sample': ['s1', 's2', 's1'], 'cond': ['ctrl', 'stim', 'ctrl'],
                         'celltype': pd.Categorical(['T', 'B', 'T'])}, index=['c1', 'c2', 'c3'])
-    return ScTidyObject(ad.AnnData(np.ones((3, 2)), obs=obs)).SetIdents('celltype')
+    return sctidy_object(ad.AnnData(np.ones((3, 2)), obs=obs)).set_idents('celltype')
 
 
 def test_object_unite_then_separate(obj):

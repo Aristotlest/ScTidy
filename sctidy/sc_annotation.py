@@ -67,7 +67,7 @@ def annotate_clusters(data, cluster_column, cluster_annotations, *,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     cluster_column : required
         Existing ``obs`` column with cluster IDs; it is never overwritten.
     cluster_annotations : required
@@ -85,7 +85,7 @@ def annotate_clusters(data, cluster_column, cluster_annotations, *,
 
     Returns
     -------
-    Object of the input type (AnnData or ``ScTidyObject``) with the annotation column added.
+    Object of the input type (AnnData or ``sctidy_object``) with the annotation column added.
 
     Examples
     --------
@@ -93,7 +93,7 @@ def annotate_clusters(data, cluster_column, cluster_annotations, *,
     >>> adata = annotate_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
     """
     from sctidy.sc_annotation_transfer import _native
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
@@ -120,7 +120,7 @@ def annotate_clusters(data, cluster_column, cluster_annotations, *,
         values.append(label)
     frame = pd.DataFrame({'obs_id': a.obs_names, annotation_column: values})
     result = set_metadata(a, frame, columns=[annotation_column], overwrite=overwrite, inplace=inplace)
-    return (data if inplace else ScTidyObject(result)) if isinstance(data, ScTidyObject) else result
+    return (data if inplace else sctidy_object(result)) if isinstance(data, sctidy_object) else result
 
 
 
@@ -141,7 +141,7 @@ def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject``; views are rejected for in-place writes.
+        In-memory AnnData or ``sctidy_object``; views are rejected for in-place writes.
     groupby : required
         Existing ``obs`` column with string group labels or NA (numeric labels are rejected).
     mapping : required
@@ -173,7 +173,7 @@ def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
     >>> from sctidy.sc_annotation import annotate_cells_manual
     >>> adata = annotate_cells_manual(adata, groupby='seurat_louvain_res_0_5', mapping={'0': 'T cells', '1': 'B cells'}, column='celltype_manual', evidence={'0': 'CD3E high', '1': 'MS4A1 high'})
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
@@ -181,10 +181,10 @@ def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
         raise ValueError("unmapped must be 'uncertain', 'na', 'original', or 'error'")
     if not isinstance(uncertain_label, str) or not uncertain_label.strip():
         raise ValueError('uncertain_label must be a nonblank string')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -276,7 +276,7 @@ def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
     result.uns['sctidy'] = new_root
     if inplace:
         return data
-    return ScTidyObject(result, validate=False) if wrapper else result
+    return sctidy_object(result, validate=False) if wrapper else result
 
 
 @single_threaded
@@ -292,7 +292,7 @@ def summarize_celltype_qc(data, *, sample_column, cell_type_column,
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject``.
+        In-memory AnnData or ``sctidy_object``.
     sample_column : required
         ``obs`` column with sample labels.
     cell_type_column : required
@@ -321,13 +321,13 @@ def summarize_celltype_qc(data, *, sample_column, cell_type_column,
     >>> from sctidy.sc_annotation import summarize_celltype_qc
     >>> qc_summary = summarize_celltype_qc(adata, sample_column='sample', cell_type_column='celltype')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if not isinstance(missing, str) or missing not in ('error', 'exclude'):
         raise ValueError("missing must be 'error' or 'exclude'")
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     _validate(a)
     for key in (sample_column, cell_type_column):

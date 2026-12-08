@@ -127,7 +127,7 @@ writeLines(c(r$status, sprintf("%.17g", r$selection$score), r$selection$selected
     np.testing.assert_array_equal(cg.composition_pt_min.to_numpy(float), rcg.composition_pt_min.to_numpy(float))
 
     ss = got['sample_support'][['bin', 'sample_id', 'n_cells']]
-    # R names this column 'sample'; ScTidy output tables use 'sample_id'.
+    # R names this column 'sample'; scTidy output tables use 'sample_id'.
     rss = read('samples.tsv')[['bin', 'sample', 'n_cells']].rename(columns={'sample': 'sample_id'})
     key = ['bin', 'sample_id']
     pd.testing.assert_frame_equal(ss.astype({'sample_id': str}).sort_values(key).reset_index(drop=True),

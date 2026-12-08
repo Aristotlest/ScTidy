@@ -8,7 +8,7 @@ from sctidy._vendor import pyucell as backend
 import pytest
 from scipy import sparse
 
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.ucell_scoring import add_ucell_score, score_ucell_bulk
 
 from _ucell_r_reference import r_rank_matrix, r_ucell_scores
@@ -74,9 +74,9 @@ def test_raw_h5ad_roundtrip_and_official_reuse(tmp_path):
 
 def test_facade_view_inplace_and_record_isolation():
     a = data()
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     out = add_ucell_score(obj, signatures={'s': ['A']}, store_ranks=True)
-    assert isinstance(out, ScTidyObject) and not obj.adata.uns
+    assert isinstance(out, sctidy_object) and not obj.adata.uns
     record = out.adata.uns['ucell_ranks']
     with pytest.warns(UserWarning):
         stored = add_ucell_score(a, signatures={'s': ['A']}, ranks=record, store_ranks=True)

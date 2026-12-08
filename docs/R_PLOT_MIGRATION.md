@@ -198,7 +198,7 @@ These are inventory entries, not completion claims. Check each source's scientif
 Historical, superseded where it conflicts with the paragraph above. The earlier spatial-skip statement and inventory above are historical. This
 batch implements only `plot_spatial.R` via independent
 `sc_spatial_plotting.prepare_seurat_spatial` → `plot_spatial`.
-AnnData/ScTidyObject, explicit x/y coordinate selection and X/raw/layer/obs
+AnnData/sctidy_object, explicit x/y coordinate selection and X/raw/layer/obs
 feature sources, categorical palettes, multiple continuous features, split
 facets, local seeded sampling, stable draw order, display-only squish and full
 nested obs detachment are supported. Invalid rows remain flagged in metadata,

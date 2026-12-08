@@ -85,7 +85,7 @@ def _tri_mean(x):
 
 def _matrix(data, source):
     a = data.adata if hasattr(data, "adata") else data
-    if not isinstance(a, ad.AnnData) or a.isbacked: raise TypeError("data must be an in-memory AnnData or ScTidyObject")
+    if not isinstance(a, ad.AnnData) or a.isbacked: raise TypeError("data must be an in-memory AnnData or sctidy_object")
     if source == "X": x, genes = a.X, a.var_names
     elif source == "raw" and a.raw is not None: x, genes = a.raw.X, a.raw.var_names
     elif isinstance(source, str) and source.startswith("layer:") and source[6:] in a.layers: x, genes = a.layers[source[6:]], a.var_names
@@ -158,7 +158,7 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
     Parameters
     ----------
     data : required
-        In-memory ``AnnData`` or ``ScTidyObject``.
+        In-memory ``AnnData`` or ``sctidy_object``.
     source : required
         Expression matrix to use: ``'X'``, ``'raw'`` or ``'layer:<key>'``. It must be registered
         with kind ``normalized`` or ``log1p_normalized``, and its values must be finite and
@@ -303,7 +303,7 @@ def infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_S
     Parameters
     ----------
     data : required
-        In-memory ``AnnData`` or ``ScTidyObject``, the same data used to build the selection.
+        In-memory ``AnnData`` or ``sctidy_object``, the same data used to build the selection.
     selection : required
         Dict returned by ``select_cellchat_resource``, containing the database tables and metadata,
         provenance, ``signaling_genes`` and ``selected_interactions``. Its cell labels and

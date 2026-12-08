@@ -141,7 +141,7 @@ def get_metadata(adata, *, columns=None):
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``; ``obs`` must not contain a column named ``obs_id``.
+        AnnData or ``sctidy_object``; ``obs`` must not contain a column named ``obs_id``.
     columns : default None
         Unique existing obs column names; ``None`` returns all.
 
@@ -165,7 +165,7 @@ def get_features(adata, *, columns=None):
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``; ``var`` must not contain a column named ``feature_id``.
+        AnnData or ``sctidy_object``; ``var`` must not contain a column named ``feature_id``.
     columns : default None
         Unique existing var column names; ``None`` returns all.
 
@@ -209,7 +209,7 @@ def get_embedding(adata, key):
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     key : required
         Exact existing obsm key (e.g. ``'X_umap'``) holding a 2-D ndarray or DataFrame.
 
@@ -236,7 +236,7 @@ def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` (uses the raw feature axis).
     obs_ids : default None
@@ -291,7 +291,7 @@ def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     obs_columns : default None
         Obs columns to include as ``obs:<name>``; ``None`` includes no metadata.
     feature_ids : default None
@@ -363,7 +363,7 @@ def subset(adata, *, obs_ids=None, feature_ids=None):
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     obs_ids : default None
         Nonempty unique existing obs IDs; ``None`` keeps all (original order).
     feature_ids : default None
@@ -371,7 +371,7 @@ def subset(adata, *, obs_ids=None, feature_ids=None):
 
     Returns
     -------
-    New object of the input type (``AnnData`` or ``ScTidyObject``).
+    New object of the input type (``AnnData`` or ``sctidy_object``).
 
     Examples
     --------
@@ -476,7 +476,7 @@ def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=Fa
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject`` (backed objects rejected; views require ``inplace=False``).
+        AnnData or ``sctidy_object`` (backed objects rejected; views require ``inplace=False``).
     table : required
         ``pandas.DataFrame`` containing ``id_column`` with unique IDs that all exist in obs_names.
     columns : default None
@@ -493,7 +493,7 @@ def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=Fa
 
     Returns
     -------
-    Object of the input type (``AnnData`` or ``ScTidyObject``) with updated ``obs`` (a copy unless
+    Object of the input type (``AnnData`` or ``sctidy_object``) with updated ``obs`` (a copy unless
     ``inplace=True``).
 
     Examples
@@ -545,7 +545,7 @@ def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
     Parameters
     ----------
     adata : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     groupby : required
         Existing obs column whose values are looked up.
     mapping : required
@@ -563,7 +563,7 @@ def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
 
     Returns
     -------
-    Object of the input type (``AnnData`` or ``ScTidyObject``) with the annotation column (a copy
+    Object of the input type (``AnnData`` or ``sctidy_object``) with the annotation column (a copy
     unless ``inplace=True``).
 
     Examples
@@ -606,9 +606,9 @@ def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=Fal
     Parameters
     ----------
     parent : required
-        AnnData or ``ScTidyObject`` receiving the columns.
+        AnnData or ``sctidy_object`` receiving the columns.
     child : required
-        AnnData or ``ScTidyObject`` whose obs IDs are a subset of the parent's.
+        AnnData or ``sctidy_object`` whose obs IDs are a subset of the parent's.
     columns : required
         Unique existing child obs columns to transfer.
     overwrite : default False
@@ -618,8 +618,8 @@ def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=Fal
 
     Returns
     -------
-    Parent of the input type (``AnnData`` or ``ScTidyObject``) with the transferred columns (a copy
-    unless ``inplace=True``).
+    Parent of the input type (``AnnData`` or ``sctidy_object``) with the transferred columns (a
+    copy unless ``inplace=True``).
 
     Examples
     --------
@@ -637,13 +637,13 @@ def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=Fal
 
 
 def _writable_object(data, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if type(inplace) is not bool:
         raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _validate(a)
     if a.isbacked:
         raise ValueError('backed writes rejected; explicitly call to_memory() first')
@@ -654,12 +654,12 @@ def _writable_object(data, inplace):
 
 def _finish_write(data, a, wrapped, inplace, write):
     """Write results into the input (inplace) or a detached same-type copy."""
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     target = a if inplace else a.copy()
     if not inplace:
         _detach_target_metadata(target)
         target.obs = _copy_metadata(a.obs)
     write(target)
     if wrapped:
-        return data if inplace else ScTidyObject(target, validate=False)
+        return data if inplace else sctidy_object(target, validate=False)
     return target

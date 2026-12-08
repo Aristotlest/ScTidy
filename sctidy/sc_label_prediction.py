@@ -11,7 +11,7 @@ from sklearn.neighbors import NearestNeighbors
 
 from sctidy.sc_annotation_transfer import _native, _candidate
 from sctidy.sc_integration import _copy_uns
-from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping
+from sctidy.sc_tidy_object import sctidy_object, _record, _mapping
 from sctidy.single_cell import _ids, _validate, _columns, get_expression, set_metadata
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
@@ -98,9 +98,9 @@ def predict_cell_labels(reference, query, *, label_column, reference_source,
     Parameters
     ----------
     reference : required
-        Reference AnnData or ``ScTidyObject`` (in memory).
+        Reference AnnData or ``sctidy_object`` (in memory).
     query : required
-        Query AnnData or ``ScTidyObject`` (in memory).
+        Query AnnData or ``sctidy_object`` (in memory).
     label_column : required
         Reference ``obs`` column with at least two classes (non-blank strings or integers).
     reference_source : required
@@ -282,7 +282,7 @@ def apply_cell_label_prediction(data, predictions, *, prefix='label_prediction_'
     Parameters
     ----------
     data : required
-        Target AnnData or ``ScTidyObject``; prediction IDs must cover its cells exactly.
+        Target AnnData or ``sctidy_object``; prediction IDs must cover its cells exactly.
     predictions : required
         Unmodified result of ``predict_cell_labels`` (including its ``attrs`` provenance).
     prefix : default 'label_prediction_'
@@ -326,7 +326,7 @@ def apply_cell_label_prediction(data, predictions, *, prefix='label_prediction_'
     candidate.obs = candidate.obs.drop(columns=[n for n in names if n in candidate.obs])
     set_metadata(candidate, table, overwrite=False, allow_partial=False, inplace=True)
     candidate.obs = _copy_uns(candidate.obs)
-    result = ScTidyObject(candidate) if isinstance(data, ScTidyObject) else candidate
+    result = sctidy_object(candidate) if isinstance(data, sctidy_object) else candidate
     if inplace:
         a.obs = candidate.obs
         return data
@@ -360,7 +360,7 @@ def _mapping_guard(limit, *sizes):
 def _mapping_expression(value, source, genes, expression_scale):
     if expression_scale != 'log_normalized':
         raise ValueError("explicit expression_scale='log_normalized' is required; no normalization is performed")
-    a = value.adata if isinstance(value, ScTidyObject) else value
+    a = value.adata if isinstance(value, sctidy_object) else value
     _validate(a)
     if a.isbacked:
         raise ValueError('backed data unsupported; call .to_memory() explicitly')
@@ -406,7 +406,7 @@ def fit_reference_mapping(reference, *, label_column, source, genes, expression_
     Parameters
     ----------
     reference : required
-        Reference AnnData or ``ScTidyObject`` (in memory, not backed).
+        Reference AnnData or ``sctidy_object`` (in memory, not backed).
     label_column : required
         Reference ``obs`` column with non-missing labels and at least two classes.
     source : required
@@ -442,7 +442,7 @@ def fit_reference_mapping(reference, *, label_column, source, genes, expression_
         raise ValueError('random_seed must be <= 2**32 - 1')
     limit = _mapping_integer(max_dense_bytes, 'max_dense_bytes')
     # Guard before slicing dense inputs as well as before sparse conversion.
-    a = reference.adata if isinstance(reference, ScTidyObject) else reference
+    a = reference.adata if isinstance(reference, sctidy_object) else reference
     _validate(a)
     n, p = a.n_obs, len(genes)
     _mapping_guard(limit, 8 * (6*n*p + 4*min(n, p)**2 + n*n_components + p*n_components))
@@ -495,7 +495,7 @@ def map_query_labels(query, *, reference_model, source, expression_scale, k=15,
     Parameters
     ----------
     query : required
-        Query AnnData or ``ScTidyObject`` containing all model genes.
+        Query AnnData or ``sctidy_object`` containing all model genes.
     reference_model : required
         Result dict of ``fit_reference_mapping``.
     source : required
@@ -537,7 +537,7 @@ def map_query_labels(query, *, reference_model, source, expression_scale, k=15,
     nref, dims = m['reference_embedding'].shape
     if k > nref:
         raise ValueError('k exceeds reference rows')
-    a = query.adata if isinstance(query, ScTidyObject) else query
+    a = query.adata if isinstance(query, sctidy_object) else query
     _validate(a)
     n, p = a.n_obs, len(m['genes'])
     # Include output embedding, selected dense slice, batches and per-row neighbor work.

@@ -16,7 +16,7 @@ All four pinned synthetic fixture directories (public design, sampling,
 glmGamPoi stages, Cox-Reid grid) were regenerated under 0.4.3 / 1.26.0 with
 the earlier oracle scripts (only the version guard changed).
 
-Called from user code, every public `sctransform_*` entry returns its one copied result as a `ScTidyObject` (AnnData input included); "AnnData" below refers to the wrapped object, reachable as `result.adata`.
+Called from user code, every public `sctransform_*` entry returns its one copied result as a `sctidy_object` (AnnData input included); "AnnData" below refers to the wrapped object, reachable as `result.adata`.
 
 ## Batch implementation partition 1 (private, not a public capability)
 
@@ -657,7 +657,7 @@ glmGamPoi is not invariant to cell order (sequential sums, Newton and `nlminb`
 stopping rules). On the 16 x 20 synthetic fixture of
 `tests/test_spatial_sct_glmgampoi.py`, R's overdispersions move by up to 1.4e-7
 (relative) under a cell permutation; the port reproduces both orders bitwise. Gene
-order within a bin does not change the result. ScTidy SCT results therefore depend
+order within a bin does not change the result. scTidy SCT results therefore depend
 on cell order, as R's do: on that fixture the Pearson residuals of the two orders
 differ by up to 5e-9 (absolute; median 7e-11), and corrected
 counts are identical; the permutation tests compare each order with live R on the
@@ -677,7 +677,7 @@ rowMeans(Mu)/1e-4) with the final Mu, as before.
 Poisson rules after fitting (`get_model_pars`, `reg_model_pars`): theta becomes Inf
 where theta_mm/theta_mle = mean^2/(var - mean)/theta < 1e-3. Pinned R selects these
 genes with `rownames(model_pars[mask, ])`. With exactly one hit, R drops the matrix
-to a vector whose rownames are NULL, and no gene is changed. ScTidy reproduces this
+to a vector whose rownames are NULL, and no gene is changed. scTidy reproduces this
 in the regularized, unregularized and batch paths: a single hit keeps its finite
 theta, two or more hits all become Inf. The facade takes mean and variance from
 R's `rowMeans`/`row_var` arithmetic (`_sct_sampling._r_row_stats`). A gene whose
@@ -689,11 +689,11 @@ their sum-of-squares variance.
 
 `run_sctransform(data, *, source, library_column=None, ...)` reproduces Seurat 6.0.1
 `SCTransform(object, assay, vst.flavor = "v2")` for one counts layer (sctransform
-0.4.3, glmGamPoi 1.26.0 as reference). It is also `ScTidyObject.SCTransform`.
+0.4.3, glmGamPoi 1.26.0 as reference). It is also `sctidy_object.run_sctransform`.
 Every default was read from the R 4.6.2 sources (`SCTransform.StdAssay`,
 `SCTransform.default`, `FetchResidualSCTModel`, `vst`, Seurat `src/sctransform.cpp`):
 
-| Seurat / sctransform argument | ScTidy argument | Default |
+| Seurat / sctransform argument | scTidy argument | Default |
 |---|---|---|
 | `ncells` (vst `n_cells = min(ncells, ncol)`) | `n_cells` | 5000 |
 | vst `n_genes` | `n_genes` | 2000 |

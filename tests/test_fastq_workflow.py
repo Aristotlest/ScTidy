@@ -72,7 +72,7 @@ def test_plan_pairs_many_lanes_count_only_and_no_writes(tmp_path):
     assert not {'gtf','repeat_mask','loom_dir','samtools_threads','samtools_memory_mb','velocity_enabled'} & set(p)
     assert not out.exists() and 'shell' not in p
     same = execute_cellranger_workflow(p)
-    assert same == p and type(same).__name__ == 'ScTidyDict'
+    assert same == p and type(same).__name__ == 'sctidy_dict'
 
 
 def test_bad_prefix_and_legacy_names_rejected(tmp_path):
@@ -190,7 +190,7 @@ def test_execute_prechecks_tools_before_count(tmp_path,monkeypatch):
 
 
 def test_cellranger_backend_single_count_mock_and_explicit_save(tmp_path,monkeypatch):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     fq,ref=setup_paths(tmp_path)
     original=synthetic_cellranger(tmp_path/'fixtures')
     target=tmp_path/'out/S1'; seen=[]
@@ -203,7 +203,7 @@ def test_cellranger_backend_single_count_mock_and_explicit_save(tmp_path,monkeyp
     monkeypatch.setattr(fw.shutil,'which',lambda tool:sys.executable)
     monkeypatch.setattr(fw.subprocess,'run',execute)
     obj=fw.fastq_to_object('S1',fq,ref,tmp_path/'out',backend='cellranger',output_h5ad=tmp_path/'result.h5ad',memory_gb=64,run=True)
-    assert isinstance(obj,ScTidyObject) and [x[1] for x in seen]==['count']
+    assert isinstance(obj,sctidy_object) and [x[1] for x in seen]==['count']
     a=obj.adata
     assert a.shape==(2,2) and set(a.layers)=={'counts'}
     assert not {'spliced','unspliced','ambiguous'} & set(a.layers)
@@ -295,7 +295,7 @@ def test_cellranger_failure_still_redacts(tmp_path,monkeypatch):
 
 
 def test_import_cellranger_result_raw_pairs_with_filtered_for_ambient_rna(tmp_path):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.sc_ambient_rna import estimate_ambient_profile, correct_ambient_counts
     extra=('ab1','CD3','Antibody Capture')
     run=synthetic_cellranger(tmp_path,extra_feature=extra); raw_dir=add_raw_matrix(run,extra_feature=extra)
@@ -304,7 +304,7 @@ def test_import_cellranger_result_raw_pairs_with_filtered_for_ambient_rna(tmp_pa
         cells=fw.import_cellranger_result(run,sample_id='S1',matrix='filtered')
     with pytest.warns(UserWarning,match='non-Gene Expression'):
         droplets=fw.import_cellranger_result(str(run),sample_id='S1',matrix='raw')
-    assert isinstance(cells,ScTidyObject) and isinstance(droplets,ScTidyObject)
+    assert isinstance(cells,sctidy_object) and isinstance(droplets,sctidy_object)
     c,r=cells.adata,droplets.adata
     assert r.obs_names.tolist()==[f'S1:{b}' for b in RAW_BARCODES]
     assert r.obs['original_barcode'].tolist()==list(RAW_BARCODES) and set(r.obs['sample_id'])=={'S1'}

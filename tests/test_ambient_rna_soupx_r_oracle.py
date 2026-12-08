@@ -1,6 +1,6 @@
 """Opt-in black-box oracle against unmodified R SoupX (CRAN 1.6.2).
 
-The ScTidy ambient-RNA module is a clean-room reimplementation; R is used only
+The scTidy ambient-RNA module is a clean-room reimplementation; R is used only
 as a black box.  Only exported SoupX functions are called (scripts in
 tests/fixtures/soupx_oracle/) on seeded synthetic fixtures; no SoupX source is
 read.  Comparisons O1-O7 follow docs/cleanroom/soupx/SPEC.md section 3.2.
@@ -251,7 +251,7 @@ def test_o5_markers(data):
         shared = py.index.intersection(rq.index)
         n_shared += len(shared)
         worst_t = max(worst_t, np.abs(py.loc[shared, 'tfidf'] - rq.loc[shared, 'tfidf']).max())
-        # ScTidy fdr = SoupX qval (both BH); R side keeps its own column name.
+        # scTidy fdr = SoupX qval (both BH); R side keeps its own column name.
         worst_q = max(worst_q, np.abs(py.loc[shared, 'fdr'] - rq.loc[shared, 'qval']).max())
     _record(f'{name}.O5', n_shared_pairs=n_shared, max_tfidf_diff=worst_t,
             max_qval_diff=worst_q, r_columns=list(qm.columns),
@@ -346,7 +346,7 @@ def _probe(d, settings):
 
 def test_rho_grid_and_mode_floor(data):
     """DECISIONS 9: R reports rho on a 0.001 grid within contaminationRange=c(0.01, 0.8);
-    ScTidy searches [0, 0.8] continuously (deviation)."""
+    scTidy searches [0, 0.8] continuously (deviation)."""
     name, D = data
     if name == 'R1':
         pytest.skip('R1 has a single cluster per capture')
@@ -408,7 +408,7 @@ def test_soup_quantile_filter_strict_like_r(work):
 
 def test_max_markers_rule(data):
     """R's fit$markersUsed holds every gene with tf-idf > tfidfMin whatever maxMarkers or
-    soupQuantile; the estimate itself responds to maxMarkers.  ScTidy reports the same
+    soupQuantile; the estimate itself responds to maxMarkers.  scTidy reports the same
     gene set (tfidf > tfidf_min) and caps the quantile-filtered selection by tf-idf rank."""
     name, D = data
     if name == 'R1':

@@ -19,7 +19,7 @@ from sctidy.sc_features import annotate_sc_features
 from sctidy.sc_qc import calculate_qc, calculate_gene_qc, calculate_qc_metrics
 from sctidy.sc_qc_filter import filter_qc
 from sctidy.sc_markers import find_all_markers
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -49,28 +49,28 @@ def last_function(adata):
 
 
 PAIRS = [
-    (annotate_sc_features, 'AnnotateScFeatures', {'species': 'human', 'from_type': 'SYMBOL'}),
-    (calculate_qc, 'CalculateQC', {'source': 'layer:counts'}),
-    (calculate_gene_qc, 'CalculateGeneQC', {'source': 'layer:counts'}),
-    (calculate_qc_metrics, 'CalculateQCMetrics', {'source': 'layer:counts'}),
-    (filter_qc, 'FilterQC', {'method': 'fixed', 'thresholds': {'nCount_RNA': (1, None)}}),
-    (w.normalize_log1p, 'NormalizeData', {'source': 'layer:counts'}),
-    (w.select_highly_variable, 'FindVariableFeatures',
+    (annotate_sc_features, 'annotate_sc_features', {'species': 'human', 'from_type': 'SYMBOL'}),
+    (calculate_qc, 'calculate_qc', {'source': 'layer:counts'}),
+    (calculate_gene_qc, 'calculate_gene_qc', {'source': 'layer:counts'}),
+    (calculate_qc_metrics, 'calculate_qc_metrics', {'source': 'layer:counts'}),
+    (filter_qc, 'filter_qc', {'method': 'fixed', 'thresholds': {'nCount_RNA': (1, None)}}),
+    (w.normalize_log1p, 'normalize_log1p', {'source': 'layer:counts'}),
+    (w.select_highly_variable, 'select_highly_variable',
      {'source': 'layer:lognorm', 'flavor': 'seurat', 'n_top_genes': 10}),
-    (d.run_pca, 'RunPCA', {'source': 'layer:lognorm', 'n_comps': 3, 'random_seed': 29}),
-    (d.build_neighbors, 'FindNeighbors', {'reduction': 'pca', 'n_neighbors': 5, 'random_seed': 29}),
-    (d.run_umap, 'RunUMAP', {'neighbors_key': 'neighbors', 'random_seed': 29}),
+    (d.run_pca, 'run_pca', {'source': 'layer:lognorm', 'n_comps': 3, 'random_seed': 29}),
+    (d.build_neighbors, 'build_neighbors', {'reduction': 'pca', 'n_neighbors': 5, 'random_seed': 29}),
+    (d.run_umap, 'run_umap', {'neighbors_key': 'neighbors', 'random_seed': 29}),
 ]
 
 
 @pytest.fixture(scope='module')
 def stages():
     a = fixture()
-    annotated = a.AnnotateScFeatures(species='human', from_type='SYMBOL')
-    qc = annotated.CalculateQC(source='layer:counts')
-    normalized = qc.NormalizeData(source='layer:counts')
-    pca = normalized.RunPCA(source='layer:lognorm', n_comps=3, random_seed=29)
-    graph = pca.FindNeighbors(reduction='pca', n_neighbors=5, random_seed=29)
+    annotated = a.annotate_sc_features(species='human', from_type='SYMBOL')
+    qc = annotated.calculate_qc(source='layer:counts')
+    normalized = qc.normalize_log1p(source='layer:counts')
+    pca = normalized.run_pca(source='layer:lognorm', n_comps=3, random_seed=29)
+    graph = pca.build_neighbors(reduction='pca', n_neighbors=5, random_seed=29)
     return [a, annotated, annotated, annotated, qc, qc, normalized, normalized, pca, graph]
 
 
@@ -78,30 +78,30 @@ def stages():
 def test_facade_real_copy_inplace_and_default_signature(index, stages):
     func, method, options = PAIRS[index]
     fparams = dict(list(inspect.signature(func).parameters.items())[1:])
-    mparams = dict(list(inspect.signature(getattr(ScTidyObject, method)).parameters.items())[1:])
+    mparams = dict(list(inspect.signature(getattr(sctidy_object, method)).parameters.items())[1:])
     assert fparams == mparams
     base = stages[index].adata.copy()
     old = base.copy()
     # Newer annotation/QC APIs accept the wrapper directly; others are native-only.
     direct = func(base, **options)
-    direct = direct.adata if isinstance(direct, ScTidyObject) else direct   # boundary-wrapped APIs
-    wrapped = getattr(ScTidyObject(base), method)(**options)
-    assert isinstance(wrapped, ScTidyObject)
+    direct = direct.adata if isinstance(direct, sctidy_object) else direct   # boundary-wrapped APIs
+    wrapped = getattr(sctidy_object(base), method)(**options)
+    assert isinstance(wrapped, sctidy_object)
     assert wrapped.adata is not base
     assert_equal(without_history(direct), without_history(wrapped.adata))
     assert last_function(direct) == func.__name__
-    assert last_function(wrapped.adata) == f'ScTidyObject.{method}'
+    assert last_function(wrapped.adata) == f'sctidy_object.{method}'
     assert_equal(base, old)
-    target = ScTidyObject(base.copy())
+    target = sctidy_object(base.copy())
     old_native = target.adata
     returned = getattr(target, method)(**options, inplace=True)
     assert returned is target
-    if method != 'FilterQC':
+    if method != 'filter_qc':
         assert target.adata is old_native
     else:
         assert target.adata is not old_native  # documented wrapper replacement
     assert_equal(without_history(direct), without_history(target.adata))
-    assert last_function(target.adata) == f'ScTidyObject.{method}'
+    assert last_function(target.adata) == f'sctidy_object.{method}'
 
 
 @pytest.mark.parametrize('func,method,options', PAIRS)
@@ -140,7 +140,7 @@ def test_marker_facade_seed_subsampling_and_readonly(stages):
     before = obj.adata.copy()
     for seed in (7, 31):
         with patch.object(sc.tl, 'rank_genes_groups', wraps=sc.tl.rank_genes_groups) as real:
-            first = obj.FindAllMarkers(source='layer:lognorm', groupby='group', method='scanpy',
+            first = obj.find_all_markers(source='layer:lognorm', groupby='group', method='scanpy',
                                        max_cells_per_ident=10, random_seed=seed)
         assert real.call_args.kwargs['random_state'] == seed
         second = find_all_markers(obj, source='layer:lognorm', groupby='group', method='scanpy',
@@ -172,7 +172,7 @@ def test_raw_axis_exception_and_error_nonmutation(stages):
             func(a, source='raw', **options)
         assert_equal(a, before)
     with pytest.raises(ValueError):
-        ScTidyObject(a).NormalizeData(source='layer:counts', layer='counts', overwrite=True, inplace=True)
+        sctidy_object(a).normalize_log1p(source='layer:counts', layer='counts', overwrite=True, inplace=True)
     assert_equal(a, before)
 
 

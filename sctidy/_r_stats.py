@@ -1,4 +1,4 @@
-"""R base/stats numerical semantics shared across ScTidy (private).
+"""R base/stats numerical semantics shared across scTidy (private).
 
 One canonical copy of small R numerics that several modules reproduce:
 ``p.adjust`` (stats), ``quantile(type = 7)`` (stats), and ``sum``/``mean``

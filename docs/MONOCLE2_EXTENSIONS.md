@@ -1,11 +1,11 @@
-# Monocle 2 extensions (ScTidy extensions, not Monocle 2 behavior)
+# Monocle 2 extensions (scTidy extensions, not Monocle 2 behavior)
 
-The five functions on this page are features that ScTidy **adds on top of** the Monocle 2 port. They are kept separate from the ported part:
+The five functions on this page are features that scTidy **adds on top of** the Monocle 2 port. They are kept separate from the ported part:
 
 - The code lives in separate `sctidy/monocle2_ext_*.py` modules (shared helpers are in `sctidy/_monocle2_ext_common.py`).
 - They only call ported functions (`fit_monocle2_trajectory`, `build_monocle2_branch_dataset`, `run_monocle2_branch_test`; the sample-level test calls the same edgeR/limma port as `run_bulk_limma`). They do not modify the ported algorithms and do not change the defaults or outputs of the ported functions.
 - They have **no R oracle**: Monocle 2 has no matching feature. Tests use only synthetic data with known truth (`tests/_monocle2_ext_synthetic.py`: a negative binomial count tree with two bifurcations, plus a signal-free noise dataset of the same shape).
-- `diagnostics['extension']` of each result (`uns[key]['extension']` in AnnData) carries the same statement: this is a ScTidy extension; the diagnostic values describe only this run and cannot prove that a biological trajectory exists.
+- `diagnostics['extension']` of each result (`uns[key]['extension']` in AnnData) carries the same statement: this is a scTidy extension; the diagnostic values describe only this run and cannot prove that a biological trajectory exists.
 
 The contract of the ported part is in [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_CORE.md).
 
@@ -91,7 +91,7 @@ Keys written:
 
 Behavior:
 
-- Default `inplace=False` returns a copy; `inplace=True` modifies and returns the original object. ScTidyObject is also accepted.
+- Default `inplace=False` returns a copy; `inplace=True` modifies and returns the original object. sctidy_object is also accepted.
 - Cells not in the trajectory get NaN or missing values.
 - No key that is already in use is overwritten; choose a new `key_added`.
 - The trajectory is not recomputed.

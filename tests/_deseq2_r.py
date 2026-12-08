@@ -19,7 +19,7 @@ import _oracle
 
 PKG = {'DESeq2': '1.54.0'}
 STATS = ['base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr']
-# R DESeq2 results() names -> ScTidy output column names (R output keeps its own names).
+# R DESeq2 results() names -> scTidy output column names (R output keeps its own names).
 R_TO_API = {'baseMean': 'base_mean', 'log2FoldChange': 'log2_fold_change', 'lfcSE': 'lfc_se',
             'pvalue': 'p_value', 'padj': 'fdr'}
 

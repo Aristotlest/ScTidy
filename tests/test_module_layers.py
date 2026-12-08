@@ -1,10 +1,10 @@
-"""Import direction between the five ScTidy layers (static AST check, no imports executed).
+"""Import direction between the five scTidy layers (static AST check, no imports executed).
 
 Layers, lowest first: ``core`` (types, tables, IO, shared R numerics) -> ``analysis`` and
 ``plotting`` (platform-independent statistics and figures; plotting may use analysis) ->
 ``sc`` (single cell) -> ``spatial``. A module may import only from its own or a lower layer.
 Modules not listed below are ``sc``. Function-level (lazy) imports follow the same rule except
-for the entries of ``ALLOWED_UPWARD``: methods of the shared ``ScTidyObject``/``ScTidyDict``
+for the entries of ``ALLOWED_UPWARD``: methods of the shared ``sctidy_object``/``sctidy_dict``
 object and the unified read/FASTQ entry points, which dispatch to higher layers on demand.
 See docs/MODULE_LAYERS.md.
 """

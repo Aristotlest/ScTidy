@@ -297,7 +297,7 @@ def run_overrepresentation_analysis(
     marker gene symbols emit a UserWarning (never switched automatically).
     The ``gene_symbols`` column (after ``genes``) holds the offline
     ENTREZID-to-SYMBOL labels of ``add_enrichment_gene_symbols``; it is a
-    ScTidy addition, not part of the clusterProfiler result.
+    scTidy addition, not part of the clusterProfiler result.
     See docs/OVERREPRESENTATION.md for universe, qvalue and simplify semantics.
 
     Parameters
@@ -349,7 +349,7 @@ def run_overrepresentation_analysis(
     ``adjusted_p_value``, ``q_value``, ``genes``, ``gene_symbols``, ``overlap``, ``gene_set_size``,
     ``query_size``, ``background_size``, ``cluster`` (clusterProfiler ``ID``, ``Description``,
     ``GeneRatio``, ``BgRatio``, ``geneID``, ``Count``, ``SetSize``, ``DESize``, ``UniverseSize``,
-    renamed at the public boundary; ``gene_symbols`` is a ScTidy addition holding the
+    renamed at the public boundary; ``gene_symbols`` is a scTidy addition holding the
     ``add_enrichment_gene_symbols`` labels of ``genes``); KEGG prepends ``category``,
     ``subcategory`` (live KEGG BRITE br08901 labels), GO with ``ontology='ALL'`` prepends
     ``ontology``. Empty results keep the same columns.
@@ -454,7 +454,7 @@ def run_overrepresentation_analysis(
             results.append(result)
     out = pd.concat(results,ignore_index=True)[columns] if results else pd.DataFrame(columns=columns)
     out = out.rename(columns=PUBLIC_COLUMNS)
-    # Default ScTidy column (not in clusterProfiler): ENTREZID -> SYMBOL labels right after genes.
+    # Default scTidy column (not in clusterProfiler): ENTREZID -> SYMBOL labels right after genes.
     out = add_enrichment_gene_symbols(out, species=species)
     order = list(out.columns[:-1])
     order.insert(order.index('genes') + 1, 'gene_symbols')

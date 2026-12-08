@@ -110,7 +110,7 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells by genes; only finite nonnegative expression is accepted.
     signatures : mapping
         Nonempty module-name to gene-sequence mapping. For R's single ``genes``
@@ -149,7 +149,7 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
 
     Returns
     -------
-    AnnData or ScTidyObject
+    AnnData or sctidy_object
         Same supported type as input, with score columns in obs. Returns a copy
         by default, or the original data when inplace=True; never returns None.
 
@@ -173,7 +173,7 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
     >>> from sctidy.ucell_scoring import add_ucell_score
     >>> adata = add_ucell_score(adata, signatures={'Tcell': ['CD3E', 'CD3D', 'CD2'], 'Bcell': ['MS4A1', 'CD79A', 'CD19']}, source='layer:counts')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy._vendor import pyucell
 
     if type(store_ranks) is not bool:
@@ -270,7 +270,7 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
             'schema_version': 1,
         }
     if wrapped:
-        return data if inplace else ScTidyObject(target, validate=False)
+        return data if inplace else sctidy_object(target, validate=False)
     return target
 
 

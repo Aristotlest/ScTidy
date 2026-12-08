@@ -21,7 +21,7 @@ CASES = {'balanced_1se': ('1se', True), 'unbalanced_min': ('min', False)}
 
 def _data():
     d = pd.read_csv(FIX / 'data.tsv', sep='\t', index_col='cell', float_precision='round_trip')
-    # R fixture column orig.ident is the ScTidy sample_id column.
+    # R fixture column orig.ident is the scTidy sample_id column.
     meta = d[['celltype', 'orig.ident']].rename(columns={'orig.ident': 'sample_id'})
     auc = d.drop(columns=['celltype', 'orig.ident'])
     return auc, meta

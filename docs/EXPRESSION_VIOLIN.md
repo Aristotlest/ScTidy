@@ -22,7 +22,7 @@ plotting entry points are available in this same module for explicit workflows.
 
 ## Inputs and scientific boundaries
 
-- Native AnnData and ScTidyObject: explicit `source='X'`, `'raw'`,
+- Native AnnData and sctidy_object: explicit `source='X'`, `'raw'`,
   `'layer:<key>'`, or `'obs'` for numeric metadata features. Source values are
   unchanged. Sparse gene selection never densifies the entire source matrix.
   Finite zero is an observation; NA stays in the full table with selected=False.
@@ -69,7 +69,7 @@ plotting entry points are available in this same module for explicit workflows.
   title is `log2(TPM + 1)`. Bulk input is therefore expected on a linear scale
   such as TPM; already-log data must pass `log_transform=False` explicitly
   (y title `Expression`). No normalization or scale inference. As in R the
-  option is ignored for AnnData/ScTidyObject: cells never receive it.
+  option is ignored for AnnData/sctidy_object: cells never receive it.
 
 Both branches return a named dict with `plot`, `stats`, `df`; bulk additionally
 returns `sample_metadata`. `prepare_bulk_violin` computes data/tests without

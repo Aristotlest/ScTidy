@@ -1,8 +1,8 @@
-# ScTidy licence and third-party notices
+# scTidy licence and third-party notices
 
-ScTidy is distributed under the **GNU General Public License, version 3 or (at your
+scTidy is distributed under the **GNU General Public License, version 3 or (at your
 option) any later version** (SPDX: `GPL-3.0-or-later`). The full licence text is in
-[`LICENSE`](LICENSE). Copyright (C) 2026 ScTidy contributors.
+[`LICENSE`](LICENSE). Copyright (C) 2026 scTidy contributors.
 
 Several modules are derived from, or vendor, third-party software. Their upstream
 licences and provenance notices are retained in [`licenses/`](licenses) and in the
@@ -13,7 +13,7 @@ governed by GPL version 3. This file is a provenance summary, not a legal opinio
 
 ## Derived (ported) components — `licenses/<dir>/`
 
-| Directory | Upstream (version) | Upstream licence | ScTidy modules |
+| Directory | Upstream (version) | Upstream licence | scTidy modules |
 | --- | --- | --- | --- |
 | `cellchat` | CellChat 2.2.0 (commit 623f48f; validated against 75253cd) | GPL-3 | `sc_cellchat.py`, `_cellchat_native.py` |
 | `dropletutils` | DropletUtils 1.26.0, edgeR 4.4.2 (port sources; validated against DropletUtils 1.34.0, edgeR 5.0.0) | GPL-3; edgeR GPL (>= 2) | `sc_cell_calling.py` |
@@ -55,7 +55,7 @@ records the exact sources, hashes, adapted functions and deviations.
 | Path | Upstream | Licence |
 | --- | --- | --- |
 | `_vendor/harmony/` | harmonypy 0.0.10 | GPL-3.0-or-later |
-| `_vendor/limma/` | pylimma 0.3.0, ported from R limma 3.66.0; ScTidy pins and validates against limma 3.62.2. Also used by `gsva_analysis.py` in place of inmoose | GPL-3 (see `LICENSE`, `NOTICE`) |
+| `_vendor/limma/` | pylimma 0.3.0, ported from R limma 3.66.0; scTidy pins and validates against limma 3.62.2. Also used by `gsva_analysis.py` in place of inmoose | GPL-3 (see `LICENSE`, `NOTICE`) |
 | `_vendor/edger/` | port of edgeR 5.0.0 (Bioconductor; tarball md5 68c8bd0c9b7e7ae9a7b4b4aa2377c1c3) glmQLFit (legacy=FALSE and legacy=TRUE), glmQLFTest, glmLRT and estimateDisp (design path) from the R/C/Fortran sources; QL weight tables copied literally; InMoose not used as a code source | GPL (>=2) (see `LICENSE`, `NOTICE`, `SOURCE_MANIFEST.json`) |
 | `_vendor/deseq2/` | port of DESeq2 1.54.0 (Bioconductor 3.24; tarball md5 6fdc158a4673b54ea1abed7df0d77344) Wald pipeline (`DESeq` with poscounts size factors, parametric trend with the automatic local substitution, MAP dispersions, Cook replacement/refit; `results` with Cook and independent filtering) for the pseudobulk DESeq2 route (`method='deseq2'`); also R 4.6.2 parts (L-BFGS-B `optim`, nmath, LINPACK `dqrdc2`/`dqrsl`, `glm.fit`/`Cdqrls`) and the locfit 1.5-9.12 fit/predict path (`_locfit.py`, see `licenses/locfit/`); PyDESeq2 not used as a code source | LGPL (>= 3) for the DESeq2 parts; R and locfit parts GPL (>= 2) (see `LICENSE`, `NOTICE`, `SOURCE_MANIFEST.json`) |
 | `_vendor/pyucell/` | pyUCell 0.8.0 | MIT |
@@ -76,14 +76,14 @@ records the exact sources, hashes, adapted functions and deviations.
 
 The following modules replace earlier ports of GPL-2-only R code. Each was written
 from the published method papers and the public help-page prose only, by an
-implementer who did not read the upstream R/Fortran/C++ source or the earlier ScTidy
+implementer who did not read the upstream R/Fortran/C++ source or the earlier scTidy
 port; the upstream R packages were used only as black-box oracles (exported
 functions called on synthetic inputs, outputs compared). The old ports were removed
 by function boundaries. Specifications, decisions and provenance records are in
-[`docs/cleanroom/`](docs/cleanroom). These modules are original ScTidy code under
+[`docs/cleanroom/`](docs/cleanroom). These modules are original scTidy code under
 GPL-3.0-or-later and contain no upstream code; no upstream licence file is required.
 
-| ScTidy module | Method sources | Black-box oracle (not distributed) | Record |
+| scTidy module | Method sources | Black-box oracle (not distributed) | Record |
 | --- | --- | --- | --- |
 | `sc_ambient_rna.py` (ambient RNA estimation and correction) | Young & Behjati 2020, GigaScience 9:giaa151; SoupX help pages | SoupX 1.6.2 (CRAN) | `docs/cleanroom/soupx/` |
 | `_glmnet_irls.py` (binomial IRLS + coordinate descent) and `_glmnet_binomial.py` (lambda path, standardisation, early stopping, cross-validation) | Friedman, Hastie & Tibshirani 2010, J. Stat. Softw. 33(1); glmnet help pages and vignettes | glmnet 4.1.10 (solver) and 5.2 (path driver) (CRAN) | `docs/cleanroom/glmnet/` |
@@ -109,6 +109,6 @@ data are not redistributed; KEGG tests download them at run time.
 ## External prior models
 
 The NicheNet v2 prior models (Zenodo, doi:10.5281/zenodo.7074291, CC-BY 4.0;
-Browaeys et al. 2020, Nat Methods 17:159-162) are **not** distributed with ScTidy.
+Browaeys et al. 2020, Nat Methods 17:159-162) are **not** distributed with scTidy.
 `sctidy.nichenet_prior.download_nichenet_prior` downloads them on request, verifies the
 published MD5 sums and converts them to a local cache; see `docs/NICHENET.md`.

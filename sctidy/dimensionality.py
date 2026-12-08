@@ -31,8 +31,8 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 _OPERATIONS = {'run_pca': 'pca', 'build_neighbors': 'neighbors',
                'run_umap': 'umap', 'cluster_leiden': 'leiden',
                'cluster_louvain': 'louvain', 'run_diffusion_map': 'diffmap'}
-#: cluster_method -> (operation, flavor, implementation) of the ScTidy scanpy route.
-#: 'leiden'/'louvain' are the igraph defaults of ScTidy; the '_leidenalg' and
+#: cluster_method -> (operation, flavor, implementation) of the scTidy scanpy route.
+#: 'leiden'/'louvain' are the igraph defaults of scTidy; the '_leidenalg' and
 #: '_vtraag' methods are the default flavors of scanpy ``tl.leiden``/``tl.louvain``.
 CLUSTER_METHODS = {
     'leiden': ('cluster_leiden', 'igraph', 'igraph community_leiden'),
@@ -360,7 +360,7 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     source : required
         Input matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'`` (raw must share the main var axis).
     n_comps : default 30
@@ -464,7 +464,7 @@ def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     reduction : required
         Lowercase reduction name resolved to an obsm key (e.g. ``'pca'`` reads ``obsm['X_pca']``);
         storage keys such as ``'X_pca'`` are rejected.
@@ -552,7 +552,7 @@ def run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     neighbors_key : required
         Existing neighbors graph key (e.g. from ``build_neighbors``).
     key_added : default 'umap'
@@ -634,7 +634,7 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     neighbors_key : required
         Existing neighbors graph key.
     resolutions : required
@@ -823,13 +823,13 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     ``uns['sctidy']['cluster_columns'][key_added]`` record source 'scanpy',
     algorithm 'leiden', implementation, neighbors key, graph type, ``use_rep``
     (obsm key the graph was built on, None if unknown), resolution and seed.
-    Leiden is the default of the ScTidy scanpy route; Seurat ``FindClusters``
+    Leiden is the default of the scTidy scanpy route; Seurat ``FindClusters``
     defaults to Louvain (see ``sc_snn_clustering.find_snn_clusters``).
 
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     neighbors_key : required
         Existing neighbors graph key.
     key_added : default None
@@ -919,7 +919,7 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     neighbors_key : required
         Existing neighbors graph key.
     key_added : default None
@@ -1040,7 +1040,7 @@ def run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine
         Seurat ``seed.use``.  Only the ARPACK start vector for very large data
         (> 3000 cells) depends on it; smaller data use an exact dense solver.
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     key_added : default 'diffmap'
         Writes ``obsm['X_<key_added>']`` and ``uns[key_added]``.
     overwrite : default False

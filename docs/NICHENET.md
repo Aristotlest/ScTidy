@@ -7,7 +7,7 @@ R is not called at runtime; R is used only as a test oracle.
 
 ## Prior model (not distributed with the package)
 
-The prior comes from Zenodo record 7074291 (DOI `10.5281/zenodo.7074291`, CC-BY 4.0). ScTidy does not package
+The prior comes from Zenodo record 7074291 (DOI `10.5281/zenodo.7074291`, CC-BY 4.0). scTidy does not package
 or redistribute these files, and does not put the converted results into the wheel or test fixtures.
 
 ```python
@@ -30,7 +30,7 @@ prior["manifest"]
   The MD5 constants are copied from the record's `MD5SUMS`; any mismatch rejects the conversion, and no cache is written.
 - Cache directory: an explicit `cache_dir`, otherwise `$SCTIDY_NICHENET_DIR`, otherwise `~/.cache/sctidy/nichenet`.
   It writes `nichenet_v2_<species>.h5` and `nichenet_v2_<species>.json` (DOI, source file names and MD5,
-  SHA-256 after conversion, conversion time, ScTidy version, shape of each table, citation). Downloads are staged in a temporary directory inside the cache
+  SHA-256 after conversion, conversion time, scTidy version, shape of each table, citation). Downloads are staged in a temporary directory inside the cache
   and deleted after conversion; files in `source_dir` are not modified. An existing conversion is reused by default; only `overwrite=True` rebuilds it.
 - `load_nichenet_prior` checks SHA-256. If the files are missing, it raises an error that explains how to run `download_nichenet_prior`;
   it never downloads implicitly. The human prior is about 340 MB and the mouse prior about 260 MB (HDF5, gzip). One conversion takes about 30-40 s,
@@ -52,8 +52,8 @@ result["ligand_activities"]                   # test_ligand, auroc, aupr, aupr_c
 result["ligand_target_matrix"]                # ligands x targets, prepared for plotting
 nn.plot_nichenet_ligand_target_heatmap(result)
 
-# ScTidyObject facade (same keyword arguments, returns the same dict)
-sct.RunNicheNet(source="X", groupby="celltype", receiver="Tcell", condition_column="condition",
+# sctidy_object facade (same keyword arguments, returns the same dict)
+sct.run_nichenet(source="X", groupby="celltype", receiver="Tcell", condition_column="condition",
                 condition_oi="stim", condition_reference="ctrl")
 ```
 
@@ -89,7 +89,7 @@ with ties at `top_n` kept → ligand-target and ligand-receptor matrices (ordere
 
 1. Output labels do not go through R `make.names` (nichenetr's aggregated matrices turn `HLA-A` into `HLA.A`); the original gene names are kept.
 2. `regulation='down'` takes `avg_log2_fc <= -log2_fc_cutoff`. Upstream nichenetr 2.2.1.1 (`application_prediction.R`) writes
-   `avg_log2FC <= log2_fc_cutoff`, that is `<= +log2_fc_cutoff`, which also includes unchanged genes. ScTidy intentionally does not reproduce this; only this option differs from upstream.
+   `avg_log2FC <= log2_fc_cutoff`, that is `<= +log2_fc_cutoff`, which also includes unchanged genes. scTidy intentionally does not reproduce this; only this option differs from upstream.
    `regulation='DE'` and `'up'` match upstream.
 3. A ligand-target matrix that contains non-finite values raises an error (in R, `sd()` becomes NaN and then fails at the `if`).
 4. The features of `generate_info_tables` are the de-duplicated ligands followed by the receptors. Genes in `lr_network_filtered` that are not in the data
@@ -127,11 +127,11 @@ with ties at `top_n` kept → ligand-target and ligand-receptor matrices (ordere
 
 - Browaeys R, Saelens W, Saeys Y. NicheNet: modeling intercellular communication by linking
   ligands to target genes. *Nat Methods* 17, 159–162 (2020). doi:10.1038/s41592-019-0667-5
-- NicheNet v2 prior: Zenodo, doi:10.5281/zenodo.7074291, CC-BY 4.0 (attribution required when used; ScTidy no longer redistributes it).
+- NicheNet v2 prior: Zenodo, doi:10.5281/zenodo.7074291, CC-BY 4.0 (attribution required when used; scTidy no longer redistributes it).
 - nichenetr 2.2.1.1, commit `66f90d5`, GPL-3. The port scope, source file hashes and modifications are in
   `licenses/nichenetr/NOTICE.md`. The curve/integration behaviour of ROCR (GPL ≥ 2) and caTools (GPL-3) is ported as well.
 
-Citation (2026-11-30): ScTidy Methods text cites (verified via Crossref 2026-11-30):
+Citation (2026-11-30): scTidy Methods text cites (verified via Crossref 2026-11-30):
 Browaeys R, Saelens W, Saeys Y. NicheNet: modeling intercellular communication by
 linking ligands to target genes. Nat Methods 17:159-162 (2020).
 doi:10.1038/s41592-019-0667-5.

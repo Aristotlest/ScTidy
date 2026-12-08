@@ -46,7 +46,7 @@ def _trajectory_parts(result):
             raise ValueError("the Monocle 2 result needs 'cells' with x/y (dimensions >= 2)")
         metadata = frame.drop(columns=[c for c in ('x', 'y', 'cell_id') if c in frame])
         return frame[['x', 'y']], metadata, result['nodes'], result['edges'], None
-    adata = getattr(result, 'adata', result)  # ScTidyObject -> AnnData
+    adata = getattr(result, 'adata', result)  # sctidy_object -> AnnData
     uns = getattr(adata, 'uns', None)
     if uns is not None and hasattr(adata, 'obs') and 'monocle3_graph' in uns:
         graph = uns['monocle3_graph']     # run_monocle3_trajectory / learn_monocle3_graph
@@ -73,7 +73,7 @@ def _trajectory_parts(result):
         roots = None if ordering is None else list(ordering['root_pr_nodes'])
         return coordinates, metadata, nodes, graph['edges'], roots
     raise ValueError('coordinates must be a DataFrame, a run_monocle2_trajectory/fit_monocle2_trajectory '
-                     "result, or an AnnData/ScTidyObject with uns['monocle3_graph']")
+                     "result, or an AnnData/sctidy_object with uns['monocle3_graph']")
 
 
 def _as_prepared(prepared):
@@ -94,7 +94,7 @@ def prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=
 
     ``coordinates`` may instead be a trajectory result, with ``metadata``, ``nodes``, ``edges``
     and ``root_nodes`` left ``None``: a ``run_monocle2_trajectory``/``fit_monocle2_trajectory`` dict
-    (DDRTree cell coordinates, principal points and MST edges), or an AnnData/``ScTidyObject``
+    (DDRTree cell coordinates, principal points and MST edges), or an AnnData/``sctidy_object``
     from ``run_monocle3_trajectory`` (first two graph-embedding dimensions, ``obs``, principal
     graph and ordering roots; ``obs['monocle3_pseudotime']`` is copied to ``pseudotime`` with
     Inf shown as missing, as monocle3 reports unreachable cells as NA).

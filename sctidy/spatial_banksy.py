@@ -10,10 +10,10 @@ azimuthal Gabor filter (AGF) phases) followed by ``generate_banksy_matrix``
 
 Only feature construction is vendored. Upstream PCA, UMAP, Leiden/mclust,
 plotting and data loading are not: chain the returned object into the
-existing ScTidy functions (``dimensionality.run_pca``, ``build_neighbors``,
+existing scTidy functions (``dimensionality.run_pca``, ``build_neighbors``,
 ``cluster_leiden``/``sc_clustering.run_clustering``). See docs/BANKSY.md.
 
-ScTidy conventions are applied here only (the vendored copy keeps upstream
+scTidy conventions are applied here only (the vendored copy keeps upstream
 names): ``data``/``source``/``coordinate_key`` parameters, explicit
 validation before computation, one returned object, h5ad-safe outputs and no
 saving. The vendored functions run on an isolated temporary AnnData and their
@@ -41,11 +41,11 @@ _WORK_COORDINATES = 'coord_xy'
 
 
 def _native(data):
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _validate(a)
     if a.isbacked:
         raise ValueError('backed AnnData is unsupported; explicitly call to_memory() first')
@@ -105,7 +105,7 @@ def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbo
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells (or spots) by features. Never modified.
     source : str
         Explicit 'X', 'raw', or 'layer:<key>'. The selected matrix is
@@ -134,7 +134,7 @@ def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbo
 
     Returns
     -------
-    AnnData or ScTidyObject
+    AnnData or sctidy_object
         A new object of the input type with cells x ((max_m + 2) * n_features)
         dense float64 ``X``: the scaled own-expression block followed by the
         neighbour blocks m = 0..max_m. ``var_names`` are upstream's
@@ -143,7 +143,7 @@ def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbo
         (source feature ID). ``obs`` is a copy of the input obs,
         ``obsm[coordinate_key]`` a float64 copy of the coordinates and
         ``uns['banksy']`` the parameters. Pass the result to
-        ``run_pca(..., source='X')`` and then the ScTidy neighbour/clustering
+        ``run_pca(..., source='X')`` and then the scTidy neighbour/clustering
         functions.
 
     Examples
@@ -152,7 +152,7 @@ def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbo
     >>> banksy = build_banksy_matrix(spatial, source='layer:lognorm', coordinate_key='spatial', lambda_value=0.2, n_neighbors=15)
     """
     from sctidy._vendor import banksy as backend
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
 
     source = _source(source)
     lambda_value = _lambda(lambda_value)
@@ -199,4 +199,4 @@ def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbo
         'n_neighbors': n_neighbors, 'nbr_weight_decay': nbr_weight_decay, 'max_m': max_m,
         'n_features': int(len(feature_ids)), 'backend': BACKEND,
     }
-    return ScTidyObject(out) if wrapped else out
+    return sctidy_object(out) if wrapped else out

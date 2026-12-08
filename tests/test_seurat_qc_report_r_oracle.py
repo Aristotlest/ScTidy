@@ -23,7 +23,7 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_qc_filter import filter_qc_mad, preview_qc_mad, run_qc_report
 
 RSCRIPT = _paths.RSCRIPT
@@ -114,7 +114,7 @@ def _r(v):
     return repr(v)
 
 
-_R_ARGS = {'n_mads': 'nmads'}      # ScTidy argument -> R reference script argument
+_R_ARGS = {'n_mads': 'nmads'}      # scTidy argument -> R reference script argument
 
 
 def _call(fn, kw):
@@ -290,7 +290,7 @@ def oracle(tmp_path_factory):
     proc = subprocess.run([RSCRIPT, '--vanilla', 'oracle.R'], cwd=tmp, capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr[-4000:]
     want = json.loads((tmp / 'out.json').read_text())
-    obs = meta.rename(columns=R_COLS)                  # ScTidy sample column
+    obs = meta.rename(columns=R_COLS)                  # scTidy sample column
     rmeta = want['meta']['values']
     obs['nCount_RNA'] = counts.sum(1)
     obs['nFeature_RNA'] = (counts > 0).sum(1).astype(np.int64)
@@ -303,7 +303,7 @@ def oracle(tmp_path_factory):
     return a, want
 
 
-# R (Seurat) names -> ScTidy names, applied on the comparison side.
+# R (Seurat) names -> scTidy names, applied on the comparison side.
 R_COLS = {'cell': 'cell_id', 'orig.ident': 'sample_id'}
 
 
@@ -354,7 +354,7 @@ def _num(values):
     return np.array([np.nan if v == 'NA' else float(v) for v in values], dtype=float)
 
 
-SQRT_AXIS = ('pct_mt',)      # ScTidy: square-root scatter axis and cut distribution range (display only)
+SQRT_AXIS = ('pct_mt',)      # scTidy: square-root scatter axis and cut distribution range (display only)
 
 
 def _sqrt_axis(values, column):
@@ -369,9 +369,9 @@ def _sqrt_axis(values, column):
 def _check_overview(fig, want, label, scatter=('nCount_RNA', 'nFeature_RNA'), logged=()):
     """plot_qc_overview vs R: distribution-panel titles, subtitles (cutoffs and
     outside counts), dashed cutoff positions and shared axis limits, and the
-    first scatter's limits. ScTidy draws the distributions on the raw scale, so
+    first scatter's limits. scTidy draws the distributions on the raw scale, so
     R positions of ``logged`` columns (R log10(x + 1) axis) are moved back to
-    raw units; the cut x range of SQRT_AXIS columns is ScTidy-only (checked in
+    raw units; the cut x range of SQRT_AXIS columns is scTidy-only (checked in
     test_qc_overview_per_sample). Scatter positions of SQRT_AXIS columns are
     compared on the square-root scale."""
     from plotnine import geom_vline
@@ -443,7 +443,7 @@ def test_filter_seurat_qc_matches_r(oracle, name):
 def test_filter_seurat_qc_object_only_and_inplace(oracle):
     a, want = oracle
     obj = _quiet(filter_qc_mad, a, **_py_kw(DESIGN), return_table=False)
-    assert isinstance(obj, ScTidyObject)
+    assert isinstance(obj, sctidy_object)
     assert obj.obs_names.tolist() == want['filter_object']['kept']
     b = a.copy()
     same = _quiet(filter_qc_mad, b, **_py_kw(DESIGN), return_table=False, inplace=True)
@@ -538,7 +538,7 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
                 for k, pair in params['fixed_thresholds'].items()} == w['params']['fixed_thresholds']
     _check_frame(got['qc_table'], w['qc_table'], name + '.qc_table')
     assert got['outlier_cells'] == w['outlier_cells']
-    assert isinstance(got['obj_filtered'], ScTidyObject)
+    assert isinstance(got['obj_filtered'], sctidy_object)
     assert got['obj_filtered'].adata.obs_names.tolist() == w['kept']
     # R defect: inside tibble(), length(outlier_cells) sees the just-built
     # one-row column, so R's removed_fraction is always 1 / total_cells.
@@ -547,7 +547,7 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
     rs = w['summary_table']['values']
     assert float(rs['removed_fraction'][0]) == 1. / float(rs['total_cells'][0])
     assert summary.removed_fraction[0] == summary.outlier_cells[0] / summary.total_cells[0]
-    # R names the summary column 'sample'; ScTidy output tables use 'sample_id'.
+    # R names the summary column 'sample'; scTidy output tables use 'sample_id'.
     rs = {('sample_id' if k == 'sample' else k): v for k, v in rs.items()}
     _check_frame(summary.drop(columns='removed_fraction'),
                  {'columns': ['sample_id' if c == 'sample' else c for c in w['summary_table']['columns']
@@ -596,7 +596,7 @@ def test_run_seurat_qc_report_matches_r(oracle, name):
             (['_plot_facet'] if 'facet_column' in kw else [])
         frame = frame[cols].rename(columns={'_outlier': 'is_outlier', '_plot_facet': '.plot_facet'})
         frame = frame[[c for c in r_long.columns]]
-        # ScTidy labels outliers True/False; R prints TRUE/FALSE.
+        # scTidy labels outliers True/False; R prints TRUE/FALSE.
         frame['is_outlier'] = frame['is_outlier'].astype(str).str.upper()
         _check_frame(frame.reset_index(drop=True), {'columns': list(r_long.columns),
                      'values': {c: r_long[c].tolist() for c in r_long}}, f'{name}.{kind}')

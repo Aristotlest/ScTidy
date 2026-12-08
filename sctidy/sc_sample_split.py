@@ -48,7 +48,7 @@ def split_by_sample(data, *, sample_column, missing='error', keep_metadata_colum
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` (views produce copies; empty input rejected).
+        In-memory AnnData or ``sctidy_object`` (views produce copies; empty input rejected).
     sample_column : required
         Existing ``obs`` column of sample labels (nonblank strings or finite non-bool numbers;
         numeric types are kept distinct).
@@ -60,15 +60,15 @@ def split_by_sample(data, *, sample_column, missing='error', keep_metadata_colum
 
     Returns
     -------
-    list of AnnData or ``ScTidyObject`` children (same type as input), one per sample.
+    list of AnnData or ``sctidy_object`` children (same type as input), one per sample.
 
     Examples
     --------
     >>> from sctidy.sc_sample_split import split_by_sample
     >>> per_sample = split_by_sample(adata, sample_column='sample')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     _writable(a, True)
     if not isinstance(sample_column, str) or sample_column not in a.obs:
@@ -109,7 +109,7 @@ def split_by_sample(data, *, sample_column, missing='error', keep_metadata_colum
                 # Preserve explicit identity while restricting metadata on request.
                 drop = [c for c in child.obs.columns if c not in keep_metadata_columns]
                 child.obs = child.obs.drop(columns=drop)
-            children.append(ScTidyObject(child) if wrapped else child)
+            children.append(sctidy_object(child) if wrapped else child)
     warnings.warn('split_by_sample inherits full-context integrated embeddings and induced graphs; '
                   'retained uns results require reassessment, not recomputation or inverse Harmony.',
                   UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
@@ -138,12 +138,12 @@ def _r_character(value, name):
 
 def _renamed(data, new_names):
     """Copy with new obs_names; positional obsm/obsp/layers follow unchanged."""
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     out = a.copy()
     out.obs_names = pd.Index(new_names, dtype=object)
-    return ScTidyObject(out) if wrapped else out
+    return sctidy_object(out) if wrapped else out
 
 
 def _cell_names(a):
@@ -165,7 +165,7 @@ def rename_cells_to_barcode(data):
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with unique nonempty string cell names.
+        AnnData or ``sctidy_object`` with unique nonempty string cell names.
 
     Returns
     -------
@@ -176,8 +176,8 @@ def rename_cells_to_barcode(data):
     >>> from sctidy.sc_sample_split import rename_cells_to_barcode
     >>> renamed = rename_cells_to_barcode(adata)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     _writable(a, True)
     old = _cell_names(a)
     found = [_BARCODE_PATTERN.search(x) for x in old]
@@ -206,7 +206,7 @@ def remove_cell_prefix(data, *, prefix=None, identity_column='sample_id'):
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with unique nonempty string cell names.
+        AnnData or ``sctidy_object`` with unique nonempty string cell names.
     prefix : default None
         Prefix removed from every cell as ``^<prefix>_*``. ``None`` removes, per cell, its own
         ``identity_column`` label followed by one or more underscores (``^<label>_+``).
@@ -223,8 +223,8 @@ def remove_cell_prefix(data, *, prefix=None, identity_column='sample_id'):
     >>> from sctidy.sc_sample_split import remove_cell_prefix
     >>> renamed = remove_cell_prefix(adata, identity_column='sample')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     _writable(a, True)
     if not isinstance(identity_column, str) or identity_column not in a.obs:
         raise ValueError('identity_column must name an existing obs column')
@@ -273,7 +273,7 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         Count source for the QC percentages: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
     identity_column : default 'sample_id'
@@ -314,8 +314,8 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     """
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.sc_qc_filter import filter_qc
-    from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object, _record, _mapping
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     _writable(a, True)
     if not isinstance(identity_column, str) or not identity_column or identity_column not in a.obs:
@@ -381,7 +381,7 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
                 if child.n_obs == 0:
                     raise ValueError('QC filtering removed all cells from at least one sample.')
             child.obs = child.obs[output].copy()
-            children[label] = ScTidyObject(child) if wrapped else child
+            children[label] = sctidy_object(child) if wrapped else child
     warnings.warn('split_by_ident inherits full-context integrated embeddings and induced graphs; '
                   'retained uns results require reassessment, not recomputation or inverse Harmony.',
                   UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
@@ -406,10 +406,10 @@ def subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', 
     Parameters
     ----------
     samples : required
-        Mapping or sequence of per-sample ``AnnData``/``ScTidyObject``; each must hold exactly one
+        Mapping or sequence of per-sample ``AnnData``/``sctidy_object``; each must hold exactly one
         nonblank value in ``sample_column``, unique across samples (mapping keys are not used).
     subsets : required
-        One ``AnnData``/``ScTidyObject`` or a mapping/sequence of them whose cells are removed.
+        One ``AnnData``/``sctidy_object`` or a mapping/sequence of them whose cells are removed.
     sample_column : default 'sample_id'
         Obs column holding the sample ID.
     separator : default '_'
@@ -439,21 +439,21 @@ def subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', 
     from collections.abc import Mapping
     import anndata as ad
     from scipy import sparse
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.sample_analysis import _counts
 
     def native(value, label):
-        value = value.adata if isinstance(value, ScTidyObject) else value
+        value = value.adata if isinstance(value, sctidy_object) else value
         if not isinstance(value, ad.AnnData):
-            raise TypeError(f'{label} must contain AnnData or ScTidyObject objects')
+            raise TypeError(f'{label} must contain AnnData or sctidy_object objects')
         return value
 
     def objects(value, label, single_ok):
-        if single_ok and isinstance(value, (ad.AnnData, ScTidyObject)):
+        if single_ok and isinstance(value, (ad.AnnData, sctidy_object)):
             value = [value]
         if isinstance(value, Mapping):
             value = list(value.values())
-        if isinstance(value, (str, bytes, ad.AnnData, ScTidyObject)) or not hasattr(value, '__iter__'):
+        if isinstance(value, (str, bytes, ad.AnnData, sctidy_object)) or not hasattr(value, '__iter__'):
             raise TypeError(f'{label} must be a nonempty mapping or sequence of objects')
         value = [native(v, label) for v in value]
         if not value:

@@ -118,7 +118,7 @@ def test_csr_selected_keeps_negative_zero_and_detector_rejects_other_sparse():
     dense = np.zeros((2, 5))
     dense[:, [1, 3]] = block
     assert layer.nnz == 4 and np.signbit(layer.data[0])
-    # scipy's toarray() adds into zeros (-0.0 -> +0.0); the ScTidy helper copies the bits.
+    # scipy's toarray() adds into zeros (-0.0 -> +0.0); the scTidy helper copies the bits.
     assert np.array_equal(layer.toarray(), dense)
     cols = _selected_csr_columns(layer)
     assert cols.tolist() == [1, 3]

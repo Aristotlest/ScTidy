@@ -141,7 +141,7 @@ def run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned). Backed objects and inplace views are
+        AnnData or sctidy_object (same type returned). Backed objects and inplace views are
         rejected.
     batch_column : required
         Existing obs column with at least two batches of finite numbers or nonempty strings (no
@@ -190,8 +190,8 @@ def run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony
     >>> from sctidy.sc_integration import run_harmony
     >>> adata = run_harmony(adata, batch_column='sample', reduction='pca', key_added='X_pca_harmony')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     adata = data.adata if wrapped else data
     _bool(inplace, 'inplace'); _bool(overwrite, 'overwrite')
     if backend not in ('harmonypy', 'harmony_r'):
@@ -293,7 +293,7 @@ def run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony
     target = _target(adata, not inplace)
     uns = dict(target.uns) if inplace else _copy_uns(adata.uns)
     uns['sctidy'] = candidate
-    result = data if inplace else (ScTidyObject(target) if wrapped else target)
+    result = data if inplace else (sctidy_object(target) if wrapped else target)
     target.obsm[key_added] = output
     target.uns = uns
     return result

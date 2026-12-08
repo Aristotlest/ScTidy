@@ -364,7 +364,7 @@ def plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with the QC metrics in ``obs``.
+        ``AnnData`` or ``sctidy_object`` with the QC metrics in ``obs``.
     qc_columns : default ('nFeature_RNA', 'nCount_RNA', 'pct_mt')
         Sequence of unique numeric obs columns, one raw-scale distribution panel each.
     log_columns : default ('nFeature_RNA', 'nCount_RNA')

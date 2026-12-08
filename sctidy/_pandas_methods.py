@@ -14,7 +14,7 @@ and row names as lists (``obj.metadata.colnames``); ``df.type`` is the class nam
 column named ``type`` is then read with ``df['type']``.
 
 Registered once pandas is loaded: at ``import sctidy`` when pandas is already
-imported, otherwise on the first top-level ``sctidy`` name or ScTidyObject use.
+imported, otherwise on the first top-level ``sctidy`` name or sctidy_object use.
 An existing attribute of the same name on pandas (from pandas itself or
 another package) is never replaced.
 """
@@ -74,7 +74,7 @@ def _type(self):
     return type(self).__name__
 
 
-#: ``df.type``: the class name, like ``ScTidyObject.type`` / ``ScTidyDict.type`` (read only).
+#: ``df.type``: the class name, like ``sctidy_object.type`` / ``sctidy_dict.type`` (read only).
 TYPE_PROPERTY = property(_type, doc="``df.type`` is the class name, ``'DataFrame'`` (read only).")
 
 PROPERTIES = {**{name: _name_property(name) for name in NAME_PROPERTIES}, 'type': TYPE_PROPERTY}

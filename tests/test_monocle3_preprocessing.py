@@ -5,7 +5,7 @@ from scipy import sparse
 import anndata as ad
 from sctidy.monocle3_preprocessing import preprocess_monocle3_cds, reduce_monocle3_dimension
 from sctidy.monocle3_clustering import cluster_monocle3_cells, compute_monocle3_partitions
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture(sparse_input=False):
@@ -118,20 +118,20 @@ def test_duplicate_coordinates_and_isolated_partitions():
 def test_umap_learn_order_plot():
     from sctidy.monocle3_trajectory import plot_monocle3_graph
     a, _ = fixture(True)
-    obj = ScTidyObject(a).PreprocessCDS(source='layer:counts', n_dims=5)
-    reduced = obj.ReduceDimension(reduction='monocle3_pca', n_neighbors=7)
+    obj = sctidy_object(a).preprocess_monocle3_cds(source='layer:counts', n_dims=5)
+    reduced = obj.reduce_monocle3_dimension(reduction='monocle3_pca', n_neighbors=7)
     again = reduce_monocle3_dimension(obj.adata, reduction='monocle3_pca', n_neighbors=7)
     np.testing.assert_array_equal(reduced.adata.obsm['X_monocle3_umap'], again.obsm['X_monocle3_umap'])
-    clustered = reduced.ClusterCells(reduction='monocle3_umap', k=7)
-    learned = clustered.LearnMonocle3Graph(reduction='monocle3_umap',
+    clustered = reduced.cluster_monocle3_cells(reduction='monocle3_umap', k=7)
+    learned = clustered.learn_monocle3_graph(reduction='monocle3_umap',
         partitions='monocle3_partitions', clusters='monocle3_clusters',
         n_centers=5, close_loop=False, prune_graph=False, max_iter=10)
-    ordered = learned.OrderMonocle3Cells(root_cells=['c0'])
+    ordered = learned.order_monocle3_cells(root_cells=['c0'])
     fig = plot_monocle3_graph(ordered.adata.uns['monocle3_graph'], ordered.adata.uns['monocle3_ordering']).draw()
     assert fig is not None
     import matplotlib.pyplot as plt
     plt.close(fig)
     assert 'monocle3_pseudotime' not in learned.meta
     with pytest.raises(ValueError, match='exists'):
-        ordered.OrderMonocle3Cells(root_cells=['c0'])
+        ordered.order_monocle3_cells(root_cells=['c0'])
     pd.testing.assert_frame_equal(ordered.meta[a.obs.columns], a.obs)

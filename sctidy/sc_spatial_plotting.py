@@ -173,7 +173,7 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     coordinate_key : default None
         ``obsm`` key whose first two columns are x then y. Exactly one of ``coordinate_key`` or
         ``coordinate_columns`` is required. With ``visium``, must hold full-resolution pixel
@@ -226,8 +226,8 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
     >>> from sctidy.sc_spatial_plotting import prepare_seurat_spatial
     >>> prepared = prepare_seurat_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    if isinstance(data, ScTidyObject):
+    from sctidy.sc_tidy_object import sctidy_object
+    if isinstance(data, sctidy_object):
         data = data.adata
     _start(data)
     if visium is not None:

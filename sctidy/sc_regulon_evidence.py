@@ -6,7 +6,7 @@ tests/test_regulon_evidence_r_oracle.py). HC evidence, the any-State
 pseudotime summary, tiers, sources, tier subset ordering and settings follow
 the R code.
 
-Inputs use native ScTidy tables. R joins two HC tables
+Inputs use native scTidy tables. R joins two HC tables
 (``analyze_pyscenic_modules()$df`` and ``select_pyscenic_candidates()$df``);
 the native ``select_pyscenic_candidates`` output already contains every
 module column plus the candidate flag, so it is the single HC ``table``.

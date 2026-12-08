@@ -144,7 +144,7 @@ def notebooks(output, paths=None):
             spec.mkdir()
             (spec / 'kernel.json').write_text(json.dumps(dict(
                 argv=[sys.executable, '-m', 'ipykernel_launcher', '-f', '{connection_file}'],
-                display_name='ScTidy validation', language='python')))
+                display_name='scTidy validation', language='python')))
             manager = KernelManager(kernel_name='sctidy-validation',
                                     kernel_spec_manager=KernelSpecManager(kernel_dirs=[str(kernel_root)]))
             client = NotebookClient(nb, km=manager, timeout=300, startup_timeout=90,

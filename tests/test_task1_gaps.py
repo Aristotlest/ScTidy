@@ -16,7 +16,7 @@ from sctidy.sc_qc_filter import filter_qc
 from sctidy.sc_qc_flags import (flag_sc_qc, filter_flagged_cells, summarize_cell_retention)
 from sctidy.sc_annotation import (annotate_cells_manual, summarize_celltype_qc)
 from sctidy.sc_markers import find_all_markers
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import (mark_low_expression, scale_data, normalize_log1p, select_highly_variable)
 from sctidy.dimensionality import (run_pca, build_neighbors, run_umap, cluster_leiden_multiresolution)
 
@@ -121,11 +121,11 @@ class GeneQCTests(unittest.TestCase):
         a.uns['sctidy']['sources']['raw'] = {'kind': 'counts'}
         with self.assertRaises(ValueError):
             calculate_gene_qc(a, source='raw')
-        wrapped = ScTidyObject(counts_fixture())
-        result = wrapped.CalculateGeneQC(source='X')
-        self.assertIsInstance(result, ScTidyObject)
+        wrapped = sctidy_object(counts_fixture())
+        result = wrapped.calculate_gene_qc(source='X')
+        self.assertIsInstance(result, sctidy_object)
         self.assertIsNot(result, wrapped)
-        self.assertIs(wrapped, wrapped.CalculateGeneQC(source='X', inplace=True))
+        self.assertIs(wrapped, wrapped.calculate_gene_qc(source='X', inplace=True))
 
 
 class QCFlagTests(unittest.TestCase):
@@ -207,16 +207,16 @@ class QCFlagTests(unittest.TestCase):
         self.assertNotIn('qc_filter', kept.uns['sctidy'])
 
     def test_wrapper_and_signature_aliases(self):
-        obj = ScTidyObject(flag_fixture())
+        obj = sctidy_object(flag_fixture())
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            result = obj.FlagSCQC(method='fixed',
+            result = obj.flag_sc_qc(method='fixed',
                                   thresholds={'nCount_RNA': (None, 100),
                                               'nFeature_RNA': (50, None),
                                               'pct_mt': (None, 20)},
                                   missing='flag')
-            self.assertIsInstance(result, ScTidyObject)
-            self.assertIs(obj.FlagSCQC(method='fixed',
+            self.assertIsInstance(result, sctidy_object)
+            self.assertIs(obj.flag_sc_qc(method='fixed',
                                        thresholds={'nCount_RNA': (None, 100),
                                                    'nFeature_RNA': (50, None),
                                                    'pct_mt': (None, 20)},
@@ -435,8 +435,8 @@ class AnnotationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             annotate_cells_manual(a, groupby='group', mapping={'A': 'Alpha'},
                                   column='group')
-        obj = ScTidyObject(self.fixture())
-        self.assertIs(obj.AnnotateCellsManual(groupby='group', mapping={'A': 'Alpha'},
+        obj = sctidy_object(self.fixture())
+        self.assertIs(obj.annotate_cells_manual(groupby='group', mapping={'A': 'Alpha'},
                                               evidence={'A': 'e'}, column='celltype',
                                               inplace=True), obj)
 
@@ -460,7 +460,7 @@ class AnnotationTests(unittest.TestCase):
         self.assertEqual(str(table['n_qc_fail'].dtype), 'Int64')
         self.assertEqual(ann.n_obs, before)
         self.assertEqual(
-            len(ScTidyObject(ann).SummarizeCelltypeQC(
+            len(sctidy_object(ann).summarize_celltype_qc(
                 sample_column='sample', cell_type_column='celltype')), 4)
 
     def test_unavailable_sources_are_na_not_zero(self):

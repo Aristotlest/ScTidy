@@ -11,8 +11,8 @@ import pandas as pd
 from scipy import sparse
 
 import sctidy.velocity_loom as velocity_loom
-from sctidy.sc_tidy_dict import ScTidyDict
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_dict import sctidy_dict
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.velocity_loom import add_velocity_layers_from_loom
 
 GENES = ['GAPDH', 'CD3E', 'MT-CO1', 'TBCE', 'TBCE', 'ACTB']          # velocyto keeps duplicates
@@ -71,7 +71,7 @@ class LoomFixture(unittest.TestCase):
                        var=pd.DataFrame({'gene_ids': TARGET_IDS}, index=TARGET_GENES))
         a.obsm['X_umap'] = np.arange(2 * len(names), dtype=float).reshape(-1, 2)
         self.origin = origin
-        return ScTidyObject(a)
+        return sctidy_object(a)
 
     def expected(self, key):
         out = np.zeros((len(self.origin), len(TARGET_GENES)), dtype=np.int64)
@@ -93,7 +93,7 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
             with self.subTest(style=style):
                 obj = self.target(style)
                 out = self.add(obj, self.looms)
-                self.assertIsInstance(out, ScTidyObject)
+                self.assertIsInstance(out, sctidy_object)
                 for key in ('spliced', 'unspliced', 'ambiguous'):
                     self.assertTrue(sparse.issparse(out.layers[key]))
                     self.assertEqual(out.layers[key].dtype, np.int64)
@@ -131,7 +131,7 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
         single = obj.adata[obj.obs['sample_id'] == 'S1'].copy()
         del single.obs['sample_id']
         out = self.add(single, self.looms['S1'])
-        self.assertIsInstance(out, ScTidyObject)
+        self.assertIsInstance(out, sctidy_object)
         self.origin = [o for o in self.origin if o[0] == 'S1']
         np.testing.assert_array_equal(out.layers['unspliced'].toarray(), self.expected('unspliced'))
 
@@ -150,9 +150,9 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
     def test_method_and_history(self):
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            out = self.target().AddVelocityLayersFromLoom(self.looms)
+            out = self.target().add_velocity_layers_from_loom(self.looms)
         np.testing.assert_array_equal(out.layers['spliced'].toarray(), self.expected('spliced'))
-        self.assertIn('AddVelocityLayersFromLoom', ' '.join(out.History()['function']))
+        self.assertIn('add_velocity_layers_from_loom', ' '.join(out.get_history()['function']))
 
     def test_loom_without_ambiguous_layer(self):
         barcodes, layers = self.truth['S1']
@@ -200,13 +200,13 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
         names = list(a.obs_names)
         names[0] = 'S1_' + 'A' * 16 + '-1'                      # not in the S1 loom
         a.obs_names = names
-        out = self.add(ScTidyObject(a), self.looms, min_cell_fraction=0.9)
+        out = self.add(sctidy_object(a), self.looms, min_cell_fraction=0.9)
         self.assertEqual(out.layers['spliced'][0].nnz, 0)
         self.assertEqual(out.results('velocity_loom')['missing_cell_ids'], [names[0]])
 
     def test_sample_dict_per_sample(self):
         whole = self.target()
-        samples = ScTidyDict({s: ScTidyObject(whole.adata[whole.obs['sample_id'] == s].copy())
+        samples = sctidy_dict({s: sctidy_object(whole.adata[whole.obs['sample_id'] == s].copy())
                               for s in self.truth})
         out = {s: self.add(obj, self.looms[s]) for s, obj in samples.items()}
         merged = np.vstack([out[s].layers['spliced'].toarray() for s in self.truth])

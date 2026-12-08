@@ -30,10 +30,10 @@ def _integer(value, name, minimum=1):
 
 
 def _object(data):
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _validate(a)
     if a.isbacked:
         raise ValueError('backed data require explicit to_memory()')
@@ -124,7 +124,7 @@ def call_droplet_cells(data, *, raw_droplets, source, library_column,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory) containing all droplets of each capture, with
+        ``AnnData`` or ``sctidy_object`` (in memory) containing all droplets of each capture, with
         unique barcode IDs.
     raw_droplets : required
         Must be ``True``: declares that the input holds unfiltered droplet counts (this is not a

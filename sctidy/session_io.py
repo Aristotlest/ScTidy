@@ -1,15 +1,15 @@
 """Save and load a Python session checkpoint: any objects, one file (like R ``save``/``load``).
 
-``save_session`` pickles one object (typically a dict of results: ``ScTidyObject``,
-``ScTidyDict``, plots, tables) with ``cloudpickle``, which also handles the plotnine
+``save_session`` pickles one object (typically a dict of results: ``sctidy_object``,
+``sctidy_dict``, plots, tables) with ``cloudpickle``, which also handles the plotnine
 figures that the standard ``pickle`` cannot. The file starts with a small header that
 records the format and the package versions; ``load_session`` warns when they differ
 from the running environment.
 
 A session file is a short-term checkpoint for the same environment, not an archive:
 unpickling depends on the installed package versions, and it runs code, so load only
-files you trust. Keep data in ``.h5ad`` (``ScTidyObject.write_h5ad``,
-``ScTidyDict.write_h5ad``) and figures as image files for the long term.
+files you trust. Keep data in ``.h5ad`` (``sctidy_object.write_h5ad``,
+``sctidy_dict.write_h5ad``) and figures as image files for the long term.
 """
 import gzip
 import os
@@ -100,8 +100,8 @@ def load_session(path):
 
     Returns
     -------
-    The saved object, with its original types (e.g. a ``dict`` of ``ScTidyObject``, ``ScTidyDict``
-    and plots).
+    The saved object, with its original types (e.g. a ``dict`` of ``sctidy_object``,
+    ``sctidy_dict`` and plots).
 
     Examples
     --------

@@ -198,7 +198,7 @@ def run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with at least 3 cells. The return type matches the input.
+        ``AnnData`` or ``sctidy_object`` with at least 3 cells. The return type matches the input.
     source : required
         Counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) whose feature axis exactly matches
         main ``var``; cannot be an output layer of the same key.
@@ -265,14 +265,14 @@ def run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=
     """
     from sctidy.sc_annotation_transfer import _native
     from sctidy.sc_integration import _copy_uns, _mapping
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.sample_analysis import _counts
     from sctidy.scanpy_workflow import _target
     from sctidy.single_cell import _writable
     from sctidy._sct_sampling import _select_r, _r_unique_map
     from sctidy._sct_glmgampoi_pipeline import _fit_library_v2
 
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     adata = _native(data)
     inplace = _flag(inplace, 'inplace'); overwrite = _flag(overwrite, 'overwrite')
     _writable(adata, not inplace)
@@ -495,4 +495,4 @@ def run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=
     target.uns = uns
     if inplace:
         return data
-    return ScTidyObject(target) if wrapped else target
+    return sctidy_object(target) if wrapped else target

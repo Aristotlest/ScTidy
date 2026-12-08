@@ -88,8 +88,8 @@ ERRORS = {
 }
 
 
-# R (Seurat meta.data) prefixes -> ScTidy prefixes; R's default RNA_snn_res. is
-# the Python default seurat_louvain_res_ (Seurat FindClusters algorithm 1). Suffixes become ScTidy resolution tokens.
+# R (Seurat meta.data) prefixes -> scTidy prefixes; R's default RNA_snn_res. is
+# the Python default seurat_louvain_res_ (Seurat FindClusters algorithm 1). Suffixes become scTidy resolution tokens.
 PY_PREFIX = {'RNA_snn_res.': 'seurat_louvain_res_', 'res.': 'res_', 'mix.': 'mix_', 'tie.': 'tie_', 'bug.': 'bug_',
              'one.': 'one_', 'dup.': 'dup_', 'na.': 'na_', 'absent.': 'absent_'}
 

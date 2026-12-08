@@ -11,7 +11,7 @@ import pandas as pd
 
 from sctidy.pipeline import exec_pipeline
 from sctidy.sc_doublets import run_scrublet, remove_doublets, VERSION
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def synthetic(n=300, libraries=None):
@@ -38,7 +38,7 @@ class ScrubletTests(unittest.TestCase):
         np.testing.assert_array_equal(b.raw.X, a.raw.X)
         ns = dict(a=a, run_scrublet=run_scrublet, remove_doublets=remove_doublets)
         exec_pipeline("result = a >>> run_scrublet(source='X', library_column='library', n_prin_comps=10) >>> remove_doublets()", namespace=ns)
-        wrapped = ScTidyObject(a).RunScrublet(source='X', library_column='library', n_prin_comps=10).RemoveDoublets()
+        wrapped = sctidy_object(a).run_scrublet(source='X', library_column='library', n_prin_comps=10).remove_doublets()
         self.assertEqual(list(ns['result'].obs_names), list(wrapped.adata.obs_names))
         from sctidy.sc_qc_flags import summarize_cell_retention
         from sctidy.sc_annotation import summarize_celltype_qc
@@ -52,13 +52,13 @@ class ScrubletTests(unittest.TestCase):
 
     def test_alias_and_facade_signature(self):
         params = list(inspect.signature(run_scrublet).parameters.values())[1:]
-        other = list(inspect.signature(ScTidyObject.RunScrublet).parameters.values())[1:]
+        other = list(inspect.signature(sctidy_object.run_scrublet).parameters.values())[1:]
         self.assertEqual(params, other)
         from sctidy import sc_doublets
         self.assertTrue(hasattr(sc_doublets, 'run_scdblfinder'))
         self.assertFalse(hasattr(sc_doublets, 'RunScDblFinder'))
         sdf = list(inspect.signature(sc_doublets.run_scdblfinder).parameters.values())[1:]
-        sdf_facade = list(inspect.signature(ScTidyObject.RunScDblFinder).parameters.values())[1:]
+        sdf_facade = list(inspect.signature(sctidy_object.run_scdblfinder).parameters.values())[1:]
         self.assertEqual(sdf, sdf_facade)
 
     def test_no_threshold_keeps_finite_scores(self):

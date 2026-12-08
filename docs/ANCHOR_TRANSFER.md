@@ -7,7 +7,7 @@ This is **not** a full replacement of Seurat.
 
 ## Exact supported contract
 
-- Native in-memory AnnData or ScTidyObject; explicitly selected `X`, `raw`, or
+- Native in-memory AnnData or sctidy_object; explicitly selected `X`, `raw`, or
   `layer:<key>` sources already containing nonnegative LogNormalize expression
   in matching units. No normalization, HVG selection or counts inference.
 - Explicit unique features present in both sources, or `features=None` to use
@@ -104,7 +104,7 @@ large expression copies survive. Transfer output contains predictions, full
 class scores, sparse anchor-by-query weights, anchor index and provenance.
 Columns of weights match original query order, rows match anchor-table order.
 Feature/cell IDs and all chosen parameters remain available for audit.
-ScTidyObject.FindTransferAnchors(reference, **parameters) uses self as query;
+sctidy_object.find_transfer_anchors(reference, **parameters) uses self as query;
 transfer is a separate function because it needs no mutable query object.
 
 Exact distances currently use dense pairwise distance/sort workspaces. Explicit
@@ -176,7 +176,7 @@ It compares TopDimFeatures sets, filtered-anchor Jaccard, anchor scores,
 prediction labels and maximum prediction.score.max (Python `prediction_score_max`) difference against exact
 Seurat/RANN, plus label agreement against default approximate PCA/Annoy.
 
-Run the external-cwd example with an installed/editable ScTidy (no PYTHONPATH):
+Run the external-cwd example with an installed/editable scTidy (no PYTHONPATH):
 
 ```bash
 cd /tmp
@@ -202,7 +202,7 @@ oracle tests pass with their original tolerances. Two behavioural changes do not
 exact mode:
 
 - Seurat 6.0.1 `RunCCA.default` switches from irlba to RSpectra (tol 1e-10) when the
-  number of reference cells times the number of query cells is at least 1e6. ScTidy
+  number of reference cells times the number of query cells is at least 1e6. scTidy
   always uses an exact SVD, and the cca oracle replaces R's solver with base `svd`.
 - `RunPCA.default` additionally caps npcs at nrow-1.
 

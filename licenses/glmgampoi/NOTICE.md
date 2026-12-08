@@ -49,5 +49,5 @@ Licences: glmGamPoi 1.26.0 DESCRIPTION `License: MIT + file LICENSE` (LICENSE: "
 2026, COPYRIGHT HOLDER: Constantin Ahlmann-Eltze"). `src/overdispersion.cpp` contains
 functions taken from DESeq2 (`DESeq2.cpp`, "Author: Michael I. Love, Constantin
 Ahlmann-Eltze ... License: LGPL (>= 3)"); the three likelihood functions ported here
-are of that origin. MIT and LGPL (>= 3) code may be combined into GPL-3 ScTidy. This
+are of that origin. MIT and LGPL (>= 3) code may be combined into GPL-3 scTidy. This
 notice is not a legal opinion.

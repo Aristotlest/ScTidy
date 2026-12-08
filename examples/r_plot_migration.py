@@ -1,4 +1,4 @@
-"""Linear, synthetic examples. Run from the ScTidy source root; no file writes."""
+"""Linear, synthetic examples. Run from the scTidy source root; no file writes."""
 from pathlib import Path
 import sys
 

@@ -21,7 +21,7 @@ version 2 or (at your option) any later version (file headers: "Copyright (C)
 1995-2012 / 2005-2026 The R Core Team"). The PORT routines in `portsrc.f` were
 written by David M. Gay (Bell Laboratories; netlib PORT library, "CODED BY DAVID M.
 GAY") and are distributed with R under R's licence; the copy used carries no separate
-licence statement. ScTidy is GPL-3, compatible with GPL (>= 2). This notice is not a
+licence statement. scTidy is GPL-3, compatible with GPL (>= 2). This notice is not a
 legal opinion.
 
 Other R arithmetic reproduced (rules re-implemented from the installed sources, no code
@@ -38,7 +38,7 @@ The following private modules reproduce further R base/stats code paths. They we
 consolidated into this notice on 2026-11-30; the R sources quoted were checked in the
 R 4.6.2 source tree (`R-4.6.2.tar.gz`).
 
-| ScTidy module | R sources (R 4.6.2 unless stated) | Upstream credits in the file headers |
+| scTidy module | R sources (R 4.6.2 unless stated) | Upstream credits in the file headers |
 | --- | --- | --- |
 | `_r_random.py` | `src/main/RNG.c`, `random.c`, `sort.c` (`set.seed`, Mersenne-Twister/Inversion/Rejection, `sample`/`sample.int`, `do_sample2`, `ProbSampleReplace`/`ProbSampleNoReplace`, `revsort`) | The R Core Team, R Foundation, R. Gentleman and R. Ihaka; MT19937 by Makoto Matsumoto and Takuji Nishimura (1997, 1999), as distributed with R |
 | `_r_hclust.py` | `src/library/stats/src/distance.c`, `hclust.f` (incl. `hcass2`), `R/hclust.R`, `cutree` (validated against R 4.4) | `hclust.f`: F. Murtagh (1986), R modifications by R. Ihaka, F. Leisch, M. Maechler |
@@ -46,7 +46,7 @@ R 4.6.2 source tree (`R-4.6.2.tar.gz`).
 | `_r_stats.py` | `p.adjust`, `quantile(type = 7)`, base `summary.c` long-double `sum`/`mean` | The R Core Team |
 | `_smooth_spline.py` | `R/smspline.R`, `src/library/stats/src/{sbart.c,sslvrg.f,sgram.f,stxwx.f,sinerp.f,bsplvd.f,bvalue.f,bvalus.f,qsbart.f}`, `src/appl/{dpbfa.f,dpbsl.f,interv.c}` | `sbart.c`: f2c translation of Fortran derived from code by Finbarr O'Sullivan (per the GAMFIT sources) |
 
-Licence: as above, these R sources are distributed under GPL-2 | GPL-3; ScTidy
+Licence: as above, these R sources are distributed under GPL-2 | GPL-3; scTidy
 conveys the ports under GPL-3 (`LICENSE`). The AS 136 routine is distributed with R
 under R's licence and carries no separate licence statement in R's copy; the same
 holds for the MT19937 code in `RNG.c`. Validation is through the R oracle tests of

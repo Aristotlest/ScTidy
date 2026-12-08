@@ -154,7 +154,7 @@ def test_invalid_expression(bad):
 
 def test_raw_axis_and_layer_and_wrapper(monkeypatch):
     from sctidy import _cellphonedb_native as method
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     a = synthetic(); full = a.copy(); a.raw = full
     a = a[:, :1].copy()
     a.uns['sctidy']['sources']['raw'] = {'kind': 'log1p_normalized'}
@@ -165,7 +165,7 @@ def test_raw_axis_and_layer_and_wrapper(monkeypatch):
         assert kw['meta'].index.tolist() == kw['counts'].obs_names.tolist()
         return {'unexpected_native_key': pd.DataFrame(), 'CellSign_active_interactions': pd.DataFrame()}
     monkeypatch.setattr(method, 'call', stub)
-    result = run(ScTidyObject(a), source='raw')
+    result = run(sctidy_object(a), source='raw')
     assert seen == [full.var_names.tolist()]
     assert 'unexpected_native_key' in result
     a.layers['chosen'] = a.X.copy(); a.uns['sctidy']['sources']['layer:chosen'] = {'kind': 'log1p_normalized'}

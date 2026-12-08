@@ -39,7 +39,7 @@ from sctidy._checks import _integral_at_least as _int  # noqa: F401  (shared hel
 __all__ = ['fgsea_multilevel', 'run_fgsea_gsea']
 
 _FGSEA_COLUMNS = ['pathway', 'p_value', 'fdr', 'log2err', 'ES', 'NES', 'size', 'leadingEdge']
-# Public boundary: fgsea / clusterProfiler structural and effect columns -> ScTidy snake_case
+# Public boundary: fgsea / clusterProfiler structural and effect columns -> scTidy snake_case
 # names. The port keeps vendor names internally; R oracle tests map back before comparing.
 # fgsea leadingEdge is a gene list; clusterProfiler leading_edge is the 'tags=..%' text.
 FGSEA_PUBLIC_COLUMNS = {'pathway': 'term_id', 'ES': 'es', 'NES': 'nes', 'size': 'gene_set_size',

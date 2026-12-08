@@ -3,7 +3,7 @@
 `_sct_kernels.py` and `spatial_sct.py` implement a bounded native port of the
 sctransform 0.4.2 explicit `nb_offset` path, not glmGamPoi. Distributed under
 GPL-3.0-or-later for these derived modules. This notice does not relicense other
-ScTidy components. The new `method='nb'` path is an independent NumPy/SciPy
+scTidy components. The new `method='nb'` path is an independent NumPy/SciPy
 translation of the inspected MASS `glm.nb` alternating IRLS/theta.ml contract;
 it is not copied R source and is not numerically asserted to be bit-identical.
 

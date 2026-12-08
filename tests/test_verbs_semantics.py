@@ -12,7 +12,7 @@ from scipy import sparse
 
 import _paths
 from sctidy import verbs as tv
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 THRESHOLD = 2.0     # module global used by the @name ambiguity test
 
@@ -128,7 +128,7 @@ def test_count_drop_unused_false_keeps_categorical_dtypes_and_nested_samples():
 def test_filter_na_never_passes_matches_dplyr(dplyr, key, condition):
     frame = nested_frame()
     assert tv.filter(frame, condition).index.tolist() == dplyr[key]
-    obj = ScTidyObject(ad.AnnData(np.zeros((6, 1)), obs=frame.copy()))
+    obj = sctidy_object(ad.AnnData(np.zeros((6, 1)), obs=frame.copy()))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
         assert obj.filter(condition).meta.index.tolist() == dplyr[key]
@@ -183,24 +183,24 @@ def test_at_name_ambiguous_global_raises():
 def idents_object():
     obs = pd.DataFrame({'cluster': pd.Categorical(['0', '1', '0', '2']), 'sample': list('aabb')},
                        index=[f'c{i}' for i in range(4)])
-    obj = ScTidyObject(ad.AnnData(np.arange(8, dtype=float).reshape(4, 2), obs=obs))
-    return obj.SetIdents('cluster')
+    obj = sctidy_object(ad.AnnData(np.arange(8, dtype=float).reshape(4, 2), obs=obs))
+    return obj.set_idents('cluster')
 
 
 def test_select_and_mutate_protect_registered_idents():
     obj = idents_object()
-    with pytest.raises(ValueError, match="drop the registered idents column 'cluster'.*SetIdents"):
+    with pytest.raises(ValueError, match="drop the registered idents column 'cluster'.*set_idents"):
         obj.select('sample')
     with pytest.raises(ValueError, match="drop the registered idents column"):
         tv.select(obj, 'sample')
-    with pytest.raises(ValueError, match='non-categorical.*SetIdents'):
+    with pytest.raises(ValueError, match='non-categorical.*set_idents'):
         obj.mutate(cluster=lambda d: d['sample'] + 'x')
     with pytest.raises(ValueError, match='non-categorical'):
         obj.mutate(cluster='sample', inplace=True)
     assert obj.meta['cluster'].dtype == 'category'
     # keeping it, or switching idents first, works
     assert obj.select('cluster').meta.columns.tolist() == ['cluster']
-    other = obj.SetIdents('sample')
+    other = obj.set_idents('sample')
     assert other.select('sample').meta.columns.tolist() == ['sample']
 
 
@@ -213,7 +213,7 @@ def test_metadata_verbs_share_matrices_and_detach_metadata():
     a.obsm['X_umap'] = np.zeros((5, 2))
     a.obsp['distances'] = sparse.identity(5, format='csr')
     a.uns['note'] = {'k': [1]}
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     before_obs = a.obs.copy(deep=True)
     for result in (obj.select('x'), obj.mutate(y='x * 2'), tv.mutate(obj, y='x + 1'),
                    obj.select_features('g')):
@@ -237,7 +237,7 @@ def test_subset_restores_category_colours_and_warns_at_call_site():
     a = ad.AnnData(np.ones((4, 2)), obs=obs)
     a.uns['cluster_colors'] = ['#111111', '#222222', '#333333']
     a.uns['other_colors'] = ['#aaaaaa']            # mismatched length: left as AnnData leaves it
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         out = obj.filter('cluster == "a"')
@@ -280,7 +280,7 @@ COL_CONDITIONS = {
 def test_col_filter_na_matches_dplyr(dplyr, key):
     frame = nested_frame()
     assert tv.filter(frame, COL_CONDITIONS[key]).index.tolist() == dplyr[key]
-    obj = ScTidyObject(ad.AnnData(np.zeros((6, 1)), obs=frame.copy()))
+    obj = sctidy_object(ad.AnnData(np.zeros((6, 1)), obs=frame.copy()))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
         assert obj.filter(COL_CONDITIONS[key]).meta.index.tolist() == dplyr[key]
@@ -329,7 +329,7 @@ def test_col_mutate_summarise_and_subset():
                                                       n_a=lambda d: (d['label'] == 'a').sum())
     pd.testing.assert_frame_equal(summary, expected)
     assert tv.summarise(frame, m=col.score.mean()).loc[0, 'm'] == pytest.approx(15 / 4)
-    obj = ScTidyObject(ad.AnnData(np.zeros((6, 2)), obs=frame.copy(),
+    obj = sctidy_object(ad.AnnData(np.zeros((6, 2)), obs=frame.copy(),
                                   var=pd.DataFrame({'kind': ['a', None]}, index=['g1', 'g2'])))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
@@ -421,7 +421,7 @@ def test_arrange_object_reorders_cells_and_matrices():
     adata.obsm['X_umap'] = np.arange(12, dtype=float).reshape(6, 2) + .5
     adata.obsp['distances'] = sparse.csr_matrix(np.arange(36, dtype=float).reshape(6, 6))
     adata.uns['celltype_colors'] = ['#111111', '#222222', '#333333']
-    obj = ScTidyObject(adata)
+    obj = sctidy_object(adata)
     order = ['c5', 'c4', 'c2', 'c0', 'c1', 'c3']
     with warnings.catch_warnings():
         warnings.simplefilter('error')

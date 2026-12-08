@@ -1,4 +1,4 @@
-"""run_qc_report on a {sample_id: object} mapping (ScTidyDict): per-sample QC, pooled report.
+"""run_qc_report on a {sample_id: object} mapping (sctidy_dict): per-sample QC, pooled report.
 
 The mapping result must equal run_qc_report on the merged object with batch_column, without
 concatenating the expression matrices (synthetic data only).
@@ -12,8 +12,8 @@ import pytest
 import scipy.sparse as sp
 
 from sctidy.sc_qc_filter import run_qc_report
-from sctidy.sc_tidy_dict import ScTidyDict
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_dict import sctidy_dict
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def _sample(name, n, shift, seed):
@@ -24,11 +24,11 @@ def _sample(name, n, shift, seed):
                        index=[f'BC{i:04}' for i in range(n)])          # same barcodes in each sample
     obs.iloc[:3, 1] *= 20                                              # a few outliers
     x = sp.random(n, 30, density=.2, format='csr', random_state=seed, dtype=np.float32)
-    return ScTidyObject(ad.AnnData(x, obs=obs), validate=False)
+    return sctidy_object(ad.AnnData(x, obs=obs), validate=False)
 
 
 def _samples():
-    return ScTidyDict(S2=_sample('S2', 150, 0., 1), S1=_sample('S1', 120, .8, 2))
+    return sctidy_dict(S2=_sample('S2', 150, 0., 1), S1=_sample('S1', 120, .8, 2))
 
 
 def _quiet(fn, *args, **kw):
@@ -42,9 +42,9 @@ def test_mapping_equals_merged_object_with_batch_column():
     got = _quiet(run_qc_report, samples)
     merged = ad.concat({k: v.adata for k, v in samples.items()}, index_unique='_', uns_merge='first')
     want = _quiet(run_qc_report, merged, batch_column='sample_id')
-    assert type(got) is ScTidyDict and type(got['obj_filtered']) is ScTidyDict
+    assert type(got) is sctidy_dict and type(got['obj_filtered']) is sctidy_dict
     assert list(got['obj_filtered']) == ['S2', 'S1']
-    assert all(isinstance(v, ScTidyObject) for v in got['obj_filtered'].values())
+    assert all(isinstance(v, sctidy_object) for v in got['obj_filtered'].values())
     kept = sorted(f'{c}_{k}' for k, v in got['obj_filtered'].items() for c in v.obs_names)
     assert kept == sorted(want['obj_filtered'].obs_names)
     cols = ['metric', 'batch', 'method', 'scale', 'lower', 'upper']
@@ -82,7 +82,7 @@ def test_inputs_untouched_and_plots_draw():
 def test_plain_dict_of_anndata_and_method_chain_to_integration_input():
     samples = {k: v.adata for k, v in _samples().items()}
     got = _quiet(run_qc_report, samples)
-    assert type(got['obj_filtered']) is ScTidyDict
+    assert type(got['obj_filtered']) is sctidy_dict
     picked = got['obj_filtered'].pick_sub_dict('S1')
     assert list(picked) == ['S1']
 

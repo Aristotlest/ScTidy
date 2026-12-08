@@ -111,7 +111,7 @@ def test_pseudotime_matches_r(tmp_path, r_args, kwargs):
     a, w = _align(got['association_df'], want['association_df'], KEY)
     _compare(a, w, ['pt_n_cells', 'pt_n_samples', 'pt_pt_min', 'pt_pt_max', 'pt_pt_range', 'pt_rho', 'pt_fdr',
                     'pt_dynamic', 'pt_module', 'pt_row_order'])
-    # R keeps pt_pvalue; ScTidy publishes pt_p_value. Compare under the R name.
+    # R keeps pt_pvalue; scTidy publishes pt_p_value. Compare under the R name.
     _compare(a.rename(columns={'pt_p_value': 'pt_pvalue'}), w, ['pt_pvalue'], rtol=1e-8, atol=1e-300)
     assert a['pt_support_level'].tolist() == w['pt_support_level'].tolist()
     assert a['pt_exclusion_reason'].astype(object).fillna('NA').tolist() == w['pt_exclusion_reason'].fillna('NA').tolist()

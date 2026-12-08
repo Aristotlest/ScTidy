@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.monocle3_trajectory import plot_monocle3_graph
 
 rng = np.random.default_rng(2016)
@@ -26,15 +26,15 @@ a = ad.AnnData(counts, obs=pd.DataFrame({'batch': pd.Categorical(batch), 'qc': q
     index=[f'cell{i}' for i in range(96)]),
     var=pd.DataFrame(index=[f'g{i}' for i in range(30)]))
 a.layers['counts'] = counts.copy()
-pca = ScTidyObject(a).PreprocessCDS(source='layer:counts', n_dims=8)
-aligned = pca.AlignCDS(reduction='monocle3_pca', alignment_group='batch',
+pca = sctidy_object(a).preprocess_monocle3_cds(source='layer:counts', n_dims=8)
+aligned = pca.align_monocle3_cds(reduction='monocle3_pca', alignment_group='batch',
     alignment_k=8, residual_model_formula_str='~ qc')
-reduced = aligned.ReduceDimension(reduction='monocle3_aligned', n_neighbors=10)
-clustered = reduced.ClusterCells(reduction='monocle3_umap', k=10)
-learned = clustered.LearnMonocle3Graph(reduction='monocle3_umap',
+reduced = aligned.reduce_monocle3_dimension(reduction='monocle3_aligned', n_neighbors=10)
+clustered = reduced.cluster_monocle3_cells(reduction='monocle3_umap', k=10)
+learned = clustered.learn_monocle3_graph(reduction='monocle3_umap',
     partitions='monocle3_partitions', clusters='monocle3_clusters',
     n_centers=8, close_loop=False, prune_graph=False)
-ordered = learned.OrderMonocle3Cells(root_cells=['cell0'])
+ordered = learned.order_monocle3_cells(root_cells=['cell0'])
 plot = plot_monocle3_graph(ordered.adata.uns['monocle3_graph'],
     ordered.adata.uns['monocle3_ordering'])
 figure = plot.draw()

@@ -12,6 +12,6 @@ summaries and `computeMinRank`). No R runtime is used.
   (`tests/test_score_markers_oracle.py`, rtol 1e-12; values identical to the 1.34.0
   fixture). scran 1.42.0 also declares `License: GPL-3`.
 
-The GPL version 3 text is the ScTidy `LICENSE`. As with the other GPL-3 (version 3 only)
+The GPL version 3 text is the scTidy `LICENSE`. As with the other GPL-3 (version 3 only)
 ports listed in the top-level NOTICE.md, these modules are conveyed under GPL-3.0-only.
 This notice is not a legal opinion.

@@ -13,7 +13,7 @@ from scipy import sparse
 
 from sctidy import fastq_workflow as fw
 from sctidy import starsolo_workflow as sw
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import normalize_log1p
 from test_fastq_workflow import synthetic_cellranger
 from test_starsolo_workflow import inputs, solo
@@ -76,7 +76,7 @@ def test_auto_read_handoff_native_retention_and_explicit_save(tmp_path, monkeypa
         assert isinstance(result, dict) and set(result) == set(names)
         objects = result
     else:
-        assert isinstance(result, ScTidyObject)
+        assert isinstance(result, sctidy_object)
         objects = {backend: result}
     if not save:
         assert not list(tmp_path.rglob('*.h5ad'))

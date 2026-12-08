@@ -78,9 +78,9 @@ def test_snn_algorithm_names(algorithm, name):
 
 
 def test_find_clusters_snn_sets_idents_to_last_column():
-    from sctidy.sc_tidy_object import ScTidyObject
-    obj = ScTidyObject(_snn(_graph_data()))
-    out = obj.FindClustersSNN(resolutions=[0.4, 1.2])
+    from sctidy.sc_tidy_object import sctidy_object
+    obj = sctidy_object(_snn(_graph_data()))
+    out = obj.find_snn_clusters(resolutions=[0.4, 1.2])
     adata = out.adata if hasattr(out, 'adata') else out
     assert adata.uns['sctidy']['defaults']['idents'] == 'seurat_louvain_res_1_2'
     assert 'seurat_clusters' not in adata.obs

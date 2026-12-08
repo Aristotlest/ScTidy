@@ -6,7 +6,7 @@ import anndata as ad
 from scipy import sparse
 from sctidy.spatial_analysis import (build_spatial_neighbors, spatial_autocorrelation,
                               summarize_spatial_neighborhoods)
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -51,8 +51,8 @@ def test_exact_graph_copy_and_wrapper():
     assert a.var.iloc[0]['nested'] == {'x': [2]}
     assert a.uns['nested']['x']['y'] == [1, 2]
     assert (a.layers['counts'] != b.layers['counts']).nnz == 0
-    wrapped = graph(ScTidyObject(a), k=1)
-    assert isinstance(wrapped, ScTidyObject)
+    wrapped = graph(sctidy_object(a), k=1)
+    assert isinstance(wrapped, sctidy_object)
     assert (wrapped.adata.obsp['s_connectivities'] != b.obsp['s_connectivities']).nnz == 0
     assert graph(a, k=1, inplace=True) is a
 
@@ -168,7 +168,7 @@ def test_two_supported_nodes_and_dense_raw_source():
     raw = spatial_autocorrelation(a, source='raw', graph_key='s_connectivities',
         library_column='slide', features=['zero_I', 'constant', 'gradient'], n_permutations=0, random_seed=11)
     pd.testing.assert_frame_equal(dense, raw)
-    wrapped = moran(ScTidyObject(a))
+    wrapped = moran(sctidy_object(a))
     pd.testing.assert_frame_equal(dense, wrapped)
     with pytest.raises(ValueError, match='exact'):
         spatial_autocorrelation(a, source='X', graph_key='s_connectivities',

@@ -1,4 +1,4 @@
-"""Oracle: ScTidy's native arboreto/pySCENIC/ctxcore ports vs the original packages.
+"""Oracle: scTidy's native arboreto/pySCENIC/ctxcore ports vs the original packages.
 
 The originals are only test oracles. They run in a fresh subprocess with the
 legacy Dask dataframe selected (DASK_DATAFRAME__QUERY_PLANNING=False), on
@@ -41,7 +41,7 @@ ORACLE = textwrap.dedent('''
     out = {}
 
     def run(fn, *args, **kwargs):
-        # A fresh single-thread in-process scheduler per call (as ScTidy's former wrapper did).
+        # A fresh single-thread in-process scheduler per call (as scTidy's former wrapper did).
         with tempfile.TemporaryDirectory() as tmp:
             with LocalCluster(n_workers=1, threads_per_worker=1, processes=False, dashboard_address=None,
                               memory_limit=0, host='127.0.0.1', protocol='tcp', local_directory=tmp,
@@ -251,7 +251,7 @@ def test_aucell_matches_pyscenic(oracle):
         native = aucell(data['aucell']['x'], sigs, auc_threshold=data['aucell']['auc_threshold'],
                         noweights=noweights, normalize=normalize, seed=SEED)
         # pySCENIC's unstack('Regulon') returns cells/regulons lexically sorted; the native port keeps
-        # input order (ScTidy's wrapper reindexes by name either way), so align labels before comparing.
+        # input order (scTidy's wrapper reindexes by name either way), so align labels before comparing.
         assert sorted(native.index) == list(expected.index) and sorted(native.columns) == list(expected.columns)
         expected = expected.loc[native.index, native.columns]
         a, b = native.to_numpy(), expected.to_numpy()

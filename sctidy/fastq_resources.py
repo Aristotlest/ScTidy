@@ -44,7 +44,7 @@ def _reject_renamed_plan_fields(plan, planner):
     if found:
         raise ValueError(
             f"plan records {found[0]!r}, which was renamed to 'n_jobs' (2026-12-01); the plan was "
-            f"created by an older ScTidy and cannot be replayed. Re-create it with {planner}(...) "
+            f"created by an older scTidy and cannot be replayed. Re-create it with {planner}(...) "
             f"using the same inputs (n_jobs takes the former {found[0]!r} value).")
 
 

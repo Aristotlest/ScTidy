@@ -33,7 +33,7 @@ from sctidy.dimensionality import build_neighbors
 from sctidy.history import get_history, methods_text
 from sctidy.sc_milo import (RESULT_COLUMNS, annotate_milo_nhoods, annotate_milo_nhoods_continuous,
                             build_milo_nhoods, run_milo_da)
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / 'sctidy' / '_vendor' / 'milo'
@@ -510,15 +510,15 @@ def test_input_not_mutated_wrapper_inplace_and_overwrite(cells):
     same = build_milo_nhoods(a, neighbors_key='neighbors', inplace=True)
     assert same is a and 'nhoods' in a.obsm and a.obs['nhoods_index_cell'].dtype == bool
     assert (a.obsm['nhoods'] != out.obsm['nhoods']).nnz == 0
-    obj = ScTidyObject(cells.copy())
+    obj = sctidy_object(cells.copy())
     snapshot = obj.adata.copy()
     wrapped = build_milo_nhoods(obj, neighbors_key='neighbors')
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj
     _same(obj.adata, snapshot)
     assert (wrapped.adata.obsm['nhoods'] != out.obsm['nhoods']).nnz == 0
     kept = build_milo_nhoods(obj, neighbors_key='neighbors', inplace=True)
     assert kept is obj and 'nhoods' in obj.adata.obsm
-    # Downstream functions read ScTidyObject and AnnData alike and never write.
+    # Downstream functions read sctidy_object and AnnData alike and never write.
     snapshot = obj.adata.copy()
     table = annotate_milo_nhoods(obj, groupby='cell_type')['annotation']
     pd.testing.assert_frame_equal(table, annotate_milo_nhoods(obj.adata, groupby='cell_type')['annotation'])
@@ -530,7 +530,7 @@ def test_da_does_not_mutate_and_counts_layout(nhoods):
     before = nhoods.copy()
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
-        out = run_milo_da(ScTidyObject(nhoods.copy()), sample_column='sample', design='~ condition')
+        out = run_milo_da(sctidy_object(nhoods.copy()), sample_column='sample', design='~ condition')
         direct = run_milo_da(nhoods, sample_column='sample', design='~ condition')
     _same(nhoods, before)
     assert set(out) == {'results', 'counts'}
@@ -574,7 +574,7 @@ def test_validation_errors_do_not_mutate(cells, nhoods):
     other.obsm['X_other'] = np.asarray(other.obsm['X_pca'])[:, :3].copy()
     with pytest.raises(ValueError, match='differs from the reduction'):
         build_milo_nhoods(other, neighbors_key='neighbors', reduction='other')
-    with pytest.raises(TypeError, match='AnnData or ScTidyObject'):
+    with pytest.raises(TypeError, match='AnnData or sctidy_object'):
         build_milo_nhoods(np.zeros((3, 3)), neighbors_key='neighbors')
     _same(a, before)
 

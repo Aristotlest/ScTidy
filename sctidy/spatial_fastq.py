@@ -306,7 +306,7 @@ def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
 
     Returns
     -------
-    ``ScTidyObject`` as returned by ``read_visium``.
+    ``sctidy_object`` as returned by ``read_visium``.
 
     Examples
     --------
@@ -338,7 +338,7 @@ def import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwa
 
     Returns
     -------
-    ``ScTidyObject`` as returned by ``read_visium_hd``.
+    ``sctidy_object`` as returned by ``read_visium_hd``.
 
     Examples
     --------
@@ -386,7 +386,7 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
 
     Returns
     -------
-    ``ScTidyDict``: with ``run=False``, the input plan; with ``run=True``, a copy of the plan with
+    ``sctidy_dict``: with ``run=False``, the input plan; with ``run=True``, a copy of the plan with
     ``steps[0]['returncode']``, ``log``, ``log_redaction``, ``verified_output`` (``n_obs``,
     ``n_vars``) and ``status='validated'``.
 
@@ -790,7 +790,7 @@ def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
 
     Returns
     -------
-    ``ScTidyDict``: with ``run=False``, the input plan; with ``run=True``, a copy with ``log``,
+    ``sctidy_dict``: with ``run=False``, the input plan; with ``run=True``, a copy with ``log``,
     ``saw_version``, ``steps[0]['returncode']``, ``log_redaction``, ``verified_output`` (``n_obs``,
     ``n_vars``, ``total_counts``), ``status='validated'`` and, if requested, ``result``.
 
@@ -928,7 +928,7 @@ def import_stereoseq_result(path, *, sample_id, bin_size, **kwargs):
 
     Returns
     -------
-    ``ScTidyObject`` as returned by ``read_stereoseq``.
+    ``sctidy_object`` as returned by ``read_stereoseq``.
 
     Examples
     --------

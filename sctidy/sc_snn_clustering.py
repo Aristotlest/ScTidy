@@ -71,9 +71,9 @@ def _target(adata, inplace):
 
 
 def _finish(data, target, wrapped, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if wrapped:
-        return data if inplace else ScTidyObject(target, validate=False)
+        return data if inplace else sctidy_object(target, validate=False)
     return target
 
 
@@ -93,7 +93,7 @@ def build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 1
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
     reduction : str
         Reduction name such as ``'pca'`` (Seurat ``reduction``); reads ``obsm['X_pca']``.
     n_dims : int, optional
@@ -113,7 +113,7 @@ def build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 1
 
     Returns
     -------
-    AnnData or ScTidyObject; record in ``uns['sctidy']['snn_clustering']['build_snn_graph']``.
+    AnnData or sctidy_object; record in ``uns['sctidy']['snn_clustering']['build_snn_graph']``.
 
     Examples
     --------
@@ -223,7 +223,7 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
         resolution on another graph) raises unless ``overwrite=True``.
         ``seurat_clusters`` is not written.
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     overwrite : default False
         Allow replacing existing columns with the same name.
     inplace : default False
@@ -231,7 +231,7 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
 
     Returns
     -------
-    AnnData or ScTidyObject with categorical label columns (levels in numeric
+    AnnData or sctidy_object with categorical label columns (levels in numeric
     order); record in ``uns['sctidy']['snn_clustering']['find_snn_clusters']``
     (latest call) and per column in ``uns['sctidy']['cluster_columns']``
     (source, algorithm, implementation, graph_key, graph_type, use_rep,
@@ -360,7 +360,7 @@ def run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_compo
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
     reduction : str
         Reduction name: ``'pca'`` reads ``obsm['X_pca']``; a lowercase obsm key
         without the ``X_`` prefix is read as is. ``'X_pca'`` raises.
@@ -391,7 +391,7 @@ def run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_compo
 
     Returns
     -------
-    AnnData or ScTidyObject; record in ``uns['sctidy']['snn_clustering']['run_seurat_umap']``.
+    AnnData or sctidy_object; record in ``uns['sctidy']['snn_clustering']['run_seurat_umap']``.
 
     Examples
     --------

@@ -56,7 +56,7 @@ def spatial_neighborhood_enrichment(data, *, graph_key, library_column,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with unique nonblank string observation IDs.
+        AnnData or ``sctidy_object`` with unique nonblank string observation IDs.
     graph_key : required
         ``obsp`` key of a sparse, finite, binary, symmetric graph with no cross-library edges; self
         loops are ignored.

@@ -19,19 +19,19 @@ reduced = reduce_monocle3_dimension(prepared, reduction='monocle3_pca')
 clustered = cluster_monocle3_cells(reduced, reduction='monocle3_umap', k=20)
 ```
 
-`PreprocessCDS`, `ReduceDimension`, `ClusterCells` are thin ScTidyObject
-wrappers of the snake_case module functions; they return a new ScTidyObject
-unless `inplace=True`. The computation functions accept AnnData or ScTidyObject
+`preprocess_monocle3_cds`, `reduce_monocle3_dimension`, `cluster_monocle3_cells` are thin sctidy_object
+wrappers of the snake_case module functions; they return a new sctidy_object
+unless `inplace=True`. The computation functions accept AnnData or sctidy_object
 and return AnnData.
 
 The trajectory step has one function each: `learn_monocle3_graph` and
 `order_monocle3_cells` accept either the plain inputs (a barcode-indexed
 embedding DataFrame; the graph dict) and return dicts, or an AnnData /
-ScTidyObject and return the same type with `uns['monocle3_graph']`, or
+sctidy_object and return the same type with `uns['monocle3_graph']`, or
 `obs['monocle3_pseudotime']` plus `uns['monocle3_ordering']`. For object input
 the embedding is chosen with `reduction='monocle3_umap'` (storage
 `obsm['X_monocle3_umap']`), and `partitions`/`clusters` may name obs columns.
-`ScTidyObject.LearnMonocle3Graph` / `OrderMonocle3Cells` call these functions.
+`sctidy_object.learn_monocle3_graph` / `order_monocle3_cells` call these functions.
 
 Defaults deliberately use `X_monocle3_pca`, `X_monocle3_lsi`, and
 `X_monocle3_umap`, not existing `X_pca`/`X_umap`. X, raw, count layers, feature
@@ -68,7 +68,7 @@ not from the AnnData. LSI also rejects cells with zero selected-feature totals.
   the source CPM call does; `weight=True` does not change that objective.
   Louvain uses Jaccard weights only when requested. A resolution supplied to
   Louvain raises instead of silently switching methods. Seeded isolated
-  subprocess execution reuses an existing accepted ScTidy worker, not R.
+  subprocess execution reuses an existing accepted scTidy worker, not R.
 - Partition null statistics use unweighted multigraph adjacency, zero diagonal,
   normal upper tails and full K*K Holm correction including both triangles.
   Accepted edge weights follow actual R `(observed/total-theta)/total`, correcting

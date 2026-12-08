@@ -5,6 +5,8 @@ likelihood, patient-balanced regression, causal model, or general GLMM.
 """
 from __future__ import annotations
 
+import numbers
+
 import numpy as np
 import pandas as pd
 from scipy import sparse
@@ -21,9 +23,9 @@ __all__ = ['trajectory_sample_statistics']
 
 
 def _positive_int(value, name, minimum=1):
-    if type(value) is not int or value < minimum:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < minimum:
         raise ValueError(f'{name} must be an integer >= {minimum}')
-    return value
+    return int(value)
 
 
 def _labels(series, name):
@@ -43,7 +45,7 @@ def _input(data, metadata, source, features):
         from anndata import AnnData
         a = data if isinstance(data, AnnData) else getattr(data, 'adata', None)
         if not isinstance(a, AnnData) or a.isbacked:
-            raise ValueError('expected in-memory AnnData, ScTidyObject or DataFrame')
+            raise ValueError('expected in-memory AnnData, sctidy_object or DataFrame')
         cells = _ids(a.obs_names, 'cells')
         if source == 'X':
             matrix, axis = a.X, a.var_names
@@ -103,7 +105,7 @@ def trajectory_sample_statistics(data, metadata=None, *, source, response_scale,
     Parameters
     ----------
     data : required
-        In-memory AnnData, ``ScTidyObject``, or cells x features DataFrame.
+        In-memory AnnData, ``sctidy_object``, or cells x features DataFrame.
     metadata : default None
         Cell metadata DataFrame indexed by exactly the same cell IDs (reordered by ID); required
         for DataFrame input. ``None`` uses ``obs``.

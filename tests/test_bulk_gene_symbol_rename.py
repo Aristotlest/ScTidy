@@ -123,7 +123,7 @@ def test_collisions_and_atomic_errors(database):
     with pytest.raises(ValueError, match='column names'):
         run(duplicate, database)
     for data in [np.array([[1]]), ['A']]:
-        with pytest.raises(TypeError, match='DataFrame, AnnData or ScTidyObject'):
+        with pytest.raises(TypeError, match='DataFrame, AnnData or sctidy_object'):
             run(data, database)
     with pytest.raises(ValueError, match='gene_column applies only to DataFrame'):
         run(ad.AnnData(np.ones((1, 1))), database, gene_column='gene')

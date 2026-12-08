@@ -1,6 +1,6 @@
 # CNV inference (vendored infercnvpy 0.6.1)
 
-`sc_cnv` wraps a pinned copy of infercnvpy 0.6.1 (`sctidy/_vendor/infercnvpy`, BSD-3-Clause; LICENSE, NOTICE and SOURCE_MANIFEST.json with original SHA-256 hashes and every extraction change are shipped with it). The vendored code keeps upstream names and numerics; it only uses relative imports, `warnings` instead of `scanpy.logging`, and a serial loop instead of `tqdm`'s `process_map`. External infercnvpy, scanpy and tqdm are not imported at runtime. ScTidy conventions are applied only in the adapter, which runs the vendored function on an isolated temporary AnnData and writes renamed outputs.
+`sc_cnv` wraps a pinned copy of infercnvpy 0.6.1 (`sctidy/_vendor/infercnvpy`, BSD-3-Clause; LICENSE, NOTICE and SOURCE_MANIFEST.json with original SHA-256 hashes and every extraction change are shipped with it). The vendored code keeps upstream names and numerics; it only uses relative imports, `warnings` instead of `scanpy.logging`, and a serial loop instead of `tqdm`'s `process_map`. External infercnvpy, scanpy and tqdm are not imported at runtime. scTidy conventions are applied only in the adapter, which runs the vendored function on an isolated temporary AnnData and writes renamed outputs.
 
 ## Input contract
 
@@ -18,11 +18,11 @@
 | `score_ithcna` | `obs[key_added]` (default `ithcna`): IQR of cell-cell Pearson correlations of CNV profiles in the group (Wu et al. 2021) |
 | `score_ithgex` | `obs[key_added]` (default `ithgex`): IQR of cell-cell Pearson correlations of expression in the group; densifies each group |
 
-`inplace=False` returns an independent object; `inplace=True` returns the input. `overwrite=False` rejects any existing output of the family before computation; `overwrite=True` replaces the whole family (a stale gene-value layer is removed when `calculate_gene_values=False`). All outputs round-trip through `write_h5ad`/`read_h5ad`. Only `n_jobs=1` is supported. No ScTidyObject facade methods are added (same as UCell); the functions accept and return `ScTidyObject` directly.
+`inplace=False` returns an independent object; `inplace=True` returns the input. `overwrite=False` rejects any existing output of the family before computation; `overwrite=True` replaces the whole family (a stale gene-value layer is removed when `calculate_gene_values=False`). All outputs round-trip through `write_h5ad`/`read_h5ad`. Only `n_jobs=1` is supported. No sctidy_object facade methods are added (same as UCell); the functions accept and return `sctidy_object` directly.
 
-## Upstream to ScTidy mapping
+## Upstream to scTidy mapping
 
-| infercnvpy 0.6.1 | ScTidy |
+| infercnvpy 0.6.1 | scTidy |
 | --- | --- |
 | `tl.infercnv(adata, ...)` | `run_infercnv(data, ...)` |
 | `layer=None` (X) / `layer='<key>'` | `source='X'` / `source='layer:<key>'`; also `source='raw'` |

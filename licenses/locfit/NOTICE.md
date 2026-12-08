@@ -22,7 +22,7 @@ Prof. Loader in a version sent to Andy Liaw in 2005, from which the CRAN distrib
 is derived.
 
 Licence: GPL (>= 2) (DESCRIPTION). The translation is distributed under GPL-3 as part
-of ScTidy, which is compatible with GPL (>= 2). Upstream copyright and attribution
+of scTidy, which is compatible with GPL (>= 2). Upstream copyright and attribution
 remain with the authors above. This notice is not a legal opinion.
 
 Method reference: Loader C. Local Regression and Likelihood. Springer, New York (1999).

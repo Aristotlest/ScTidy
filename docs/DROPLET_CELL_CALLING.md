@@ -21,9 +21,9 @@ is_cell = select_droplet_cells(result, fdr_cutoff=0.001)
 # cells = droplets[is_cell.to_numpy()].copy()
 ```
 
-`ScTidyObject.CallDropletCells` is the wrapper method.
-`ScTidyObject.CallDropletCells` / `.call_droplet_cells` forwards to the same tests.
-Both AnnData and ScTidyObject are accepted. `source` is explicitly `X`,
+`sctidy_object.call_droplet_cells` is the wrapper method.
+`sctidy_object.call_droplet_cells` / `.call_droplet_cells` forwards to the same tests.
+Both AnnData and sctidy_object are accepted. `source` is explicitly `X`,
 `layer:<key>`, or `raw`; **`raw_droplets=True` is an independent declaration** of
 unfiltered data, not an instruction to read AnnData.raw. An explicit `raw` source
 uses its own feature IDs and axis, even when main var has been subsetted.

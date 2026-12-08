@@ -1,4 +1,4 @@
-"""Seurat v5 style sample integration and clustering wrappers over existing ScTidy steps.
+"""Seurat v5 style sample integration and clustering wrappers over existing scTidy steps.
 
 ``run_samples_integration`` mirrors the R helper ``run_seurat_integration`` of the
 user's R scripts (``run_seurat_integration.R``: merge,
@@ -7,7 +7,7 @@ with regression, PCA, HarmonyIntegration) and ``run_samples_clustering`` runs
 the clustering step: ``method='seurat'`` mirrors ``run_seurat_clustering.R``
 (FindNeighbors, FindClusters over a resolution grid, RunUMAP) and
 ``method='scanpy'`` runs ``sc_clustering.run_clustering`` (scanpy neighbours,
-Leiden, UMAP). Both only compose existing public ScTidy functions with fixed
+Leiden, UMAP). Both only compose existing public scTidy functions with fixed
 arguments; no step is reimplemented. The R script's optional scDblFinder step is
 not part of the workflow: remove doublets first with ``remove_doublets_scdblfinder``.
 See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
@@ -86,7 +86,7 @@ def _private_copy(adata):
 
 def _merge_samples(samples, batch_column):
     """Concatenate a {sample_id: AnnData} mapping like Seurat merge(add.cell.ids=names)."""
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if not samples:
         raise ValueError('data mapping must contain at least one sample')
     names = list(samples)
@@ -95,9 +95,9 @@ def _merge_samples(samples, batch_column):
     parts = []
     for name in names:
         value = samples[name]
-        value = value.adata if isinstance(value, ScTidyObject) else value
+        value = value.adata if isinstance(value, sctidy_object) else value
         if not isinstance(value, ad.AnnData):
-            raise TypeError('mapping values must be AnnData or ScTidyObject')
+            raise TypeError('mapping values must be AnnData or sctidy_object')
         if value.isbacked:
             raise ValueError('backed input unsupported; call .to_memory() explicitly')
         if value.n_obs == 0:
@@ -119,7 +119,7 @@ def _merge_samples(samples, batch_column):
     else:
         merged = ad.concat(parts, axis=0, join='inner', merge='same')
         merged.var = _copy_metadata(parts[0].var)
-        # concat drops uns; keep each sample's ScTidy records (import, QC, ambient RNA, ...).
+        # concat drops uns; keep each sample's scTidy records (import, QC, ambient RNA, ...).
         records = {name: _copy_uns(part.uns['sctidy']) for name, part in zip(names, parts)
                    if isinstance(part.uns.get('sctidy'), Mapping) and part.uns['sctidy']}
         if records:
@@ -191,14 +191,14 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     """Seurat v5 style merge, LogNormalize, HVG, ScaleData, PCA and Harmony in one call.
 
     Mirrors ``run_seurat_integration`` of the R script ``run_seurat_integration.R``
-    by composing existing ScTidy functions with fixed arguments (the Python name
+    by composing existing scTidy functions with fixed arguments (the Python name
     ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port):
 
     1. ``data`` mapping: samples are concatenated (Seurat ``merge``; cell names
        become ``<sample>_<cell>`` when there is more than one sample), the
        mapping key is written to ``batch_column`` and each sample's
        ``uns['sctidy']`` records (import, QC, ambient RNA, ...) are kept under
-       ``uns['sctidy']['samples'][sample_id]``. One AnnData/ScTidyObject may
+       ``uns['sctidy']['samples'][sample_id]``. One AnnData/sctidy_object may
        already hold one or more batches in ``batch_column``. Doublets are not
        removed here: pass samples already cleaned by ``remove_doublets_scdblfinder``
        (the R script's in-workflow scDblFinder step is a separate call).
@@ -234,10 +234,10 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (one or more batches in ``batch_column``), or a mapping such as a
-        ``ScTidyDict`` ``{sample_id: AnnData or ScTidyObject}`` with identical ``var_names``, e.g.
-        the output of ``remove_doublets_scdblfinder`` (cell names become ``<sample>_<cell>`` when
-        there is more than one sample).
+        AnnData or sctidy_object (one or more batches in ``batch_column``), or a mapping such as a
+        ``sctidy_dict`` ``{sample_id: AnnData or sctidy_object}`` with identical ``var_names``,
+        e.g. the output of ``remove_doublets_scdblfinder`` (cell names become ``<sample>_<cell>``
+        when there is more than one sample).
     source : required
         Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var axis.
     batch_column : default 'sample_id'
@@ -291,7 +291,7 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     >>> from sctidy.sc_workflow import run_samples_integration
     >>> integrated = run_samples_integration(cleaned, source='layer:counts')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
     from sctidy.dimensionality import run_pca
     from sctidy.sc_integration import run_harmony
@@ -330,10 +330,10 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
         wrapped, adata = False, None
         candidate = _merge_samples(data, batch_column)
     else:
-        wrapped = isinstance(data, ScTidyObject)
+        wrapped = isinstance(data, sctidy_object)
         adata = data.adata if wrapped else data
         if not isinstance(adata, ad.AnnData):
-            raise TypeError('data must be AnnData, ScTidyObject or a mapping of them')
+            raise TypeError('data must be AnnData, sctidy_object or a mapping of them')
         _writable(adata, not inplace)
         if adata.isbacked:
             raise ValueError('backed input unsupported; call .to_memory() explicitly')
@@ -424,7 +424,7 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     _record(candidate, 'run_samples_integration', config)
     if inplace:
         return _commit(data, adata, candidate, wrapped)
-    return ScTidyObject(candidate, validate=False) if wrapped else candidate
+    return sctidy_object(candidate, validate=False) if wrapped else candidate
 
 
 def _resolution_grid(start, end, step):
@@ -474,12 +474,12 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
     """``run_samples_clustering(method='scanpy')``: run_clustering on a private copy."""
     from sctidy._api_utils import cluster_column
     from sctidy.sc_clustering import run_clustering
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     adata = data.adata if wrapped else data
     if not isinstance(adata, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _writable(adata, not inplace)
     if adata.isbacked:
         raise ValueError('backed input unsupported; call .to_memory() explicitly')
@@ -518,7 +518,7 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
         else:
             _warn(f'Requested default_resolution not found: {default!r}')
             selected = 'not_found'
-    ScTidyObject(candidate, validate=False).SetIdents(identity, inplace=True)
+    sctidy_object(candidate, validate=False).set_idents(identity, inplace=True)
     config = dict(method='scanpy', config_version='1.0', use_rep=use_rep, dims_requested=requested,
                   n_dims=int(n_dims), n_neighbors=int(neighbors), resolutions=values,
                   cluster_columns=columns, algorithm=cluster_method, random_seed=seed,
@@ -529,7 +529,7 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
     _record(candidate, 'run_samples_clustering', config)
     if inplace:
         return _commit(data, adata, candidate, wrapped)
-    return ScTidyObject(candidate, validate=False) if wrapped else candidate
+    return sctidy_object(candidate, validate=False) if wrapped else candidate
 
 
 _METHODS = ('seurat', 'scanpy')
@@ -548,7 +548,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
                            spread=None, cluster_method=None, overwrite=False, inplace=False):
     """Neighbour graph, clusters over a resolution grid and UMAP in one call (Seurat or Scanpy route).
 
-    ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing ScTidy
+    ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing scTidy
     functions: ``build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))``
     (graphs ``obsp['snn']`` and ``obsp['snn_nn']``), ``find_snn_clusters``
     (``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
@@ -573,7 +573,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     ``cluster_prefix`` is prepended when given. ``dims`` is Seurat ``1:dims``:
     dimensions beyond the reduction width are dropped with a warning, and fewer
     than two remaining raise. The active identity
-    (``uns['sctidy']['defaults']['idents']``, ``ScTidyObject.SetIdents``) is the
+    (``uns['sctidy']['defaults']['idents']``, ``sctidy_object.set_idents``) is the
     last resolution column, or the ``default_resolution`` column when that matches
     one resolution within 1e-10; a ``default_resolution`` that matches none warns,
     as in R. Arguments of one route only raise for the other route.
@@ -581,7 +581,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned) with at least three cells (four for
+        AnnData or sctidy_object (same type returned) with at least three cells (four for
         ``method='scanpy'``).
     method : default 'seurat'
         ``'seurat'`` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or ``'scanpy'`` (scanpy
@@ -657,12 +657,12 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     umap_min_dist = min_dist
     from sctidy._api_utils import cluster_column
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     adata = data.adata if wrapped else data
     if not isinstance(adata, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _writable(adata, not inplace)
     if adata.isbacked:
         raise ValueError('backed input unsupported; call .to_memory() explicitly')
@@ -696,7 +696,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
         else:
             _warn(f'Requested default_resolution not found: {default!r}')
             selected = 'not_found'
-    ScTidyObject(candidate, validate=False).SetIdents(identity, inplace=True)
+    sctidy_object(candidate, validate=False).set_idents(identity, inplace=True)
     config = dict(config_version='1.0', use_rep=use_rep, dims_requested=requested, n_dims=int(n_dims),
                   k_param=int(min(20, n - 1)), resolutions=values, cluster_columns=columns,
                   algorithm=cluster_method, random_seed=seed,
@@ -707,4 +707,4 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     _record(candidate, 'run_samples_clustering', {'method': 'seurat', **config})
     if inplace:
         return _commit(data, adata, candidate, wrapped)
-    return ScTidyObject(candidate, validate=False) if wrapped else candidate
+    return sctidy_object(candidate, validate=False) if wrapped else candidate

@@ -12,7 +12,7 @@ dependencies are not required.
   `cellphonedb-5.0.1.dist-info/LICENSE`, SHA-256
   `b5481e34a31b3b1c7d166d8216b4b24dd1414937809f852ba06fb438c67d0e7e`). MIT is compatible
   with distribution under GPL-3.0-or-later.
-- The CellPhoneDB database zip is user-supplied and is not distributed with ScTidy.
+- The CellPhoneDB database zip is user-supplied and is not distributed with scTidy.
 
 Ported (SHA-256 of the installed upstream files):
 
@@ -30,7 +30,7 @@ Ported (SHA-256 of the installed upstream files):
 Modifications:
 
 - Inputs are an in-memory AnnData and a cell -> cell_type table instead of a metadata
-  TSV; ScTidy's adapter rejects labels whose TSV round trip would not be lossless, so
+  TSV; scTidy's adapter rejects labels whose TSV round trip would not be lossless, so
   the two are equivalent. No result files are written.
 - Subsampling (geosketch/fbpca), interaction scoring, microenvironments, DEG and
   active-TF files, debug pickles and progress output are not ported.

@@ -6,7 +6,7 @@ from anndata import AnnData
 from scipy.stats import mannwhitneyu
 from pandas.testing import assert_frame_equal
 from sctidy.expression_violin import plot_expression_violin as violin, prepare_bulk_violin
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -158,7 +158,7 @@ def cells():
 def test_sources_facade_no_tests_and_nested_copy(tmp_path):
     from matplotlib import pyplot as plt
     a = cells()
-    for obj in [a, ScTidyObject(a)]:
+    for obj in [a, sctidy_object(a)]:
         for source in ['X', 'raw', 'layer:shift']:
             r = violin(obj, ['FREM1', 'Constant'], source=source, group_order=['Late_RA'], plot_n_columns=2)
             assert r['stats'].empty

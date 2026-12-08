@@ -153,7 +153,7 @@ def run_fastmnn(data, *, batch_column, source=None, reduction=None, features=Non
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned); obs_names must be unique.
+        AnnData or sctidy_object (same type returned); obs_names must be unique.
     batch_column : required
         Existing obs column (R ``batch``); every batch needs at least two cells.
     source : default None
@@ -217,8 +217,8 @@ def run_fastmnn(data, *, batch_column, source=None, reduction=None, features=Non
     >>> from sctidy.sc_fastmnn import run_fastmnn
     >>> adata = run_fastmnn(adata, batch_column='sample', source='layer:lognorm', k=20, n_comps=50)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     adata = _native(data)
     for name, value in (('cos_norm', cos_norm), ('auto_merge', auto_merge), ('correct_all', correct_all),
                         ('get_variance', get_variance), ('overwrite', overwrite), ('inplace', inplace)):
@@ -379,7 +379,7 @@ def run_fastmnn(data, *, batch_column, source=None, reduction=None, features=Non
     target = _target(adata, not inplace)
     uns = dict(target.uns) if inplace else _copy_uns(adata.uns)
     uns['sctidy'] = candidate
-    result = data if inplace else (ScTidyObject(target) if wrapped else target)
+    result = data if inplace else (sctidy_object(target) if wrapped else target)
     target.obsm[key] = corrected
     if rotation is not None:
         target.varm[rotation_key] = rotation

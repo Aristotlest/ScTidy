@@ -134,7 +134,7 @@ def cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden',
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     reduction : required
         Lowercase reduction name of the embedding to cluster (e.g. ``'monocle3_umap'``).
     k : default 20
@@ -168,7 +168,7 @@ def cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden',
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obs[cluster_column]``, ``obs[partition_column]`` and
+    AnnData (or ``sctidy_object``) with ``obs[cluster_column]``, ``obs[partition_column]`` and
     ``uns[result_key]`` added.
 
     Examples

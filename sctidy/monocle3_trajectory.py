@@ -233,8 +233,8 @@ def _order_cells(graph, *, root_cells=None, root_pr_nodes=None):
 
 def _adata(value):
     from sctidy.single_cell import _validate
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = value.adata if isinstance(value, ScTidyObject) else value
+    from sctidy.sc_tidy_object import sctidy_object
+    a = value.adata if isinstance(value, sctidy_object) else value
     _validate(a)
     if a.isbacked: raise ValueError('backed AnnData unsupported; call to_memory explicitly')
     return a
@@ -256,7 +256,7 @@ def map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` (backed AnnData is rejected).
+        In-memory AnnData or ``sctidy_object`` (backed AnnData is rejected).
     umap_coordinates_file : required
         Path to a CSV with columns ``cell_id``, ``UMAP_1``, ``UMAP_2``; at least one ID must match
         ``obs_names``.
@@ -268,8 +268,8 @@ def map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject`` when given one) subset to the shared cells with ``obsm['X_umap']``
-    set; with ``inplace=True``, the input object.
+    AnnData (or ``sctidy_object`` when given one) subset to the shared cells with
+    ``obsm['X_umap']`` set; with ``inplace=True``, the input object.
 
     Examples
     --------
@@ -277,7 +277,7 @@ def map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
     >>> mapped = map_umap_to_monocle3(adata, 'seurat_umap.csv')
     """
     from sctidy.sc_annotation_transfer import _candidate
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'`{name}` must be TRUE or FALSE.' if name == 'overwrite' else f'{name} must be Python bool')
@@ -308,20 +308,20 @@ def map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
     if inplace:
         a.obsm['X_umap'] = coordinates.copy()
         return data
-    return ScTidyObject(target) if isinstance(data, ScTidyObject) else target
+    return sctidy_object(target) if isinstance(data, sctidy_object) else target
 
 
 def _is_object(data):
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
-    return isinstance(data, (ad.AnnData, ScTidyObject))
+    from sctidy.sc_tidy_object import sctidy_object
+    return isinstance(data, (ad.AnnData, sctidy_object))
 
 
 def _return(data, target, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if inplace:
         return data
-    return ScTidyObject(target) if isinstance(data, ScTidyObject) else target
+    return sctidy_object(target) if isinstance(data, sctidy_object) else target
 
 
 def _obs_labels(a, value, name):
@@ -344,7 +344,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     """Learn partition-specific Monocle3 SimplePPT principal graphs, then project all cells.
 
     ``data`` is either a barcode-indexed embedding DataFrame (returns the graph
-    dict) or an AnnData/ScTidyObject with ``reduction`` naming the embedding
+    dict) or an AnnData/sctidy_object with ``reduction`` naming the embedding
     ('umap', 'monocle3_umap', ...; storage ``obsm['X_<reduction>']``), which
     returns the same type with the graph dict in ``uns['monocle3_graph']``
     (copy by default; ``inplace=True`` edits and returns the input;
@@ -368,7 +368,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     Parameters
     ----------
     data : required
-        Barcode-indexed embedding DataFrame (returns the graph dict), or AnnData/``ScTidyObject``
+        Barcode-indexed embedding DataFrame (returns the graph dict), or AnnData/``sctidy_object``
         (graph stored in ``uns['monocle3_graph']``).
     reduction : default None
         Required for object input: lowercase reduction name (e.g. ``'umap'``, ``'monocle3_umap'``;
@@ -422,7 +422,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     for DataFrame input, a dict with ``embedding``, ``partitions``, ``clusters``,
     ``partition_codes``, ``node_partition_codes``, ``nodes``, ``edges``, ``projection``,
     ``closest_node``, ``augmented_edges``, ``diagnostics``, ``parameters``, ``schema_version``; for
-    object input, AnnData/``ScTidyObject`` with that dict in ``uns['monocle3_graph']``.
+    object input, AnnData/``sctidy_object`` with that dict in ``uns['monocle3_graph']``.
 
     Examples
     --------
@@ -441,9 +441,9 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     if not isinstance(overwrite, bool): raise TypeError('overwrite must be bool')
     if not _is_object(data):
         if reduction is not None or inplace or overwrite:
-            raise ValueError('reduction, inplace and overwrite apply only to AnnData/ScTidyObject input')
+            raise ValueError('reduction, inplace and overwrite apply only to AnnData/sctidy_object input')
         if isinstance(partitions, str) or isinstance(clusters, str):
-            raise ValueError('obs column names for partitions/clusters need AnnData/ScTidyObject input')
+            raise ValueError('obs column names for partitions/clusters need AnnData/sctidy_object input')
         return _learn_graph(data, **options)
     from sctidy._api_utils import resolve_reduction
     from sctidy.monocle3_preprocessing import _collision, _target, _prepare
@@ -451,7 +451,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
     a = _adata(data)
     _prepare(a, inplace)
     if reduction is None:
-        raise ValueError("reduction is required for AnnData/ScTidyObject input, e.g. reduction='umap'")
+        raise ValueError("reduction is required for AnnData/sctidy_object input, e.g. reduction='umap'")
     key = resolve_reduction(a, reduction)
     if not overwrite:
         _collision(a, uns=['monocle3_graph'])
@@ -471,7 +471,7 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
 
     ``data`` is either the graph dict from :func:`learn_monocle3_graph`
     (returns ``{'pseudotime', 'root_pr_nodes', 'root_nearest_cells'}``) or an
-    AnnData/ScTidyObject holding ``uns['monocle3_graph']``, which returns the
+    AnnData/sctidy_object holding ``uns['monocle3_graph']``, which returns the
     same type with ``obs['monocle3_pseudotime']`` and ``uns['monocle3_ordering']``
     (copy by default; ``inplace``/``overwrite`` as in learn_monocle3_graph).
 
@@ -483,7 +483,7 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
     Parameters
     ----------
     data : required
-        Graph dict from ``learn_monocle3_graph``, or AnnData/``ScTidyObject`` holding
+        Graph dict from ``learn_monocle3_graph``, or AnnData/``sctidy_object`` holding
         ``uns['monocle3_graph']`` for the same cells.
     root_cells : default None
         Nonempty unique sequence of cell IDs used as roots. Exactly one of ``root_cells`` and
@@ -499,7 +499,7 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
     Returns
     -------
     for dict input, a dict with ``pseudotime`` (DataFrame with column ``Pseudotime``),
-    ``root_pr_nodes``, ``root_nearest_cells``; for object input, AnnData/``ScTidyObject`` with
+    ``root_pr_nodes``, ``root_nearest_cells``; for object input, AnnData/``sctidy_object`` with
     ``obs['monocle3_pseudotime']`` and that dict in ``uns['monocle3_ordering']``.
 
     Examples
@@ -511,7 +511,7 @@ def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=F
     if not isinstance(overwrite, bool): raise TypeError('overwrite must be bool')
     if not _is_object(data):
         if inplace or overwrite:
-            raise ValueError('inplace and overwrite apply only to AnnData/ScTidyObject input')
+            raise ValueError('inplace and overwrite apply only to AnnData/sctidy_object input')
         return _order_cells(data, root_cells=root_cells, root_pr_nodes=root_pr_nodes)
     from sctidy.monocle3_preprocessing import _collision, _target, _prepare
     a = _adata(data)
@@ -556,7 +556,7 @@ def run_monocle3_trajectory(data, *, source, cell_type_column='celltype',
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` holding the ``source`` counts.
+        In-memory AnnData or ``sctidy_object`` holding the ``source`` counts.
     source : required
         Raw nonnegative integer counts, ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported); tested
         for trajectory-associated genes.
@@ -596,7 +596,7 @@ def run_monocle3_trajectory(data, *, source, cell_type_column='celltype',
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obs['monocle3_size_factor']``,
+    AnnData (or ``sctidy_object``) with ``obs['monocle3_size_factor']``,
     ``obs['monocle3_clusters']``, ``obs['monocle3_partitions']``, ``obs['monocle3_pseudotime']``
     (unless ``add_pseudotime=False``), ``obsm['X_monocle3_pca']``, ``obsm['X_monocle3_umap']``, and
     ``uns`` entries ``monocle3_preprocessing``, ``monocle3_umap``, ``monocle3_clustering``,

@@ -5,7 +5,7 @@ contamination fractions (known-negative Poisson estimate or an automatic
 marker-based estimate) and subtracts ambient counts. It is an independent
 **clean-room reimplementation** (GPL-3.0-or-later) of the method of Young &
 Behjati, *GigaScience* 2020; 9(12):giaa151 (SoupX). It was written from the
-paper, the prose of the SoupX 1.6.2 help pages, the ScTidy contract tests and
+paper, the prose of the SoupX 1.6.2 help pages, the scTidy contract tests and
 black-box runs of exported SoupX functions; no SoupX source code was read or
 copied. Specification, main-session decisions and the implementer's provenance
 log are in [docs/cleanroom/soupx/](cleanroom/soupx/). Production is
@@ -15,7 +15,7 @@ See the [subtraction example](../examples/ambient_rna_correction.py) and the
 
 ## Inputs and outputs
 
-All APIs accept AnnData or the existing ScTidyObject unwrap. Pass `source='X'`,
+All APIs accept AnnData or the existing sctidy_object unwrap. Pass `source='X'`,
 `'layer:<key>'`, or `'raw'` explicitly. `raw` here selects AnnData.raw; it does
 **not** declare unfiltered droplets. Sources must be registered as `counts` in
 `uns['sctidy']['sources'][source]['kind']`, or explicitly declared original counts
@@ -191,11 +191,11 @@ Decision numbers refer to [DECISIONS.md](cleanroom/soupx/DECISIONS.md).
 
 | # | Behaviour | SoupX (help/paper/black-box R) | Test |
 |---|---|---|---|
-| 1 | `prior_rho` is the prior **mode** (D8). | The autoEstCont help describes `priorRho` as the mode of the Gamma prior; the paper and vignette describe it as the mean. ScTidy follows the help. | `test_prior_is_parametrised_by_mode_not_mean` |
+| 1 | `prior_rho` is the prior **mode** (D8). | The autoEstCont help describes `priorRho` as the mode of the Gamma prior; the paper and vignette describe it as the mean. scTidy follows the help. | `test_prior_is_parametrised_by_mode_not_mean` |
 | 2 | Mode search on `[0, maximum_contamination]`; exact 0 and exact upper boundary are possible (D9). | R reports rho on a 0.001 grid starting at 0.01. | `test_mode_search_has_no_lower_bound_and_boundary_is_exact`; R: `test_rho_grid_and_mode_floor` |
 | 3 | Interval is the equal-tailed interval of the truncated posterior mixture (D9). | R summarises the posterior differently (FWHM-type range); not labelled a CI here. | `tests/test_ambient_rna_auto.py::test_analytical_gamma_poisson`, `::test_equal_weight_mixture_analytic_cdf` |
 | 4 | tf-idf filter strict `tfidf > tfidf_min` (D10 revised). | Help: "greater than"; black-box R drops a gene whose tf-idf equals `tfidfMin` and keeps it just below. | `test_tfidf_and_quantile_filters_are_strict`; R: `test_tfidf_filter_strict_like_r` |
-| 5 | Soup-quantile filter strict `ambient_prob > quantile`. | The help says "at or above". A direct black-box probe of SoupX 1.6.2 (fixture with soup fractions `.001`×4, `.996`, `0`, so every quantile in `[.2,.8]` equals `.001` exactly) gives "no plausible marker genes" for `soupQuantile` .2, .5, .8 and a fit for .19; ScTidy agrees on all settings. This **overrides** the DECISIONS #10 revision (`>=`), which rested on an earlier probe in which the tied gene was also a tf-idf marker of other clusters; the blocking contract test (`soup_quantile=1 -> no_markers`) is therefore unchanged. | `test_tfidf_and_quantile_filters_are_strict`; `tests/test_ambient_rna_auto.py::test_endogenous_poisson_exclusion_and_strict_quantile`; R: `test_soup_quantile_filter_strict_like_r` |
+| 5 | Soup-quantile filter strict `ambient_prob > quantile`. | The help says "at or above". A direct black-box probe of SoupX 1.6.2 (fixture with soup fractions `.001`×4, `.996`, `0`, so every quantile in `[.2,.8]` equals `.001` exactly) gives "no plausible marker genes" for `soupQuantile` .2, .5, .8 and a fit for .19; scTidy agrees on all settings. This **overrides** the DECISIONS #10 revision (`>=`), which rested on an earlier probe in which the tied gene was also a tf-idf marker of other clusters; the blocking contract test (`soup_quantile=1 -> no_markers`) is therefore unchanged. | `test_tfidf_and_quantile_filters_are_strict`; `tests/test_ambient_rna_auto.py::test_endogenous_poisson_exclusion_and_strict_quantile`; R: `test_soup_quantile_filter_strict_like_r` |
 | 6 | `max_markers` caps the quantile-filtered markers by tf-idf rank; the `markers` table is not truncated. | Black-box R: `fit$markersUsed` lists every gene with tf-idf > `tfidfMin`, independent of `maxMarkers` and `soupQuantile` (120 genes on the oracle fixture at every setting, which explains the earlier "120 > maxMarkers=100" observation), while R's rho changes with `maxMarkers`. Capping the filtered set by rank reproduces R's rho within 0.0012 over `maxMarkers` ∈ {5,20,100,1000} × `soupQuantile` ∈ {0,.9}. | `test_max_markers_caps_selection_by_rank_not_the_marker_table`; R: `test_max_markers_rule` |
 | 7 | A marker's own cluster never contributes evidence (D11). | Extra conservative safeguard, not in the help or paper. | `test_own_marker_cluster_excluded` |
 | 8 | `low_support` flags fewer than `LOW_SUPPORT_EVIDENCE = 10` eligible pairs (D6). | Not a SoupX concept. | `test_low_support_constant` |
@@ -286,7 +286,7 @@ allocated by the caller. No performance/scale claims beyond synthetic tests.
 ## Per-sample workflow: `remove_ambient_rna`
 
 `sctidy.remove_ambient_rna(data, raw, ...)` (module `sctidy.sc_ambient_workflow`)
-runs the three steps above for every sample of a `ScTidyDict` (or for one
+runs the three steps above for every sample of a `sctidy_dict` (or for one
 object), the way the R helper `remove_ambient_rna_soupx.R` and the SoupX
 vignette do: per sample, the profile from its raw droplets, `rho` from
 `auto_estimate_ambient_contamination` (or a given value), and the per-cluster
@@ -301,7 +301,7 @@ not removed: SoupX corrects counts, so the cell number is unchanged and cell
 filtering stays with QC and doublet removal. `run_samples_integration` keeps
 each sample's record under `uns['sctidy']['samples'][sample_id]`. A sample whose automatic estimate is
 unavailable raises instead of falling back. A second call on corrected objects
-raises unless `overwrite=True`. On a `ScTidyDict` the same call is also
+raises unless `overwrite=True`. On a `sctidy_dict` the same call is also
 available as the method `samples.remove_ambient_rna(raw, ...)`. The raw droplets can be
 collected like the cells: `find_10x_sample_paths('data', matrix='raw')` returns the
 `raw_feature_bc_matrix` folder of each sample under the same sample IDs, and
@@ -329,7 +329,7 @@ SoupX shows on R2 cap1 below. No real-data validation.
 
 Local tests (approved Python, no R):
 `python -B -m pytest tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py tests/test_ambient_rna_cleanroom.py -q`.
-The first two files are the ScTidy contract; the third asserts every deviation
+The first two files are the scTidy contract; the third asserts every deviation
 above plus correction and allocation property tests.
 
 Black-box R oracle (opt-in): `tests/test_ambient_rna_soupx_r_oracle.py` runs

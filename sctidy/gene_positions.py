@@ -23,8 +23,9 @@ _X_NAMES = ('chrX', 'X')
 
 
 def _bool(value, name):
-    if not isinstance(value, bool):
+    if not isinstance(value, (bool, np.bool_)):
         raise TypeError(f'{name} must be a bool')
+    return bool(value)
 
 
 def _names(value, name):
@@ -96,7 +97,7 @@ def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``.
+        ``AnnData`` or ``sctidy_object``.
     gtf : required
         Local GTF path (``.gtf`` or ``.gtf.gz``) with ``gene`` records.
     gtf_key : required
@@ -121,7 +122,7 @@ def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False,
     """
     import anndata as ad
     if not isinstance(data, ad.AnnData):
-        raise TypeError('data must be an AnnData or ScTidyObject')
+        raise TypeError('data must be an AnnData or sctidy_object')
     if not isinstance(gtf, (str, os.PathLike)) or not Path(gtf).is_file():
         raise FileNotFoundError(f'gtf file not found: {gtf!r}')
     if gtf_key not in _GTF_KEYS:
@@ -192,7 +193,7 @@ def genes_on_chromosomes(data, chromosomes, *, column='chromosome'):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with a chromosome column in ``var``.
+        ``AnnData`` or ``sctidy_object`` with a chromosome column in ``var``.
     chromosomes : required
         Chromosome name or sequence of names, e.g. ``'chrY'`` or ``['chrX', 'chrY']``.
     column : default 'chromosome'
@@ -209,7 +210,7 @@ def genes_on_chromosomes(data, chromosomes, *, column='chromosome'):
     """
     import anndata as ad
     if not isinstance(data, ad.AnnData):
-        raise TypeError('data must be an AnnData or ScTidyObject')
+        raise TypeError('data must be an AnnData or sctidy_object')
     wanted = list(dict.fromkeys(_names(chromosomes, 'chromosomes')))
     if not isinstance(column, str) or column not in data.var.columns:
         raise ValueError(f'var has no {column!r} column; add positions with add_gene_positions first')

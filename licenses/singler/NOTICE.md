@@ -21,7 +21,7 @@ is only the test oracle (`tests/test_singler_r_oracle.py`). See docs/SINGLER.md.
 | assorthead (Bioconductor) | 1.8.0 | MIT + file LICENSE | `ASSORTHEAD-DESCRIPTION`, `ASSORTHEAD-LICENSE` | container of the headers above (component versions from its `manifest.csv`) |
 
 The MIT notices of the header libraries must be retained with the port. The
-port as a whole is distributed under GPL-3 (SingleR's licence, also ScTidy's);
+port as a whole is distributed under GPL-3 (SingleR's licence, also scTidy's);
 `GPL-3.txt` is identical to the top-level `LICENSE`.
 
 Sources were read from the installed packages of the R 4.6.2 oracle

@@ -10,7 +10,7 @@ import pytest
 from sctidy import verbs as tv
 from sctidy.bulk_limma import run_bulk_limma, run_bulk_limma_design, run_bulk_limma_expression
 from sctidy.object_io import create_sc_object, read_sc_object
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def counts_table(n_genes=120, seed=3):
@@ -152,7 +152,7 @@ def test_single_cell_only_functions_reject_bulk():
              lambda: run_umap(obj.adata, neighbors_key='neighbors'),
              lambda: run_clustering(obj), lambda: call_droplet_cells(obj, raw_droplets=obj,
                                                                     source='X', library_column='group'),
-             lambda: run_velocity(obj), lambda: obj.CalculateQC(source='layer:counts')]
+             lambda: run_velocity(obj), lambda: obj.calculate_qc(source='layer:counts')]
     for call in calls:
         with pytest.raises(ValueError, match='single-cell method and received a bulk object'):
             call()
@@ -180,8 +180,8 @@ def test_bulk_limma_accepts_bulk_objects():
         run_bulk_limma_expression(logged, None, ['B - A'], groupby='group',
                                   log_transform=False)['df']['B - A'],
         reference['df']['B - A'])
-    with pytest.raises(TypeError, match='bulk ScTidyObject'):
-        run_bulk_limma(ScTidyObject(ad.AnnData(np.ones((2, 2)))), None, ['B - A'],
+    with pytest.raises(TypeError, match='bulk sctidy_object'):
+        run_bulk_limma(sctidy_object(ad.AnnData(np.ones((2, 2)))), None, ['B - A'],
                        condition='group', biological_unit='unit')
 
 

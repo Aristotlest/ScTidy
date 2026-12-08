@@ -181,13 +181,13 @@ def test_singletons_collision_and_seed():
 
 def test_anndata_facade_preservation_and_draw():
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     x = frame(np.c_[np.linspace(0, 3, 20), np.zeros(20)])
     a = ad.AnnData(np.arange(60).reshape(20, 3), obs=pd.DataFrame({'p': [0]*20,
         'meta': pd.Categorical(['a', None]*10)}, index=x.index))
     a.layers['counts'] = a.X.copy(); a.obsm['X_test'] = x.to_numpy()
-    wrapped = ScTidyObject(a).LearnMonocle3Graph(reduction='test', partitions='p', n_centers=5)
-    ordered = wrapped.OrderMonocle3Cells(root_cells=['c0'])
+    wrapped = sctidy_object(a).learn_monocle3_graph(reduction='test', partitions='p', n_centers=5)
+    ordered = wrapped.order_monocle3_cells(root_cells=['c0'])
     assert 'monocle3_graph' not in a.uns
     np.testing.assert_array_equal(ordered.adata.X, a.X)
     np.testing.assert_array_equal(ordered.adata.layers['counts'], a.layers['counts'])
@@ -215,20 +215,20 @@ def test_roots_and_missing_labels_rejected():
 
 def test_one_function_accepts_frames_and_objects():
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     x = frame(np.c_[np.linspace(0, 3, 20), np.zeros(20)])
     a = ad.AnnData(np.ones((20, 2)), obs=pd.DataFrame({'p': [0]*20}, index=x.index))
     a.obsm['X_test'] = x.to_numpy()
     plain = learn_monocle3_graph(x, partitions=a.obs['p'], n_centers=5)
     stored = learn_monocle3_graph(a, reduction='test', partitions='p', n_centers=5)
-    assert isinstance(stored, ScTidyObject) and 'monocle3_graph' not in a.uns
+    assert isinstance(stored, sctidy_object) and 'monocle3_graph' not in a.uns
     np.testing.assert_allclose(stored.uns['monocle3_graph']['nodes'].to_numpy(), plain['nodes'].to_numpy())
-    wrapped = learn_monocle3_graph(ScTidyObject(a), reduction='test', partitions=a.obs['p'], n_centers=5)
-    assert isinstance(wrapped, ScTidyObject)
+    wrapped = learn_monocle3_graph(sctidy_object(a), reduction='test', partitions=a.obs['p'], n_centers=5)
+    assert isinstance(wrapped, sctidy_object)
     ordered = order_monocle3_cells(stored, root_cells=['c0'])
     pd.testing.assert_series_equal(ordered.obs['monocle3_pseudotime'],
         order_monocle3_cells(plain, root_cells=['c0'])['pseudotime']['Pseudotime'], check_names=False)
-    assert isinstance(order_monocle3_cells(wrapped, root_cells=['c0']), ScTidyObject)
+    assert isinstance(order_monocle3_cells(wrapped, root_cells=['c0']), sctidy_object)
     with pytest.raises(ValueError, match="use reduction='test'"):
         learn_monocle3_graph(a, reduction='X_test')
     with pytest.raises(ValueError, match='reduction is required'):

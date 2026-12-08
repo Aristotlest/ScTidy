@@ -1,4 +1,4 @@
-"""Oracle: ScTidy's native CellPhoneDB statistical analysis vs installed CellPhoneDB 5.0.1.
+"""Oracle: scTidy's native CellPhoneDB statistical analysis vs installed CellPhoneDB 5.0.1.
 
 CellPhoneDB is only a test oracle. It runs in a fresh subprocess with
 NUMBA_NUM_THREADS=1 (numpy_groupies' single-thread float32 group mean) and

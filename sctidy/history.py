@@ -1,16 +1,16 @@
-"""Analysis history, session log and Methods text for ScTidy calls.
+"""Analysis history, session log and Methods text for scTidy calls.
 
-Every public ScTidy entry point is wrapped by :func:`sctidy._threads.single_threaded`,
+Every public scTidy entry point is wrapped by :func:`sctidy._threads.single_threaded`,
 which reports the outermost successful call here. One history entry is
 recorded per outermost call: nested internal calls are not recorded, a
-``ScTidyObject`` facade that delegates to a module function is recorded once
+``sctidy_object`` facade that delegates to a module function is recorded once
 under the facade name, and calls that raise are never recorded.
 
 Storage
 -------
 The entry is written to ``uns['sctidy']['history']`` of
 
-* each distinct AnnData/ScTidyObject the call returns (directly or as a value
+* each distinct AnnData/sctidy_object the call returns (directly or as a value
   of a returned dict), and
 * the input object when the call was explicitly ``inplace=True``.
 
@@ -149,7 +149,7 @@ def set_history_recording(enabled):
 
 def _object_types():
     adata_cls = getattr(sys.modules.get('anndata'), 'AnnData', None)
-    wrapper_cls = getattr(sys.modules.get('sctidy.sc_tidy_object'), 'ScTidyObject', None)
+    wrapper_cls = getattr(sys.modules.get('sctidy.sc_tidy_object'), 'sctidy_object', None)
     return adata_cls, wrapper_cls
 
 
@@ -492,7 +492,7 @@ def _versions_json(function):
 def _require_adata(data):
     adata = _adata_of(data, _object_types())
     if adata is None:
-        raise TypeError('data must be an AnnData or ScTidyObject')
+        raise TypeError('data must be an AnnData or sctidy_object')
     return adata
 
 
@@ -565,7 +565,7 @@ def get_history(data):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``.
+        ``AnnData`` or ``sctidy_object``.
 
     Returns
     -------
@@ -620,7 +620,7 @@ def clear_session_history():
 def methods_text(data=None, *, session=False):
     """Return an English Methods paragraph block with a References section.
 
-    ``data`` (AnnData/ScTidyObject) describes its stored history;
+    ``data`` (AnnData/sctidy_object) describes its stored history;
     ``session=True`` (with ``data=None``) describes the session log instead.
     The text depends only on the recorded steps (functions, parameters and
     versions), never on timestamps.
@@ -628,7 +628,7 @@ def methods_text(data=None, *, session=False):
     Parameters
     ----------
     data : default None
-        ``AnnData`` or ``ScTidyObject`` whose stored history is described; required unless
+        ``AnnData`` or ``sctidy_object`` whose stored history is described; required unless
         ``session=True``.
     session : default False
         Bool; ``True`` (with ``data=None``) describes the session log instead.

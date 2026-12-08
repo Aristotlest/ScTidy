@@ -15,13 +15,14 @@ from scipy import sparse
 
 from sctidy.single_cell import _validate, _ids, _columns, _copy_metadata, get_expression
 from sctidy.sample_analysis import _column, _strings, _counts, check_sample_design
-from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
+from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.history import _record_aliases
 from sctidy._deseq2_size_factors import RULE as POSCOUNTS_RULE
 
 _STATS = ['base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr']
 # Output column -> key in the vendored DESeq2 results dict (DESeq2 R names); the port keeps
-# DESeq2 names internally and only the public table uses ScTidy names.
+# DESeq2 names internally and only the public table uses scTidy names.
 _DESEQ2_KEYS = {'base_mean': 'baseMean', 'log2_fold_change': 'log2FoldChange', 'lfc_se': 'lfcSE',
                 'p_value': 'pvalue', 'fdr': 'padj'}
 
@@ -51,9 +52,10 @@ def _method(method, robust):
     """
     if isinstance(method, str) and method in DE_METHOD_ALIASES:
         canonical = DE_METHOD_ALIASES[method]
-        # _method <- public function <- single_threaded wrapper <- caller
+        # Attributed to the first frame outside the package, however many wrappers sit between.
         warnings.warn(f"method={method!r} is deprecated; use method={canonical!r} (the same native "
-                      f"DESeq2 1.54.0 port, identical results)", FutureWarning, stacklevel=4)
+                      f"DESeq2 1.54.0 port, identical results)", FutureWarning,
+                      skip_file_prefixes=SKIP_PACKAGE_FRAMES)
         method = canonical
     if method not in DE_METHODS:
         raise ValueError(f'method must be one of {DE_METHODS}, got {method!r}')
@@ -153,6 +155,7 @@ def _fit_deseq2(fitted, x, vector, alpha, cooks_two_group_heuristic):
             for name in _STATS}, attrs
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 @_record_aliases(method=DE_METHOD_ALIASES)
 def run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference,
@@ -213,7 +216,7 @@ def run_pseudobulk_de(adata, *, source, group, condition, biological_unit, refer
     Parameters
     ----------
     adata : required
-        In-memory pseudobulk AnnData (e.g. from ``aggregate_pseudobulk``).
+        In-memory pseudobulk AnnData or ``sctidy_object`` (e.g. from ``aggregate_pseudobulk``).
     source : required
         Count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; nonnegative integer counts.
     group : required

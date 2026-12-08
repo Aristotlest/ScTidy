@@ -11,7 +11,7 @@ from scipy import sparse
 from sctidy.sc_cell_calling import (call_droplet_cells, select_droplet_cells,
                              _good_turing, _monte_carlo, _log_likelihood)
 from sctidy._r_stats import p_adjust_bh
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -151,8 +151,8 @@ def test_raw_separate_axis_layers_and_wrapper():
     r = call(a, source='raw')
     assert r['ambient'].feature_id.tolist() == [f'g{i}' for i in range(5)]
     np.testing.assert_array_equal(r['statistics']['Total'], np.asarray(a.raw.X.sum(axis=1)).ravel())
-    wrapped = ScTidyObject(a)
-    rr = wrapped.CallDropletCells(raw_droplets=True, source='raw', library_column='capture',
+    wrapped = sctidy_object(a)
+    rr = wrapped.call_droplet_cells(raw_droplets=True, source='raw', library_column='capture',
                                   lower=4, n_iter=1999, random_seed=781, batch_size=37)
     pd.testing.assert_frame_equal(r['statistics'], rr['statistics'])
     b = fixture()

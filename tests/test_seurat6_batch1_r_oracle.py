@@ -380,10 +380,10 @@ MODEL = ('f_statistic', 'df2', 'lfc')
 @pytest.mark.parametrize('case', list(TRAJDE_CASES))
 def test_run_trajectory_de_matches_seurat6_with_corrected_ll(trajde_oracle, case):
     directory, _, results = trajde_oracle
-    # Seurat column names mapped to the ScTidy names on the comparison side.
+    # Seurat column names mapped to the scTidy names on the comparison side.
     ref = pd.read_csv(directory / f'{case}_fixed.csv', index_col=0).rename(
         columns={'gene_ID': 'gene_id', 'pct.1': 'pct_1', 'pct.2': 'pct_2'})
-    # The comparison is done in R's own column names: ScTidy renames p_Traj/adj_pval/
+    # The comparison is done in R's own column names: scTidy renames p_Traj/adj_pval/
     # beta_Traj/lfc/avg_log2FC only at its public return boundary (tde._R_TO_PUBLIC).
     to_r = {new: old for old, new in tde._R_TO_PUBLIC.items()} | {'avg_log2_fc': 'avg_log2FC'}
     py = results[case].rename(columns=to_r)

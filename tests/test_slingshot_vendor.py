@@ -12,7 +12,7 @@ which iterate in memory-address order. With three or more child curves at a
 branch cluster (a multifurcation), the order of the averaged curves, and so the
 floating-point rounding of the average, varies between runs, and later epochs
 amplify it. The vendored copy uses an insertion-ordered dict (lineage order)
-instead, so ScTidy is deterministic. Binary trees are compared with the
+instead, so scTidy is deterministic. Binary trees are compared with the
 unmodified oracle; for multifurcating trees the oracle gets a test-only
 insertion-ordered set, which reproduces the vendored order exactly.
 """
@@ -35,7 +35,7 @@ import pytest
 
 from sctidy.history import get_history, methods_text
 from sctidy.sc_slingshot import run_slingshot
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = {'slingshot': ROOT / 'sctidy' / '_vendor' / 'slingshot',
@@ -396,10 +396,10 @@ def test_input_not_mutated_wrapper_inplace_and_overwrite():
                          inplace=True)
     assert same is a
     np.testing.assert_array_equal(a.obsm['slingshot_pseudotime'], out.obsm['slingshot_pseudotime'])
-    obj = ScTidyObject(before.copy())
+    obj = sctidy_object(before.copy())
     snapshot = obj.adata.copy()
     wrapped = run_slingshot(obj, groupby='cluster', reduction='umap', start_cluster='k0', n_epochs=2)
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj
     _same(obj.adata, snapshot)
     np.testing.assert_array_equal(wrapped.adata.obsm['slingshot_weights'], out.obsm['slingshot_weights'])
     kept = run_slingshot(obj, groupby='cluster', reduction='umap', start_cluster='k0', n_epochs=2,
@@ -441,7 +441,7 @@ def test_validation_errors_do_not_mutate():
     for kwargs, error, message in bad:
         with pytest.raises(error, match=message):
             run_slingshot(a, **kwargs)
-    with pytest.raises(TypeError, match='AnnData or ScTidyObject'):
+    with pytest.raises(TypeError, match='AnnData or sctidy_object'):
         run_slingshot(np.zeros((3, 3)), **ok)
     _same(a, before)
 

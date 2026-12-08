@@ -27,7 +27,7 @@ result = evaluate_reference_mapping(
 )
 ```
 
-AnnData or ScTidyObject input is accepted. Donor and label columns must be distinct,
+AnnData or sctidy_object input is accepted. Donor and label columns must be distinct,
 complete, uniquely named, and contain hashable scalar values. Donor values may be
 integer zero; they are not stringified. All three nonempty donor lists must be
 unique, pairwise disjoint and together cover the observed donors exactly (no

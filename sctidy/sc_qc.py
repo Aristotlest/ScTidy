@@ -117,7 +117,8 @@ def calculate_qc(data, *, source, overwrite=False, inplace=False):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory; not backed). The return type matches the input.
+        ``AnnData`` or ``sctidy_object`` (in memory; not backed). The return type matches the
+        input.
     source : required
         Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Must hold finite nonnegative
         integers; a source registered as non-counts is rejected, and an unregistered (unknown
@@ -132,23 +133,23 @@ def calculate_qc(data, *, source, overwrite=False, inplace=False):
 
     Returns
     -------
-    Same type as ``data`` (``AnnData`` or ``ScTidyObject``) with the QC columns and record added.
+    Same type as ``data`` (``AnnData`` or ``sctidy_object``) with the QC columns and record added.
 
     Examples
     --------
     >>> from sctidy.sc_qc import calculate_qc
     >>> adata = calculate_qc(adata, source='layer:counts')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
     if not _source_name(source):
         raise ValueError('source must be X, layer:<key>, or raw')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -205,7 +206,7 @@ def calculate_qc(data, *, source, overwrite=False, inplace=False):
     target.uns['sctidy'] = new_root
     if inplace:
         return data
-    return ScTidyObject(target, validate=False) if wrapper else target
+    return sctidy_object(target, validate=False) if wrapper else target
 
 
 @single_threaded
@@ -220,7 +221,7 @@ def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+        ``AnnData`` or ``sctidy_object`` (in memory). The return type matches the input.
     source : required
         Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Its feature axis must exactly match
         the main ``var`` axis (a differently indexed ``raw`` is rejected). Non-counts registrations
@@ -241,16 +242,16 @@ def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
     >>> from sctidy.sc_qc import calculate_gene_qc
     >>> adata = calculate_gene_qc(adata, source='layer:counts')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
     if not _source_name(source):
         raise ValueError('source must be X, layer:<key>, or raw')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -302,7 +303,7 @@ def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
     target.uns['sctidy'] = new_root
     if inplace:
         return data
-    return ScTidyObject(target, validate=False) if wrapper else target
+    return sctidy_object(target, validate=False) if wrapper else target
 
 
 def _copy_qc_metadata(value):
@@ -319,7 +320,7 @@ def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory; not bulk).
+        ``AnnData`` or ``sctidy_object`` (in memory; not bulk).
     source : required
         Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``; must satisfy the requirements of
         both ``calculate_qc`` and ``calculate_gene_qc`` (feature axis identical to main ``var``).
@@ -338,14 +339,14 @@ def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
     >>> from sctidy.sc_qc import calculate_qc_metrics
     >>> adata = calculate_qc_metrics(adata, source='layer:counts')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -380,7 +381,7 @@ def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
 
     if not inplace:
         if wrapper:
-            return ScTidyObject(result, validate=False)
+            return sctidy_object(result, validate=False)
         return result
 
     root = a.uns.get('sctidy', {})
@@ -415,12 +416,12 @@ def preview_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     """Return a read-only QC report using exactly the filtering decision engine.
 
     Reads explicit obs metrics only; no expression source or scale is inferred.
-    Small/all-missing batches retain FilterQC's explicit min_cells error policy.
+    Small/all-missing batches retain filter_qc's explicit min_cells error policy.
 
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with QC metrics already in ``obs``.
+        ``AnnData`` or ``sctidy_object`` with QC metrics already in ``obs``.
     method : default 'mad'
         ``'mad'`` (per-batch median absolute deviation bounds) or ``'fixed'`` (explicit
         thresholds).
@@ -485,7 +486,7 @@ def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``. The return type matches the input.
+        ``AnnData`` or ``sctidy_object``. The return type matches the input.
     source : required
         Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite nonnegative integer
         values.
@@ -520,7 +521,7 @@ def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
     """
     import re
     from sctidy.sc_annotation_transfer import _native, _candidate
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _ids
     for name, value in (('overwrite', overwrite), ('inplace', inplace),
                         ('preserve_existing_mitochondrial', preserve_existing_mitochondrial)):
@@ -559,4 +560,4 @@ def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
     if inplace:
         a.obs = candidate.obs
         return data
-    return ScTidyObject(candidate) if isinstance(data, ScTidyObject) else candidate
+    return sctidy_object(candidate) if isinstance(data, sctidy_object) else candidate

@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sctidy.fastq_workflow import run_omics_workflow, run_omics_workflow_batch
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from test_spatial_fastq import inputs, executable, saw_inputs, synthetic_saw, PYTHON
 from test_spatial_io import fixture_10x, snapshot
 
@@ -98,7 +98,7 @@ def test_synthetic_subprocess_and_real_import(tmp_path, monkeypatch, platform, r
     assert 'result' not in output['workflow'] and opts == before_options
     if return_result:
         obj = output['result']
-        assert isinstance(obj, ScTidyObject)
+        assert isinstance(obj, sctidy_object)
         assert obj.adata.layers['counts'].sum() == total
         observed = obj.adata.X.data if hasattr(obj.adata.X, 'data') else obj.adata.X
         if len(observed):
@@ -231,7 +231,7 @@ def test_batch_runs_samples_sequentially(tmp_path):
     assert out['status'] == 'completed' and out['failed'] == {}
     for sid in ('s', 't'):
         one = out['samples'][sid]
-        assert one['status'] == 'validated' and isinstance(one['result'], ScTidyObject)
+        assert one['status'] == 'validated' and isinstance(one['result'], sctidy_object)
         assert one['result'].adata.layers['counts'].sum() == 6
         assert Path(one['outputs']['run_dir']).name == sid
     assert not list(tmp_path.rglob('*.h5ad'))

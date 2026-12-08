@@ -68,7 +68,7 @@ for (i in seq_along(res)) {{
         assert got['term_id'].tolist() == want['Pathway'].tolist(), name     # topTable order incl. ties
         _oracle.compare(name, got[STATS].to_numpy(float), want[STATS].to_numpy(float),
                         rtol=1e-10, atol=1e-12)
-        # R's Direction (UP/DN) + Significant pair maps onto ScTidy's single regulation column
+        # R's Direction (UP/DN) + Significant pair maps onto scTidy's single regulation column
         sig = want['Significant'].eq('Significant')
         r_regulation = np.where(sig & want['log_fc'].gt(0), 'up',
                                 np.where(sig & want['log_fc'].lt(0), 'down', 'not_significant'))

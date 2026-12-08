@@ -34,7 +34,7 @@ def run_omics_workflow(
     kwargs are the selected workflow's existing parameters. reader_options
     supports matrix_file, positions_file and load_images for Visium/HD only.
     result is None unless run=True and return_result=True, when it is always
-    a ScTidyObject. No H5AD is automatically saved. Native vendor outputs/logs
+    a sctidy_object. No H5AD is automatically saved. Native vendor outputs/logs
     are retained, including on failure; exceptions propagate, not partial success.
 
     Parameters
@@ -51,7 +51,7 @@ def run_omics_workflow(
         ``single_cell``, the Cell Ranger output is parsed to validate the counts.
     return_result : default False
         Bool. When ``True`` together with ``run=True``, the imported data are returned as a
-        ``ScTidyObject`` in ``result``.
+        ``sctidy_object`` in ``result``.
     reader_options : default None
         Dict for Visium/Visium HD only, with keys limited to ``matrix_file``, ``positions_file``
         and ``load_images`` (bool; set to ``False`` if absent). Rejected for other platforms.
@@ -64,7 +64,7 @@ def run_omics_workflow(
     ``dict`` with keys ``platform``, ``status`` (``'planned'``, ``'validated'`` or ``'raw_only'``),
     ``workflow`` (the plan or executed plan, without data), ``outputs`` (paths such as
     ``output_dir``, ``run_dir``, ``outs_dir``, ``matrix_path``, ``bam``, ``native_gef``), ``logs``,
-    ``validation``, ``reader_options`` and ``result`` (``ScTidyObject`` only when ``run=True`` and
+    ``validation``, ``reader_options`` and ``result`` (``sctidy_object`` only when ``run=True`` and
     ``return_result=True``, else ``None``).
 
     Examples
@@ -135,13 +135,13 @@ def run_omics_workflow(
             native = reader(workflow['outs_dir'], sample_id=sample_id, **extra, **options)
     result = None
     if run and return_result:
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_object import sctidy_object
 
         # The legacy single-cell 10x reader aliases counts and X. The unified
         # workflow result must keep raw counts stable if users later edit X.
         if 'counts' in native.layers:
             native.layers['counts'] = native.layers['counts'].copy()
-        result = ScTidyObject(native)
+        result = sctidy_object(native)
     # Keep large data only at result, not duplicated inside workflow metadata.
     workflow = {k: v for k, v in workflow.items() if k != 'result'}
     output_keys = (
@@ -245,7 +245,7 @@ def run_omics_workflow_batch(
         Bool. ``False`` returns the plans only.
     return_result : default False
         Bool. When ``True`` together with ``run=True``, every sample result holds its
-        ``ScTidyObject``.
+        ``sctidy_object``.
     on_error : default 'raise'
         ``'raise'`` stops at the first failed sample with a ``RuntimeError`` naming it and the
         completed samples; ``'continue'`` warns, records the error in ``failed`` and goes on.
@@ -425,7 +425,7 @@ _BACKENDS = ('cellranger', 'starsolo', 'both')
 def _check_backend(backend):
     if isinstance(backend, str) and backend == 'velocyto':
         raise ValueError(
-            "backend='velocyto' was removed: ScTidy no longer runs velocyto. Use "
+            "backend='velocyto' was removed: scTidy no longer runs velocyto. Use "
             "backend='starsolo' for spliced/unspliced/ambiguous layers from STARsolo Velocyto "
             "matrices, or backend='cellranger' for gene-expression counts only; loom files "
             "made by velocyto elsewhere are read with "
@@ -721,7 +721,7 @@ def import_cellranger_result(cellranger_dir, *, sample_id, matrix):
 
     Returns
     -------
-    ``ScTidyObject``; provenance (``matrix``, ``counts_path``, ``counts_format``, ``bam``,
+    ``sctidy_object``; provenance (``matrix``, ``counts_path``, ``counts_format``, ``bam``,
     cell/droplet and gene counts; for ``'filtered'`` also ``raw_counts_path``) is in
     ``uns['sctidy']['fastq_workflow']``.
 
@@ -730,14 +730,14 @@ def import_cellranger_result(cellranger_dir, *, sample_id, matrix):
     >>> from sctidy.fastq_workflow import import_cellranger_result
     >>> droplets = import_cellranger_result('runs/PBMC1', sample_id='PBMC1', matrix='raw')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
 
     if not isinstance(matrix, str) or matrix not in _CELLRANGER_MATRICES:
         raise ValueError(f'matrix must be one of {_CELLRANGER_MATRICES}; got {matrix!r}')
     if not isinstance(cellranger_dir, (str, os.PathLike)) or not (Path(cellranger_dir) / 'outs').is_dir():
         raise FileNotFoundError(f'Cell Ranger run directory with an outs/ subdirectory required: {cellranger_dir!r}')
     a = _read_cellranger_counts(cellranger_dir, sample_id=sample_id, matrix=matrix)
-    return ScTidyObject(a, validate='strict')
+    return sctidy_object(a, validate='strict')
 
 
 def _private_write_h5ad(a, dest, *, overwrite=False):
@@ -1017,9 +1017,9 @@ def fastq_to_object(
     Returns
     -------
     with ``run=False``, the plan ``dict`` (for ``'both'``, ``{'cellranger': plan, 'starsolo':
-    plan}``); with ``run=True``, a ``ScTidyObject`` (for ``'both'``, ``{'cellranger': ScTidyObject,
-    'starsolo': ScTidyObject}``). Provenance (paths, argv, BAM, tools, resources) is stored in
-    ``adata.uns['sctidy']['fastq_workflow']``.
+    plan}``); with ``run=True``, a ``sctidy_object`` (for ``'both'``, ``{'cellranger':
+    sctidy_object, 'starsolo': sctidy_object}``). Provenance (paths, argv, BAM, tools, resources)
+    is stored in ``adata.uns['sctidy']['fastq_workflow']``.
 
     Examples
     --------
@@ -1102,7 +1102,7 @@ def fastq_to_object(
             _preflight(p)
         elif not shutil.which(str(cellranger)):
             raise FileNotFoundError(f'required executable not found: {cellranger}')
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
 
     results = {}
     for name, p in plans.items():
@@ -1123,7 +1123,7 @@ def fastq_to_object(
                         'memory_gb': done['memory_gb'],
                     }
                 )
-                obj = ScTidyObject(a, validate='strict')
+                obj = sctidy_object(a, validate='strict')
             else:
                 done = run_starsolo(
                     sample_id,

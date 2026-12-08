@@ -48,7 +48,7 @@ def test_marker_statistics_overlap_family_and_columns(kegg):
     assert result.bg_ratio.tolist() == ['2/10', '3/10']
     assert result['overlap'].tolist() == [2, 1]
     assert result.genes.tolist() == ['7157/1956', '7157']
-    assert result.gene_symbols.tolist() == ['TP53/EGFR', 'TP53']      # default ScTidy column
+    assert result.gene_symbols.tolist() == ['TP53/EGFR', 'TP53']      # default scTidy column
     assert result.cluster.tolist() == ['A', 'A']
     from sctidy._ora_stats import _COLUMNS, PUBLIC_COLUMNS
     public = [PUBLIC_COLUMNS.get(c, c) for c in _COLUMNS]

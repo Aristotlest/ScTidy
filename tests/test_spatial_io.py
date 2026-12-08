@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 from scipy import io, sparse
 from sctidy.spatial_io import read_visium, read_visium_list, read_visium_hd, read_stereoseq
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture_10x(root, h5=False, old=False):
@@ -67,7 +67,7 @@ def test_visium_alignment_roundtrip(tmp_path, h5, old):
     root = fixture_10x(tmp_path / 'outs', h5=h5, old=old)
     before = snapshot(root)
     a = read_visium(root, sample_id='s')
-    assert isinstance(a, ScTidyObject) and isinstance(a.adata, ad.AnnData)
+    assert isinstance(a, sctidy_object) and isinstance(a.adata, ad.AnnData)
     assert list(a.obs_names) == ['s:AA', 's:BB', 's:NA']
     np.testing.assert_array_equal(a.obsm['spatial'], [[0, 0], [200, 20], [300, 30]])
     np.testing.assert_array_equal(a.X.toarray(), [[1, 0], [0, 2], [3, 0]])
@@ -292,7 +292,7 @@ def test_image_transform_and_optin(tmp_path):
 
 @pytest.mark.parametrize('platform', ['visium', 'hd', 'stereoseq'])
 def test_existing_qc_normalize_plot(tmp_path, platform):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
     if platform == 'visium':
         a = read_visium(fixture_10x(tmp_path / 'outs'), sample_id='s')
@@ -304,9 +304,9 @@ def test_existing_qc_normalize_plot(tmp_path, platform):
     for flag in ('mt', 'ribo', 'hb'):
         a.var['qc_' + flag] = pd.array([pd.NA] * a.n_vars, dtype='boolean')
     original = a.copy()
-    wrapped = ScTidyObject(a)
-    qc = wrapped.CalculateQC(source='layer:counts')
-    normalized = qc.NormalizeData(source='layer:counts')
+    wrapped = sctidy_object(a)
+    qc = wrapped.calculate_qc(source='layer:counts')
+    normalized = qc.normalize_log1p(source='layer:counts')
     assert 'lognorm' in normalized.adata.layers
     np.testing.assert_array_equal(normalized.adata.layers['counts'].toarray(), original.X.toarray())
     prepared = prepare_seurat_spatial(normalized, coordinate_key='spatial', features=['g1'], source='layer:lognorm')

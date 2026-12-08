@@ -41,8 +41,8 @@ def _label(value):
 
 
 def _selection(data, groupby, groups):
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     _writable(a, True)
     root = _mapping(a.uns.get('sctidy', {}), 'sctidy')
@@ -103,8 +103,8 @@ def _finish(child, wrapped, *, mode, groupby, groups, parent_n_obs, seed, **conf
         child_n_obs=child.n_obs, cell_ids=child.obs_names.to_numpy(copy=True),
         random_state=seed, parent_modified=False, **config)
     if wrapped:
-        from sctidy.sc_tidy_object import ScTidyObject
-        return ScTidyObject(child)
+        from sctidy.sc_tidy_object import sctidy_object
+        return sctidy_object(child)
     return child
 
 
@@ -121,7 +121,7 @@ def find_subclusters(data, *, groupby, groups, neighbors_key, resolutions,
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned).
+        AnnData or sctidy_object (same type returned).
     groupby : required
         Existing obs column holding group labels.
     groups : required
@@ -187,7 +187,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned).
+        AnnData or sctidy_object (same type returned).
     groupby : required
         Existing obs column holding group labels.
     groups : required
@@ -349,7 +349,7 @@ def run_subcluster_workflow(data, *, mode, groupby, groups, resolutions,
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject.
+        AnnData or sctidy_object.
     mode : required
         ``'direct'`` (``find_subclusters``) or ``'rerun'`` (``rerun_subclustering``).
     groupby : required

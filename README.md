@@ -1,20 +1,20 @@
-# ScTidy
+# scTidy
 
-ScTidy is a Python toolkit for single-cell and spatial transcriptomics.
+scTidy is a Python toolkit for single-cell and spatial transcriptomics.
 It works directly on [AnnData](https://anndata.readthedocs.io) objects and
 provides Python versions of widely used R methods (Seurat, SoupX, scDblFinder,
 Monocle, CellChat, limma, ...), each tested against the original R output.
 You do not need R to use it.
 
-> Status: pre-release (0.3.3). Linux, Python 3.12.
+> Status: pre-release (0.4.0). Linux, Python 3.12.
 
-![ScTidy architecture and workflow: software stack (top) with the tidy core on AnnData/Scanpy and three module domains; complete workflow (bottom) from fq.gz through counting tools to AnnData, the single-cell run as 13 steps or 6 integrated calls, with the optional SoupX and cell-cycle steps drawn dashed in place, and optional downstream analysis branches including trajectory, velocity, cell typing, cell-cell communication and differential expression, each box naming the ScTidy function that runs the method](docs/images/architecture.png)
+![scTidy architecture and workflow: software stack (top) with the tidy core on AnnData/Scanpy and three module domains; complete workflow (bottom) from fq.gz through counting tools to AnnData, the single-cell run as 13 steps or 6 integrated calls, with the optional SoupX and cell-cycle steps drawn dashed in place, and optional downstream analysis branches including trajectory, velocity, cell typing, cell-cell communication and differential expression, each box naming the scTidy function that runs the method](docs/images/architecture.png)
 
 | What you get | Why it matters |
 | --- | --- |
 | R methods without R | Seurat, Monocle, CellChat and other R workflows run natively in Python, each checked by tests against one pinned R release (R 4.6.2, Bioconductor 3.24, Seurat 6.0.1). |
 | One interface for every module | Every function takes an AnnData and returns a new AnnData, so steps chain without conversion code; results stay in standard AnnData slots that Scanpy can read. |
-| Written for R and Python users | Seurat-style method names (`obj.FindAllMarkers`), dplyr-style verbs on cell metadata and a `>>>` pipe sit next to the usual snake_case functions; all share one implementation. |
+| Written for R and Python users | Seurat-ordered workflows with one snake_case name per step: `obj.find_all_markers(...)` is `find_all_markers(obj, ...)`; dplyr-style verbs on cell metadata and a `>>>` pipe share the same implementation. |
 | One sample or many, step by step or in seven calls | The same calls handle one sample and many. Run the 13 steps one by one to inspect every result, or as seven module calls for pipelines ([quick starts](#quick-start)). |
 | FASTQ to velocity in one pass | With STARsolo, spliced/unspliced counts are made during alignment and stored as layers of the object; velocity analysis never re-reads the BAM file. |
 | Maintained ports of older tools | Scrublet, arboreto and pySCENIC (no PyPI release since 2020–2022) run in-process on Python 3.12 without their old dependencies; Monocle 2 runs without R. All are checked against the original code. |
@@ -55,10 +55,10 @@ package root:
 import sctidy as st
 ```
 
-ScTidy is built from **modules** (load → doublets → QC → normalise →
+scTidy is built from **modules** (load → doublets → QC → normalise →
 integrate → cluster → markers). Each module takes an AnnData and returns a new
 one, so modules chain with the `>>>` pipe operator, and the same chain can be
-applied to every sample in a folder. Every call is recorded, and ScTidy writes
+applied to every sample in a folder. Every call is recorded, and scTidy writes
 the Methods paragraph for you.
 
 ### The 13 steps
@@ -98,9 +98,9 @@ passed to `estimate_ambient_profile` directly.
 
 ### Start from FASTQ (optional)
 
-If you start from `fq.gz` files instead of a count matrix, ScTidy plans and
+If you start from `fq.gz` files instead of a count matrix, scTidy plans and
 runs the vendor counting tool and reads its output into AnnData. The platform
-is always stated explicitly; ScTidy does not guess it from file names.
+is always stated explicitly; scTidy does not guess it from file names.
 
 ```python
 import sctidy as st
@@ -133,7 +133,7 @@ batch = st.run_omics_workflow_batch(
 adatas = {sid: r["result"].adata for sid, r in batch["samples"].items()}
 ```
 
-| `platform` | Tool run by ScTidy | Result in AnnData |
+| `platform` | Tool run by scTidy | Result in AnnData |
 | --- | --- | --- |
 | `"single_cell"` | Cell Ranger (or STARsolo via `fastq_to_object`) | counts; STARsolo adds spliced/unspliced layers |
 | `"visium"`, `"visium_hd"` | Space Ranger | counts, spot/bin coordinates, images |
@@ -168,7 +168,7 @@ samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
     species="human",
 )
-obj = next(iter(samples.values()))  # {sample_id: ScTidyObject}
+obj = next(iter(samples.values()))  # {sample_id: sctidy_object}
 
 obj = (
     obj
@@ -177,9 +177,9 @@ obj = (
         library_column="sample_id",
     )
     >>> st.remove_doublets()
-)  # ScTidyObject in, ScTidyObject out
+)  # sctidy_object in, sctidy_object out
 qc = st.run_qc_report(obj)
-cells = qc["obj_filtered"].adata  # obj_filtered is a ScTidyObject
+cells = qc["obj_filtered"].adata  # obj_filtered is a sctidy_object
 
 # ===== OPTIONAL: ambient RNA correction (SoupX) ===============================
 # Input:  cells - QC-filtered AnnData, raw counts in layers["counts"]
@@ -308,14 +308,14 @@ from sctidy.sc_ambient_rna import (
 )
 from sctidy.sc_cell_cycle import score_cell_cycle
 
-# 1 - Load: every sample under data/ becomes one {sample_id: ScTidyObject} dict
+# 1 - Load: every sample under data/ becomes one {sample_id: sctidy_object} dict
 samples = st.load_10x_samples(
     st.find_10x_sample_paths("data"),
     species="human",
 )
 
 
-# 2 - Remove doublets: scDblFinder on each sample -> {sample_id: ScTidyObject}
+# 2 - Remove doublets: scDblFinder on each sample -> {sample_id: sctidy_object}
 cleaned = st.remove_doublets_scdblfinder(
     samples,
     source="layer:counts",
@@ -323,7 +323,7 @@ cleaned = st.remove_doublets_scdblfinder(
 )
 
 # 3 - QC on the sample dict: per-sample MAD thresholds, before/after plots
-qc = st.run_qc_report(cleaned)  # qc["obj_filtered"]: {sample_id: ScTidyObject}
+qc = st.run_qc_report(cleaned)  # qc["obj_filtered"]: {sample_id: sctidy_object}
 cells = ad.concat(
     {sample: obj.adata for sample, obj in qc["obj_filtered"].items()},
     index_unique="_",
@@ -461,7 +461,7 @@ the cell-cycle step, also delete the two `scale_data` lines marked
   turning it on in Jupyter/IPython.
 - Swap a module by changing one line, e.g. `st.run_seurat_integration(...)` for
   Seurat CCA/RPCA instead of Harmony.
-- ScTidy prints warnings when it has to assume something about your data, such
+- scTidy prints warnings when it has to assume something about your data, such
   as whether a layer really contains raw counts. Read them.
 
 ### Quick start 3 — seven calls for automation
@@ -494,7 +494,7 @@ samples = st.load_10x_samples(
     species="human",
     min_cells=0,  # keep every gene, so all samples share one gene set
 )
-cleaned = st.remove_doublets_scdblfinder(samples)  # {sample_id: ScTidyObject}
+cleaned = st.remove_doublets_scdblfinder(samples)  # {sample_id: sctidy_object}
 filtered = {
     sample: obj.adata
     for sample, obj in st.run_qc_report(cleaned)["obj_filtered"].items()
@@ -596,22 +596,22 @@ A complete runnable tutorial on synthetic data:
 
 ### Coming from R / Seurat?
 
-`ScTidyObject` gives you dplyr-style verbs on cell metadata:
+`sctidy_object` gives you dplyr-style verbs on cell metadata:
 
 ```python
 import sctidy as st
 
-obj = st.ScTidyObject(result)
+obj = st.sctidy_object(result)
 obj.filter("nCount_RNA > 1000").count("sample_id", "seurat_louvain_res_0_5", prop=True)
 ```
 
-See the [R → ScTidy cheat sheet](docs/TIDY_VERBS.md).
+See the [R → scTidy cheat sheet](docs/TIDY_VERBS.md).
 
 ## What it can do
 
-Each row links to the ScTidy guide and to the paper describing the original method.
+Each row links to the scTidy guide and to the paper describing the original method.
 
-| Task | ScTidy guide | Original method |
+| Task | scTidy guide | Original method |
 | --- | --- | --- |
 | QC metrics and filtering | [CALCULATE_QC](docs/CALCULATE_QC.md), [FILTER_QC](docs/FILTER_QC.md) | Seurat ([Hao et al. 2024](https://doi.org/10.1038/s41587-023-01767-y)) |
 | Empty-droplet calling | [DROPLET_CELL_CALLING](docs/DROPLET_CELL_CALLING.md) | EmptyDrops ([Lun et al. 2019](https://doi.org/10.1186/s13059-019-1662-y)) |
@@ -696,13 +696,13 @@ How each port was checked against the original, with versions and tolerances:
 [docs/VALIDATION.md](docs/VALIDATION.md).
 Packages used by each feature: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
-ScTidy builds on [Scanpy](https://doi.org/10.1186/s13059-017-1382-0) and
+scTidy builds on [Scanpy](https://doi.org/10.1186/s13059-017-1382-0) and
 [anndata](https://doi.org/10.21105/joss.04371) from the
 [scverse](https://doi.org/10.1038/s41587-023-01733-8) ecosystem.
 
 ## Citing
 
-A paper describing ScTidy is in preparation. Until then, please cite this
+A paper describing scTidy is in preparation. Until then, please cite this
 repository (https://github.com/Aristotlest/ScTidy, with the version you used)
 **and** the original papers of the methods you ran, listed in the table above.
 
@@ -715,7 +715,7 @@ python setup.py build_ext --inplace
 python -B -m pytest -q tests/
 ```
 
-R is only used by the tests that compare ScTidy with R; they are skipped when
+R is only used by the tests that compare scTidy with R; they are skipped when
 `Rscript` is not available. Details: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
 
 ## License

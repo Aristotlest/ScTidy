@@ -6,13 +6,13 @@ import pandas as pd
 
 from sctidy.sc_integration import _copy_uns
 from sctidy.sc_subcluster import _detach
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.single_cell import _ids, _validate, transfer_annotations
 from sctidy._threads import single_threaded
 
 
 def _native(value):
-    a = value.adata if isinstance(value, ScTidyObject) else value
+    a = value.adata if isinstance(value, sctidy_object) else value
     _validate(a)
     if a.isbacked:
         raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
@@ -55,9 +55,9 @@ def transfer_cell_labels(data, source, *, columns, overwrite=True,
     Parameters
     ----------
     data : required
-        Target in-memory AnnData or ``ScTidyObject`` (not backed, not empty).
+        Target in-memory AnnData or ``sctidy_object`` (not backed, not empty).
     source : required
-        In-memory AnnData or ``ScTidyObject`` providing the labels.
+        In-memory AnnData or ``sctidy_object`` providing the labels.
     columns : required
         Non-empty sequence of unique ``source.obs`` column names (not a single string; ``'obs_id'``
         not allowed).
@@ -165,7 +165,7 @@ def transfer_cell_labels(data, source, *, columns, overwrite=True,
                      overwrite=overwrite, inplace=True)
     candidate.obs = _copy_uns(candidate.obs)
     # Construct the facade before the commit, so validation cannot fail after it.
-    result = ScTidyObject(candidate) if isinstance(data, ScTidyObject) else candidate
+    result = sctidy_object(candidate) if isinstance(data, sctidy_object) else candidate
     if inplace:
         a.obs = candidate.obs
         return data

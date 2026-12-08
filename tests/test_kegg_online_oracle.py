@@ -1,4 +1,4 @@
-"""Opt-in online KEGG oracle: live R clusterProfiler 4.22.0 against live ScTidy.
+"""Opt-in online KEGG oracle: live R clusterProfiler 4.22.0 against live scTidy.
 
 Runs only with ``SCTIDY_RUN_NETWORK_TESTS=1`` (marker ``network``) and the R 4.6.2
 reference Rscript plus the original R scripts (``SCTIDY_R_SCRIPTS_DIR``). R

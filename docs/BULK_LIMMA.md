@@ -35,7 +35,7 @@ Choices made in the merge:
   `condition` (counts) or `groupby` (expression, default `'groups_'`,
   the `run_bulk_limma.R` column name). Every result is one dict with `df`
   (contrast -> table) and `plot` (contrast -> volcano) plus model components.
-- **Bulk objects.** A bulk ScTidyObject/AnnData (`read_sc_object(...,
+- **Bulk objects.** A bulk sctidy_object/AnnData (`read_sc_object(...,
   data_type='bulk')` or `create_sc_object(..., data_type='bulk')`) can be
   passed directly; its `obs` is the sample table when `samples` /
   `sample_metadata` is None. `run_bulk_limma` requires `value_type='counts'`;
@@ -466,7 +466,7 @@ on the independently authored TMM implementation or establish full-chain parity.
 
 `test_counts_volcano_matches_r` (for `p_value_column` `p_value` and `fdr`; R `P.Value`/`adj.P.Val`) compares the following with R ggplot objects: title, subtitle, y label, legend labels with counts, and the labelled gene set.
 
-**voom span:** limma 4.0.0 `voom` defaults to `adaptive.span = TRUE` (changed in limma 3.65.4); the lowess span is `chooseLowessSpan(n_genes, small.n = 50, min.span = 0.3)`. `bulk_limma.py` now calls the vendored `voom` with `adaptive_span=True`, matching `run_bulk_limma.R` under limma 4.0.0. Earlier ScTidy versions followed limma 3.62.2 (`span = 0.5, adaptive.span = FALSE`); compared with those versions, count-path voom weights, t, P and log_fc change (in a synthetic comparison, maximum relative differences were about 2e-3 in weights and 7e-3 in P). The `filterByExpr` rule now follows edgeR 5.0.0, including the `max_n_samples = 40` cap; it only changes results when the smallest group has more than about 52 samples.
+**voom span:** limma 4.0.0 `voom` defaults to `adaptive.span = TRUE` (changed in limma 3.65.4); the lowess span is `chooseLowessSpan(n_genes, small.n = 50, min.span = 0.3)`. `bulk_limma.py` now calls the vendored `voom` with `adaptive_span=True`, matching `run_bulk_limma.R` under limma 4.0.0. Earlier scTidy versions followed limma 3.62.2 (`span = 0.5, adaptive.span = FALSE`); compared with those versions, count-path voom weights, t, P and log_fc change (in a synthetic comparison, maximum relative differences were about 2e-3 in weights and 7e-3 in P). The `filterByExpr` rule now follows edgeR 5.0.0, including the `max_n_samples = 40` cap; it only changes results when the smallest group has more than about 52 samples.
 
 **Remaining differences from R:**
 - Python count tables keep every input gene; filtered genes are NA and marked by `passed_filter`. R returns only the retained genes.

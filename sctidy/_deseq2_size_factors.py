@@ -13,7 +13,7 @@ R DESeq2 1.54.0 ``estimateSizeFactors(dds, type = "poscounts")``:
         exp(median((log(cnts) - loggeomeans)[is.finite(loggeomeans) & cnts > 0])))
     sf <- sf / exp(mean(log(sf)))          # geoMeans were supplied
 
-Every gene that is not all zero is used. PyDESeq2 0.5.4 (ScTidy's former
+Every gene that is not all zero is used. PyDESeq2 0.5.4 (scTidy's former
 backend) ``fit_size_factors(fit_type='poscounts')`` additionally drops genes
 whose log nonzero geometric mean is <= 0 (``filtered_genes = ... & (logmeans >
 0)``), which gives different size factors whenever such genes exist.

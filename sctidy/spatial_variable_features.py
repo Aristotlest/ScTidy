@@ -69,7 +69,7 @@ def find_spatially_variable_features(data, *, source, features, coordinate_key,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         Expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; must be real numeric in-memory
         storage.

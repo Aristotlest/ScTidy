@@ -1,4 +1,4 @@
-"""ScTidy extension: resampling stability of a Monocle 2 DDRTree trajectory.
+"""scTidy extension: resampling stability of a Monocle 2 DDRTree trajectory.
 
 Not Monocle 2 behaviour and not validated against an R oracle. Each resample
 re-runs the unchanged replicated pipeline (:func:`fit_monocle2_trajectory`) on
@@ -76,7 +76,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
                                          min_inclusions=5, n_jobs=1):
     """Resample cells (and optionally ordering genes) and re-run the replicated trajectory.
 
-    ScTidy extension, not Monocle 2 behaviour. ``reference`` is the
+    scTidy extension, not Monocle 2 behaviour. ``reference`` is the
     :func:`fit_monocle2_trajectory` result being assessed; ``counts``/``metadata``
     are the inputs it was built from. ``trajectory_kwargs`` must repeat the
     non-default runner arguments used for the reference (for example

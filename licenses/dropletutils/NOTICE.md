@@ -3,7 +3,7 @@
 `sc_cell_calling.py` is an algorithmic Python adaptation of DropletUtils
 emptyDrops/testEmptyDrops/ambientProfileEmpty and edgeR Simple Good-Turing.
 The adapted module is distributed under GPL-3.0-or-later; see COPYING.
-Other ScTidy modules retain their existing licensing.
+Other scTidy modules retain their existing licensing.
 
 Reference sources (Bioconductor 3.20 release, the legacy R baseline; the same
 versions are installed in the reference R environment):

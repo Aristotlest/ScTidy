@@ -14,7 +14,7 @@ from sctidy.overrepresentation import run_overrepresentation_analysis
 
 FIXTURE = Path(__file__).resolve().parents[1]/'tests'/'fixtures'/'ora'/'fixture'
 MARKERS = pd.read_csv(FIXTURE.parent/'markers.tsv',sep='\t').rename(
-    columns={'gene':'gene_id','p_val_adj':'adjusted_p_value','avg_log2FC':'avg_log2_fc'})  # R marker table -> ScTidy names
+    columns={'gene':'gene_id','p_val_adj':'adjusted_p_value','avg_log2FC':'avg_log2_fc'})  # R marker table -> scTidy names
 UNIVERSE = pd.read_csv(FIXTURE/'hsa_universe.tsv',sep='\t',dtype=str,keep_default_na=False).symbol.tolist()
 
 CASES = [('hsa','go','all'),('hsa','go','significant'),('hsa','go','simplified'),
@@ -28,7 +28,7 @@ def test_fixture_versions():
 
 
 from sctidy._ora_stats import PUBLIC_COLUMNS
-R_NAMES = {new: old for old, new in PUBLIC_COLUMNS.items()}  # ScTidy -> clusterProfiler
+R_NAMES = {new: old for old, new in PUBLIC_COLUMNS.items()}  # scTidy -> clusterProfiler
 
 
 def compare_to_r(result, expected):
@@ -50,9 +50,9 @@ def run_case(organism,database,mode):
         simplify_go=mode=='simplified',ontology='MF' if mode=='mf' else 'BP',
         universe_genes=UNIVERSE if mode=='universe' else None,
         p_value_cutoff=1 if open_cut else .05,q_value_cutoff=1 if open_cut else .05)
-    # gene_symbols is a ScTidy addition (add_enrichment_gene_symbols), absent from clusterProfiler.
+    # gene_symbols is a scTidy addition (add_enrichment_gene_symbols), absent from clusterProfiler.
     assert result.columns[result.columns.get_loc('genes') + 1] == 'gene_symbols'
-    # ScTidy publishes snake_case names; compare under clusterProfiler's own column names.
+    # scTidy publishes snake_case names; compare under clusterProfiler's own column names.
     return result.drop(columns='gene_symbols').rename(columns=R_NAMES)
 
 

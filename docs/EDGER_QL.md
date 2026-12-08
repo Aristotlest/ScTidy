@@ -13,7 +13,7 @@ The validation, design construction and contrast are the same as for the DESeq2 
 
 1. `filterByExpr(y, design)` with `min.count=min_count` and the other edgeR defaults (`min.total.count=15`, `large.n=10`, `min.prop=0.7`, the edgeR 5 cap of 40 samples). The required sample support is `1/max(hat(design))`. `min_samples` and `alpha` are not used by this method.
 2. `y[keep, , keep.lib.sizes=FALSE]`: library sizes are recomputed on the kept features.
-3. TMM normalisation (`normLibSizes`, automatic reference), through the existing ScTidy TMM port.
+3. TMM normalisation (`normLibSizes`, automatic reference), through the existing scTidy TMM port.
 4. `glmQLFit(y, design, robust=robust)` with `legacy=FALSE`:
    - AveLogCPM;
    - common Cox-Reid dispersion from the most abundant genes;

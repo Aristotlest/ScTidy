@@ -353,7 +353,7 @@ def run_trajectory_de(adata, *, trajectory_column, counts_source, data_source,
     result = pd.concat([result, fc_frame.loc[de_features]], axis=1)
     order = np.argsort(result['p_Traj'].to_numpy(), kind='stable')   # NaN last like R order()
     result = result.iloc[order]
-    # Vendor (R) names -> ScTidy names, applied only on the public return path.
+    # Vendor (R) names -> scTidy names, applied only on the public return path.
     result = result.rename(columns=_R_TO_PUBLIC)
     if complete_results:
         return result

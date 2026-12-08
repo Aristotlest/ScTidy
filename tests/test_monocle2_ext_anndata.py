@@ -1,4 +1,4 @@
-"""ScTidy extension (not Monocle 2): explicit AnnData write-back. Synthetic data, no R oracle."""
+"""scTidy extension (not Monocle 2): explicit AnnData write-back. Synthetic data, no R oracle."""
 import anndata as ad
 import numpy as np
 import pandas as pd
@@ -6,7 +6,7 @@ import pytest
 
 from sctidy._monocle2_ext_common import EXTENSION_NOTE
 from sctidy.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 from _monocle2_ext_synthetic import clean_trajectory, stability
 
@@ -62,9 +62,9 @@ def test_inplace_and_wrapper():
     adata = _adata()
     same = add_monocle2_trajectory_to_anndata(adata, ref, inplace=True)
     assert same is adata and 'monocle2_pseudotime' in adata.obs
-    wrapped = ScTidyObject(_adata())
+    wrapped = sctidy_object(_adata())
     result = add_monocle2_trajectory_to_anndata(wrapped, ref)
-    assert isinstance(result, ScTidyObject) and result is not wrapped
+    assert isinstance(result, sctidy_object) and result is not wrapped
     assert 'monocle2_pseudotime' not in wrapped.adata.obs
 
 

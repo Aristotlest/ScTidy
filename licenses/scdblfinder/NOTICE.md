@@ -1,9 +1,9 @@
-# ScTidy scDblFinder-style derived module notices
+# scTidy scDblFinder-style derived module notices
 
 The new files `sc_doublets.py`, `_scdblfinder.py`, and their new test
 `tests/test_sc_doublets.py` are distributed under **GPL-3.0-or-later**.
-Copyright (C) 2026 ScTidy contributors. The full GNU GPL version 3 is in
-[COPYING](COPYING). This notice does not relicense unrelated ScTidy files.
+Copyright (C) 2026 scTidy contributors. The full GNU GPL version 3 is in
+[COPYING](COPYING). This notice does not relicense unrelated scTidy files.
 Changes to the existing wrapper only forward to the new optional module.
 
 Algorithm rules and implementation structure were adapted from / informed by:

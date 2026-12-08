@@ -187,7 +187,7 @@ def _lines(out, name):
     return (out / f'{name}.txt').read_text().split('\n')[:-1]
 
 
-# Compared under nichenetr's own column names (ScTidy renames only at the public return).
+# Compared under nichenetr's own column names (scTidy renames only at the public return).
 R_NAMES = {new: old for old, new in nn._PUBLIC_COLUMNS.items()}
 
 

@@ -108,9 +108,9 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
     Parameters
     ----------
     reference : required
-        Single-cell reference AnnData or ``ScTidyObject``.
+        Single-cell reference AnnData or ``sctidy_object``.
     spatial : required
-        Spatial AnnData or ``ScTidyObject``.
+        Spatial AnnData or ``sctidy_object``.
     cell_type_column : required
         Reference ``obs`` column of complete nonempty string labels; at least two types are
         required.
@@ -177,7 +177,7 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
     (per-spot ``status``, ``converged``, ``max_weight``, ``dominant_type``, plus mode-specific
     columns), ``profiles`` (platform-corrected marker profiles), ``platform`` (per-gene factor
     Series) and ``fit`` (sigma, convergence, sampling and parameter metadata). ``'spatial'``
-    returns the annotated AnnData/``ScTidyObject``; ``'both'`` returns dict ``{'rctd': ...,
+    returns the annotated AnnData/``sctidy_object``; ``'both'`` returns dict ``{'rctd': ...,
     'spatial': ...}``.
 
     Examples
@@ -463,7 +463,7 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
     if return_type == 'rctd':
         return result
     from sctidy.sc_annotation_transfer import _candidate
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     target = _candidate(a)
     target.obs = target.obs.drop(columns=owned_columns)
     w = result['weights']
@@ -481,7 +481,7 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
         a.obs = target.obs
         spatial_result = spatial
     else:
-        spatial_result = ScTidyObject(target) if isinstance(spatial, ScTidyObject) else target
+        spatial_result = sctidy_object(target) if isinstance(spatial, sctidy_object) else target
     if return_type == 'spatial':
         return spatial_result
     return {'rctd': result, 'spatial': spatial_result}
@@ -503,14 +503,14 @@ def run_rctd_list(reference, *, cell_type_column, reference_source, spatial_obje
     Parameters
     ----------
     reference : required
-        Single-cell reference AnnData or ``ScTidyObject``, shared by every slice.
+        Single-cell reference AnnData or ``sctidy_object``, shared by every slice.
     cell_type_column : required
         Reference ``obs`` column of complete nonempty string labels; at least two types are
         required.
     reference_source : required
         Reference count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
     spatial_objects : required
-        Mapping of slice name -> spatial AnnData/``ScTidyObject``, or a sequence of them (named
+        Mapping of slice name -> spatial AnnData/``sctidy_object``, or a sequence of them (named
         ``slice1`` ... ``sliceN``). Names must be nonblank strings and unique.
     spatial_source : required
         Spatial count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.

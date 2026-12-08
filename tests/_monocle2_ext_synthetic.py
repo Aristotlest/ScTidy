@@ -1,4 +1,4 @@
-"""Synthetic ground truth for the ScTidy Monocle 2 extension tests (not an R oracle).
+"""Synthetic ground truth for the scTidy Monocle 2 extension tests (not an R oracle).
 
 ``tree`` draws negative-binomial counts along a known two-bifurcation tree:
 trunk -> {A, B}, B -> {B1, B2}; each segment has its own ramping gene program.

@@ -50,7 +50,7 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         ``'X'``, ``'raw'`` or ``'layer:<key>'`` with non-negative expression on the declared
         ``input_scale``.
@@ -94,8 +94,8 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
     >>> from sctidy.sc_dotplot import prepare_seurat_dotplot
     >>> table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    data = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    data = data.adata if isinstance(data, sctidy_object) else data
     _start(data)
     if input_scale not in ('log1p','linear'):
         raise ValueError('input_scale must be log1p or linear')

@@ -108,7 +108,7 @@ def mouse_like(features):
 
 
 def feature_names(data):
-    """var_names of an AnnData/ScTidyObject (None for anything else)."""
+    """var_names of an AnnData/sctidy_object (None for anything else)."""
     adata = getattr(data, '_adata', data)
     return getattr(adata, 'var_names', None)
 

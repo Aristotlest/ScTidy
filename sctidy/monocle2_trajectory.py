@@ -463,7 +463,7 @@ def run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with raw counts in ``source``; ``obs`` is the cell metadata.
+        AnnData or ``sctidy_object`` with raw counts in ``source``; ``obs`` is the cell metadata.
     source : required
         Count matrix: ``'X'`` or ``'layer:<name>'``.
     cell_type_column : default 'celltype'

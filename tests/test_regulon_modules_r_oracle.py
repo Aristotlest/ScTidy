@@ -40,7 +40,7 @@ def _data(seed=20261121, n_cells=240, n_regs=18):
     return auc, meta
 
 
-# ScTidy linkage names -> R hclust names.
+# scTidy linkage names -> R hclust names.
 _R_LINKAGE = {'ward': 'ward.D2', 'ward_d': 'ward.D'}
 
 METHOD_CASES = [(None, None, 'euclidean', 'complete'), ('sample_id', None, 'euclidean', 'complete'),

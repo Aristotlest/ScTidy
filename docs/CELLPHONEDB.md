@@ -23,7 +23,7 @@ CellPhoneDB is not CellChat; the order of a group pair is not a pathway or causa
 
 ## Input and scale
 
-- Accepts in-memory AnnData or ScTidyObject. source is required: `X`, `layer:<key>` or `raw`.
+- Accepts in-memory AnnData or sctidy_object. source is required: `X`, `layer:<key>` or `raw`.
 - Reuses the `adata.uns['sctidy']['sources'][source]['kind']` registry interface and requires
   `log1p_normalized` (the value used by the existing object tests). The caller registers it only when the data really is non-negative log1p
   normalized expression; registration is a declaration, not proof by numerical validation.

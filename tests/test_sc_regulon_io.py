@@ -13,7 +13,7 @@ class RegulonIOTests(unittest.TestCase):
         with self.assertRaises(ValueError): binarize_pyscenic_activity(auc, pd.Series({'TF(+)':0}))
 
     def test_loom_reader_removed(self):
-        # ScTidy dropped loom/HDF5 AUC input; pass a cells x regulons DataFrame instead.
+        # scTidy dropped loom/HDF5 AUC input; pass a cells x regulons DataFrame instead.
         self.assertFalse(hasattr(sc_regulon_io, 'read_pyscenic_regulon_activity'))
 
     def test_binary_validation(self):

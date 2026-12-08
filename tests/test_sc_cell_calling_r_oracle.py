@@ -159,7 +159,7 @@ def oracle(tmp_path_factory):
     py = call_droplet_cells(a, n_iter=NITERS, **kwargs)
     py_ambient = call_droplet_cells(a, n_iter=1000, test_ambient=True, **kwargs)
     r = pd.read_csv(work / 'emptydrops.tsv', sep='\t', na_values=['NA'])
-    # ScTidy renames LogProb/PValue/FDR on its public tables; the R oracle keeps
+    # scTidy renames LogProb/PValue/FDR on its public tables; the R oracle keeps
     # R's own column names and this comparison maps back explicitly.
     py_public = py
     py = dict(py, statistics=py['statistics'].rename(

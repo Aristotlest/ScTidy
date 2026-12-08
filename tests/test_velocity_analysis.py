@@ -96,9 +96,9 @@ def test_bad_registry(registry):
 
 
 def test_copy_only_and_source_overlap():
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     a = model_fixture()
-    for data in (a, ScTidyObject(a)):
+    for data in (a, sctidy_object(a)):
         with pytest.raises(ValueError, match='inplace'):
             model_run(data, inplace=True)
     with pytest.raises(ValueError, match='overlaps'):
@@ -112,7 +112,7 @@ def test_real_model_explicit_oracle_and_isolation(tmp_path):
     import scanpy as sc
     import random
     from copy import deepcopy
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from threadpoolctl import threadpool_limits
     a = model_fixture()
     a.uns['nested'] = {'items': [1]}
@@ -173,8 +173,8 @@ def test_real_model_explicit_oracle_and_isolation(tmp_path):
     rerun = model_run(polluted, overwrite=True)
     np.testing.assert_allclose(rerun.layers['velocity'], out.layers['velocity'])
     assert 'custom_graph' in rerun.obsp
-    wrapped = model_run(ScTidyObject(model_fixture()))
-    assert isinstance(wrapped, ScTidyObject)
+    wrapped = model_run(sctidy_object(model_fixture()))
+    assert isinstance(wrapped, sctidy_object)
     from sctidy.pipeline import exec_pipeline
     ns_pipe = {'a': model_fixture(), 'run_velocity': run_velocity}
     exec_pipeline('b = a >>> run_velocity(min_shared_counts=1, n_top_genes=40, n_pcs=10, n_neighbors=15)', ns_pipe)

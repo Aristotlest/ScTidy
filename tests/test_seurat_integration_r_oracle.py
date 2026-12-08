@@ -333,7 +333,7 @@ def test_r_default_mode_gap_is_reported(oracle, monkeypatch):
         diff = np.abs(got - embedding)
         rows.append((name, len(mine & theirs) / len(mine | theirs), float(diff.max()),
                      float(diff.max() / np.abs(embedding).max())))
-    print('\nR default mode (irlba/EigenGramPCA + Annoy) vs ScTidy exact mode:')
+    print('\nR default mode (irlba/EigenGramPCA + Annoy) vs scTidy exact mode:')
     for name, jaccard, max_abs, rel in rows:
         print(f'  {name}: anchor Jaccard={jaccard:.4f} max|diff|={max_abs:.3g} (relative {rel:.3g})')
     assert all(0 < jaccard <= 1 for _, jaccard, _, _ in rows)

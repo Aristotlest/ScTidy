@@ -1,4 +1,4 @@
-"""ScTidy extension: diagnostic report for a Monocle 2 DDRTree trajectory.
+"""scTidy extension: diagnostic report for a Monocle 2 DDRTree trajectory.
 
 Not Monocle 2 behaviour and not validated against an R oracle. Every check is
 computed from an existing trajectory result (and optional stability / gene-test
@@ -40,7 +40,7 @@ def diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None,
                                  min_stability_spearman=0.8, min_stability_same_topology=0.8):
     """Collect convergence, topology, local-consistency, stability and fit-failure checks.
 
-    ScTidy extension, not Monocle 2 behaviour. ``trajectory`` is a
+    scTidy extension, not Monocle 2 behaviour. ``trajectory`` is a
     :func:`fit_monocle2_trajectory` result (an ordering-only result skips the
     DDRTree and expression-space checks, reported as not available).
     ``stability`` is an :func:`assess_monocle2_trajectory_stability` result and

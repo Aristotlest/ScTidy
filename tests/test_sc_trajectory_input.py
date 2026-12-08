@@ -12,7 +12,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_trajectory_input import downsample_cells, build_trajectory_input, prepare_trajectory_input
 from sctidy.pipeline import exec_pipeline
 
@@ -284,8 +284,8 @@ class TrajectoryInputTests(unittest.TestCase):
 
     def test_isolation_wrapper_raw_graphs_and_latest(self):
         a = fixture(); a.uns['sctidy'] = {'sources': {'layer:counts': {'kind': 'counts'}}, 'other': {'x': [1]}}
-        b = ScTidyObject(a).PrepareTrajectoryInput(source='layer:counts', groupby='group', target_cells=7, min_cells_expressed=1, min_mean_counts=0)
-        self.assertIsInstance(b, ScTidyObject)
+        b = sctidy_object(a).prepare_trajectory_input(source='layer:counts', groupby='group', target_cells=7, min_cells_expressed=1, min_mean_counts=0)
+        self.assertIsInstance(b, sctidy_object)
         self.assertEqual(b.adata.raw.n_vars, 6)
         self.assertEqual(b.adata.obsp['graph'].shape, (7, 7))
         self.assertEqual(b.meta.group.cat.categories.tolist(), a.obs.group.cat.categories.tolist())
@@ -296,10 +296,10 @@ class TrajectoryInputTests(unittest.TestCase):
         self.assertEqual(a.obs.iloc[0]['nested'], {'x': [0]})
         self.assertEqual(a.raw.var.iloc[0]['nested'], {'x': [0]})
         self.assertEqual(a.uns['sctidy']['other']['x'], [1])
-        c = b.BuildTrajectoryInput(source='layer:counts', groupby='group', min_cells_expressed=0, min_mean_counts=0)
+        c = b.build_trajectory_input(source='layer:counts', groupby='group', min_cells_expressed=0, min_mean_counts=0)
         self.assertEqual(c.adata.uns['sctidy']['trajectory_input']['min_cells_expressed'], 0)
         self.assertEqual(b.adata.uns['sctidy']['trajectory_input']['min_cells_expressed'], 1)
-        self.assertEqual(ScTidyObject(a).DownsampleCells(groupby='group', target_cells=2).adata.n_obs, 2)
+        self.assertEqual(sctidy_object(a).downsample_cells(groupby='group', target_cells=2).adata.n_obs, 2)
 
     def test_registry_failures(self):
         for record in [[], {'sources': []}, {'defaults': 'bad'}, {'trajectory_input': []}, {'analyses': []}]:

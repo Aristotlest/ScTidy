@@ -1,4 +1,4 @@
-"""ScTidy extension (not Monocle 2): BEAM at every branch point. Synthetic data, no R oracle."""
+"""scTidy extension (not Monocle 2): BEAM at every branch point. Synthetic data, no R oracle."""
 import numpy as np
 import pandas as pd
 import pytest

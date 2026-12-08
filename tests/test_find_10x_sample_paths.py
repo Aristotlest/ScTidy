@@ -123,9 +123,9 @@ def test_matches_r_script(subdirectory_root, tmp_path):
 
 
 def test_returns_sc_tidy_dict(subdirectory_root):
-    from sctidy.sc_tidy_dict import ScTidyDict
+    from sctidy.sc_tidy_dict import sctidy_dict
     paths = find_10x_sample_paths(subdirectory_root)
-    assert type(paths) is ScTidyDict
+    assert type(paths) is sctidy_dict
     first = next(iter(paths))
     assert paths.pick_sub_dict(first) == {first: paths[first]}
 

@@ -1,6 +1,6 @@
 # BANKSY spatial features (vendored pybanksy 1.3.5)
 
-`spatial_banksy.build_banksy_matrix` wraps a pinned copy of the BANKSY feature-construction closure of pybanksy 1.3.5 (`sctidy/_vendor/banksy`, GPL-3.0; LICENSE, NOTICE and SOURCE_MANIFEST.json with original and vendored SHA-256 hashes and every extraction change are shipped with it). The vendored code keeps upstream names and numerics; it only uses relative imports, drops imports and functions outside the closure (plotting, Leiden clustering) and rejects plot flags with `NotImplementedError`. External pybanksy (`banksy`, `banksy_utils`), scanpy, leidenalg, igraph, umap, matplotlib and seaborn are not imported at runtime. ScTidy conventions are applied only in the adapter, which runs the vendored `initialize_banksy` and `generate_banksy_matrix` on an isolated temporary AnnData and discards their console output.
+`spatial_banksy.build_banksy_matrix` wraps a pinned copy of the BANKSY feature-construction closure of pybanksy 1.3.5 (`sctidy/_vendor/banksy`, GPL-3.0; LICENSE, NOTICE and SOURCE_MANIFEST.json with original and vendored SHA-256 hashes and every extraction change are shipped with it). The vendored code keeps upstream names and numerics; it only uses relative imports, drops imports and functions outside the closure (plotting, Leiden clustering) and rejects plot flags with `NotImplementedError`. External pybanksy (`banksy`, `banksy_utils`), scanpy, leidenalg, igraph, umap, matplotlib and seaborn are not imported at runtime. scTidy conventions are applied only in the adapter, which runs the vendored `initialize_banksy` and `generate_banksy_matrix` on an isolated temporary AnnData and discards their console output.
 
 ```python
 build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15,
@@ -18,7 +18,7 @@ build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=1
 
 ## Outputs
 
-A new object of the input type (AnnData or ScTidyObject); the input is never modified, so there is no `inplace`, `overwrite` or `key_added` (as for other derived objects such as `aggregate_pseudobulk`). Nothing is saved.
+A new object of the input type (AnnData or sctidy_object); the input is never modified, so there is no `inplace`, `overwrite` or `key_added` (as for other derived objects such as `aggregate_pseudobulk`). Nothing is saved.
 
 | Slot | Content |
 | --- | --- |
@@ -32,7 +32,7 @@ A new object of the input type (AnnData or ScTidyObject); the input is never mod
 
 Constant features give zero columns (upstream 0/0 z-score with `nan_to_num`). All outputs round-trip through `write_h5ad`/`read_h5ad`.
 
-## Downstream chain (existing ScTidy functions)
+## Downstream chain (existing scTidy functions)
 
 Upstream PCA, UMAP, Leiden/mclust and plotting are not vendored. Use:
 
@@ -49,11 +49,11 @@ b = cluster_leiden(b, neighbors_key='neighbors', key_added='banksy_leiden', reso
 labelled = transfer_cell_labels(adata, b, columns=['banksy_leiden'])
 ```
 
-`lambda_value` has no default and must be chosen for the task (the upstream 1.3.5 README cell-typing example uses 0.2). ScTidy PCA is centred arpack PCA on the whole BANKSY matrix and the graph is the ScTidy kNN graph, so clusters are not expected to equal upstream `pca_umap` + `run_Leiden_partition` results.
+`lambda_value` has no default and must be chosen for the task (the upstream 1.3.5 README cell-typing example uses 0.2). scTidy PCA is centred arpack PCA on the whole BANKSY matrix and the graph is the scTidy kNN graph, so clusters are not expected to equal upstream `pca_umap` + `run_Leiden_partition` results.
 
-## Upstream to ScTidy mapping
+## Upstream to scTidy mapping
 
-| pybanksy 1.3.5 | ScTidy |
+| pybanksy 1.3.5 | scTidy |
 | --- | --- |
 | `initialize_banksy(...)` + `generate_banksy_matrix(...)` | `build_banksy_matrix(data, ...)` |
 | `adata.X` | `source='X'`; also `source='raw'`, `source='layer:<key>'` |
@@ -67,16 +67,16 @@ labelled = transfer_cell_labels(adata, b, columns=['banksy_leiden'])
 | returned `banksy_dict` (weights, intermediate matrices) | not returned; parameters in `uns['banksy']` |
 | `banksy_matrix.var` `is_nbr`, `k` | kept, plus `feature` |
 | `banksy_matrix.obsm[coord_keys[2]]` | `obsm[coordinate_key]` |
-| `pca_umap`, `run_Leiden_partition`, `run_mclust_partition`, plotting | `run_pca`, `build_neighbors`, `cluster_leiden` / `run_clustering`, ScTidy plotting |
+| `pca_umap`, `run_Leiden_partition`, `run_mclust_partition`, plotting | `run_pca`, `build_neighbors`, `cluster_leiden` / `run_clustering`, scTidy plotting |
 
 ## Upstream behaviour kept
 
-- `generate_banksy_matrix` passes `variance_balance` positionally into the `center` parameter of `create_nbr_matrix`. With the default `variance_balance=False` the AGF block is computed without neighbourhood mean-centring and PCA variance balancing never runs through this path. ScTidy keeps this exact behaviour and does not expose the flag.
+- `generate_banksy_matrix` passes `variance_balance` positionally into the `center` parameter of `create_nbr_matrix`. With the default `variance_balance=False` the AGF block is computed without neighbourhood mean-centring and PCA variance balancing never runs through this path. scTidy keeps this exact behaviour and does not expose the flag.
 - `ranked` decay with `max_m > 0` is unsupported upstream and rejected up front.
 
 ## Validation
 
-`tests/test_banksy_vendor.py` compares the vendored path with the installed pybanksy 1.3.5 on identical synthetic data: neighbour weight graphs (all decays, `max_m` 0-2) are exactly equal, and BANKSY matrices (dense/CSR/CSC/float32 input, AGF on and off, lambda 0, 0.2, 0.5, 0.8, 1) have maximum absolute difference 0. It also checks the runtime import closure, vendored file hashes, non-mutation, validation errors, h5ad round-trip, history/methods text and the chain into ScTidy PCA/Leiden. Synthetic only, not a biological validation.
+`tests/test_banksy_vendor.py` compares the vendored path with the installed pybanksy 1.3.5 on identical synthetic data: neighbour weight graphs (all decays, `max_m` 0-2) are exactly equal, and BANKSY matrices (dense/CSR/CSC/float32 input, AGF on and off, lambda 0, 0.2, 0.5, 0.8, 1) have maximum absolute difference 0. It also checks the runtime import closure, vendored file hashes, non-mutation, validation errors, h5ad round-trip, history/methods text and the chain into scTidy PCA/Leiden. Synthetic only, not a biological validation.
 
 ## Reference
 

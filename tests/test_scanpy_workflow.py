@@ -20,7 +20,7 @@ HAS_SCANPY = importlib.util.find_spec('scanpy') is not None
 
 
 def seurat_qc_names(frame):
-    """Map native scanpy QC obs names to the ScTidy Seurat-style names (RNA assay)."""
+    """Map native scanpy QC obs names to the scTidy Seurat-style names (RNA assay)."""
     pct = {'mt': 'pct_mt', 'ribo': 'pct_rb', 'hb': 'pct_hb'}
     def name(c):
         if c == 'total_counts':

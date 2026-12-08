@@ -17,7 +17,7 @@ Validation: `tests/test_ucell_r_oracle.py` runs `r_scripts/add_ucell_score.R` an
 - Matrix values must be finite, real, and nonnegative. Observation and feature IDs, signature names, and parsed signature genes must be unique nonempty strings.
 - Signature entries use the official syntax: `GENE+` is positive and `GENE-` is negative; an unmarked gene is positive. Exactly one trailing sign is parsed; surrounding whitespace is rejected rather than silently stripped, and the remaining feature ID is matched exactly. Duplicate parsed genes and positive/negative conflicts are rejected. Signature gene collections must be sequence-like, not mappings or DataFrames. A completely absent signature is an error; partial absence warns and follows `missing_genes='impute'` or `'skip'`.
 - `max_rank` is a positive integer and is never silently reduced to the number of features. Signature sizes are checked before backend execution. `ties_method` is limited to the CPU-supported SciPy values (`average`, `min`, `max`, `dense`, `ordinal`). Defaults use `device='cpu'`, `n_jobs=1`, and no random algorithm or seed. Only `n_jobs=1` is supported in this release; other values raise `ValueError`.
-- Scores are named `<signature><suffix>`. `overwrite=True` is the default, matching the current R source; `overwrite=False` rejects existing result columns before computation. Only requested scores and explicitly requested rank storage are replaced. `inplace=False` returns an isolated same-type copy and leaves the source unchanged; `inplace=True` returns the same `ScTidyObject` or AnnData reference. Existing `X`, layers, raw, obsm, and unrelated metadata are preserved.
+- Scores are named `<signature><suffix>`. `overwrite=True` is the default, matching the current R source; `overwrite=False` rejects existing result columns before computation. Only requested scores and explicitly requested rank storage are replaced. `inplace=False` returns an isolated same-type copy and leaves the source unchanged; `inplace=True` returns the same `sctidy_object` or AnnData reference. Existing `X`, layers, raw, obsm, and unrelated metadata are preserved.
 - The upstream implementation clips negative combined scores to zero. Negative-only signatures therefore produce zero rather than signed negative scores.
 
 ## Explicit rank storage and reuse
@@ -29,7 +29,7 @@ scoring path. Opt-in paths use only the vendored `get_rankings` and
 reimplements no ranking or U-statistic.
 
 `store_ranks=True` puts one record in `adata.uns['ucell_ranks']` (also for a
-ScTidyObject input). It never writes ranks to layers: the official orientation
+sctidy_object input). It never writes ranks to layers: the official orientation
 is **genes × cells**, not cells × genes. The record has exactly these fields:
 
 - `matrix`: canonical CSR rank matrix; a stored zero denotes an unranked gene

@@ -8,7 +8,7 @@ import pandas as pd
 from sctidy.sc_label_prediction import (fit_reference_mapping, map_query_labels,
                                  _mapping_integer, _mapping_threshold,
                                  _mapping_guard)
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.single_cell import _validate, _columns, _ids
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
@@ -227,7 +227,7 @@ def evaluate_reference_mapping(data, *, donor_column, label_column, genes, sourc
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` containing all donors.
+        In-memory AnnData or ``sctidy_object`` containing all donors.
     donor_column : required
         ``obs`` column with donor IDs (no NA).
     label_column : required
@@ -275,7 +275,7 @@ def evaluate_reference_mapping(data, *, donor_column, label_column, genes, sourc
     >>> from sctidy.reference_mapping_validation import evaluate_reference_mapping
     >>> evaluation = evaluate_reference_mapping(adata, donor_column='sample', label_column='celltype', genes=list(adata.var_names[adata.var['highly_variable']]), source='layer:lognorm', expression_scale='log_normalized', n_components=20, k=15, random_seed=0, max_dense_bytes=2**28, train_donors=['D1', 'D2', 'D3'], calibration_donors=['D4'], evaluation_donors=['D5', 'D6'], thresholds=[{'min_support': None, 'max_distance': None}, {'min_support': 0.6, 'max_distance': None}], max_empirical_error=0.05)
     """
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     _validate(a)
     _columns(a.obs)
     if a.isbacked:

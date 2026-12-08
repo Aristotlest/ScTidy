@@ -2,13 +2,13 @@
 
 ## Scope
 
-This follows the business contract of R `calculate_seurat_gene_score_correlation`, but the input is AnnData/ScTidyObject, and it does not pretend to be a Seurat assay interface. It reuses the existing `ucell_scoring.add_ucell_score` and calls the vendored pyUCell backend once to compute two undirected gene-set scores; the UCell ranking algorithm is not rewritten in this module. The backend is patched to follow R UCell (ranking of zero-value tie blocks, float64 scores; see [UCELL_SCORING.md](UCELL_SCORING.md)). Computation and plotting are separate, the input object is not changed, and no results are saved automatically.
+This follows the business contract of R `calculate_seurat_gene_score_correlation`, but the input is AnnData/sctidy_object, and it does not pretend to be a Seurat assay interface. It reuses the existing `ucell_scoring.add_ucell_score` and calls the vendored pyUCell backend once to compute two undirected gene-set scores; the UCell ranking algorithm is not rewritten in this module. The backend is patched to follow R UCell (ranking of zero-value tie blocks, float64 scores; see [UCELL_SCORING.md](UCELL_SCORING.md)). Computation and plotting are separate, the input object is not changed, and no results are saved automatically.
 
 This module uses Spearman by default and also supports Pearson. It can compute separately for each value of one metadata column (for example celltype), and can compute sample means and cross-sample correlation from a sample column. There is no network construction, pairwise screening of all gene sets, condition difference or repeated-measures model.
 
 ## Usage
 
-Run from the project root or after installing ScTidy. It uses the existing anndata, NumPy, pandas, SciPy, pyUCell and plotnine; there are no new dependencies.
+Run from the project root or after installing scTidy. It uses the existing anndata, NumPy, pandas, SciPy, pyUCell and plotnine; there are no new dependencies.
 
 ```python
 from sctidy.gene_score_correlation import calculate_gene_score_correlation
@@ -34,7 +34,7 @@ sample_plot = plot_gene_score_correlation(result, sample_level=True, plot_n_colu
 Gene IDs must match the feature IDs of the selected expression source; SYMBOL/Ensembl are not converted automatically.
 `source` uses the existing `'X'`, `'raw'` or `'layer:<key>'`; it is not an assay. The default X is suitable only for a finite non-negative matrix; if X is already centered, explicitly choose a counts or non-negative lognorm layer. raw uses its own feature axis. `max_rank` is capped automatically at the number of genes in the selected source. If the gene-set size and cutoff give an invalid denominator for the U statistic, the existing adapter raises an explicit error and returns no fake scores.
 
-You can use the thin facade `obj.CalculateGeneScoreCorrelation(...)` directly; it returns the same result contract. With the existing pipeline compiler enabled, you can use `adata >>> calculate_gene_score_correlation([...], [...], ...)`; no new pipeline framework is needed.
+You can use the thin facade `obj.calculate_gene_score_correlation(...)` directly; it returns the same result contract. With the existing pipeline compiler enabled, you can use `adata >>> calculate_gene_score_correlation([...], [...], ...)`; no new pipeline framework is needed.
 
 Existing GSVA/UCell or other scores do not need to be recomputed:
 

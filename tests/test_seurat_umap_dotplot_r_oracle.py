@@ -261,7 +261,7 @@ def oracle(tmp_path_factory):
     proc = subprocess.run([RSCRIPT, '--vanilla', 'oracle.R'], cwd=tmp, capture_output=True, text=True, env=env)
     assert proc.returncode == 0, proc.stderr[-4000:]
     want = json.loads((tmp / 'out.json').read_text(encoding='utf-8'))
-    # ScTidy sample column; the R side keeps Seurat's orig.ident.
+    # scTidy sample column; the R side keeps Seurat's orig.ident.
     a = ad.AnnData(x.copy(), obs=meta.rename(columns=R_COLS), var=pd.DataFrame(index=GENES))
     a.obsm['X_umap'] = pd.DataFrame(emb, index=a.obs_names, columns=['umap_1', 'umap_2'])
     a.obsm['spatial'] = pd.DataFrame(emb, index=a.obs_names, columns=['spatial_1', 'spatial_2'])
@@ -506,7 +506,7 @@ def _dot_args(kw):
     prep = dict(source='X', cell_type_column=kw.get('cell_type_column', kw.get('cluster_column')))
     for k in ('features', 'additional_features', 'group_order', 'col_min', 'sort_by_percent', 'facet_column'):
         if k in kw:
-            # The R wrapper keeps Seurat's col.min; ScTidy names it scale_min.
+            # The R wrapper keeps Seurat's col.min; scTidy names it scale_min.
             prep['scale_min' if k == 'col_min' else k] = kw[k]
     plot = dict(point_size=kw.get('dot_scale', 10))
     for k in ('legend_position', 'x_axis_text_angle', 'title'):

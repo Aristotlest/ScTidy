@@ -9,7 +9,7 @@ from scipy import sparse
 from sklearn.decomposition import PCA
 
 from sctidy.sc_label_prediction import fit_reference_mapping as fit, map_query_labels as map_labels
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def obj(x=None, labels=None):
@@ -85,10 +85,10 @@ def test_axes_sources_and_facade(storage, source):
             raw = ad.AnnData(sparse.hstack([sparse.csr_matrix(v.X), sparse.csr_matrix(np.ones((v.n_obs, 1)))]).tocsr(),
                              obs=v.obs.copy(), var=pd.DataFrame(index=['g0', 'g1', 'extra']))
             v.raw = raw
-    m = fit(ScTidyObject(a), label_column='label', source=source, genes=['g1', 'g0'],
+    m = fit(sctidy_object(a), label_column='label', source=source, genes=['g1', 'g0'],
             expression_scale='log_normalized', n_components=1)
     q = q[:, ::-1].copy()
-    r = map_labels(ScTidyObject(q), reference_model=m, source=source,
+    r = map_labels(sctidy_object(q), reference_model=m, source=source,
                    expression_scale='log_normalized', k=1)
     pd.testing.assert_frame_equal(r['predictions'], expected)
     assert r['predictions'].predicted_label.cat.categories.tolist() == [2, 0, 7]

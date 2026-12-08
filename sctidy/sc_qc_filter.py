@@ -213,7 +213,7 @@ def filter_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory). The return type matches the input.
+        ``AnnData`` or ``sctidy_object`` (in memory). The return type matches the input.
     method : default 'mad'
         ``'mad'`` (per-batch MAD outlier bounds) or ``'fixed'`` (explicit inclusive thresholds).
     thresholds : default None
@@ -254,7 +254,7 @@ def filter_qc(data, *, method='mad', thresholds=None, qc_columns=None,
 
     Returns
     -------
-    For ``'object'``, the filtered ``AnnData``/``ScTidyObject``. For ``'report'``, a ``dict`` with
+    For ``'object'``, the filtered ``AnnData``/``sctidy_object``. For ``'report'``, a ``dict`` with
     keys ``config``, ``thresholds``, ``cells`` and ``summary``. For ``'both'``, a ``dict`` with
     keys ``object`` and ``report``.
 
@@ -273,7 +273,7 @@ def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, dir
                log_columns, min_cells, missing, overwrite, inplace, return_type, min_floor):
     """filter_qc engine. ``min_floor=0`` (R wrappers only) lets a batch without
     any valid value pass: its cells are all missing, as scuttle + R TRUE-fill."""
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
@@ -289,10 +289,10 @@ def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, dir
         raise ValueError(f'min_cells must be integer >={min_floor}, not bool')
     metrics, dirs, logs, fixed = _options(method, thresholds, qc_columns, directions, log_columns,
                                           qc_assay(data))
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected; use inplace=False')
@@ -400,7 +400,7 @@ def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, dir
                       UserWarning, stacklevel=2)
     if not keep.all():
         from sctidy.scanpy_workflow import _warn_downstream
-        _warn_downstream(a, change='filter', context='FilterQC inherits induced graphs; raw retains all its features.')
+        _warn_downstream(a, change='filter', context='filter_qc inherits induced graphs; raw retains all its features.')
     if inplace:
         if wrapper:
             data._adata = target
@@ -421,7 +421,7 @@ def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, dir
             a.uns = target.uns
         result = data
     else:
-        result = ScTidyObject(target, validate=False) if wrapper else target
+        result = sctidy_object(target, validate=False) if wrapper else target
     if return_type == 'both':
         return {'object': result, 'report': record}
     return result
@@ -507,10 +507,10 @@ def _r_fixed_thresholds(fixed_thresholds, batch_column):
 
 
 def _r_native(data):
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     return a
 
 
@@ -616,7 +616,7 @@ def preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', 
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with the metrics in ``obs``.
+        ``AnnData`` or ``sctidy_object`` with the metrics in ``obs``.
     qc_columns : default _R_QC_COLUMNS
         Sequence of unique obs metric columns; default ``('nFeature_RNA', 'nCount_RNA',
         'pct_mt')``. Names that collide with qc_table columns (``cell_id``, ``is_outlier``,
@@ -701,7 +701,7 @@ def filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with the metrics in ``obs``.
+        ``AnnData`` or ``sctidy_object`` with the metrics in ``obs``.
     qc_columns : default _R_QC_COLUMNS
         Obs metric columns; default ``('nFeature_RNA', 'nCount_RNA', 'pct_mt')``. Same collision
         rules as ``preview_qc_mad``.
@@ -788,7 +788,7 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     """R run_qc_report's returned list as one dict; input unchanged.
 
     Keys: sample_name, params (qc_cols, batch_col, nmads, directions as given,
-    log_cols, fixed_thresholds), obj_filtered (always a ScTidyObject; all obs
+    log_cols, fixed_thresholds), obj_filtered (always a sctidy_object; all obs
     columns kept, e.g. scDblFinder_score/scDblFinder_class), qc_table,
     outlier_cells, thresholds, summary_table, metric_summary_table,
     batch_summary_table (None without batch_column) and plots {scatter, violin,
@@ -801,18 +801,18 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     save_table/plot size) are not part of this API: use preview_qc_mad and
     save explicitly.
 
-    A mapping ``{sample_id: object}`` (e.g. the ``ScTidyDict`` from
+    A mapping ``{sample_id: object}`` (e.g. the ``sctidy_dict`` from
     ``remove_doublets_scdblfinder``) is filtered sample by sample, with the
     same MAD bounds as one merged object with ``batch_column``, without merging
-    the expression matrices. ``obj_filtered`` is then a ``ScTidyDict``
-    ``{sample_id: ScTidyObject}`` and the tables and pooled plots cover all
+    the expression matrices. ``obj_filtered`` is then a ``sctidy_dict``
+    ``{sample_id: sctidy_object}`` and the tables and pooled plots cover all
     samples (see Returns).
 
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` with at least one cell and the metrics in ``obs``, or a
-        non-empty mapping ``{sample_id: AnnData or ScTidyObject}`` such as a ``ScTidyDict``.
+        ``AnnData`` or ``sctidy_object`` with at least one cell and the metrics in ``obs``, or a
+        non-empty mapping ``{sample_id: AnnData or sctidy_object}`` such as a ``sctidy_dict``.
     sample_name : default 'sample'
         Non-empty string stored as ``sample_name`` and as ``sample_id`` in the summary table (for a
         mapping: the title of the pooled plots; the summary table uses the mapping keys).
@@ -845,9 +845,9 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
 
     Returns
     -------
-    ``ScTidyDict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
+    ``sctidy_dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
     ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
-    ``None`` for an open side), ``obj_filtered`` (always a ``ScTidyObject``, whatever the input
+    ``None`` for an open side), ``obj_filtered`` (always a ``sctidy_object``, whatever the input
     type; all ``obs`` columns kept), ``qc_table``, ``outlier_cells``, ``thresholds`` (as in
     ``filter_qc_mad``), ``summary_table``, ``metric_summary_table``, ``batch_summary_table``
     (``None`` without ``batch_column``) and ``plots``: plotnine ``scatter``, ``violin``,
@@ -858,8 +858,8 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     before/after on shared axes. A sample named ``'all'`` raises ``ValueError``. Each overview is
     one row of panels; the ``pct_mt`` distribution x axis is cut to the bulk of cells and
     ``pct_mt`` is on a square-root axis in the scatter. For a mapping: ``obj_filtered`` is a
-    ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in input order, ``outlier_cells`` a ``ScTidyDict``
-    ``{sample_id: [cell IDs]}``, ``summary_table`` has one row per sample,
+    ``sctidy_dict`` ``{sample_id: sctidy_object}`` in input order, ``outlier_cells`` a
+    ``sctidy_dict`` ``{sample_id: [cell IDs]}``, ``summary_table`` has one row per sample,
     ``qc_table``/``thresholds``/``batch_summary_table`` are the per-sample tables stacked in input
     order (cell IDs as in each sample), ``metric_summary_table`` counts all cells, and the plots
     are those of the merged object: ``'all'`` overviews and the ``scatter``/``violin``/``density``
@@ -870,10 +870,10 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     >>> from sctidy.sc_qc_filter import run_qc_report
     >>> qc_report = run_qc_report(adata, sample_name='pbmc', batch_column='sample')
     >>> qc_report['plots']['after']['donorA']
-    >>> qc = run_qc_report(cleaned)   # {sample_id: ScTidyObject} -> obj_filtered is a ScTidyDict
+    >>> qc = run_qc_report(cleaned)   # {sample_id: sctidy_object} -> obj_filtered is a sctidy_dict
     """
     from sctidy.sc_qc_plotting import prepare_qc_plots
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if not isinstance(sample_name, str) or not sample_name:
         raise ValueError('sample_name must be one non-empty string')
     _positive_real(n_mads, 'n_mads')
@@ -910,10 +910,10 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     plots = _qc_pooled_plots(a, after, prepare_qc_plots(a.obs, table[['cell_id', 'is_outlier']]),
                              thresholds, sample_name, setup, look)
     _qc_group_overviews(plots, a, after, thresholds, groups, setup)
-    # obj_filtered is always a ScTidyObject (all obs columns kept, e.g. scDblFinder calls).
+    # obj_filtered is always a sctidy_object (all obs columns kept, e.g. scDblFinder calls).
     obj_filtered = res['obj_filtered']
-    if not isinstance(obj_filtered, ScTidyObject):
-        obj_filtered = ScTidyObject(obj_filtered, validate=False)
+    if not isinstance(obj_filtered, sctidy_object):
+        obj_filtered = sctidy_object(obj_filtered, validate=False)
     return {'sample_name': sample_name, 'params': params, 'obj_filtered': obj_filtered,
             'qc_table': table, 'outlier_cells': outliers, 'thresholds': thresholds,
             'summary_table': summary,
@@ -1048,7 +1048,7 @@ def _qc_report_samples(data, sample_name, options, params, look):
     (for the plots), the expression matrices are never concatenated.
     """
     from sctidy.sc_qc_plotting import prepare_qc_plots
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     batch_column, metrics = look['batch_column'], look['metrics']
     if not data:
         raise ValueError('data mapping must contain at least one sample')
@@ -1113,7 +1113,7 @@ def _qc_report_samples(data, sample_name, options, params, look):
                              sample_name, setup, look)
     _qc_group_overviews(plots, before, after, thresholds, _qc_groups(before, after, batch_column), setup)
     return {'sample_name': sample_name, 'params': params,
-            'obj_filtered': {n: ScTidyObject(filtered[n], validate=False) for n in names},
+            'obj_filtered': {n: sctidy_object(filtered[n], validate=False) for n in names},
             'qc_table': table,
             'outlier_cells': {n: results[n]['outlier_cells'] for n in names},
             'thresholds': thresholds, 'summary_table': summary,
@@ -1135,7 +1135,7 @@ def run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads
     ----------
     datasets : required
         Non-empty mapping (or pandas ``Series``) of unique, non-blank sample names to
-        ``AnnData``/``ScTidyObject`` objects with at least one cell. Input order is kept.
+        ``AnnData``/``sctidy_object`` objects with at least one cell. Input order is kept.
     qc_columns : default _R_QC_COLUMNS
         Obs metric columns, as in ``filter_qc_mad``.
     batch_column : default None

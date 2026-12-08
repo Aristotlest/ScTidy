@@ -9,7 +9,7 @@ prior variance, the Gamma deviance/validity helpers of R ``glm.fit`` and R
 ``dispersionFunction<-`` / ``estimateDispersionsPriorVar``
     ``varLogDispEsts = mad(log(dispGeneEst) - log(dispFit))^2`` over
     ``dispGeneEst >= 100 * minDisp`` (R ``mad``: ``1.4826 * median|x -
-    median(x)|``; PyDESeq2, ScTidy's former backend, divides by
+    median(x)|``; PyDESeq2, scTidy's former backend, divides by
     ``qnorm(0.75)``).  Residual degrees of freedom ``m - p > 3``:
     ``max(varLogDispEsts - trigamma((m - p) / 2), 0.25)``; ``m == p``:
     ``varLogDispEsts``; ``0 < m - p <= 3``: the DESeq2 simulation

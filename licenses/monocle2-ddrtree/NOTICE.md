@@ -7,7 +7,7 @@ formulas and control flow of Monocle 2 and DDRTree. Module docstrings name the
 upstream R functions used as references (for example `order_cells.R`:
 `extract_ddrtree_ordering`, `select_root_cell`, `orderCells`, `project2MST`;
 `normalize_expr_data`, `vstExprs`, `reduceDimension`). `sctidy/_monocle2_ext_common.py`
-and the `monocle2_ext_*.py` modules are ScTidy extensions, not Monocle behaviour.
+and the `monocle2_ext_*.py` modules are scTidy extensions, not Monocle behaviour.
 `ddrtree.py` does not claim bitwise reproduction of DDRTree; see `docs/DDRTREE.md`.
 No R runtime is used.
 
@@ -21,7 +21,7 @@ No R runtime is used.
   licences.
 - VGAM 1.1-14 (CRAN, `License: GPL-3`): `monocle2_smooth.py` reimplements the
   `sm.ns` natural-spline basis and `negbinomial.size` behaviour Monocle 2 calls; the
-  GPL version 3 text is the ScTidy `LICENSE`.
+  GPL version 3 text is the scTidy `LICENSE`.
 
 `Artistic-2.0.txt` is R's copy of the Artistic License 2.0, which the Free Software
 Foundation lists as compatible with the GPL. This notice is not a legal opinion.

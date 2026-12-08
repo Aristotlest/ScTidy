@@ -1,6 +1,6 @@
 # Validation against reference implementations
 
-ScTidy is pure Python at run time. R packages and the original Python tools
+scTidy is pure Python at run time. R packages and the original Python tools
 are used only as test references ("oracles"). This page lists, per module, the
 reference implementation and version, the test file that performs the
 comparison, and the tolerance. Module-specific pages give the details and the
@@ -23,7 +23,7 @@ in the reference environment.
 
 ## Running the reference comparisons
 
-Most reference comparisons need software that is not a ScTidy dependency (R,
+Most reference comparisons need software that is not a scTidy dependency (R,
 Bioconductor packages, or pinned fixtures). They are skipped when the resource
 is missing. The resources are located through environment variables, then
 `tests/local_paths.toml` (machine-local, not distributed); see
@@ -168,7 +168,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | NicheNet | nichenetr 2.2.1.1, Seurat 6.0.1 (`FindMarkers` Wilcoxon via presto 1.1.0), R 4.6.2; frozen tables regenerated 2026-11-30 by `benchmarks/nichenet_frozen/exporter.R` (`versions.json`; ligand activities byte-identical to the Seurat 6.0.0 tables, prioritization within 1.5e-14) | `tests/test_sc_nichenet_r_oracle.py` (live), `tests/test_sc_nichenet.py` (frozen) | atol 1e-10 (live), 1e-12 (frozen; prioritization also rtol 1e-13) |
 | SCTransform | sctransform 0.4.3, glmGamPoi 1.26.0 (ported from 0.4.2 / 1.18.0 sources; see `docs/SPATIAL_SCT.md`) | `tests/test_spatial_sct*.py` | stage-specific, e.g. rtol 0.03 (opt-in) |
 | glmGamPoi `overdispersion_mle` / `glm_gp(~1, offset)` and R `nlminb` (exact ports) | glmGamPoi 1.26.0, matrixStats 1.5.0, R 4.6.2 `stats::nlminb` (PORT) | `tests/test_glmgampoi_overdisp_exact.py`; fixed-Mu and offset/v2 cases of `tests/test_spatial_sct_fixed_controls.py` | bitwise: 27 `nlminb` cases (par, objective, iterations, evaluations, message), 240 synthetic genes, a two-bin 600-gene `glm_gp` fit; Visium 2,000 step-1 genes (opt-in capture); fixed_controls fit/raw rtol 1e-10, residuals atol 1e-10, corrected counts exact |
-| Seurat SCTransform facade (`run_sctransform`, `ScTidyObject.SCTransform`) | Seurat 6.0.1 `SCTransform(vst.flavor = "v2")`, sctransform 0.4.3, glmGamPoi 1.26.0 (live R 4.6.2 oracle) | `tests/test_sc_sctransform_r_oracle.py`, `tests/test_sc_sctransform_contract.py` | sampled step-1 cells/genes, row statistics, VariableFeatures set and order exact; with R's fitted parameters residual mean/variance, scale.data and corrected counts bitwise; end to end in all 7 configurations rtol 0.03 (theta, intercept, residual mean/variance, scale.data; observed max relative difference 1.2e-14), corrected counts atol 1 (observed 0); dispersion by the exact glmGamPoi 1.26.0 / R 4.6.2 `nlminb` port, see `docs/SPATIAL_SCT.md` (opt-in) |
+| Seurat SCTransform facade (`run_sctransform`, `sctidy_object.run_sctransform`) | Seurat 6.0.1 `SCTransform(vst.flavor = "v2")`, sctransform 0.4.3, glmGamPoi 1.26.0 (live R 4.6.2 oracle) | `tests/test_sc_sctransform_r_oracle.py`, `tests/test_sc_sctransform_contract.py` | sampled step-1 cells/genes, row statistics, VariableFeatures set and order exact; with R's fitted parameters residual mean/variance, scale.data and corrected counts bitwise; end to end in all 7 configurations rtol 0.03 (theta, intercept, residual mean/variance, scale.data; observed max relative difference 1.2e-14), corrected counts atol 1 (observed 0); dispersion by the exact glmGamPoi 1.26.0 / R 4.6.2 `nlminb` port, see `docs/SPATIAL_SCT.md` (opt-in) |
 | RCTD | spacexr 2.2.1 | `tests/test_spatial_rctd_*.py` (exact QP + L1 stopping and R RNG replay: `tests/test_spatial_rctd_exact_r_oracle.py`, `tests/test_spatial_rctd_qp.py`; `Reference(min_UMI = 100)` population: `tests/test_spatial_rctd_reference_umi_r_oracle.py`) | fixed sigma: full/doublet weights atol 1e-9, identical doublet classes/pairs, bulk weights rtol 1e-9; end to end with the same `set.seed`: identical sigma-fit spots, entry subsets (sha256), sigma history and final sigma, profiles rtol 1e-9, weights atol 1e-9 (opt-in); reference population: same cell counts, raw profiles rtol 1e-12, same error conditions; frozen/live R fixtures atol 1e-10 (15-digit R values) or 1e-9 (9-digit or CSV-rounded R values); singlet scores to 6 decimal places (R output has 7 significant digits) |
 
 ### Trajectories and GAM
@@ -228,7 +228,7 @@ Version notes as recorded in the sources:
 
 ## GAM scope
 
-ScTidy implements a bounded native subset of mgcv-style GAMs, not a full mgcv
+scTidy implements a bounded native subset of mgcv-style GAMs, not a full mgcv
 replacement:
 
 - Gaussian identity link with one one-dimensional `cs` smooth, REML,

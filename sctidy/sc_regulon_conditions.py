@@ -6,7 +6,7 @@ tests/test_regulon_conditions_r_oracle.py). Row order, group levels, NA
 handling, comparability flags, module summaries, diagnostics and settings
 follow the R code. Cells use the native exact-barcode policy: AUC and metadata
 must share the same barcode set, and group/sample labels must be nonblank
-strings. R instead intersects barcodes and drops unannotated cells; ScTidy does
+strings. R instead intersects barcodes and drops unannotated cells; scTidy does
 not provide that matching and raises instead.
 """
 import itertools

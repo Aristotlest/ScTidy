@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.velocity_analysis import prepare_velocity_input
 
 
@@ -275,11 +275,11 @@ class PrepareVelocityTests(unittest.TestCase):
                 prepare(t, d)
             self.assertEqual(prepare(t, d, overwrite=True).shape, (2, 2))
         t, d = fixture()
-        wrapper = ScTidyObject(t)
-        result = wrapper.PrepareVelocityInput(ScTidyObject(d), source='X', spliced_source='X', unspliced_source='layer:u')
-        self.assertIsInstance(result, ScTidyObject)
+        wrapper = sctidy_object(t)
+        result = wrapper.prepare_velocity_input(sctidy_object(d), source='X', spliced_source='X', unspliced_source='layer:u')
+        self.assertIsInstance(result, sctidy_object)
         self.assertIs(wrapper.adata, t)
-        self.assertIsInstance(prepare(t, ScTidyObject(d)), ad.AnnData)
+        self.assertIsInstance(prepare(t, sctidy_object(d)), ad.AnnData)
         self.assertFalse(prepare(t[:], d[:]).is_view)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'prepared.h5ad'

@@ -1,10 +1,10 @@
-"""Shared helpers for the ScTidy Monocle 2 extensions (not Monocle 2 behaviour)."""
+"""Shared helpers for the scTidy Monocle 2 extensions (not Monocle 2 behaviour)."""
 import os
 from numbers import Integral, Real
 
 import numpy as np
 
-EXTENSION_NOTE = ('ScTidy extension; not part of Monocle 2 and not validated against an R '
+EXTENSION_NOTE = ('scTidy extension; not part of Monocle 2 and not validated against an R '
                   'oracle. Diagnostics describe this run; they are not proof of a biological '
                   'trajectory.')
 

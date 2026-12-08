@@ -1,6 +1,6 @@
 """Single-threaded execution scope for the public API of this release.
 
-Every public ScTidy function runs inside :func:`single_thread`, which limits
+Every public scTidy function runs inside :func:`single_thread`, which limits
 BLAS/OpenMP thread pools (threadpoolctl), numba and, when it is already
 imported, torch to one thread, and restores the caller's settings on exit.
 Nested entries are no-ops. External vendor executables (Cell Ranger, STAR,

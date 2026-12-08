@@ -117,8 +117,8 @@ class MarkVariogramTests(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError): self.call(a)
 
     def test_wrapper_and_detached_result(self):
-        from sctidy.sc_tidy_object import ScTidyObject
-        out = self.call(ScTidyObject(self.a))
+        from sctidy.sc_tidy_object import sctidy_object
+        out = self.call(sctidy_object(self.a))
         self.assertIs(type(out), pd.DataFrame)
         out.iloc[0, 0] = 'changed'
         self.assertEqual(self.a.var_names[0], 'gradient')

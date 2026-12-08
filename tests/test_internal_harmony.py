@@ -169,7 +169,7 @@ class ActualTests(unittest.TestCase):
                     exact(a.Z_corr, b.Z_corr)
 
     def test_actual_adapter_full_equivalence(self):
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_object import sctidy_object
         for dtype in (np.float32, np.float64, np.int32):
             for wrapped in (False, True):
                 for inplace in (False, True):
@@ -178,8 +178,8 @@ class ActualTests(unittest.TestCase):
                     a.uns['nested'] = {'table': pd.DataFrame({'x':[{'v':[1]}]}), 'array': np.array([{'v':[2]}],dtype=object)}
                     a.uns['sctidy'] = {'custom': {'ids':[1,2]}}
                     b = a.copy()
-                    aa = ScTidyObject(a) if wrapped else a
-                    bb = ScTidyObject(b) if wrapped else b
+                    aa = sctidy_object(a) if wrapped else a
+                    bb = sctidy_object(b) if wrapped else b
                     kw = dict(batch_column='batch', inplace=inplace, random_seed=7, max_iter_harmony=2, max_iter_kmeans=3)
                     state = np.random.get_state()
                     with patch('sctidy.history.datetime', FrozenClock):

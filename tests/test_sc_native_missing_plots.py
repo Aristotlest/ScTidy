@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
 from sctidy.sc_regulon_auc_plotting import prepare_pyscenic_auc, plot_pyscenic_auc
 
@@ -45,7 +45,7 @@ def auc():
 
 
 def test_overlay_numeric_order_means_and_incoming(data):
-    result = prepare_clustree_overlay(ScTidyObject(data), prefix='r', library_column='library')
+    result = prepare_clustree_overlay(sctidy_object(data), prefix='r', library_column='library')
     assert result['resolutions'].resolution.tolist() == [.2, .5, 1.]
     nodes = result['nodes']
     np.testing.assert_allclose(nodes.iloc[0][['x', 'y']].to_numpy(dtype=float), [1., 0.])
@@ -67,7 +67,7 @@ def test_overlay_plot_stretch_filter_and_immutability(data):
         plot_clustree_overlay(data)
     with pytest.raises(ValueError, match="use reduction='umap'"):
         prepare_clustree_overlay(data, prefix='r', reduction='X_umap')
-    method = ScTidyObject(data).PlotSeuratClustreeOverlay(prefix='r', stretch=False, prop_filter=.8)
+    method = sctidy_object(data).plot_clustree_overlay(prefix='r', stretch=False, prop_filter=.8)
     assert len(method.layers) == len(plot.layers)
     # R clustree layer order: background, then per resolution (highest first) nodes + incoming
     # edges; drawn edges satisfy the strict incoming_proportion > prop_filter.
@@ -115,7 +115,7 @@ def test_auc_orientation_alias_groups_and_raw_zero(data, auc):
     original = auc.copy(deep=True)
     a = prepare_pyscenic_auc({'auc_matrix': auc}, data, cell_type_column='group',
                             cluster_rows=False, scale_rows=False, group_order=['B'])
-    b = prepare_pyscenic_auc({'auc_mtx': auc.T}, ScTidyObject(data), cell_type_column='group',
+    b = prepare_pyscenic_auc({'auc_mtx': auc.T}, sctidy_object(data), cell_type_column='group',
                             cluster_rows=False, scale_rows=False, group_order=['B'])
     assert_frame_equal(a, b)
     assert a.attrs['cell_order'] == ['c1', 'c3', 'c2', 'c4']

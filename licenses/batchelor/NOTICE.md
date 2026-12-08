@@ -34,7 +34,7 @@ Copyright (c) Aaron Lun; `LICENSE-knncolle`, `LICENSE-knncolle_kmknn`,
 `assorthead/licenses/<library>/LICENSE` of the installed assorthead 1.8.0) must
 be retained with the port. The port as a whole
 is distributed under GPL-3 (licence of batchelor, BiocNeighbors and
-BiocSingular, also ScTidy's); `GPL-3.txt` is identical to the top-level
+BiocSingular, also scTidy's); `GPL-3.txt` is identical to the top-level
 `LICENSE`.
 
 Sources were read from the installed packages of the R 4.6.2 oracle environment
@@ -57,7 +57,7 @@ neighbors. Nature Biotechnology 36:421-427. doi:10.1038/nbt.4091
 
 This notice is not a legal opinion.
 
-Citation (2026-11-30): ScTidy Methods text cites (verified via Crossref 2026-11-30):
+Citation (2026-11-30): scTidy Methods text cites (verified via Crossref 2026-11-30):
 Haghverdi L, Lun ATL, Morgan MD, et al. Batch effects in single-cell
 RNA-sequencing data are corrected by matching mutual nearest neighbors. Nat
 Biotechnol 36:421-427 (2018). doi:10.1038/nbt.4091.

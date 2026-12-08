@@ -139,7 +139,7 @@ def _result_statistics(table, result_format, gene_set_id):
         raise ValueError('gsea_result must contain exactly one row for gene_set_id (absent or duplicate ID)')
     row = table.loc[matched].iloc[0]
     stats = {}
-    # External curve keys use the ScTidy statistic names, not R's pvalue/p.adjust.
+    # External curve keys use the scTidy statistic names, not R's pvalue/p.adjust.
     for key, column in zip(('es', 'nes', 'p_value', 'fdr'), columns[1:]):
         value = row[column]
         if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real) or not np.isfinite(value):

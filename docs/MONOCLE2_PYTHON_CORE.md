@@ -5,7 +5,7 @@ and ordering an already fitted DDRTree directly. There is no old PCA + KMeans + 
 no algorithm fallback and no `business_equivalence=True`. The old DE entry point supports a fixed-size categorical group `~celltype` versus `~1`; a new bounded covariate design entry point is described at the end.
 Arbitrary formulas and full R CellDataSet are not accepted. The separate `monocle2_beam.py` supports BEAM after source-style branch construction (see the end); `monocle2_smooth.py` provides validated fixed-size NB natural spline trend / between-group tests, which are not the existing Gaussian GAM plotting.
 The end-to-end entry point only calls the existing `ddrtree.py` and `order_monocle2_cells()` algorithms and does not modify them.
-Stability, QC, AnnData write-back, BEAM at multiple branch points and the sample-level pseudotime trend test are ScTidy extensions, outside the port scope; see [MONOCLE2_EXTENSIONS.md](MONOCLE2_EXTENSIONS.md).
+Stability, QC, AnnData write-back, BEAM at multiple branch points and the sample-level pseudotime trend test are scTidy extensions, outside the port scope; see [MONOCLE2_EXTENSIONS.md](MONOCLE2_EXTENSIONS.md).
 
 ## From an AnnData count source: `run_monocle2_trajectory`
 

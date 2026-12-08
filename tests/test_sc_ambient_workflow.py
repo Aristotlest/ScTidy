@@ -1,4 +1,4 @@
-"""remove_ambient_rna: per-sample SoupX workflow on one object or a ScTidyDict (synthetic data)."""
+"""remove_ambient_rna: per-sample SoupX workflow on one object or a sctidy_dict (synthetic data)."""
 import gzip
 import shutil
 import warnings
@@ -10,8 +10,8 @@ import pytest
 from scipy import io, sparse
 
 import sctidy as st
-from sctidy.sc_tidy_dict import ScTidyDict
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_dict import sctidy_dict
+from sctidy.sc_tidy_object import sctidy_object
 
 N_TYPES, PER_TYPE, N_EMPTY, N_MARKERS = 6, 60, 2000, 20
 
@@ -83,9 +83,9 @@ def corrected(runs):
 def test_dict_input_returns_dict_with_per_sample_estimates(runs, corrected):
     _, truth = runs
     samples, out = corrected
-    assert type(out) is ScTidyDict and list(out) == ['S1', 'S2']
+    assert type(out) is sctidy_dict and list(out) == ['S1', 'S2']
     for name, obj in out.items():
-        assert type(obj) is ScTidyObject
+        assert type(obj) is sctidy_object
         record = obj.uns['sctidy']['ambient_rna']
         assert record['estimated'] and record['clusters'] == 'quick_clustering'
         assert record['n_clusters'] == N_TYPES
@@ -112,13 +112,13 @@ def test_dict_method_equals_function(runs, corrected):
     root, _ = runs
     samples, out = corrected
     fresh = _samples(root)
-    assert isinstance(fresh, ScTidyDict)
+    assert isinstance(fresh, sctidy_dict)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
         got = fresh.remove_ambient_rna(str(root / '{sample}' / 'raw'))
-    assert type(got) is ScTidyDict and list(got) == list(out)
+    assert type(got) is sctidy_dict and list(got) == list(out)
     for name in out:
-        assert type(got[name]) is ScTidyObject
+        assert type(got[name]) is sctidy_object
         assert (got[name].layers['counts'] != out[name].layers['counts']).nnz == 0
         assert got[name].uns['sctidy']['ambient_rna']['rho'] == out[name].uns['sctidy']['ambient_rna']['rho']
         assert 'ambient_rna' not in fresh[name].uns['sctidy']      # the dict is not modified
@@ -137,7 +137,7 @@ def test_raw_dict_from_find_and_load_10x_samples(runs, corrected):
     runs_dir = root / 'cellranger'
     samples = st.load_10x_samples(st.find_10x_sample_paths(runs_dir), min_cells=0, min_features=0)
     raw = st.load_10x_samples(st.find_10x_sample_paths(runs_dir, matrix='raw'), matrix='raw')
-    assert type(raw) is ScTidyDict and list(raw) == ['S1', 'S2']
+    assert type(raw) is sctidy_dict and list(raw) == ['S1', 'S2']
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
         got = samples.remove_ambient_rna(raw)
@@ -159,7 +159,7 @@ def test_dict_method_signature_matches_function():
     from sctidy.sc_ambient_workflow import remove_ambient_rna
     base = dict(inspect.signature(remove_ambient_rna).parameters)
     base.pop('data')
-    params = dict(inspect.signature(ScTidyDict.remove_ambient_rna).parameters)
+    params = dict(inspect.signature(sctidy_dict.remove_ambient_rna).parameters)
     params.pop('self')
     assert list(params) == list(base)
     assert {k: (p.kind, p.default) for k, p in params.items()} == \
@@ -195,7 +195,7 @@ def test_fixed_contamination_mapping_raw_objects_and_single_sample(runs):
     assert {k: v.uns['sctidy']['ambient_rna']['rho'] for k, v in out.items()} == {'S1': 0.05, 'S2': 0.15}
     assert all(not v.uns['sctidy']['ambient_rna']['estimated'] for v in out.values())
     one = st.remove_ambient_rna(samples['S1'], root / 'S1' / 'raw', contamination=0.1)
-    assert type(one) is ScTidyObject and one.uns['sctidy']['ambient_rna']['rho'] == 0.1
+    assert type(one) is sctidy_object and one.uns['sctidy']['ambient_rna']['rho'] == 0.1
     np.testing.assert_allclose(one.uns['sctidy']['ambient_rna']['removed_fraction'], 0.1, atol=2e-3)
 
 

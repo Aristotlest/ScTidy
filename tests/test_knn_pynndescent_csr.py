@@ -3,7 +3,7 @@
 For euclidean graphs scanpy 1.11.3 uses an exact sklearn transformer below 8192
 cells and its own PyNNDescentTransformer from 8192 on; that transformer returns a
 scipy ``csr_array`` which scanpy's ``D.getnnz(axis=1)`` rejects under scipy 1.15.
-ScTidy passes scanpy an equivalent transformer whose output is a ``csr_matrix``.
+scTidy passes scanpy an equivalent transformer whose output is a ``csr_matrix``.
 Above the threshold results must equal scanpy's own pynndescent path (same kwds,
 output converted to csr_matrix, scanpy's own downstream); below it they must equal
 plain ``sc.pp.neighbors`` bitwise.

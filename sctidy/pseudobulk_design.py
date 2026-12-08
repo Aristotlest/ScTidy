@@ -244,6 +244,7 @@ def build_pseudobulk_design(samples, *, condition, biological_unit, design_mode,
     return {'design_matrix': design, 'column_mapping': pd.DataFrame(mapping)}
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 @_record_aliases(method=DE_METHOD_ALIASES)
 def run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit,
@@ -279,7 +280,7 @@ def run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit
     Parameters
     ----------
     adata : required
-        In-memory pseudobulk AnnData (e.g. from ``aggregate_pseudobulk``).
+        In-memory pseudobulk AnnData or ``sctidy_object`` (e.g. from ``aggregate_pseudobulk``).
     source : required
         Count source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; nonnegative integer counts.
     group : required

@@ -1,4 +1,4 @@
-"""Shared R-oracle harness for the ScTidy test suite (test-only; not packaged).
+"""Shared R-oracle harness for the scTidy test suite (test-only; not packaged).
 
 ``run_r`` runs R code on the reference Rscript (``_paths.RSCRIPT``) with one
 environment policy, moves inputs to R and outputs back to Python exactly, and

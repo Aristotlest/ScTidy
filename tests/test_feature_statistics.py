@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from scipy import sparse, stats
 from sctidy.feature_statistics import feature_cv
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture(storage=np.asarray):
@@ -53,7 +53,7 @@ def test_source_raw_axis_facade_order_and_metadata():
     a = a[:, ['c', 'a']].copy()
     a.raw.var['meta'] = [{'v': [1]} for _ in range(7)]
     before = a.copy()
-    result = feature_cv(ScTidyObject(a), source='raw', feature_ids=['g', 'a'])
+    result = feature_cv(sctidy_object(a), source='raw', feature_ids=['g', 'a'])
     assert result.feature_id.tolist() == ['g', 'a']
     np.testing.assert_allclose(result.cv, [-.5, 1])
     assert feature_cv(a, source='layer:counts').feature_id.tolist() == ['c', 'a']

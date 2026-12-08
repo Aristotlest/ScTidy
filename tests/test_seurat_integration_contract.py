@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from sctidy.sc_seurat_integration import run_seurat_integration
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 SMALL = dict(dims=8, k_anchor=5, k_score=12, k_weight=30)
 
@@ -81,9 +81,9 @@ def test_inplace_overwrite_and_wrapper():
     previous = a.obsm['X_integrated_rpca'].copy()
     _run(a, method='rpca', inplace=True, overwrite=True, k_weight=25)
     assert not np.array_equal(previous, a.obsm['X_integrated_rpca'])
-    obj = ScTidyObject(_adata())
-    wrapped = obj.IntegrateLayers(source='layer:lognorm', batch_column='batch', key_added='X_cca2', **SMALL)
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj
+    obj = sctidy_object(_adata())
+    wrapped = obj.run_seurat_integration(source='layer:lognorm', batch_column='batch', key_added='X_cca2', **SMALL)
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj
     assert 'X_cca2' in wrapped.adata.obsm and 'X_cca2' not in obj.adata.obsm
     direct = _run(_adata(), key_added='X_cca2')
     np.testing.assert_array_equal(direct.obsm['X_cca2'], wrapped.adata.obsm['X_cca2'])

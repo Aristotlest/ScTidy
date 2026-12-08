@@ -1,4 +1,4 @@
-# Modified Monocle3 core in ScTidy
+# Modified Monocle3 core in scTidy
 
 Primary source: https://github.com/Bio-Babel/Monocle3-python
 commit 11897dba008b4c1e00710b1b8178162a233ce138.
@@ -19,7 +19,7 @@ The original DESCRIPTION/LICENSE and a complete MIT license with that copyright
 are included. MIT template obtained from official SPDX license-list-data repository.
 These distinct source declarations are retained, not silently relicensed.
 The Python-derived modified core is distributed under Artistic-2.0, with the
-underlying R-origin material's MIT notice retained. ScTidy's umbrella license
+underlying R-origin material's MIT notice retained. scTidy's umbrella license
 does not replace these third-party terms. Modified modules are plainly named
 _monocle3_core / monocle3_trajectory, not the Standard Version or monocle3 package.
 This supplies the distinct naming/interface required by Artistic-2.0 section 4(c).
@@ -64,7 +64,7 @@ implicit PCA operator, TF-IDF/LSI), `reduce_dimensions.py` (UMAP delegation),
 normal/Holm statistical partitions). Jeffery Liu's declared authorship and the
 Artistic-2.0 terms above apply; underlying Monocle3 R-origin MIT notices remain.
 `PREPROCESSING-SOURCES.json` records exact source hashes and modified file hashes.
-Existing ScTidy Monocle2 validators/Jaccard/isolated igraph worker are reused
+Existing scTidy Monocle2 validators/Jaccard/isolated igraph worker are reused
 without modifying Monocle2 or presenting its trajectory algorithm as Monocle3.
 
 Scientific corrections and deliberate interface/backend differences:

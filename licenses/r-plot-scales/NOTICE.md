@@ -11,7 +11,7 @@ R colours byte for byte. It is checked against R by
 | farver 2.1.2 (CRAN) | `MIT + file LICENSE` (YEAR 2018, COPYRIGHT HOLDER Thomas Lin Pedersen) | sRGB/XYZ/Lab/polar-Luv conversion constants and order (re-implemented) | `farver-DESCRIPTION`, `farver-LICENSE`, `farver-MIT.txt` |
 | viridisLite 0.4.2 (CRAN) | `MIT + file LICENSE` (YEAR 2015, COPYRIGHT HOLDER Simon Garnier) | `R_VIRIDIS_256`, `R_PLASMA_256` colour tables (copied values) | `viridisLite-DESCRIPTION`, `viridisLite-LICENSE`, `viridisLite-MIT.txt` |
 | RColorBrewer 1.1-3 (CRAN; ColorBrewer palettes by Cynthia A. Brewer) | `Apache License 2.0` | `R_BREWER_BLUES_5`, `R_BREWER_REDS_5` (copied values) | `RColorBrewer-DESCRIPTION`, `Apache-2.0.txt` |
-| R grDevices (R 4.6.2) | GPL-2 \| GPL-3 (R) | `hcl.colors` palette parameters, `hcl.pals()`, the 657 `colors()` names | ScTidy `LICENSE` (GPL-3) |
+| R grDevices (R 4.6.2) | GPL-2 \| GPL-3 (R) | `hcl.colors` palette parameters, `hcl.pals()`, the 657 `colors()` names | scTidy `LICENSE` (GPL-3) |
 
 The `*-MIT.txt` files are R's installed MIT template completed with the upstream
 YEAR/COPYRIGHT HOLDER fields; `Apache-2.0.txt` is R's copy of the Apache License 2.0.

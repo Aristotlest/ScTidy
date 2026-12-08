@@ -280,7 +280,7 @@ def _label(value):
 
 # ------------------------------------------------------------------ GSEA side
 def _curve(fixture, set_id):
-    # clusterProfiler ID/Description/enrichmentScore/NES/pvalue/p.adjust are the ScTidy columns
+    # clusterProfiler ID/Description/enrichmentScore/NES/pvalue/p.adjust are the scTidy columns
     # term_id/term_description/enrichment_score/nes/p_value/adjusted_p_value.
     table = _frame(fixture['table']).rename(columns={'ID': 'term_id', 'Description': 'term_description',
                                                      'enrichmentScore': 'enrichment_score', 'NES': 'nes',

@@ -9,7 +9,7 @@ import pytest
 
 import _paths
 from sctidy import verbs as tv
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def tables():
@@ -193,7 +193,7 @@ def test_pivot_wider_order_fill_and_errors():
 
 def test_reshape_rejects_objects():
     import anndata as ad
-    obj = ScTidyObject(ad.AnnData(np.ones((2, 1)), obs=pd.DataFrame({'g': ['a', 'b']}, index=['c1', 'c2'])))
+    obj = sctidy_object(ad.AnnData(np.ones((2, 1)), obs=pd.DataFrame({'g': ['a', 'b']}, index=['c1', 'c2'])))
     with pytest.raises(TypeError, match='obj.meta'):
         tv.pivot_longer(obj, 'g')
     with pytest.raises(TypeError, match='obj.meta'):

@@ -155,7 +155,7 @@ def test_annotation_and_io(db,tmp_path,monkeypatch):
     monkeypatch.setattr('sctidy.gene_annotation_db._internal_db_path',lambda species: db[1])
     counts=pd.DataFrame([[1,2,3,0]],index=['c'],columns=['ENSG1.9','ENSG3','ENSG4','absent'])
     obj=create_sc_object(counts); original=obj.adata.copy()
-    result=obj.AnnotateScFeatures(species='human',strip_ensembl_version=True)
+    result=obj.annotate_sc_features(species='human',strip_ensembl_version=True)
     assert obj.features.equals(original.var) and np.array_equal(result.adata.X,original.X)
     assert result.features.loc['ENSG1.9','gene_label']=='ENSG1.9_A;ENSG1.9_B'
     assert pd.isna(result.features.loc['ENSG1.9','gene_symbol'])
@@ -169,7 +169,7 @@ def test_annotation_and_io(db,tmp_path,monkeypatch):
     assert loaded.uns['sctidy']['feature_annotation']['taxid']=='9606'
     native=annotate_sc_features(original,species='human')
     assert type(native) is ad.AnnData
-    assert obj.AnnotateScFeatures(species='human',inplace=True) is obj
+    assert obj.annotate_sc_features(species='human',inplace=True) is obj
 
 
 def test_preflight_and_no_partial_writes(db,monkeypatch):
@@ -177,13 +177,13 @@ def test_preflight_and_no_partial_writes(db,monkeypatch):
     obj=create_sc_object(pd.DataFrame([[1]],index=['c'],columns=['ENSG1']))
     before=obj.adata.copy()
     for kwargs in ({'species':'mmu'}, {'species':'hsa','qc_feature_sets':{'bad':[]}}):
-        with pytest.raises(ValueError): obj.AnnotateScFeatures(inplace=True,**kwargs)
+        with pytest.raises(ValueError): obj.annotate_sc_features(inplace=True,**kwargs)
         assert obj.features.equals(before.var) and obj.adata.uns==before.uns
-    with pytest.raises(ValueError): obj.AnnotateScFeatures(species='human',from_type='BAD')
-    obj.AnnotateScFeatures(species='human',inplace=True)
+    with pytest.raises(ValueError): obj.annotate_sc_features(species='human',from_type='BAD')
+    obj.annotate_sc_features(species='human',inplace=True)
     def fail(*a,**k): raise AssertionError('query before conflict check')
     monkeypatch.setattr('sctidy.gene_annotation_db.convert_gene_ids',fail)
-    with pytest.raises(ValueError): obj.AnnotateScFeatures(species='human',inplace=True)
+    with pytest.raises(ValueError): obj.annotate_sc_features(species='human',inplace=True)
     with pytest.raises(ValueError): annotate_sc_features(before[:,:],species='human',inplace=True)
 
 

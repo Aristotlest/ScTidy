@@ -10,7 +10,7 @@ from scipy import sparse
 from scipy.spatial import cKDTree
 
 from sctidy.sc_annotation_transfer import _native, _candidate
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import _source, _positive_int, _positive_real, _bool
 from sctidy.single_cell import _ids, _copy_metadata
 from sctidy._threads import single_threaded
@@ -40,7 +40,7 @@ def build_spatial_neighbors(data, *, coordinate_key, library_column, key_added,
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` (backed and empty objects are rejected).
+        In-memory AnnData or ``sctidy_object`` (backed and empty objects are rejected).
     coordinate_key : required
         ``obsm`` key holding finite real coordinates with at least two columns.
     library_column : required
@@ -65,7 +65,7 @@ def build_spatial_neighbors(data, *, coordinate_key, library_column, key_added,
 
     Returns
     -------
-    AnnData or ``ScTidyObject`` (same type as input) with the two ``obsp`` graphs and
+    AnnData or ``sctidy_object`` (same type as input) with the two ``obsp`` graphs and
     ``uns[key_added]`` metadata (``connectivities_key``, ``distances_key``, ``coordinate_key``,
     ``library_column``, ``units``, ``method`` ``'knn'``/``'radius'``, ``parameter``,
     ``tie_policy``, ``coordinate_conversion``).
@@ -145,7 +145,7 @@ def build_spatial_neighbors(data, *, coordinate_key, library_column, key_added,
     target.obsp[ck] = w
     target.obsp[dk] = d
     target.uns[key_added] = metadata
-    return data if inplace else (ScTidyObject(target) if isinstance(data, ScTidyObject) else target)
+    return data if inplace else (sctidy_object(target) if isinstance(data, sctidy_object) else target)
 
 
 def _graph(a, graph_key, library_column):
@@ -192,7 +192,7 @@ def spatial_autocorrelation(data, *, source, graph_key, library_column,
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject``.
+        In-memory AnnData or ``sctidy_object``.
     source : required
         Expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``; must be real numeric in-memory
         storage, and requested features must be finite.
@@ -281,7 +281,7 @@ def summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotati
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject``.
+        In-memory AnnData or ``sctidy_object``.
     graph_key : required
         ``obsp`` key of a sparse binary symmetric graph without cross-library edges (self loops
         ignored).

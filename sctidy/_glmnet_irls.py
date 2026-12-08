@@ -37,7 +37,7 @@ is below ``thresh``.  ``thresh`` is ABSOLUTE: callers pass the glmnet-relative
 threshold already multiplied by the null deviance
 (``thresh_rel * binomial_null_deviance(...)``).
 
-This file is part of ScTidy and is distributed under the GNU General Public
+This file is part of scTidy and is distributed under the GNU General Public
 License, version 3 or (at your option) any later version.
 """
 

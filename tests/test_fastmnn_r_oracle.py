@@ -5,7 +5,7 @@ BSPARAM = ExactParam())`` and ``reducedMNN(x, batch = ...)`` on fixed-seed
 synthetic data passed as raw float64 (no decimal round trip). Exact mode is
 asserted with ``trace()``: every SVD goes through ``BiocSingular::runExactSVD``
 (irlba never called) and every ``queryKNN`` call receives the requested
-BNPARAM class. Main runs: R's default ``KmknnParam()`` vs ScTidy's default
+BNPARAM class. Main runs: R's default ``KmknnParam()`` vs scTidy's default
 ``nn_method='kmknn'``, including four tie-heavy fixtures (coarse 3-D / 2-D
 grids, duplicated embedding rows, duplicated expression cells) where exactly
 tied distances occur in both the MNN search and the tricube step, so the KMKNN
@@ -65,7 +65,7 @@ REDUCTIONS = {'pca': N_PCS, 'grid': 3, 'grid2': 2, 'dup': 4}
 FASTMNN = [n for n, c in CASES.items() if 'reduction' not in c]
 SKIP_THRESHOLD_CASE = 'min_batch_skip'
 DEFAULT_GAP_CASES = ('two_default', 'three_default')
-# R-environment messages with no ScTidy counterpart: batchelor's cosineNorm calls
+# R-environment messages with no scTidy counterpart: batchelor's cosineNorm calls
 # scuttle::normalizeCounts, deprecated in favour of scrapper (no numeric effect).
 R_ONLY_WARNINGS = ("'normalizeCounts' is deprecated.",)
 
@@ -300,8 +300,8 @@ def _ints(value):
 
 
 def _signs(r_rot, p_rot):
-    """Per-component sign of the R rotation relative to ScTidy's (LAPACK output;
-    neither R nor ScTidy fixes singular-vector signs)."""
+    """Per-component sign of the R rotation relative to scTidy's (LAPACK output;
+    neither R nor scTidy fixes singular-vector signs)."""
     return np.where(np.sum(r_rot * p_rot, axis=0) < 0, -1., 1.)
 
 
@@ -355,7 +355,7 @@ def _same_pairs(x, y):
 
 @pytest.mark.parametrize('name', list(CASES))
 def test_exact_mode_matches_batchelor(oracle, name):
-    """R default KmknnParam() vs ScTidy default nn_method='kmknn': pairs exact incl. order."""
+    """R default KmknnParam() vs scTidy default nn_method='kmknn': pairs exact incl. order."""
     a, out = oracle
     r = out['main'][name]
     assert _strings(r['bn_classes']) == ['KmknnParam']
@@ -370,7 +370,7 @@ def test_exact_mode_matches_batchelor(oracle, name):
 
 @pytest.mark.parametrize('name', list(CASES))
 def test_exhaustive_matches_exhaustive_param(oracle, name):
-    """R ExhaustiveParam() vs ScTidy nn_method='exhaustive' (batch-9 tie rule: lower index)."""
+    """R ExhaustiveParam() vs scTidy nn_method='exhaustive' (batch-9 tie rule: lower index)."""
     a, out = oracle
     ex = out['exhaustive'][name]
     assert _strings(ex['bn_classes']) == ['ExhaustiveParam']
@@ -378,7 +378,7 @@ def test_exhaustive_matches_exhaustive_param(oracle, name):
     km = out['main'][name]
     same = _same_pairs(km, ex)
     gap = float(np.abs(_matrix(km['corrected']) - _matrix(ex['corrected'])).max())
-    print(f'\n{name}: ScTidy exhaustive vs R ExhaustiveParam max|corrected diff|={stats["corrected"]:.3g}; '
+    print(f'\n{name}: scTidy exhaustive vs R ExhaustiveParam max|corrected diff|={stats["corrected"]:.3g}; '
           f'R KmknnParam vs ExhaustiveParam pairs identical={same}, max|corrected diff|={gap:.3g}')
     if name not in TIE_CASES:
         # Without exact ties the neighbour search method cannot change the result.
@@ -395,7 +395,7 @@ def test_tie_fixtures_exercise_ties(oracle, name):
     """Tie fixtures have exactly tied distances in both the MNN search and the
     tricube step. On the grids (distinct points at equal distance) the R tie
     order matters: KmknnParam and ExhaustiveParam give different pairs and
-    corrections, and ScTidy matches each. Exact duplicates alone do not
+    corrections, and scTidy matches each. Exact duplicates alone do not
     discriminate: identical rows share a k-means cluster and distance to centroid,
     so KMKNN also orders them by input index."""
     a, out = oracle
@@ -463,7 +463,7 @@ def test_r_default_mode_gap_is_reported(oracle):
             jac.append(len(mine & theirs) / len(mine | theirs))
         rot = float(np.abs(p_rot - r_rot * signs).max())
         diff = float(np.abs(got - expected).max())
-        print(f'\nR default IrlbaParam vs ScTidy exact, {name}: pair Jaccard per merge={np.round(jac, 4).tolist()} '
+        print(f'\nR default IrlbaParam vs scTidy exact, {name}: pair Jaccard per merge={np.round(jac, 4).tolist()} '
               f'max|rotation diff|={rot:.3g} max|corrected diff|={diff:.3g} '
               f'(relative {diff / np.abs(expected).max():.3g})')
         assert all(0 < j <= 1 for j in jac)

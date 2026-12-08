@@ -7,7 +7,7 @@ from sctidy import single_cell as s
 from sctidy import scanpy_workflow as w
 from sctidy import dimensionality as d
 from test_scanpy_workflow import fixture
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 CASES = [
     (s.set_metadata, lambda a: dict(table=pd.DataFrame({'obs_id': a.obs_names, 'new': 1}))),
@@ -63,9 +63,9 @@ def test_latest_contract(func, options):
 
 def test_facade_copy_and_identity():
     a = prepared()
-    obj = ScTidyObject(a)
-    result = obj.NormalizeData(source='layer:counts')
+    obj = sctidy_object(a)
+    result = obj.normalize_log1p(source='layer:counts')
     assert result is not obj and result.adata is not a
-    assert obj.NormalizeData(source='layer:counts', inplace=True) is obj
+    assert obj.normalize_log1p(source='layer:counts', inplace=True) is obj
     with pytest.raises(TypeError):
-        obj.RunPCA(source='layer:counts', copy=True)
+        obj.run_pca(source='layer:counts', copy=True)

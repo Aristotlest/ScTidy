@@ -9,7 +9,7 @@ from scipy import sparse
 from sctidy.sc_qc import calculate_qc, _outputs
 
 _OUTPUTS = _outputs('RNA')
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture(matrix=None):
@@ -158,9 +158,9 @@ def test_axis_validation_atomic(problem):
 
 
 def test_alias_wrapper_and_signature():
-    obj=ScTidyObject(fixture()); out=obj.CalculateQC(source='X')
-    assert isinstance(out,ScTidyObject) and out is not obj
-    assert obj.CalculateQC(source='X',inplace=True) is obj
+    obj=sctidy_object(fixture()); out=obj.calculate_qc(source='X')
+    assert isinstance(out,sctidy_object) and out is not obj
+    assert obj.calculate_qc(source='X',inplace=True) is obj
     for kwargs in ({},{'source':'X','copy':True},{'source':'X','qc_vars':[]},{'source':'X','percent_top':None},{'source':'X','species':'human'}):
         with pytest.raises(TypeError): calculate_qc(fixture(),**kwargs)
     with pytest.raises(TypeError): calculate_qc(object(),source='X')
@@ -232,7 +232,7 @@ def test_synthetic_annotation_linear_example():
     from sctidy.object_io import create_sc_object
     obj=create_sc_object(np.array([[2,3,5],[0,0,4],[0,0,0]],dtype=np.int64),obs_ids=['c1','c2','c3'],feature_ids=['TP53','MT-CYB','SCTIDY_UNKNOWN_FEATURE'])
     annotated=annotate_sc_features(obj,species='human',from_type='SYMBOL')
-    qc=annotated.CalculateQC(source='X')
+    qc=annotated.calculate_qc(source='X')
     np.testing.assert_allclose(qc.meta.pct_mt,[30,0,np.nan],equal_nan=True)
     np.testing.assert_allclose(qc.meta.pct_mt_unknown,[50,100,np.nan],equal_nan=True)
 

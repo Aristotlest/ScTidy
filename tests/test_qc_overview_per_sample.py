@@ -11,7 +11,7 @@ from plotnine.composition import Compose
 
 from sctidy.sc_qc_filter import run_qc_report
 from sctidy.sc_qc_plotting import _sqrt_breaks, plot_qc_overview
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def _adata(n_per=200, high_mt_sample=None):
@@ -184,9 +184,9 @@ def test_obj_filtered_is_sctidyobject_and_keeps_doublet_columns(wrap):
     a.obs['scDblFinder_score'] = rng.uniform(0., 1., a.n_obs)
     a.obs['scDblFinder_class'] = pd.Categorical(
         np.where(a.obs['scDblFinder_score'] > .9, 'doublet', 'singlet'), categories=['singlet', 'doublet'])
-    qc = _report(ScTidyObject(a) if wrap else a)
+    qc = _report(sctidy_object(a) if wrap else a)
     kept = qc['obj_filtered']
-    assert isinstance(kept, ScTidyObject)
+    assert isinstance(kept, sctidy_object)
     obs = kept.adata.obs
     assert {'scDblFinder_score', 'scDblFinder_class'} <= set(obs.columns)
     pd.testing.assert_series_equal(obs['scDblFinder_score'], a.obs.loc[obs.index, 'scDblFinder_score'])

@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sctidy import dimensionality as dim
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -205,9 +205,9 @@ class RouteTests(unittest.TestCase):
             before=pickle.dumps(a)
             with self.subTest(name=name),self.assertRaises(ValueError):rerun(a)
             self.assertEqual(pickle.dumps(a),before)
-        a=fixture();w=ScTidyObject(a)
-        b=w.RunSubclusterWorkflow(mode='direct',groupby='main',groups=['A','C'],resolutions=[.4],neighbors_key='given')
-        self.assertIsInstance(b,ScTidyObject)
+        a=fixture();w=sctidy_object(a)
+        b=w.run_subcluster_workflow(mode='direct',groupby='main',groups=['A','C'],resolutions=[.4],neighbors_key='given')
+        self.assertIsInstance(b,sctidy_object)
         self.assertEqual(b.adata.n_obs,72)
         self.assertEqual(b.adata.uns['sctidy']['dimensionality']['cluster_leiden']['random_state'],42)
         with self.assertRaises(ValueError):api().run_subcluster_workflow(a,mode='leiden',groupby='main',groups=['A'],resolutions=[.3])

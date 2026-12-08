@@ -11,7 +11,7 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.gene_positions import add_gene_positions, genes_on_chromosomes, sex_genes
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 GTF_LINES = [
     '#!genome-build GRCh38',
@@ -84,9 +84,9 @@ class GenePositionTests(unittest.TestCase):
             add_gene_positions(a, gtf=self.gtf, gtf_key='gene_name')
         c, _ = self.add(a, gtf_key='gene_id', gene_column='gene_ids', overwrite=True)
         self.assertEqual(c.var.loc['DUP', 'chromosome'], 'chr2')
-        obj = ScTidyObject(make_adata())
+        obj = sctidy_object(make_adata())
         result, _ = self.add(obj)
-        self.assertIsInstance(result, ScTidyObject)
+        self.assertIsInstance(result, sctidy_object)
         self.assertEqual(result.adata.var.loc['XIST', 'chromosome'], 'chrX')
         self.assertNotIn('chromosome', obj.adata.var)
 
@@ -124,7 +124,7 @@ class GenePositionTests(unittest.TestCase):
         b, _ = self.add(make_adata())
         self.assertEqual(genes_on_chromosomes(b, 'chrY'), ['RPS4Y1', 'DDX3Y'])
         self.assertEqual(genes_on_chromosomes(b, ['chrX', 'chrY']), ['RPS4Y1', 'XIST', 'DDX3Y'])
-        self.assertEqual(genes_on_chromosomes(ScTidyObject(b), ('chrY',)), ['RPS4Y1', 'DDX3Y'])
+        self.assertEqual(genes_on_chromosomes(sctidy_object(b), ('chrY',)), ['RPS4Y1', 'DDX3Y'])
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter('always')
             self.assertEqual(genes_on_chromosomes(b, 'Y'), [])

@@ -15,7 +15,7 @@ def feature_cv(data, *, source, feature_ids=None, max_values=1000000):
     Parameters
     ----------
     data : required
-        In-memory AnnData or ScTidyObject.
+        In-memory AnnData or sctidy_object.
     source : required
         ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` (raw feature axis).
     feature_ids : default None
@@ -35,12 +35,12 @@ def feature_cv(data, *, source, feature_ids=None, max_values=1000000):
     >>> table = feature_cv(adata, source='layer:lognorm', feature_ids=['CD3E', 'MS4A1', 'LYZ'])
     """
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _ids
 
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     if a.isbacked:
         raise ValueError('feature_cv requires in-memory data')
     if isinstance(max_values, (bool, np.bool_)) or not isinstance(max_values, (int, np.integer)) or max_values < 0:

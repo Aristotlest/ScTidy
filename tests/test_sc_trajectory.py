@@ -5,7 +5,7 @@ import anndata as ad
 from scipy import sparse
 
 from sctidy.sc_trajectory import run_dpt, run_paga
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def graph_data(disconnected=False):
@@ -62,7 +62,7 @@ def test_native_dpt_shuffled_root_and_unreachable_cells():
 
 def test_wrapper_identity_and_validation_are_transactional(monkeypatch):
     a = graph_data()
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     assert run_paga(obj, groupby='group', neighbors_key='neighbors') is not obj
     assert obj.adata is a and 'trajectory_paga' not in a.uns
     before = a.copy()

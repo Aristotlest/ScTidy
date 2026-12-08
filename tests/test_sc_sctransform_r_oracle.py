@@ -220,7 +220,7 @@ def oracle(tmp_path_factory):
     res = subprocess.run([RSCRIPT, '--vanilla', str(root/'oracle.R'), str(root)],
                          capture_output=True, text=True, timeout=1800, env=_env())
     assert res.returncode == 0, res.stderr[-3000:]
-    # CONFIGS use the R/vst argument names; run_sctransform takes the ScTidy names (renamed in v0.1.0)
+    # CONFIGS use the R/vst argument names; run_sctransform takes the scTidy names (renamed in v0.1.0)
     py_name = {'ncells': 'n_cells', 'seed_use': 'random_seed'}
     fitted = {name: sct.run_sctransform(a, source='X', **{py_name.get(k, k): v for k, v in kw.items()})
               for name, (a, kw) in data.items()}

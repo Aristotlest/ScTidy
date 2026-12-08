@@ -21,8 +21,8 @@ from sctidy.sc_regulon_annotation import annotate_pyscenic_regulons_go_kegg as a
 ROOT = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures'
 FIX = ROOT / 'regulon_ora' / 'fixture'
 from sctidy._ora_stats import PUBLIC_COLUMNS
-R_NAMES = {new: old for old, new in PUBLIC_COLUMNS.items()}  # ScTidy -> clusterProfiler
-# Summary table: R wrapper columns GeneRatio/BgRatio are ScTidy gene_ratio/bg_ratio.
+R_NAMES = {new: old for old, new in PUBLIC_COLUMNS.items()}  # scTidy -> clusterProfiler
+# Summary table: R wrapper columns GeneRatio/BgRatio are scTidy gene_ratio/bg_ratio.
 SUMMARY_R_NAMES = {'gene_ratio': 'GeneRatio', 'bg_ratio': 'BgRatio'}
 TEXT = ['regulon', 'enrichment_type', 'term_id', 'term_description', 'GeneRatio', 'BgRatio', 'genes']
 FULL_TEXT = ['ID', 'Description', 'GeneRatio', 'BgRatio', 'geneID', 'Count', 'SetSize', 'DESize',
@@ -31,7 +31,7 @@ FULL_NUM = ['RichFactor', 'FoldEnrichment', 'oddsRatio', 'zScore', 'p_value', 'a
 
 
 def _read(name):
-    # clusterProfiler pvalue/p.adjust/qvalue are ScTidy p_value/adjusted_p_value/q_value.
+    # clusterProfiler pvalue/p.adjust/qvalue are scTidy p_value/adjusted_p_value/q_value.
     return pd.read_csv(FIX / name, sep='\t', float_precision='round_trip', keep_default_na=False,
                        na_values=['NA'], dtype=str).rename(columns={'pvalue': 'p_value', 'p.adjust': 'adjusted_p_value', 'qvalue': 'q_value'})
 

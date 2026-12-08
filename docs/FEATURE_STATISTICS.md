@@ -6,7 +6,7 @@ result = feature_cv(adata, source='layer:counts', feature_ids=['gene_b', 'gene_a
 result[['feature_id', 'n_valid', 'mean', 'sd', 'cv', 'status']]
 ```
 
-`feature_cv(data, *, source, feature_ids=None, max_values=1000000)` accepts only in-memory AnnData or ScTidyObject. `source` is required and uses the same `X`, `layer:<key>`, `raw` semantics as `single_cell.get_expression`. raw uses its own feature axis and is not truncated to the main var. The whole object is not copied, and the get_expression path, which may copy the matrix early, is not called.
+`feature_cv(data, *, source, feature_ids=None, max_values=1000000)` accepts only in-memory AnnData or sctidy_object. `source` is required and uses the same `X`, `layer:<key>`, `raw` semantics as `single_cell.get_expression`. raw uses its own feature axis and is not truncated to the main var. The whole object is not copied, and the get_expression path, which may copy the matrix early, is not called.
 
 Returns a single pandas DataFrame with fixed columns: `feature_id/n_obs/n_valid/mean/sd/cv/status`. Without feature_ids the source order is kept; with feature_ids the requested order is kept. Source or requested feature IDs must be unique, non-empty strings; unknown or empty requests raise an error. The input matrix is obs × feature, and statistics are computed along obs.
 

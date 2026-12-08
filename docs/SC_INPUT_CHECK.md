@@ -9,7 +9,7 @@ check_sc_input(data, *, source=None, sample_column=None, library_column=None,
                gene_symbol_column=None, species=None, cell_calling='unknown')
 ```
 
-`data` can be a native `anndata.AnnData` or a `ScTidyObject`. It returns a native `pandas.DataFrame` with exactly these columns:
+`data` can be a native `anndata.AnnData` or a `sctidy_object`. It returns a native `pandas.DataFrame` with exactly these columns:
 
 | Column | Meaning |
 |---|---|
@@ -18,7 +18,7 @@ check_sc_input(data, *, source=None, sample_column=None, library_column=None,
 | `message` | a short reason and count; no barcodes or large lists |
 | `n_affected` | the quantifiable number affected; when unknown it is `NA` of pandas nullable `Int64`, not 0 |
 
-Checks without problems produce no success rows. An empty table only means this function found no problems; it does not mean the input passed, and it does not mean it is ready for downstream steps. The function does not print, does not call `warnings.warn`, and does not save problems into the input object. `sc_input.CheckScInput` is an alias of the same function; `ScTidyObject.CheckScInput` forwards through a local import.
+Checks without problems produce no success rows. An empty table only means this function found no problems; it does not mean the input passed, and it does not mean it is ready for downstream steps. The function does not print, does not call `warnings.warn`, and does not save problems into the input object. `sc_input.check_sc_input` is an alias of the same function; `sctidy_object.check_sc_input` forwards through a local import.
 
 ## Source and matrix
 

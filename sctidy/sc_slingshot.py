@@ -12,14 +12,14 @@ installed packages are test oracles only. Numerics are those of upstream
 weighted principal curves with shrinkage towards branch averages, per-lineage
 pseudotime and cell weights, and upstream ``unified_pseudotime``.
 
-ScTidy conventions are applied here only (the vendored copy keeps upstream
+scTidy conventions are applied here only (the vendored copy keeps upstream
 names): ``data``/``groupby``/``reduction`` parameters, ``inplace=False`` and
 ``overwrite=False`` defaults, validation before computation, snake_case
 storage keys and h5ad-safe storage. Upstream fitting has no random
 component, so there is no ``random_seed``. At a cluster with three or more
 child curves, upstream averages the curves in the iteration order of a ``set``
 of curve objects (memory-address order), which varies between runs; the
-vendored copy averages them in lineage order instead, so ScTidy fits are
+vendored copy averages them in lineage order instead, so scTidy fits are
 deterministic. Plots are not vendored.
 See docs/SLINGSHOT.md.
 """
@@ -44,13 +44,13 @@ _KEY = re.compile(r'[a-z][a-z0-9_]*')
 
 
 def _object(data, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if type(inplace) is not bool:
         raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _validate(a)
     if a.isbacked:
         raise ValueError('backed AnnData is unsupported; explicitly call to_memory() first')
@@ -113,7 +113,7 @@ def run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells with cluster labels and a low-dimensional embedding.
     groupby : str
         obs column of cluster labels (nonempty strings, no missing values).
@@ -144,7 +144,7 @@ def run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=
 
     Returns
     -------
-    AnnData or ScTidyObject
+    AnnData or sctidy_object
         Same type as ``data`` with ``obsm[f'{key_added}_pseudotime']`` and
         ``obsm[f'{key_added}_weights']`` (float64 cells x lineages; upstream
         curve pseudotimes and ``cell_weights``; every cell has a pseudotime on

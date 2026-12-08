@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from sctidy.pipeline import exec_pipeline
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_pseudotime_composition import (
     select_pseudotime_composition_bins as select,
     compare_pseudotime_composition_bin_sensitivity as sensitivity,
@@ -294,19 +294,19 @@ class CompositionTests(unittest.TestCase):
     def test_native_facade_table_and_pipeline(self):
         frame = fixture()
         a = ad.AnnData(np.zeros((len(frame), 2)), obs=frame.copy())
-        obj = ScTidyObject(a)
+        obj = sctidy_object(a)
         options = dict(pseudotime_column='pt', groupby='celltype', bin_candidates=[4], min_cells_candidates=[1])
         expected = select(frame, **options)
         for actual in (select(a, **options), select(obj, **options),
-                       obj.SelectPseudotimeCompositionBins(**options)):
+                       obj.select_pseudotime_composition_bins(**options)):
             for table in ('candidate_table', 'cell_groups', 'assignments', 'composition_table'):
                 pd.testing.assert_frame_equal(expected[table], actual[table])
         namespace = exec_pipeline('result = frame >>> select(pseudotime_column="pt", groupby="celltype", bin_candidates=[4], min_cells_candidates=[1])',
                                   {'frame': frame, 'select': select})
         pd.testing.assert_frame_equal(namespace['result']['assignments'], expected['assignments'])
-        for method in (obj.ComparePseudotimeCompositionBinSensitivity,):
+        for method in (obj.compare_pseudotime_composition_bin_sensitivity,):
             self.assertIsInstance(method(pseudotime_column='pt', groupby='celltype'), dict)
-        self.assertEqual(obj.ApplyPseudotimeCompositionBins(binning=expected['binning'], pseudotime_column='pt', groupby='celltype')['assignments'].shape, (48, 3))
+        self.assertEqual(obj.apply_pseudotime_composition_bins(binning=expected['binning'], pseudotime_column='pt', groupby='celltype')['assignments'].shape, (48, 3))
         pd.testing.assert_frame_equal(frame, a.obs)
         self.assertNotIn('inplace', inspect.signature(select).parameters)
 

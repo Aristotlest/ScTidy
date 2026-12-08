@@ -41,7 +41,7 @@ renamed = convert_gene_ids_to_symbol(
 )
 ```
 
-Accepts in-memory native AnnData or `ScTidyObject` and returns the same type:
+Accepts in-memory native AnnData or `sctidy_object` and returns the same type:
 a copy by default, the input object itself with `inplace=True`. `inplace` must be an actual bool.
 Backed objects and inplace views are rejected; a non-inplace view is copied.
 No saving, normalization, aggregation, row removal, or cross-species conversion.

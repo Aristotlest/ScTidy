@@ -1,4 +1,4 @@
-"""Synthetic FilterQC contracts; no scientific input files or expression analysis."""
+"""Synthetic filter_qc contracts; no scientific input files or expression analysis."""
 from copy import deepcopy
 import inspect
 import json
@@ -11,7 +11,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.sc_qc_filter import filter_qc
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture(vals=(0., 1., 2., 3., 100.)):
@@ -48,7 +48,7 @@ def fixed(a, bounds=(1,3), **kw):
 
 
 def record(a):
-    return (a.adata if isinstance(a, ScTidyObject) else a).uns['sctidy']['qc_filter']
+    return (a.adata if isinstance(a, sctidy_object) else a).uns['sctidy']['qc_filter']
 
 
 @pytest.mark.parametrize('bounds,ids', [((1,3),['c1','c2','c3']), ((None,1),['c0','c1']),
@@ -148,10 +148,10 @@ def test_mad_zero_warning_true_cutoff():
 @pytest.mark.parametrize('wrapper,inplace', [(False,False),(True,False),(False,True),(True,True)])
 def test_types_identity_alias_and_all_slots(wrapper,inplace):
     a=fixture(); original=a
-    source=ScTidyObject(a) if wrapper else a
+    source=sctidy_object(a) if wrapper else a
     b=fixed(source,inplace=inplace)
     target=b.adata
-    assert isinstance(b,ScTidyObject)              # boundary: AnnData input is returned wrapped
+    assert isinstance(b,sctidy_object)              # boundary: AnnData input is returned wrapped
     assert (b is source)==(inplace and wrapper)
     if wrapper and inplace: assert b.adata is not original and original.n_obs==5
     if not wrapper and inplace: assert target is original
@@ -165,11 +165,11 @@ def test_types_identity_alias_and_all_slots(wrapper,inplace):
     assert target.varm['loadings'].shape==(2,2) and target.varp['feature_graph'].shape==(2,2)
     np.testing.assert_array_equal(target.raw.X.toarray(),np.arange(15).reshape(5,3)[1:4])
     assert target.uns['sctidy']['qc']=={'old':[1]}
-    assert str(inspect.signature(ScTidyObject.FilterQC)).replace('self, ', 'data, ')==str(inspect.signature(filter_qc))
+    assert str(inspect.signature(sctidy_object.filter_qc)).replace('self, ', 'data, ')==str(inspect.signature(filter_qc))
 
 
 def test_nested_isolation_and_wrapper_forwarding():
-    a=fixture(); b=ScTidyObject(a).FilterQC(method='fixed',thresholds={'q':(1,3)})
+    a=fixture(); b=sctidy_object(a).filter_qc(method='fixed',thresholds={'q':(1,3)})
     b.meta.iloc[0]['nested']['x'].append(99)
     b.features.iloc[0]['nested']['x'].append(99)
     b.adata.raw.var.iloc[0]['nested']['x'].append(99)

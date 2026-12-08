@@ -11,7 +11,7 @@ from sctidy import history
 from sctidy._threads import single_threaded
 from sctidy.history import (clear_session_history, get_history, session_history,
                             set_history_recording)
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 @pytest.fixture(autouse=True)
@@ -135,10 +135,10 @@ def test_failed_call_not_recorded():
 
 
 def test_facade_records_once_under_facade_name():
-    obj = ScTidyObject(_adata())
-    out = obj.NormalizeData(source='layer:counts')
+    obj = sctidy_object(_adata())
+    out = obj.normalize_log1p(source='layer:counts')
     table = get_history(out)
-    assert list(table['function']) == ['ScTidyObject.NormalizeData']
+    assert list(table['function']) == ['sctidy_object.normalize_log1p']
     assert table.loc[0, 'module'] == 'sctidy.sc_tidy_object'
     assert table.loc[0, 'params'] == {'source': 'layer:counts'}
     assert table.loc[0, 'defaults'] == {'flavor': 'scanpy', 'inplace': False, 'layer': 'lognorm', 'overwrite': False,
@@ -150,13 +150,13 @@ def test_facade_records_once_under_facade_name():
 
 
 def test_noninplace_input_deep_unchanged_and_inplace_appends():
-    obj = ScTidyObject(_adata())
-    first = obj.NormalizeData(source='layer:counts')
+    obj = sctidy_object(_adata())
+    first = obj.normalize_log1p(source='layer:counts')
     snapshot = json.dumps(first.adata.uns['sctidy'], sort_keys=True, default=str)
-    second = first.NormalizeData(source='layer:counts', layer='lognorm2')
+    second = first.normalize_log1p(source='layer:counts', layer='lognorm2')
     assert json.dumps(first.adata.uns['sctidy'], sort_keys=True, default=str) == snapshot
     assert len(get_history(second)) == 2
-    returned = first.NormalizeData(source='layer:counts', layer='lognorm3', inplace=True)
+    returned = first.normalize_log1p(source='layer:counts', layer='lognorm3', inplace=True)
     assert returned is first
     table = get_history(first)
     assert list(table['step']) == [1, 2]
@@ -205,7 +205,7 @@ def test_toggle_off_writes_nothing():
     a = _adata()
     assert set_history_recording(False) is True
     out = outer_step(a)
-    ScTidyObject(a).NormalizeData(source='layer:counts', inplace=True)
+    sctidy_object(a).normalize_log1p(source='layer:counts', inplace=True)
     assert 'history' not in out.uns.get('sctidy', {})
     assert 'history' not in a.uns.get('sctidy', {})
     assert session_history().empty
@@ -242,7 +242,7 @@ def test_scalar_summaries():
     assert history._summarise(np.bool_(True)) is True
     assert history._summarise((1, 'a', None)) == [1, 'a', None]
     assert history._summarise(sparse.csr_matrix((3, 4))).startswith('<csr_matrix shape=(3, 4)')
-    assert history._summarise(ScTidyObject(_adata())) == '<ScTidyObject 12×8>'
+    assert history._summarise(sctidy_object(_adata())) == '<sctidy_object 12×8>'
     assert history._summarise(pd.Series([1, 2])) == '<Series len=2>'
     assert history._summarise(object()) == '<object>'
 
@@ -279,13 +279,13 @@ def test_session_log_is_bounded():
 
 def test_history_only_record_is_not_a_registration():
     out = outer_step(_adata())
-    assert ScTidyObject(out).validate()['registered'] is False
+    assert sctidy_object(out).validate()['registered'] is False
 
 
 def test_object_history_facade():
-    out = ScTidyObject(_adata()).NormalizeData(source='layer:counts')
-    pd.testing.assert_frame_equal(out.History(), get_history(out))
-    assert 'ScTidyObject.History' not in set(session_history()['function'])
+    out = sctidy_object(_adata()).normalize_log1p(source='layer:counts')
+    pd.testing.assert_frame_equal(out.get_history(), get_history(out))
+    assert 'sctidy_object.get_history' not in set(session_history()['function'])
 
 
 def test_output_and_defaults_round_trip_through_plain_h5ad(tmp_path):

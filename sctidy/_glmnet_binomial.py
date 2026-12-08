@@ -19,7 +19,7 @@ This module was written only from
 * the stage-1 driver specification ``DRIVER_SPEC.md`` (rules R0-R13) and its
   provenance record (``DRIVER_PROVENANCE_STAGE1.md``), together with the R black-box probe outputs that
   accompany it;
-* the solver's clean-room documents, published in ScTidy under
+* the solver's clean-room documents, published in scTidy under
   ``docs/cleanroom/glmnet/`` (``SPEC.md``, ``DECISIONS.md``, ``PROVENANCE.md``);
 * the maintainer decisions on the specification's open questions:
 

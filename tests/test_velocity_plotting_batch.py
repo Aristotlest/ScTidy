@@ -23,7 +23,7 @@ from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.collections import LineCollection, PathCollection  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
-from sctidy.sc_tidy_object import ScTidyObject  # noqa: E402
+from sctidy.sc_tidy_object import sctidy_object  # noqa: E402
 from test_velocity_analysis import model_fixture, model_run  # noqa: E402
 from sctidy.velocity_analysis import (plot_rna_velocity, plot_velocity_result,  # noqa: E402
                                run_velocity, run_velocity_batch)
@@ -33,7 +33,7 @@ PY_SCRIPTS = Path(_paths.setting('SCTIDY_PY_SCRIPTS') or _paths.MISSING_DIR)
 
 @contextmanager
 def oracle_modules(*names):
-    """Load py_scripts modules by path; ScTidy modules keep import precedence."""
+    """Load py_scripts modules by path; scTidy modules keep import precedence."""
     missing = [name for name in names if not (PY_SCRIPTS / f'{name}.py').is_file()]
     if missing:
         pytest.skip(f'external py_scripts oracle not available: {missing} (set SCTIDY_PY_SCRIPTS)')
@@ -146,9 +146,9 @@ def test_plot_rna_velocity_multiple_colors_and_wrapper(result):
     assert list(out) == ['cell_type', 'velocity_pseudotime']
     assert all(isinstance(v, Axes) for v in out.values())
     assert out['cell_type'].figure is not out['velocity_pseudotime'].figure
-    wrapped = ScTidyObject(result).PlotRnaVelocity(color='cell_type', plot='umap')
+    wrapped = sctidy_object(result).plot_rna_velocity(color='cell_type', plot='umap')
     assert isinstance(wrapped, Axes)
-    assert not hasattr(ScTidyObject, 'plot_rna_velocity')
+    assert not hasattr(sctidy_object, 'PlotRnaVelocity')
 
 
 def test_plot_rna_velocity_obsp_graph_on_copy_only(result):
@@ -256,7 +256,7 @@ def test_plot_velocity_result_metric_requirements_and_wrapper(result):
         plot_velocity_result(result, method='unitvelo', annotation_column='cell_type')
     with pytest.raises(ValueError, match='UniTVelo backend was removed'):
         plot_velocity_result(result, method='UniTVelo', annotation_column='cell_type')
-    wrapped = ScTidyObject(result).PlotVelocityResult(method='scvelo', annotation_column='cell_type')
+    wrapped = sctidy_object(result).plot_velocity_result(method='scvelo', annotation_column='cell_type')
     assert isinstance(wrapped['embedding'], Figure)
 
 
@@ -286,12 +286,12 @@ BATCH = dict(min_shared_counts=1, n_top_genes=40, n_pcs=10, n_neighbors=15)
 
 def test_run_velocity_batch_matches_single_runs_without_files(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    first, second = small(1), ScTidyObject(small(2))
+    first, second = small(1), sctidy_object(small(2))
     before = first.copy()
     out = run_velocity_batch({'s2': second, 's1': first}, annotation_column='cell_type',
                              random_seed=7, **BATCH)
     assert list(out) == ['s2', 's1']
-    assert isinstance(out['s1'], ScTidyObject) and isinstance(out['s2'], ScTidyObject)
+    assert isinstance(out['s1'], sctidy_object) and isinstance(out['s2'], sctidy_object)
     assert os.listdir(tmp_path) == []
     assert (first.X != before.X).nnz == 0 and 'velocity' not in first.layers
     single = run_velocity(first, random_seed=7, **BATCH)

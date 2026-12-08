@@ -73,7 +73,7 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     ``scanpy_leiden_res_0_8``; ``r`` from ``_api_utils.format_resolution``); an
     optional ``cluster_prefix`` is prepended (``'harmony'`` ->
     ``harmony_scanpy_leiden_res_0_8``). ``cluster_method='leiden'`` (default of
-    the ScTidy scanpy route) runs igraph Leiden; ``'louvain'`` runs igraph
+    the scTidy scanpy route) runs igraph Leiden; ``'louvain'`` runs igraph
     multilevel Louvain (``dimensionality.cluster_louvain``; not the vtraag
     ``louvain`` package, so labels may differ from scanpy's default flavor).
     ``'leiden_leidenalg'`` and ``'louvain_vtraag'`` run scanpy's own default
@@ -84,7 +84,7 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     Parameters
     ----------
     data : required
-        AnnData or ScTidyObject (same type returned).
+        AnnData or sctidy_object (same type returned).
     reduction : default 'pca_harmony'
         Reduction name of the input embedding; the default reads ``obsm['X_pca_harmony']`` and
         raises if missing.
@@ -133,8 +133,8 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     >>> from sctidy.sc_clustering import run_clustering
     >>> adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     _bool(inplace,'inplace'); _bool(overwrite,'overwrite'); _writable(a,not inplace)
     seed = _positive_int(random_seed,'random_seed',minimum=0,maximum=2**32-1)
@@ -267,7 +267,7 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
         warnings.warn(f'Existing downstream results retained, not recomputed; reassess {slots}.', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     if selected is not None:
         candidate.obs[identity_column] = candidate.obs[selected].copy()
-        ScTidyObject(candidate).SetIdents(identity_column,inplace=True)
+        sctidy_object(candidate).set_idents(identity_column,inplace=True)
     config = dict(use_rep=use_rep,input_dim=int(rep.shape[1]),n_pcs=int(count),
         dimensions=np.arange(count,dtype=np.int64),neighbors_key=neighbors_key,
         distances_key=dk,connectivities_key=ck,resolutions=values,cluster_keys=keys,
@@ -281,7 +281,7 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
         versions={name:version(name) for name in ('scanpy','igraph','umap-learn','anndata')
                   + _FLAVOR_PACKAGES.get(flavor, ())})
     candidate.uns = _prepare_metadata(candidate,config)
-    result = ScTidyObject(candidate) if wrapped else candidate
+    result = sctidy_object(candidate) if wrapped else candidate
     if not inplace: return result
     obs = a.obs.copy(deep=True)
     for axis,key in families:

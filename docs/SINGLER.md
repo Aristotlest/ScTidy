@@ -27,7 +27,7 @@ Immunol 20, 163-172 (2019). doi:10.1038/s41590-018-0276-y
 
 ## Inputs
 
-* `data` (query) and `reference`: AnnData or `ScTidyObject`, in memory.
+* `data` (query) and `reference`: AnnData or `sctidy_object`, in memory.
 * `source` / `reference_source`: `'X'`, `'raw'` or `'layer:<key>'`, always
   explicit. Both must already be log-expression values (for example
   log-normalised counts), as SingleR expects. Dense or CSR/CSC storage.
@@ -40,9 +40,9 @@ Immunol 20, 163-172 (2019). doi:10.1038/s41590-018-0276-y
   labels and scores. Group order: categorical levels (unused levels dropped)
   or sorted values, as R's factor conversion.
 
-## Upstream -> ScTidy names
+## Upstream -> scTidy names
 
-| SingleR 2.16.0 | ScTidy | Notes |
+| SingleR 2.16.0 | scTidy | Notes |
 | --- | --- | --- |
 | `test` | `data` + `source` | explicit log-expression matrix |
 | `ref` | `reference` + `reference_source` | explicit log-expression matrix |
@@ -121,14 +121,14 @@ otherwise modified and nothing is saved.
 ## Not ported (raise)
 
 * `de_method='wilcox'`/`'t'` (`NotImplementedError`): SingleR uses
-  `scrapper::scoreMarkers` (libscran scran_markers), which has no exact ScTidy
+  `scrapper::scoreMarkers` (libscran scran_markers), which has no exact scTidy
   port; `sctidy/_scran_markers.py` ports scran 1.34 `scoreMarkers`, a
   different code base.
 * `aggr_ref=True` (`NotImplementedError`): `aggregateReference` uses scrapper
   k-means, which is not R `kmeans`.
 * `features` / R `restrict` (`NotImplementedError`).
 * Multiple references (`combineRecomputedResults`), celldex downloads, and
-  `check.missing` options other than R's defaults. ScTidy is stricter: an
+  `check.missing` options other than R's defaults. scTidy is stricter: an
   infinite reference value or a non-finite query value in a marker gene raises.
 
 ## Precision and validation
@@ -160,7 +160,7 @@ Labels agree with the published stim annotation for 89.2% of the query cells.
 
 Locale: R sorts labels and cluster names with the session collation. Outside
 the C locale (for example `en_US.UTF-8`), labels differing only in case or
-punctuation can be ordered differently from ScTidy's code-point order. This
+punctuation can be ordered differently from scTidy's code-point order. This
 changes the column order and, through the label order, the tie-breaking and
 the summation order of fine-tuning; it does not affect the underlying method.
 

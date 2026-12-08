@@ -1,4 +1,4 @@
-"""ScTidy extension: BEAM at every branch point of one Monocle 2 trajectory.
+"""scTidy extension: BEAM at every branch point of one Monocle 2 trajectory.
 
 Not Monocle 2 behaviour (monocle's BEAM tests one ``branch_point`` per call).
 Each branch point is tested with the unchanged replicated functions
@@ -43,7 +43,7 @@ def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_f
                                         df=3, grid_points=80, max_iter=100, tol=1e-9, n_jobs=1):
     """Run the replicated BEAM test at each principal branch point.
 
-    ScTidy extension, not Monocle 2 behaviour. ``branch_points`` lists
+    scTidy extension, not Monocle 2 behaviour. ``branch_points`` lists
     principal node IDs (default: every ``trajectory_graph`` branch node, in
     that order). Other arguments are passed unchanged to
     build_monocle2_branch_dataset / run_monocle2_branch_test. A branch point whose

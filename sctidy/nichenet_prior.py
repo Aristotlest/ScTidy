@@ -3,12 +3,12 @@
 The prior (ligand-target regulatory potential matrix, ligand-receptor network
 and weighted signaling/gene-regulatory networks) is published by Browaeys et
 al. on Zenodo (DOI 10.5281/zenodo.7074291, CC-BY 4.0) as R ``.rds`` files.
-ScTidy never redistributes it. :func:`download_nichenet_prior` fetches the
+scTidy never redistributes it. :func:`download_nichenet_prior` fetches the
 three files of one species from Zenodo (or takes them from a local
 ``source_dir``), verifies their MD5 against the published ``MD5SUMS``,
 converts them once with a pure-Python rds reader to a single HDF5 file and
 writes a JSON manifest (DOI, source files and MD5, converted SHA-256,
-conversion time, ScTidy version). :func:`load_nichenet_prior` reads that HDF5
+conversion time, scTidy version). :func:`load_nichenet_prior` reads that HDF5
 file back. ``h5py`` is imported lazily.
 
 Cache directory: explicit ``cache_dir`` argument, else ``$SCTIDY_NICHENET_DIR``,

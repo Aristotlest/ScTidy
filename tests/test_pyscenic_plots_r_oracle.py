@@ -316,7 +316,7 @@ def _r(v):
     return repr(v)
 
 
-# ScTidy linkage names -> R hclust names.
+# scTidy linkage names -> R hclust names.
 _R_LINKAGE = {'ward': 'ward.D2', 'ward_d': 'ward.D'}
 
 
@@ -631,7 +631,7 @@ def test_sample_diagnostics_matches_r(oracle, name):
     # p$data: R's dplyr-sorted sample means and the group means.
     rd = _frame(w['data'])
     data = p.data
-    # R names the sample column 'sample'; ScTidy output tables use 'sample_id'.
+    # R names the sample column 'sample'; scTidy output tables use 'sample_id'.
     for c, rc in (('regulon', 'regulon'), ('cell_group', 'cell_group'), ('sample_id', 'sample')):
         assert _strs(data[c]) == rd[rc].tolist(), f'{name}.data.{c}'
     _close(data.mean_auc, rd.mean_auc, f'{name}.data.mean_auc')

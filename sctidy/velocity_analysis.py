@@ -23,14 +23,14 @@ def _model_int(value, name, minimum=1, maximum=None):
 
 
 def _model_input(data, overwrite, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _validate, _ids, _columns
     for name, flag in (('overwrite', overwrite), ('inplace', inplace)):
         if not isinstance(flag, (bool, np.bool_)):
             raise TypeError(f'{name} must be bool')
     if inplace:
         raise ValueError('inplace=True is unsupported; model outputs are copy-only')
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     _validate(a)
     if a.isbacked:
         raise ValueError('backed inputs are unsupported')
@@ -74,8 +74,8 @@ def _model_copy(a, features=None):
 
 
 def _model_return(data, result):
-    from sctidy.sc_tidy_object import ScTidyObject
-    return ScTidyObject(result) if isinstance(data, ScTidyObject) else result
+    from sctidy.sc_tidy_object import sctidy_object
+    return sctidy_object(result) if isinstance(data, sctidy_object) else result
 
 
 @contextmanager
@@ -135,7 +135,7 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     Parameters
     ----------
     data : required
-        In-memory single-cell AnnData or ``ScTidyObject`` with ``spliced``/``unspliced`` count
+        In-memory single-cell AnnData or ``sctidy_object`` with ``spliced``/``unspliced`` count
         layers.
     method : default 'scvelo'
         Only ``'scvelo'`` (stochastic) is supported; other values raise ``NotImplementedError``.
@@ -158,7 +158,7 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
         ``'X'`` or ``'layer:<key>'`` holding raw integer counts written (filtered, normalized,
         log1p) to output X; cannot be a spliced/unspliced or model output layer.
     velocity_data : default None
-        Optional donor AnnData or ``ScTidyObject`` with the splice counts; when given,
+        Optional donor AnnData or ``sctidy_object`` with the splice counts; when given,
         ``prepare_velocity_input`` runs first. ``None`` expects ``spliced``/``unspliced`` layers in
         ``data``.
     spliced_source : default None
@@ -186,7 +186,7 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) restricted to the retained genes, with log1p X, layers ``Ms``,
+    AnnData (or ``sctidy_object``) restricted to the retained genes, with log1p X, layers ``Ms``,
     ``Mu``, ``velocity``, ``variance_velocity``, normalized ``spliced``/``unspliced`` and raw
     ``spliced_counts``/``unspliced_counts``, ``obsm['X_pca']``, neighbors graphs,
     ``uns['velocity_graph']``, the ``add_metrics`` columns in ``obs``, and a record in
@@ -456,9 +456,9 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     Parameters
     ----------
     data : required
-        Target AnnData or ``ScTidyObject``.
+        Target AnnData or ``sctidy_object``.
     velocity_data : required
-        Donor AnnData or ``ScTidyObject`` holding the splice counts.
+        Donor AnnData or ``sctidy_object`` holding the splice counts.
     source : required
         Target count matrix copied to X: ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported).
     spliced_source : required
@@ -484,7 +484,7 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject`` when ``data`` is one) with aligned cells/features, counts in X,
+    AnnData (or ``sctidy_object`` when ``data`` is one) with aligned cells/features, counts in X,
     ``spliced``/``unspliced`` layers, and a record (alignment counts, cell/feature support, barcode
     mapping, inherited-status table) in ``uns['sctidy']['analyses']['prepare_velocity_input']``.
 
@@ -494,7 +494,7 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     >>> velocity_input = prepare_velocity_input(adata, loom_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced')
     """
     from sctidy.single_cell import _validate, _ids, _columns, _select, subset
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for label, flag in (('overwrite', overwrite), ('inplace', inplace)):
         if not isinstance(flag, (bool, np.bool_)):
             raise TypeError(f'{label} must be bool')
@@ -503,8 +503,8 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     for label, policy in (('cell_policy', cell_policy), ('gene_policy', gene_policy)):
         if not isinstance(policy, str) or policy not in ('exact', 'intersection'):
             raise ValueError(f'{label} must be exact or intersection')
-    target = data.adata if isinstance(data, ScTidyObject) else data
-    donor = velocity_data.adata if isinstance(velocity_data, ScTidyObject) else velocity_data
+    target = data.adata if isinstance(data, sctidy_object) else data
+    donor = velocity_data.adata if isinstance(velocity_data, sctidy_object) else velocity_data
     for a in (target, donor):
         _validate(a)
         if a.isbacked:
@@ -620,7 +620,7 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     warnings.warn('prepare_velocity_input only aligns counts; inherited embeddings, graphs, moments, '
                   'analyses and source annotations require reassessment, not revalidation.',
                   UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
-    return ScTidyObject(result) if isinstance(data, ScTidyObject) else result
+    return sctidy_object(result) if isinstance(data, sctidy_object) else result
 
 
 # ---------------------------------------------------------------------------
@@ -643,9 +643,9 @@ def _plot_real(value, name, *, positive):
 
 
 def _plot_adata(data):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _validate
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     _validate(a)
     if a.isbacked:
         raise ValueError('backed inputs are unsupported; explicitly use to_memory()')
@@ -736,7 +736,7 @@ def plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` with velocity results.
+        In-memory AnnData or ``sctidy_object`` with velocity results.
     color : required
         ``obs`` column name, or list/tuple of unique column names (one figure each).
     plot : default 'stream'
@@ -797,7 +797,7 @@ def plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mas
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` with velocity results.
+        In-memory AnnData or ``sctidy_object`` with velocity results.
     method : required
         ``'scvelo'`` or ``'velovi'`` (case-insensitive); ``'unitvelo'`` raises an error (backend
         removed).
@@ -823,7 +823,7 @@ def plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mas
     from matplotlib.colors import Colormap
     a = _plot_adata(data)
     if isinstance(method, str) and method.lower() == 'unitvelo':
-        raise ValueError("the UniTVelo backend was removed from ScTidy; method must be scvelo or velovi")
+        raise ValueError("the UniTVelo backend was removed from scTidy; method must be scvelo or velovi")
     if not isinstance(method, str) or method.lower() not in _VELOCITY_METHODS:
         raise ValueError('method must be scvelo or velovi')
     label = _VELOCITY_METHODS[method.lower()]
@@ -893,7 +893,7 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
                        add_metrics=True, overwrite=False, output_h5ad=None):
     """Run ``run_velocity`` sequentially on explicit datasets; return {dataset_id: result}.
 
-    ``datasets`` is a nonempty dict of dataset_id -> AnnData/ScTidyObject that
+    ``datasets`` is a nonempty dict of dataset_id -> AnnData/sctidy_object that
     already carry spliced/unspliced layers; results keep its order and input
     container types. Every dataset (and the optional ``annotation_column``,
     which must be nonmissing and nonblank in each one) is validated before any
@@ -907,7 +907,7 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
     Parameters
     ----------
     datasets : required
-        Nonempty dict of nonblank dataset ID -> distinct AnnData/``ScTidyObject``, each with
+        Nonempty dict of nonblank dataset ID -> distinct AnnData/``sctidy_object``, each with
         ``spliced``/``unspliced`` layers.
     method : default 'scvelo'
         Forwarded to ``run_velocity``.
@@ -941,7 +941,7 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
 
     Returns
     -------
-    dict of dataset ID -> result (AnnData or ``ScTidyObject``, matching each input), in input
+    dict of dataset ID -> result (AnnData or ``sctidy_object``, matching each input), in input
     order.
 
     Examples
@@ -950,15 +950,15 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
     >>> velocity_results = run_velocity_batch({'donor1': adata_donor1, 'donor2': adata_donor2}, annotation_column='celltype')
     """
     from pathlib import Path
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if not isinstance(datasets, dict) or not datasets:
-        raise TypeError('datasets must be a nonempty dict of dataset_id -> AnnData/ScTidyObject')
+        raise TypeError('datasets must be a nonempty dict of dataset_id -> AnnData/sctidy_object')
     for key, value in datasets.items():
         if not isinstance(key, str) or not key.strip():
             raise ValueError('dataset IDs must be nonblank strings')
-        if not isinstance(value, (ad.AnnData, ScTidyObject)):
-            raise TypeError(f'dataset {key!r} must be AnnData or ScTidyObject')
-    if len({id(v.adata if isinstance(v, ScTidyObject) else v) for v in datasets.values()}) != len(datasets):
+        if not isinstance(value, (ad.AnnData, sctidy_object)):
+            raise TypeError(f'dataset {key!r} must be AnnData or sctidy_object')
+    if len({id(v.adata if isinstance(v, sctidy_object) else v) for v in datasets.values()}) != len(datasets):
         raise ValueError('datasets must be distinct objects')
     n_jobs = require_single_thread(n_jobs, 'n_jobs')
     if annotation_column is not None and (not isinstance(annotation_column, str)
@@ -1002,8 +1002,8 @@ def run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_j
                                   n_pcs=n_pcs, n_neighbors=n_neighbors, dynamical=dynamical,
                                   counts_source=counts_source, add_metrics=add_metrics,
                                   overwrite=overwrite, inplace=False)
-            source = value.adata if isinstance(value, ScTidyObject) else value
-            out = result.adata if isinstance(result, ScTidyObject) else result
+            source = value.adata if isinstance(value, sctidy_object) else value
+            out = result.adata if isinstance(result, sctidy_object) else result
             if not out.obs_names.equals(source.obs_names):
                 raise ValueError('result cells differ from the input dataset')
             if key in destinations:

@@ -13,6 +13,7 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.single_cell import _validate, _ids, _columns, _select, _source
+from sctidy._boundary import sctidy_io
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 __all__ = ['summarize_expression', 'plot_embedding', 'plot_feature',
@@ -155,6 +156,7 @@ def _obs_column(adata, name):
     return adata.obs[name]
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def summarize_expression(adata, *, source, features, groupby, groups=None,
                          expression_threshold=0.0, missing_groups='error', statistics=None,
@@ -169,7 +171,7 @@ def summarize_expression(adata, *, source, features, groupby, groups=None,
     Parameters
     ----------
     adata : required
-        In-memory AnnData.
+        In-memory AnnData or ``sctidy_object``.
     source : required
         Explicit expression source: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
     features : required
@@ -400,6 +402,7 @@ def _continuous(ax, coords, values, *, cmap, na_color, size, alpha, label):
         ax.scatter(coords[:, 0], coords[:, 1], color=na_color, s=size, alpha=alpha)
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=None,
                    na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None):
@@ -412,7 +415,7 @@ def plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=N
     Parameters
     ----------
     adata : required
-        In-memory AnnData.
+        In-memory AnnData or ``sctidy_object``.
     reduction : required
         Embedding name resolved in ``obsm`` (ndarray, sparse or index-aligned DataFrame).
     color : default None
@@ -498,6 +501,7 @@ def plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=N
     return ax
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def plot_feature(adata, *, reduction, source, feature, components=(0, 1), cmap='viridis',
                  na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None,
@@ -511,7 +515,7 @@ def plot_feature(adata, *, reduction, source, feature, components=(0, 1), cmap='
     Parameters
     ----------
     adata : required
-        In-memory AnnData.
+        In-memory AnnData or ``sctidy_object``.
     reduction : required
         Embedding name resolved in ``obsm``.
     source : required

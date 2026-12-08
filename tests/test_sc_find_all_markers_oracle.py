@@ -45,7 +45,7 @@ def data():
 def test_find_all_markers_matches_seurat(data, case):
     with pytest.warns(UserWarning, match="'tiny'"):
         got = find_all_markers(data, source='layer:data', groupby='cl', **CASES[case])
-    # Seurat fixture columns are mapped to the ScTidy output names.
+    # Seurat fixture columns are mapped to the scTidy output names.
     exp = pd.read_csv(FIX / f'markers_{case}.tsv', sep='\t').rename(
         columns={'pct.1': 'pct_1', 'pct.2': 'pct_2', 'gene': 'gene_id',
                  'p_val': 'p_value', 'p_val_adj': 'adjusted_p_value', 'avg_log2FC': 'avg_log2_fc'})

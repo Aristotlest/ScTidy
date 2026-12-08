@@ -14,7 +14,7 @@ __all__ = ["as_expression_matrix", "run_bulk_limma", "run_bulk_limma_expression"
 
 
 def _bulk_frames(data, samples, data_name, *, role, counts):
-    """DataFrames from a bulk ScTidyObject/AnnData; DataFrames pass through.
+    """DataFrames from a bulk sctidy_object/AnnData; DataFrames pass through.
 
     Returns (genes x samples values, sample metadata). Counts paths require
     value_type='counts'; continuous paths reject raw counts."""
@@ -23,7 +23,7 @@ def _bulk_frames(data, samples, data_name, *, role, counts):
     adata = getattr(data, '_adata', data)
     record = getattr(adata, 'uns', {}).get('sctidy') if hasattr(adata, 'uns') else None
     if not hasattr(adata, 'obs_names') or not isinstance(record, dict) or record.get('data_type') != 'bulk':
-        raise TypeError(f'{data_name} must be a DataFrame or a bulk ScTidyObject/AnnData '
+        raise TypeError(f'{data_name} must be a DataFrame or a bulk sctidy_object/AnnData '
                         "(read_sc_object(..., data_type='bulk') or aggregate_pseudobulk)")
     value_type = record.get('value_type')
     if counts and value_type != 'counts':
@@ -160,7 +160,7 @@ def run_bulk_limma(counts, samples=None, comparisons=None, *, condition,
 
     ``counts`` is a genes x samples DataFrame of finite non-negative integer
     raw counts (not TPM or pretransformed expression) with a sample-indexed
-    ``samples`` DataFrame, or a bulk ScTidyObject/AnnData with
+    ``samples`` DataFrame, or a bulk sctidy_object/AnnData with
     ``value_type='counts'`` (its counts and ``obs`` are used; ``samples`` may
     then be None). Metadata IDs must match exactly. Independent biological
     units must be unique, with >=2 groups and >=2 samples per group.
@@ -191,7 +191,7 @@ def run_bulk_limma(counts, samples=None, comparisons=None, *, condition,
     ----------
     counts : required
         Genes x samples DataFrame of finite nonnegative integer raw counts, or a bulk
-        ``ScTidyObject``/AnnData with ``value_type='counts'``.
+        ``sctidy_object``/AnnData with ``value_type='counts'``.
     samples : default None
         Sample-indexed metadata DataFrame whose IDs match the count columns exactly; may be
         ``None`` for a bulk object (its ``obs`` is used).
@@ -536,7 +536,7 @@ def run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons
     The group design and contrast matrix are then fitted by
     run_bulk_limma_design (one lm_fit/contrasts_fit/e_bayes call), so both
     entries give identical results for the same design.
-    ``expression_data`` may also be a bulk ScTidyObject/AnnData with a
+    ``expression_data`` may also be a bulk sctidy_object/AnnData with a
     continuous value_type (tpm, fpkm, protein, log_expression); its ``obs``
     supplies the metadata when ``sample_metadata`` is None (sample IDs from the
     obs index). log_expression input requires log_transform=False.
@@ -549,7 +549,7 @@ def run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons
     Parameters
     ----------
     expression_data : required
-        Genes x samples DataFrame, or a bulk ``ScTidyObject``/AnnData with a continuous
+        Genes x samples DataFrame, or a bulk ``sctidy_object``/AnnData with a continuous
         ``value_type`` (``tpm``, ``fpkm``, ``protein``, ``log_expression``); raw counts are
         rejected.
     sample_metadata : default None
@@ -718,7 +718,7 @@ def run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=F
     estimates, aligned independent design/contrasts copies, gene-indexed residual
     df and provenance. No expression copy is returned. BH is per comparison over
     all genes, preserving NA. Existing continuous-entry table/plot semantics apply.
-    ``expression_data`` may be a bulk ScTidyObject/AnnData with a continuous
+    ``expression_data`` may be a bulk sctidy_object/AnnData with a continuous
     value_type (genes x samples is taken from it; raw counts raise).
 
     Parameters

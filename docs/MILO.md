@@ -1,6 +1,6 @@
 # Milo neighbourhood differential abundance (vendored pertpy 1.4.0)
 
-`sc_milo` wraps a pinned copy of the Milo closure of pertpy 1.4.0 (`sctidy/_vendor/milo`, MIT; LICENSE, NOTICE and SOURCE_MANIFEST.json with original and vendored SHA-256 hashes and every extraction change are shipped with it). The vendored code keeps upstream names and numerics. `_milo_glmm.py` (negative binomial mixed model) and `_types.py` are byte-identical. `_milo.py` is trimmed to neighbourhood construction, counting, DA testing, spatial FDR and annotation. Its imports are relative, `logger` calls become `warnings.warn`, and MuData is replaced by a small dict-backed shim. The upstream `solver='edger'` branch, which calls R edgeR/limma through rpy2, runs the same calls on ScTidy's pure-Python port of edgeR 5.0.0 (`sctidy/_vendor/edger`, docs/EDGER_QL.md). External pertpy, mudata, scanpy, scverse_misc, fast_array_utils, matplotlib, seaborn and rpy2 are not imported at runtime. ScTidy conventions are applied only in the adapters, which run the vendored methods on an isolated temporary AnnData.
+`sc_milo` wraps a pinned copy of the Milo closure of pertpy 1.4.0 (`sctidy/_vendor/milo`, MIT; LICENSE, NOTICE and SOURCE_MANIFEST.json with original and vendored SHA-256 hashes and every extraction change are shipped with it). The vendored code keeps upstream names and numerics. `_milo_glmm.py` (negative binomial mixed model) and `_types.py` are byte-identical. `_milo.py` is trimmed to neighbourhood construction, counting, DA testing, spatial FDR and annotation. Its imports are relative, `logger` calls become `warnings.warn`, and MuData is replaced by a small dict-backed shim. The upstream `solver='edger'` branch, which calls R edgeR/limma through rpy2, runs the same calls on scTidy's pure-Python port of edgeR 5.0.0 (`sctidy/_vendor/edger`, docs/EDGER_QL.md). External pertpy, mudata, scanpy, scverse_misc, fast_array_utils, matplotlib, seaborn and rpy2 are not imported at runtime. scTidy conventions are applied only in the adapters, which run the vendored methods on an isolated temporary AnnData.
 
 ```python
 build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0,
@@ -13,9 +13,9 @@ annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')
 
 ## Input contract
 
-- **Neighbours.** `neighbors_key` names an existing ScTidy/Scanpy neighbours result in `uns`, for example `build_neighbors(..., reduction='pca')`. Its distance and connectivity graphs are validated as in `cluster_leiden`. Every cell needs at least one neighbour.
-- **Reduction.** `reduction=None` takes the reduction recorded in the neighbours parameters (`params['use_rep']`). Nothing is guessed: upstream falls back to `X_pca` with a warning, ScTidy raises instead. An explicit `reduction` must resolve to the same obsm key. The reduction must be a dense, finite, real array.
-- **Sampling.** `prop` is in (0, 1], and `round(n_obs * prop)` candidate index cells are drawn. `random_seed` is a non-negative integer. The same seed draws the same cells as upstream `seed`, but ScTidy uses a local `random.Random(seed)`, so the global `random` state is not changed.
+- **Neighbours.** `neighbors_key` names an existing scTidy/Scanpy neighbours result in `uns`, for example `build_neighbors(..., reduction='pca')`. Its distance and connectivity graphs are validated as in `cluster_leiden`. Every cell needs at least one neighbour.
+- **Reduction.** `reduction=None` takes the reduction recorded in the neighbours parameters (`params['use_rep']`). Nothing is guessed: upstream falls back to `X_pca` with a warning, scTidy raises instead. An explicit `reduction` must resolve to the same obsm key. The reduction must be a dense, finite, real array.
+- **Sampling.** `prop` is in (0, 1], and `round(n_obs * prop)` candidate index cells are drawn. `random_seed` is a non-negative integer. The same seed draws the same cells as upstream `seed`, but scTidy uses a local `random.Random(seed)`, so the global `random` state is not changed.
 - **Samples.**
   - `sample_column` holds biological replicate IDs as nonempty strings with no missing values.
   - Unused categories of a categorical sample column are dropped. They would be zero-count samples, which upstream cannot match to covariates.
@@ -64,11 +64,11 @@ A dict is returned because the count table is part of the result: it is the inpu
 
 All outputs round-trip through `write_h5ad`/`read_h5ad`. Nothing is saved, and every call is recorded in the analysis history.
 
-## Upstream to ScTidy mapping
+## Upstream to scTidy mapping
 
-| pertpy 1.4.0 | ScTidy |
+| pertpy 1.4.0 | scTidy |
 | --- | --- |
-| `Milo.load(adata)` (MuData) | not needed; AnnData or ScTidyObject |
+| `Milo.load(adata)` (MuData) | not needed; AnnData or sctidy_object |
 | `make_nhoods(data, neighbors_key=None/'key', prop, seed, copy)` | `build_milo_nhoods(data, neighbors_key=..., prop, random_seed, inplace, key_added, overwrite)` |
 | graph `obsp['connectivities']` / `obsp['<key>_connectivities']` | graphs named by `uns[neighbors_key]` (`connectivities_key`, `distances_key`) |
 | `uns[neighbors_key]['params']['use_rep']` (fallback `X_pca`) | `reduction=None` uses it (no fallback) or explicit `reduction` |
@@ -145,9 +145,9 @@ The tests also check:
 - that formulaic's `PandasMaterializer` builds the same design matrix (columns and values) as `formulaic_contrasts.FormulaicContrasts`;
 - an isolated (`-I`) run that rejects pertpy, mudata, scanpy, scverse_misc, fast_array_utils, matplotlib, seaborn, rpy2 and, for the mixed model, formulaic_contrasts;
 - vendored file hashes;
-- non-mutation, validation errors, overwrite and inplace, ScTidyObject passthrough, h5ad round-trip, history and Methods text.
+- non-mutation, validation errors, overwrite and inplace, sctidy_object passthrough, h5ad round-trip, history and Methods text.
 
-`tests/test_milo_edger_oracle.py` compares `solver='edger'` with R miloR 2.10.0 `testNhoods` (edgeR 5.0.0, limma 4.0.0; R oracle environment from `tests/_paths.py`). The same counts, neighbourhood membership, index cells and kth distances are loaded into an R `Milo` object (`nhoodDistances` holds, per index cell, a 1 x k matrix whose kth smallest positive entry is the ScTidy kth distance, `x@.k = k`), and `testNhoods(design, design.df)` runs with its defaults. Designs: `~ condition`, `~ batch + condition`, `~ age + condition`, and with `model_contrasts` `~ condition` (`conditionB - conditionA`) and `~ batch + condition` (`batchb2 - batchb1`); for contrasts the R design is the intercept-free formula that pertpy fits (`+ 0`). `logFC`, `logCPM`, `F`, `PValue`, `FDR` and `SpatialFDR` agree within relative 1e-6; the largest relative difference is 3.0e-11 (F, `~ age + condition`), all others are below 1.3e-11. The edgeR internals are validated separately in `tests/test_edger_estimate_disp.py` (docs/EDGER_QL.md).
+`tests/test_milo_edger_oracle.py` compares `solver='edger'` with R miloR 2.10.0 `testNhoods` (edgeR 5.0.0, limma 4.0.0; R oracle environment from `tests/_paths.py`). The same counts, neighbourhood membership, index cells and kth distances are loaded into an R `Milo` object (`nhoodDistances` holds, per index cell, a 1 x k matrix whose kth smallest positive entry is the scTidy kth distance, `x@.k = k`), and `testNhoods(design, design.df)` runs with its defaults. Designs: `~ condition`, `~ batch + condition`, `~ age + condition`, and with `model_contrasts` `~ condition` (`conditionB - conditionA`) and `~ batch + condition` (`batchb2 - batchb1`); for contrasts the R design is the intercept-free formula that pertpy fits (`+ 0`). `logFC`, `logCPM`, `F`, `PValue`, `FDR` and `SpatialFDR` agree within relative 1e-6; the largest relative difference is 3.0e-11 (F, `~ age + condition`), all others are below 1.3e-11. The edgeR internals are validated separately in `tests/test_edger_estimate_disp.py` (docs/EDGER_QL.md).
 
 All of this is synthetic; it is not a biological validation. Only the edgeR solver is compared with R miloR; the PyDESeq2 path and the mixed model are compared with pertpy.
 

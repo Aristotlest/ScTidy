@@ -10,7 +10,7 @@ import pytest
 from scipy import sparse
 from sctidy.object_io import create_sc_object
 from sctidy.sc_features import annotate_sc_features
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy import gene_annotation_db
 
 
@@ -62,8 +62,8 @@ def test_symbols_flags_copy_alias_and_wrapper():
     assert out.var.qc_mt.dtype == np.float64 and out.var.qc_mt.iloc[1] == 1.
     assert out.var.qc_ribo.iloc[2] == 1. and out.raw.var.columns.tolist() == a.raw.var.columns.tolist()
     assert out.var.iloc[0].nested is not a.var.iloc[0].nested
-    wrapped = ScTidyObject(a).AnnotateScFeatures(species='human')
-    assert isinstance(wrapped, ScTidyObject)
+    wrapped = sctidy_object(a).annotate_sc_features(species='human')
+    assert isinstance(wrapped, sctidy_object)
 
 
 def test_species_case_and_approximate_symbol_rules_are_synthetic_only():
@@ -146,7 +146,7 @@ def test_inplace_precheck_and_registry_atomic():
 @pytest.mark.parametrize('legacy', ['gtf_path','symbol_column','annotation','annotation_source','annotation_db'])
 def test_removed_high_level_arguments(legacy):
     with pytest.raises(TypeError): annotate_sc_features(fixture(), species='human', **{legacy:'x'})
-    with pytest.raises(TypeError): ScTidyObject(fixture()).AnnotateScFeatures(species='human', **{legacy:'x'})
+    with pytest.raises(TypeError): sctidy_object(fixture()).annotate_sc_features(species='human', **{legacy:'x'})
 
 
 @pytest.mark.parametrize('kwargs,error', [({'species':'rat'},ValueError),({'species':None},ValueError),({'species':'human','overwrite':1},TypeError),({'species':'human','qc_feature_sets':{'bad':[]}},ValueError),({'species':'human','qc_feature_sets':{'mt':['missing']}},ValueError)])

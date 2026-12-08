@@ -1,6 +1,6 @@
-# Tidy verbs on ScTidyObject
+# Tidy verbs on sctidy_object
 
-`ScTidyObject` provides dplyr/Seurat-style verbs on cell metadata
+`sctidy_object` provides dplyr/Seurat-style verbs on cell metadata
 (`adata.obs`, the equivalent of Seurat `obj@meta.data`). They are thin wrappers
 over pandas (`DataFrame.eval`, column selection) and the existing
 `single_cell.subset`; no new storage format. Conditions are query strings or
@@ -9,25 +9,25 @@ exist as functions in `sctidy.verbs` for the `>>>` pipeline
 ([pipeline.py](../sctidy/pipeline.py)).
 
 ```python
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.verbs import col_contains, col_starts_with
 
-obj = ScTidyObject(adata)
+obj = sctidy_object(adata)
 t_cells = obj.filter("celltype == 'T'", "nCount_RNA > 500")
 composition = obj.count("sample", "celltype", prop=True)
 qc = obj.select("sample", col_starts_with("nCount"), col_contains("percent"))
 expr = obj.fetch(["CD3E", "umap_1", "umap_2", "celltype"], layer="lognorm")
 ```
 
-## R → ScTidy cheat sheet
+## R → scTidy cheat sheet
 
 Arguments follow R one to one. Where R takes several values as one argument
-with `c(...)`, ScTidy takes one Python list `[...]`
+with `c(...)`, scTidy takes one Python list `[...]`
 (`FetchData(obj, c("CD3E", "MS4A1"))` → `obj.fetch(["CD3E", "MS4A1"])`); where R
-takes them as separate arguments (`count(sample, celltype)`), so does ScTidy
+takes them as separate arguments (`count(sample, celltype)`), so does scTidy
 (`obj.count("sample", "celltype")`).
 
-| R (dplyr / Seurat) | ScTidy method | `>>>` pipeline form |
+| R (dplyr / Seurat) | scTidy method | `>>>` pipeline form |
 | --- | --- | --- |
 | `obj@meta.data` | `obj.metadata` (alias of `obj.meta`) | – |
 | `obj$celltype` | `obj["celltype"]` | – |
@@ -75,24 +75,24 @@ takes them as separate arguments (`count(sample, celltype)`), so does ScTidy
 ## Common semantics
 
 - **Non-mutating by default.** Verbs returning objects give a new
-  `ScTidyObject` holding an independent AnnData copy; the input AnnData is not
+  `sctidy_object` holding an independent AnnData copy; the input AnnData is not
   changed. `fetch`, `count`, `summarise`, `obj["col"]` return detached pandas
   objects. `group_by` returns a detached read-only `GroupedFrame`.
 - **`inplace=True`** (filter, arrange, select, select_features, mutate, subset,
   slice_head, slice_sample, distinct, rename, join, separate, unite) returns the same wrapper. `select`/`select_features`/`mutate` replace `obs`/`var` of
   the wrapped AnnData. `filter`/`subset`/`arrange` *rebind* the wrapper to the new
-  AnnData (same as `FilterQC` on a wrapper); the AnnData object you passed to
-  `ScTidyObject(...)` is not sliced and stays unchanged.
+  AnnData (same as `filter_qc` on a wrapper); the AnnData object you passed to
+  `sctidy_object(...)` is not sliced and stays unchanged.
 - **Unknown names** raise `KeyError` with a `did you mean ...?` suggestion
   (case-insensitive match first, then `difflib`). This includes unknown columns
   inside expressions.
 - **Function forms** in `sctidy.verbs` take the data as first positional
-  argument: a `ScTidyObject`, or an `AnnData` (wrapped without copying; the
-  result is a `ScTidyObject`; `inplace=True` is rejected — wrap explicitly).
+  argument: a `sctidy_object`, or an `AnnData` (wrapped without copying; the
+  result is a `sctidy_object`; `inplace=True` is rejected — wrap explicitly).
   `filter`, `arrange`, `select`, `mutate`, `count`, `group_by`, `summarise`,
   `slice_head`, `slice_sample`, `distinct`, `rename`, `join`, `separate` and `unite` also accept
   a plain pandas `DataFrame` and return a `DataFrame` (no `inplace`); this is
-  the DataFrame toolkit of ScTidy (the former `tidy_table.rename_columns`,
+  the DataFrame toolkit of scTidy (the former `tidy_table.rename_columns`,
   `mutate_columns`, `arrange_rows` and `distinct_rows` were removed in favour
   of `rename`, `mutate`, `arrange` and `distinct`). `bind_rows`,
   `pivot_longer` and `pivot_wider` take DataFrames only; for an object use
@@ -160,14 +160,14 @@ samples.get("S1").metadata.rownames[:3]   # first cell IDs
 ```
 
 `.type` names the object (read only, no parentheses) on DataFrames,
-`ScTidyObject` and `ScTidyDict`; `.shape` gives the dimensions as a tuple on
-DataFrames (pandas' own `(rows, columns)`) and `ScTidyObject`
+`sctidy_object` and `sctidy_dict`; `.shape` gives the dimensions as a tuple on
+DataFrames (pandas' own `(rows, columns)`) and `sctidy_object`
 (`(cells, features)`). Because `df.type` is now a property, read a column
 named `type` with `df["type"]`:
 
 ```python
-obj.type, obj.shape                      # ('ScTidyObject', (5000, 33538))
-samples.type                             # 'ScTidyDict'
+obj.type, obj.shape                      # ('sctidy_object', (5000, 33538))
+samples.type                             # 'sctidy_dict'
 obj.metadata.type, obj.metadata.shape    # ('DataFrame', (5000, 12))
 ```
 
@@ -210,7 +210,7 @@ obj.subset(cells=tv.col.sample == 's1', features=tv.col.highly_variable)
 ```
 
 - Accepted by `filter`, `subset(cells=..., features=...)`, `mutate` and
-  `summarise` (functions, `ScTidyObject` methods and `>>>` pipelines).
+  `summarise` (functions, `sctidy_object` methods and `>>>` pipelines).
   `col.name` for identifier names, `col("name")`/`col["name"]` otherwise.
 - Supports comparisons, arithmetic, `&`, `|`, `^`, `~`, `abs`, indexing,
   attribute access and Series methods (`.isin`, `.isna`, `.between`,
@@ -292,7 +292,7 @@ keeps the order. Rules follow dplyr 1.1+ (checked against dplyr 1.2.1 in
 - a column mixing value types (for example numbers and strings) raises
   `TypeError`.
 
-For a `ScTidyObject` or AnnData, the cells of X, layers, obsm, obsp and raw are
+For a `sctidy_object` or AnnData, the cells of X, layers, obsm, obsp and raw are
 reordered together, categorical levels (including unused ones) and
 `<column>_colors` are kept, and no cells are dropped, so no subset warning is
 emitted. `uns` is copied unchanged: results stored there by cell position (for
@@ -319,7 +319,7 @@ them): `select(drop=...)` starts from all columns, `select(cols..., drop=...)`
 removes `drop` from the selection. Python has no unary minus on strings, so
 there is no `-col` form. `select()` with neither columns nor `drop` raises.
 If the active identities column is removed, `obj.idents` will raise until
-`SetIdents` is called again.
+`set_idents` is called again.
 
 ### Selectors
 
@@ -359,10 +359,10 @@ R `vars = c(...)`: `obj.fetch(["CD3E", "umap_1"])`. Each variable is resolved as
   `source="raw"`), read through `get_expression` and densified (guarded by
   `max_values = n_cells * n_features`). `source` is `"X"`, `"layer:<key>"` or
   `"raw"`; `layer="counts"` is shorthand for `source="layer:counts"`. Without
-  either, the registered default source (`SetDefaultSource`) is used; requesting
+  either, the registered default source (`set_default_source`) is used; requesting
   features with no source raises;
 - an **embedding component** `<reduction>_<k>` (k is 1-based) with the
-  lowercase reduction name used everywhere in ScTidy (`reduction='umap'`):
+  lowercase reduction name used everywhere in scTidy (`reduction='umap'`):
   obsm keys without the `X_` prefix, lowercased, plus names registered in
   `uns['sctidy']['reductions']` (which take precedence). So `umap_1` →
   `obsm['X_umap'][:, 0]` and `pca_3` → `obsm['X_pca'][:, 2]`. Seurat-style

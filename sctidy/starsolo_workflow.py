@@ -480,7 +480,7 @@ def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=Fa
 
     Returns
     -------
-    ``ScTidyObject`` with sparse ``X``/``layers['counts']`` (Gene counts) and ``spliced``,
+    ``sctidy_object`` with sparse ``X``/``layers['counts']`` (Gene counts) and ``spliced``,
     ``unspliced``, ``ambiguous`` layers; provenance (paths, ``velocity_matrix_scope``, STAR version
     and command from ``Log.out``, strand, extra cell/gene counts) is in
     ``uns['sctidy']['fastq_workflow']``.
@@ -490,7 +490,7 @@ def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=Fa
     >>> from sctidy.starsolo_workflow import read_starsolo_velocity
     >>> obj = read_starsolo_velocity('runs/PBMC1', sample_id='PBMC1', output_h5ad='PBMC1_velocity.h5ad')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
 
     if not isinstance(sample_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', sample_id):
         raise ValueError('invalid sample_id')
@@ -593,7 +593,7 @@ def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=Fa
     a.uns['sctidy'] = dict(
         schema_version='1.0', defaults={'source': 'layer:counts'}, sources=sources, fastq_workflow=provenance
     )
-    obj = ScTidyObject(a, validate='strict')
+    obj = sctidy_object(a, validate='strict')
     if dest is not None:
         from sctidy.fastq_workflow import _private_write_h5ad
 

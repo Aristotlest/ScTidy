@@ -9,10 +9,10 @@ method described in
 
 It was written solely from the paper, its Supplementary Methods, the prose of
 the public SoupX help pages, black-box behaviour of exported SoupX functions,
-and the ScTidy clean-room specification (docs/cleanroom/soupx/).  It contains
+and the scTidy clean-room specification (docs/cleanroom/soupx/).  It contains
 no SoupX source code and is not derived from any earlier port.
 
-Copyright (C) 2026 ScTidy contributors.
+Copyright (C) 2026 scTidy contributors.
 SPDX-License-Identifier: GPL-3.0-or-later
 
 This program is free software: you can redistribute it and/or modify it under
@@ -158,7 +158,7 @@ def _unwrap(obj, name):
         if isinstance(inner, ad.AnnData):
             adata = inner
         else:
-            raise TypeError(f'{name} must be an AnnData or a ScTidyObject wrapping AnnData.')
+            raise TypeError(f'{name} must be an AnnData or a sctidy_object wrapping AnnData.')
     if getattr(adata, 'isbacked', False):
         raise ValueError(f'{name} is backed on disk; call .to_memory() explicitly first.')
     return adata
@@ -453,8 +453,8 @@ def estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, cou
     Parameters
     ----------
     raw : required
-        ``AnnData`` or ``ScTidyObject`` (in memory) holding the full unfiltered droplet matrix with
-        unique string barcodes.
+        ``AnnData`` or ``sctidy_object`` (in memory) holding the full unfiltered droplet matrix
+        with unique string barcodes.
     source : required
         Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``; nonnegative integer-valued counts.
     capture_column : required
@@ -551,7 +551,7 @@ def estimate_ambient_contamination(cells, *, profile, negative_gene_sets, cell_m
     Parameters
     ----------
     cells : required
-        ``AnnData`` or ``ScTidyObject`` of called cells; its source gene set must equal the
+        ``AnnData`` or ``sctidy_object`` of called cells; its source gene set must equal the
         profile's gene set.
     profile : required
         Dict returned by ``estimate_ambient_profile``.
@@ -815,7 +815,7 @@ def auto_estimate_ambient_contamination(cells, *, profile, source, capture_colum
     Parameters
     ----------
     cells : required
-        ``AnnData`` or ``ScTidyObject`` of called cells matching the profile's raw droplets.
+        ``AnnData`` or ``sctidy_object`` of called cells matching the profile's raw droplets.
     profile : required
         Dict returned by ``estimate_ambient_profile``.
     source : required
@@ -1028,7 +1028,7 @@ def correct_ambient_counts(cells, *, profile, contamination, source, capture_col
     Parameters
     ----------
     cells : required
-        ``AnnData`` or ``ScTidyObject`` of called cells matching the profile's raw droplets.
+        ``AnnData`` or ``sctidy_object`` of called cells matching the profile's raw droplets.
     profile : required
         Dict returned by ``estimate_ambient_profile``.
     contamination : required

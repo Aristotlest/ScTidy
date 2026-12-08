@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 from sctidy.object_io import read_sc_object, read_sc_objects
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 R = _paths.RSCRIPT
 
@@ -143,7 +143,7 @@ def test_roundtrip(fixtures, version, extension):
     path = fixtures / f'{version}.{extension}'
     before = hashlib.sha256(path.read_bytes()).hexdigest()
     obj = read(fixtures, path.name)
-    assert isinstance(obj, ScTidyObject)
+    assert isinstance(obj, sctidy_object)
     a = obj.adata
     assert sparse.issparse(a.X)
     np.testing.assert_array_equal(a.X.toarray(), np.array([0,1,5,2,2,0,0,6,3,4,1,0]).reshape(4,3))

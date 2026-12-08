@@ -62,10 +62,10 @@ def _real(value, name, *, positive=False):
 
 def _prepare(data, columns):
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    from sctidy.sc_tidy_object import sctidy_object
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     if not a.obs.columns.is_unique:
         raise ValueError('observation columns must be unique')
     names = [c for c in columns if c is not None]
@@ -249,7 +249,7 @@ def summarize_celltype_state_expression(data, *, source, group_1, group_2,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative linear expression.
     group_1 : required
@@ -317,7 +317,7 @@ def summarize_state_expression(data, *, source, state_values, state_column,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite non-negative linear expression.
     state_values : required

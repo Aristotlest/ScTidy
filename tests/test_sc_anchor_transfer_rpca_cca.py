@@ -192,7 +192,7 @@ def test_wrapper_predictions_match_r(oracle, case):
                                     k_score=KS, k_filter=k_filter, k_weight=50, reduction=reduction,
                                     weight_reduction=None if weight == 'NULL' else weight.replace('rpca.ref', 'rpca_ref'),
                                     return_type='predictions')
-    # Seurat metadata names use '.'; ScTidy output names use '_'.
+    # Seurat metadata names use '.'; scTidy output names use '_'.
     want = _read(tmp, f'pred_{case+1}.csv').loc[got.index].rename(columns=lambda c: c.replace('.', '_'))
     assert got['Transfer_predicted_id'].tolist() == want['Transfer_predicted_id'].tolist()
     for c in ['A', 'B', 'C', 'max']:

@@ -42,7 +42,7 @@ def run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_sour
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` with velocity results.
+        In-memory AnnData or ``sctidy_object`` with velocity results.
     expression_source : default 'layer:Ms'
         ``'layer:<key>'`` with nonnegative finite expression moments aligned to the object.
     velocity_source : default 'layer:velocity'
@@ -67,7 +67,7 @@ def run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_sour
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obsp[transition_key]`` (CSR) and a record in
+    AnnData (or ``sctidy_object``) with ``obsp[transition_key]`` (CSR) and a record in
     ``uns['sctidy']['analyses']['cellrank_transition']``.
 
     Examples
@@ -154,7 +154,7 @@ def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transit
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject`` with a transition matrix.
+        In-memory AnnData or ``sctidy_object`` with a transition matrix.
     terminal_states : required
         Nonempty dict of state name (nonblank, no slash) -> nonempty sequence of barcodes; sets
         must be unique and disjoint.
@@ -169,7 +169,7 @@ def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transit
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obsm['cellrank_fate_probabilities']`` (DataFrame, cells x
+    AnnData (or ``sctidy_object``) with ``obsm['cellrank_fate_probabilities']`` (DataFrame, cells x
     terminal states in input order) and a record in ``uns['sctidy']['analyses']['cellrank_fate']``
     (including the terminal-state barcode table).
 
@@ -291,7 +291,7 @@ def plot_cellrank_result(data):
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with ``run_cellrank_fate`` output and a finite two-column
+        AnnData or ``sctidy_object`` with ``run_cellrank_fate`` output and a finite two-column
         ``obsm['X_umap']``.
 
     Returns

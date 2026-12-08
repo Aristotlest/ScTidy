@@ -5,7 +5,7 @@ import importlib.util
 import pytest
 from scipy import sparse
 
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.ucell_scoring import add_ucell_score
 
 needs_pyucell = pytest.mark.skipif(importlib.util.find_spec('pyucell') is None, reason='optional upstream pyucell (oracle) not installed')
@@ -52,7 +52,7 @@ def test_ucell_raw_axis_and_container_inplace():
     result = add_ucell_score(a, source='raw', signatures={'s': ['R1', 'R2']})
     assert 's_UCell' in result.obs
     assert 's_UCell' not in a.obs
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     assert add_ucell_score(obj, signatures={'s': ['A']}, inplace=True) is obj
     assert 's_UCell' in obj.adata.obs
 
@@ -106,11 +106,11 @@ def test_documented_parameters_forwarded_and_overwrite_is_not_inplace(monkeypatc
     a = _adata(np.ones((2, 3)))
     a.layers['counts'] = np.array([[5., 0., 2.], [1., 3., 0.]])
     a.obs['s_score'] = [9., 9.]
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     out = add_ucell_score(obj, signatures={'s': ['A+', 'B-', 'absent']},
         source='layer:counts', max_rank=7, chunk_size=2, n_jobs=1,
         w_neg=.5, missing_genes='skip', suffix='_score', overwrite=True)
-    assert isinstance(out, ScTidyObject) and out is not obj
+    assert isinstance(out, sctidy_object) and out is not obj
     np.testing.assert_array_equal(obj.adata.obs.s_score, [9., 9.])
     np.testing.assert_array_equal(out.adata.obs.s_score, [0., .25])
     assert seen == dict(signatures={'s': ['A+', 'absent', 'B-']}, max_rank=7,

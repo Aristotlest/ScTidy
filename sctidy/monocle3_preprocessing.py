@@ -104,7 +104,7 @@ def preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         Raw integer counts: ``'X'`` or ``'layer:<key>'`` naming an existing layer (``raw``
         unsupported: its own feature axis); required.
@@ -137,7 +137,7 @@ def preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject`` when given one) with ``obs[size_factor_column]``,
+    AnnData (or ``sctidy_object`` when given one) with ``obs[size_factor_column]``,
     ``obsm[output_key]`` and ``uns[result_key]`` added.
 
     Examples
@@ -211,7 +211,7 @@ def reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap',
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     reduction : required
         Lowercase reduction name of the input embedding (e.g. ``'monocle3_pca'`` for
         ``obsm['X_monocle3_pca']``); storage keys such as ``'X_pca'`` are rejected.
@@ -234,7 +234,7 @@ def reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap',
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obsm[output_key]`` and ``uns[result_key]`` added.
+    AnnData (or ``sctidy_object``) with ``obsm[output_key]`` and ``uns[result_key]`` added.
 
     Examples
     --------

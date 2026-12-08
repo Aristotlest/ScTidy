@@ -1,4 +1,4 @@
-"""Session configuration shared by the ScTidy test suite.
+"""Session configuration shared by the scTidy test suite.
 
 R oracles
 ---------
@@ -28,7 +28,7 @@ the KEGG R oracle also the clusterProfiler YuLab server). They are skipped unles
 Annotation databases
 --------------------
 The org/GO sqlite files are not shipped (see ``sctidy.gene_annotation_db``).  A test
-that fails only because the lookup raised its "ScTidy annotation database ... was
+that fails only because the lookup raised its "scTidy annotation database ... was
 not found" ``FileNotFoundError`` is reported as *skipped*.
 """
 import os
@@ -123,7 +123,7 @@ def _missing_annotation_database(exc):
     seen = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
-        if isinstance(exc, FileNotFoundError) and str(exc).startswith('ScTidy annotation database'):
+        if isinstance(exc, FileNotFoundError) and str(exc).startswith('scTidy annotation database'):
             return exc
         exc = exc.__cause__ or exc.__context__
     return None

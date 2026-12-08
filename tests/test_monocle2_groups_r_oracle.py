@@ -269,7 +269,7 @@ def _write_inputs(path):
                       pseudotime=t['cells'].Pseudotime).to_csv(
         path / 'cells.csv', float_format='%.17g')
     t['edges'].to_csv(path / 'edges.csv', index=False)
-    # R reads the monocle column name qval; ScTidy calls it fdr.
+    # R reads the monocle column name qval; scTidy calls it fdr.
     VOLCANO.assign(significant=VOLCANO.significant.map({True: 'TRUE', False: 'FALSE'})).rename(
         columns={'fdr': 'qval'}).to_csv(
         path / 'volcano.csv', index=False, na_rep='NA', float_format='%.17g')
@@ -325,7 +325,7 @@ def _p_gap(py, r):
 
 STRING_COLUMNS = {'status', 'family', 'preferred_group', 'color_group'}
 FIT_COLUMNS = {'p_value', 'fdr', 'significant', 'color_group'}  # depend on the VGAM fit
-R_TO_PY = {'pval': 'p_value', 'qval': 'fdr'}  # R monocle names -> ScTidy names
+R_TO_PY = {'pval': 'p_value', 'qval': 'fdr'}  # R monocle names -> scTidy names
 
 
 def _compare_table(py, r, *, tight, extra_r=()):
@@ -346,7 +346,7 @@ def _compare_table(py, r, *, tight, extra_r=()):
             gaps[f'{col}_max_abs_error'] = _p_gap(py[col], rf[col])
         elif col in STRING_COLUMNS or col == 'significant':
             want = rf[col].tolist()
-            if col == 'family':  # R family name -> ScTidy value name
+            if col == 'family':  # R family name -> scTidy value name
                 want = [{'negbinomial.size': 'negbinomial_size'}.get(v, v) for v in want]
             assert py[col].tolist() == want, col
         else:
@@ -387,7 +387,7 @@ def test_compare_monocle2_groups_matches_r(oracle, case, run):
     assert [str(v) for v in py['group_info'].state] == gi.state.tolist()
     assert py['group_info'].cells.tolist() == gi.cells.tolist()
     assert py['comparison'] == r['comparison']
-    # Record key renamed in ScTidy (2026-12-01); the R source keeps its own name.
+    # Record key renamed in scTidy (2026-12-01); the R source keeps its own name.
     rparams = {_R_PARAMETER_KEYS.get(k, k): v for k, v in r['parameters'].items()}
     assert list(py['parameters']) == list(rparams)
     for k, v in rparams.items():

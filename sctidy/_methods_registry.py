@@ -153,7 +153,7 @@ TEMPLATES = {
                            'RPCAIntegration on LogNormalize data) in exact mode, with exact singular '
                            'value decompositions and exact Euclidean nearest neighbours in place of '
                            'irlba and Annoy', (), ('seurat_stuart2019', 'seurat_hao2024')),
-    'sample_integration': ('Samples were processed with a Seurat v5 style workflow composed of ScTidy '
+    'sample_integration': ('Samples were processed with a Seurat v5 style workflow composed of scTidy '
                            'ports (Seurat 6.0.1 '
                            'LogNormalize; seurat_v3 highly variable genes combined across samples by '
                            'the Seurat split-layer consensus; optional CellCycleScoring; ScaleData with '
@@ -270,82 +270,82 @@ TEMPLATES = {
                   'with pcurvepy2 0.2.1 principal curves)', (), ('slingshot_street2018',)),
 }
 
-# category -> recorded function names (module functions and ScTidyObject facades)
+# category -> recorded function names (module functions and sctidy_object facades)
 _MEMBERS = {
     'import': ('read_sc_object', 'read_sc_objects', 'create_sc_object', 'read_visium',
                'read_visium_hd', 'read_stereoseq', 'fastq_to_h5ad', 'fastq_to_object'),
-    'features': ('annotate_sc_features', 'ScTidyObject.AnnotateScFeatures'),
-    'cell_calling': ('call_droplet_cells', 'select_droplet_cells', 'ScTidyObject.CallDropletCells'),
+    'features': ('annotate_sc_features', 'sctidy_object.annotate_sc_features'),
+    'cell_calling': ('call_droplet_cells', 'select_droplet_cells', 'sctidy_object.call_droplet_cells'),
     'ambient': ('estimate_ambient_profile', 'estimate_ambient_contamination',
                 'auto_estimate_ambient_contamination', 'correct_ambient_counts'),
     'qc_metrics': ('calculate_qc', 'calculate_gene_qc', 'calculate_qc_metrics',
-                   'add_qc_metrics', 'calculate_scanpy_qc', 'ScTidyObject.CalculateQC',
-                   'ScTidyObject.CalculateGeneQC', 'ScTidyObject.CalculateQCMetrics'),
-    'qc_flag': ('flag_sc_qc', 'ScTidyObject.FlagSCQC'),
+                   'add_qc_metrics', 'calculate_scanpy_qc', 'sctidy_object.calculate_qc',
+                   'sctidy_object.calculate_gene_qc', 'sctidy_object.calculate_qc_metrics'),
+    'qc_flag': ('flag_sc_qc', 'sctidy_object.flag_sc_qc'),
     'qc_filter': ('filter_qc', 'filter_qc_mad', 'run_qc_report', 'filter_flagged_cells',
-                  'ScTidyObject.FilterQC', 'ScTidyObject.FilterFlaggedCells'),
-    'scrublet': ('run_scrublet', 'ScTidyObject.RunScrublet'),
-    'scdblfinder': ('run_scdblfinder', 'ScTidyObject.RunScDblFinder'),
-    'doublet_removal': ('remove_doublets', 'ScTidyObject.RemoveDoublets'),
-    'normalisation': ('normalize_log1p', 'ScTidyObject.NormalizeData'),
+                  'sctidy_object.filter_qc', 'sctidy_object.filter_flagged_cells'),
+    'scrublet': ('run_scrublet', 'sctidy_object.run_scrublet'),
+    'scdblfinder': ('run_scdblfinder', 'sctidy_object.run_scdblfinder'),
+    'doublet_removal': ('remove_doublets', 'sctidy_object.remove_doublets'),
+    'normalisation': ('normalize_log1p', 'sctidy_object.normalize_log1p'),
     'sctransform': ('sctransform_glmgampoi', 'sctransform_v2', 'sctransform_glmgampoi_offset',
                     'sctransform_nb_offset', 'sctransform_nb', 'sctransform_nb_theta_given'),
-    'sctransform_seurat': ('run_sctransform', 'ScTidyObject.SCTransform'),
-    'hvg': ('select_highly_variable', 'ScTidyObject.FindVariableFeatures'),
-    'scaling': ('scale_data', 'ScTidyObject.ScaleData'),
-    'pca': ('run_pca', 'ScTidyObject.RunPCA'),
-    'monocle3_preprocess': ('preprocess_monocle3_cds', 'ScTidyObject.PreprocessCDS'),
-    'mnn': ('align_monocle3_cds', 'reduced_mnn', 'ScTidyObject.AlignCDS'),
-    'neighbours': ('build_neighbors', 'ScTidyObject.FindNeighbors'),
-    'snn': ('build_snn_graph', 'ScTidyObject.FindNeighborsSNN'),
+    'sctransform_seurat': ('run_sctransform', 'sctidy_object.run_sctransform'),
+    'hvg': ('select_highly_variable', 'sctidy_object.select_highly_variable'),
+    'scaling': ('scale_data', 'sctidy_object.scale_data'),
+    'pca': ('run_pca', 'sctidy_object.run_pca'),
+    'monocle3_preprocess': ('preprocess_monocle3_cds', 'sctidy_object.preprocess_monocle3_cds'),
+    'mnn': ('align_monocle3_cds', 'reduced_mnn', 'sctidy_object.align_monocle3_cds'),
+    'neighbours': ('build_neighbors', 'sctidy_object.build_neighbors'),
+    'snn': ('build_snn_graph', 'sctidy_object.build_snn_graph'),
     'leiden': ('cluster_leiden', 'cluster_leiden_multiresolution', 'run_clustering',
-               'ScTidyObject.RunClustering'),
+               'sctidy_object.run_clustering'),
     'louvain': ('cluster_louvain',),
-    'snn_clusters': ('find_snn_clusters', 'ScTidyObject.FindClustersSNN'),
-    'monocle3_clusters': ('cluster_monocle3_cells', 'ScTidyObject.ClusterCells'),
+    'snn_clusters': ('find_snn_clusters', 'sctidy_object.find_snn_clusters'),
+    'monocle3_clusters': ('cluster_monocle3_cells', 'sctidy_object.cluster_monocle3_cells'),
     'subcluster': ('find_subclusters', 'rerun_subclustering', 'run_subcluster_workflow',
-                   'ScTidyObject.RunSubclusterWorkflow'),
-    'umap': ('run_umap', 'run_seurat_umap', 'reduce_monocle3_dimension', 'ScTidyObject.RunUMAP',
-             'ScTidyObject.ReduceDimension'),
+                   'sctidy_object.run_subcluster_workflow'),
+    'umap': ('run_umap', 'run_seurat_umap', 'reduce_monocle3_dimension', 'sctidy_object.run_umap',
+             'sctidy_object.reduce_monocle3_dimension'),
     'diffmap': ('run_diffusion_map',),
-    'harmony': ('run_harmony', 'ScTidyObject.RunHarmony'),
-    'seurat_integration': ('run_seurat_integration', 'ScTidyObject.IntegrateLayers'),
+    'harmony': ('run_harmony', 'sctidy_object.run_harmony'),
+    'seurat_integration': ('run_seurat_integration', 'sctidy_object.run_seurat_integration'),
     'fastmnn': ('run_fastmnn',),
     'sample_integration': ('run_samples_integration',),
     'samples_clustering': ('run_samples_clustering',),
-    'cell_cycle': ('score_cell_cycle', 'ScTidyObject.CellCycleScoring'),
-    'module_score': ('add_module_score', 'ScTidyObject.AddModuleScore'),
+    'cell_cycle': ('score_cell_cycle', 'sctidy_object.score_cell_cycle'),
+    'module_score': ('add_module_score', 'sctidy_object.add_module_score'),
     'ucell': ('add_ucell_score', 'score_ucell_bulk'),
     'cnv': ('run_infercnv',),
     'cnv_score': ('score_cnv',),
     'ithcna': ('score_ithcna',),
     'ithgex': ('score_ithgex',),
     'annotation': ('annotate_cells_manual', 'annotate_clusters',
-                   'ScTidyObject.AnnotateCellsManual'),
+                   'sctidy_object.annotate_cells_manual'),
     'label_copy': ('transfer_cell_labels', 'map_annotations', 'transfer_annotations',
-                   'ScTidyObject.TransferCellLabels'),
+                   'sctidy_object.transfer_cell_labels'),
     'anchor_transfer': ('find_transfer_anchors', 'run_seurat_label_transfer', 'transfer_anchor_labels',
-                        'ScTidyObject.FindTransferAnchors'),
+                        'sctidy_object.find_transfer_anchors'),
     'singler': ('run_singler',),
     'label_prediction': ('predict_cell_labels', 'fit_reference_mapping', 'map_query_labels',
-                         'apply_cell_label_prediction', 'ScTidyObject.PredictCellLabels',
-                         'ScTidyObject.ApplyCellLabelPrediction'),
-    'paga': ('run_paga', 'ScTidyObject.RunPAGA'),
-    'dpt': ('run_dpt', 'ScTidyObject.RunDPT'),
+                         'apply_cell_label_prediction', 'sctidy_object.predict_cell_labels',
+                         'sctidy_object.apply_cell_label_prediction'),
+    'paga': ('run_paga', 'sctidy_object.run_paga'),
+    'dpt': ('run_dpt', 'sctidy_object.run_dpt'),
     'monocle2': ('run_monocle2_trajectory', 'fit_monocle2_trajectory', 'order_monocle2_cells', 'ddrtree'),
     'monocle3': ('run_monocle3_trajectory', 'learn_monocle3_graph', 'order_monocle3_cells',
-                 'fit_monocle3_simpleppt', 'ScTidyObject.LearnMonocle3Graph',
-                 'ScTidyObject.OrderMonocle3Cells'),
+                 'fit_monocle3_simpleppt', 'sctidy_object.learn_monocle3_graph',
+                 'sctidy_object.order_monocle3_cells'),
     'trajectory_de': ('run_trajectory_de',),
-    'velocity_input': ('prepare_velocity_input', 'ScTidyObject.PrepareVelocityInput'),
-    'velocity_loom': ('add_velocity_layers_from_loom', 'ScTidyObject.AddVelocityLayersFromLoom'),
-    'velocity': ('run_velocity', 'run_velocity_batch', 'ScTidyObject.RunVelocity'),
-    'cellrank': ('run_cellrank_transition', 'run_cellrank_fate', 'ScTidyObject.RunCellRankTransition',
-                 'ScTidyObject.RunCellRankFate'),
+    'velocity_input': ('prepare_velocity_input', 'sctidy_object.prepare_velocity_input'),
+    'velocity_loom': ('add_velocity_layers_from_loom', 'sctidy_object.add_velocity_layers_from_loom'),
+    'velocity': ('run_velocity', 'run_velocity_batch', 'sctidy_object.run_velocity'),
+    'cellrank': ('run_cellrank_transition', 'run_cellrank_fate', 'sctidy_object.run_cellrank_transition',
+                 'sctidy_object.run_cellrank_fate'),
     'grn': ('run_pyscenic_grn',),
     'cistarget': ('run_pyscenic_cistarget', 'finalize_pyscenic_regulons'),
     'aucell': ('run_pyscenic_aucell',),
-    'nichenet': ('run_nichenet', 'predict_ligand_activities', 'ScTidyObject.RunNicheNet'),
+    'nichenet': ('run_nichenet', 'predict_ligand_activities', 'sctidy_object.run_nichenet'),
     'cellchat': ('infer_cellchat_communication', 'infer_cellchat_native'),
     'cellphonedb': ('run_cellphonedb_statistical',),
     'gsea': ('run_preranked_gsea',),
@@ -466,7 +466,7 @@ KEY_PARAMETERS = {
     'niches': ('groupby', 'library_column', 'n_neighbors', 'n_niches', 'n_start', 'max_iter',
                'random_seed'),
 }
-MARKER_FUNCTIONS = ('find_all_markers', 'ScTidyObject.FindAllMarkers')
+MARKER_FUNCTIONS = ('find_all_markers', 'sctidy_object.find_all_markers')
 # Backend-dependent opening of pseudobulk_de (the default method uses TEMPLATES).
 PSEUDOBULK_DE_EDGER = ('Pseudobulk differential expression between conditions was tested with a '
                        'native port of the edgeR 5.0.0 quasi-likelihood pipeline (filterByExpr, '
@@ -718,7 +718,7 @@ def compose(entries):
     if not entries:
         paragraphs.append('No analysis steps are recorded.')
     else:
-        opening = 'Analyses were performed in Python with ScTidy'
+        opening = 'Analyses were performed in Python with scTidy'
         if sctidy_versions:
             opening += ' ' + _join(sctidy_versions)
         if anndata_versions:
@@ -737,13 +737,13 @@ def compose(entries):
             template = _template(called, effective)
         category = _category(function) or _category(called)
         if template is None:
-            sentence = f'The ScTidy function {function} was applied'
+            sentence = f'The scTidy function {function} was applied'
             packages, references = (), ()
         else:
             sentence, packages, references = template
         # Only backends whose version was recorded for this step are named.
         tools = [_package(p, versions) for p in packages if versions.get(p)]
-        call = f'ScTidy {function}' + (f'; {", ".join(tools)}' if tools else '')
+        call = f'scTidy {function}' + (f'; {", ".join(tools)}' if tools else '')
         sentence += f' ({call})' if template is not None else (f' ({", ".join(tools)})' if tools else '')
         keys = KEY_PARAMETERS.get(category, ())
         if category == 'pseudobulk_de' and effective.get('method') == 'edger_qlf':

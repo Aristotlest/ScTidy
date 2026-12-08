@@ -111,7 +111,7 @@ def test_no_retired_parameter_names_in_public_signatures():
     assert offenders == []
 
 
-# Naming batch 5 output contract: R-mirror statistic columns are renamed in ScTidy
+# Naming batch 5 output contract: R-mirror statistic columns are renamed in scTidy
 # tables. These exact strings must not reappear as output column / record keys.
 RETIRED_OUTPUT_NAMES = {'p_val', 'p_val_adj', 'p_adjust', 'pvalue', 'qvalue', 'pval', 'padj',
                         'padj_cutoff', 'p_val_adj_threshold', 'max_pval', 'minimump_p_val',

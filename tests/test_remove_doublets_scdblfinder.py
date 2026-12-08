@@ -9,7 +9,7 @@ import scipy.sparse as sp
 
 import sctidy as st
 from sctidy.sc_doublets import remove_doublets, remove_doublets_scdblfinder, run_scdblfinder
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def _sample(name, n=150, seed=0):
@@ -38,7 +38,7 @@ def test_single_object_matches_the_manual_chain():
     before = a.obs.copy(deep=True)
     got = _quiet(remove_doublets_scdblfinder, a)
     want = _manual(a)
-    assert isinstance(got, ScTidyObject)
+    assert isinstance(got, sctidy_object)
     assert got.adata.obs_names.tolist() == want.obs_names.tolist()
     assert got.adata.n_obs < a.n_obs
     for column in ('scDblFinder_score', 'scDblFinder_class'):
@@ -49,13 +49,13 @@ def test_single_object_matches_the_manual_chain():
 
 
 def test_mapping_returns_one_object_per_sample_in_order():
-    samples = {'S2': _sample('S2', seed=2), 'S1': ScTidyObject(_sample('S1', seed=1))}
+    samples = {'S2': _sample('S2', seed=2), 'S1': sctidy_object(_sample('S1', seed=1))}
     got = _quiet(remove_doublets_scdblfinder, samples, expected_doublet_rate=.05)
     assert list(got) == ['S2', 'S1']
     for name, obj in samples.items():
-        a = obj.adata if isinstance(obj, ScTidyObject) else obj
+        a = obj.adata if isinstance(obj, sctidy_object) else obj
         want = _manual(a, expected_doublet_rate=.05)
-        assert isinstance(got[name], ScTidyObject)
+        assert isinstance(got[name], sctidy_object)
         assert got[name].adata.obs_names.tolist() == want.obs_names.tolist()
         assert {'scDblFinder_score', 'scDblFinder_class'} <= set(got[name].adata.obs)
 
@@ -66,7 +66,7 @@ def test_top_level_export():
 
 @pytest.mark.parametrize('data, kw, error, match', [
     ({}, {}, ValueError, 'empty'),
-    ('not data', {}, TypeError, 'AnnData or ScTidyObject'),
+    ('not data', {}, TypeError, 'AnnData or sctidy_object'),
     (None, {'library_column': 'batch'}, KeyError, "'batch'"),
     (None, {'n_iter': 0}, ValueError, 'n_iter'),
     (None, {'scdblfinder_arguments': {}}, TypeError, 'scdblfinder_arguments'),   # removed
@@ -77,12 +77,12 @@ def test_invalid_input(data, kw, error, match):
 
 
 def test_sc_tidy_dict_method_batch():
-    from sctidy.sc_tidy_dict import ScTidyDict
-    samples = ScTidyDict(S2=ScTidyObject(_sample('S2', seed=2)), S1=ScTidyObject(_sample('S1', seed=1)))
+    from sctidy.sc_tidy_dict import sctidy_dict
+    samples = sctidy_dict(S2=sctidy_object(_sample('S2', seed=2)), S1=sctidy_object(_sample('S1', seed=1)))
     got = _quiet(samples.remove_doublets_scdblfinder, source='layer:counts', library_column='sample_id')
-    assert type(got) is ScTidyDict and list(got) == ['S2', 'S1']
+    assert type(got) is sctidy_dict and list(got) == ['S2', 'S1']
     for name, obj in got.items():
-        assert isinstance(obj, ScTidyObject)
+        assert isinstance(obj, sctidy_object)
         want = _manual(samples[name].adata)
         assert obj.obs_names.equals(want.obs_names)
     assert all(samples[k].n_obs == 150 for k in samples)       # inputs untouched
@@ -92,9 +92,9 @@ def test_sc_tidy_dict_method_batch():
 
 def test_scoring_defaults_match_run_scdblfinder():
     import inspect
-    from sctidy.sc_tidy_dict import ScTidyDict
+    from sctidy.sc_tidy_dict import sctidy_dict
     base = inspect.signature(run_scdblfinder).parameters
-    for fn in (remove_doublets_scdblfinder, ScTidyDict.remove_doublets_scdblfinder):
+    for fn in (remove_doublets_scdblfinder, sctidy_dict.remove_doublets_scdblfinder):
         params = inspect.signature(fn).parameters
         shared = set(base) - {'data', 'source', 'library_column', 'n_jobs', 'inplace'}
         assert shared <= set(params), shared - set(params)

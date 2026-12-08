@@ -1,7 +1,7 @@
 """Canonical column names for imported metadata (``rename_columns=True`` on read).
 
 ``standardize_column_names`` returns a renamed copy of an AnnData,
-ScTidyObject or DataFrame. The readers in ``object_io`` apply the same rules
+sctidy_object or DataFrame. The readers in ``object_io`` apply the same rules
 by default; ``rename_columns=False`` applies only the syntactic rule: every
 ``'.'`` in an obs/var column name becomes ``'_'`` (``percent.mt`` ->
 ``percent_mt``; no fixed QC names and none of rules 2-5 or the QC pair merge),
@@ -435,7 +435,7 @@ def _warn(reports, semantic=True):
     lines = []
     for label, plans in reports.items():
         lines += _lines(plans, label)
-    head = f'Columns renamed to ScTidy names: {_SUMMARY}' if semantic \
+    head = f'Columns renamed to scTidy names: {_SUMMARY}' if semantic \
         else f'Columns renamed: {_SUMMARY_SYNTACTIC}'
     message = '\n'.join([head, *lines] + ([_HINT] if semantic else []))
     warnings.warn(message, ColumnsRenamedWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
@@ -443,9 +443,9 @@ def _warn(reports, semantic=True):
 
 @sctidy_io(wrap='input')
 def standardize_column_names(data, *, default_assay=None):
-    """Return a copy of ``data`` with metadata columns renamed to ScTidy names.
+    """Return a copy of ``data`` with metadata columns renamed to scTidy names.
 
-    ``data`` is an AnnData, ScTidyObject or pandas DataFrame; the input is not
+    ``data`` is an AnnData, sctidy_object or pandas DataFrame; the input is not
     modified. The rules are those applied by ``read_sc_object(...,
     rename_columns=True)`` (see the module docstring); for example
     ``percent.mt`` -> ``pct_mt``, ``RNA_snn_res.0.5`` -> ``seurat_louvain_res_0_5``,
@@ -465,7 +465,7 @@ def standardize_column_names(data, *, default_assay=None):
     Parameters
     ----------
     data : required
-        ``AnnData``, ``ScTidyObject`` or ``pandas.DataFrame`` (DataFrame columns are treated like
+        ``AnnData``, ``sctidy_object`` or ``pandas.DataFrame`` (DataFrame columns are treated like
         obs).
     default_assay : default None
         Non-empty Seurat default assay name used when several ``{assay}_snn_res.*`` graphs are
@@ -485,7 +485,7 @@ def standardize_column_names(data, *, default_assay=None):
     >>> from sctidy.column_names import standardize_column_names
     >>> adata = standardize_column_names(adata, default_assay='RNA')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     import anndata as ad
     if default_assay is not None and (not isinstance(default_assay, str) or not default_assay):
         raise TypeError('default_assay must be a nonempty string or None')
@@ -498,13 +498,13 @@ def standardize_column_names(data, *, default_assay=None):
                                             'not_renamed': dict(plan.notes)}
             _warn({None: {'columns': plan}})
         return out
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     adata = data.adata if wrapped else data
     if not isinstance(adata, ad.AnnData):
-        raise TypeError('data must be an AnnData, ScTidyObject or pandas DataFrame')
+        raise TypeError('data must be an AnnData, sctidy_object or pandas DataFrame')
     out = adata.copy()
     _warn({None: _standardize_adata(out, default_assay)})
-    return ScTidyObject(out) if wrapped else out
+    return sctidy_object(out) if wrapped else out
 
 
 def _rename_read(result, rename_columns, label=None):

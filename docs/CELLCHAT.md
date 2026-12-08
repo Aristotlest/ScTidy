@@ -126,7 +126,7 @@ causal communication claims. No real-data validation is claimed here.
 ## Runnable synthetic example
 
 From the source checkout: `python examples/cellchat_core.py` (use your configured
-ScTidy environment). For an installed/extracted module, import
+scTidy environment). For an installed/extracted module, import
 `examples/cellchat_core.py` with that module already on the Python import path.
 The fixture includes flattened receptor subunits and a cofactor gene; it is not
 curated biology. The example asserts input preservation and assigns the function's

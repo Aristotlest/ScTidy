@@ -243,7 +243,7 @@ def _run_port(adata, *, perm=None, **kwargs):
 
 def _array(result, column, levels):
     """Port interactions as an R-ordered [source, target, interaction] array."""
-    # ScTidy's public table names the raw permutation p ``p_value``; this
+    # scTidy's public table names the raw permutation p ``p_value``; this
     # comparison asks for R's own column name ``pvalue``.
     column = {'pvalue': 'p_value'}.get(column, column)
     t = result['interactions'].set_index(['source', 'target', 'interaction_id'])[column]

@@ -7,7 +7,7 @@ run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
 remove_doublets(data, *, method='auto', unassessed='keep', inplace=False)
 ```
 
-`run_scdblfinder` and the `ScTidyObject.RunScDblFinder` wrapper
+`run_scdblfinder` and the `sctidy_object.run_scdblfinder` wrapper
 are the public scDblFinder-style entry (`n_jobs`: only 1 is supported in this
 release); Scrublet (`run_scrublet`) remains a
 separate public backend. Source and independent capture-library columns are
@@ -17,7 +17,7 @@ or silent training-error fallback.
 
 ## Dual doublet backends and removal
 
-ScTidy exposes two independent public doublet backends that write to distinct
+scTidy exposes two independent public doublet backends that write to distinct
 columns and distinct `uns['sctidy']` records:
 
 | Backend | Entry | score / class columns | record key |
@@ -73,7 +73,7 @@ additional native option, not the R path.
   cells. When `doNorm` is TRUE the PCA input is scDblFinder's own
   `logNormCounts` (`log2(1 + x/sf)`, centred size factors); when FALSE it is
   the raw counts. Either matrix goes to `scater::calculatePCA` with all
-  features, centred and unscaled. ScTidy applies the same rule to its merged
+  features, centred and unscaled. scTidy applies the same rule to its merged
   row count (constant `_DONORM_MAX_CELLS = 50000`, `<=`) and passes raw
   counts as float CSR to the same centred, unscaled sparse PCA. The audit
   records `pca_processing` (`doNorm`, `merged_cells`, rule string).
@@ -104,7 +104,7 @@ additional native option, not the R path.
   denominator for iterative FPR.
 - **Threshold search: R `optimize()` (Brent).** Every threshold (each training
   iteration and the final call) is `optimize(totfn, c(0, 1))$minimum` with the
-  default `tol = .Machine$double.eps^0.25`, as in `.optimThreshold`. ScTidy
+  default `tol = .Machine$double.eps^0.25`, as in `.optimThreshold`. scTidy
   uses a private exact port of R 4.6.2 `Brent_fmin`
   (`src/library/stats/src/optimize.c`, including the `do_fmin` rule that maps
   NaN/Inf costs to `DBL_MAX`) and evaluates the cost in R's operation order, so
@@ -123,7 +123,7 @@ additional native option, not the R path.
   training errors propagate. **Intentional difference:** when an iteration
   excludes no cell, R evaluates `preds[-w, ]` with an empty `w`, which selects
   zero rows; the fit errors, R warns "A training iteration failed" and keeps
-  the previous scores. ScTidy trains on all cells in that case. In explicit cluster mode,
+  the previous scores. scTidy trains on all cells in that case. In explicit cluster mode,
   generated IDs are `dbl.`, `artMetaDbl.` and `artTriplet.`; the default public
   `propRandom=0` path therefore has zero random-origin homotypic FN allowance.
   The nonzero `rDbl.` allowance branch is implemented and tested against R
@@ -170,7 +170,7 @@ numeric/algorithmic, not sampling:
   oracle, and a toy table).
 - **Size branch** (`exporter_donorm.R`): on deterministic 50001- and
   50000-column matrices, R's traced `.defaultProcessing` uses raw counts
-  (no `logNormCounts` call) and log-normalised counts respectively; ScTidy
+  (no `logNormCounts` call) and log-normalised counts respectively; scTidy
   takes the same branch, and its PC standard deviations and scores agree with
   irlba to about `1e-13` relative.
 - **Pipeline stages** (`exporter_pipeline.R`,
@@ -252,7 +252,7 @@ claimed.
 
 Real-data comparison with native R scDblFinder 1.28.0 (R 4.6.2): on the 16
 Xi & Li (2021) datasets with experimentally annotated doublets, seeds 1-5 per
-side, package defaults, ScTidy met the prespecified criteria on all 16 datasets
+side, package defaults, scTidy met the prespecified criteria on all 16 datasets
 (median Py-R Spearman and kappa within R's own seed-to-seed spread; mean AUROC
 difference -0.005 to +0.003). See `benchmarks/scdblfinder/r128-real/`. This is
 agreement with R on development data, not new generalization evidence.
@@ -312,7 +312,7 @@ clean = remove_doublets(scored, unassessed='keep')
 print('input/scored/retained:', adata.n_obs, scored.n_obs, clean.n_obs)
 ```
 
-ScTidyObject's `RunScDblFinder` forwards to `run_scdblfinder` to it with identical parameters. `inplace=True` is an
+sctidy_object's `run_scdblfinder` forwards to `run_scdblfinder` to it with identical parameters. `inplace=True` is an
 explicit opt-in. The existing `>>>` compiler can execute
 `result = adata >>> run_scdblfinder(source='layer:counts', library_column='capture', expected_doublet_rate=.08)`;
 in notebooks enable the existing interactive pipeline in a separate cell first.

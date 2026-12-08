@@ -72,11 +72,11 @@ def test_outputs_record_determinism_and_nonmutation():
 
 
 def test_scdtidy_object_and_rejections():
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     x, _ = embedding(n_per=20, groups=2)
-    obj = ScTidyObject(adata(x))
+    obj = sctidy_object(adata(x))
     out = run_seurat_umap(obj, dims=5, n_neighbors=10, reduction_name='umap5')
-    assert isinstance(out, ScTidyObject) and 'X_umap5' in out.adata.obsm and 'X_umap5' not in obj.adata.obsm
+    assert isinstance(out, sctidy_object) and 'X_umap5' in out.adata.obsm and 'X_umap5' not in obj.adata.obsm
     a = adata(x)
     with pytest.raises(KeyError, match='unknown reduction'):
         run_seurat_umap(a, reduction='harmony')

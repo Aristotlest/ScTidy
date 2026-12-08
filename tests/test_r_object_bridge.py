@@ -9,7 +9,7 @@ from pathlib import Path
 import anndata as ad
 import pandas as pd
 import numpy as np
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 import pytest
 from sctidy.object_io import read_sc_object
 from sctidy import r_object_bridge as bridge
@@ -102,7 +102,7 @@ class BridgeTests(unittest.TestCase):
         self.assertIsInstance(a.obs['txt'].dtype, pd.CategoricalDtype)
         self.assertFalse(a.obs['txt'].cat.ordered)
         self.assertEqual(a.obs['sample'].cat.categories.dtype, object)
-        ScTidyObject(a).validate(strict=True)
+        sctidy_object(a).validate(strict=True)
         path=self.root/'roundtrip.h5ad'
         a.write_h5ad(path)
         b=ad.read_h5ad(path)
@@ -140,7 +140,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(a.obsm['X_UMAP'].shape, (4,2))
         self.assertEqual(a.uns['sctidy']['sources']['X']['kind'], 'counts')
         self.assertIn('counts',a.layers)
-        ScTidyObject(a).validate(strict=True)
+        sctidy_object(a).validate(strict=True)
         with self.assertRaisesRegex(ValueError,'conflicts'): self.read('sce.rds',assay='counts',source_kind='unknown')
 
 

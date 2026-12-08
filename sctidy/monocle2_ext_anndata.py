@@ -1,4 +1,4 @@
-"""ScTidy extension: explicit AnnData write-back of a Monocle 2 trajectory result.
+"""scTidy extension: explicit AnnData write-back of a Monocle 2 trajectory result.
 
 Not Monocle 2 behaviour (Monocle 2 stores results in a CellDataSet). The
 trajectory is not recomputed; values are copied from an existing result into
@@ -24,8 +24,8 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
                                        inplace=False):
     """Write pseudotime, State, branch, DDRTree coordinates and tree into AnnData.
 
-    ScTidy extension, not Monocle 2 behaviour. ``data`` is AnnData or a
-    ScTidyObject; ``trajectory`` an order_monocle2_cells /
+    scTidy extension, not Monocle 2 behaviour. ``data`` is AnnData or a
+    sctidy_object; ``trajectory`` an order_monocle2_cells /
     fit_monocle2_trajectory result whose cell IDs are all in ``obs_names``.
     Writes ``obs['<key>_pseudotime']``, ``obs['<key>_State']`` and
     ``obs['<key>_branch']`` (categorical), ``obsm['X_<key>']`` (cells x
@@ -40,7 +40,7 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     trajectory : required
         ``order_monocle2_cells`` / ``fit_monocle2_trajectory`` result whose cell IDs are all in
         ``obs_names`` and whose ``cells`` table has ``Pseudotime``, ``State`` and coordinates
@@ -55,7 +55,7 @@ def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2'
 
     Returns
     -------
-    AnnData or ``ScTidyObject`` (same kind as ``data``) with the new keys.
+    AnnData or ``sctidy_object`` (same kind as ``data``) with the new keys.
 
     Examples
     --------

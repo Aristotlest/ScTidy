@@ -19,7 +19,7 @@ from scipy import io, sparse
 
 import _paths
 from sctidy.object_io import _r_make_unique, load_10x_samples
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 R_DIR = Path(_paths.R_SCRIPTS_DIR)
 HAVE_R = (os.path.exists(_paths.RSCRIPT) and (R_DIR / 'load_10x_samples.R').is_file()
@@ -106,7 +106,7 @@ def test_matches_r_load_10x_samples(tmp_path, min_cells, min_features):
     got = load_10x_samples({'S1': s1, 'S2': s2}, species='human', min_cells=min_cells,
                            min_features=min_features)
     assert list(got) == ['S1', 'S2'] == list(want)
-    assert all(isinstance(obj, ScTidyObject) for obj in got.values())   # default return_type='object'
+    assert all(isinstance(obj, sctidy_object) for obj in got.values())   # default return_type='object'
     got = {sample: obj.adata for sample, obj in got.items()}
     for sample, a in got.items():
         w = want[sample]
@@ -136,7 +136,7 @@ def test_inputs_and_errors(tmp_path):
     objects = load_10x_samples([s1, s2], species='human', add_qc_metrics=False, sample_column='donor',
                                min_features=0)
     for sample, obj in objects.items():
-        assert isinstance(obj, ScTidyObject)
+        assert isinstance(obj, sctidy_object)
         a = by_name[sample]
         assert obj.adata.obs.equals(a.obs) and obj.adata.var_names.equals(a.var_names)
         assert (obj.adata.layers['counts'] != a.layers['counts']).nnz == 0

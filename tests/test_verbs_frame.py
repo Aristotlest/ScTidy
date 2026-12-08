@@ -12,7 +12,7 @@ import pytest
 
 import _paths
 from sctidy import verbs as tv
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 CUTOFF = 4.0    # module global for the @name test
 
@@ -311,7 +311,7 @@ def obj():
     adata = ad.AnnData(np.arange(12, dtype=float).reshape(6, 2), obs=frame())
     adata.uns['celltype_colors'] = ['#000001', '#000002', '#000003']
     adata.uns['donor_colors'] = np.array(['#100000', '#200000', '#300000'], dtype=object)
-    return ScTidyObject(adata).SetIdents('celltype')
+    return sctidy_object(adata).set_idents('celltype')
 
 
 def _quiet(call):

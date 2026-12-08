@@ -38,7 +38,7 @@ _SCRAN_NAMES.update({f'{side}_{what}': f'{side}.{what}' for side in ('self', 'ot
 
 
 def _check(table, ref):
-    # Compare under scran's own column names: map ScTidy names back.
+    # Compare under scran's own column names: map scTidy names back.
     table = table.rename(columns=_SCRAN_NAMES)
     assert list(table.columns) == list(ref.columns)
     assert list(table.index) == list(ref.index)

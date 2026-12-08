@@ -120,7 +120,7 @@ writeLines(toJSON(out, dataframe = "values"), "bitr.json")
         got = _run(ids[from_type], sp, from_type, to_type, snapshots[sp])
         expected = {tuple(x) for x in want[f'{from_type}>{to_type}']}
         assert _mapped(got) == expected, (from_type, to_type)
-        # bitr drops unmapped inputs; ScTidy keeps exactly those with a missing to_id
+        # bitr drops unmapped inputs; scTidy keeps exactly those with a missing to_id
         assert set(got.loc[got['to_id'].isna(), 'from_id']) == set(ids[from_type]) - {a for a, _ in expected}
         assert got['from_id'].drop_duplicates().tolist() == ids[from_type]
     # versioned Ensembl inputs map like their unversioned base

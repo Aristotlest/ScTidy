@@ -222,8 +222,8 @@ def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_f
 
     Returns
     -------
-    ``ScTidyObject`` with sparse raw counts in ``X`` and ``layers['counts']``, obs columns from the
-    positions table plus ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
+    ``sctidy_object`` with sparse raw counts in ``X`` and ``layers['counts']``, obs columns from
+    the positions table plus ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
     (``'visium'``), ``observation_unit`` (``'spot'``), ``obsm['spatial']``,
     ``uns['spatial'][library_id]`` (coordinate metadata, images, scalefactors) and import
     provenance in ``uns['sctidy']['import']``.
@@ -364,7 +364,7 @@ def read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_on
 
     Returns
     -------
-    ``ScTidyObject`` with the layout of ``read_visium``, with ``platform='visium_hd'``,
+    ``sctidy_object`` with the layout of ``read_visium``, with ``platform='visium_hd'``,
     ``observation_unit='square_bin'`` and ``bin_size`` (micrometer) in the coordinate metadata.
 
     Examples
@@ -399,7 +399,7 @@ def read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_on
 # ``#OffsetX``/``#OffsetY`` and the GEF bin1 expression attributes ``minX``/
 # ``minY``. A geftools round trip (``saw convert gem2gef`` then ``gef2gem``)
 # writes ``#OffsetX`` to ``minX`` and back with x/y unchanged, while ``maxX``
-# remains the stored maximum (it can be smaller than ``minX``). ScTidy therefore
+# remains the stored maximum (it can be smaller than ``minX``). scTidy therefore
 # bins absolute lattice coordinates ``x + offset_x`` / ``y + offset_y`` and
 # records both offsets. Real SAW outputs observed so far use offset 0.
 _GEM_COUNT_COLUMNS = ('MIDCount', 'MIDCounts', 'UMICount')
@@ -768,7 +768,7 @@ def read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=
 
     Returns
     -------
-    ``ScTidyObject`` with sparse integer counts in ``X`` and ``layers['counts']``, obs columns
+    ``sctidy_object`` with sparse integer counts in ``X`` and ``layers['counts']``, obs columns
     ``bin_x``, ``bin_y``, ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
     (``'stereoseq'``), ``observation_unit`` (``'square_bin'``), var sorted by gene ID with optional
     ``gene_name``, ``obsm['spatial']`` (bin lower edges, bin index x ``bin_size``), coordinate

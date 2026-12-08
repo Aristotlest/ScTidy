@@ -12,7 +12,7 @@ schedulers are replaced by an ordered loop over (database, module) that
 concatenates non-empty partial tables exactly as Dask's concat did; the
 groupby(target).apply(nlargest) in modules4top_factors is written as an
 explicit per-group concat (same rows and order, no pandas deprecation);
-regulon score/annotation slots and progress prints that ScTidy never exposes
+regulon score/annotation slots and progress prints that scTidy never exposes
 are not ported; masked_rho4pairs runs serially (each pair is independent).
 """
 import logging

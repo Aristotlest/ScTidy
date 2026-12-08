@@ -9,12 +9,12 @@ solver and the negative binomial mixed model for ``(1 | variable)`` random
 intercepts),
 ``annotate_nhoods`` and ``annotate_nhoods_continuous``.
 
-ScTidy conventions are applied here only (the vendored copy keeps upstream
+scTidy conventions are applied here only (the vendored copy keeps upstream
 names): ``data``/``neighbors_key``/``reduction``/``sample_column``/``groupby``
 parameters, ``random_seed``, ``inplace=False`` and ``overwrite=False``
 defaults, explicit validation before computation, snake_case result columns
 and h5ad-safe storage. Each adapter runs the vendored method on an isolated
-temporary AnnData. The edgeR solver runs on ScTidy's pure-Python port of
+temporary AnnData. The edgeR solver runs on scTidy's pure-Python port of
 edgeR 5.0.0 (``sctidy._vendor.edger``) instead of R through rpy2. Plots,
 neighbourhood graphs, grouping and neighbourhood marker tests are not
 vendored. See docs/MILO.md.
@@ -43,7 +43,7 @@ __all__ = ['build_milo_nhoods', 'run_milo_da', 'annotate_milo_nhoods',
 BACKEND = 'vendored pertpy 1.4.0 (Milo)'
 _KIND = 'milo_nhoods'
 _KEY = re.compile(r'[a-z][a-z0-9_]*')
-# Upstream result columns -> ScTidy columns (variance columns of random
+# Upstream result columns -> scTidy columns (variance columns of random
 # intercepts, '<variable>_variance', keep their upstream name).
 RESULT_COLUMNS = {
     'index_cell': 'index_cell', 'kth_distance': 'kth_distance', 'logFC': 'log_fc',
@@ -57,13 +57,13 @@ RESULT_COLUMNS = {
 # ------------------------------------------------------------------ helpers
 
 def _object(data, inplace=False):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if type(inplace) is not bool:
         raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _validate(a)
     if a.isbacked:
         raise ValueError('backed AnnData is unsupported; explicitly call to_memory() first')
@@ -125,7 +125,7 @@ def _nhoods(a, nhoods_key):
     kth = pd.to_numeric(a.obs[keys['kth_distance']], errors='coerce').to_numpy(dtype=float)
     if not np.isfinite(kth[positions]).all():
         raise ValueError(f'obs[{keys["kth_distance"]!r}] must be finite for index cells')
-    # Upstream stores 0 for non-index cells; ScTidy stores NaN there.
+    # Upstream stores 0 for non-index cells; scTidy stores NaN there.
     kth = np.where(flags, kth, 0.0)
     return matrix, flags, kth
 
@@ -162,8 +162,8 @@ def build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_s
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
-        Cells with a ScTidy/Scanpy neighbours result.
+    data : AnnData or sctidy_object
+        Cells with a scTidy/Scanpy neighbours result.
     neighbors_key : str
         ``uns`` key of the neighbours result (e.g. 'neighbors' from
         ``build_neighbors``); its distance and connectivity graphs are used.
@@ -188,7 +188,7 @@ def build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_s
 
     Returns
     -------
-    AnnData or ScTidyObject
+    AnnData or sctidy_object
         Same type as ``data`` with ``obsm[key_added]`` (CSR cells x
         neighbourhoods, 1 for member cells; columns ordered by index-cell
         position), bool ``obs[f'{key_added}_index_cell']`` (refined index
@@ -330,7 +330,7 @@ def run_milo_da(data, *, sample_column, design, nhoods_key='nhoods', model_contr
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells with neighbourhoods from ``build_milo_nhoods``. Not modified.
     sample_column : str
         obs column of biological replicate sample IDs (nonempty strings).
@@ -454,7 +454,7 @@ def annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods'):
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells with neighbourhoods from ``build_milo_nhoods``. Not modified.
     groupby : str
         Non-numeric obs column of cell labels without missing values.
@@ -499,7 +499,7 @@ def annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods'):
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells with neighbourhoods from ``build_milo_nhoods``. Not modified.
     value_column : str
         Finite real numeric (not boolean) obs column, e.g. pseudotime or a score.

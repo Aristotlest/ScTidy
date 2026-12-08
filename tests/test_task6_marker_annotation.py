@@ -139,7 +139,7 @@ class BackendAndSymbolTests(unittest.TestCase):
 class HistoricalAnnotationIsolationTests(unittest.TestCase):
     def test_consecutive_copy_and_overwrite_detach_historical_evidence(self):
         import pickle
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_object import sctidy_object
         for wrapped in (False, True):
             for overwrite in (False, True):
                 with self.subTest(wrapped=wrapped, overwrite=overwrite):
@@ -154,7 +154,7 @@ class HistoricalAnnotationIsolationTests(unittest.TestCase):
                     # A second historical record survives even when 'old' is overwritten.
                     records['history'] = {'frame':pd.DataFrame({'payload':[{'values':[1]}]})}
                     before = pickle.dumps(first)
-                    source = ScTidyObject(first, validate=False) if wrapped else first
+                    source = sctidy_object(first, validate=False) if wrapped else first
                     output = annotate_cells_manual(source, groupby='cluster', mapping={'A':'New','B':'B'},
                                                    column='old' if overwrite else 'new', overwrite=overwrite)
                     result = output.adata if wrapped else output

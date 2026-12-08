@@ -89,6 +89,7 @@ def _support(adata, sample_key, groupby, samples, groups, missing):
     return support, si, gi
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None,
                           denominator='all', missing='error', format='pandas'):
@@ -101,7 +102,7 @@ def summarize_composition(adata, *, sample_column, groupby, samples=None, groups
     Parameters
     ----------
     adata : required
-        Native AnnData.
+        AnnData or ``sctidy_object``.
     sample_column : required
         ``obs`` column of nonempty string sample IDs (no missing values).
     groupby : required

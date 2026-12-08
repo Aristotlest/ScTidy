@@ -10,7 +10,7 @@ pytest.importorskip('skmisc.loess')
 pytest.importorskip('scanpy')
 
 from sctidy.sc_cell_cycle import CC_GENES_2019
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
 
 FEATURES = 100
@@ -254,9 +254,9 @@ def test_existing_pct_mt_kept_exclude_genes_and_wrapper_inplace():
     assert not excluded.var.loc[hvg, 'highly_variable'].any()
     assert int(excluded.var['highly_variable'].sum()) == FEATURES - 3
     assert excluded.uns['sctidy']['workflows']['run_samples_integration']['excluded_genes'] == hvg
-    obj = ScTidyObject(_adata(('s1', 's2')))
+    obj = sctidy_object(_adata(('s1', 's2')))
     wrapped = _quiet(run_samples_integration, obj, source='layer:counts', variable_feature_count=FEATURES)
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj and 'X_pca' not in obj.adata.obsm
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj and 'X_pca' not in obj.adata.obsm
     target = _adata(('s1', 's2'))
     result = _quiet(run_samples_integration, target, source='layer:counts',
                     variable_feature_count=FEATURES, inplace=True)
@@ -272,8 +272,8 @@ def test_methods_text_describes_both_wrappers():
     clustered = _quiet_clustering(out, dims=10, resolutions=[0.5])
     assert list(get_history(clustered)['function']) == ['run_samples_integration', 'run_samples_clustering']
     text = methods_text(clustered)
-    assert 'ScTidy run_samples_integration' in text and 'harmony 2.1.0' in text
-    assert 'ScTidy run_samples_clustering' in text and 'variable_feature_count=100' in text
+    assert 'scTidy run_samples_integration' in text and 'harmony 2.1.0' in text
+    assert 'scTidy run_samples_clustering' in text and 'variable_feature_count=100' in text
 
 
 @pytest.mark.parametrize('kwargs, error, match', [
@@ -349,11 +349,11 @@ def test_clustering_needs_two_dims():
 def test_cleaned_sample_dict_input_and_no_doublet_step():
     pytest.importorskip('xgboost')
     from sctidy.sc_doublets import remove_doublets_scdblfinder
-    from sctidy.sc_tidy_dict import ScTidyDict
+    from sctidy.sc_tidy_dict import sctidy_dict
     a = _adata(('s1', 's2'), per=120)
     parts = {s: a[a.obs['sample_id'] == s].copy() for s in ('s1', 's2')}
     cleaned = _quiet(remove_doublets_scdblfinder, parts, source='layer:counts', min_cells=50)
-    assert type(cleaned) is ScTidyDict
+    assert type(cleaned) is sctidy_dict
     out = _quiet(run_samples_integration, cleaned, source='layer:counts',
                  variable_feature_count=FEATURES)
     kept = [f'{s}_{c}' for s, obj in cleaned.items() for c in obj.obs_names]
@@ -402,7 +402,7 @@ def test_scanpy_route_equals_run_clustering_and_records():
 
 def test_scanpy_route_louvain_prefix_wrapper_inplace_and_rerun():
     a = _scanpy_input(per=40)
-    obj = ScTidyObject(a, validate=False)
+    obj = sctidy_object(a, validate=False)
     out = _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
                             cluster_prefix='harmony', inplace=True)
     assert out is obj and 'harmony_scanpy_louvain_res_0_5' in obj.obs
@@ -426,7 +426,7 @@ def test_scanpy_route_dims_warning_and_methods_text():
     assert list(get_history(got)['function']) == ['run_samples_clustering']
     text = methods_text(got)
     assert 'Scanpy k-nearest-neighbour graph with the Leiden algorithm' in text
-    assert "method='scanpy'" in text and 'ScTidy run_samples_clustering' in text
+    assert "method='scanpy'" in text and 'scTidy run_samples_clustering' in text
     seurat = _quiet_clustering(a, dims=10, resolutions=[0.5])
     assert 'ports of Seurat FindNeighbors' in methods_text(seurat)
 

@@ -30,7 +30,7 @@ def find_monocle3_gene_modules(data, *, preprocessing_key='monocle3_preprocessin
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with a ``preprocess_monocle3_cds`` result.
+        AnnData or ``sctidy_object`` with a ``preprocess_monocle3_cds`` result.
     preprocessing_key : default 'monocle3_preprocessing'
         ``uns`` key of the preprocessing model (loadings, explained variance, feature IDs).
     k : default 20
@@ -120,7 +120,7 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     gene_groups : required
         Unique gene-ID-indexed Series of group labels (no NA, all IDs in ``var_names``); may be a
         subset of genes.

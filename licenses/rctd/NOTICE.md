@@ -25,7 +25,7 @@ identity classes by default and create.RCTD default thresholds 5/20, not helper
 NumPy/SciPy supply numerical kernels; each Newton QP is solved by an independent
 primal active-set method with Cholesky solves and a KKT check (no SciPy optimizer,
 no copied quadprog code); its unique minimiser equals quadprog::solve.QP's up to rounding.
-The R RNG replay of the sigma selection uses ScTidy's own port of R's
+The R RNG replay of the sigma selection uses scTidy's own port of R's
 Mersenne-Twister/R_unif_index/do_sample (sctidy/_r_random.py), not copied R source.
 Source file and resource SHA256 hashes are in SOURCE-HASHES.json.
 

@@ -37,14 +37,14 @@ def _rho(value, label):
 def _raw_spec(raw, sample):
     """The raw-droplet entry for one sample: a directory Path or an AnnData."""
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if isinstance(raw, Mapping):
         if sample not in raw:
             raise KeyError(f'raw has no entry for sample {sample!r}')
         raw = raw[sample]
     elif isinstance(raw, str) and '{sample}' in raw:
         raw = raw.replace('{sample}', sample)
-    if isinstance(raw, ScTidyObject):
+    if isinstance(raw, sctidy_object):
         raw = raw.adata
     if isinstance(raw, ad.AnnData):
         return raw
@@ -56,7 +56,7 @@ def _raw_spec(raw, sample):
         if not path.is_dir():
             raise FileNotFoundError(f'sample {sample!r}: raw droplet directory {path} not found')
         return path
-    raise TypeError(f'sample {sample!r}: raw must be a directory path, AnnData or ScTidyObject')
+    raise TypeError(f'sample {sample!r}: raw must be a directory path, AnnData or sctidy_object')
 
 
 def _raw_counts(spec, sample, genes, source, counts_source):
@@ -164,7 +164,7 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
          soup_range, recompute_qc, species, estimate_arguments, overwrite):
     from sctidy.sc_ambient_rna import (_source_matrix, auto_estimate_ambient_contamination,
                                        correct_ambient_counts, estimate_ambient_profile)
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if adata.isbacked:
         raise ValueError(f'sample {sample!r}: backed input unsupported; call .to_memory() first')
     if adata.n_obs < 2:
@@ -283,7 +283,7 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
     reg = dict(out.uns.get('sctidy', {}))
     reg[_RECORD] = record
     out.uns['sctidy'] = reg
-    return ScTidyObject(out, validate=False)
+    return sctidy_object(out, validate=False)
 
 
 @sctidy_io
@@ -304,8 +304,8 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
     Parameters
     ----------
     data : required
-        ``ScTidyObject``/``AnnData`` of the called cells of one sample (one 10x run), or a
-        non-empty mapping ``{sample_id: object}`` such as a ``ScTidyDict``; each sample is
+        ``sctidy_object``/``AnnData`` of the called cells of one sample (one 10x run), or a
+        non-empty mapping ``{sample_id: object}`` such as a ``sctidy_dict``; each sample is
         processed separately and the key is its sample ID. Barcodes must be the raw-matrix barcodes
         and the counts in ``source`` the uncorrected raw counts.
     raw : required
@@ -313,7 +313,7 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), or for one
         sample one path or object. A path is a 10x ``raw_feature_bc_matrix`` directory, read as
         ``load_10x_samples(matrix='raw')``; an object must hold the counts in ``source``, e.g. the
-        ``ScTidyDict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
+        ``sctidy_dict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
         matrix='raw')`` (a filtered or cell-filtered one raises). Must contain every cell barcode
         and every gene of the cells.
     source : default 'layer:counts'
@@ -357,7 +357,7 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
 
     Returns
     -------
-    ``ScTidyObject`` for one sample, or ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in input
+    ``sctidy_object`` for one sample, or ``sctidy_dict`` ``{sample_id: sctidy_object}`` in input
     order, with corrected counts, ``obs['ambient_removed_fraction']`` (per cell, the share of its
     counts removed) and the record ``uns['sctidy']['ambient_rna']`` (the sample's ``rho``, its
     interval and support when estimated, clusters used, removed fraction). ``rho`` is one value per
@@ -371,8 +371,8 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
     >>> corrected = remove_ambient_rna(samples, raw)
     """
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
-    from sctidy.sc_tidy_dict import ScTidyDict
+    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.sc_tidy_dict import sctidy_dict
     for name, value in (('counts_source', counts_source), ('round_to_int', round_to_int),
                         ('recompute_qc', recompute_qc), ('overwrite', overwrite)):
         _bool(value, name)
@@ -412,8 +412,8 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
             raise ValueError("for several samples raw must be a mapping or a path template with '{sample}'")
     else:
         if isinstance(data, Mapping):
-            raise TypeError('data must be AnnData, ScTidyObject or a mapping of them')
-        adata = data.adata if isinstance(data, ScTidyObject) else data
+            raise TypeError('data must be AnnData, sctidy_object or a mapping of them')
+        adata = data.adata if isinstance(data, sctidy_object) else data
         sample = 'sample'
         if isinstance(adata, ad.AnnData) and 'sample_id' in adata.obs:
             levels = pd.unique(adata.obs['sample_id'].astype(str))
@@ -438,9 +438,9 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
     out = {}
     for sample in samples:
         value = objects[sample]
-        adata = value.adata if isinstance(value, ScTidyObject) else value
+        adata = value.adata if isinstance(value, sctidy_object) else value
         if not isinstance(adata, ad.AnnData):
-            raise TypeError(f'sample {sample!r} must be AnnData or ScTidyObject')
+            raise TypeError(f'sample {sample!r} must be AnnData or sctidy_object')
         out[sample] = _one(adata, sample, raw, source=source, counts_source=counts_source,
                            cluster_column=cluster_column, contamination=rhos[sample],
                            cluster_resolution=resolution, cluster_dims=dims,
@@ -449,5 +449,5 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
                            recompute_qc=recompute_qc, species=species,
                            estimate_arguments=dict(estimate_arguments), overwrite=overwrite)
     if mapping:
-        return ScTidyDict(out)
+        return sctidy_dict(out)
     return out[samples[0]]

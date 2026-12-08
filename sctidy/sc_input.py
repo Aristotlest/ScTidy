@@ -109,7 +109,7 @@ def check_sc_input(data, *, source=None, sample_column=None, library_column=None
     Parameters
     ----------
     data : required
-        ``ScTidyObject`` or in-memory ``AnnData``.
+        ``sctidy_object`` or in-memory ``AnnData``.
     source : default None
         Source to check: ``'X'``, ``'layer:<name>'`` or ``'raw'``; ``None`` uses the registered
         default source (no counts discovery).
@@ -139,7 +139,7 @@ def check_sc_input(data, *, source=None, sample_column=None, library_column=None
     >>> from sctidy.sc_input import check_sc_input
     >>> issues = check_sc_input(obj, source='layer:counts', sample_column='sample', species='human', cell_calling='filtered')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in [('source', source), ('sample_column', sample_column),
                         ('library_column', library_column), ('gene_symbol_column', gene_symbol_column),
                         ('species', species)]:
@@ -151,9 +151,9 @@ def check_sc_input(data, *, source=None, sample_column=None, library_column=None
         raise ValueError('species must be human, mouse or None')
     if cell_calling not in ('unknown', 'filtered', 'raw_droplets'):
         raise ValueError('cell_calling must be unknown, filtered or raw_droplets')
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('expected native AnnData or ScTidyObject')
+        raise TypeError('expected native AnnData or sctidy_object')
     rows = []
 
     def issue(severity, check, message, n=None):

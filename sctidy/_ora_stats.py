@@ -30,7 +30,7 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES
 _COLUMNS = ['ID', 'Description', 'GeneRatio', 'BgRatio', 'RichFactor', 'FoldEnrichment',
             'oddsRatio', 'zScore', 'p_value', 'adjusted_p_value', 'q_value', 'geneID', 'Count',
             'SetSize', 'DESize', 'UniverseSize']
-# Public boundary: clusterProfiler structural and effect columns -> ScTidy snake_case names.
+# Public boundary: clusterProfiler structural and effect columns -> scTidy snake_case names.
 # The port keeps clusterProfiler names; R oracle tests map back before comparing.
 PUBLIC_COLUMNS = {'ID': 'term_id', 'Description': 'term_description', 'GeneRatio': 'gene_ratio',
                   'BgRatio': 'bg_ratio', 'RichFactor': 'rich_factor', 'FoldEnrichment': 'fold_enrichment',

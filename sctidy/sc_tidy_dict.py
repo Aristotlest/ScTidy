@@ -1,37 +1,37 @@
-"""``ScTidyDict``: the dict type returned by ScTidy functions with several results.
+"""``sctidy_dict``: the dict type returned by scTidy functions with several results.
 
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
-``isinstance(x, dict)`` keep working. It adds :meth:`ScTidyDict.pick_sub_dict` and, for a
-``{sample_id: object}`` dict, :meth:`ScTidyDict.write_h5ad` and
-:meth:`ScTidyDict.remove_doublets_scdblfinder` and :meth:`ScTidyDict.remove_ambient_rna`.
+``isinstance(x, dict)`` keep working. It adds :meth:`sctidy_dict.pick_sub_dict` and, for a
+``{sample_id: object}`` dict, :meth:`sctidy_dict.write_h5ad` and
+:meth:`sctidy_dict.remove_doublets_scdblfinder` and :meth:`sctidy_dict.remove_ambient_rna`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
 from sctidy._species import DEFAULT_SPECIES
 
-__all__ = ['ScTidyDict']
+__all__ = ['sctidy_dict']
 
 _MISSING = ('error', 'ignore')
 
 
-class ScTidyDict(dict):
+class sctidy_dict(dict):
     """Dict of named results (``dict`` subclass) with ``pick_sub_dict``.
 
-    ScTidy functions that return several results return a ``ScTidyDict``; AnnData values inside it
-    are ``ScTidyObject`` and nested dicts are ``ScTidyDict`` too. It is otherwise a normal dict;
-    ``results.type`` is the class name ``'ScTidyDict'`` (read only).
+    scTidy functions that return several results return a ``sctidy_dict``; AnnData values inside it
+    are ``sctidy_object`` and nested dicts are ``sctidy_dict`` too. It is otherwise a normal dict;
+    ``results.type`` is the class name ``'sctidy_dict'`` (read only).
 
     Examples
     --------
-    >>> from sctidy.sc_tidy_dict import ScTidyDict
-    >>> results = ScTidyDict(plots=plots, thresholds=thresholds)
+    >>> from sctidy.sc_tidy_dict import sctidy_dict
+    >>> results = sctidy_dict(plots=plots, thresholds=thresholds)
     """
 
     __slots__ = ()
 
     @property
     def type(self):
-        """Class name, ``'ScTidyDict'`` (read only)."""
+        """Class name, ``'sctidy_dict'`` (read only)."""
         return type(self).__name__
 
     def pick_sub_dict(self, keys, *, missing='error'):
@@ -47,12 +47,12 @@ class ScTidyDict(dict):
 
         Returns
         -------
-        ``ScTidyDict`` — The selected entries; values are the same objects (not copies).
+        ``sctidy_dict`` — The selected entries; values are the same objects (not copies).
 
         Examples
         --------
-        >>> from sctidy.sc_tidy_dict import ScTidyDict
-        >>> plots = ScTidyDict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
+        >>> from sctidy.sc_tidy_dict import sctidy_dict
+        >>> plots = sctidy_dict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
         """
         if missing not in _MISSING:
             raise ValueError(f"missing must be 'error' or 'ignore', not {missing!r}")
@@ -64,7 +64,7 @@ class ScTidyDict(dict):
         absent = [k for k in keys if k not in self]
         if absent and missing == 'error':
             raise KeyError(f'keys not present: {absent!r}; available: {list(self)!r}')
-        return ScTidyDict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
+        return sctidy_dict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
 
     def write_h5ad(self, directory, *, overwrite=False, **kwargs):
         """Writes a ``{key: object}`` dict to a directory: one ``.h5ad`` per key plus a manifest.
@@ -132,7 +132,7 @@ class ScTidyDict(dict):
 
         Returns
         -------
-        ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in the same order.
+        ``sctidy_dict`` ``{sample_id: sctidy_object}`` in the same order.
 
         Examples
         --------
@@ -160,7 +160,7 @@ class ScTidyDict(dict):
             containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``). A path
             is a 10x ``raw_feature_bc_matrix`` directory, read as
             ``load_10x_samples(matrix='raw')``; an object must hold the counts in ``source``, e.g.
-            the ``ScTidyDict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
+            the ``sctidy_dict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
             matrix='raw')`` (a filtered or cell-filtered one raises). Must contain every cell
             barcode and every gene of the cells.
         source : default 'layer:counts'
@@ -205,7 +205,7 @@ class ScTidyDict(dict):
 
         Returns
         -------
-        ``ScTidyDict`` ``{sample_id: ScTidyObject}`` in the same order.
+        ``sctidy_dict`` ``{sample_id: sctidy_object}`` in the same order.
 
         Examples
         --------

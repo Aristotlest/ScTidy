@@ -1,15 +1,15 @@
-# CalculateQC: per-cell counts QC only
+# calculate_qc: per-cell counts QC only
 
 There is also an R pattern entry point `add_qc_metrics(data, *, source, species='human', mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)`. It computes percentages on an explicit counts source from case-sensitive gene-name patterns for human (`^MT-`) / mouse (`^mt-`), and does not use the feature flags described below. A zero total returns NaN. `preserve_existing_mitochondrial=True` keeps an existing mt column and excludes it from the overwrite collision check. With the False overwrite policy only the columns actually written are checked; the input is unchanged by default. No file is saved. R `run_qc_report.R` does not compute these percentages; it only reads existing metadata columns. Its Python counterparts `sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report` (see [FILTER_QC.md](FILTER_QC.md#r-run_qc_reportr-entry-point)) use the `pct_mt` and other columns written by this function directly.
 
-Contract for basic item 3, CalculateQC. This page describes only CalculateQC and does not cover the separate, later FilterQC; for FilterQC/MAD see [FILTER_QC.md](FILTER_QC.md).
+Contract for basic item 3, calculate_qc. This page describes only calculate_qc and does not cover the separate, later filter_qc; for filter_qc/MAD see [FILTER_QC.md](FILTER_QC.md).
 
 ```text
 calculate_qc(data, *, source, overwrite=False, inplace=False)
-obj.CalculateQC(*, source, overwrite=False, inplace=False)
+obj.calculate_qc(*, source, overwrite=False, inplace=False)
 ```
 
-The new module `sc_qc` accepts AnnData or ScTidyObject and returns the same type. By default it returns a complete independent copy; an explicit inplace=True returns the same object. Options accept only Python bool. source is required and must be X, layer:<key> or raw. It does not search for counts, does not infer the source and does not change the default source. Backed/lazy objects and in-place views are rejected (a view can be copied in the default mode). An empty cell axis or selected feature axis is rejected. All ordinary validation and candidate construction happen before committing. There is no promise of transactional rollback for out-of-memory, concurrency or malicious custom objects.
+The new module `sc_qc` accepts AnnData or sctidy_object and returns the same type. By default it returns a complete independent copy; an explicit inplace=True returns the same object. Options accept only Python bool. source is required and must be X, layer:<key> or raw. It does not search for counts, does not infer the source and does not change the default source. Backed/lazy objects and in-place views are rejected (a view can be copied in the default mode). An empty cell axis or selected feature axis is rejected. All ordinary validation and candidate construction happen before committing. There is no promise of transactional rollback for out-of-memory, concurrency or malicious custom objects.
 
 ## Output and missing values
 
@@ -34,7 +34,7 @@ root/sources/defaults/registry entries must be structurally valid. A selected re
 
 ## Directly runnable synthetic linear example
 
-Only the real internal annotation database is used as a reference; the expression is fully synthetic. No fake paths are read, and no analysis results are saved. AnnotateScFeatures annotates only the main var; if raw has its own axis, prepare flags for that axis first.
+Only the real internal annotation database is used as a reference; the expression is fully synthetic. No fake paths are read, and no analysis results are saved. annotate_sc_features annotates only the main var; if raw has its own axis, prepare flags for that axis first.
 
 ```python
 import numpy as np
@@ -59,8 +59,8 @@ np.testing.assert_allclose(qc.meta.pct_mt, [30., 0., np.nan], equal_nan=True)
 np.testing.assert_allclose(qc.meta.pct_mt_unknown, [50., 100., np.nan], equal_nan=True)
 assert 'nCount_RNA' not in annotated.meta
 # Same implementation, wrapper style (starting from annotated, which has no QC written)
-qc_wrapper = annotated.CalculateQC(source='X')
+qc_wrapper = annotated.calculate_qc(source='X')
 pd.testing.assert_frame_equal(qc.meta, qc_wrapper.meta)
 ```
 
-The Scanpy version `scanpy_workflow.calculate_scanpy_qc` (formerly `calculate_qc`, renamed to avoid clashing with this function) keeps its bool/nonmissing qc_vars, percent_top, copy and qc: output, and its per-feature scope. It differs from this missing-aware eight-column interface. CalculateQC itself does not implement PreviewQC, MAD, plotting, percent_top, saving or filtering; filtering is handled by the separate FilterQC API. The two are not aliases of each other.
+The Scanpy version `scanpy_workflow.calculate_scanpy_qc` (formerly `calculate_qc`, renamed to avoid clashing with this function) keeps its bool/nonmissing qc_vars, percent_top, copy and qc: output, and its per-feature scope. It differs from this missing-aware eight-column interface. calculate_qc itself does not implement preview_qc, MAD, plotting, percent_top, saving or filtering; filtering is handled by the separate filter_qc API. The two are not aliases of each other.

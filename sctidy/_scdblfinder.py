@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 ScTidy contributors
+# Copyright (C) 2026 scTidy contributors
 # Derived algorithm rules: scDblFinder (Germain et al.), scDblFinderPy
 # (ETHZ-INS), py-scDblFinder (omicverse); _brent_fmin translates R 4.6.2 stats
 # Brent_fmin (R Core Team, GPL >= 2). See licenses/scdblfinder/NOTICE.md.

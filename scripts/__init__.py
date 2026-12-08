@@ -1,1 +1,1 @@
-"""ScTidy runtime helper resources."""
+"""scTidy runtime helper resources."""

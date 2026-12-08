@@ -65,7 +65,7 @@ def run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biolog
     ----------
     counts : required
         Genes x samples DataFrame of finite nonnegative integer raw counts, or a bulk
-        ``ScTidyObject``/AnnData with ``value_type='counts'``.
+        ``sctidy_object``/AnnData with ``value_type='counts'``.
     samples : default None
         Sample-indexed metadata DataFrame whose IDs match the count columns exactly; may be
         ``None`` for a bulk object (its ``obs`` is used).

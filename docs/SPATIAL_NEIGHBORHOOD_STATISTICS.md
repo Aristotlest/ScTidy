@@ -1,7 +1,7 @@
 # Spatial neighborhood statistics
 
 This module provides two read-only functions whose results can be assigned independently. They do not modify AnnData, the global RNG or metadata, and do not save automatically.
-They accept native AnnData or ScTidyObject. The tests use only synthetic data and cannot replace validation on research data.
+They accept native AnnData or sctidy_object. The tests use only synthetic data and cannot replace validation on research data.
 Complete linear example: [`examples/spatial_neighborhood_statistics.py`](../examples/spatial_neighborhood_statistics.py).
 
 ## Within-library enrichment / avoidance

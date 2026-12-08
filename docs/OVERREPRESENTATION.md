@@ -39,7 +39,7 @@ Nothing is written to disk by analysis calls. The display-only `category` and
 nonempty, with the same failure policy. clusterProfiler 4.22 `append_kegg_category`
 downloads a table derived from the same hierarchy (`kegg_category.rda` on the YuLab
 server) at call time; that file currently misparses 19 prokaryote-only map numbers
-(R labels them NA). ScTidy ships no KEGG data.
+(R labels them NA). scTidy ships no KEGG data.
 Pathway membership and descriptions always come from the live endpoints.
 
 GO uses `annotations/go_3.24.sqlite`: independent OrgDb 3.24.6 and GO.db 3.24.0
@@ -73,12 +73,12 @@ at the public boundary (`sctidy._ora_stats.PUBLIC_COLUMNS`): `ID`→`term_id`,
 `UniverseSize`→`background_size`, `ONTOLOGY`→`ontology`; `pvalue`, `p.adjust`, `qvalue`
 are `p_value`, `adjusted_p_value`, `q_value`; effect columns `RichFactor`, `FoldEnrichment`,
 `oddsRatio`, `zScore` are `rich_factor`, `fold_enrichment`, `odds_ratio`, `z_score`. The R oracle
-maps ScTidy names back before comparing. `odds_ratio` is Fisher's `k(N-M-K+k)/((K-k)(M-k))` (0 or
+maps scTidy names back before comparing. `odds_ratio` is Fisher's `k(N-M-K+k)/((K-k)(M-k))` (0 or
 Inf for a zero cell, as in R); `gene_set_size`, `query_size` and `background_size` are the
 denominators of rich_factor, gene_ratio and bg_ratio. KEGG prepends `category,
 subcategory`; GO `ontology='ALL'` prepends `ontology` and uses separate BP/CC/MF
 test families and simplify passes. `genes` contains slash-separated ENTREZIDs in
-query order. `gene_symbols` is a ScTidy column, not part of the clusterProfiler table: the same
+query order. `gene_symbols` is a scTidy column, not part of the clusterProfiler table: the same
 IDs labelled by `add_enrichment_gene_symbols` (offline ENTREZID-to-SYMBOL; several symbols for one
 ID joined with `;`; an unmapped ID stays verbatim with one `UserWarning`). The R oracle drops it
 before comparing. Results sort by raw p (stable) within each cluster/ontology.
@@ -154,6 +154,6 @@ ora = enrich_gene_sets(
 
 `gene_sets` accepts a mapping of term names to gene ID collections, or a local GMT filepath. Gene-set size is computed after deduplicating IDs and intersecting with the explicit background; `min_gene_set_size` and `max_gene_set_size` are inclusive. Output columns are `term_id, overlap, query_size, gene_set_size, background_size, p_value, fdr, genes`; `genes` is a tuple of matched IDs in query order.
 
-The backend is GSEApy 1.3.2's local hypergeometric kernel. ScTidy validates that every query ID is in the explicit background, intersects gene sets with that background, and reports all size-eligible terms. BH correction covers the complete eligible local term family, including zero-overlap terms (p=1), rather than only terms returned by GSEApy's sparse helper. This explicit family definition can differ from R enrichment workflows whose annotated-term universe is supplied by the database. `genes` preserves query order. No significance threshold is applied.
+The backend is GSEApy 1.3.2's local hypergeometric kernel. scTidy validates that every query ID is in the explicit background, intersects gene sets with that background, and reports all size-eligible terms. BH correction covers the complete eligible local term family, including zero-overlap terms (p=1), rather than only terms returned by GSEApy's sparse helper. This explicit family definition can differ from R enrichment workflows whose annotated-term universe is supplied by the database. `genes` preserves query order. No significance threshold is applied.
 
 Optional runtime dependencies are declared in `requirements/ora.txt`; analysis never installs them. This local kernel retains its previous behavior under the new name `enrich_gene_sets`; the old local signature is not accepted by `run_overrepresentation_analysis`. Synthetic-only validation does not establish biological validity or database coverage.

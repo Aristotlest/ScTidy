@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy import sparse
 
-from sctidy import ScTidyObject
+from sctidy import sctidy_object
 from sctidy import sc_sctransform as sct
 from sctidy._r_random import _RUnif, _sample_prob, _sample_prob_certified
 from sctidy.sc_sctransform import run_sctransform
@@ -144,8 +144,8 @@ def test_inplace_overwrite_key_and_wrapper(fitted):
     other = run_sctransform(a, source='X', key_added='sct2', **FAST)
     assert set(other.uns['sctidy']['sctransform']) == {'sct', 'sct2'}
     assert 'sct2' not in a.uns['sctidy']['sctransform']
-    wrapped = ScTidyObject(fixture()).SCTransform(source='X', library_column='lib', **FAST)
-    assert isinstance(wrapped, ScTidyObject)
+    wrapped = sctidy_object(fixture()).run_sctransform(source='X', library_column='lib', **FAST)
+    assert isinstance(wrapped, sctidy_object)
     _assert_identical(ref, wrapped.adata)
 
 

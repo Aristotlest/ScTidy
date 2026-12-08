@@ -1,4 +1,4 @@
-"""ScTidy extension: sample-level pseudotime trend test for a Monocle 2 trajectory.
+"""scTidy extension: sample-level pseudotime trend test for a Monocle 2 trajectory.
 
 Not Monocle 2 behaviour. Monocle 2's pseudotime tests treat every cell as an
 independent observation; cells from one biological sample are not independent,
@@ -110,7 +110,7 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
                                         max_n_samples=40):
     """Test pseudotime trends with biological samples as replicates (pseudobulk limma-voom).
 
-    ScTidy extension, not Monocle 2 behaviour. ``trajectory`` is an
+    scTidy extension, not Monocle 2 behaviour. ``trajectory`` is an
     order_monocle2_cells / fit_monocle2_trajectory result (``states``
     restricts it to a set of State labels, e.g. one lineage) or a
     barcode-indexed pseudotime Series. ``counts`` are raw integer counts,

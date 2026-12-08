@@ -1,4 +1,4 @@
-"""Synthetic calibration for run_monocle2_sample_pseudotime_test (ScTidy extension, no R oracle).
+"""Synthetic calibration for run_monocle2_sample_pseudotime_test (scTidy extension, no R oracle).
 
 Ground truth: samples occupy shifted pseudotime ranges and carry their own gene
 levels (so sample identity is confounded with pseudotime), and every
@@ -70,7 +70,7 @@ def test_null_calibrated_signal_detected_and_cell_level_inflated(trend_case):
     naive = naive_cell_level(counts.loc[null_p.index], pt)
     assert (naive < 0.05).mean() > 0.3  # cells as replicates: the same null genes look significant
     d = result['diagnostics']
-    assert d['biological_replicates'] is True and d['n_samples'] == 8 and 'ScTidy extension' in d['extension']
+    assert d['biological_replicates'] is True and d['n_samples'] == 8 and 'scTidy extension' in d['extension']
     assert d['residual_df'] == d['n_units'] - 8 - 3
 
 

@@ -1,7 +1,7 @@
 """NicheNet ligand activity, target and prioritization analysis (native port).
 
 Port of nichenetr 2.2.1.1 (Browaeys et al. 2020, Nat Methods 17:159-162;
-GPL-3; source commit 66f90d5) for AnnData/ScTidyObject inputs:
+GPL-3; source commit 66f90d5) for AnnData/sctidy_object inputs:
 
 * :func:`predict_ligand_activities` -- ``predict_ligand_activities`` (single
   ligand AUROC/AUPR/corrected AUPR/Pearson with ROCR curves and caTools trapz);
@@ -529,11 +529,11 @@ def get_weighted_ligand_receptor_links(best_upstream_ligands, *, expressed_recep
 # expression input
 # --------------------------------------------------------------------------
 def _adata(data, function):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     require_single_cell(data, function)
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     if a.isbacked:
         raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
     return a
@@ -588,7 +588,7 @@ def get_expressed_genes(data, *, source, groupby, cell_type, pct=0.10):
     Parameters
     ----------
     data : required
-        In-memory single-cell ``AnnData`` or ``ScTidyObject``.
+        In-memory single-cell ``AnnData`` or ``sctidy_object``.
     source : required
         Expression source (``'X'``, ``'raw'`` or ``'layer:<key>'``) registered as
         ``kind='log1p_normalized'`` in ``uns['sctidy']['sources']``.
@@ -693,7 +693,7 @@ def run_nichenet(data, *, source, groupby, receiver, condition_column, condition
     Parameters
     ----------
     data : required
-        In-memory single-cell ``AnnData`` or ``ScTidyObject``.
+        In-memory single-cell ``AnnData`` or ``sctidy_object``.
     source : required
         Expression source registered as ``kind='log1p_normalized'``.
     groupby : required
@@ -962,7 +962,7 @@ def _ligand_receptor_matrix(lr_df):
 # --------------------------------------------------------------------------
 # v2 prioritization
 # --------------------------------------------------------------------------
-# nichenetr names -> ScTidy names, applied only where process_table_to_ic /
+# nichenetr names -> scTidy names, applied only where process_table_to_ic /
 # generate_prioritization_tables return; the port computes under nichenetr names.
 _PUBLIC_COLUMNS = {'p_val_ligand': 'ligand_p_value', 'p_adj_ligand': 'ligand_adjusted_p_value',
                    'p_val_receptor': 'receptor_p_value', 'p_adj_receptor': 'receptor_adjusted_p_value',
@@ -971,7 +971,7 @@ _NICHENETR_COLUMNS = {new: old for old, new in _PUBLIC_COLUMNS.items()}
 
 
 def _to_nichenetr(table, where):
-    """ScTidy-named DE table -> nichenetr names; nichenetr names on input are not aliases."""
+    """scTidy-named DE table -> nichenetr names; nichenetr names on input are not aliases."""
     check_retired_stat_columns(table, where, _PUBLIC_COLUMNS)
     return table.rename(columns=_NICHENETR_COLUMNS)
 
@@ -994,7 +994,7 @@ def process_table_to_ic(table, *, table_type='expression', lr_network, senders_o
 
     ``table_type`` is 'expression' (columns gene_id, cluster_id, avg_expr),
     'celltype_DE' (FindAllMarkers table with cluster_id) or 'group_DE'
-    (FindMarkers table with a gene_id column); DE tables use the ScTidy marker
+    (FindMarkers table with a gene_id column); DE tables use the scTidy marker
     columns ``p_value``, ``adjusted_p_value``, ``avg_log2_fc`` and ``pct_1``, while
     the output renames nichenetr ``p_val_ligand``/``p_adj_ligand``/``p_val_receptor``/
     ``p_adj_receptor``/``ligand_receptor_lfc_avg`` to ``ligand_p_value``/
@@ -1123,7 +1123,7 @@ def generate_info_tables(data, *, source, groupby, senders_oi, receivers_oi, lr_
     Parameters
     ----------
     data : required
-        In-memory single-cell ``AnnData`` or ``ScTidyObject``.
+        In-memory single-cell ``AnnData`` or ``sctidy_object``.
     source : required
         Expression source registered as ``kind='log1p_normalized'``.
     groupby : required

@@ -1,4 +1,4 @@
-"""ScTidyDict, the sctidy_io boundary decorator and the DataFrame verb methods."""
+"""sctidy_dict, the sctidy_io boundary decorator and the DataFrame verb methods."""
 import json
 import pickle
 
@@ -10,8 +10,8 @@ import pytest
 import sctidy
 from sctidy import verbs
 from sctidy._boundary import sctidy_io, to_sctidy, unwrap_sctidy
-from sctidy.sc_tidy_dict import ScTidyDict
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_dict import sctidy_dict
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def _adata(n=4):
@@ -19,17 +19,17 @@ def _adata(n=4):
                       var=pd.DataFrame(index=['g1', 'g2']))
 
 
-# --------------------------------------------------------------------------- ScTidyDict
+# --------------------------------------------------------------------------- sctidy_dict
 def test_pick_sub_dict_order_and_type():
-    d = ScTidyDict(a=1, b=[2], c=3)
+    d = sctidy_dict(a=1, b=[2], c=3)
     out = d.pick_sub_dict(['c', 'a'])
-    assert type(out) is ScTidyDict and list(out.items()) == [('c', 3), ('a', 1)]
+    assert type(out) is sctidy_dict and list(out.items()) == [('c', 3), ('a', 1)]
     assert d.pick_sub_dict('b')['b'] is d['b']
     assert list(d.pick_sub_dict(('a', 'a'))) == ['a']
 
 
 def test_pick_sub_dict_missing_keys():
-    d = ScTidyDict(a=1, b=2)
+    d = sctidy_dict(a=1, b=2)
     with pytest.raises(KeyError, match=r"\['x', 'y'\]"):
         d.pick_sub_dict(['a', 'x', 'y'])
     assert d.pick_sub_dict(['a', 'x'], missing='ignore') == {'a': 1}
@@ -40,11 +40,11 @@ def test_pick_sub_dict_missing_keys():
 
 
 def test_sctidydict_is_a_plain_dict():
-    d = ScTidyDict(a=1)
+    d = sctidy_dict(a=1)
     assert isinstance(d, dict) and d == {'a': 1}
     assert json.loads(json.dumps(d)) == {'a': 1}
-    assert type(pickle.loads(pickle.dumps(d))) is ScTidyDict
-    assert sctidy.ScTidyDict is ScTidyDict
+    assert type(pickle.loads(pickle.dumps(d))) is sctidy_dict
+    assert sctidy.sctidy_dict is sctidy_dict
 
 
 # --------------------------------------------------------------------------- conversion
@@ -52,16 +52,16 @@ def test_to_sctidy_converts_recursively_without_copy():
     a, b = _adata(), _adata()
     df = pd.DataFrame({'x': [1]})
     out = to_sctidy({'obj': a, 'nested': {'objs': [b, None], 'table': df}, 'pair': (a, 1)})
-    assert type(out) is ScTidyDict and type(out['nested']) is ScTidyDict
-    assert isinstance(out['obj'], ScTidyObject) and out['obj'].adata is a
-    assert isinstance(out['nested']['objs'][0], ScTidyObject) and out['nested']['objs'][1] is None
+    assert type(out) is sctidy_dict and type(out['nested']) is sctidy_dict
+    assert isinstance(out['obj'], sctidy_object) and out['obj'].adata is a
+    assert isinstance(out['nested']['objs'][0], sctidy_object) and out['nested']['objs'][1] is None
     assert out['nested']['table'] is df
     assert isinstance(out['pair'], tuple) and out['pair'][0].adata is a
     assert to_sctidy(df) is df
 
 
 def test_unwrap_keeps_unchanged_containers():
-    a = _adata(); obj = ScTidyObject(a)
+    a = _adata(); obj = sctidy_object(a)
     plain = {'x': 1}
     assert unwrap_sctidy(plain) is plain
     seen = {}
@@ -70,8 +70,8 @@ def test_unwrap_keeps_unchanged_containers():
 
 
 def test_rewrapping_a_wrapper_shares_the_anndata():
-    a = _adata(); obj = ScTidyObject(a)
-    assert ScTidyObject(obj).adata is a
+    a = _adata(); obj = sctidy_object(a)
+    assert sctidy_object(obj).adata is a
 
 
 # --------------------------------------------------------------------------- decorator
@@ -85,16 +85,16 @@ def _demo(data, *, inplace=False):
 
 
 def test_boundary_unwraps_inputs_and_wraps_outputs():
-    obj = ScTidyObject(_adata())
+    obj = sctidy_object(_adata())
     out = _demo(obj)
-    assert type(out) is ScTidyDict and type(out['parts']) is ScTidyDict
-    assert isinstance(out['obj'], ScTidyObject) and out['obj'].n_obs == 2
-    assert isinstance(out['parts']['first'], ScTidyObject) and out['n'] == 4
-    assert isinstance(_demo(_adata())['obj'], ScTidyObject)        # AnnData input works too
+    assert type(out) is sctidy_dict and type(out['parts']) is sctidy_dict
+    assert isinstance(out['obj'], sctidy_object) and out['obj'].n_obs == 2
+    assert isinstance(out['parts']['first'], sctidy_object) and out['n'] == 4
+    assert isinstance(_demo(_adata())['obj'], sctidy_object)        # AnnData input works too
 
 
 def test_boundary_inplace_returns_the_same_wrapper():
-    obj = ScTidyObject(_adata())
+    obj = sctidy_object(_adata())
     assert _demo(obj, inplace=True) is obj and obj.obs['flag'].all()
 
 
@@ -103,9 +103,9 @@ def test_boundary_mapping_input():
     def sizes(samples):
         assert all(isinstance(v, ad.AnnData) for v in samples.values())
         return {k: v for k, v in samples.items()}
-    objs = {'s1': ScTidyObject(_adata()), 's2': _adata(2)}
+    objs = {'s1': sctidy_object(_adata()), 's2': _adata(2)}
     out = sizes(objs)
-    assert out['s1'] is objs['s1'] and isinstance(out['s2'], ScTidyObject)
+    assert out['s1'] is objs['s1'] and isinstance(out['s2'], sctidy_object)
 
 
 def test_calls_from_inside_the_package_pass_through():
@@ -115,10 +115,10 @@ def test_calls_from_inside_the_package_pass_through():
 
 
 def test_package_call_with_a_wrapper_is_converted():
-    obj = ScTidyObject(_adata())                         # e.g. a ScTidyObject method passing self
+    obj = sctidy_object(_adata())                         # e.g. a sctidy_object method passing self
     namespace = {'__name__': 'sctidy._probe', '_demo': _demo, 'obj': obj}
     exec('result = _demo(obj)\nsame = _demo(obj, inplace=True)', namespace)
-    assert isinstance(namespace['result']['obj'], ScTidyObject) and namespace['same'] is obj
+    assert isinstance(namespace['result']['obj'], sctidy_object) and namespace['same'] is obj
 
 
 @sctidy_io(wrap='input')
@@ -142,16 +142,16 @@ def test_wrap_input_keeps_native_calls_native():
 
 
 def test_wrap_input_returns_wrappers_for_sctidy_inputs():
-    obj = ScTidyObject(_adata())
+    obj = sctidy_object(_adata())
     out = _keep_shape(obj)
-    assert isinstance(out, ScTidyObject) and out.n_obs == 2
+    assert isinstance(out, sctidy_object) and out.n_obs == 2
     assert _keep_shape(obj, inplace=True) is obj and obj.obs['flag'].all()
-    samples = ScTidyDict(s1=ScTidyObject(_adata()), s2=ScTidyObject(_adata(2)))
+    samples = sctidy_dict(s1=sctidy_object(_adata()), s2=sctidy_object(_adata(2)))
     out = _keep_shape(samples)
-    assert type(out) is ScTidyDict and list(out) == ['s1', 's2']
-    assert all(isinstance(v, ScTidyObject) and v.n_obs == 1 for v in out.values())
-    mixed = _keep_shape({'s1': ScTidyObject(_adata()), 's2': _adata(2)})
-    assert type(mixed) is ScTidyDict and all(isinstance(v, ScTidyObject) for v in mixed.values())
+    assert type(out) is sctidy_dict and list(out) == ['s1', 's2']
+    assert all(isinstance(v, sctidy_object) and v.n_obs == 1 for v in out.values())
+    mixed = _keep_shape({'s1': sctidy_object(_adata()), 's2': _adata(2)})
+    assert type(mixed) is sctidy_dict and all(isinstance(v, sctidy_object) for v in mixed.values())
 
 
 def test_wrap_input_rejects_unknown_modes():
@@ -227,8 +227,8 @@ def test_sc_tidy_dict_in_uns_is_written_by_every_anndata_writer(tmp_path):
     import scanpy as sc
     from sctidy import _h5ad_io
     assert _h5ad_io.register() and _h5ad_io.registered()
-    nested = ScTidyDict(a=1, b=ScTidyDict(c=[1, 2]), d={'e': ScTidyDict(f='x')})
-    obj = ScTidyObject(_adata(), validate=False)
+    nested = sctidy_dict(a=1, b=sctidy_dict(c=[1, 2]), d={'e': sctidy_dict(f='x')})
+    obj = sctidy_object(_adata(), validate=False)
     obj.uns['res'] = nested
 
     def check(back):
@@ -249,8 +249,8 @@ def test_sc_tidy_dict_in_uns_is_written_by_every_anndata_writer(tmp_path):
 def test_h5ad_fallback_when_registry_is_unavailable(tmp_path, monkeypatch):
     from sctidy import _h5ad_io
     monkeypatch.setattr(_h5ad_io, 'register', lambda: False)
-    obj = ScTidyObject(_adata(), validate=False)
-    nested = ScTidyDict(a=ScTidyDict(b=1))
+    obj = sctidy_object(_adata(), validate=False)
+    nested = sctidy_dict(a=sctidy_dict(b=1))
     obj.uns['res'] = nested
     obj.write_h5ad(tmp_path / 'f.h5ad')
     assert ad.read_h5ad(tmp_path / 'f.h5ad').uns['res'] == {'a': {'b': 1}}
@@ -264,5 +264,56 @@ def test_sc_tidy_dict_argument_reaches_the_body_as_dict():
     def body(data, *, options):
         seen['type'] = type(options); seen['inner'] = type(options['inner'])
         return None
-    body(_adata(), options=ScTidyDict(inner=ScTidyDict(x=1)))
+    body(_adata(), options=sctidy_dict(inner=sctidy_dict(x=1)))
     assert seen == {'type': dict, 'inner': dict}
+
+
+def _analysis_input():
+    rng = np.random.default_rng(3)
+    counts = rng.poisson(4, (40, 12)).astype(float)
+    a = ad.AnnData(counts, obs=pd.DataFrame(
+        {'cluster': pd.Categorical(np.tile(['a', 'b'], 20)),
+         'sample_id': pd.Categorical(np.repeat([f's{i}' for i in range(8)], 5))},
+        index=[f'c{i}' for i in range(40)]), var=pd.DataFrame(index=[f'g{i}' for i in range(12)]))
+    a.obsm['X_demo'] = rng.normal(size=(40, 2))
+    return a
+
+
+@pytest.mark.parametrize('module,function,options', [
+    ('visualization', 'summarize_expression', dict(source='X', features=['g1'], groupby='cluster')),
+    ('sample_analysis', 'summarize_composition', dict(sample_column='sample_id', groupby='cluster')),
+], ids=['summarize_expression', 'summarize_composition'])
+def test_analysis_tables_accept_wrapper_and_return_the_same_table(module, function, options):
+    import importlib
+    call = getattr(importlib.import_module(f'sctidy.{module}'), function)
+    native = call(_analysis_input(), **options)
+    wrapped = call(sctidy_object(_analysis_input()), **options)
+    assert type(wrapped) is type(native) and not isinstance(wrapped, sctidy_object)
+    pd.testing.assert_frame_equal(wrapped, native)
+
+
+def test_embedding_plots_accept_wrapper():
+    import matplotlib.pyplot as plt
+    import sctidy.visualization as vis
+    obj = sctidy_object(_analysis_input())
+    for figure in (vis.plot_embedding(obj, reduction='demo', color='cluster'),
+                   vis.plot_feature(obj, reduction='demo', source='X', feature='g1')):
+        assert not isinstance(figure, (sctidy_object, ad.AnnData))
+        plt.close('all')
+
+
+def test_pseudobulk_de_accepts_wrapper():
+    from sctidy.differential_expression import run_pseudobulk_de
+    rng = np.random.default_rng(5)
+    mu = np.tile(rng.gamma(4, 20, 60), (8, 1)); mu[4:, :10] *= 4
+    pb = ad.AnnData(rng.negative_binomial(15, 15 / (15 + mu)).astype(np.int64), obs=pd.DataFrame(
+        {'group': ['T'] * 8, 'sample_id': [f's{i}' for i in range(8)],
+         'condition': ['control'] * 4 + ['treated'] * 4, 'donor': [f'd{i}' for i in range(8)]},
+        index=[f'pb{i}' for i in range(8)]), var=pd.DataFrame(index=[f'g{i:03d}' for i in range(60)]))
+    args = dict(source='X', group='T', condition='condition', biological_unit='donor',
+                reference='control', contrast='treated')
+    native = run_pseudobulk_de(pb.copy(), **args)
+    wrapped = run_pseudobulk_de(sctidy_object(pb.copy()), **args)
+    assert type(wrapped) is type(native)
+    if isinstance(native, pd.DataFrame):
+        pd.testing.assert_frame_equal(wrapped, native)

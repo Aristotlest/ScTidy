@@ -497,8 +497,8 @@ def _check_plot(p, w, label):
         assert _hex(th.getp(('strip_background', 'facecolor'))) == w['theme']['strip_fill'][0], label
 
 
-# R output column 'gene' is the ScTidy output column 'gene_id'.
-_R_NAMES = {'gene': 'gene_id', 'p_fdr': 'fdr'}  # R column names -> ScTidy public names
+# R output column 'gene' is the scTidy output column 'gene_id'.
+_R_NAMES = {'gene': 'gene_id', 'p_fdr': 'fdr'}  # R column names -> scTidy public names
 
 
 def _check_stats(stats, w, label, *, seurat_plain):

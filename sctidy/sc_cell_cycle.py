@@ -105,14 +105,14 @@ def _seed(seed):
 
 
 def _object(data, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if type(inplace) is not bool:
         raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, ScTidyObject)
+    wrapped = isinstance(data, sctidy_object)
     adata = data.adata if wrapped else data
     import anndata as ad
     if not isinstance(adata, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _validate(adata)
     if adata.isbacked:
         raise ValueError('backed writes rejected; explicitly call to_memory() first')
@@ -274,7 +274,7 @@ def _audit(adata, operation, config, controls):
 
 
 def _write(data, adata, wrapped, inplace, frame, operation, config, controls):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     uns = _audit(adata, operation, config, controls)
     target = adata if inplace else adata.copy()
     if not inplace:
@@ -284,7 +284,7 @@ def _write(data, adata, wrapped, inplace, frame, operation, config, controls):
         target.obs[column] = frame[column].to_numpy(copy=True)
     target.uns = uns
     if wrapped:
-        return data if inplace else ScTidyObject(target, validate=False)
+        return data if inplace else sctidy_object(target, validate=False)
     return target
 
 
@@ -298,7 +298,7 @@ def add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells x features.
     source : str
         ``'X'``, ``'raw'`` or ``'layer:<key>'``; use the log-normalized source
@@ -319,7 +319,7 @@ def add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100
 
     Returns
     -------
-    AnnData or ScTidyObject with score columns in ``obs``; the drawn control
+    AnnData or sctidy_object with score columns in ``obs``; the drawn control
     features are recorded in ``uns['sctidy']['module_score']['add_module_score']``.
 
     Examples
@@ -364,7 +364,7 @@ def score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``. The return type matches the input.
+        ``AnnData`` or ``sctidy_object``. The return type matches the input.
     source : required
         ``'X'``, ``'raw'`` or ``'layer:<key>'`` (log-normalised data, as Seurat ``slot='data'``).
     species : default DEFAULT_SPECIES

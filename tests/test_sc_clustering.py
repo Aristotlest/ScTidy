@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from test_dimensionality import unchanged
 
 
@@ -73,9 +73,9 @@ class ClusteringTests(unittest.TestCase):
             unchanged(self,a,old)
 
     def test_wrapper_identity_and_overwrite(self):
-        a=fixture(); obj=ScTidyObject(a).SetIdents('reference',inplace=True)
-        b=obj.RunClustering(resolutions=(.2,),n_neighbors=5)
-        self.assertIsInstance(b,ScTidyObject)
+        a=fixture(); obj=sctidy_object(a).set_idents('reference',inplace=True)
+        b=obj.run_clustering(resolutions=(.2,),n_neighbors=5)
+        self.assertIsInstance(b,sctidy_object)
         self.assertEqual(b.adata.uns['sctidy']['defaults']['idents'],'reference')
         self.assertIs(run(obj,inplace=True),obj); self.assertIs(obj.adata,a)
         with self.assertRaises(ValueError): run(obj)

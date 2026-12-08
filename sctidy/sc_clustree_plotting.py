@@ -120,7 +120,7 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     The returned dict is the input of :func:`plot_clustree_overlay`.
     Missing assignments are rejected. library_column validates one observed
     library; omission asserts that the caller already supplied one library.
-    Cluster columns are ``<prefix><r>`` with the ScTidy resolution token ``r``
+    Cluster columns are ``<prefix><r>`` with the scTidy resolution token ``r``
     (``seurat_louvain_res_0_8`` -> 0.8; ``_api_utils.format_resolution``); other
     suffixes are ignored. The default prefix matches ``find_snn_clusters``
     algorithm 1 (Seurat default); pass e.g. ``'scanpy_leiden_res_'`` for the
@@ -129,9 +129,9 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     Parameters
     ----------
     data : required
-        In-memory AnnData or ``ScTidyObject``.
+        In-memory AnnData or ``sctidy_object``.
     prefix : default 'seurat_louvain_res_'
-        Prefix of clustering columns ``<prefix><r>`` with a ScTidy resolution token (default
+        Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
         matches ``find_snn_clusters``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy route). At
         least two are required.
     reduction : default 'umap'

@@ -1,6 +1,6 @@
 # Native clustree overlay and cell-level AUC heatmap
 
-Both interfaces accept AnnData or ScTidyObject, are read-only, use existing
+Both interfaces accept AnnData or sctidy_object, are read-only, use existing
 metadata/embeddings/activity, return one named dict, and never show or save.
 No R runtime, real research data, inference or statistical tests are involved.
 Runnable synthetic example: `examples/native_clustree_auc.py`.

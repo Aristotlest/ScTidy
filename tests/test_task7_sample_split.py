@@ -5,7 +5,7 @@ import pandas as pd
 import anndata as ad
 from scipy import sparse
 import pytest
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -95,9 +95,9 @@ def test_invalid_arguments_empty_view_backed(monkeypatch):
 
 def test_alias_and_wrapper_list():
     from sctidy.sc_sample_split import split_by_sample
-    obj=ScTidyObject(fixture())
-    children=obj.SplitBySample(sample_column='sample')
-    assert type(children) is list and all(type(c) is ScTidyObject for c in children)
+    obj=sctidy_object(fixture())
+    children=obj.split_by_sample(sample_column='sample')
+    assert type(children) is list and all(type(c) is sctidy_object for c in children)
     assert children[0].adata.obs_names.tolist() == ['c0','c2']
     children[0].adata.var['nested'].iloc[0].append(1)
     assert obj.adata.var['nested'].iloc[0] == [0]
@@ -129,7 +129,7 @@ def test_aligned_frame_metadata_preserved_and_bidirectionally_detached(wrapped, 
         [('obsm', a.obsm['meta']), ('varm', a.varm['meta'])] +
         ([('raw_attrs', a.raw.varm['meta'])] if with_raw else [])}
     raw_categories = a.raw.varm['meta']['category'].cat.categories.tolist() if with_raw else None
-    children = split(ScTidyObject(a) if wrapped else a)
+    children = split(sctidy_object(a) if wrapped else a)
     b, c = [x.adata if wrapped else x for x in children]
     def get(z):
         if path == 'raw_cells':

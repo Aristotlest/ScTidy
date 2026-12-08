@@ -62,7 +62,7 @@ def test_official_import_exact(sp,counts):
 def test_actual_r_selection_and_native_computation():
     a=expression(); before=a.copy(); s=select(a)
     assert set(s['signaling_genes'])==set((ART/'oracle-signaling.txt').read_text().splitlines())
-    # CellChat marker columns mapped to the ScTidy names on the comparison side.
+    # CellChat marker columns mapped to the scTidy names on the comparison side.
     ref=pd.read_csv(ART/'oracle-markers.tsv',sep='\t').rename(columns={'features':'gene_id','pvalues.adj':'pvalues_adj','pct.1':'pct_1','pct.2':'pct_2'})
     ref=ref.sort_values(['clusters','gene_id']).reset_index(drop=True)
     got=s['markers'].sort_values(['clusters','gene_id']).reset_index(drop=True)

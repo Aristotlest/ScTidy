@@ -17,7 +17,7 @@ R-RNG bridge). No R runtime is used.
 - Validation oracle: R 4.6.2, harmony 2.1.0, RcppArmadillo 15.8.0.1,
   OpenBLAS 0.3.34 single-threaded (`benchmarks/harmony_r/exporter.R`).
 
-Citation (2026-11-30): ScTidy Methods text cites Harmony, for both
+Citation (2026-11-30): scTidy Methods text cites Harmony, for both
 `run_harmony` backends (vendored harmonypy and this port), as (verified via
 Crossref 2026-11-30): Korsunsky I, Millard N, Fan J, et al. Fast, sensitive and
 accurate integration of single-cell data with Harmony. Nat Methods

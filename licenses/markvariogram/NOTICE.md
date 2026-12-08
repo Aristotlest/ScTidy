@@ -4,7 +4,7 @@
 mark-variogram calculation in **spatstat.explore 3.6-0**, `markcorr`, `sewsmod`,
 `edge.Trans`, and **R 4.4.3 stats**, `density.default` and `bw.nrd0`.
 These derived calculations are distributed under **GPL-2.0-or-later**; see
-GPL-2.txt. This does not relicense unrelated ScTidy modules.
+GPL-2.txt. This does not relicense unrelated scTidy modules.
 
 spatstat authors include Adrian Baddeley, Rolf Turner, Ege Rubak and contributors;
 R stats is copyright the R Core Team and contributors. See upstream sources:

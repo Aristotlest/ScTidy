@@ -17,7 +17,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.history import get_history, methods_text
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.spatial_banksy import build_banksy_matrix
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -239,11 +239,11 @@ def test_input_not_mutated_and_wrapper_passthrough():
     out.obsm['spatial'][0, 0] = -1.0
     assert (a.obs['domain'] != 'changed').all() and a.obsm['spatial'][0, 0] != -1.0
     assert 'note' not in out.uns and set(out.uns) == {'banksy', 'sctidy'}
-    obj = ScTidyObject(a.copy())
+    obj = sctidy_object(a.copy())
     snapshot = obj.adata.copy()
     wrapped = build_banksy_matrix(obj, source='X', coordinate_key='spatial', lambda_value=0.2,
                                   n_neighbors=10)
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj
     np.testing.assert_array_equal(wrapped.adata.X, build_banksy_matrix(
         a, source='X', coordinate_key='spatial', lambda_value=0.2, n_neighbors=10).X)
     assert obj.adata.shape == snapshot.shape and (obj.adata.X != snapshot.X).nnz == 0
@@ -330,7 +330,7 @@ def test_validation_errors_do_not_mutate():
     b.var_names = ['g0', 'g0_nbr_0'] + list(a.var_names[2:])
     with pytest.raises(ValueError, match='collide'):
         build_banksy_matrix(b, **ok)
-    with pytest.raises(TypeError, match='AnnData or ScTidyObject'):
+    with pytest.raises(TypeError, match='AnnData or sctidy_object'):
         build_banksy_matrix(a.X, **ok)
     with pytest.raises(TypeError):
         build_banksy_matrix(a, 'X', coordinate_key='spatial', lambda_value=0.2)  # keyword-only

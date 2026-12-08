@@ -286,7 +286,7 @@ def _check(meta, kw, w, label):
     pd.testing.assert_frame_equal(meta, before)
     faceted = 'facet_column' in kw
     # 1. p$data: counts, percentages, row order and factor levels.
-    rd = _frame(w['data']).rename(columns={'.plot_facet': 'plot_facet'})   # R name -> ScTidy name
+    rd = _frame(w['data']).rename(columns={'.plot_facet': 'plot_facet'})   # R name -> scTidy name
     t = prepared['table']
     cols = (['plot_facet'] if faceted else []) + ['group', 'cell_category', 'n', 'percentage']
     assert list(rd.columns) == cols, label

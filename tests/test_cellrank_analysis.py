@@ -20,7 +20,7 @@ STATES = {'A': ['end_A'], 'B': ['end_B']}
 def test_fate_analytic_roundtrip_facade(tmp_path):
     if importlib.util.find_spec('cellrank') is None:
         pytest.skip('optional CellRank backend is not installed')
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     a = chain(); a.obs['note'] = pd.Series([pd.NA, 'ok', 'ok', 'ok'], index=a.obs_names, dtype='string')
     out = run_cellrank_fate(a, terminal_states=STATES)
     table = out.obsm['cellrank_fate_probabilities']
@@ -30,8 +30,8 @@ def test_fate_analytic_roundtrip_facade(tmp_path):
     with pytest.raises(FileExistsError):
         run_cellrank_fate(out, terminal_states=STATES)
     run_cellrank_fate(out, terminal_states=STATES, overwrite=True)
-    wrapped = ScTidyObject(a).RunCellRankFate(terminal_states=STATES)
-    assert isinstance(wrapped, ScTidyObject)
+    wrapped = sctidy_object(a).run_cellrank_fate(terminal_states=STATES)
+    assert isinstance(wrapped, sctidy_object)
     # AnnData requires explicit opt-in for nullable string serialization.
     ad.settings.allow_write_nullable_strings = True
     try:

@@ -56,7 +56,7 @@ def test_tfidf_and_quantile_filters_are_strict():
 def test_max_markers_caps_selection_by_rank_not_the_marker_table():
     # Black-box R probe (docs/AMBIENT_RNA.md): R's fit$markersUsed lists every gene
     # with tf-idf > tfidfMin, independent of maxMarkers and soupQuantile, while the
-    # estimate changes with maxMarkers.  ScTidy reports the same full table and
+    # estimate changes with maxMarkers.  scTidy reports the same full table and
     # flags the capped, quantile-filtered subset with ``selected``.
     _, c, p = synthetic()
     full = fit(c, p, tfidf_min=.1)

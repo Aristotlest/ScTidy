@@ -75,7 +75,7 @@ def _kegg_categories():
     """Live KEGG pathway categories (BRITE br08901), the source of clusterProfiler's table.
 
     clusterProfiler 4.22 ``append_kegg_category`` downloads a table derived from the same
-    hierarchy from the YuLab server at call time; ScTidy reads br08901 from KEGG REST.
+    hierarchy from the YuLab server at call time; scTidy reads br08901 from KEGG REST.
     """
     return _kegg_get('get/br:br08901', _br08901)
 

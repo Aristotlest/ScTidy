@@ -151,7 +151,7 @@ def test_pinned_r_oracle(tmp_path,l2_norm):
     result = transfer_anchor_labels(s,labels,k_weight=8)
     for name in ['weights_exact.csv','weights.csv']:
         np.testing.assert_allclose(result['weights'].toarray(),read(name),atol=2e-10,rtol=2e-10)
-    # R's default Annoy weighting path (n.trees=100) is approximate; ScTidy
+    # R's default Annoy weighting path (n.trees=100) is approximate; scTidy
     # supports only the exact path. On this fixture Annoy finds the same
     # neighbours (same support); its float32 distances leave ~4e-8..8e-8.
     annoy = read('weights_annoy_diagnostic.csv')
@@ -238,9 +238,9 @@ def test_exact_ties_and_zero_bandwidth():
 
 
 def test_clipped_scaling_and_thin_wrapper(tmp_path):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     a,b,_ = fixture()
-    result = ScTidyObject(b).FindTransferAnchors(a, features=list(a.var_names),
+    result = sctidy_object(b).find_transfer_anchors(a, features=list(a.var_names),
         reference_source='X',query_source='X',expression_scale='LogNormalize',
         n_pcs=6,k_anchor=4,k_score=9)
     assert len(result['anchors']) > 0

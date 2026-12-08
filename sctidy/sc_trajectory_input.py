@@ -12,20 +12,20 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.single_cell import subset
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 
 def _adata(data):
-    if isinstance(data, ScTidyObject):
-        return data.adata, ScTidyObject
+    if isinstance(data, sctidy_object):
+        return data.adata, sctidy_object
     if isinstance(data, ad.AnnData):
         return data, ad.AnnData
-    raise TypeError("data must be an AnnData or ScTidyObject")
+    raise TypeError("data must be an AnnData or sctidy_object")
 
 
 def _out(data, value):
-    return ScTidyObject(value) if isinstance(data, ScTidyObject) else value
+    return sctidy_object(value) if isinstance(data, sctidy_object) else value
 
 
 def _column(adata, name, *, required=True):
@@ -179,7 +179,7 @@ def downsample_cells(data, *, groupby, target_cells=None, fraction=None,
     Parameters
     ----------
     data : required
-        Nonempty AnnData or ``ScTidyObject``.
+        Nonempty AnnData or ``sctidy_object``.
     groupby : required
         ``obs`` column of strata labels (nonblank strings or finite numbers, no missing or boolean
         values).
@@ -207,7 +207,7 @@ def downsample_cells(data, *, groupby, target_cells=None, fraction=None,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) subset to the sampled cells, with ``uns['sctidy']['sampling']``
+    AnnData (or ``sctidy_object``) subset to the sampled cells, with ``uns['sctidy']['sampling']``
     (mode, grouping, options, seed, input/output counts, per-sample quota when balanced).
 
     Examples
@@ -377,7 +377,7 @@ def build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         Count matrix: ``'X'`` or ``'layer:<name>'``; ``'raw'`` is rejected. A source registered
         with a kind other than ``counts`` is rejected.
@@ -391,7 +391,7 @@ def build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) subset to the kept genes, with the filter settings in
+    AnnData (or ``sctidy_object``) subset to the kept genes, with the filter settings in
     ``uns['sctidy']['trajectory_input']``. Raises an error if no gene passes.
 
     Examples
@@ -458,7 +458,7 @@ def prepare_trajectory_input(data, *, source, groupby, target_cells=None, fracti
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     source : required
         Count matrix: ``'X'`` or ``'layer:<name>'``.
     groupby : required
@@ -482,7 +482,7 @@ def prepare_trajectory_input(data, *, source, groupby, target_cells=None, fracti
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with sampled cells and filtered genes, and
+    AnnData (or ``sctidy_object``) with sampled cells and filtered genes, and
     ``uns['sctidy']['sampling']`` and ``uns['sctidy']['trajectory_input']`` records.
 
     Examples

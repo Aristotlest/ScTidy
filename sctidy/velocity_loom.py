@@ -1,11 +1,11 @@
-"""Read spliced/unspliced counts from existing velocyto loom files into a ScTidy object.
+"""Read spliced/unspliced counts from existing velocyto loom files into a scTidy object.
 
-For data that did not go through the ScTidy FASTQ workflow: velocyto ``run10x`` /
+For data that did not go through the scTidy FASTQ workflow: velocyto ``run10x`` /
 ``run`` output (or any loom with ``spliced`` and ``unspliced`` layers) is matched
 to the cells and genes of an object that was loaded, QC-filtered, clustered and
 embedded elsewhere (``load_10x_samples``, an h5ad, a converted Seurat object).
 Only layers are added; X, obs, var, embeddings, graphs and records are kept.
-ScTidy still does not run velocyto itself.
+scTidy still does not run velocyto itself.
 """
 from __future__ import annotations
 
@@ -192,7 +192,7 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
                                   min_cell_fraction=0.9, overwrite=False):
     """Add ``spliced``/``unspliced`` (and ``ambiguous``) count layers from velocyto loom files.
 
-    For data that was not processed by the ScTidy FASTQ workflow. Cells are matched by their bare
+    For data that was not processed by the scTidy FASTQ workflow. Cells are matched by their bare
     barcode (the last run of at least six ``ACGTN``, without the ``-1`` suffix), so ``AAACCTG-1``,
     ``S1_AAACCTG-1``, ``AAACCTG-1_S1`` and ``S1:AAACCTG-1`` all match velocyto's ``S1:AAACCTGx``;
     with several samples each loom is matched only against the cells of its sample. Genes are
@@ -204,7 +204,7 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
     Parameters
     ----------
     data : required
-        Single-cell ``ScTidyObject`` or in-memory AnnData whose cells are a subset of the loom
+        Single-cell ``sctidy_object`` or in-memory AnnData whose cells are a subset of the loom
         cells (e.g. after QC, clustering and UMAP).
     loom_files : required
         One loom path (all cells from one sample), or a mapping ``sample -> loom path`` whose keys
@@ -229,7 +229,7 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
 
     Returns
     -------
-    ``ScTidyObject`` (a new object sharing nothing mutable with the input) with integer sparse
+    ``sctidy_object`` (a new object sharing nothing mutable with the input) with integer sparse
     ``layers['spliced']``, ``layers['unspliced']`` (and ``ambiguous``), the layers registered as
     counts in ``uns['sctidy']['sources']``, and a record (loom paths, velocyto version, matched and
     missing cells/genes per sample) in ``uns['sctidy']['analyses']['velocity_loom']``.
@@ -244,7 +244,7 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
     from sctidy.single_cell import _validate
     from sctidy.velocity_analysis import _model_copy, _preparation_registry
     if not isinstance(data, ad.AnnData):
-        raise TypeError('data must be a ScTidyObject or AnnData')
+        raise TypeError('data must be a sctidy_object or AnnData')
     _validate(data)
     if data.isbacked:
         raise ValueError('backed input is unsupported; call .to_memory() first')

@@ -137,7 +137,7 @@ def sctransform_glmgampoi(adata, *, source, library_column, predictors, covariat
 
     Returns
     -------
-    One copied ``ScTidyObject`` with ``layers['sct_residuals']`` (dense) and
+    One copied ``sctidy_object`` with ``layers['sct_residuals']`` (dense) and
     ``layers['sct_corrected']`` (CSR, when requested) plus metadata under ``uns['sct_<method>']``;
     X, counts, axes and spatial metadata are preserved. Raises if the output layers or any
     ``sct_*`` metadata key already exist.
@@ -282,7 +282,7 @@ def sctransform_v2(adata, *, source, library_column, covariates, random_seed,
 
     Returns
     -------
-    One copied ``ScTidyObject`` with ``layers['sct_residuals']`` (dense) and
+    One copied ``sctidy_object`` with ``layers['sct_residuals']`` (dense) and
     ``layers['sct_corrected']`` (CSR, when requested) plus metadata under ``uns['sct_<method>']``;
     X, counts, axes and spatial metadata are preserved. Raises if the output layers or any
     ``sct_*`` metadata key already exist.
@@ -294,7 +294,7 @@ def sctransform_v2(adata, *, source, library_column, covariates, random_seed,
     """
     if sctransform_version != '0.4.3':
         raise ValueError("only sctransform_version='0.4.3' is supported (the validated R "
-                         "reference; earlier ScTidy builds labelled the same estimator '0.4.2')")
+                         "reference; earlier scTidy builds labelled the same estimator '0.4.2')")
     return _sctransform(adata, source=source, library_key=library_column,
                         covariates=covariates, seed=random_seed, min_cells=min_cells,
                         method='v2', n_cells=n_cells, n_genes=n_genes,
@@ -427,7 +427,7 @@ def sctransform_glmgampoi_offset(adata, *, source, library_column, covariates, r
 
     Returns
     -------
-    One copied ``ScTidyObject`` with ``layers['sct_residuals']`` (dense) and
+    One copied ``sctidy_object`` with ``layers['sct_residuals']`` (dense) and
     ``layers['sct_corrected']`` (CSR, when requested) plus metadata under ``uns['sct_<method>']``;
     X, counts, axes and spatial metadata are preserved. Raises if the output layers or any
     ``sct_*`` metadata key already exist.
@@ -485,7 +485,7 @@ def sctransform_nb_offset(adata, *, source, library_column, covariates, random_s
 
     Returns
     -------
-    One copied ``ScTidyObject`` with ``layers['sct_residuals']`` (dense) and
+    One copied ``sctidy_object`` with ``layers['sct_residuals']`` (dense) and
     ``layers['sct_corrected']`` (CSR, when requested) plus metadata under ``uns['sct_<method>']``;
     X, counts, axes and spatial metadata are preserved. Raises if the output layers or any
     ``sct_*`` metadata key already exist.
@@ -534,7 +534,7 @@ def sctransform_nb(adata, *, source, library_column, covariates, random_seed, mi
 
     Returns
     -------
-    One copied ``ScTidyObject`` with ``layers['sct_residuals']`` (dense) and
+    One copied ``sctidy_object`` with ``layers['sct_residuals']`` (dense) and
     ``layers['sct_corrected']`` (CSR, when requested) plus metadata under ``uns['sct_<method>']``;
     X, counts, axes and spatial metadata are preserved. Raises if the output layers or any
     ``sct_*`` metadata key already exist.
@@ -658,7 +658,7 @@ def sctransform_nb_theta_given(adata, *, source, library_column, predictors, cov
 
     Returns
     -------
-    One copied ``ScTidyObject`` with ``layers['sct_residuals']`` (dense) and
+    One copied ``sctidy_object`` with ``layers['sct_residuals']`` (dense) and
     ``layers['sct_corrected']`` (CSR, when requested) plus metadata under ``uns['sct_<method>']``;
     X, counts, axes and spatial metadata are preserved. Raises if the output layers or any
     ``sct_*`` metadata key already exist.

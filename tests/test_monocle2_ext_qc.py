@@ -1,4 +1,4 @@
-"""ScTidy extension (not Monocle 2): trajectory diagnostics. Synthetic data, no R oracle."""
+"""scTidy extension (not Monocle 2): trajectory diagnostics. Synthetic data, no R oracle."""
 import copy
 
 import numpy as np

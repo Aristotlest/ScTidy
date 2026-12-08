@@ -1,4 +1,4 @@
-"""ScTidy: tidy scientific analysis facades for native AnnData workflows.
+"""scTidy: tidy scientific analysis facades for native AnnData workflows.
 
 The package itself is lightweight. Mainline functions are lazy exports, so
 ``import sctidy as st`` gives one entry point (``st.normalize_log1p(...)``),
@@ -6,12 +6,12 @@ while ``from sctidy import <submodule>`` still imports submodules explicitly;
 heavy scientific dependencies load only when a name is first used.
 """
 
-__version__ = '0.3.3'
+__version__ = '0.4.0'
 
 # Single entry point for the documented mainline; every name resolves lazily.
 _LAZY_EXPORTS = {
-    'ScTidyObject': 'sctidy.sc_tidy_object',
-    'ScTidyDict': 'sctidy.sc_tidy_dict',
+    'sctidy_object': 'sctidy.sc_tidy_object',
+    'sctidy_dict': 'sctidy.sc_tidy_dict',
     # Object input/output
     'run_omics_workflow': 'sctidy.fastq_workflow',
     'run_omics_workflow_batch': 'sctidy.fastq_workflow',

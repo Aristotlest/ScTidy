@@ -42,13 +42,13 @@ unchanged under R 4.6.2 with Seurat 6.0.1, destiny 3.28.0, ComplexHeatmap
 Citation (2026-11-30): the upstream Seurat DESCRIPTION files
 (`UPSTREAM-DESCRIPTION`, `../seurat/INSTALLED-DESCRIPTION`; both retained
 unmodified) cite the 2020 bioRxiv preprint doi:10.1101/2020.10.12.335331.
-ScTidy Methods text cites its journal version instead (verified via Crossref
+scTidy Methods text cites its journal version instead (verified via Crossref
 2026-11-30): Hao Y, Hao S, Andersen-Nissen E, et al. Integrated analysis of
 multimodal single-cell data. Cell 184:3573-3587.e29 (2021).
 doi:10.1016/j.cell.2021.04.048.
 
 Citation (2026-11-30, continued): the other three Seurat references cited by the
-upstream DESCRIPTION files are given in ScTidy Methods text in full (verified via
+upstream DESCRIPTION files are given in scTidy Methods text in full (verified via
 Crossref 2026-11-30): Satija R, Farrell JA, Gennert D, et al. Spatial
 reconstruction of single-cell gene expression data. Nat Biotechnol 33:495-502
 (2015). doi:10.1038/nbt.3192. Macosko EZ, Basu A, Satija R, et al. Highly

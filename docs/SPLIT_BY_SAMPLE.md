@@ -6,11 +6,11 @@ items = split_by_sample(parent, sample_column='sample', missing='error')
 sample_b = items[0]
 sample_a = items[1]
 labels = [item.obs['sample'].iloc[0] for item in items]
-# ScTidyObject: items = obj.SplitBySample(sample_column='sample')
+# sctidy_object: items = obj.split_by_sample(sample_column='sample')
 # labels = [item.adata.obs['sample'].iloc[0] for item in items]
 ```
 
-Returns a real Python list. AnnData input gives AnnData elements; wrapper input gives ScTidyObject elements of the same class. Items are ordered by first appearance of each sample. Each child object keeps the parent's cell order, the original sample column, all metadata and unused categorical levels. Categories that do not occur produce no object. X, layers, the raw object's own feature axis, sliced obsm/varm and the exactly induced obsp are kept.
+Returns a real Python list. AnnData input gives AnnData elements; wrapper input gives sctidy_object elements of the same class. Items are ordered by first appearance of each sample. Each child object keeps the parent's cell order, the original sample column, all metadata and unused categorical levels. Categories that do not occur produce no object. X, layers, the raw object's own feature axis, sliced obsm/varm and the exactly induced obsp are kept.
 
 Signature `split_by_sample(data, *, sample_column, missing='error')`. You must give the name of an existing obs column. Only missing='error' is supported. Missing values, blank labels, bool, non-finite numbers and unsupported types raise an error; empty input raises an error. Strings and finite real numbers are grouped by their actual Python scalar type and value, so 1, 1.0 and '1' are not merged. Type conversions that pandas made before the call cannot be undone. Views return independent in-memory objects. Backed objects are rejected explicitly; call to_memory() yourself first.
 
@@ -24,7 +24,7 @@ A complete small synthetic example is in `examples/split_by_sample_workflow.ipyn
 from sctidy.sc_sample_split import split_by_ident, rename_cells_to_barcode, remove_cell_prefix
 samples = split_by_ident(parent, source='layer:counts', identity_column='sample_id', species='human',
                          keep_metadata_columns=['celltype'])
-# {'S1': AnnData, 'S2': AnnData, ...}; ScTidyObject: obj.SplitByIdent(source='layer:counts')
+# {'S1': AnnData, 'S2': AnnData, ...}; sctidy_object: obj.split_by_ident(source='layer:counts')
 ```
 
 This entry point reproduces `r_scripts/split_seurat_by_ident.R` with `run_qc = FALSE` (default) and `run_qc = TRUE`. It is separate from `split_by_sample` and does not change that function's semantics.

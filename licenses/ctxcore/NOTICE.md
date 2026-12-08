@@ -10,7 +10,7 @@ wrappers) is a native port of the ctxcore pieces listed below.
   (`ctxcore-0.2.0.dist-info/LICENSE.txt`, SHA-256
   `480cf3b68c7be050bd59d28f5f7b67cd6c837001411dd087a4858273d167c7c6`). No "or later"
   grant was found, so the derived module is treated as GPL-3.0-only inside the
-  GPL-3.0-or-later ScTidy distribution.
+  GPL-3.0-or-later scTidy distribution.
 
 Ported (SHA-256 of the installed upstream files):
 

@@ -16,7 +16,7 @@ from scipy import sparse
 
 from sctidy.history import get_history, methods_text
 from sctidy.sc_cnv import run_infercnv, score_cnv, score_ithcna, score_ithgex
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 needs_infercnvpy = pytest.mark.skipif(importlib.util.find_spec('infercnvpy') is None,
@@ -224,10 +224,10 @@ def test_default_copy_inplace_and_wrapper_passthrough():
     scored = score_cnv(out, groupby='cluster')
     assert 'cnv_score' not in out.obs
     _assert_same_sparse(out.obsm['X_cnv'], snapshot.obsm['X_cnv'])
-    obj = ScTidyObject(a.copy())
+    obj = sctidy_object(a.copy())
     wrapped = _quiet(run_infercnv, obj, reference_column='cell_type',
                      reference_categories=['T', 'B'], window_size=20, step=5)
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj
     _assert_same_sparse(wrapped.adata.obsm['X_cnv'], out.obsm['X_cnv'])
     assert 'X_cnv' not in obj.adata.obsm
     same = _quiet(run_infercnv, obj, reference_column='cell_type', reference_categories=['T', 'B'],
@@ -236,7 +236,7 @@ def test_default_copy_inplace_and_wrapper_passthrough():
     obj.adata.obs['cluster'] = out.obs['cluster'].to_numpy()
     for function, key in ((score_cnv, 'cnv_score'), (score_ithcna, 'ithcna'), (score_ithgex, 'ithgex')):
         result = function(obj, groupby='cluster')
-        assert isinstance(result, ScTidyObject) and key not in obj.adata.obs
+        assert isinstance(result, sctidy_object) and key not in obj.adata.obs
         np.testing.assert_array_equal(result.adata.obs[key], function(out, groupby='cluster').obs[key])
         assert function(obj, groupby='cluster', inplace=True) is obj and key in obj.adata.obs
     assert scored.obs['cnv_score'].nunique() == 2
@@ -338,7 +338,7 @@ def test_validation_errors_do_not_mutate():
         run_infercnv(b, source='raw', calculate_gene_values=True)
     with pytest.raises(ValueError, match='view inplace'):
         run_infercnv(a[:10], inplace=True)
-    with pytest.raises(TypeError, match='AnnData or ScTidyObject'):
+    with pytest.raises(TypeError, match='AnnData or sctidy_object'):
         run_infercnv(a.X)
     out = _quiet(run_infercnv, a, window_size=20, step=5)
     out.obs['cluster'] = 'one'

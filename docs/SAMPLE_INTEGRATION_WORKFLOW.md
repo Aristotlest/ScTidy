@@ -3,7 +3,7 @@
 `sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, which mirrors the R
 helper `run_seurat_integration()` (`run_seurat_integration.R`), and `run_samples_clustering`, whose
 `method='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
-`method='scanpy'` route runs `sc_clustering.run_clustering`. Each wrapper only calls existing public ScTidy functions with fixed
+`method='scanpy'` route runs `sc_clustering.run_clustering`. Each wrapper only calls existing public scTidy functions with fixed
 arguments; no step is reimplemented, so the numerical behaviour and validation status of every step is
 that of the underlying function (see [VALIDATION.md](VALIDATION.md)). The wrappers themselves have not
 been compared end to end with the R scripts.
@@ -16,7 +16,7 @@ to `run_samples_integration`.
 from sctidy.sc_doublets import remove_doublets_scdblfinder
 from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
 
-cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # ScTidyDict
+cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # sctidy_dict
 adata = run_samples_integration(cleaned, source='layer:counts')
 adata = run_samples_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
 # Scanpy route: neighbours, Leiden and UMAP from sc_clustering.run_clustering
@@ -25,7 +25,7 @@ adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resoluti
 
 ## `run_samples_integration`
 
-| Step | R script | ScTidy call |
+| Step | R script | scTidy call |
 |---|---|---|
 | merge | `merge(add.cell.ids = names)` | mapping input is concatenated; cell names become `<sample>_<cell>` with more than one sample; the key is written to `batch_column` |
 | `pct_mt` (only if absent) | `PercentageFeatureSet(pattern = mitochondrial_pattern)` | 100 x matched / total counts of `source` (Python `re.search`; NaN at zero totals) |
@@ -40,20 +40,20 @@ adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resoluti
 
 Differences from the R script:
 
-- PCA uses ScTidy `run_pca` (an exact decomposition), not irlba; PCs agree up to sign and solver
+- PCA uses scTidy `run_pca` (an exact decomposition), not irlba; PCs agree up to sign and solver
   tolerance, not bitwise.
 - Harmony reads the PCA embedding directly; the R script's layer splitting and `JoinLayers`
   bookkeeping have no AnnData equivalent.
 - Cell-cycle score columns are named `S_Score`/`G2M_Score` (R `S.Score`/`G2M.Score`).
 - `mitochondrial_pattern` is a Python regular expression.
 - The R script's optional scDblFinder step is not part of the wrapper (removed 2026-12-07): call
-  `remove_doublets_scdblfinder` on the samples first and pass its `ScTidyDict`. The former
+  `remove_doublets_scdblfinder` on the samples first and pass its `sctidy_dict`. The former
   `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError`.
 - Nothing is saved and no plots are drawn.
 
 ## `run_samples_clustering`
 
-The Python name was `run_seurat_clustering` up to ScTidy 0.3.3; it was renamed (2026-12-08) when
+The Python name was `run_seurat_clustering` up to scTidy 0.3.3; it was renamed (2026-12-08) when
 the Scanpy route was added, and the old name was removed.
 
 ### `method='seurat'` (default)
@@ -70,8 +70,8 @@ the R script), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4, Seurat `RunLei
 leidenbase; needs leidenalg). Label columns use the `find_snn_clusters` names
 `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>` (e.g. `seurat_louvain_res_0_5`) rather than R
 `RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
-identity is stored as the ScTidy default (`uns['sctidy']['defaults']['idents']`, see
-`ScTidyObject.SetIdents`). As after `FindClusters` it is the last resolution, or the
+identity is stored as the scTidy default (`uns['sctidy']['defaults']['idents']`, see
+`sctidy_object.set_idents`). As after `FindClusters` it is the last resolution, or the
 `default_resolution` column; a `default_resolution` that matches no resolution warns, as in R.
 
 The kNN search is exact (Seurat `nn.method = 'rann'`); UMAP coordinates are computed with umap-learn

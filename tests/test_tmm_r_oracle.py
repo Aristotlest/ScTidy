@@ -16,7 +16,7 @@ R 4.6.2) on fixed-seed synthetic gene x sample integer counts:
 
 Normalisation factors are compared with ``rtol=1e-10, atol=1e-12``. The
 automatic reference choice is checked through R alone: R's factors with the
-reference ScTidy chose (``refColumn``) must equal R's automatic factors
+reference scTidy chose (``refColumn``) must equal R's automatic factors
 bitwise. Runs whenever the reference Rscript exists (also under
 ``SCTIDY_RUN_R_ORACLES=1``); ``SCTIDY_SKIP_R_ORACLES=1`` or a missing Rscript
 skips it. Synthetic data only.
@@ -91,7 +91,7 @@ for (nm in names(cases)) {
                doWeighting = cc$do_weighting, Acutoff = cc$a_cutoff)
   if (!is.null(cc$ref)) args$refColumn <- cc$ref
   sctidy_out(nm, do.call(calcNormFactors, args))
-  # Same call with the reference column ScTidy chose (1-based).
+  # Same call with the reference column scTidy chose (1-based).
   args$refColumn <- cc$py_ref
   sctidy_out(paste0(nm, "__py_ref"), do.call(calcNormFactors, args))
 }
@@ -134,7 +134,7 @@ def test_tmm_factors_match_edger(oracle, name):
 
 @pytest.mark.parametrize('name', [n for n, case in CASES.items() if case[2] is None])
 def test_automatic_reference_matches_edger(oracle, name):
-    # R with refColumn = ScTidy's automatic choice reproduces R's automatic factors bitwise.
+    # R with refColumn = scTidy's automatic choice reproduces R's automatic factors bitwise.
     _oracle.compare(f'{name} refColumn', _oracle.to_float(oracle.outputs[f'{name}__py_ref']),
                     oracle.outputs[name], exact=True)
 

@@ -7,7 +7,7 @@ from scipy import sparse
 from pandas.testing import assert_frame_equal
 
 from sctidy import sc_label_prediction as lp
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -200,10 +200,10 @@ def test_protection_overwrite_and_wrapper():
     b.uns['sctidy'] = {'defaults': {'idents': 'label_prediction_winning_label'}}
     with pytest.raises(ValueError): lp.apply_cell_label_prediction(b, table, overwrite=True)
     del b.uns['sctidy']; del b.obs['label_prediction_winning_label']
-    wrapper = ScTidyObject(b)
-    assert_frame_equal(table, wrapper.PredictCellLabels(a, label_column='label', reference_source='X',
+    wrapper = sctidy_object(b)
+    assert_frame_equal(table, wrapper.predict_cell_labels(a, label_column='label', reference_source='X',
         query_source='X', same_scale=True, scale_description='shared signed linear units', n_components=1, n_neighbors=1))
-    assert isinstance(wrapper.ApplyCellLabelPrediction(table), ScTidyObject)
+    assert isinstance(wrapper.apply_cell_label_prediction(table), sctidy_object)
     assert not hasattr(lp, 'PredictCellLabels') and not hasattr(lp, 'ApplyCellLabelPrediction')
     with pytest.raises(ValueError): lp.apply_cell_label_prediction(b[:], table, inplace=True)
     b.obs['obs_id'] = b.obs_names

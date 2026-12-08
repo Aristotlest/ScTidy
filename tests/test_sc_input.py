@@ -11,7 +11,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.object_io import create_sc_object
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_input import check_sc_input
 
 
@@ -47,7 +47,7 @@ def test_alias_method_empty_schema_and_complete_immutability(capsys):
     with warnings.catch_warnings(record=True) as caught:
         native = check_sc_input(obj.adata, **CONTEXT)
         pd.testing.assert_frame_equal(native, check_sc_input(obj, **CONTEXT))
-        pd.testing.assert_frame_equal(native, obj.CheckScInput(**CONTEXT))
+        pd.testing.assert_frame_equal(native, obj.check_sc_input(**CONTEXT))
     assert not caught and capsys.readouterr().out == ''
     assert native.empty and type(native) is pd.DataFrame
     assert list(native) == ['severity', 'check', 'message', 'n_affected']

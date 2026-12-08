@@ -1,6 +1,6 @@
 """Strict table boundary around pySCENIC-compatible cisTarget operations.
 
-Runs ScTidy's native ports of pySCENIC 0.12.1/ctxcore 0.2.0
+Runs scTidy's native ports of pySCENIC 0.12.1/ctxcore 0.2.0
 (sctidy._pyscenic_native, sctidy._ctxcore_native) in the current process; no
 pySCENIC, ctxcore or Dask import. pyarrow is needed to read Feather rankings.
 No resource discovery, downloads, expression transformation, external pickle

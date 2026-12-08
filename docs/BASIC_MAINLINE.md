@@ -6,7 +6,7 @@ in under a minute and every output is already saved in the file.
 
 To run it yourself:
 
-1. install ScTidy ([README](../README.md#install));
+1. install scTidy ([README](../README.md#install));
 2. open the notebook in Jupyter;
 3. run the cells from top to bottom.
 
@@ -36,7 +36,7 @@ quality or behaviour on real data.
 | 8 | `find_all_markers` | one marker table for all clusters | the top genes of each cluster |
 | 9 | `prepare_seurat_dotplot`, `plot_dotplot` | a dot-plot table and the figure | average expression and percent expressing |
 | 10 | `methods_text` | a Methods paragraph and reference list | that parameters match the calls you made |
-| 11 | `ScTidyObject.count` | a table of cell counts per sample and cluster | the tidy-verb interface |
+| 11 | `sctidy_object.count` | a table of cell counts per sample and cluster | the tidy-verb interface |
 
 ## Choices worth knowing
 
@@ -49,7 +49,7 @@ reproducible. On real data, leave `fixed_thresholds=None` and `run_qc_report`
 uses 4 median absolute deviations (`n_mads=4`) per sample.
 
 **Doublets.** The demo uses Scrublet because the synthetic gene space is small
-(80 genes, hence `n_prin_comps=5`). ScTidy also provides the scDblFinder-style
+(80 genes, hence `n_prin_comps=5`). scTidy also provides the scDblFinder-style
 model; compare [SCRUBLET.md](SCRUBLET.md) and [SCDBLFINDER.md](SCDBLFINDER.md).
 
 **Integration.** Harmony corrects only the PCA embedding
@@ -104,7 +104,7 @@ import sctidy as st
 samples = st.load_10x_samples(
     st.find_10x_sample_paths('data'),
     species='human',
-)  # {sample_id: ScTidyObject}; obj.adata is the AnnData
+)  # {sample_id: sctidy_object}; obj.adata is the AnnData
 ```
 
 See [README](../README.md#quick-start) for the one-sample and multi-sample

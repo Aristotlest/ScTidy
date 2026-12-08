@@ -7,7 +7,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import io, sparse
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.single_cell import _copy_metadata
 from sctidy._threads import single_threaded
 from sctidy._species import DEFAULT_SPECIES
@@ -80,7 +80,7 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
     Embeddings and missing-UMAP warnings follow the Seurat defaults of
     ``read_sc_object``; each missing-UMAP warning/report identifies the source
     file and object. Every selected object must be a Seurat object.
-    ``rename_columns=True`` (default) renames metadata columns to ScTidy names
+    ``rename_columns=True`` (default) renames metadata columns to scTidy names
     as in ``read_sc_object``, with one ColumnsRenamedWarning for the whole read;
     ``rename_columns=False`` applies only ``'.'`` -> ``'_'`` as there.
 
@@ -114,12 +114,12 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
     timeout : default 120
         Positive finite timeout in seconds for each R call.
     rename_columns : default True
-        Bool; rename metadata columns to ScTidy names as in ``read_sc_object`` (one
+        Bool; rename metadata columns to scTidy names as in ``read_sc_object`` (one
         ``ColumnsRenamedWarning`` for the whole read); ``False`` applies only ``'.'`` -> ``'_'``.
 
     Returns
     -------
-    ``dict`` mapping output key -> ``ScTidyObject``; each object records its batch selection in
+    ``dict`` mapping output key -> ``sctidy_object``; each object records its batch selection in
     ``uns['sctidy']['import']['batch_selection']``.
 
     Examples
@@ -172,7 +172,7 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
                 'key': key, 'available': info['names'], 'ignored': info['ignored'],
                 'selected': list(dict.fromkeys(catalog[k][1] for k in selected
                                                 if catalog[k][0] == path))}
-            result[key] = ScTidyObject(a)
+            result[key] = sctidy_object(a)
         except Exception as exc:
             raise RuntimeError(f'Seurat batch import failed for file {str(path)!r}, object {name!r} '
                                f'(key {key!r}): {exc}') from exc
@@ -410,7 +410,7 @@ def find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto',
 
     Returns
     -------
-    ``ScTidyDict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID
+    ``sctidy_dict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID
     (code point order); each path can be passed to ``read_sc_object`` or ``load_10x_samples``.
 
     Examples
@@ -447,8 +447,8 @@ def find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto',
                          f'unlabelled matrices); check the folders or use pattern to skip them')
     if not found:
         raise ValueError(f"no 10x samples found in {root} (matrix={matrix!r}, layout={layout!r})")
-    from sctidy.sc_tidy_dict import ScTidyDict
-    return ScTidyDict((k, str(found[k])) for k in sorted(found))
+    from sctidy.sc_tidy_dict import sctidy_dict
+    return sctidy_dict((k, str(found[k])) for k in sorted(found))
 
 
 def _r_make_unique(names):
@@ -549,12 +549,12 @@ def load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES
     add_qc_metrics : default True
         Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with ``add_qc_metrics``.
     return_type : default 'object'
-        ``'object'`` wraps each sample in a ``ScTidyObject``; ``'anndata'`` returns the ``AnnData``
-        objects themselves.
+        ``'object'`` wraps each sample in a ``sctidy_object``; ``'anndata'`` returns the
+        ``AnnData`` objects themselves.
 
     Returns
     -------
-    ``ScTidyDict`` mapping sample ID -> ``ScTidyObject`` (default) or ``AnnData`` (cells x genes,
+    ``sctidy_dict`` mapping sample ID -> ``sctidy_object`` (default) or ``AnnData`` (cells x genes,
     input order), with raw counts in ``X`` and ``layers['counts']`` (sparse) and obs
     ``sample_column``, ``nCount_RNA``, ``nFeature_RNA`` (plus the three percentages when
     ``add_qc_metrics=True``); ``uns['sctidy']['import']`` records the directory, ``matrix``,
@@ -652,17 +652,17 @@ def load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES
         if add_qc_metrics:
             a = _add_qc_metrics(a, source='layer:counts', species=species)
         out[sample_id] = a
-    from sctidy.sc_tidy_dict import ScTidyDict
+    from sctidy.sc_tidy_dict import sctidy_dict
     if return_type == 'object':
-        from sctidy.sc_tidy_object import ScTidyObject
-        out = {sample_id: ScTidyObject(a) for sample_id, a in out.items()}
-    return ScTidyDict(out)
+        from sctidy.sc_tidy_object import sctidy_object
+        out = {sample_id: sctidy_object(a) for sample_id, a in out.items()}
+    return sctidy_dict(out)
 
 
 @single_threaded
 def create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None,
                      data_type='single_cell', value_type=None):
-    """Create a ScTidyObject from an obs-by-feature matrix.
+    """Create a sctidy_object from an obs-by-feature matrix.
 
     data_type='single_cell' (default): ``counts`` are raw cell-by-feature
     counts (``value_type`` must stay None). data_type='bulk': ``counts`` is a
@@ -694,7 +694,7 @@ def create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=No
 
     Returns
     -------
-    ``ScTidyObject``. Bulk objects record ``data_type`` and ``value_type`` in ``uns['sctidy']``;
+    ``sctidy_object``. Bulk objects record ``data_type`` and ``value_type`` in ``uns['sctidy']``;
     bulk counts are also stored in ``layers['counts']``.
 
     Examples
@@ -732,7 +732,7 @@ def create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=No
     a.layers['counts'] = a.X.copy()
     a.uns['sctidy'] = {'sources': {'X': {'kind': 'counts'}, 'layer:counts': {'kind': 'counts'}},
                        'defaults': {'source': 'layer:counts'}, 'schema_version': '1.0'}
-    return ScTidyObject(a)
+    return sctidy_object(a)
 
 def _create_bulk(values, *, obs, var, obs_ids, feature_ids, value_type):
     _check_value_type(value_type)
@@ -774,7 +774,7 @@ def _manifest(a, source_kind=None, fmt='h5ad'):
         old=src.get('X',{}).get('kind') if isinstance(src.get('X',{}),dict) else None
         if old is not None and old != 'unknown' and old != source_kind: raise ValueError('source_kind conflicts with registered X kind')
         src['X']={'kind':source_kind}; r['sources']=src; r.setdefault('defaults',{}).setdefault('source','X'); r.setdefault('schema_version','1.0'); r.setdefault('import',{})['format']=fmt; a.uns['sctidy']=r
-    return ScTidyObject(a)
+    return sctidy_object(a)
 
 def _read_table(path):
     sep='\t' if '.tsv' in str(path).lower() else ','
@@ -882,7 +882,7 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
                 _check_counts(a.X)
                 if not a.var_names.is_unique: raise ValueError('duplicate 10x feature IDs')
                 a.layers['counts']=a.X; a.uns['sctidy']={'sources':{'X':{'kind':'counts'},'layer:counts':{'kind':'counts'}},'defaults':{'source':'layer:counts'},'schema_version':'1.0','import':{'format':'10x-h5'}}
-                return ScTidyObject(a)
+                return sctidy_object(a)
             mats=list(p.glob('matrix.mtx*')); feats=list(p.glob('features.tsv*'))+list(p.glob('genes.tsv*')); bars=list(p.glob('barcodes.tsv*'))
             if len(mats)!=1 or len(feats)!=1 or len(bars)!=1: raise ValueError('directory must contain exactly one complete MTX set')
             mp,fp,bp=mats[0],feats[0],bars[0]; orientation='features_by_cells'
@@ -914,7 +914,7 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
             a.layers['counts']=a.X
             a.uns['sctidy']['sources']['layer:counts']={'kind':'counts'}
             a.uns['sctidy']['defaults']['source']='layer:counts'
-        return ScTidyObject(a)
+        return sctidy_object(a)
     raise ValueError(f'unsupported format {format!r}')
 
 
@@ -925,7 +925,7 @@ BULK_ORIENTATIONS = ('genes_by_samples', 'samples_by_genes')
 
 
 def read_h5ad_dict(directory):
-    """Reads a directory written by ``ScTidyDict.write_h5ad`` back into a dict of objects.
+    """Reads a directory written by ``sctidy_dict.write_h5ad`` back into a dict of objects.
 
     Parameters
     ----------
@@ -934,7 +934,7 @@ def read_h5ad_dict(directory):
 
     Returns
     -------
-    ``ScTidyDict`` ``{key: ScTidyObject}`` in the saved key order.
+    ``sctidy_dict`` ``{key: sctidy_object}`` in the saved key order.
 
     Examples
     --------
@@ -942,9 +942,9 @@ def read_h5ad_dict(directory):
     >>> samples = read_h5ad_dict('samples_h5ad')
     """
     from sctidy._h5ad_io import read_dict_manifest
-    from sctidy.sc_tidy_dict import ScTidyDict
+    from sctidy.sc_tidy_dict import sctidy_dict
     keys, paths = read_dict_manifest(directory)
-    return ScTidyDict((key, _manifest(ad.read_h5ad(paths[key]))) for key in keys)
+    return sctidy_dict((key, _manifest(ad.read_h5ad(paths[key]))) for key in keys)
 
 
 @single_threaded
@@ -954,7 +954,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
                    counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None,
                    feature_policy=None, value_type=None, samples=None, gene_column=None,
                    rename_columns=True, **platform_options):
-    """Read one single-cell, spatial or bulk input into one ScTidyObject.
+    """Read one single-cell, spatial or bulk input into one sctidy_object.
 
     data_type
         'single_cell' (default): h5ad, 10x H5/MTX, MTX, CSV/TSV matrices and
@@ -995,7 +995,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
 
     Column names
         ``rename_columns=True`` (default) renames obs/var metadata columns to
-        ScTidy names (``column_names.standardize_column_names``): ``'.'`` ->
+        scTidy names (``column_names.standardize_column_names``): ``'.'`` ->
         ``'_'`` (``percent.mt`` -> ``pct_mt``), Seurat ``RNA_snn_res.0.5`` ->
         ``seurat_louvain_res_0_5`` (algorithm inferred), scanpy ``leiden`` ->
         ``scanpy_leiden_res_{r}``, scanpy cell QC (``total_counts`` ->
@@ -1077,7 +1077,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         Bulk ``genes_by_samples`` tables only: gene ID column; other text columns become ``var``
         annotations.
     rename_columns : default True
-        Bool; ``True`` renames obs/var columns to ScTidy names via ``standardize_column_names``
+        Bool; ``True`` renames obs/var columns to scTidy names via ``standardize_column_names``
         (Seurat/scanpy QC, cluster, cell-cycle and Scrublet names) with one
         ``ColumnsRenamedWarning`` and a record in ``uns['sctidy']['import']['renamed_columns']``;
         ``False`` only replaces ``'.'`` with ``'_'``.
@@ -1087,7 +1087,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
 
     Returns
     -------
-    ``ScTidyObject``.
+    ``sctidy_object``.
 
     Examples
     --------
@@ -1155,7 +1155,7 @@ def _read_object(path, *, data_type, format, object_name, assay, source_kind, rs
     # Lazy imports avoid the spatial_io -> object_io dependency cycle.
     from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
     readers = {'visium': read_visium, 'visium_hd': read_visium_hd, 'stereoseq': read_stereoseq}
-    return ScTidyObject(readers[data_type](p, **platform_options))
+    return sctidy_object(readers[data_type](p, **platform_options))
 
 
 def _reject(arguments, owner, data_type):
@@ -1263,7 +1263,7 @@ def _bulk_object(values, sample_ids, gene_ids, value_type, *, obs=None, var=None
                        'sources': sources, 'defaults': {'source': default}}
     if fmt is not None:
         a.uns['sctidy']['import'] = {'format': fmt}
-    return ScTidyObject(a)
+    return sctidy_object(a)
 
 
 def _numeric(column):

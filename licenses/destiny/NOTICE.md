@@ -11,7 +11,7 @@ distance definitions). No R runtime is used.
   `UPSTREAM-DESCRIPTION`). The full GNU GPL version 3 text is in `COPYING`.
 - The derived module is distributed under GPL version 3 terms. R's `GPL-3` field
   does not by itself grant "or later" permission, so this module is treated as
-  GPL-3.0-only inside the GPL-3.0-or-later ScTidy distribution.
+  GPL-3.0-only inside the GPL-3.0-or-later scTidy distribution.
 
 Source evidence: the installed package at
 `<sctidy env>/lib/R/library/destiny` (DESCRIPTION SHA-256
@@ -22,7 +22,7 @@ This notice is not a legal opinion.
 unchanged under R 4.6.2 with Seurat 6.0.1, destiny 3.28.0, ComplexHeatmap
 2.30.0, circlize 0.4.18 and colorspace 2.1.4.
 
-Citation (2026-11-30): ScTidy Methods text cites (verified via Crossref 2026-11-30):
+Citation (2026-11-30): scTidy Methods text cites (verified via Crossref 2026-11-30):
 Angerer P, Haghverdi L, Büttner M, et al. destiny: diffusion maps for
 large-scale single-cell data in R. Bioinformatics 32:1241-1243 (2016).
 doi:10.1093/bioinformatics/btv715.

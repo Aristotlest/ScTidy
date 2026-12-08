@@ -45,13 +45,13 @@ def _prepare(data, pseudotime_column, groupby, sample_column, group_order):
         metadata = data
     else:
         import anndata as ad
-        from sctidy.sc_tidy_object import ScTidyObject
-        if isinstance(data, ScTidyObject):
+        from sctidy.sc_tidy_object import sctidy_object
+        if isinstance(data, sctidy_object):
             metadata = data.meta
         elif isinstance(data, ad.AnnData):
             metadata = data.obs
         else:
-            raise TypeError('data must be a DataFrame, AnnData or ScTidyObject')
+            raise TypeError('data must be a DataFrame, AnnData or sctidy_object')
     if not metadata.columns.is_unique:
         raise ValueError('metadata columns must be unique')
     if not metadata.index.is_unique or any(not isinstance(v, str) or not v.strip() for v in metadata.index):
@@ -287,7 +287,7 @@ def select_pseudotime_composition_bins(data, *, pseudotime_column, groupby,
     Parameters
     ----------
     data : required
-        Barcode-indexed metadata DataFrame, AnnData (``obs``) or ``ScTidyObject`` (``meta``); not
+        Barcode-indexed metadata DataFrame, AnnData (``obs``) or ``sctidy_object`` (``meta``); not
         modified.
     pseudotime_column : required
         Real numeric (non-boolean) metadata column of pseudotime.
@@ -412,7 +412,7 @@ def compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, g
     Parameters
     ----------
     data : required
-        Barcode-indexed metadata DataFrame, AnnData or ``ScTidyObject``.
+        Barcode-indexed metadata DataFrame, AnnData or ``sctidy_object``.
     pseudotime_column : required
         Numeric metadata column of pseudotime.
     groupby : required
@@ -473,7 +473,7 @@ def apply_pseudotime_composition_bins(data, *, binning, pseudotime_column, group
     Parameters
     ----------
     data : required
-        Barcode-indexed metadata DataFrame, AnnData or ``ScTidyObject``.
+        Barcode-indexed metadata DataFrame, AnnData or ``sctidy_object``.
     binning : required
         Specification dict from a selector result (``result['binning']``).
     pseudotime_column : required

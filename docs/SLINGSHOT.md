@@ -4,13 +4,13 @@
 
 Street K, Risso D, Fletcher RB, Das D, Ngai J, Yosef N, Purdom E, Dudoit S. Slingshot: cell lineage and pseudotime inference for single-cell transcriptomics. BMC Genomics 19, 477 (2018). doi:10.1186/s12864-018-4772-0
 
-The Methods text cites this reference for `run_slingshot` (`_methods_registry.REFERENCES['slingshot_street2018']`). Metadata verified with Crossref (`https://api.crossref.org/works/10.1186/s12864-018-4772-0`) on 2026-11-29: title, journal, volume 19, issue 1, article 477, published 2018-06-19, and the eight authors above. ScTidy runs the Python re-implementation pyslingshot, not the R/Bioconductor package of this paper; results are not those of R slingshot.
+The Methods text cites this reference for `run_slingshot` (`_methods_registry.REFERENCES['slingshot_street2018']`). Metadata verified with Crossref (`https://api.crossref.org/works/10.1186/s12864-018-4772-0`) on 2026-11-29: title, journal, volume 19, issue 1, article 477, published 2018-06-19, and the eight authors above. scTidy runs the Python re-implementation pyslingshot, not the R/Bioconductor package of this paper; results are not those of R slingshot.
 
 ## Overview
 
 `sc_slingshot` wraps pinned copies of:
 - pyslingshot 0.2.0 (`sctidy/_vendor/slingshot`): `slingshot.py`, `lineage.py`, `util.py`. The distribution declares MIT in its metadata but ships no licence text; the MIT text in the vendored LICENSE names the upstream author and is marked as not an upstream file.
-- pcurvepy2 0.2.1 (`sctidy/_vendor/pcurvepy2`): `pcurve.py`, the principal curves used by pyslingshot. The distribution ships a GPL-3.0 licence file while its metadata says MIT; ScTidy treats it as GPL-3.0, which is compatible with ScTidy's GPL-3.0-or-later.
+- pcurvepy2 0.2.1 (`sctidy/_vendor/pcurvepy2`): `pcurve.py`, the principal curves used by pyslingshot. The distribution ships a GPL-3.0 licence file while its metadata says MIT; scTidy treats it as GPL-3.0, which is compatible with scTidy's GPL-3.0-or-later.
 
 Each directory has the upstream LICENSE handling described above, a NOTICE, the upstream METADATA (`UPSTREAM-METADATA`) and a SOURCE_MANIFEST.json with the SHA-256 hashes of the originals (checked against the wheel RECORD), of the vendored files and of the licence, plus every change. `lineage.py`, `util.py` and `pcurve.py` are byte-identical. `slingshot.py` changes only imports and non-numerical plumbing (see [Vendored changes](#vendored-changes)). `plotter.py` is not vendored. The external pyslingshot, pcurvepy2, matplotlib, seaborn, tqdm and networkx are not imported at runtime; the installed packages are test oracles only.
 
@@ -21,7 +21,7 @@ run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=None
 
 ## Input contract
 
-- **Data.** AnnData or ScTidyObject, in memory (backed AnnData is rejected). The input is never modified unless `inplace=True`.
+- **Data.** AnnData or sctidy_object, in memory (backed AnnData is rejected). The input is never modified unless `inplace=True`.
 - **Clusters.** `groupby` names an obs column of cluster labels: nonempty strings (categorical or object), no missing values, not numeric or boolean. Unused categories are dropped. At least two clusters are needed.
 - **Embedding.** `reduction` is a reduction name resolved by `resolve_reduction` (`'umap'` reads `obsm['X_umap']`); storage keys such as `'X_umap'` are rejected. The embedding must be dense, finite and real with at least two columns. Values are used as float64 (float32 input is upcast, as the oracle tests do for upstream). Upstream is designed for low-dimensional embeddings such as UMAP or a few PCs.
 - **Covariances.** Every cluster needs more cells than embedding dimensions and a full-rank covariance, because the tree distances invert cluster covariance sums. This is checked before computing; upstream would fail later or produce NaN distances.
@@ -53,11 +53,11 @@ run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=None
 
 All entries are h5ad-safe. After `read_h5ad`, lists come back as numpy arrays (an empty `end_clusters` as an empty float64 array).
 
-## Upstream to ScTidy mapping
+## Upstream to scTidy mapping
 
-| Upstream (pyslingshot 0.2.0) | ScTidy |
+| Upstream (pyslingshot 0.2.0) | scTidy |
 | --- | --- |
-| `Slingshot(data, cluster_labels_onehot, ...)` (array path) | `run_slingshot(data, groupby=..., reduction=...)`; ScTidy builds the one-hot matrix from `groupby` and the array from the reduction |
+| `Slingshot(data, cluster_labels_onehot, ...)` (array path) | `run_slingshot(data, groupby=..., reduction=...)`; scTidy builds the one-hot matrix from `groupby` and the array from the reduction |
 | `Slingshot(adata, celltype_key=..., obsm_key=...)` | `groupby=...`, `reduction=...` (name, not obsm key) |
 | `start_node` (int index) | `start_cluster` (label) |
 | `end_nodes` (int indices) | `end_clusters` (labels) |
@@ -71,7 +71,7 @@ All entries are h5ad-safe. After `read_h5ad`, lists come back as numpy arrays (a
 | `cell_weights` | `obsm['<key>_weights']` |
 | `unified_pseudotime` | `obs['<key>_unified_pseudotime']` |
 | `list_lineages` | `uns[key]['lineages']` |
-| (none) | `key_added`, `overwrite`, `inplace` (ScTidy storage) |
+| (none) | `key_added`, `overwrite`, `inplace` (scTidy storage) |
 
 ## Cluster numbering
 
@@ -126,6 +126,6 @@ The tests also check:
 - end-cluster attachment by the adapter, and the upstream mis-attachment with end clusters in the middle of the numbering;
 - an isolated (`-I`) run that rejects pyslingshot, pcurvepy2, matplotlib, seaborn, tqdm and networkx;
 - vendored file hashes against the manifests and the installed wheel RECORD;
-- non-mutation, validation errors, overwrite and inplace, ScTidyObject passthrough, h5ad round-trip, history and Methods text.
+- non-mutation, validation errors, overwrite and inplace, sctidy_object passthrough, h5ad round-trip, history and Methods text.
 
 All of this is synthetic; it is not a biological validation and not a comparison with R slingshot.

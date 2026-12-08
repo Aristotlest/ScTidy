@@ -13,7 +13,7 @@ from sctidy import _methods_registry as registry
 from sctidy._threads import single_threaded
 from sctidy.history import (_delegate, clear_session_history, get_history, methods_text,
                             session_history, set_history_recording)
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,18 +42,18 @@ def unregistered_step(adata, *, alpha=0.5, label='none'):
 
 
 def _pipeline():
-    obj = ScTidyObject(_adata()).NormalizeData(source='layer:counts', target_sum=1000.0)
-    return ScTidyObject(unregistered_step(obj.adata, alpha=0.25))
+    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', target_sum=1000.0)
+    return sctidy_object(unregistered_step(obj.adata, alpha=0.25))
 
 
 def test_deterministic_and_versioned():
     import scanpy
     first, second = _pipeline(), _pipeline()
     assert (first.adata.uns['sctidy']['history']['0001']['timestamp']
-            != '') and first.MethodsText() == methods_text(first)
+            != '') and first.methods_text() == methods_text(first)
     text = methods_text(first)
     assert text == methods_text(second) == methods_text(first)
-    assert f'ScTidy {sctidy.__version__}' in text and f'AnnData {ad.__version__}' in text
+    assert f'scTidy {sctidy.__version__}' in text and f'AnnData {ad.__version__}' in text
     assert f'Scanpy {scanpy.__version__}' in text
     assert 'with target_sum=1000.' in text and 'target_sum=1000.0' not in text and 'source=' not in text
     assert re.search(r'\d{4}-\d{2}-\d{2}T', text) is None
@@ -62,14 +62,14 @@ def test_deterministic_and_versioned():
 
 def test_fallback_sentence_for_unregistered_function():
     text = methods_text(_pipeline())
-    assert 'The ScTidy function unregistered_step was applied with alpha=0.25.' in text
+    assert 'The scTidy function unregistered_step was applied with alpha=0.25.' in text
 
 
 def test_session_mode_and_argument_errors():
     _pipeline()
     text = methods_text(session=True)
     assert 'normalize_log1p' in text and 'unregistered_step' in text
-    assert list(session_history()['function']) == ['ScTidyObject.NormalizeData', 'unregistered_step']
+    assert list(session_history()['function']) == ['sctidy_object.normalize_log1p', 'unregistered_step']
     with pytest.raises(ValueError):
         methods_text()
     with pytest.raises(ValueError):
@@ -82,9 +82,9 @@ def test_session_mode_and_argument_errors():
 def test_registered_citations_are_numbered_once():
     entries = [
         {'function': 'run_scdblfinder', 'params': {}, 'versions': {'sctidy': '0.1.0'}},
-        {'function': 'ScTidyObject.FindAllMarkers', 'params': {'method': 'seurat'}, 'versions': {}},
+        {'function': 'sctidy_object.find_all_markers', 'params': {'method': 'seurat'}, 'versions': {}},
         {'function': 'find_snn_clusters', 'params': {}, 'versions': {}},
-        {'function': 'ScTidyObject.FindAllMarkers', 'params': {'method': 'scanpy'},
+        {'function': 'sctidy_object.find_all_markers', 'params': {'method': 'scanpy'},
          'versions': {'scanpy': '9.9'}},
     ]
     text = registry.compose(entries)
@@ -154,8 +154,8 @@ def _public_names():
         for node in tree.body:
             if isinstance(node, ast.FunctionDef):
                 names.add(node.name)
-            elif isinstance(node, ast.ClassDef) and node.name == 'ScTidyObject':
-                names.update(f'ScTidyObject.{m.name}' for m in node.body if isinstance(m, ast.FunctionDef))
+            elif isinstance(node, ast.ClassDef) and node.name == 'sctidy_object':
+                names.update(f'sctidy_object.{m.name}' for m in node.body if isinstance(m, ast.FunctionDef))
     return names
 
 
@@ -166,11 +166,11 @@ def test_registry_names_exist():
 
 
 def test_defaults_are_stated_facade_named_by_module_function_and_source_omitted():
-    obj = ScTidyObject(_adata()).NormalizeData(source='layer:counts')
+    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts')
     text = methods_text(obj)
-    assert '(ScTidy normalize_log1p; Scanpy ' in text and 'with target_sum=10000.' in text
+    assert '(scTidy normalize_log1p; Scanpy ' in text and 'with target_sum=10000.' in text
     assert 'NormalizeData' not in text and 'source=' not in text and 'layer=' not in text
-    assert list(get_history(obj)['function']) == ['ScTidyObject.NormalizeData']
+    assert list(get_history(obj)['function']) == ['sctidy_object.normalize_log1p']
 
 
 def test_key_parameters_use_explicit_value_over_default():
@@ -199,10 +199,10 @@ def test_plumbing_parameters_are_omitted_but_kept_in_history():
     assert 'with resolution=0.5 and random_seed=0.' in body
     assert not any(f'{name}=' in body for name in PLUMBING)
     fallback = registry.compose([{'function': 'other', 'params': params, 'versions': {}}])
-    assert 'The ScTidy function other was applied with resolution=0.5.' in fallback
+    assert 'The scTidy function other was applied with resolution=0.5.' in fallback
     storage_only = registry.compose([{'function': 'other', 'params': {'source': 'X'}, 'versions': {}}])
-    assert 'The ScTidy function other was applied.' in storage_only
-    assert 'The ScTidy function other was applied with default parameters.' in registry.compose(
+    assert 'The scTidy function other was applied.' in storage_only
+    assert 'The scTidy function other was applied with default parameters.' in registry.compose(
         [{'function': 'other', 'params': {'adata': '<AnnData 2×2>'}, 'versions': {}}])
 
 
@@ -213,9 +213,9 @@ def _signatures():
         for node in tree.body:
             functions = [node] if isinstance(node, ast.FunctionDef) else (
                 [m for m in node.body if isinstance(m, ast.FunctionDef)]
-                if isinstance(node, ast.ClassDef) and node.name == 'ScTidyObject' else [])
+                if isinstance(node, ast.ClassDef) and node.name == 'sctidy_object' else [])
             for function in functions:
-                key = function.name if function is node else f'ScTidyObject.{function.name}'
+                key = function.name if function is node else f'sctidy_object.{function.name}'
                 names[key] = {a.arg for a in function.args.args + function.args.kwonlyargs}
     return names
 
@@ -247,12 +247,12 @@ def test_result_affecting_parameters_exist_and_are_execution_parameters():
 
 def test_facades_resolve_to_module_functions_of_the_same_category():
     for name, category in registry.CATEGORY.items():
-        if name.startswith('ScTidyObject.'):
+        if name.startswith('sctidy_object.'):
             delegate = _delegate('sctidy.sc_tidy_object', name)
             assert delegate is not None and '.' not in delegate, name
             assert registry.CATEGORY.get(delegate) == category, (name, delegate)
-    assert _delegate('sctidy.sc_tidy_object', 'ScTidyObject.FindAllMarkers') == 'find_all_markers'
-    assert _delegate('sctidy.sc_tidy_object', 'ScTidyObject.SetIdents') is None
+    assert _delegate('sctidy.sc_tidy_object', 'sctidy_object.find_all_markers') == 'find_all_markers'
+    assert _delegate('sctidy.sc_tidy_object', 'sctidy_object.set_idents') is None
 
 
 # ---------------------------------------------------------------- batch H1 (2026-11-30)
@@ -276,53 +276,53 @@ def _cites_seurat(refs):
 @pytest.mark.parametrize('function, opening, port', [
     ('normalize_log1p', registry.TEMPLATES['normalisation'][0],
      'with a native port of Seurat 6.0.1 LogNormalize'),
-    ('ScTidyObject.NormalizeData', registry.TEMPLATES['normalisation'][0],
+    ('sctidy_object.normalize_log1p', registry.TEMPLATES['normalisation'][0],
      'with a native port of Seurat 6.0.1 LogNormalize'),
     ('scale_data', registry.TEMPLATES['scaling'][0],
      'with a native port of Seurat 6.0.1 ScaleData'),
-    ('ScTidyObject.ScaleData', registry.TEMPLATES['scaling'][0],
+    ('sctidy_object.scale_data', registry.TEMPLATES['scaling'][0],
      'with a native port of Seurat 6.0.1 ScaleData'),
 ])
 def test_seurat_flavour_names_the_seurat_port_not_scanpy(function, opening, port):
     seurat, refs = _one(function, {'flavor': 'seurat'})
-    assert seurat.startswith(f'{opening} {port} (ScTidy ')
+    assert seurat.startswith(f'{opening} {port} (scTidy ')
     assert 'Scanpy' not in seurat and _cites_seurat(refs)
     # Scanpy flavour, explicit or recorded default: sentence unchanged, no citation.
     for params, defaults in (({'flavor': 'scanpy'}, {}), ({}, {'flavor': 'scanpy'}), ({}, {})):
         scanpy_text, scanpy_refs = _one(function, params, defaults)
-        assert scanpy_text.startswith(f'{opening} (ScTidy ') and '; Scanpy 9.9)' in scanpy_text
+        assert scanpy_text.startswith(f'{opening} (scTidy ') and '; Scanpy 9.9)' in scanpy_text
         assert 'Seurat' not in scanpy_text and 'doi' not in scanpy_refs
 
 
 def test_hvg_names_scanpy_and_scikit_misc_for_seurat_v3_and_the_consensus_port():
     opening = registry.TEMPLATES['hvg'][0]
     v3, refs = _one('select_highly_variable', {'flavor': 'seurat_v3', 'n_top_genes': 20})
-    assert v3.startswith(f'{opening} (ScTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
+    assert v3.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
     # Scanpy's seurat_v3 flavour is Scanpy code: it cites Scanpy, not the Seurat edition.
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs and not _cites_seurat(refs)
     dispersion, refs = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
-    assert dispersion.startswith(f'{opening} (ScTidy select_highly_variable; Scanpy 9.9) ')
+    assert dispersion.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9) ')
     assert 'scikit-misc' not in dispersion  # recorded for both flavours, used by seurat_v3 only
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
-    consensus, refs = _one('ScTidyObject.FindVariableFeatures',
+    consensus, refs = _one('sctidy_object.select_highly_variable',
                            {'flavor': 'seurat_v3', 'n_top_genes': 20, 'batch_key': 'b',
                             'batch_combine': 'seurat'})
-    assert consensus.startswith(registry.HVG_SEURAT_CONSENSUS[0] + ' (ScTidy ')
+    assert consensus.startswith(registry.HVG_SEURAT_CONSENSUS[0] + ' (scTidy ')
     assert 'Seurat 6.0.1 FindVariableFeatures split-layer consensus' in consensus
     assert 'Scanpy 9.9, scikit-misc 7.7' in consensus and _cites_seurat(refs)
 
 
 def test_pca_and_neighbours_always_name_scanpy():
     pca, refs = _one('run_pca', {'n_comps': 5})
-    assert pca == ('Principal component analysis was performed (ScTidy run_pca; Scanpy 9.9) '
+    assert pca == ('Principal component analysis was performed (scTidy run_pca; Scanpy 9.9) '
                    'with n_comps=5 [1].')
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
     knn, _ = _one('build_neighbors', {'reduction': 'pca'})
-    assert knn.startswith(registry.TEMPLATES['neighbours'][0] + ' (ScTidy build_neighbors; Scanpy 9.9)')
+    assert knn.startswith(registry.TEMPLATES['neighbours'][0] + ' (scTidy build_neighbors; Scanpy 9.9)')
 
 
 def test_marker_method_selects_seurat_port_or_scanpy():
-    seurat, refs = _one('ScTidyObject.FindAllMarkers', {'method': 'seurat'})
+    seurat, refs = _one('sctidy_object.find_all_markers', {'method': 'seurat'})
     assert 'port of Seurat FindAllMarkers' in seurat and 'Scanpy' not in seurat and _cites_seurat(refs)
     scanpy_text, refs = _one('find_all_markers', {'method': 'scanpy'})
     assert 'Scanpy rank_genes_groups' in scanpy_text and '; Scanpy 9.9)' in scanpy_text
@@ -331,21 +331,21 @@ def test_marker_method_selects_seurat_port_or_scanpy():
 
 def test_harmony_backend_and_cluster_method_select_the_opening():
     native, _ = _one('run_harmony', {'batch_column': 'b', 'backend': 'harmony_r'})
-    assert native.startswith(registry.HARMONY_R[0] + ' (ScTidy run_harmony)')
+    assert native.startswith(registry.HARMONY_R[0] + ' (scTidy run_harmony)')
     assert 'harmonypy' not in native and "backend='harmony_r'" in native
-    vendored, _ = _one('ScTidyObject.RunHarmony', {'batch_column': 'b'}, {'backend': 'harmonypy'})
+    vendored, _ = _one('sctidy_object.run_harmony', {'batch_column': 'b'}, {'backend': 'harmonypy'})
     assert vendored.startswith(registry.TEMPLATES['harmony'][0])
     louvain, _ = _one('run_clustering', {'cluster_method': 'louvain'})
     assert louvain.startswith(registry.TEMPLATES['louvain'][0]) and 'Leiden' not in louvain
     leiden, _ = _one('cluster_leiden_multiresolution', {'resolutions': [0.5]},
                      {'cluster_method': 'leiden'})
-    assert leiden.startswith(registry.TEMPLATES['leiden'][0] + ' (ScTidy cluster_leiden_multiresolution; Scanpy 9.9)')
+    assert leiden.startswith(registry.TEMPLATES['leiden'][0] + ' (scTidy cluster_leiden_multiresolution; Scanpy 9.9)')
 
 
 def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     import scanpy
-    obj = ScTidyObject(_adata()).NormalizeData(source='layer:counts', flavor='seurat')
-    scaled = ScTidyObject(scale_data_call(obj.adata))
+    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', flavor='seurat')
+    scaled = sctidy_object(scale_data_call(obj.adata))
     history = get_history(scaled)
     assert history['defaults'].iloc[0]['target_sum'] == 10000.0  # stored value unchanged
     assert isinstance(history['defaults'].iloc[0]['target_sum'], float)
@@ -354,8 +354,8 @@ def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     body, refs = text.split('\nReferences\n')
     assert 'Scanpy' not in body
     assert ('log1p-transformed with a native port of Seurat 6.0.1 LogNormalize '
-            "(ScTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1].") in body
-    assert ('scaled per gene with a native port of Seurat 6.0.1 ScaleData (ScTidy scale_data) '
+            "(scTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1].") in body
+    assert ('scaled per gene with a native port of Seurat 6.0.1 ScaleData (scTidy scale_data) '
             "with zero_center=True, max_value=10, vars_to_regress=['pct'] and flavor='seurat' "
             '[1].') in body
     assert _cites_seurat(refs)
@@ -449,7 +449,7 @@ def test_seurat_steps_print_the_full_seurat_references():
     ('run_harmony', {'batch_column': 'b'}),
     ('run_harmony', {'batch_column': 'b', 'backend': 'harmonypy'}),
     ('run_harmony', {'batch_column': 'b', 'backend': 'harmony_r'}),
-    ('ScTidyObject.RunHarmony', {'batch_column': 'b', 'backend': 'harmony_r'}),
+    ('sctidy_object.run_harmony', {'batch_column': 'b', 'backend': 'harmony_r'}),
 ])
 def test_harmony_steps_cite_korsunsky_2019_for_both_backends(function, params):
     text, refs = _one(function, params)

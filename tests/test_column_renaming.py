@@ -10,7 +10,7 @@ from scipy import sparse
 
 from sctidy.column_names import ColumnsRenamedWarning, standardize_column_names, _rename_read
 from sctidy.object_io import read_sc_object, read_sc_objects
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy._api_utils import check_renamed, RenamedColumnError
 
 
@@ -220,8 +220,8 @@ def test_unmentioned_slots_unchanged_and_h5ad_writable(tmp_path):
     a.obs['user.column'] = 1
     a.obsm['X_my.embedding'] = np.zeros((a.n_obs, 2))
     a.layers['my.layer'] = a.X.copy()
-    out = standardize_column_names(ScTidyObject(a))
-    assert isinstance(out, ScTidyObject)
+    out = standardize_column_names(sctidy_object(a))
+    assert isinstance(out, sctidy_object)
     adata = out.adata
     assert 'user_column' in adata.obs
     assert 'X_my.embedding' in adata.obsm and 'my.layer' in adata.layers

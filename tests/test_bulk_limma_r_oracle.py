@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(not (os.path.exists(RSCRIPT) and R_SOURCE.exists
 
 COMPARISONS = ['trtA - ctrl', 'trtB - ctrl', '(trtA + trtB)/2 - ctrl']
 STATS = ['log_fc', 'ave_expr', 't', 'p_value', 'fdr', 'log_odds', 'fold_change']
-# run_bulk_limma.R names and values, mapped to the ScTidy names on the comparison side.
+# run_bulk_limma.R names and values, mapped to the scTidy names on the comparison side.
 R_COLUMNS = {'gene': 'gene_id', 'logFC': 'log_fc', 'AveExpr': 'ave_expr', 'P.Value': 'p_value',
              'adj.P.Val': 'fdr', 'B': 'log_odds', 'FoldChange': 'fold_change', 'DEGs': 'regulation'}
 R_REGULATION = {'UP': 'up', 'DN': 'down', 'nonsig': 'not_significant'}

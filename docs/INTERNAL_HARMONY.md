@@ -2,7 +2,7 @@
 
 ## Scope and entry point
 
-The production entry point is still `sc_integration.run_harmony` (wrapper method `ScTidyObject.RunHarmony`). It calls the pinned **harmonypy 0.0.10** algorithm from `_vendor.harmony.harmony`. The internal `UPSTREAM_VERSION` replaces the query of external distribution metadata, and importing an external `harmonypy` is no longer required. Scientific dependencies such as NumPy, pandas, SciPy, scikit-learn and AnnData are still kept; nothing was installed, uninstalled or changed in the environment.
+The production entry point is still `sc_integration.run_harmony` (wrapper method `sctidy_object.run_harmony`). It calls the pinned **harmonypy 0.0.10** algorithm from `_vendor.harmony.harmony`. The internal `UPSTREAM_VERSION` replaces the query of external distribution metadata, and importing an external `harmonypy` is no longer required. Scientific dependencies such as NumPy, pandas, SciPy, scikit-learn and AnnData are still kept; nothing was installed, uninstalled or changed in the environment.
 
 `_vendor/harmony/harmony.py` is byte-for-byte identical to the file in the pinned archive. It contains only the original four algorithm definitions `run_harmony`, `Harmony`, `safe_entropy` and `moe_correct_ridge`, plus the original imports/logger. lisi and the full upstream package are not included. KMeans, inv, entropy, block updates, dtype, convergence and randomization behaviour are not adjusted. The original behaviour where reloading the logger can add handlers has not been cleaned up either.
 
@@ -28,7 +28,7 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREA
 timeout 110s python -B tests/test_internal_harmony.py
 ```
 
-Production tests compare the full state, outputs and shape/dtype against the archive-namespace oracle, including multiple seeds, default/explicit nclust, parameters, limited iterations and the default iteration/convergence settings. They cover AnnData/ScTidyObject, copy/inplace, axes, nested metadata, and failure/RNG/input boundaries. A fresh process blocks external harmonypy imports and version queries before the actual public entry point runs, and confirms that the module comes from the production path. Test mocks now point to the internal module, and the test for the pinned-version rejection branch is also kept.
+Production tests compare the full state, outputs and shape/dtype against the archive-namespace oracle, including multiple seeds, default/explicit nclust, parameters, limited iterations and the default iteration/convergence settings. They cover AnnData/sctidy_object, copy/inplace, axes, nested metadata, and failure/RNG/input boundaries. A fresh process blocks external harmonypy imports and version queries before the actual public entry point runs, and confirms that the module comes from the production path. Test mocks now point to the internal module, and the test for the pinned-version rejection branch is also kept.
 
 Downstream neighbors/UMAP and custom Scanpy PCA chains are not run. No real data is used, and there is no claim of biological validity, consistency across hardware/dependency versions, performance, or R Harmony parity. The official shape bug when a categorical batch with unobserved categories is passed directly is kept (the archive and the production implementation fail in the same way); the adapter's existing factorization is not affected by this input form.
 

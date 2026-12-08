@@ -89,7 +89,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sctidy.ucell_scoring import add_ucell_score, score_ucell_bulk
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 x = np.array([[4., 4., 0.], [0., 2., 3.], [0., 0., 0.]])
 a = ad.AnnData(sparse.csc_matrix(x), obs=pd.DataFrame(index=['c1','c2','c3']),
                var=pd.DataFrame(index=['A','B','C']))
@@ -105,7 +105,7 @@ stored = add_ucell_score(a, signatures=sig, max_rank=3, store_ranks=True, chunk_
 reused = add_ucell_score(a, signatures=sig, max_rank=3, ranks=stored.uns['ucell_ranks'])
 np.testing.assert_array_equal(direct.obs.s_UCell, stored.obs.s_UCell)
 np.testing.assert_array_equal(direct.obs.s_UCell, reused.obs.s_UCell)
-wrapped = add_ucell_score(ScTidyObject(a), signatures=sig, max_rank=3)
+wrapped = add_ucell_score(sctidy_object(a), signatures=sig, max_rank=3)
 np.testing.assert_array_equal(wrapped.adata.obs.s_UCell, direct.obs.s_UCell)
 f = pd.DataFrame(x.T, index=a.var_names, columns=a.obs_names)
 b = score_ucell_bulk(f, signatures=sig, max_rank=3, store_ranks=True)

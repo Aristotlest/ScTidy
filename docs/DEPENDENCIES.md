@@ -1,6 +1,6 @@
 # Dependencies and tested environment
 
-ScTidy is a Python package. R is only used by tests that compare ScTidy with the
+scTidy is a Python package. R is only used by tests that compare scTidy with the
 original R methods; you do not need R to run an analysis.
 
 ## Install
@@ -58,7 +58,7 @@ flavor (`cluster_method='leiden_leidenalg'`); louvain runs scanpy's default
 vtraag Louvain flavor (`cluster_method='louvain_vtraag'`). louvain 0.8.2 is
 published as source only, so pip compiles it (needs CMake and a C/C++
 compiler); it imports `pkg_resources`, which setuptools 84 no longer ships, so
-ScTidy supplies a minimal stand-in while importing it. The igraph Leiden and
+scTidy supplies a minimal stand-in while importing it. The igraph Leiden and
 Louvain defaults need neither package.
 
 Core packages are enough for QC, filtering, clustering, markers, pseudobulk
@@ -67,7 +67,7 @@ Scanpy only when the function is called.
 
 ## Native ports (no R at run time)
 
-These methods were moved into ScTidy's own source. The upstream package is not
+These methods were moved into scTidy's own source. The upstream package is not
 installed; it was used once to check the Python output. Licence texts and
 upstream sources: [NOTICE.md](../NOTICE.md), [licenses/](../licenses/) and
 `sctidy/_vendor/`.
@@ -136,7 +136,7 @@ not read secrets or the full environment.
 | STARsolo | STAR 2.7.11b, a STAR index and an uncompressed whitelist; gzip FASTQ needs `zcat`. A Cell Ranger 2.7.2a STAR is not STARsolo. |
 | scDblFinder-style doublets | scikit-learn >= 1.4, xgboost >= 2 (CPU), threadpoolctl; no R or GPU. Verified with scikit-learn 1.7.1 and xgboost 3.4.1. |
 | Harmony | Native port; no R. |
-| Cell Ranger, Space Ranger, SAW | Run by the user. ScTidy only writes plans and imports results. |
+| Cell Ranger, Space Ranger, SAW | Run by the user. scTidy only writes plans and imports results. |
 
 A dry run of the FASTQ planners needs no external binary, and the result
 readers use only scipy/numpy/pandas/anndata/threadpoolctl.

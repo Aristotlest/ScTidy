@@ -1,8 +1,8 @@
 # Clustering workflow convenience interface
 
-`sc_clustering.run_clustering` (wrapper method `ScTidyObject.RunClustering`) combines
+`sc_clustering.run_clustering` (wrapper method `sctidy_object.run_clustering`) combines
 existing `dimensionality.build_neighbors`, `cluster_leiden` (one call per
-resolution), and `run_umap`. `ScTidyObject.RunClustering` delegates to the same
+resolution), and `run_umap`. `sctidy_object.run_clustering` delegates to the same
 function. Independent primitives remain available with their existing copy API.
 
 ```python
@@ -16,7 +16,7 @@ clustered = run_clustering(
 labels = clustered.obs['cluster_res_0_4']
 ```
 
-Input must be native AnnData or ScTidyObject; output preserves that container
+Input must be native AnnData or sctidy_object; output preserves that container
 type. Default `inplace=False` returns a complete independent copy, including
 ordinary nested pandas/dict/list metadata. `inplace=True` returns the same object
 and preserves wrapper `.adata` identity; no expression, layers, raw, features,
@@ -62,7 +62,7 @@ name. Default identity is unchanged when
 `default_resolution=None`. Selection requires an explicit `identity_column` and
 exactly one requested resolution within absolute tolerance 1e-10; no nearest
 resolution guessing. Copied selected categorical labels are registered through
-the existing SetIdents implementation at `uns['sctidy']['defaults']['idents']`
+the existing set_idents implementation at `uns['sctidy']['defaults']['idents']`
 for both native and wrapped inputs. Native AnnData does not gain an Idents API.
 Existing caller metadata is protected, even with overwrite. Only a previously
 workflow-selected, currently active identity column may be explicitly replaced

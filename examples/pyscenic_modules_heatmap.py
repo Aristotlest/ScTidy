@@ -1,4 +1,4 @@
-"""Synthetic linear module-heatmap example; run from the ScTidy source root.
+"""Synthetic linear module-heatmap example; run from the scTidy source root.
 No automatic saving. A module is a regulon cluster, not a cell type.
 """
 from pathlib import Path

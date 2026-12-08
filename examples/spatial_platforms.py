@@ -1,4 +1,4 @@
-"""Run from the project root with the ScTidy environment: python -B examples/spatial_platforms.py
+"""Run from the project root with the scTidy environment: python -B examples/spatial_platforms.py
 
 Only tiny synthetic inputs are created; all files are automatically cleaned up.
 """
@@ -13,7 +13,7 @@ from scipy import io, sparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
 
 with tempfile.TemporaryDirectory(prefix='sctidy-spatial-') as temporary:
@@ -44,11 +44,11 @@ with tempfile.TemporaryDirectory(prefix='sctidy-spatial-') as temporary:
     print('Independent readers:', [(a.obs.platform.iloc[0], a.shape, int(a.X.sum())) for a in (v, h, s)])
     for a in (v, h, s):
         # No real biological feature flags can be inferred for toy genes.
-        # Real data should first use AnnotateScFeatures with an explicit species.
+        # Real data should first use annotate_sc_features with an explicit species.
         for flag in ('mt', 'ribo', 'hb'):
             a.var['qc_' + flag] = pd.array([pd.NA] * a.n_vars, dtype='boolean')
-        obj = ScTidyObject(a).CalculateQC(source='layer:counts')
-        obj = obj.NormalizeData(source='layer:counts')
+        obj = sctidy_object(a).calculate_qc(source='layer:counts')
+        obj = obj.normalize_log1p(source='layer:counts')
         prepared = prepare_seurat_spatial(obj, coordinate_key='spatial',
                                           features=['toy1'], source='layer:lognorm')
         plot = plot_spatial(prepared, y_direction='down')

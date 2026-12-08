@@ -7,7 +7,7 @@ from scipy import sparse
 
 from sctidy import sc_singler
 from sctidy.sc_singler import run_singler
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def _pair(seed=5, n_genes=80, sizes=(12, 10, 9, 8, 6), n_query=30):
@@ -39,7 +39,7 @@ def test_copy_outputs_record_and_inputs_untouched():
     query, ref, truth = _pair()
     qb, rb = query.copy(), ref.copy()
     out = _run(query, ref)
-    assert isinstance(out, ScTidyObject) and out.adata is not query
+    assert isinstance(out, sctidy_object) and out.adata is not query
     for c in ('singler_labels', 'singler_pruned_labels', 'singler_delta_next'):
         assert c in out.obs and c not in query.obs
     assert list(out.obs['singler_labels'].cat.categories) == sorted(set(ref.obs.cell_type))
@@ -86,9 +86,9 @@ def test_inplace_overwrite_key_and_wrapper():
     assert set(records) == {'singler', 'second'} and records['second']['de_n_used'] == 5
     with pytest.raises(ValueError, match='inplace requires'):
         _run(query, ref, inplace=True, return_type='predictions')
-    obj = ScTidyObject(_pair()[0])
+    obj = sctidy_object(_pair()[0])
     wrapped = _run(obj, ref)
-    assert isinstance(wrapped, ScTidyObject) and wrapped is not obj and 'singler_labels' not in obj.adata.obs
+    assert isinstance(wrapped, sctidy_object) and wrapped is not obj and 'singler_labels' not in obj.adata.obs
     same = _run(obj, ref, inplace=True)
     assert same is obj and 'singler_labels' in obj.adata.obs
 

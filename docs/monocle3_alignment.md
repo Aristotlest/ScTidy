@@ -6,7 +6,7 @@ out = align_monocle3_cds(adata, reduction='monocle3_pca',
     alignment_group='batch', alignment_k=20,
     residual_model_formula_str='~ Q("bg.300.loading") + qc',
     output_key='X_monocle3_aligned', result_key='monocle3_alignment')
-# Or ScTidyObject(adata).AlignCDS(...); default inplace=False.
+# Or sctidy_object(adata).align_monocle3_cds(...); default inplace=False.
 ```
 
 Explicit existing embedding required, never infer PCA or mutate X/count layers.
@@ -25,7 +25,7 @@ is mandatory and retained. Reject missing/nonfinite referenced values, rank
 aliases, saturated designs, and no-intercept formulas. Unreferenced NA is okay.
 R Monocle3 always drops its first design column, even without an intercept;
 this implementation rejects that scientifically ambiguous case rather than
-mimic the bug. Safe formula scope inherits the existing ScTidy validator;
+mimic the bug. Safe formula scope inherits the existing scTidy validator;
 only matched model matrices imply numeric parity. Do not assume R spline or
 arbitrary contrast equivalence. Fit coefficients/design are recorded under
 `uns[result_key]['residual']` (coefficients orientation: design x dimensions).

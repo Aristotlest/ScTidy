@@ -81,17 +81,17 @@ def single_cell_only(function):
 
 
 def accepts_sctidy_object(function):
-    """Decorator: an AnnData-native function also takes a ScTidyObject ``data``.
+    """Decorator: an AnnData-native function also takes a sctidy_object ``data``.
 
     The wrapped AnnData is processed. An AnnData result comes back wrapped: the
     same wrapper when the function edited its input in place, otherwise a new
-    ``ScTidyObject``. Other results (tables, dicts) are returned unchanged.
+    ``sctidy_object``. Other results (tables, dicts) are returned unchanged.
     """
     @wraps(function)
     def wrapper(*args, **kwargs):
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_object import sctidy_object
         data = args[0] if args else kwargs.get('data')
-        if not isinstance(data, ScTidyObject):
+        if not isinstance(data, sctidy_object):
             return function(*args, **kwargs)
         inner = data.adata
         if args:
@@ -102,7 +102,7 @@ def accepts_sctidy_object(function):
         if result is inner:
             return data
         import anndata as ad
-        return ScTidyObject(result) if isinstance(result, ad.AnnData) else result
+        return sctidy_object(result) if isinstance(result, ad.AnnData) else result
     return wrapper
 
 
@@ -307,7 +307,7 @@ class RenamedColumnError(KeyError, ValueError):
         return str(self.args[0]) if self.args else ''
 
 
-# R-mirror statistic columns retired in ScTidy tables (no aliases), by table family.
+# R-mirror statistic columns retired in scTidy tables (no aliases), by table family.
 RETIRED_STAT_COLUMNS = {'p_val': 'p_value', 'p_val_adj': 'adjusted_p_value',  # Seurat markers
                         'avg_log2FC': 'avg_log2_fc', 'avg_logFC': 'avg_log_fc'}
 RETIRED_ENRICHMENT_COLUMNS = {'pvalue': 'p_value', 'p_adjust': 'adjusted_p_value',
@@ -319,7 +319,7 @@ RETIRED_ENRICHMENT_COLUMNS = {'pvalue': 'p_value', 'p_adjust': 'adjusted_p_value
 
 
 def check_retired_stat_columns(table, where, retired=None):
-    """ValueError naming the ScTidy column when ``table`` still uses a retired R-mirror name."""
+    """ValueError naming the scTidy column when ``table`` still uses a retired R-mirror name."""
     for old, new in (RETIRED_STAT_COLUMNS if retired is None else retired).items():
         if old in table.columns and new not in table.columns:
             raise ValueError(f'{where}: column {old!r} was renamed to {new!r}; rename it explicitly '

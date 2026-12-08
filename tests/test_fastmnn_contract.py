@@ -7,7 +7,7 @@ from scipy import sparse
 
 from sctidy import _fastmnn_core as core
 from sctidy.sc_fastmnn import run_fastmnn
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 KEY = 'X_fastmnn'
 # d = 50 exceeds min(cells, features) of the small fixtures; asserted once below.
@@ -133,9 +133,9 @@ def test_inplace_overwrite_key_and_wrapper():
     assert _rec(a)['k'] == 5
     other = run_fastmnn(a, reduction='pca', batch_column='batch', key_added='X_mnn_pca')
     assert set(other.uns['sctidy']['integration']['run_fastmnn']) == {KEY, 'X_mnn_pca'}
-    obj = ScTidyObject(_data())
+    obj = sctidy_object(_data())
     res = run_fastmnn(obj, source='X', batch_column='batch')
-    assert isinstance(res, ScTidyObject) and res is not obj and KEY in res.adata.obsm
+    assert isinstance(res, sctidy_object) and res is not obj and KEY in res.adata.obsm
     assert KEY not in obj.adata.obsm
 
 

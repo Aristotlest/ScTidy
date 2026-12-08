@@ -26,7 +26,7 @@ FLOAT_TOLERANCE = 1e-12
 SCANPY_RENAME = {'group': 'cluster', 'feature': 'gene_id', 'log2fc': 'avg_log2_fc', 'pvalue': 'p_value',
                  'pvalue_adj': 'adjusted_p_value', 'pct_in_group': 'pct_1', 'pct_out_group': 'pct_2'}
 
-# Reference Seurat-route columns (Seurat names) -> current ScTidy statistic names.
+# Reference Seurat-route columns (Seurat names) -> current scTidy statistic names.
 SEURAT_RENAME = {'p_val': 'p_value', 'p_val_adj': 'adjusted_p_value', 'avg_log2FC': 'avg_log2_fc',
                  'avg_logFC': 'avg_log_fc'}
 
@@ -214,11 +214,11 @@ def test_filter_all_markers_rejects_scanpy_output_and_consistency_accepts_both()
 
 def test_facade_forwards_method():
     from sctidy.sc_markers import find_all_markers
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     a = fixture()
-    obj = ScTidyObject(a)
+    obj = sctidy_object(a)
     pd.testing.assert_frame_equal(
-        obj.FindAllMarkers(source='layer:lognorm', groupby='g', method='scanpy', top_n=2),
+        obj.find_all_markers(source='layer:lognorm', groupby='g', method='scanpy', top_n=2),
         find_all_markers(a, source='layer:lognorm', groupby='g', method='scanpy', top_n=2))
 
 

@@ -11,7 +11,7 @@ from scipy import sparse
 
 from sctidy.sc_spatial_plotting import prepare_seurat_spatial as prepare, plot_spatial as plot
 from sctidy.sc_integration import _copy_uns
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ def test_source_oracles(data, source, expected):
 
 def test_coordinate_columns_and_facade(data):
     expected = prep(data, cell_type_column='group')
-    facade = ScTidyObject(data)
+    facade = sctidy_object(data)
     got = prepare(facade, coordinate_columns=['xx', 'yy'], cell_type_column='group')
     pd.testing.assert_frame_equal(got['panels']['group']['df'], expected['panels']['group']['df'])
     render(plot(got, y_direction='up'))
@@ -138,7 +138,7 @@ def test_deep_detachment_and_no_mutation(data):
     uns = _copy_uns(data.uns)
     raw = data.raw.X.copy()
     x, layer, coords = data.X.copy(), data.layers['twice'].copy(), data.obsm['spatial'].copy()
-    p = prep(ScTidyObject(data), cell_type_column='group')
+    p = prep(sctidy_object(data), cell_type_column='group')
     q = plot(p, y_direction='down')
     render(q)
     pd.testing.assert_frame_equal(data.obs, obs)
@@ -343,7 +343,7 @@ def test_mapping_full_rows_sources_and_detachment(data, mapped):
     before_xy = data.obsm['spatial'].copy()
     before_x = data.X.copy()
     data.obs.loc['c1', 'score'] = np.nan
-    p = prep(ScTidyObject(data), library_column='library', image_mapping=mapped,
+    p = prep(sctidy_object(data), library_column='library', image_mapping=mapped,
              features=['score', 'xx'], source='obs', split_by='split')
     assert list(p['image_mapping']) == list(mapped)
     assert len(p['metadata']) == 6

@@ -64,10 +64,10 @@ class OverlayTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises((ValueError,TypeError)): s(a)
 
     def test_wrapper_and_real_task4(self):
-        from sctidy.sc_tidy_object import ScTidyObject
+        from sctidy.sc_tidy_object import sctidy_object
         from sctidy.sc_cluster_visualization import summarize_cluster_transitions
-        w=ScTidyObject(fixture())
-        pd.testing.assert_frame_equal(w.SummarizeClusterTransitions().nodes,summarize_cluster_transitions(w.adata).nodes)
+        w=sctidy_object(fixture())
+        pd.testing.assert_frame_equal(w.summarize_cluster_transitions().nodes,summarize_cluster_transitions(w.adata).nodes)
         from test_sc_clustering import fixture as clustering_fixture
         from sctidy.sc_clustering import run_clustering
         b=run_clustering(clustering_fixture(),resolutions=(.2,.6),n_neighbors=5)
@@ -76,10 +76,10 @@ class OverlayTests(unittest.TestCase):
         # The plotted overlay is the R-parity sc_clustree_plotting version.
         from sctidy.sc_clustree_plotting import plot_clustree_overlay, prepare_clustree_overlay
         prefix=t.nodes.column.iloc[0].rsplit('_res_',1)[0]+'_res_'
-        fig=ScTidyObject(b).PlotSeuratClustreeOverlay(prefix=prefix,prop_filter=.1).draw()
+        fig=sctidy_object(b).plot_clustree_overlay(prefix=prefix,prop_filter=.1).draw()
         fig.canvas.draw(); plt.close(fig)
         p=plot_clustree_overlay(prepare_clustree_overlay(b,prefix=prefix),prop_filter=.1)
-        self.assertEqual(len(p.layers),len(ScTidyObject(b).PlotSeuratClustreeOverlay(prefix=prefix,prop_filter=.1).layers))
+        self.assertEqual(len(p.layers),len(sctidy_object(b).plot_clustree_overlay(prefix=prefix,prop_filter=.1).layers))
 
     def test_explicit_axes_selected_dimensions_and_label_keys(self):
         from sctidy.sc_cluster_visualization import summarize_cluster_transitions as s

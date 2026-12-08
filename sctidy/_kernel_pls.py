@@ -14,7 +14,7 @@ of R's ``pls::kernelpls.fit`` so results can be compared with that package as
 a black-box oracle.  No code from the R package ``pls`` was consulted.
 Specification, decisions and provenance: docs/cleanroom/kernelpls/.
 
-This file is part of ScTidy and is distributed under the GNU General Public
+This file is part of scTidy and is distributed under the GNU General Public
 License, version 3 or (at your option) any later version.
 """
 

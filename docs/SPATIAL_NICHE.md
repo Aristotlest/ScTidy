@@ -23,13 +23,13 @@ Seurat does not seed `kmeans` inside `BuildNicheAssay`; it uses the session RNG.
 
 ## Outputs and conventions
 
-The default returns a detached object of the input type (AnnData or `ScTidyObject`); `inplace=True` writes into and returns the input. Existing destinations require `overwrite=True`. Written:
+The default returns a detached object of the input type (AnnData or `sctidy_object`); `inplace=True` writes into and returns the input. Existing destinations require `overwrite=True`. Written:
 
 - `obs[key_added]`: categorical niche `'1'..str(n_niches)` (R's integer cluster as a string category);
 - `obsm[key_added + '_counts']` and `obsm[key_added + '_scaled']`: label columns in the order of `uns[key_added]['groups']`;
 - `uns[key_added]`: `groups`, k-means `centers` (niches x labels), `withinss`, `tot_withinss`, `totss`, `betweenss`, `size`, `iter`, `ifault`, `n_neighbors_used` and all parameters (h5ad-serialisable).
 
-## Multiple libraries (ScTidy extension)
+## Multiple libraries (scTidy extension)
 
 Seurat builds niches for one FOV at a time. With `library_column`:
 

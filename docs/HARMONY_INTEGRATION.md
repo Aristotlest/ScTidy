@@ -1,7 +1,7 @@
 # Harmony embedding integration
 
 `sc_integration.run_harmony` accepts native
-AnnData or a thin ScTidyObject and returns the same type. The wrapper's
+AnnData or a thin sctidy_object and returns the same type. The wrapper's
 `RunHarmony` delegates to this function. Default `inplace=False` returns an
 independent copy, including ordinary nested metadata;
 `inplace=True` explicitly returns and updates the input. Views may be copied but
@@ -31,7 +31,7 @@ To match Seurat 6.0.1 `IntegrateLayers(method = HarmonyIntegration)` use
 backend default `epsilon_harmony` (1e-2); Seurat passes `tau=0`,
 `block.size=0.05`, `sigma=0.1` and all input dimensions. `max_iter_kmeans`
 corresponds to `harmony_options(max.iter.cluster)` (R default 4 when RunHarmony
-is called directly; ScTidy keeps 20 for both backends).
+is called directly; scTidy keeps 20 for both backends).
 
 Batch levels are ordered like R factor levels in the C locale: numeric labels
 numerically, all other labels by code point. `random_seed` must be in
@@ -66,7 +66,7 @@ registered reductions, dimensionality-owned representations and graph source
 references cannot be overwritten even with `overwrite=True`. Native Scanpy PCA
 uses `X_pca`/`PCs`/`pca` by default and the exact custom key for
 obsm/varm/uns; matching scores, loadings and variance structure protects that
-physical custom key. ScTidy logical PCA families retain their `X_` convention. Other existing
+physical custom key. scTidy logical PCA families retain their `X_` convention. Other existing
 output keys require explicit overwrite. Recomputing a graph source requires a new
 key and explicit downstream recomputation.
 

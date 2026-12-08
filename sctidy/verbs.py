@@ -2,9 +2,9 @@
 
 Function forms take the data as the first positional argument so that they
 compose with the ``>>>`` pipeline (``obj >>> filter("celltype == 'T'") >>>
-count("sample")``). ``ScTidyObject`` exposes the same verbs as methods.
+count("sample")``). ``sctidy_object`` exposes the same verbs as methods.
 
-Names follow dplyr. Use the ``ScTidyObject`` methods or a module prefix
+Names follow dplyr. Use the ``sctidy_object`` methods or a module prefix
 (``from sctidy import verbs as tv``; ``tv.filter(...)``) so that nothing in the
 caller's namespace is replaced. ``from sctidy.verbs import filter`` (or ``*``)
 shadows Python's builtin ``filter``, as ``dplyr::filter`` masks
@@ -24,7 +24,7 @@ Semantics (see docs/TIDY_VERBS.md):
   ``tv.col('pct.1') > 0.1``) accepted wherever a condition, mutate value or
   summarise aggregation is; in filter/subset they follow the same NA rules.
 - DataFrame-only use (tables path) does not import AnnData or SciPy.
-- Results are new objects/tables; ``inplace=True`` (ScTidyObject only) modifies
+- Results are new objects/tables; ``inplace=True`` (sctidy_object only) modifies
   and returns the same wrapper.
 """
 import re
@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 from sctidy.tidy_table import _copy_metadata
-from sctidy._tidy_frame import (  # noqa: F401  (re-exported for ScTidyObject)
+from sctidy._tidy_frame import (  # noqa: F401  (re-exported for sctidy_object)
     _ColumnExpression, _ColumnReference, _Descending, _Selector, _arrange_order, _as_mask,
     _caller_env, _check_sort_key, _column, _condition, _conditions, _count, _detached, _flatten,
     _group_columns, _is_boolish, _mutated, _resolve, _summarise, _unknown,
@@ -593,7 +593,7 @@ class GroupedFrame:
 
 
 # --------------------------------------------------------------------------- #
-# Object-level implementations (shared by ScTidyObject methods and functions)
+# Object-level implementations (shared by sctidy_object methods and functions)
 # --------------------------------------------------------------------------- #
 def _bool(value, name='inplace'):
     if not isinstance(value, (bool, np.bool_)):
@@ -630,11 +630,11 @@ def _check_idents(obj, frame, verb):
         return
     if ident not in frame.columns:
         raise ValueError(f'{verb}() would drop the registered idents column {ident!r}; change '
-                         f"idents first, e.g. obj = obj.SetIdents('<other column>')")
+                         f"idents first, e.g. obj = obj.set_idents('<other column>')")
     if not isinstance(frame[ident].dtype, pd.CategoricalDtype):
         raise ValueError(f'{verb}() would make the registered idents column {ident!r} '
                          f'non-categorical ({frame[ident].dtype}); change idents first with '
-                         f"obj.SetIdents('<other column>'), or keep {ident!r} categorical")
+                         f"obj.set_idents('<other column>'), or keep {ident!r} categorical")
 
 
 def _commit_obs(obj, frame, inplace, verb='mutate'):
@@ -642,7 +642,7 @@ def _commit_obs(obj, frame, inplace, verb='mutate'):
     if inplace:
         obj._adata.obs = frame
         return obj
-    return _sc().ScTidyObject(_metadata_copy(obj._adata, obs=frame))
+    return _sc().sctidy_object(_metadata_copy(obj._adata, obs=frame))
 
 
 def _select_frame(frame, columns, drop, label):
@@ -666,7 +666,7 @@ def _select_object(obj, columns, drop, inplace, axis):
     if inplace:
         obj._adata.var = result
         return obj
-    return _sc().ScTidyObject(_metadata_copy(obj._adata, var=result))
+    return _sc().sctidy_object(_metadata_copy(obj._adata, var=result))
 
 
 def _drop_levels_frame(frame):
@@ -709,7 +709,7 @@ def _subset_object(obj, obs_ids, feature_ids, inplace, drop_levels=False):
     if inplace:
         obj._adata = result
         return obj
-    return _sc().ScTidyObject(result)
+    return _sc().sctidy_object(result)
 
 
 def _filter_object(obj, conditions, env, inplace, drop_levels=False):
@@ -765,7 +765,7 @@ def _rename_object(obj, mapping, inplace):
         adata.obs = frame
         target = obj
     else:
-        target = sc.ScTidyObject(_metadata_copy(adata, obs=frame))
+        target = sc.sctidy_object(_metadata_copy(adata, obs=frame))
     uns = target._adata.uns
     if isinstance(ident, str) and ident in mapping:
         uns['sctidy']['defaults']['idents'] = mapping[ident]
@@ -813,7 +813,7 @@ def _arrange_object(obj, keys, inplace, na_position='last'):
     if inplace:
         obj._adata = result
         return obj
-    return _sc().ScTidyObject(result)
+    return _sc().sctidy_object(result)
 
 
 def _ids_from(spec, index, frame, env, label):
@@ -895,7 +895,7 @@ def _no_source_message(adata, gene):
     return (f'features requested but no expression source is set. Available sources: '
             f'{", ".join(repr(s) for s in sources)}. Choose one per call, e.g. '
             f'obj.fetch({gene!r}, source={example!r}), or set a default with '
-            f'obj = obj.SetDefaultSource({example!r})')
+            f'obj = obj.set_default_source({example!r})')
 
 
 def _fetch_object(obj, variables, source, layer, max_values):
@@ -995,15 +995,15 @@ def _fetch_object(obj, variables, source, layer, max_values):
 # Input dispatch for the function forms
 # --------------------------------------------------------------------------- #
 def _object(data, verb, inplace=False):
-    ScTidyObject = _sc().ScTidyObject
+    sctidy_object = _sc().sctidy_object
     import anndata as ad
-    if isinstance(data, ScTidyObject):
+    if isinstance(data, sctidy_object):
         return data
     if isinstance(data, ad.AnnData):
         if _bool(inplace):
-            raise TypeError(f'{verb}(inplace=True) needs a ScTidyObject; wrap the AnnData explicitly')
-        return ScTidyObject(data)
-    raise TypeError(f'{verb}() expects a ScTidyObject or AnnData, not {type(data).__name__}')
+            raise TypeError(f'{verb}(inplace=True) needs a sctidy_object; wrap the AnnData explicitly')
+        return sctidy_object(data)
+    raise TypeError(f'{verb}() expects a sctidy_object or AnnData, not {type(data).__name__}')
 
 
 def _frame_input(data, verb, inplace=False):
@@ -1031,7 +1031,7 @@ def filter(data, /, *conditions, drop_levels=False, inplace=False):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``pandas.DataFrame``.
     *conditions
         Query strings, boolean Series/arrays or callables taking the metadata frame and returning
         one boolean per row.
@@ -1039,11 +1039,11 @@ def filter(data, /, *conditions, drop_levels=False, inplace=False):
         Bool; ``True`` removes categorical levels no kept row uses and trims
         ``uns['<column>_colors']`` to the kept levels.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    filtered ``ScTidyObject`` (expression and metadata subset), or a detached ``DataFrame`` for
+    filtered ``sctidy_object`` (expression and metadata subset), or a detached ``DataFrame`` for
     DataFrame input. Raises if no cell is kept (object input only; DataFrame input may return an
     empty table).
 
@@ -1065,19 +1065,19 @@ def arrange(data, /, *keys, na_position='last', inplace=False):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``pandas.DataFrame``.
     *keys
         Column names, ``col`` expressions or ``desc(key)``; earlier keys take precedence. No keys
         keeps the order.
     na_position : default 'last'
         ``'last'`` or ``'first'``: where missing values go.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) rebinds the wrapper to the reordered AnnData and returns
-        it.
+        Bool; ``True`` (sctidy_object only) rebinds the wrapper to the reordered AnnData and
+        returns it.
 
     Returns
     -------
-    reordered ``ScTidyObject``, or a detached ``DataFrame`` for DataFrame input.
+    reordered ``sctidy_object``, or a detached ``DataFrame`` for DataFrame input.
 
     Examples
     --------
@@ -1095,18 +1095,18 @@ def select(data, /, *columns, drop=None, inplace=False):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``pandas.DataFrame``.
     *columns
         Column names, lists of names or selectors to keep; if empty, all columns are kept before
         ``drop``.
     drop : default None
         Name, selector or list of them to exclude.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` with the selected obs columns (expression matrices are shared, metadata
+    ``sctidy_object`` with the selected obs columns (expression matrices are shared, metadata
     copied), or a ``DataFrame`` for DataFrame input.
 
     Examples
@@ -1125,17 +1125,17 @@ def select_features(data, /, *columns, drop=None, inplace=False):
     Parameters
     ----------
     data : required
-        ``ScTidyObject`` or ``AnnData``.
+        ``sctidy_object`` or ``AnnData``.
     *columns
         var column names or selectors to keep.
     drop : default None
         Name, selector or list of them to exclude.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` with the selected var columns.
+    ``sctidy_object`` with the selected var columns.
 
     Examples
     --------
@@ -1153,12 +1153,12 @@ def mutate(data, /, *, by=None, inplace=False, **columns):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``pandas.DataFrame``.
     by : default None
         Column name or list (dplyr ``.by``): each value is evaluated within each group; row order
         is kept; grouping columns cannot be overwritten.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
     **columns
         ``name=value``, where value is an expression string, a ``col`` expression or value function
         (``case_when``, ``recode``, ``coalesce``, ``str_c``, ``n``), a callable taking the frame, a
@@ -1166,7 +1166,7 @@ def mutate(data, /, *, by=None, inplace=False, **columns):
 
     Returns
     -------
-    ``ScTidyObject`` with updated obs, or a new ``DataFrame`` for DataFrame input.
+    ``sctidy_object`` with updated obs, or a new ``DataFrame`` for DataFrame input.
 
     Examples
     --------
@@ -1187,7 +1187,7 @@ def subset(data, /, cells=None, features=None, *, drop_levels=False, inplace=Fal
     Parameters
     ----------
     data : required
-        ``ScTidyObject`` or ``AnnData``.
+        ``sctidy_object`` or ``AnnData``.
     cells : default None
         Condition string or callable on obs, list of cell IDs, ``Selector`` on cell names, or
         boolean mask; ``None`` keeps all cells.
@@ -1196,11 +1196,11 @@ def subset(data, /, cells=None, features=None, *, drop_levels=False, inplace=Fal
     drop_levels : default False
         Bool; as in ``filter``.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    subset ``ScTidyObject``. Raises if nothing is selected.
+    subset ``sctidy_object``. Raises if nothing is selected.
 
     Examples
     --------
@@ -1222,7 +1222,7 @@ def fetch(data, /, variables, *, source=None, layer=None, max_values=1000000):
     Parameters
     ----------
     data : required
-        ``ScTidyObject`` or ``AnnData``.
+        ``sctidy_object`` or ``AnnData``.
     variables : required
         One name (optionally prefixed) or selector, or a list of them (R ``c(...)``); selectors
         match obs columns and feature names.
@@ -1253,8 +1253,8 @@ def count(data, /, *columns, prop=False, sort=False, name='n', drop_unused=True)
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame`` (then the grouping columns
-        are used and ``columns`` must be empty).
+        ``sctidy_object``, ``AnnData``, ``DataFrame`` or ``GroupedFrame`` (then the grouping
+        columns are used and ``columns`` must be empty).
     *columns
         Grouping column names or selectors; none gives the total count.
     prop : default False
@@ -1289,7 +1289,7 @@ def group_by(data, /, *columns, drop_unused=True):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``DataFrame``.
     *columns
         Grouping column names or selectors (at least one).
     drop_unused : default True
@@ -1313,7 +1313,7 @@ def summarise(data, /, *, by=None, **aggregations):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
+        ``sctidy_object``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
     by : default None
         Column name or list; same as ``group_by(...).summarise(...)`` with observed groups. Not
         allowed with a ``GroupedFrame``.
@@ -1362,7 +1362,7 @@ def slice_head(data, /, n=None, *, prop=None, by=None, order_by=None, inplace=Fa
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
+        ``sctidy_object``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
     n : default None
         Nonnegative int rows per group; ``None`` gives 1 when ``prop`` is also ``None``.
     prop : default None
@@ -1372,11 +1372,11 @@ def slice_head(data, /, n=None, *, prop=None, by=None, order_by=None, inplace=Fa
     order_by : default None
         ``arrange`` key or list of keys (e.g. ``desc('score')``); missing values last.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+        Bool; ``True`` (sctidy_object only) rebinds the wrapper and returns it.
 
     Returns
     -------
-    ``ScTidyObject`` (raises if no cell is kept) or ``DataFrame``.
+    ``sctidy_object`` (raises if no cell is kept) or ``DataFrame``.
 
     Examples
     --------
@@ -1398,7 +1398,7 @@ def slice_sample(data, /, n=None, *, prop=None, by=None, replace=False, random_s
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
+        ``sctidy_object``, ``AnnData``, ``DataFrame`` or ``GroupedFrame``.
     n : default None
         Nonnegative int per group (1 when ``n`` and ``prop`` are ``None``); without ``replace`` at
         most the group size.
@@ -1411,11 +1411,11 @@ def slice_sample(data, /, n=None, *, prop=None, by=None, replace=False, random_s
     random_seed : default 0
         Nonnegative int seed.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+        Bool; ``True`` (sctidy_object only) rebinds the wrapper and returns it.
 
     Returns
     -------
-    ``ScTidyObject`` (cell order kept) or ``DataFrame``.
+    ``sctidy_object`` (cell order kept) or ``DataFrame``.
 
     Examples
     --------
@@ -1438,17 +1438,17 @@ def distinct(data, /, *columns, keep='first', inplace=False):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``DataFrame``.
     *columns
         Column names or selectors; none uses all columns.
     keep : default 'first'
         ``'first'``, ``'last'`` or ``False`` (drop every repeated row).
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) rebinds the wrapper and returns it.
+        Bool; ``True`` (sctidy_object only) rebinds the wrapper and returns it.
 
     Returns
     -------
-    ``ScTidyObject`` or ``DataFrame``.
+    ``sctidy_object`` or ``DataFrame``.
 
     Examples
     --------
@@ -1468,15 +1468,15 @@ def rename(data, /, mapping, *, inplace=False):
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``DataFrame``.
     mapping : required
         ``dict`` ``{'old': 'new'}`` of non-empty names.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` or ``DataFrame``.
+    ``sctidy_object`` or ``DataFrame``.
 
     Examples
     --------
@@ -1528,7 +1528,7 @@ def set_group_order(data, /, column, order, *, drop_unlisted=False, inplace=Fals
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``pandas.DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``pandas.DataFrame``.
     column : required
         Name of an existing metadata column.
     order : required
@@ -1538,11 +1538,11 @@ def set_group_order(data, /, column, order, *, drop_unlisted=False, inplace=Fals
         warn and become NA (``True``). Listed levels absent from the data warn and are not kept as
         empty categories.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` with the reordered column, or a new ``DataFrame`` for DataFrame input.
+    ``sctidy_object`` with the reordered column, or a new ``DataFrame`` for DataFrame input.
 
     Examples
     --------
@@ -1571,7 +1571,7 @@ def join(data, y, /, by, *, how='left', relationship='many-to-one', suffix=None,
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``DataFrame``.
     y : required
         ``pandas.DataFrame``.
     by : required
@@ -1584,11 +1584,11 @@ def join(data, y, /, by, *, how='left', relationship='many-to-one', suffix=None,
     suffix : default None
         ``(x_suffix, y_suffix)`` for shared non-key columns.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` with added obs columns (cells unchanged) or ``DataFrame``.
+    ``sctidy_object`` with added obs columns (cells unchanged) or ``DataFrame``.
 
     Examples
     --------
@@ -1620,7 +1620,7 @@ def separate(data, /, column, into, *, sep='_', too_few='error', too_many='error
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``DataFrame``.
     column : required
         Text (string or categorical) column to split.
     into : required
@@ -1635,11 +1635,11 @@ def separate(data, /, column, into, *, sep='_', too_few='error', too_many='error
     remove : default True
         Bool; drop ``column``.
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` or ``DataFrame``.
+    ``sctidy_object`` or ``DataFrame``.
 
     Examples
     --------
@@ -1664,7 +1664,7 @@ def unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplac
     Parameters
     ----------
     data : required
-        ``ScTidyObject``, ``AnnData`` or ``DataFrame``.
+        ``sctidy_object``, ``AnnData`` or ``DataFrame``.
     column : required
         Name of the new column; may reuse a joined column's name when ``remove=True``.
     *columns
@@ -1676,11 +1676,11 @@ def unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplac
     skip_na : default False
         Bool; join the values present instead of giving NA (NA when all are missing).
     inplace : default False
-        Bool; ``True`` (ScTidyObject only) modifies and returns the same wrapper.
+        Bool; ``True`` (sctidy_object only) modifies and returns the same wrapper.
 
     Returns
     -------
-    ``ScTidyObject`` or ``DataFrame``.
+    ``sctidy_object`` or ``DataFrame``.
 
     Examples
     --------

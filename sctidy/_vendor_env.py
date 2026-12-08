@@ -24,7 +24,7 @@ from pathlib import Path
 
 # Credential-like variable names (same pattern as the former SAW denylist).
 CREDENTIAL_NAME = re.compile(r'KEY|TOKEN|SECRET|PASSW|CREDENTIAL|COOKIE|AUTH|SESSION|PRIVATE', re.I)
-REDACTED = '<redacted by ScTidy>'
+REDACTED = '<redacted by scTidy>'
 _REDACTED = REDACTED.encode()
 
 # Process basics: executable lookup, home/user identity, shell, locale, time

@@ -216,7 +216,7 @@ def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=
                                      correlation_method='spearman', max_rank=1500, facet_column=None):
     """Score two unsigned gene sets once using existing official pyUCell adapter.
 
-    AnnData or ScTidyObject input is not modified. Source is explicit X/raw/layer:
+    AnnData or sctidy_object input is not modified. Source is explicit X/raw/layer:
     selection, not a Seurat assay. Missing genes are excluded; overlap is reported
     and warned. No R runtime, new ranking algorithm or automatic plots/files.
     ``facet_column`` joins the correlation grouping (see correlate_gene_scores).
@@ -224,7 +224,7 @@ def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` (in memory); ``obs`` must not contain ``cell_id`` or the score
+        AnnData or ``sctidy_object`` (in memory); ``obs`` must not contain ``cell_id`` or the score
         names.
     gene_vec1 : required
         Non-empty sequence of unsigned gene IDs for the first score (duplicates removed).
@@ -257,11 +257,11 @@ def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=
     >>> correlation = calculate_gene_score_correlation(adata, ['CD3E', 'CD3D', 'CD2'], ['MS4A1', 'CD79A', 'CD19'], source='layer:lognorm', groupby='celltype', sample_column='sample')
     """
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _validate, get_expression
     from sctidy.ucell_scoring import add_ucell_score, _positive_int
 
-    a = data.adata if isinstance(data, ScTidyObject) else data
+    a = data.adata if isinstance(data, sctidy_object) else data
     _validate(a)
     if a.isbacked:
         raise ValueError('backed AnnData unsupported; call to_memory() explicitly')

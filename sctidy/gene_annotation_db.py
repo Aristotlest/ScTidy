@@ -78,7 +78,7 @@ def _annotation_file(name, kind):
     env = os.environ.get(ANNOTATION_DIR_ENV)
     searched = '; '.join(str(d / name) for d in dirs)
     raise FileNotFoundError(
-        f'ScTidy annotation database {name!r} was not found (annotation databases are not shipped '
+        f'scTidy annotation database {name!r} was not found (annotation databases are not shipped '
         f'with the package). Searched in order: {searched} '
         f'(${ANNOTATION_DIR_ENV} is {"set" if env else "unset"}; then $XDG_CACHE_HOME/sctidy/annotations, '
         f'default ~/.cache/sctidy/annotations; then the repository-local annotations/ directory). '
@@ -758,7 +758,7 @@ def _rename_anndata(adata, *, species, from_type='auto', ambiguous='keep', db_pa
                     inplace=False, reference_policy='error'):
     """Rename the current AnnData feature axis using the offline bulk rules.
 
-    Accept native in-memory AnnData or ScTidyObject; always return AnnData.
+    Accept native in-memory AnnData or sctidy_object; always return AnnData.
     Public entry: convert_gene_ids_to_symbol.
     Raw is an independent, preserved namespace. Existing uns references are
     rejected by default, or explicitly preserved (never automatically migrated).
@@ -767,17 +767,17 @@ def _rename_anndata(adata, *, species, from_type='auto', ambiguous='keep', db_pa
     """
     import anndata as ad
     import numpy as np
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _validate
 
     if type(inplace) is not bool:
         raise TypeError('inplace must be bool')
     if not isinstance(reference_policy, str) or reference_policy not in ('error', 'preserve'):
         raise ValueError('reference_policy must be error or preserve')
-    if isinstance(adata, ScTidyObject):
+    if isinstance(adata, sctidy_object):
         adata = adata.adata
     if type(adata) is not ad.AnnData:
-        raise TypeError('expected native AnnData or ScTidyObject')
+        raise TypeError('expected native AnnData or sctidy_object')
     if adata.isbacked:
         raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
     if inplace and adata.is_view:
@@ -845,7 +845,7 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
 
     ``data`` is either a pandas DataFrame (features in rows: the index, or the
     column named/positioned by ``gene_column``) or an in-memory AnnData /
-    ScTidyObject (the var axis; single-cell or bulk object). ``species`` is
+    sctidy_object (the var axis; single-cell or bulk object). ``species`` is
     'human' (default) or 'mouse' and describes the input IDs; an omitted
     species with mouse-like IDs warns (never switches).
 
@@ -856,7 +856,7 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
     raise before anything is copied. No aggregation is performed.
 
     Returns, for a DataFrame, ``{'bulk_data': renamed copy, 'mapping': per-ID
-    table}`` (R ``return_type='both'`` names); for AnnData/ScTidyObject, the same type with renamed var_names,
+    table}`` (R ``return_type='both'`` names); for AnnData/sctidy_object, the same type with renamed var_names,
     ``var['original_id']`` and ``uns['gene_id_renaming']`` (``inplace=True``
     edits and returns the input). ``inplace``/``reference_policy`` apply only
     to AnnData input (existing uns feature references raise unless
@@ -866,7 +866,7 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
     Parameters
     ----------
     data : required
-        ``pandas.DataFrame`` (features in rows), ``AnnData`` or ``ScTidyObject`` (in memory).
+        ``pandas.DataFrame`` (features in rows), ``AnnData`` or ``sctidy_object`` (in memory).
     species : default DEFAULT_SPECIES
         Species of the input IDs, ``'human'`` (default) or ``'mouse'``; an omitted species with
         mouse-like IDs warns but is not switched.
@@ -880,16 +880,16 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
     db_path : default None
         Annotation SQLite path; ``None`` searches the default locations.
     inplace : default False
-        AnnData/ScTidyObject only; bool, ``True`` edits and returns the input.
+        AnnData/sctidy_object only; bool, ``True`` edits and returns the input.
     reference_policy : default 'error'
-        AnnData/ScTidyObject only: ``'error'`` raises if ``uns`` contains references to IDs that
+        AnnData/sctidy_object only: ``'error'`` raises if ``uns`` contains references to IDs that
         would change; ``'preserve'`` keeps them unchanged (recorded, not migrated).
 
     Returns
     -------
     for a DataFrame, ``dict`` with keys ``bulk_data`` (renamed copy) and ``mapping`` (per-ID table
     with ``original_id``, ``lookup_id``, ``from_type``, ``symbol``, ``output_id``, ``status``,
-    ``duplicate_symbol``); for AnnData/ScTidyObject, the same type with renamed ``var_names``,
+    ``duplicate_symbol``); for AnnData/sctidy_object, the same type with renamed ``var_names``,
     ``var['original_id']`` and ``uns['gene_id_renaming']``.
 
     Examples
@@ -898,10 +898,10 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
     >>> converted = convert_gene_ids_to_symbol(adata, species='human', from_type='ENSEMBL')
     """
     import anndata as ad
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if isinstance(data, pd.DataFrame):
         if inplace is not False or reference_policy != 'error':
-            raise ValueError('inplace and reference_policy apply only to AnnData/ScTidyObject input')
+            raise ValueError('inplace and reference_policy apply only to AnnData/sctidy_object input')
         if gene_column is None:
             ids = data.index
         elif isinstance(gene_column, str) and gene_column in data.columns:
@@ -913,17 +913,17 @@ def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=Non
         species = resolve_species(species, ids, caller='convert_gene_ids_to_symbol')
         return _rename_frame(data, species=species, gene_column=gene_column, from_type=from_type,
                              ambiguous=ambiguous, db_path=db_path)
-    if not isinstance(data, (ad.AnnData, ScTidyObject)):
-        raise TypeError('data must be a pandas DataFrame, AnnData or ScTidyObject')
+    if not isinstance(data, (ad.AnnData, sctidy_object)):
+        raise TypeError('data must be a pandas DataFrame, AnnData or sctidy_object')
     if gene_column is not None:
         raise ValueError('gene_column applies only to DataFrame input; AnnData renames var_names')
-    adata = data.adata if isinstance(data, ScTidyObject) else data
+    adata = data.adata if isinstance(data, sctidy_object) else data
     species = resolve_species(species, adata.var_names, caller='convert_gene_ids_to_symbol')
     result = _rename_anndata(adata, species=species, from_type=from_type, ambiguous=ambiguous,
                              db_path=db_path, inplace=inplace, reference_policy=reference_policy)
     if inplace:
         return data
-    return ScTidyObject(result) if isinstance(data, ScTidyObject) else result
+    return sctidy_object(result) if isinstance(data, sctidy_object) else result
 
 
 @sctidy_io

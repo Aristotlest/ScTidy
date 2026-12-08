@@ -137,9 +137,9 @@ def run_singler(data, reference, *, label_column, source, reference_source,
     Parameters
     ----------
     data : required
-        Query AnnData or ``ScTidyObject`` (in memory).
+        Query AnnData or ``sctidy_object`` (in memory).
     reference : required
-        Reference AnnData or ``ScTidyObject`` (in memory).
+        Reference AnnData or ``sctidy_object`` (in memory).
     label_column : required
         Reference ``obs`` column with labels; reference cells with missing labels are dropped, as
         in R.
@@ -189,8 +189,8 @@ def run_singler(data, reference, *, label_column, source, reference_source,
     >>> from sctidy.sc_singler import run_singler
     >>> adata = run_singler(adata, ref, label_column='celltype', source='layer:lognorm', reference_source='layer:lognorm', groupby='seurat_louvain_res_0_5')
     """
-    from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping as _record_mapping
-    wrapped = isinstance(data, ScTidyObject)
+    from sctidy.sc_tidy_object import sctidy_object, _record, _mapping as _record_mapping
+    wrapped = isinstance(data, sctidy_object)
     for name, value in (('fine_tune', fine_tune), ('prune', prune), ('aggr_ref', aggr_ref),
                         ('overwrite', overwrite), ('inplace', inplace)):
         _bool(value, name)
@@ -200,12 +200,12 @@ def run_singler(data, reference, *, label_column, source, reference_source,
         raise ValueError('inplace requires query output')
     if de_method in ('wilcox', 't'):
         raise NotImplementedError(f"de_method={de_method!r} is not ported: SingleR 2.16.0 uses scrapper::scoreMarkers "
-                                  "for it, which has no exact ScTidy port; use de_method='classic'")
+                                  "for it, which has no exact scTidy port; use de_method='classic'")
     if de_method != 'classic':
         raise ValueError("de_method must be 'classic'")
     if aggr_ref:
         raise NotImplementedError('aggr_ref=True is not ported: aggregateReference uses scrapper k-means, '
-                                  'which has no exact ScTidy port')
+                                  'which has no exact scTidy port')
     if features is not None:
         raise NotImplementedError('features (R restrict=) is not ported in this release')
     if de_n is not None and (isinstance(de_n, bool) or not isinstance(de_n, numbers.Integral) or de_n < 0):
@@ -384,5 +384,5 @@ def run_singler(data, reference, *, label_column, source, reference_source,
     target.obsm[f'{key}_scores'] = pd.DataFrame(scores[cell_rows], index=target.obs_names.copy(),
                                                 columns=pd.Index(ulabels, dtype=object))
     target.uns = uns
-    result = data if inplace else (ScTidyObject(target) if wrapped else target)
+    result = data if inplace else (sctidy_object(target) if wrapped else target)
     return result if return_type == 'query' else {'query': result, 'predictions': table}

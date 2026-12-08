@@ -2,13 +2,13 @@
 
 Accepted `gam_k` (`plot_monocle2_gene_trends`, default 10; normalized by `_gam_cs._normalize_cs_k`): it must be an integer (`bool` and non-integers raise `ValueError`); a negative value resolves to 10 and 0-2 to 3 with a warning, following mgcv's `k` handling; 3-30 are used as given; values above 30 raise `ValueError`. k = 3..30 is the validated basis range (see [VALIDATION.md](VALIDATION.md)). TMM extension evidence is kept with the validation records (`docs/validation/gam/EXTENSIONS.md`, not distributed).
 
-ScTidy provides a native Python implementation that can replace the corresponding **bounded** R `mgcv::gam()` computation used by the Monocle2 gene-trend wrapper.
+scTidy provides a native Python implementation that can replace the corresponding **bounded** R `mgcv::gam()` computation used by the Monocle2 gene-trend wrapper.
 
-This is a scoped algorithm-replacement claim, not a claim that ScTidy replaces all of `mgcv`, all GAM families, or all R plotting behavior.
+This is a scoped algorithm-replacement claim, not a claim that scTidy replaces all of `mgcv`, all GAM families, or all R plotting behavior.
 
 ## Replacement claim
 
-For the following exact contract, ScTidy's `_gam_cs.py` backend is a reasonable native replacement for the corresponding R call:
+For the following exact contract, scTidy's `_gam_cs.py` backend is a reasonable native replacement for the corresponding R call:
 
 ```r
 gam(y ~ s(x, bs = "cs", k = 10), data = data,
@@ -52,7 +52,7 @@ max 2.5e-8 of the per-group curve range, overall/by-State/faceted cases).
 
 ## What has been verified
 
-The implementation was accepted against original R output; the original 36-case run below used R 4.5.3 with `mgcv` 1.9-5 from a research library. The frozen references read by the tests are R 4.6.2 / `mgcv` 1.9-5 refits of the same inputs and settings (`Rscript --vanilla`, OpenBLAS 0.3.34; exporters in `tests/fixtures/gam/exporters/`, 2026-11-30); the tests pass at unchanged tolerances. Against the previous R 4.4.3 / `mgcv` 1.9-4 refit, fitted values changed by at most 8.0e-13 for the `k = 10` reference (`tests/data/gam_cs_r_reference.json`), 5.2e-9 for the k = 3..25 native-dimension references and 5.0e-8 for the contract matrix (the earlier R 4.4.3 refit had moved them by at most 4.0e-12); the k > 30 references outside this contract are listed in [VALIDATION.md](VALIDATION.md). Python execution and tests use the ScTidy environment; R was used only for the authorized synthetic reference generation.
+The implementation was accepted against original R output; the original 36-case run below used R 4.5.3 with `mgcv` 1.9-5 from a research library. The frozen references read by the tests are R 4.6.2 / `mgcv` 1.9-5 refits of the same inputs and settings (`Rscript --vanilla`, OpenBLAS 0.3.34; exporters in `tests/fixtures/gam/exporters/`, 2026-11-30); the tests pass at unchanged tolerances. Against the previous R 4.4.3 / `mgcv` 1.9-4 refit, fitted values changed by at most 8.0e-13 for the `k = 10` reference (`tests/data/gam_cs_r_reference.json`), 5.2e-9 for the k = 3..25 native-dimension references and 5.0e-8 for the contract matrix (the earlier R 4.4.3 refit had moved them by at most 4.0e-12); the k > 30 references outside this contract are listed in [VALIDATION.md](VALIDATION.md). Python execution and tests use the scTidy environment; R was used only for the authorized synthetic reference generation.
 
 The comparison checked:
 
@@ -166,7 +166,7 @@ The frozen numerical references are version- and backend-scoped:
 
 - R 4.6.2 (`Rscript --vanilla`, OpenBLAS 0.3.34);
 - `mgcv` 1.9-5;
-- Python 3.12 in the designated ScTidy development environment;
+- Python 3.12 in the designated scTidy development environment;
 - SciPy/BLAS/LAPACK versions used by that environment.
 
 The original 36-case acceptance run used R 4.5.3, `mgcv` 1.9-5 and, for a historical diagnostic, `mssm==1.2.5`.
@@ -182,8 +182,8 @@ licenses/gam/COPYING
 licenses/gam/NOTICE.md
 ```
 
-`mssm==1.2.5` was present in that comparison environment only for a historical diagnostic; it is not a ScTidy dependency (the optional pin was removed in version unification U1) and is not vendored. The repository contains mixed-license components and does not make a blanket permissive-license claim. A local wheel contents smoke test passed, but no release publication or formal legal review has been completed.
+`mssm==1.2.5` was present in that comparison environment only for a historical diagnostic; it is not a scTidy dependency (the optional pin was removed in version unification U1) and is not vendored. The repository contains mixed-license components and does not make a blanket permissive-license claim. A local wheel contents smoke test passed, but no release publication or formal legal review has been completed.
 
 ## Suggested GitHub wording
 
-> ScTidy includes a scoped native replacement for the Gaussian `mgcv::gam()` trend model used by its Monocle2 plotting workflow: one univariate `s(x, bs="cs", k=10)` term, Gaussian identity link, unweighted observations and REML. Against original R/mgcv synthetic references, the implementation passed 36/36 predeclared cases covering repeated/uneven inputs, scale changes, independent groups and degenerate inputs (original run: R 4.5.3/mgcv 1.9-5; the frozen test references are R 4.6.2/mgcv 1.9-5 refits). This is not a claim of full `mgcv` replacement, negative-binomial or weighted GAM support, pixel-identical R plotting, or real-data validation. See `docs/ALGORITHMIC_REPLACEMENT_GAM.md` for the contract, metrics, fixtures and limitations.
+> scTidy includes a scoped native replacement for the Gaussian `mgcv::gam()` trend model used by its Monocle2 plotting workflow: one univariate `s(x, bs="cs", k=10)` term, Gaussian identity link, unweighted observations and REML. Against original R/mgcv synthetic references, the implementation passed 36/36 predeclared cases covering repeated/uneven inputs, scale changes, independent groups and degenerate inputs (original run: R 4.5.3/mgcv 1.9-5; the frozen test references are R 4.6.2/mgcv 1.9-5 refits). This is not a claim of full `mgcv` replacement, negative-binomial or weighted GAM support, pixel-identical R plotting, or real-data validation. See `docs/ALGORITHMIC_REPLACEMENT_GAM.md` for the contract, metrics, fixtures and limitations.

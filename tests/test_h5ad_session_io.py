@@ -1,4 +1,4 @@
-"""h5ad gap filling (ScTidyObject/ScTidyDict.write_h5ad, read_h5ad_dict) and session files.
+"""h5ad gap filling (sctidy_object/sctidy_dict.write_h5ad, read_h5ad_dict) and session files.
 
 Synthetic data only.
 """
@@ -18,8 +18,8 @@ import pandas as pd
 import pytest
 
 import sctidy as st
-from sctidy.sc_tidy_dict import ScTidyDict
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_dict import sctidy_dict
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def _adata(n=4, prefix='c'):
@@ -31,7 +31,7 @@ def _adata(n=4, prefix='c'):
 
 
 def _obj(**kw):
-    return ScTidyObject(_adata(**kw), validate=False)
+    return sctidy_object(_adata(**kw), validate=False)
 
 
 def _write_quiet(target, path, **kw):
@@ -40,7 +40,7 @@ def _write_quiet(target, path, **kw):
         target.write_h5ad(path, **kw)
 
 
-# --------------------------------------------------------------------------- ScTidyObject.write_h5ad
+# --------------------------------------------------------------------------- sctidy_object.write_h5ad
 def test_plain_object_writes_without_warnings_and_round_trips(tmp_path):
     obj = _obj()
     obj.uns['note'] = {'a': 1, 'b': [1, 2], 'c': 'x'}
@@ -48,7 +48,7 @@ def test_plain_object_writes_without_warnings_and_round_trips(tmp_path):
         warnings.simplefilter('error')
         obj.write_h5ad(tmp_path / 'o.h5ad')
     back = st.read_sc_object(tmp_path / 'o.h5ad')
-    assert type(back) is ScTidyObject
+    assert type(back) is sctidy_object
     np.testing.assert_array_equal(back.adata.X, obj.adata.X)
     assert back.uns['note']['a'] == 1 and list(back.uns['note']['b']) == [1, 2]
 
@@ -61,7 +61,7 @@ def test_convertible_uns_values_are_written_and_the_object_is_unchanged(tmp_path
         'tup': (1, 2), 'ints': {1: 'a', 2: 'b'}, 'with_none': [1, None], 'nested': [[1], {'k': 2}],
         'series': pd.Series([1.0, 2.0], name='x'), 'date': datetime.date(2026, 12, 8),
         'stamp': pd.Timestamp('2026-12-08 10:00'), 'path': pathlib.Path('/a/b'), 'set': {'b', 'a'},
-        'qc': ScTidyDict(x=ScTidyDict(y=1)), 'child': child,
+        'qc': sctidy_dict(x=sctidy_dict(y=1)), 'child': child,
         'table': pd.DataFrame({0: ['x', None], 'flag': [True, None]}),
     }
     for key, value in values.items():
@@ -144,16 +144,16 @@ def test_view_is_written_without_becoming_a_copy(tmp_path):
     base = _adata()
     base.uns['t'] = (1, 2)
     view = base[:2]
-    obj = ScTidyObject(view, validate=False)
+    obj = sctidy_object(view, validate=False)
     _write_quiet(obj, tmp_path / 'v.h5ad')
     assert obj.adata.is_view
     back = ad.read_h5ad(tmp_path / 'v.h5ad')
     assert back.n_obs == 2 and list(back.uns['t']) == [1, 2]
 
 
-# --------------------------------------------------------------------------- ScTidyDict.write_h5ad
+# --------------------------------------------------------------------------- sctidy_dict.write_h5ad
 def test_dict_round_trip_keeps_keys_order_and_types(tmp_path):
-    samples = ScTidyDict({'S 2': _obj(prefix='a'), 's/1': _adata(prefix='b'), 'S_2': _obj(prefix='c')})
+    samples = sctidy_dict({'S 2': _obj(prefix='a'), 's/1': _adata(prefix='b'), 'S_2': _obj(prefix='c')})
     samples['S 2'].uns['t'] = (1, 2)
     out = tmp_path / 'samples'
     _write_quiet(samples, out)
@@ -161,42 +161,42 @@ def test_dict_round_trip_keeps_keys_order_and_types(tmp_path):
     assert manifest['format'] == 'sctidy-dict-h5ad' and manifest['keys'] == ['S 2', 's/1', 'S_2']
     assert manifest['files'] == {'S 2': 'S_2.h5ad', 's/1': 's_1.h5ad', 'S_2': 'S_2_2.h5ad'}
     back = st.read_h5ad_dict(out)
-    assert type(back) is ScTidyDict and list(back) == ['S 2', 's/1', 'S_2']
-    assert all(type(v) is ScTidyObject for v in back.values())
+    assert type(back) is sctidy_dict and list(back) == ['S 2', 's/1', 'S_2']
+    assert all(type(v) is sctidy_object for v in back.values())
     assert list(back['s/1'].obs_names) == ['b0', 'b1', 'b2', 'b3']
     assert list(back['S 2'].uns['t']) == [1, 2]
 
 
 def test_dict_refuses_to_overwrite_unless_asked(tmp_path):
-    samples = ScTidyDict(a=_obj())
+    samples = sctidy_dict(a=_obj())
     out = tmp_path / 'samples'
     samples.write_h5ad(out)
     (out / 'keep.txt').write_text('mine')
     with pytest.raises(FileExistsError, match='overwrite=True'):
         samples.write_h5ad(out)
-    ScTidyDict(a=_obj(n=2)).write_h5ad(out, overwrite=True)
+    sctidy_dict(a=_obj(n=2)).write_h5ad(out, overwrite=True)
     assert st.read_h5ad_dict(out)['a'].n_obs == 2 and (out / 'keep.txt').read_text() == 'mine'
 
 
 def test_dict_with_other_values_or_unwritable_objects_writes_nothing(tmp_path):
     with pytest.raises(TypeError, match='save_session'):
-        ScTidyDict(a=_obj(), plots={'x': 1}).write_h5ad(tmp_path / 'd1')
+        sctidy_dict(a=_obj(), plots={'x': 1}).write_h5ad(tmp_path / 'd1')
     with pytest.raises(TypeError, match='keys must be strings'):
-        ScTidyDict({1: _obj()}).write_h5ad(tmp_path / 'd2')
+        sctidy_dict({1: _obj()}).write_h5ad(tmp_path / 'd2')
     bad = _obj()
     bad.uns['f'] = lambda x: x
     with pytest.raises(TypeError, match=r"\['b'\]\.uns\['f'\]"):
-        ScTidyDict(a=_obj(), b=bad).write_h5ad(tmp_path / 'd3')
+        sctidy_dict(a=_obj(), b=bad).write_h5ad(tmp_path / 'd3')
     assert list(tmp_path.iterdir()) == []
     with pytest.raises(FileNotFoundError):
-        ScTidyDict(a=_obj()).write_h5ad(tmp_path / 'missing' / 'd4')
+        sctidy_dict(a=_obj()).write_h5ad(tmp_path / 'missing' / 'd4')
 
 
 def test_read_h5ad_dict_rejects_bad_manifests(tmp_path):
     with pytest.raises(FileNotFoundError, match='read_sc_object'):
         st.read_h5ad_dict(tmp_path)
     out = tmp_path / 'd'
-    ScTidyDict(a=_obj()).write_h5ad(out)
+    sctidy_dict(a=_obj()).write_h5ad(out)
     manifest = json.loads((out / 'sctidy_dict.json').read_text())
     for files in ({'a': '../a.h5ad'}, {'a': 'b.h5ad'}):
         (out / 'sctidy_dict.json').write_text(json.dumps({**manifest, 'files': files}))
@@ -212,7 +212,7 @@ def _session_objects():
     from plotnine import aes, geom_point, ggplot
     obj = _obj()
     plot = ggplot(obj.obs.assign(x=range(4)), aes('x', 'x')) + geom_point()
-    return {'obj': obj, 'qc': ScTidyDict(plots=ScTidyDict(scatter=plot), table=obj.obs.copy()),
+    return {'obj': obj, 'qc': sctidy_dict(plots=sctidy_dict(scatter=plot), table=obj.obs.copy()),
             'func': lambda x: x + 1}
 
 
@@ -225,8 +225,8 @@ def test_session_round_trip_keeps_types(tmp_path, compress):
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         back = st.load_session(path)
-    assert type(back['obj']) is ScTidyObject and type(back['qc']) is ScTidyDict
-    assert type(back['qc']['plots']) is ScTidyDict and back['func'](1) == 2
+    assert type(back['obj']) is sctidy_object and type(back['qc']) is sctidy_dict
+    assert type(back['qc']['plots']) is sctidy_dict and back['func'](1) == 2
     np.testing.assert_array_equal(back['obj'].adata.X, saved['obj'].adata.X)
     pd.testing.assert_frame_equal(back['qc']['table'], saved['qc']['table'])
     back['qc']['plots']['scatter'].save(tmp_path / 'p.png', verbose=False)
@@ -244,7 +244,7 @@ def test_session_loads_in_a_new_process(tmp_path):
     done = subprocess.run([sys.executable, '-B', '-c', code, str(path), str(tmp_path / 'p.png')],
                           capture_output=True, text=True, env=env, cwd=tmp_path)
     assert done.returncode == 0, done.stderr
-    assert done.stdout.split() == ['ScTidyObject', '3']
+    assert done.stdout.split() == ['sctidy_object', '3']
 
 
 def test_session_overwrite_and_path_checks(tmp_path):

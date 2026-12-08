@@ -85,7 +85,7 @@ def annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', str
     Parameters
     ----------
     data : required
-        In-memory AnnData or ScTidyObject (same type returned).
+        In-memory AnnData or sctidy_object (same type returned).
     species : default DEFAULT_SPECIES
         ``'human'`` or ``'mouse'``; when omitted, defaults to human and warns if features look
         mouse-like.
@@ -113,16 +113,16 @@ def annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', str
     >>> from sctidy.sc_features import annotate_sc_features
     >>> adata = annotate_sc_features(adata, species='human', from_type='SYMBOL')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace), ('strip_ensembl_version', strip_ensembl_version)):
         if not isinstance(value, bool):
             raise TypeError(f'{name} must be bool')
     if not isinstance(from_type, str) or from_type not in ('auto', 'ENSEMBL', 'ENTREZID', 'SYMBOL'):
         raise ValueError('from_type must be auto/ENSEMBL/ENTREZID/SYMBOL')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     species = resolve_species(species, a.var_names, caller='annotate_sc_features')
     _memory_only(a)
     if a.is_view and inplace:
@@ -205,4 +205,4 @@ def annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', str
     target.uns['sctidy'] = new_root
     if inplace:
         return data
-    return ScTidyObject(target, validate=False) if wrapper else target
+    return sctidy_object(target, validate=False) if wrapper else target

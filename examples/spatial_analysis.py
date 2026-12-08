@@ -7,7 +7,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sctidy.spatial_io import read_stereoseq
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_qc_flags import flag_sc_qc
 from sctidy.sc_clustering import run_clustering
 from sctidy.spatial_analysis import (build_spatial_neighbors, spatial_autocorrelation,
@@ -38,11 +38,11 @@ def main():
     counts = a.layers['counts'].copy()
     for name in ('mt', 'ribo', 'hb'):
         a.var['qc_' + name] = pd.array([pd.NA] * a.n_vars, dtype='boolean')
-    obj = ScTidyObject(a).CalculateQC(source='layer:counts')
+    obj = sctidy_object(a).calculate_qc(source='layer:counts')
     obj = flag_sc_qc(obj, method='fixed', thresholds={'nFeature_Spatial': (1, None)})
-    obj = obj.NormalizeData(source='layer:counts')
-    obj = obj.FindVariableFeatures(source='layer:lognorm', flavor='seurat', n_top_genes=16)
-    obj = obj.RunPCA(source='layer:lognorm', n_comps=6, mask_var='highly_variable')
+    obj = obj.normalize_log1p(source='layer:counts')
+    obj = obj.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=16)
+    obj = obj.run_pca(source='layer:lognorm', n_comps=6, mask_var='highly_variable')
     obj = run_clustering(obj, reduction='pca', resolutions=(0.5,), n_neighbors=6, random_seed=7)
     # Caller-provided toy labels, not inferred cell types or spatial domains.
     obj.adata.obs['caller_label'] = np.where(obj.adata.obsm['spatial'][:, 1] < 3, 'toy_A', 'toy_B')

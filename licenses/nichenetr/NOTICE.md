@@ -13,13 +13,13 @@ No R runtime is used.
   `UPSTREAM-DESCRIPTION`). The full GNU GPL version 3 text is in `COPYING`.
 - The derived module is distributed under GPL version 3 terms. R's `GPL-3` field does not
   by itself grant "or later" permission, so `sc_nichenet.py` is treated as GPL-3.0-only
-  inside the GPL-3.0-or-later ScTidy distribution.
+  inside the GPL-3.0-or-later scTidy distribution.
 - Behaviour of ROCR 1.0-12 (`prediction`/`performance`, GPL (>= 2)) and caTools 1.18.4
   (`trapz`, GPL-3), as called by nichenetr, is reproduced; the Seurat 6.0.0 `FindMarkers`
   wilcox path reuses the port in `sctidy/sc_markers.py` (MIT, see `licenses/seurat/`),
   and `hclust`/`dist` reuse `sctidy/_r_hclust.py` (R stats).
 - The NicheNet v2 prior models (Zenodo, doi:10.5281/zenodo.7074291, CC-BY 4.0) are not
-  distributed with ScTidy; users download them with `download_nichenet_prior`.
+  distributed with scTidy; users download them with `download_nichenet_prior`.
 
 Ported (SHA-256 of the upstream files at commit `66f90d5`):
 
@@ -36,7 +36,7 @@ Ported (SHA-256 of the upstream files at commit `66f90d5`):
 
 Modifications (details in `docs/NICHENET.md`):
 
-- AnnData/ScTidyObject input with an explicitly registered log1p source instead of a
+- AnnData/sctidy_object input with an explicitly registered log1p source instead of a
   Seurat object; the prior is loaded from a converted HDF5 cache with a species check.
 - Output labels are not passed through `make.names`.
 - `geneset = 'down'` selects `avg_log2FC <= -lfc_cutoff` (upstream compares with

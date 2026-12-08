@@ -8,7 +8,7 @@ from scipy.stats import pearsonr, spearmanr
 
 from sctidy.gene_score_correlation import (calculate_gene_score_correlation, correlate_gene_scores)
 from sctidy.gene_score_correlation_plotting import plot_gene_score_correlation
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def scores():
@@ -130,11 +130,11 @@ def test_raw_feature_axis_overlap_and_facade():
     a=adata();raw=ad.AnnData(X=np.random.default_rng(3).integers(0,8,(12,5)).astype(float),
                            obs=a.obs.copy(),var=pd.DataFrame(index=['r0','r1','r2','r3','r4']))
     a.raw=raw
-    obj=ScTidyObject(a)
+    obj=sctidy_object(a)
     with pytest.warns(UserWarning,match='overlap'):
-        r=obj.CalculateGeneScoreCorrelation(['r0','r1'],['r1','r2'],source='raw',max_rank=4)
+        r=obj.calculate_gene_score_correlation(['r0','r1'],['r1','r2'],source='raw',max_rank=4)
     assert r['gene_sets']['overlap']==['r1'] and r['parameters']['effective_max_rank']==4
-    assert not hasattr(ScTidyObject, 'calculate_gene_score_correlation')
+    assert not hasattr(sctidy_object, 'CalculateGeneScoreCorrelation')
     assert 'score1' not in a.obs
 
 

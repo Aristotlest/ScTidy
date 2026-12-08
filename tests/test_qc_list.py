@@ -7,7 +7,7 @@ import warnings
 from scipy import sparse
 
 from sctidy.sc_qc_filter import filter_qc_mad, run_qc_list
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def sample(n=30, offset=0.0):
@@ -93,9 +93,9 @@ def test_input_validation():
 
 
 def test_sctidy_object_and_overwrite_record():
-    obj = ScTidyObject(sample())
+    obj = sctidy_object(sample())
     out = run_qc_list({'a': obj}, fixed_thresholds={'nFeature_RNA': (2, 20)})
-    assert isinstance(out['a'], ScTidyObject)
+    assert isinstance(out['a'], sctidy_object)
     with pytest.raises(ValueError, match='overwrite'):
         run_qc_list({'a': out['a']}, fixed_thresholds={'nFeature_RNA': (2, 20)})
     again = run_qc_list({'a': out['a']}, fixed_thresholds={'nFeature_RNA': (2, 20)},

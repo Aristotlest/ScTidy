@@ -32,12 +32,12 @@ neighbors. Nature Biotechnology 36:421-427. doi:10.1038/nbt.4091
 
 ## Inputs
 
-* `data`: AnnData or `ScTidyObject`, in memory, unique `obs_names`.
+* `data`: AnnData or `sctidy_object`, in memory, unique `obs_names`.
 * Exactly one of:
   * `source`: `'X'`, `'raw'` or `'layer:<key>'`, the explicit
     log-expression values (R `logcounts`), dense or CSR/CSC; never counts.
   * `reduction`: name of an existing embedding such as `'pca'` (obsm
-    `X_pca`; storage keys are rejected as elsewhere in ScTidy). `features`,
+    `X_pca`; storage keys are rejected as elsewhere in scTidy). `features`,
     `cos_norm`, `n_comps`, `weights`, `correct_all` and `get_variance` must
     stay at their defaults in this mode (R `reducedMNN` has no such step).
 * `batch_column`: obs column used as R `batch`. Batches are ordered as R
@@ -47,9 +47,9 @@ neighbors. Nature Biotechnology 36:421-427. doi:10.1038/nbt.4091
   (R `subset.row`). R's own default `subset.row = NULL` (all genes) is
   `features=list(adata.var_names)`.
 
-## Upstream -> ScTidy names
+## Upstream -> scTidy names
 
-| batchelor 1.30.0 | ScTidy |
+| batchelor 1.30.0 | scTidy |
 | --- | --- |
 | `fastMNN(x, batch)` | `run_fastmnn(data, source=..., batch_column=...)` |
 | `reducedMNN(x, batch)` | `run_fastmnn(data, reduction=..., batch_column=...)` |
@@ -174,7 +174,7 @@ to R (`tests/test_knncolle_kmknn.py`, via `saveIndex()`).
 
 ### Singular-vector signs
 
-R (`svd`, LAPACK dgesdd) and ScTidy (`scipy.linalg.svd(lapack_driver='gesdd')`)
+R (`svd`, LAPACK dgesdd) and scTidy (`scipy.linalg.svd(lapack_driver='gesdd')`)
 both return LAPACK's signs without a convention; different BLAS/LAPACK builds
 may flip individual components. Every MNN step is a function of Euclidean
 distances and projections, so the corrected embedding is exactly
@@ -187,7 +187,7 @@ thirteen fastMNN configurations).
 `fastMNN(deferred = TRUE)` (default for the exact SVD here) only changes how R
 represents the centred/scaled matrix (`ScaledMatrix` versus `DelayedArray`);
 the oracle found at most 1.0e-13 difference in the corrected embedding between
-`deferred = TRUE` and `FALSE`, and ScTidy matches both within 1e-10.
+`deferred = TRUE` and `FALSE`, and scTidy matches both within 1e-10.
 
 ## Not ported
 
@@ -213,7 +213,7 @@ custom `k`/`n_dist`/`d`, `prop_k`, `min_batch_skip` with one skipped merge,
 fixtures with exactly tied distances in both the MNN search and the tricube
 step: a coarse 3-D grid, a coarse 2-D grid with `auto_merge`, a coarse 4-D grid
 of duplicated rows with `prop_k`, and fastMNN on duplicated expression cells.
-Every configuration is run twice: R default `KmknnParam()` against ScTidy's
+Every configuration is run twice: R default `KmknnParam()` against scTidy's
 default `nn_method='kmknn'`, and `ExhaustiveParam()` against
 `nn_method='exhaustive'`. Criteria: MNN pairs (order included), merge order,
 `skipped` and warnings identical; rotation, corrected embedding, `lost.var`
@@ -221,7 +221,7 @@ and `batch.size` within 1e-10 after sign alignment (observed maxima:
 corrected 2.4e-12 without cosine normalization, otherwise below 5e-14);
 variance explained within relative 1e-12. On the three grid fixtures
 `KmknnParam()` and `ExhaustiveParam()` give different pairs (corrected
-embeddings differ by up to 0.069, 0.91 and 0.66) and ScTidy matches each
+embeddings differ by up to 0.069, 0.91 and 0.66) and scTidy matches each
 (maximum corrected difference 5.3e-15); on the duplicated-cell fixture both R
 methods agree, as expected for exact duplicates.
 
@@ -233,7 +233,7 @@ n} on Gaussian, grid, duplicated, all-identical and 1-D lattice data and on
 1-3 point edge cases; `std::mt19937_64` passes the standard's check value
 (10000th output for seed 5489 = 9981545732273789042).
 
-R's default mode (`IrlbaParam()`, `set.seed(1000)`) versus ScTidy exact on
+R's default mode (`IrlbaParam()`, `set.seed(1000)`) versus scTidy exact on
 the same data: identical MNN pairs, corrected embedding difference
 1.1e-8 (two batches) and 4.1e-8 (three batches), i.e. the irlba convergence
 tolerance.
@@ -241,13 +241,13 @@ tolerance.
 Real-data probe (not part of the test suite): GSE96583 batch 2 (ifnb), 4000
 demuxlet singlets per condition (ctrl, stim; `numpy.random.default_rng(20261129)`),
 log1p(count / total x 1e4), the 2000 highest-variance genes as `features`,
-batch = condition, defaults otherwise. ScTidy default (`nn_method='kmknn'`)
+batch = condition, defaults otherwise. scTidy default (`nn_method='kmknn'`)
 against R `fastMNN(BSPARAM = ExactParam())` with R's default `KmknnParam()`:
 all 12465 MNN pairs identical in order, corrected embedding max difference
 3.6e-14 (values up to 0.69), rotation 1.1e-13, `lost.var` and `batch.size`
 2.2e-16, one sign-flipped component. `nn_method='exhaustive'` against
 `ExhaustiveParam()`: the same figures; on these data (no exact ties) the two
-ScTidy methods give bit-identical output. Single-thread time: ScTidy 9.1 s
+scTidy methods give bit-identical output. Single-thread time: scTidy 9.1 s
 (`'kmknn'`; 13.6 s for the first call in a process, including numba
 compilation) and 15.8 s (`'exhaustive'`); R 13.6 s (`KmknnParam()`) / 12.3 s
 (`ExhaustiveParam()`). R's default `IrlbaParam()` on the same data: identical

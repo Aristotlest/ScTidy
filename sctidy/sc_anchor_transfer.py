@@ -130,9 +130,9 @@ def find_transfer_anchors(reference, query, *, features=None, reference_source,
     Parameters
     ----------
     reference : required
-        Reference AnnData or ``ScTidyObject`` (in memory).
+        Reference AnnData or ``sctidy_object`` (in memory).
     query : required
-        Query AnnData or ``ScTidyObject`` (in memory).
+        Query AnnData or ``sctidy_object`` (in memory).
     features : default None
         Ordered unique feature IDs present in both sources; ``None`` uses reference
         ``var['highly_variable']`` (bool, no NA) intersected with both sources.
@@ -386,11 +386,11 @@ def run_seurat_label_transfer(reference, reference_label_column, query, *,
     Parameters
     ----------
     reference : required
-        Reference AnnData or ``ScTidyObject`` with LogNormalize expression.
+        Reference AnnData or ``sctidy_object`` with LogNormalize expression.
     reference_label_column : required
         Reference ``obs`` column with categorical labels (non-blank strings or integers).
     query : required
-        Query AnnData or ``ScTidyObject`` with LogNormalize expression.
+        Query AnnData or ``sctidy_object`` with LogNormalize expression.
     features : default None
         As in ``find_transfer_anchors``.
     reference_source : required
@@ -447,7 +447,7 @@ def run_seurat_label_transfer(reference, reference_label_column, query, *,
     """
     from sctidy.sc_label_prediction import _mapping_threshold
     from sctidy.sc_annotation_transfer import _candidate
-    from sctidy.sc_tidy_object import ScTidyObject, _record, _mapping
+    from sctidy.sc_tidy_object import sctidy_object, _record, _mapping
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
             raise TypeError(f'{name} must be Python bool')
@@ -519,7 +519,7 @@ def run_seurat_label_transfer(reference, reference_label_column, query, *,
         b.obs = target.obs
         output = query
     else:
-        output = ScTidyObject(target) if isinstance(query, ScTidyObject) else target
+        output = sctidy_object(target) if isinstance(query, sctidy_object) else target
     return output if return_type == 'query' else {'query': output, 'predictions': table}
 
 

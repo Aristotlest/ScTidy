@@ -1,6 +1,6 @@
 # Analysis history and Methods text
 
-ScTidy records which public functions produced an object, with their
+scTidy records which public functions produced an object, with their
 non-default parameters and the package versions in use, and can draft a
 Methods paragraph from that record. Source: [history.py](../sctidy/history.py);
 templates and references: [_methods_registry.py](../sctidy/_methods_registry.py).
@@ -9,9 +9,9 @@ templates and references: [_methods_registry.py](../sctidy/_methods_registry.py)
 from sctidy.history import (get_history, session_history, clear_session_history,
                             set_history_recording, methods_text)
 
-obj = ScTidyObject(adata).NormalizeData(source='layer:counts')
-obj.History()              # same table as get_history(obj), one row per step
-print(obj.MethodsText())   # same text as methods_text(obj)
+obj = sctidy_object(adata).normalize_log1p(source='layer:counts')
+obj.get_history()              # same table as get_history(obj), one row per step
+print(obj.methods_text())   # same text as methods_text(obj)
 session_history()          # every recorded top-level call of this Python process
 ```
 
@@ -20,10 +20,10 @@ session_history()          # every recorded top-level call of this Python proces
 - Every public entry point decorated with `sctidy._threads.single_threaded`
   reports its call. Only the **outermost successful** call is recorded:
   functions called internally by another public function are not recorded, a
-  `ScTidyObject` facade method is recorded once under its facade name
-  (e.g. `ScTidyObject.NormalizeData`), and a call that raises records nothing.
+  `sctidy_object` facade method is recorded once under its facade name
+  (e.g. `sctidy_object.normalize_log1p`), and a call that raises records nothing.
 - One entry holds `step`, `function` (the qualified name that was called, e.g.
-  `ScTidyObject.NormalizeData`), `module`, `input` and `output` summaries,
+  `sctidy_object.normalize_log1p`), `module`, `input` and `output` summaries,
   `params`, `defaults`, `versions` and `timestamp` (UTC ISO 8601, millisecond
   precision, `Z` suffix).
 - `params` holds only arguments bound to a value different from the signature
@@ -31,7 +31,7 @@ session_history()          # every recorded top-level call of this Python proces
   tuples, sets and dicts with at most 50 items are kept (nested at most two
   levels), larger ones become `<list len=N>` / `<dict len=N>`; strings are cut
   to 200 characters; arrays and sparse matrices become shape and dtype,
-  AnnData and `ScTidyObject` become `<AnnData n_obs×n_vars>`, DataFrames and
+  AnnData and `sctidy_object` become `<AnnData n_obs×n_vars>`, DataFrames and
   Series their shape, callables `<callable name>`, other objects `<TypeName>`.
   The JSON text of `params` is bounded to 4000 characters.
 - `defaults` holds the effective values of the remaining signature parameters
@@ -46,13 +46,13 @@ session_history()          # every recorded top-level call of this Python proces
   call with `method='deseq2'` or the default.
 - `output` is the summary of the returned value by the same rules (a returned
   dict keeps its keys with each value summarised).
-- `versions` holds the ScTidy version, AnnData, and the installed versions of
+- `versions` holds the scTidy version, AnnData, and the installed versions of
   the scientific backends imported by the module of the recorded function
   (read with `importlib.metadata`; nothing is imported for this).
 
 ## Where it is stored
 
-- `uns['sctidy']['history']` of each distinct AnnData/`ScTidyObject` the call
+- `uns['sctidy']['history']` of each distinct AnnData/`sctidy_object` the call
   returns, including objects returned as values of a result dict. The new
   history is the history of the primary input followed by the new entry.
 - The input object only when the call was explicitly `inplace=True`; the entry
@@ -66,12 +66,12 @@ session_history()          # every recorded top-level call of this Python proces
   strings and integers: `output`, `params`, `defaults` and `versions` are JSON
   strings (sorted keys, bounded to 4000 characters). It therefore round-trips
   losslessly through plain anndata `write_h5ad` / `read_h5ad` (`step` may read
-  back as a NumPy integer); no ScTidy-specific save or read function is
+  back as a NumPy integer); no scTidy-specific save or read function is
   needed. `get_history` decodes the JSON: `params`, `defaults` and `versions`
   become dicts and `output` its decoded summary. Entries written before
   `output` was stored as JSON are decoded to the same values.
-- A history-only `uns['sctidy']` record does not count as a ScTidy
-  registration (`ScTidyObject.validate()['registered']`).
+- A history-only `uns['sctidy']` record does not count as a scTidy
+  registration (`sctidy_object.validate()['registered']`).
 
 ## Session log and switch
 
@@ -85,11 +85,11 @@ session_history()          # every recorded top-level call of this Python proces
 
 ## Methods text
 
-`methods_text(data)` (or `ScTidyObject.MethodsText()`) composes deterministic
+`methods_text(data)` (or `sctidy_object.methods_text()`) composes deterministic
 English text from the stored history; `methods_text(session=True)` uses the
 session log instead. Exactly one of the two sources must be given.
 
-- An opening sentence names the ScTidy and AnnData versions, followed by one
+- An opening sentence names the scTidy and AnnData versions, followed by one
   sentence per step in order: a registered method description, the function
   name, the versions of the backends recorded for that step, and its
   parameters. Unregistered functions get a generic sentence. Timestamps are
@@ -126,7 +126,7 @@ session log instead. Exactly one of the two sources must be given.
   rendering only: the values stored in the history (`params`, `defaults`,
   `versions`) keep their full precision and JSON form.
 - Facade calls are described by the public module function they delegate to
-  (read from the facade's source, e.g. `ScTidyObject.NormalizeData` ->
+  (read from the facade's source, e.g. `sctidy_object.normalize_log1p` ->
   `normalize_log1p`); `get_history` keeps the name that was called.
 - Each registered method declares its key parameters
   (`_methods_registry.KEY_PARAMETERS`); they are always stated with their
@@ -165,7 +165,7 @@ session log instead. Exactly one of the two sources must be given.
 ## Limits
 
 - Only calls through public decorated entry points are recorded; direct calls
-  to Scanpy or edits of `adata` outside ScTidy are not.
+  to Scanpy or edits of `adata` outside scTidy are not.
 - The history describes how an object was produced; it does not prove that
   the object was not modified afterwards.
 - Objects produced by separate runs differ in their history (timestamps,

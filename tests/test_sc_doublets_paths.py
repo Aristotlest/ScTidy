@@ -9,7 +9,7 @@ import pandas as pd
 
 from test_sc_doublets import synthetic
 from sctidy.sc_doublets import run_scrublet, remove_doublets, _labels, _object, _per_library
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 class DoubletPathTests(unittest.TestCase):
@@ -66,7 +66,7 @@ class DoubletPathTests(unittest.TestCase):
         self.assertIsNot(b.varm['frame'], a.varm['frame'])
         self.assertIsNot(b.raw.varm['frame'], a.raw.varm['frame'])
         self.assertIs(run_scrublet(a, source='X', library_column='library', inplace=True).adata, a)
-        w = ScTidyObject(synthetic(4))
+        w = sctidy_object(synthetic(4))
         self.assertIs(run_scrublet(w, source='X', library_column='library', inplace=True), w)
         empty = synthetic(4)[:0].copy()
         self.assertEqual(run_scrublet(empty, source='X', library_column='library').n_obs, 0)
@@ -121,6 +121,6 @@ class DoubletPathTests(unittest.TestCase):
         b.raw = raw
         self.assertIs(remove_doublets(b, inplace=True), b)
         self.assertEqual(b.uns['sctidy']['qc_filter'], {'test': 1})
-        w = ScTidyObject(b)
+        w = sctidy_object(b)
         self.assertIs(remove_doublets(w, inplace=True), w)
-        self.assertIsInstance(remove_doublets(w), ScTidyObject)
+        self.assertIsInstance(remove_doublets(w), sctidy_object)

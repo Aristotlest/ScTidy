@@ -1,6 +1,6 @@
 # Pseudotime composition segmentation
 
-`sc_pseudotime_composition` is a read-only Python implementation of the reference categorical-composition calculation. It accepts a pandas DataFrame (barcode index), AnnData, or ScTidyObject and requires explicit pseudotime and string/categorical group columns. Continuous pseudotime may come from DPT or caller data; this module does not infer a trajectory, orient pseudotime, or claim Monocle State/branch equivalence. The separate Monocle-specific differential/branch tests remain unimplemented.
+`sc_pseudotime_composition` is a read-only Python implementation of the reference categorical-composition calculation. It accepts a pandas DataFrame (barcode index), AnnData, or sctidy_object and requires explicit pseudotime and string/categorical group columns. Continuous pseudotime may come from DPT or caller data; this module does not infer a trajectory, orient pseudotime, or claim Monocle State/branch equivalence. The separate Monocle-specific differential/branch tests remain unimplemented.
 
 ```python
 from sctidy.sc_pseudotime_composition import (

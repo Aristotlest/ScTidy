@@ -1,10 +1,10 @@
 # Module layers
 
-ScTidy modules are grouped in five layers. A module may import from its own layer or a lower one; `tests/test_module_layers.py` checks this on the source (AST) and also rejects top-level import cycles.
+scTidy modules are grouped in five layers. A module may import from its own layer or a lower one; `tests/test_module_layers.py` checks this on the source (AST) and also rejects top-level import cycles.
 
 | Rank | Layer | Contents |
 | --- | --- | --- |
-| 0 | core | `ScTidyObject` / `ScTidyDict`, tidy tables and verbs, `single_cell` accessors and checks, object and session IO, history and pipelines, gene annotation, shared R numerics (`_r_stats`, `_r_random`, ...) |
+| 0 | core | `sctidy_object` / `sctidy_dict`, tidy tables and verbs, `single_cell` accessors and checks, object and session IO, history and pipelines, gene annotation, shared R numerics (`_r_stats`, `_r_random`, ...) |
 | 1 | analysis | platform-independent statistics: bulk / pseudobulk DE, GSEA, ORA, GSVA, glmGamPoi and SCTransform models, sample-level analysis |
 | 1 | plotting | platform-independent figures (`visualization`, GSEA and time-course plots, expression violins); may use analysis, not the reverse |
 | 2 | sc | single-cell workflows (every module not listed in another layer) |

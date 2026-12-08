@@ -10,7 +10,7 @@ then forwarded to ``group_by()`` / ``select()``), minus the deprecation
 warnings. It is installed in the dplyr namespace (``dplyr::`` calls) and in
 monocle's import environment (``importFrom(dplyr, group_by_, select_)``).
 
-Oracle-side only: the R script under test is sourced unchanged and ScTidy's
+Oracle-side only: the R script under test is sourced unchanged and scTidy's
 Python ports are not affected. Prepend to an R oracle script before monocle
 is attached.
 """

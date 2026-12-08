@@ -6,7 +6,7 @@ external infercnvpy package is not imported at runtime; it is a test oracle
 only. Numerics are those of upstream ``infercnvpy.tl.infercnv``,
 ``cnv_score``, ``ithgex`` and ``ithcna``; chunks are processed serially.
 
-ScTidy conventions are applied here only (the vendored copy keeps upstream
+scTidy conventions are applied here only (the vendored copy keeps upstream
 names): ``data``/``source``/``groupby``/``reduction``/``*_column`` parameters,
 ``inplace=False`` and ``overwrite=False`` defaults, one same-type result, and
 h5ad-safe outputs. Each adapter calls the vendored function on an isolated
@@ -97,7 +97,7 @@ def run_infercnv(data, *, source='X', reference_column=None, reference_categorie
 
     Parameters
     ----------
-    data : AnnData or ScTidyObject
+    data : AnnData or sctidy_object
         Cells by genes. The var table of the selected source (``raw.var`` for
         ``source='raw'``) must contain ``chromosome``, ``start`` and ``end``;
         genes with a missing chromosome are skipped with a warning. Only
@@ -141,7 +141,7 @@ def run_infercnv(data, *, source='X', reference_column=None, reference_categorie
 
     Returns
     -------
-    AnnData or ScTidyObject
+    AnnData or sctidy_object
         Same type as input: an independent copy by default, the input when
         ``inplace=True``.
 
@@ -222,7 +222,7 @@ def run_infercnv(data, *, source='X', reference_column=None, reference_categorie
         chunksize=chunk_size, n_jobs=n_jobs, inplace=False, layer=None,
         key_added=key_added, calculate_gene_values=calculate_gene_values)
 
-    # Upstream key gene_values_<key> -> ScTidy <key>_gene_values; chr_pos
+    # Upstream key gene_values_<key> -> scTidy <key>_gene_values; chr_pos
     # values (NumPy integers) are stored as plain ints for h5ad round trips.
     chromosome_starts = {str(k): int(v) for k, v in chr_pos.items()}
 
@@ -291,14 +291,14 @@ def score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrit
     Every cell receives the score of its ``obs[groupby]`` group (e.g. CNV
     clusters or samples; no default grouping) in ``obs[key_added]`` (float64).
     ``reduction`` names the CNV matrix ``obsm['X_<reduction>']`` written by
-    :func:`run_infercnv` (resolved like other ScTidy reductions). Existing
+    :func:`run_infercnv` (resolved like other scTidy reductions). Existing
     ``key_added`` columns require ``overwrite=True``. Returns the same type as
     the input (copy by default, the input when ``inplace=True``).
 
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with a CNV matrix from ``run_infercnv``.
+        AnnData or ``sctidy_object`` with a CNV matrix from ``run_infercnv``.
     groupby : required
         ``obs`` column with groups (no missing values; no default grouping).
     reduction : default 'cnv'
@@ -343,7 +343,7 @@ def score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=Fal
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     groupby : required
         ``obs`` column with groups (no missing values).
     source : default 'X'
@@ -392,7 +392,7 @@ def score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrit
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject`` with a CNV matrix from ``run_infercnv``.
+        AnnData or ``sctidy_object`` with a CNV matrix from ``run_infercnv``.
     groupby : required
         ``obs`` column with groups (no missing values).
     reduction : default 'cnv'

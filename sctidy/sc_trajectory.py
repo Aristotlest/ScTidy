@@ -9,18 +9,18 @@ from scipy import sparse
 from sctidy.dimensionality import _graphs
 from sctidy.scanpy_workflow import _bool, _positive_int, _target
 from sctidy.single_cell import _copy_metadata, _writable
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 from sctidy._threads import single_threaded
 
 _RESERVED = {'pca', 'neighbors', 'umap', 'log1p', 'hvg', 'sctidy'}
 
 
 def _data(data):
-    if isinstance(data, ScTidyObject):
+    if isinstance(data, sctidy_object):
         return data.adata, True
     if isinstance(data, ad.AnnData):
         return data, False
-    raise TypeError('data must be AnnData or ScTidyObject')
+    raise TypeError('data must be AnnData or sctidy_object')
 
 
 def _key(key):
@@ -80,7 +80,7 @@ def _commit(data, adata, wrapper, key, operation, config, native, outputs, inpla
         if inplace:
             data._adata = target
             return data
-        return ScTidyObject(target)
+        return sctidy_object(target)
     return target
 
 
@@ -91,7 +91,7 @@ def run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inpla
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     groupby : required
         ``obs`` column of group labels (nonblank strings or finite numbers, no missing values); at
         least two observed groups. Categories follow order of first appearance.
@@ -106,7 +106,7 @@ def run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inpla
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``uns[key_added]`` containing ``connectivities`` (CSR),
+    AnnData (or ``sctidy_object``) with ``uns[key_added]`` containing ``connectivities`` (CSR),
     optional ``connectivities_tree``, ``category_order``, ``params``, ``sctidy_kind``; the call is
     recorded under ``uns['sctidy']['trajectory']['run_paga']``.
 
@@ -170,7 +170,7 @@ def run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
     Parameters
     ----------
     data : required
-        AnnData or ``ScTidyObject``.
+        AnnData or ``sctidy_object``.
     root_cell : required
         Barcode in ``obs_names`` used as the root.
     neighbors_key : required
@@ -189,7 +189,7 @@ def run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
 
     Returns
     -------
-    AnnData (or ``ScTidyObject``) with ``obs[f'{key_added}_pseudotime']``,
+    AnnData (or ``sctidy_object``) with ``obs[f'{key_added}_pseudotime']``,
     ``obs[f'{key_added}_component']`` (graph component labels), ``obsm[f'X_{key_added}']``
     (diffusion coordinates) and ``uns[key_added]`` (``diffmap_evals``, ``root_cell``,
     ``root_index``, ``neighbors_key``, ``params``, cell counts, ``sctidy_kind``).

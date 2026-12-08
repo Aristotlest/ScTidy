@@ -5,7 +5,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.sc_annotation_transfer import transfer_cell_labels
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -91,15 +91,15 @@ def test_collision_wrapper_alias_mixed_and_inplace_identity():
     t, s = fixture()
     with pytest.raises(ValueError, match='overwrite'):
         transfer_cell_labels(t, s, columns=['old'], source_only='ignore', overwrite=False)
-    wrapped = ScTidyObject(t.copy())
-    result = wrapped.TransferCellLabels(s, columns=['label'], source_only='ignore')
-    assert isinstance(result, ScTidyObject)
+    wrapped = sctidy_object(t.copy())
+    result = wrapped.transfer_cell_labels(s, columns=['label'], source_only='ignore')
+    assert isinstance(result, sctidy_object)
     assert call(wrapped, s, source_only='ignore').adata.obs_names.equals(t.obs_names)
-    assert call(t, ScTidyObject(s), source_only='ignore').obs_names.equals(t.obs_names)
+    assert call(t, sctidy_object(s), source_only='ignore').obs_names.equals(t.obs_names)
     ret = transfer_cell_labels(t, s, columns=['old'], overwrite=True, source_only='ignore', inplace=True)
     assert ret is t and t.obs['old'].tolist() == [0, 8, 7, 0]
-    tw = ScTidyObject(fixture()[0])
-    assert tw.TransferCellLabels(s, columns=['label'], source_only='ignore', inplace=True) is tw
+    tw = sctidy_object(fixture()[0])
+    assert tw.transfer_cell_labels(s, columns=['label'], source_only='ignore', inplace=True) is tw
 
 
 def test_empty_invalid_and_views_backed(monkeypatch):
@@ -131,7 +131,7 @@ def test_unequal_sizes_nested_attrs_and_matrix_independence(wrapped, dense):
         frame.attrs = {'nested': {'tags': [12]}}
     if dense:
         t.X = t.X.toarray()
-    obj = ScTidyObject(t) if wrapped else t
+    obj = sctidy_object(t) if wrapped else t
     ret = transfer_cell_labels(obj, s, columns=['label'], source_only='ignore')
     out = ret.adata if wrapped else ret
     for old, new in zip(

@@ -7,7 +7,7 @@ import anndata as ad
 from scipy import sparse
 from sctidy import monocle3_alignment as alignment
 from sctidy import _monocle3_mnn as core
-from sctidy.sc_tidy_object import ScTidyObject
+from sctidy.sc_tidy_object import sctidy_object
 
 
 def fixture():
@@ -28,7 +28,7 @@ def fixture():
 
 def test_copy_metadata_rng_facade():
     a = fixture(); state = np.random.get_state(); py = random.getstate()
-    out = ScTidyObject(a).AlignCDS(reduction='pca', alignment_group='batch', alignment_k=4).adata
+    out = sctidy_object(a).align_monocle3_cds(reduction='pca', alignment_group='batch', alignment_k=4).adata
     assert 'X_monocle3_aligned' not in a.obsm
     for key in ['X_pca','frame']:
         np.testing.assert_array_equal(out.obsm[key], a.obsm[key])

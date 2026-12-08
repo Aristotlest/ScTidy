@@ -49,13 +49,13 @@ def _labels(series, name):
 
 
 def _object(data, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     if type(inplace) is not bool:
         raise TypeError('inplace must be Python bool')
-    wrapper = isinstance(data, ScTidyObject)
+    wrapper = isinstance(data, sctidy_object)
     a = data.adata if wrapper else data
     if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
+        raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected')
@@ -109,7 +109,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory). The result is a ``ScTidyObject`` either way.
+        ``AnnData`` or ``sctidy_object`` (in memory). The result is a ``sctidy_object`` either way.
     source : required
         Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``. Non-counts registrations
         are rejected; unknown provenance warns.
@@ -145,7 +145,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
 
     Returns
     -------
-    ``ScTidyObject`` with the Scrublet score/class columns and audit record (the same wrapper when
+    ``sctidy_object`` with the Scrublet score/class columns and audit record (the same wrapper when
     ``inplace=True``); AnnData input is returned wrapped.
 
     Examples
@@ -153,7 +153,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
     >>> from sctidy.sc_doublets import run_scrublet
     >>> obj = run_scrublet(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy._vendor import scrublet
     if type(overwrite) is not bool:
         raise TypeError('overwrite must be Python bool')
@@ -286,7 +286,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
                     target.raw.varm[key] = _copy_metadata(value)
     target.obs = obs
     target.uns['sctidy'] = newroot
-    return data if inplace else ScTidyObject(target, validate=False) if wrapper else target
+    return data if inplace else sctidy_object(target, validate=False) if wrapper else target
 
 
 
@@ -310,7 +310,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` (in memory). The result is a ``ScTidyObject`` either way.
+        ``AnnData`` or ``sctidy_object`` (in memory). The result is a ``sctidy_object`` either way.
     source : required
         Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
     library_column : required
@@ -347,7 +347,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
 
     Returns
     -------
-    ``ScTidyObject`` with the scDblFinder score/class columns and audit record (the same wrapper
+    ``sctidy_object`` with the scDblFinder score/class columns and audit record (the same wrapper
     when ``inplace=True``); AnnData input is returned wrapped.
 
     Examples
@@ -355,7 +355,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
     >>> from sctidy.sc_doublets import run_scdblfinder
     >>> obj = run_scdblfinder(adata, source='layer:counts', library_column='sample', expected_doublet_rate=0.06)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from threadpoolctl import threadpool_limits
     from sctidy._scdblfinder import VERSION as SDF_VERSION, REFERENCES, _library_seed as _sdf_seed, _score_library
     if type(overwrite) is not bool:
@@ -509,7 +509,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
                     target.raw.varm[key] = _copy_metadata(value)
     target.obs = obs
     target.uns['sctidy'] = newroot
-    return data if inplace else ScTidyObject(target, validate=False) if wrapper else target
+    return data if inplace else sctidy_object(target, validate=False) if wrapper else target
 
 
 
@@ -528,7 +528,7 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject`` previously scored by ``run_scrublet`` or
+        ``AnnData`` or ``sctidy_object`` previously scored by ``run_scrublet`` or
         ``run_scdblfinder``.
     method : default 'auto'
         ``'scrublet'``, ``'scdblfinder'`` or ``'auto'`` (uses the single record present; raises if
@@ -537,11 +537,11 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
         Cells with NA class: ``'keep'``, ``'drop'`` or ``'error'`` (raise if any exist).
     inplace : default False
         Bool. ``True`` subsets the input's AnnData in place and returns it (the same wrapper for
-        ``ScTidyObject`` input).
+        ``sctidy_object`` input).
 
     Returns
     -------
-    ``ScTidyObject`` without the removed cells (the same wrapper when ``inplace=True``); AnnData
+    ``sctidy_object`` without the removed cells (the same wrapper when ``inplace=True``); AnnData
     input is returned wrapped.
 
     Examples
@@ -549,7 +549,7 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     >>> from sctidy.sc_doublets import remove_doublets
     >>> obj = remove_doublets(obj, method='scrublet', unassessed='keep')
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     from sctidy.sc_qc_filter import _candidate
     from sctidy._scdblfinder import VERSION as SDF_VERSION
     if not isinstance(unassessed, str) or unassessed not in ('keep', 'drop', 'error'):
@@ -565,7 +565,7 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     if method == 'auto':
         present = [name for name, spec in backends.items() if isinstance(root.get(spec['key']), dict)]
         if len(present) == 0:
-            raise ValueError('no own doublet scoring record found; run RunScrublet or RunScDblFinder first')
+            raise ValueError('no own doublet scoring record found; run run_scrublet or run_scdblfinder first')
         if len(present) > 1:
             raise ValueError("both Scrublet and scDblFinder records present; pass method='scrublet' or 'scdblfinder'")
         method = present[0]
@@ -607,7 +607,7 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
     target.uns['sctidy'][spec['key']]['removal'] = dict(unassessed=unassessed, method=method,
         input_cells=a.n_obs, retained_cells=target.n_obs,
         audit_scope='all_scoring_input_cells; current object may be a subset')
-    warnings.warn('RemoveDoublets inherits induced graphs and representations; reassess old analysis results. Scoring audit retains all original input cells.', UserWarning)
+    warnings.warn('remove_doublets inherits induced graphs and representations; reassess old analysis results. Scoring audit retains all original input cells.', UserWarning)
     if inplace:
         if wrapper:
             data._adata = target
@@ -624,7 +624,7 @@ def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
                     if isinstance(v, pd.DataFrame):
                         a.raw.varm[k] = v
         return data
-    return ScTidyObject(target, validate=False) if wrapper else target
+    return sctidy_object(target, validate=False) if wrapper else target
 
 
 @sctidy_io
@@ -636,7 +636,7 @@ def remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='
 
     Shortcut for ``remove_doublets(run_scdblfinder(data, ...), method='scdblfinder',
     unassessed=...)``. A mapping ``{sample_id: object}`` is processed sample by sample (input
-    order kept) and returned as a ``ScTidyDict``; each object is scored per ``library_column``
+    order kept) and returned as a ``sctidy_dict``; each object is scored per ``library_column``
     level as in ``run_scdblfinder``. Inputs are not modified. The ``scDblFinder_score`` and
     ``scDblFinder_class`` columns and the scoring audit stay on the returned objects. The scoring
     parameters and their defaults are those of ``run_scdblfinder``.
@@ -644,8 +644,8 @@ def remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``ScTidyObject``, or a non-empty mapping ``{sample_id: AnnData or
-        ScTidyObject}`` (e.g. the output of ``load_10x_samples``).
+        ``AnnData`` or ``sctidy_object``, or a non-empty mapping ``{sample_id: AnnData or
+        sctidy_object}`` (e.g. the output of ``load_10x_samples``).
     source : default 'layer:counts'
         Integer counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
     library_column : default 'sample_id'
@@ -678,29 +678,29 @@ def remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='
 
     Returns
     -------
-    One ``ScTidyObject`` for a single input, or a ``ScTidyDict`` ``{sample_id: ScTidyObject}`` for
-    a mapping.
+    One ``sctidy_object`` for a single input, or a ``sctidy_dict`` ``{sample_id: sctidy_object}``
+    for a mapping.
 
     Examples
     --------
     >>> from sctidy.sc_doublets import remove_doublets_scdblfinder
-    >>> cleaned = remove_doublets_scdblfinder(samples)  # {sample_id: ScTidyObject}
+    >>> cleaned = remove_doublets_scdblfinder(samples)  # {sample_id: sctidy_object}
     >>> cleaned = remove_doublets_scdblfinder(samples, expected_doublet_rate=0.06, random_seed=1)
     """
-    from sctidy.sc_tidy_object import ScTidyObject
+    from sctidy.sc_tidy_object import sctidy_object
     scoring = dict(expected_doublet_rate=expected_doublet_rate, cluster_column=cluster_column,
                    n_features=n_features, n_components=n_components, n_artificial=n_artificial,
                    n_iter=n_iter, min_cells=min_cells, random_seed=random_seed, overwrite=overwrite)
 
     def one(obj, label):
-        a = obj.adata if isinstance(obj, ScTidyObject) else obj
+        a = obj.adata if isinstance(obj, sctidy_object) else obj
         if not isinstance(a, ad.AnnData):
-            raise TypeError(f'{label} must be AnnData or ScTidyObject')
+            raise TypeError(f'{label} must be AnnData or sctidy_object')
         if library_column not in a.obs:
             raise KeyError(f'{label}: obs column {library_column!r} not found')
         scored = run_scdblfinder(a, source=source, library_column=library_column, **scoring)
         kept = remove_doublets(scored, method='scdblfinder', unassessed=unassessed)
-        return ScTidyObject(kept, validate=False)
+        return sctidy_object(kept, validate=False)
 
     if isinstance(data, Mapping):
         if not data:
