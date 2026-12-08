@@ -155,4 +155,4 @@ def test_fastq_scanpy_preflight_before_vendor():
     from sctidy import fastq_workflow as f
     with patch.dict(sys.modules, {'scanpy': None}), patch.object(f, 'run_cellranger_workflow', side_effect=AssertionError('vendor before preflight')):
         with pytest.raises(ImportError, match='scanpy'):
-            f.run_omics_workflow(platform='single_cell', sample_id='synthetic', output_dir='unused', run=True)
+            f.run_omics_workflow(platform='10x_chromium', sample_id='synthetic', output_dir='unused', run=True)

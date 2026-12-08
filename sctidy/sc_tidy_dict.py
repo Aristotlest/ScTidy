@@ -157,12 +157,15 @@ class sctidy_dict(dict):
         ----------
         raw : required
             Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
-            containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``). A path
-            is a 10x ``raw_feature_bc_matrix`` directory, read as
-            ``load_10x_samples(matrix='raw')``; an object must hold the counts in ``source``, e.g.
-            the ``sctidy_dict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
-            matrix='raw')`` (a filtered or cell-filtered one raises). Must contain every cell
-            barcode and every gene of the cells.
+            containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), or
+            ``'auto'``. ``'auto'`` uses the raw matrix of the run each sample's cells were read
+            from (recorded by ``load_samples(platform='10x_chromium')``, ``fastq_to_object`` or
+            ``run_omics_workflow``: Cell Ranger ``raw_feature_bc_matrix[.h5]``, STARsolo
+            ``Gene/raw``). A path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger or
+            STARsolo run directory, read as ``load_samples(platform='10x_chromium',
+            matrix='raw')``; an object must hold the counts in ``source``, e.g. the ``sctidy_dict``
+            of ``load_samples(..., platform='10x_chromium', matrix='raw')`` (a filtered or
+            cell-filtered one raises). Must contain every cell barcode and every gene of the cells.
         source : default 'layer:counts'
             Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the
             corrected counts (``X`` too when it holds the same matrix as the layer).
@@ -209,8 +212,7 @@ class sctidy_dict(dict):
 
         Examples
         --------
-        >>> raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
-        >>> corrected = samples.remove_ambient_rna(raw)
+        >>> corrected = samples.remove_ambient_rna('auto')
         """
         from sctidy._boundary import to_sctidy
         from sctidy.sc_ambient_workflow import remove_ambient_rna

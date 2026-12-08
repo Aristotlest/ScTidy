@@ -199,7 +199,7 @@ def test_removed_public_parameter(tmp_path, value):
         assert 'create_bam' not in inspect.signature(fn).parameters
         with pytest.raises(TypeError,match='create_bam'):
             fn(*args,**kwargs,create_bam=value)
-    for platform in ('single_cell','visium','visium_hd','stereoseq'):
+    for platform in ('10x_chromium','visium','visium_hd','stereoseq'):
         root=tmp_path/platform; root.mkdir()
         with pytest.raises(TypeError,match='create_bam'):
             fw.run_omics_workflow(platform=platform,**prepare(root,platform),create_bam=value)

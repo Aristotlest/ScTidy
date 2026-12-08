@@ -45,7 +45,7 @@ class PandasPeekMethodTests(unittest.TestCase):
         out = run('import sys, sctidy\n'
                   'print("pandas" in sys.modules, "anndata" in sys.modules)\n'
                   'import pandas as pd\n'
-                  'sctidy.load_10x_samples\n'
+                  'sctidy.load_samples\n'
                   'print(hasattr(pd.DataFrame, "peek"), hasattr(pd.Series, "peek"), hasattr(pd.DataFrame, "f_filter"))')
         self.assertEqual(out.splitlines(), ['False False', 'True True True'])
         # sctidy_object use registers it too

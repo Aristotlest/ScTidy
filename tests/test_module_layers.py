@@ -45,7 +45,7 @@ RANK = {'core': 0, 'analysis': 1, 'plotting': 1, 'sc': 2, 'spatial': 3}
 ALLOWED_UPWARD = {
     ('sc_tidy_object', '*'),        # methods of the object shared by single cell and spatial
     ('sc_tidy_dict', '*'),          # methods of the {sample_id: object} dict
-    ('object_io', 'sc_qc'),         # load_10x_samples(add_qc_metrics=True)
+    ('object_io', 'sc_qc'),         # load_samples(add_qc_metrics=True)
     ('object_io', 'spatial_io'),    # read_sc_object dispatch to the spatial readers
     ('fastq_workflow', 'spatial_fastq'),   # unified FASTQ entry point
     ('fastq_workflow', 'spatial_io'),

@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **198** modules and **668** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **208** modules and **693** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -48,7 +48,7 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 | `load_10x_samples.R` | [object_io.py](../sctidy/object_io.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
 | `load_rdata.R` | [r_object_bridge.py](../sctidy/r_object_bridge.py), [object_io.py](../sctidy/object_io.py) | mapped (with limits) | A restricted bridge for importing R objects; it does not load an arbitrary R workspace. |
 | `load_scripts_to_env.R` | — | not applicable | Not applicable: batch-loading scripts into an environment with R sys.source is R session infrastructure; Python uses package imports (import modules after pip install -e .); not ported, to avoid running code from arbitrary directories. |
-| `load_visium_spatial.R` | [spatial_io.py](../sctidy/spatial_io.py) | mapped (with limits) | spatial_io.read_visium_list maps to R load_visium_spatial: each directory is read separately with read_visium (each keeps its own coordinates and images); the sample ID comes from the mapping name or the directory basename and must be unique, non-empty and free of colons; tissue_only maps to filter.matrix; add_qc_metrics calls sc_qc.add_qc_metrics to add pct_mt/pct_hb/pct_rb; sample_column stores the sample ID; it returns a {sample_id: AnnData} named list, with no merging and no normalization; matrix_file/load_images/image_resolution are explicit parameters instead of R's filename/assay. tests/test_spatial_io.py covers naming, QC, tissue_only and error branches; not compared value by value against real Space Ranger output, and not claimed to be equivalent to a Seurat object. |
+| `load_visium_spatial.R` | [object_io.py](../sctidy/object_io.py), [spatial_io.py](../sctidy/spatial_io.py) | mapped (with limits) | object_io.load_samples(platform='visium') maps to R load_visium_spatial: each directory is read separately with read_visium (each keeps its own coordinates and images); the sample ID comes from the mapping name or the directory basename and must be unique, non-empty and free of colons; tissue_only maps to filter.matrix; add_qc_metrics calls sc_qc.add_qc_metrics to add pct_mt/pct_hb/pct_rb; sample_column stores the sample ID; it returns a {sample_id: AnnData} named list, with no merging and no normalization; matrix_file/load_images/image_resolution are explicit parameters instead of R's filename/assay. tests/test_spatial_io.py covers naming, QC, tissue_only and error branches; not compared value by value against real Space Ranger output, and not claimed to be equivalent to a Seurat object. |
 | `map_seurat_subcluster_annotations.R` | [sc_annotation_transfer.py](../sctidy/sc_annotation_transfer.py) | mapped (with limits) | sc_annotation_transfer.transfer_cell_labels(output_column, fallback_column, source_only="ignore") maps to the R mapping: overlap, ignoring cells found only in the subset, fallback when there is no overlap, and the error for NA subset labels match R; empty-string subset labels (missing_labels="error") raise an error as in R, and whitespace strings are kept (compared with the R oracle). |
 | `plot_cell_type_percentage.R` | [sc_composition_plotting.py](../sctidy/sc_composition_plotting.py) | mapped (with limits) | sc_composition_plotting.prepare_seurat_cell_type_percentage/plot_cell_type_percentage compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 10 cases (tests/test_cell_type_percentage_r_oracle.py: default; group/cell_type order + bar_width + legend position + title; partial named palette; unnamed palette + no values shown; no border lines; whitespace-string labels; single group; factor/character facet; facet with a single group): p$data and ggplot_build bars (x/xmin/xmax/ymin/ymax/fill/colour), border segments, value labels, PANEL layout, fill legend (breaks/title/colors/reversal), y ticks/labels/range, per-panel x labels, title and legend position match, floating-point rtol 1e-10; 14 error branches raise errors as well. The default palette is scales::hue_pal; a named palette overrides only part of it and warns about unmatched names; unobserved order names are ignored (as in R). R defect: long-double cumsum can make the top of a 100% stack 100.00000000000001, and limits=c(0,100) then deletes that segment; Python squishes it to 100 and keeps it; pixels are not compared. |
 | `plot_cellchat_communication_dotplot.R` | [sc_cellchat_plotting.py](../sctidy/sc_cellchat_plotting.py) | mapped (with limits) | sc_cellchat_plotting.plot_cellchat_communication_dotplot maps to the long-table dot plot of the original R script (sourced unmodified): it checks column names, drops rows with missing prob/pval with a warning, sorts by source/target to build an ordered "source → target" factor, floors -log10(p) at .Machine$double.xmin and caps it at max_neg_log10_p, uses the median of the plotted probabilities when color_midpoint is NULL, and aligns with scale_size_area(max_size=6), scale_fill_gradient2 and theme_bw; tests/test_cellchat_dotplot.py checks row order, values, the color-scale midpoint and error branches; not compared layer by layer against the R plot object, and no claim of pixel equivalence (shape=21 is approximated by shape="o" + black edge). |
@@ -75,7 +75,7 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 | `run_preranked_gsea.R` | [preranked_gsea.py](../sctidy/preranked_gsea.py), [fgsea_gsea.py](../sctidy/fgsea_gsea.py) | mapped (with limits) | preranked_gsea is the GSEApy permutation method (not equivalent to fgsea); fgsea_gsea.fgsea_multilevel reproduces fgsea 1.40 fgseaMultilevel (prepareStats integer scaling, R/C++ RNG, convex-hull cumulative ES, EsRuler multilevel sampling with exact score_t comparison and hash-based ties); on 4 R 4.6.2 fixture sets, full calls and the C++ kernel agree on ES/NES/leading edge, with p/log2err relative error <1e-10; run_fgsea_gsea reproduces clusterProfiler 4.22 GSEA() (enrichit 0.2.7 gsea_gson multilevel method: std::mt19937 + libstdc++ distributions, movesScale 2, libstdc++ std::sort level ordering; qvalue 2.46 reproduced by _qvalue); on R 4.6.2 fixtures, 6 C++ kernel sets and 7 full GSEA() table sets agree in string columns and warnings, with numeric relative error <1e-10. Fetching KEGG/GO gene sets and bitr mapping are not part of this function. |
 | `run_qc_report.R` | [sc_qc.py](../sctidy/sc_qc.py), [sc_qc_flags.py](../sctidy/sc_qc_flags.py), [sc_qc_filter.py](../sctidy/sc_qc_filter.py), [sc_qc_plotting.py](../sctidy/sc_qc_plotting.py) | mapped (with limits) | sc_qc_filter.preview_qc_mad/filter_qc_mad/run_qc_report (new) reproduce R preview/filter/report; the MAD engine is filter_qc (scuttle isOutlier: median ± nmads×(1.4826×median(abs(x−median))), strictly outside the bounds, log10(x+1) uses C log10, multiplication order as in R, missing values removed, all-missing batches removed instead of raising an error); against the R oracle (tests/test_seurat_qc_report_r_oracle.py, original script sourced, scuttle 1.16.0/Seurat 5.4.0/ggplot2 4.0.1), 4 filter sets, 3 preview sets (printed %.3g text + full-precision thresholds) and 4 report sets match exactly in qc_table/outlier_cells/kept cells/metric and batch summaries (factor level order, character C order)/params, floating-point rtol 1e-10; values exactly on a threshold are kept and values 1 ulp beyond it are removed; scatter/violin/density plot data and the facet layout (PANEL/ROW/COL) match (pivot row order is metric-major, not R's cell-major; the drawing is the same); pixels/KDE/jitter are not compared; 18 R error branches raise errors as well. R defect: removed_fraction in summary_table is always 1/total (inside the tibble, length(outlier_cells) refers to the column just created); Python outputs outlier/total; not implemented: verbose printing, output_directory/prefix/save_* file output, Inf in non-log columns (rejected), duplicate log_columns (rejected); the R script does not compute mt/ribo percentages (add_qc_metrics does this, see split_seurat_by_ident). |
 | `run_rctd.R` | [spatial_deconvolution.py](../sctidy/spatial_deconvolution.py) | mapped (with limits) | spatial_deconvolution native RCTD: full/doublet/multi modes compared against frozen spacexr 2.2.1 output (weights atol 0.0006–0.0008, likelihood atol 3e-12, doublet/multi classification matches); these are synthetic fixtures; no claim of full spacexr/RCTD equivalence. `run_rctd_list` maps to R `run_rctd_list`: each slice is fitted separately, with a shared reference and the intersection of genes common to all slices (when `genes` is given, the intersection follows its order); per-slice results match exactly a single `run_rctd` call with the same gene set and the same seed (tests/test_spatial_rctd_list.py compares each weight/fit, including slice naming, shared genes and error branches). |
-| `run_seurat_clustering.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_clustering.py](../sctidy/sc_clustering.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py) | mapped (with limits) | sc_workflow.run_samples_clustering(method='seurat') combines build_snn_graph/find_snn_clusters/run_seurat_umap with fixed parameters to map the whole R function (no end-to-end R comparison); sc_snn_clustering reproduces FindNeighbors SNN (exact kNN, matching nn.method='rann'; the default annoy is approximate) and FindClusters algorithm 1-3 (exact ModularityOptimizer port + GroupSingletons; labels match Seurat 5.4.0 fixtures) and algorithm 4 (Leiden via leidenalg as Seurat RunLeiden/leidenbase, unweighted; labels match the Seurat 6.0.1 fixture); run_samples_clustering cluster_method picks the algorithm (seurat: louvain/louvain_mlr/slm/leiden; scanpy: leiden/leiden_leidenalg/louvain/louvain_vtraag); sc_clustering.run_clustering is the scanpy/Leiden workflow (run_samples_clustering(method='scanpy')); sc_snn_clustering.run_seurat_umap uses Seurat RunUMAP parameters and defaults (computed with umap-learn; coordinates are not bit-identical to uwot; neighborhood preservation is comparable to Seurat's variation across seeds). |
+| `run_seurat_clustering.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_clustering.py](../sctidy/sc_clustering.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py) | mapped (with limits) | sc_workflow.run_samples_clustering(method='seurat') combines build_snn_graph/find_snn_clusters/run_seurat_umap with fixed parameters to map the whole R function (no end-to-end R comparison); sc_snn_clustering reproduces FindNeighbors SNN (exact kNN, matching nn.method='rann'; the default annoy is approximate) and FindClusters algorithm 1-3 (exact ModularityOptimizer port + GroupSingletons; labels match Seurat 5.4.0 fixtures); sc_clustering.run_clustering is the scanpy/Leiden workflow (run_samples_clustering(method='scanpy')); sc_snn_clustering.run_seurat_umap uses Seurat RunUMAP parameters and defaults (computed with umap-learn; coordinates are not bit-identical to uwot; neighborhood preservation is comparable to Seurat's variation across seeds). |
 | `run_seurat_integration.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_integration.py](../sctidy/sc_integration.py), [sc_cell_cycle.py](../sctidy/sc_cell_cycle.py) | mapped (with limits) | sc_workflow.run_samples_integration combines (doublet removal is the separate remove_doublets_scdblfinder) existing steps with fixed parameters to map the whole R function (no end-to-end R comparison); for the related native integration modules, Seurat numeric equivalence cannot be inferred from their names; CellCycleScoring/AddModuleScore are reproduced by sc_cell_cycle (R RNG port, values match Seurat 5.4.0 fixtures), and ScaleData by scanpy_workflow.scale_data(flavor='seurat', vars_to_regress=...); this script uses only HarmonyIntegration; the same-named sc_seurat_integration.run_seurat_integration is an exact-mode port of Seurat 6.0.1 IntegrateLayers CCA/RPCA and does not correspond to this script. |
 | `run_seurat_label_transfer.R` | [sc_anchor_transfer.py](../sctidy/sc_anchor_transfer.py), [sc_label_prediction.py](../sctidy/sc_label_prediction.py) | mapped (with limits) | sc_anchor_transfer provides exact-mode LogNormalize pcaproject/rpca/cca anchors and metadata writing; under the R oracle (RANN, exact SVD), anchors and predictions match; jpca, and cca with the default weight, raise errors as in Seurat 5.4.0, and cca needs weight_reduction=cca; the R defaults irlba/Annoy are used only for diagnostics; SCT/lsiproject are not implemented; sc_label_prediction is a separate PCA/kNN baseline. |
 | `run_seurat_subcluster_workflow.R` | [sc_subcluster.py](../sctidy/sc_subcluster.py) | mapped (with limits) | sc_subcluster.rerun_subclustering(hvg_flavor='seurat_v3') compared against Seurat 5.4.0 FindVariableFeatures(vst) (statistics relative error ≤5e-14, same top-200 set, near-ties may swap order); the default hvg_flavor='seurat' is the dispersion method, not vst; the other steps are mapped by documentation only. |
@@ -140,6 +140,17 @@ Class (not a top-level function): `RenamedColumnError`
 }
 ```
 
+### `_boundary.py`
+
+Source: [_boundary.py](../sctidy/_boundary.py); private module (internal implementation).
+
+```python
+unwrap_sctidy(value, wrappers=None)
+plain_dicts(value)
+to_sctidy(value, wrappers=None)
+sctidy_io(function=None, *, unwrap=True, wrap='always')
+```
+
 ### `_cellchat_native.py`
 
 Source: [_cellchat_native.py](../sctidy/_cellchat_native.py); private module (internal implementation).
@@ -183,6 +194,12 @@ deconvoluted_complex_result_build(clusters_means, clusters_percents, interaction
 build_results(interactions, interactions_original, counts_relations, real_mean_analysis, result_percent, clusters_means, clusters_percents, complex_compositions, counts, genes, result_precision, pvalue, counts_data, separator)
 call(*, cpdb_file_path, meta, counts, counts_data, iterations=1000, threshold=0.1, threads=1, debug_seed=-1, result_precision=3, pvalue=0.05, separator='|')
 ```
+
+### `_checks.py`
+
+Source: [_checks.py](../sctidy/_checks.py); private module (internal implementation).
+
+No public top-level function definitions.
 
 ### `_ctxcore_native.py`
 
@@ -445,6 +462,33 @@ Class (not a top-level function): `EarlyStopMonitor`
 }
 ```
 
+### `_h5ad_io.py`
+
+Source: [_h5ad_io.py](../sctidy/_h5ad_io.py); private module (internal implementation).
+
+```python
+registered()
+register()
+plan_h5ad(adata, label='')
+warn_conversions(plan, stacklevel=3)
+write_atomic(adata, filename, plan, **kwargs)
+write_dict(objects, directory, *, overwrite=False, **kwargs)
+read_dict_manifest(directory)
+```
+
+Class (not a top-level function): `H5adPlan`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self",
+  "methods": {
+    "applied": "self"
+  },
+  "props": []
+}
+```
+
 ### `_harmony_r.py`
 
 Source: [_harmony_r.py](../sctidy/_harmony_r.py); private module (internal implementation).
@@ -584,6 +628,15 @@ No public top-level function definitions.
 Source: [_ora_stats.py](../sctidy/_ora_stats.py); private module (internal implementation).
 
 No public top-level function definitions.
+
+### `_pandas_methods.py`
+
+Source: [_pandas_methods.py](../sctidy/_pandas_methods.py); private module (internal implementation).
+
+```python
+method_name(verb)
+register()
+```
 
 ### `_plotnine_compat.py`
 
@@ -845,8 +898,15 @@ java_random_state(seed)
 compute_snn(nn_index, prune)
 snn_network(snn, modularity_function=1)
 run_modularity_clustering(snn, *, resolution=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0)
+run_leiden(snn, *, resolution=0.8, n_iter=10, random_seed=0)
 group_singletons(ids, snn, *, group_singletons=True)
 ```
+
+### `_sex_genes_data.py`
+
+Source: [_sex_genes_data.py](../sctidy/_sex_genes_data.py); private module (internal implementation).
+
+No public top-level function definitions.
 
 ### `_singler_core.py`
 
@@ -1071,7 +1131,6 @@ run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=
 run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)
 plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)
 execute_cellranger_workflow(plan, *, run=False)
-import_cellranger_result(cellranger_dir, *, sample_id, matrix)
 fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)
 run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)
 fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)
@@ -1449,7 +1508,7 @@ Source: [object_display.py](../sctidy/object_display.py); package module.
 
 ```python
 glimpse(obj, *, max_items=5, max_columns=20, width=100)
-peek(obj, *, n=10, max_columns=20, width=100)
+peek(obj, n=10, *, max_columns=20, width=100)
 ```
 
 ### `object_io.py`
@@ -1458,8 +1517,8 @@ Source: [object_io.py](../sctidy/object_io.py); package module.
 
 ```python
 read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)
-find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)
-load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')
+find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)
+load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')
 create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)
 read_h5ad_dict(directory)
 read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)
@@ -1554,14 +1613,6 @@ Source: [sample_differential_abundance.py](../sctidy/sample_differential_abundan
 run_sample_differential_abundance(adata, *, sample_column, groupby, samples, condition, biological_unit, reference, contrast, pair_column=None, categorical_covariates=None, numeric_covariates=None, groups=None, denominator='all', missing='error', alpha=0.05)
 ```
 
-### `sc_ambient_workflow.py`
-
-Source: [sc_ambient_workflow.py](../sctidy/sc_ambient_workflow.py); package module.
-
-```python
-remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False)
-```
-
 ### `sc_ambient_rna.py`
 
 Source: [sc_ambient_rna.py](../sctidy/sc_ambient_rna.py); package module.
@@ -1571,6 +1622,14 @@ estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, counts_
 estimate_ambient_contamination(cells, *, profile, negative_gene_sets, cell_mask, source, capture_column, counts_source=False)
 auto_estimate_ambient_contamination(cells, *, profile, source, capture_column, cluster_column, counts_source=False, tfidf_min=1.0, soup_quantile=0.9, max_markers=100, marker_fdr_cutoff=0.01, expression_cut=0.9, maximum_contamination=0.8, rho_fdr_cutoff=0.2, prior_rho=0.05, prior_sd=0.1, credible_level=0.95, min_cluster_cells=1, min_expected=1.0, min_evidence=1, max_dense_bytes=64 * 2 ** 20)
 correct_ambient_counts(cells, *, profile, contamination, source, capture_column, counts_source=False, cluster_column=None, round_to_int=False, random_seed=0, max_dense_bytes=64 * 2 ** 20)
+```
+
+### `sc_ambient_workflow.py`
+
+Source: [sc_ambient_workflow.py](../sctidy/sc_ambient_workflow.py); package module.
+
+```python
+remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False)
 ```
 
 ### `sc_anchor_transfer.py`
@@ -2119,6 +2178,30 @@ rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_
 run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
 ```
 
+### `sc_tidy_dict.py`
+
+Source: [sc_tidy_dict.py](../sctidy/sc_tidy_dict.py); package module.
+
+No public top-level function definitions.
+
+Class (not a top-level function): `sctidy_dict`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {
+    "pick_sub_dict": "self, keys, *, missing='error'",
+    "write_h5ad": "self, directory, *, overwrite=False, **kwargs",
+    "remove_doublets_scdblfinder": "self, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False",
+    "remove_ambient_rna": "self, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False"
+  },
+  "props": [
+    "type"
+  ]
+}
+```
+
 ### `sc_tidy_object.py`
 
 Source: [sc_tidy_object.py](../sctidy/sc_tidy_object.py); package module.
@@ -2149,6 +2232,8 @@ Class (not a top-level function): `sctidy_object`
     "separate": "self, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False",
     "unite": "self, column, *columns, sep='_', remove=True, skip_na=False, inplace=False",
     "join": "self, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
+    "copy": "self",
+    "write_h5ad": "self, filename, **kwargs",
     "validate": "self, strict=False",
     "expression": "self, source=None, obs_ids=None, feature_ids=None, copy=True",
     "embedding": "self, name=None",
@@ -2178,8 +2263,8 @@ Class (not a top-level function): `sctidy_object`
     "run_harmony": "self, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False",
     "run_seurat_integration": "self, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None",
     "run_sctransform": "self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False",
-    "add_velocity_layers_from_loom": "self, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'), min_cell_fraction=0.9, overwrite=False",
     "prepare_velocity_input": "self, velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False",
+    "add_velocity_layers_from_loom": "self, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'), min_cell_fraction=0.9, overwrite=False",
     "run_velocity": "self, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', velocity_data=None, spliced_source=None, unspliced_source=None, barcode_map=None, cell_policy='exact', gene_policy='exact', add_metrics=True, overwrite=False, inplace=False",
     "plot_rna_velocity": "self, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0",
     "plot_velocity_result": "self, *, method, annotation_column, smooth=0.8, min_mass=1.0, time_cmap='coolwarm'",
@@ -2232,7 +2317,8 @@ Class (not a top-level function): `sctidy_object`
     "features",
     "idents",
     "meta",
-    "metadata"
+    "metadata",
+    "type"
   ]
 }
 ```
@@ -2366,7 +2452,6 @@ Source: [spatial_io.py](../sctidy/spatial_io.py); package module.
 
 ```python
 read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
-read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires')
 read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
 read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')
 ```
@@ -2530,6 +2615,8 @@ unite(data, /, column, *columns, sep='_', remove=True, skip_na=False, inplace=Fa
 bind_rows(*tables, id_column=None, ignore_index=False)
 pivot_longer(data, /, columns, *, names_to='name', values_to='value', index_to=None, drop_na=False)
 pivot_wider(data, /, names_from, values_from, *, id_columns=None, values_fill=None, names_sep='_')
+colnames(data, /)
+rownames(data, /)
 ```
 
 Class (not a top-level function): `Selector`

@@ -66,8 +66,8 @@ def runs(tmp_path_factory):
 
 
 def _samples(root):
-    return st.load_10x_samples({k: root / k / 'filtered' for k in ('S1', 'S2')},
-                               min_cells=0, min_features=0)
+    return st.load_samples({k: root / k / 'filtered' for k in ('S1', 'S2')}, platform='10x_chromium',
+                           min_cells=0, min_features=0)
 
 
 @pytest.fixture(scope='module')
@@ -124,7 +124,7 @@ def test_dict_method_equals_function(runs, corrected):
         assert 'ambient_rna' not in fresh[name].uns['sctidy']      # the dict is not modified
 
 
-def test_raw_dict_from_find_and_load_10x_samples(runs, corrected):
+def test_raw_dict_from_find_and_load_samples(runs, corrected):
     root, _ = runs
     _, out = corrected
     for name in ('S1', 'S2'):                       # Cell Ranger layout: <sample>/outs/<kind>_...
@@ -135,8 +135,10 @@ def test_raw_dict_from_find_and_load_10x_samples(runs, corrected):
             if not target.exists():
                 shutil.copytree(root / name / kind, target)
     runs_dir = root / 'cellranger'
-    samples = st.load_10x_samples(st.find_10x_sample_paths(runs_dir), min_cells=0, min_features=0)
-    raw = st.load_10x_samples(st.find_10x_sample_paths(runs_dir, matrix='raw'), matrix='raw')
+    samples = st.load_samples(st.find_sample_paths(runs_dir, platform='10x_chromium'),
+                              platform='10x_chromium', min_cells=0, min_features=0)
+    raw = st.load_samples(st.find_sample_paths(runs_dir, platform='10x_chromium', matrix='raw'),
+                          platform='10x_chromium', matrix='raw')
     assert type(raw) is sctidy_dict and list(raw) == ['S1', 'S2']
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
@@ -146,9 +148,19 @@ def test_raw_dict_from_find_and_load_10x_samples(runs, corrected):
         record = got[name].uns['sctidy']['ambient_rna']
         assert record['rho'] == out[name].uns['sctidy']['ambient_rna']['rho']
         assert record['raw'].endswith('raw_feature_bc_matrix')
+    # raw='auto' finds the sibling raw matrix of each sample's run; a run directory works as a path
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        auto = samples.remove_ambient_rna('auto')
+        by_run = st.remove_ambient_rna(samples, {k: runs_dir / k for k in samples})
+    for name in out:
+        for other in (auto, by_run):
+            assert (other[name].layers['counts'] != out[name].layers['counts']).nnz == 0
+            assert other[name].uns['sctidy']['ambient_rna']['raw'].endswith('raw_feature_bc_matrix')
     with pytest.raises(ValueError, match='filtered .called-cell. matrix'):
         samples.remove_ambient_rna(samples, contamination=0.1)
-    cut = st.load_10x_samples(st.find_10x_sample_paths(runs_dir, matrix='raw'), matrix='raw')
+    cut = st.load_samples(st.find_sample_paths(runs_dir, platform='10x_chromium', matrix='raw'),
+                          platform='10x_chromium', matrix='raw')
     cut['S1'].adata.uns['sctidy']['import']['min_features'] = 200   # as if read with filtering
     with pytest.raises(ValueError, match='min_features=200'):
         samples.remove_ambient_rna(cut, contamination=0.1)
@@ -188,8 +200,8 @@ def test_counts_are_replaced_consistently_and_inputs_untouched(runs, corrected):
 def test_fixed_contamination_mapping_raw_objects_and_single_sample(runs):
     root, _ = runs
     samples = _samples(root)
-    raw = st.load_10x_samples({'S2': root / 'S2' / 'raw'}, min_cells=0, min_features=0,
-                              add_qc_metrics=False)['S2']
+    raw = st.load_samples({'S2': root / 'S2' / 'raw'}, platform='10x_chromium', min_cells=0,
+                          min_features=0, add_qc_metrics=False)['S2']
     out = st.remove_ambient_rna(samples, {'S1': root / 'S1' / 'raw', 'S2': raw},
                                 contamination={'S1': 0.05, 'S2': 0.15})
     assert {k: v.uns['sctidy']['ambient_rna']['rho'] for k, v in out.items()} == {'S1': 0.05, 'S2': 0.15}
@@ -233,6 +245,33 @@ def test_second_call_and_bad_inputs_raise(runs, corrected):
         st.remove_ambient_rna(samples, template, estimate_arguments={'cluster_column': 'x'})
     with pytest.raises(TypeError):
         st.remove_ambient_rna(samples, template, round_to_int=1)
+    from sctidy.object_io import create_sc_object
+    bare = create_sc_object(samples['S1'].layers['counts'], obs_ids=samples['S1'].obs_names,
+                               feature_ids=samples['S1'].var_names)
+    with pytest.raises(ValueError, match="raw='auto' needs"):          # no import record
+        st.remove_ambient_rna(bare, 'auto', contamination=0.1)
+
+
+def test_raw_h5_path_pairs_like_the_directory(runs, tmp_path):
+    import h5py
+    root, _ = runs
+    a = st.load_samples({'S1': root / 'S1' / 'raw'}, platform='10x_chromium', matrix='raw',
+                        add_qc_metrics=False, return_type='anndata')['S1']
+    m = sparse.csc_matrix(a.layers['counts'].T)
+    h5 = tmp_path / 'raw_feature_bc_matrix.h5'
+    with h5py.File(h5, 'w') as handle:
+        g = handle.create_group('matrix')
+        for name, value in (('data', m.data), ('indices', m.indices), ('indptr', m.indptr), ('shape', m.shape)):
+            g.create_dataset(name, data=value)
+        g.create_dataset('barcodes', data=np.asarray(a.obs_names, dtype='S'))
+        f = g.create_group('features')
+        f.create_dataset('id', data=np.asarray(a.var['gene_ids'], dtype='S'))
+        f.create_dataset('name', data=np.asarray(a.var_names, dtype='S'))
+        f.create_dataset('feature_type', data=np.asarray(['Gene Expression'] * a.n_vars, dtype='S'))
+    cells = _samples(root)['S1']
+    by_h5 = st.remove_ambient_rna(cells, h5, contamination=0.1)
+    by_dir = st.remove_ambient_rna(cells, root / 'S1' / 'raw', contamination=0.1)
+    assert (by_h5.layers['counts'] != by_dir.layers['counts']).nnz == 0
 
 
 def test_unavailable_estimate_raises_with_hint(runs):

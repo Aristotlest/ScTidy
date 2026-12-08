@@ -40,7 +40,8 @@ one variable; fields are `platform`, `status`, `workflow`, `outputs`, `logs`,
 `validation`, `reader_options`, and optional `result`.
 
 FASTQ does **not** determine assay or chemistry reliably. `platform` must be
-explicitly one of `single_cell`, `visium`, `visium_hd`, or `stereoseq`; unknown
+explicitly one of `10x_chromium`, `visium`, `visium_hd`, or `stereoseq` (the
+former name `single_cell` raises with a hint); unknown
 or `auto` is rejected before tools run. The dispatcher calls the existing
 platform planners/runners; platform-specific arguments are unchanged and passed
 through, and invalid or irrelevant arguments fail rather than being ignored.
@@ -58,7 +59,7 @@ plans every sample first, then runs them sequentially; it returns one dict with
 (`on_error='continue'` records failures instead of raising).
 
 Examples (platform-specific required arguments omitted here for brevity):
-`result = run_omics_workflow(platform='single_cell', sample_id=..., output_dir=..., fastq_dir=..., transcriptome=...)`;
+`result = run_omics_workflow(platform='10x_chromium', sample_id=..., output_dir=..., fastq_dir=..., transcriptome=...)`;
 `result = run_omics_workflow(platform='visium', sample_id=..., output_dir=..., fastq_dir=..., transcriptome=..., slide=..., area=..., image=...)`;
 HD also requires probe set, CytAssist image and explicit bin size; Stereo-seq
 requires the `saw` executable, chip SN/mask, explicit paired lane files, kit

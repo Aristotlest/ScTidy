@@ -18,7 +18,7 @@ import pytest
 from scipy import io, sparse
 
 import _paths
-from sctidy.object_io import _r_make_unique, load_10x_samples
+from sctidy.object_io import _r_make_unique, load_samples
 from sctidy.sc_tidy_object import sctidy_object
 
 R_DIR = Path(_paths.R_SCRIPTS_DIR)
@@ -103,7 +103,7 @@ def test_matches_r_load_10x_samples(tmp_path, min_cells, min_features):
                           env=_paths.r_env())
     assert proc.returncode == 0, proc.stderr[-3000:]
     want = json.loads(out.read_text())
-    got = load_10x_samples({'S1': s1, 'S2': s2}, species='human', min_cells=min_cells,
+    got = load_samples({'S1': s1, 'S2': s2}, platform='10x_chromium', species='human', min_cells=min_cells,
                            min_features=min_features)
     assert list(got) == ['S1', 'S2'] == list(want)
     assert all(isinstance(obj, sctidy_object) for obj in got.values())   # default return_type='object'
@@ -129,11 +129,11 @@ def test_matches_r_load_10x_samples(tmp_path, min_cells, min_features):
 
 def test_inputs_and_errors(tmp_path):
     s1, s2 = _fixture(tmp_path / 'data')
-    by_name = load_10x_samples([s1, s2], species='human', add_qc_metrics=False, sample_column='donor',
+    by_name = load_samples([s1, s2], platform='10x_chromium', species='human', add_qc_metrics=False, sample_column='donor',
                                min_features=0, return_type='anndata')
     assert list(by_name) == ['S1', 'S2']
     assert all(isinstance(a, ad.AnnData) for a in by_name.values())
-    objects = load_10x_samples([s1, s2], species='human', add_qc_metrics=False, sample_column='donor',
+    objects = load_samples([s1, s2], platform='10x_chromium', species='human', add_qc_metrics=False, sample_column='donor',
                                min_features=0)
     for sample, obj in objects.items():
         assert isinstance(obj, sctidy_object)
@@ -141,21 +141,21 @@ def test_inputs_and_errors(tmp_path):
         assert obj.adata.obs.equals(a.obs) and obj.adata.var_names.equals(a.var_names)
         assert (obj.adata.layers['counts'] != a.layers['counts']).nnz == 0
     with pytest.raises(ValueError, match='return_type'):
-        load_10x_samples([s1], species='human', return_type='AnnData')
+        load_samples([s1], platform='10x_chromium', species='human', return_type='AnnData')
     assert list(by_name['S1'].obs.columns) == ['donor', 'nCount_RNA', 'nFeature_RNA']
     assert by_name['S1'].uns['sctidy']['defaults']['source'] == 'layer:counts'
     with pytest.raises(ValueError, match='unique'):
-        load_10x_samples({'S1': s1, ' ': s2}, species='human')
+        load_samples({'S1': s1, ' ': s2}, platform='10x_chromium', species='human')
     with pytest.raises(ValueError, match='not found'):
-        load_10x_samples({'S1': tmp_path / 'nope'}, species='human')
+        load_samples({'S1': tmp_path / 'nope'}, platform='10x_chromium', species='human')
     with pytest.raises(ValueError, match='min_cells'):
-        load_10x_samples([s1], species='human', min_cells=-1)
+        load_samples([s1], platform='10x_chromium', species='human', min_cells=-1)
     with pytest.raises(ValueError, match='Gene Expression'):
-        load_10x_samples([s1], species='human', gene_expression_name='Gene Expression ')
+        load_samples([s1], platform='10x_chromium', species='human', gene_expression_name='Gene Expression ')
     with pytest.raises(ValueError, match='no cells left'):
-        load_10x_samples([s1], species='human', min_features=10_000)
+        load_samples([s1], platform='10x_chromium', species='human', min_features=10_000)
     with pytest.raises(TypeError):
-        load_10x_samples(str(s1), species='human')
+        load_samples(str(s1), platform='10x_chromium', species='human')
 
 
 def test_matrix_raw_keeps_every_droplet_and_gene(tmp_path):
@@ -165,28 +165,125 @@ def test_matrix_raw_keeps_every_droplet_and_gene(tmp_path):
     shutil.copytree(s1, raw_dir)
     filtered_dir = tmp_path / 'S1' / 'outs' / 'filtered_feature_bc_matrix'
     shutil.copytree(s1, filtered_dir)
-    full = load_10x_samples({'S1': s1}, species='human', min_cells=0, min_features=0,
+    full = load_samples({'S1': s1}, platform='10x_chromium', species='human', min_cells=0, min_features=0,
                             add_qc_metrics=False)['S1']
-    raw = load_10x_samples({'S1': raw_dir}, matrix='raw', species='human', add_qc_metrics=False)['S1']
+    raw = load_samples({'S1': raw_dir}, platform='10x_chromium', matrix='raw', species='human', add_qc_metrics=False)['S1']
     assert raw.adata.shape == full.adata.shape
     assert (raw.adata.layers['counts'] != full.adata.layers['counts']).nnz == 0
     record = raw.adata.uns['sctidy']['import']
     assert (record['matrix'], record['min_cells'], record['min_features']) == ('raw', 0, 0)
-    cells = load_10x_samples({'S1': filtered_dir}, species='human', min_cells=2, min_features=4,
+    cells = load_samples({'S1': filtered_dir}, platform='10x_chromium', species='human', min_cells=2, min_features=4,
                              add_qc_metrics=False)['S1']
     record = cells.adata.uns['sctidy']['import']
     assert (record['matrix'], record['min_cells'], record['min_features']) == ('filtered', 2, 4)
     with pytest.raises(ValueError, match='no cells left'):       # filtered defaults 3 / 200
-        load_10x_samples({'S1': filtered_dir}, species='human')
+        load_samples({'S1': filtered_dir}, platform='10x_chromium', species='human')
     with pytest.raises(ValueError, match="matrix='raw' keeps every droplet"):
-        load_10x_samples({'S1': raw_dir}, matrix='raw', species='human', min_features=200)
+        load_samples({'S1': raw_dir}, platform='10x_chromium', matrix='raw', species='human', min_features=200)
     with pytest.raises(ValueError, match="pass matrix='raw'"):
-        load_10x_samples({'S1': raw_dir}, species='human')
-    with pytest.raises(ValueError, match='hold filtered'):
-        load_10x_samples({'S1': filtered_dir}, matrix='raw', species='human')
-    legacy = load_10x_samples({'S1': raw_dir}, species='human', min_cells=0, min_features=0,
+        load_samples({'S1': raw_dir}, platform='10x_chromium', species='human')
+    with pytest.raises(ValueError, match='holds the filtered'):
+        load_samples({'S1': filtered_dir}, platform='10x_chromium', matrix='raw', species='human')
+    legacy = load_samples({'S1': raw_dir}, platform='10x_chromium', species='human', min_cells=0, min_features=0,
                               add_qc_metrics=False)['S1']                # previous raw read
     assert legacy.adata.uns['sctidy']['import']['matrix'] == 'raw'
     assert (legacy.adata.layers['counts'] != raw.adata.layers['counts']).nnz == 0
     with pytest.raises(ValueError, match='matrix must be'):
-        load_10x_samples({'S1': s1}, matrix='all', species='human')
+        load_samples({'S1': s1}, platform='10x_chromium', matrix='all', species='human')
+
+
+# ---------------------------------------------------------------- platforms and vendor layouts
+def _small_matrix(directory, barcodes, *, h5=None):
+    """Two genes (one with symbol NA) x len(barcodes) cells, as MTX directory or Cell Ranger H5."""
+    counts = np.array([[1, 0, 2, 5][:len(barcodes)], [0, 3, 1, 4][:len(barcodes)]], dtype=np.int64)
+    features = pd.DataFrame({'id': ['ENSG1', 'ENSG2'], 'symbol': ['MT-CO1', 'NA'],
+                             'type': ['Gene Expression'] * 2})
+    if h5 is None:
+        _write_10x(directory, counts, features, barcodes, gz=False)
+        return directory
+    import h5py
+    m = sparse.csc_matrix(counts)
+    h5.parent.mkdir(parents=True, exist_ok=True)
+    with h5py.File(h5, 'w') as handle:
+        g = handle.create_group('matrix')
+        for name, value in (('data', m.data), ('indices', m.indices), ('indptr', m.indptr), ('shape', m.shape)):
+            g.create_dataset(name, data=value)
+        g.create_dataset('barcodes', data=np.asarray(barcodes, dtype='S'))
+        f = g.create_group('features')
+        for name, column in (('id', 'id'), ('name', 'symbol'), ('feature_type', 'type')):
+            f.create_dataset(name, data=np.asarray(features[column].tolist(), dtype='S'))
+    return h5
+
+
+def _read(path, **kw):
+    kw = {'add_qc_metrics': False, 'return_type': 'anndata', 'min_cells': 0, 'min_features': 0, **kw}
+    if kw.get('matrix') == 'raw':
+        kw.pop('min_cells'); kw.pop('min_features')
+    return load_samples({'S1': path}, platform='10x_chromium', **kw)['S1']
+
+
+def test_cellranger_run_outs_h5_and_mtx_give_the_same_object(tmp_path):
+    run = tmp_path / 'run'
+    _small_matrix(run / 'outs' / 'filtered_feature_bc_matrix', ['AAAC-1', 'CCCG-1'])
+    by_run, by_outs = _read(run), _read(run / 'outs')
+    by_dir = _read(run / 'outs' / 'filtered_feature_bc_matrix')
+    for a in (by_run, by_outs, by_dir):
+        assert a.obs_names.tolist() == ['AAAC-1', 'CCCG-1']
+        assert a.var_names.tolist() == ['MT-CO1', 'ENSG2']             # Read10X: NA -> ID
+        assert a.var['gene_ids'].tolist() == ['ENSG1', 'ENSG2']
+        assert a.obs['sample_id'].tolist() == ['S1', 'S1']
+    assert by_run.uns['sctidy']['import']['layout'] == 'cellranger'
+    h5 = _small_matrix(None, ['AAAC-1', 'CCCG-1'], h5=run / 'outs' / 'filtered_feature_bc_matrix.h5')
+    by_h5 = _read(run)                                                  # the H5 is preferred
+    assert by_h5.uns['sctidy']['import']['format'] == '10x-h5'
+    assert by_h5.uns['sctidy']['import']['path'] == str(h5.resolve())
+    assert by_h5.obs_names.equals(by_run.obs_names) and by_h5.var_names.equals(by_run.var_names)
+    assert (by_h5.X != by_run.X).nnz == 0
+    assert _read(h5).var_names.equals(by_run.var_names)
+
+
+def test_starsolo_layout_gets_the_cellranger_suffix(tmp_path):
+    gene = tmp_path / 'solo' / 'Solo.out' / 'Gene'
+    _small_matrix(gene / 'filtered', ['AAAC', 'CCCG'])
+    _small_matrix(gene / 'raw', ['GGGT', 'AAAC', 'CCCG', 'TTTA'])
+    for path in (tmp_path / 'solo', tmp_path / 'solo' / 'Solo.out', gene, gene / 'filtered'):
+        a = _read(path)
+        assert a.obs_names.tolist() == ['AAAC-1', 'CCCG-1']
+        assert a.obs['original_barcode'].tolist() == ['AAAC', 'CCCG']
+        assert a.uns['sctidy']['import']['layout'] == 'starsolo'
+    raw = _read(tmp_path / 'solo', matrix='raw')
+    assert raw.obs_names.tolist() == ['GGGT-1', 'AAAC-1', 'CCCG-1', 'TTTA-1']
+    assert raw.uns['sctidy']['import']['matrix'] == 'raw'
+
+
+def test_platform_is_required_and_checked(tmp_path):
+    s1 = _small_matrix(tmp_path / 'S1', ['AAAC-1', 'CCCG-1'])
+    with pytest.raises(TypeError, match='platform'):
+        load_samples({'S1': s1})
+    with pytest.raises(ValueError, match="use platform='10x_chromium'"):
+        load_samples({'S1': s1}, platform='single_cell')
+    with pytest.raises(ValueError, match='explicitly one of'):
+        load_samples({'S1': s1}, platform='10x')
+    with pytest.raises(ValueError, match='reader_options applies only'):
+        load_samples({'S1': s1}, platform='10x_chromium', reader_options={'tissue_only': False})
+    with pytest.raises(ValueError, match="accepts only matrix='filtered'"):
+        load_samples({'S1': s1}, platform='visium', matrix='raw')
+    with pytest.raises(ValueError, match='min_cells and min_features apply only'):
+        load_samples({'S1': s1}, platform='visium', min_cells=3)
+    with pytest.raises(ValueError, match='cannot set sample_id'):
+        load_samples({'S1': s1}, platform='visium', reader_options={'sample_id': 'x'})
+
+
+def test_removed_names_are_gone():
+    import sctidy
+    import sctidy.object_io as object_io
+    import sctidy.spatial_io as spatial_io
+    for name in ('load_10x_samples', 'find_10x_sample_paths'):
+        assert not hasattr(object_io, name) and not hasattr(sctidy, name)
+    assert not hasattr(spatial_io, 'read_visium_list')
+
+
+def test_pct_mt_uses_symbols(tmp_path):
+    a = load_samples({'S1': _small_matrix(tmp_path / 'S1', ['AAAC-1', 'CCCG-1'])}, platform='10x_chromium',
+                     species='human', min_cells=0, min_features=0, return_type='anndata')['S1']
+    np.testing.assert_allclose(a.obs['pct_mt'], [100.0, 0.0])

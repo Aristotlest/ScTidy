@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import io, sparse
-from sctidy.spatial_io import read_visium, read_visium_list, read_visium_hd, read_stereoseq
+from sctidy.object_io import load_samples
+from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
 from sctidy.sc_tidy_object import sctidy_object
 
 
@@ -81,7 +82,8 @@ def test_visium_alignment_roundtrip(tmp_path, h5, old):
     b.write_h5ad(tmp_path / 'test.h5ad')
     c = ad.read_h5ad(tmp_path / 'test.h5ad')
     pd.testing.assert_frame_equal(c.obs, b.obs, check_categorical=False)
-    assert c.var.loc['g1', 'gene_name'] == 'NA'
+    # Seurat feature names: symbol NA -> ID; IDs in var['gene_ids']
+    assert list(c.var_names) == ['g1', 'shared'] and list(c.var['gene_ids']) == ['g1', 'g2']
     np.testing.assert_array_equal(c.layers['counts'].toarray(), b.layers['counts'].toarray())
     assert snapshot(root) == before
     tissue = read_visium(root, sample_id='s', tissue_only=True)
@@ -89,13 +91,13 @@ def test_visium_alignment_roundtrip(tmp_path, h5, old):
 
 
 
-def test_visium_list_names_columns_qc_and_no_concatenation(tmp_path):
+def test_load_samples_visium_names_columns_qc_and_no_concatenation(tmp_path):
     a, b = fixture_10x(tmp_path / 'A' / 'outs'), fixture_10x(tmp_path / 'B' / 'outs')
     before = (snapshot(a), snapshot(b))
-    samples = read_visium_list({'second': b, 'first': a})
+    samples = load_samples({'second': b, 'first': a}, platform='visium', sample_column='sample')
     assert list(samples) == ['second', 'first']
     first = samples['first']
-    assert list(first.obs_names) == ['first:AA', 'first:NA']
+    assert list(first.obs_names) == ['first:AA', 'first:NA']           # tissue_only=True default
     assert first.obs['sample'].tolist() == ['first', 'first']
     assert first.obs['sample_id'].tolist() == ['first', 'first']
     assert {'pct_mt', 'pct_hb', 'pct_rb'} <= set(first.obs.columns)
@@ -105,30 +107,46 @@ def test_visium_list_names_columns_qc_and_no_concatenation(tmp_path):
     assert (snapshot(a), snapshot(b)) == before
 
 
-def test_visium_list_sequence_options_and_errors(tmp_path):
+def test_load_samples_visium_sequence_options_and_errors(tmp_path):
     first, second = tmp_path / 'S1', tmp_path / 'S2'
     fixture_10x(first)
     fixture_10x(second)
-    samples = read_visium_list([first, second], tissue_only=False, sample_column='batch',
-                               add_qc_metrics=False)
+    samples = load_samples([first, second], platform='visium', sample_column='batch',
+                           add_qc_metrics=False, reader_options={'tissue_only': False})
     assert list(samples) == ['S1', 'S2']
     assert samples['S1'].obs['batch'].tolist() == ['S1'] * 3
     assert 'pct_mt' not in samples['S1'].obs
-    assert len(read_visium_list({'S1': first})['S1'].obs) == 2
+    assert len(load_samples({'S1': first}, platform='visium')['S1'].obs) == 2
+    assert type(load_samples({'S1': first}, platform='visium', return_type='anndata')['S1']) is ad.AnnData
     for paths, error in [({}, 'not be empty'),
                          (pd.Series([first, second], index=['S1', 'S1']), 'unique'),
-                         ({'': first}, 'sample ID'),
+                         ({'': first}, 'unique and nonblank'),
                          ({'S1': tmp_path / 'absent'}, 'not found')]:
         with pytest.raises((ValueError, FileNotFoundError), match=error):
-            read_visium_list(paths)
-    with pytest.raises(TypeError, match='mapping or a sequence'):
-        read_visium_list(str(first))
+            load_samples(paths, platform='visium')
+    with pytest.raises(TypeError, match='mapping'):
+        load_samples(str(first), platform='visium')
     with pytest.raises(TypeError, match='bool'):
-        read_visium_list({'S1': first}, add_qc_metrics=1)
+        load_samples({'S1': first}, platform='visium', add_qc_metrics=1)
     with pytest.raises(ValueError, match='already holds other values'):
-        read_visium_list({'S1': first}, sample_column='in_tissue')
+        load_samples({'S1': first}, platform='visium', sample_column='in_tissue')
     with pytest.raises(ValueError, match='sample_column'):
-        read_visium_list({'S1': first}, sample_column=' ')
+        load_samples({'S1': first}, platform='visium', sample_column=' ')
+
+
+def test_find_sample_paths_visium(tmp_path):
+    from sctidy.object_io import find_sample_paths
+    fixture_10x(tmp_path / 'runs' / 'B' / 'outs')
+    fixture_10x(tmp_path / 'runs' / 'A')
+    (tmp_path / 'runs' / 'notes').mkdir()
+    paths = find_sample_paths(tmp_path / 'runs', platform='visium')
+    assert paths == {'A': str((tmp_path / 'runs' / 'A').resolve()),
+                     'B': str((tmp_path / 'runs' / 'B' / 'outs').resolve())}
+    assert list(load_samples(paths, platform='visium')) == ['A', 'B']
+    with pytest.raises(ValueError, match="apply only to platform='10x_chromium'"):
+        find_sample_paths(tmp_path / 'runs', platform='visium', matrix='raw')
+    with pytest.raises(ValueError, match='one GEF/GEM file per sample'):
+        find_sample_paths(tmp_path / 'runs', platform='stereoseq')
 
 
 def test_hd_resolution_and_csv(tmp_path):
@@ -174,10 +192,12 @@ def test_gem_sparse_bins_roundtrip(tmp_path, suffix, count):
     assert sparse.issparse(a.X) and a.X.sum() == 6
     assert a.obs['bin_x'].tolist() == [-1, 0, 1]
     np.testing.assert_array_equal(a.obsm['spatial'], [[-2, 0], [0, 0], [2, 0]])
-    assert a.adata[a.obs['bin_x'] == 0, 'g1'].X.sum() == 3
-    assert list(a.var_names) == ['NA', 'g1', 'g2']
+    assert a.adata[a.obs['bin_x'] == 0, 'shared'].X.sum() == 3
+    # Seurat feature names: geneName made unique, a missing name -> geneID; IDs in var['gene_ids']
+    assert list(a.var_names) == ['NA', 'shared', 'shared.1']
+    assert list(a.var['gene_ids']) == ['NA', 'g1', 'g2']
     assert pd.isna(a.var.loc['NA', 'gene_name'])
-    assert a.var.loc['g1', 'gene_name'] == a.var.loc['g2', 'gene_name'] == 'shared'
+    assert a.var.loc['shared', 'gene_name'] == a.var.loc['shared.1', 'gene_name'] == 'shared'
     assert a.uns['spatial']['st']['metadata']['physical_unit'] == 'unknown'
     a.write_h5ad(tmp_path / 'gem.h5ad')
     restored = ad.read_h5ad(tmp_path / 'gem.h5ad')
@@ -309,7 +329,8 @@ def test_existing_qc_normalize_plot(tmp_path, platform):
     normalized = qc.normalize_log1p(source='layer:counts')
     assert 'lognorm' in normalized.adata.layers
     np.testing.assert_array_equal(normalized.adata.layers['counts'].toarray(), original.X.toarray())
-    prepared = prepare_seurat_spatial(normalized, coordinate_key='spatial', features=['g1'], source='layer:lognorm')
+    # 'shared' is a symbol in both the 10x and the Stereo-seq fixtures
+    prepared = prepare_seurat_spatial(normalized, coordinate_key='spatial', features=['shared'], source='layer:lognorm')
     plot = plot_spatial(prepared, y_direction='down')
     fig = plot.draw()
     assert fig.axes
@@ -371,6 +392,7 @@ def assert_same_stereo(a, b):
     assert (a.X != b.X).nnz == 0 and (a.layers['counts'] != b.layers['counts']).nnz == 0
     assert list(a.obs_names) == list(b.obs_names) and list(a.var_names) == list(b.var_names)
     assert list(a.var['gene_name']) == list(b.var['gene_name'])
+    assert list(a.var['gene_ids']) == list(b.var['gene_ids'])
     np.testing.assert_array_equal(a.obsm['spatial'], b.obsm['spatial'])
     pd.testing.assert_frame_equal(a.obs, b.obs)
 
@@ -386,7 +408,8 @@ def test_gef_matches_gem(tmp_path, bin_size, offset):
         b = read_stereoseq(m, sample_id='st', bin_size=bin_size)
         assert_same_stereo(a, b)
     assert a.X.sum() == sum(r[4] for r in STEREO_ROWS)
-    assert list(a.var_names) == ['g1', 'g10', 'g2', 'g3']
+    assert list(a.var_names) == ['A', 'A.1', 'B', 'g3']
+    assert list(a.var['gene_ids']) == ['g1', 'g10', 'g2', 'g3']
     assert list(a.var['gene_name']) == ['A', 'A', 'B', None]
     meta = a.uns['spatial']['st']['metadata']
     assert (meta['offset_x'], meta['offset_y']) == offset

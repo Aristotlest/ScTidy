@@ -2245,6 +2245,7 @@
         "RULE"
       ],
       "_threads": [
+        "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
       "history": [
@@ -2497,7 +2498,6 @@
       "run_omics_workflow_batch": "samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs",
       "plan_cellranger_workflow": "sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None",
       "execute_cellranger_workflow": "plan, *, run=False",
-      "import_cellranger_result": "cellranger_dir, *, sample_id, matrix",
       "fastq_to_h5ad": "sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs",
       "run_cellranger_workflow": "sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False",
       "fastq_to_object": "sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None"
@@ -2524,7 +2524,8 @@
         "resolve_fastq_resources"
       ],
       "object_io": [
-        "read_sc_object"
+        "_check_platform",
+        "_read_10x_sample"
       ],
       "sc_tidy_object": [
         "sctidy_object"
@@ -2554,7 +2555,6 @@
       "run_omics_workflow_batch": "run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)",
       "plan_cellranger_workflow": "plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)",
       "execute_cellranger_workflow": "execute_cellranger_workflow(plan, *, run=False)",
-      "import_cellranger_result": "import_cellranger_result(cellranger_dir, *, sample_id, matrix)",
       "fastq_to_h5ad": "fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)",
       "run_cellranger_workflow": "run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)",
       "fastq_to_object": "fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)"
@@ -4019,8 +4019,8 @@
   "object_io": {
     "public": {
       "read_sc_objects": "paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True",
-      "find_10x_sample_paths": "data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None",
-      "load_10x_samples": "sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object'",
+      "find_sample_paths": "data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None",
+      "load_samples": "sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object'",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
       "read_h5ad_dict": "directory",
       "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options"
@@ -4038,8 +4038,13 @@
       "_matrix_dir_in_sample",
       "_samples_from_subdirectories",
       "_samples_from_prefixed",
+      "_spatial_sample_paths",
+      "_check_platform",
       "_r_make_unique",
-      "_read_10x_directory",
+      "_read_10x_files",
+      "_read_10x_matrix",
+      "_vendor_matrix",
+      "_read_10x_sample",
       "_create_bulk",
       "_open",
       "_check_counts",
@@ -4102,8 +4107,8 @@
     },
     "top_level_functions": {
       "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)",
-      "find_10x_sample_paths": "find_10x_sample_paths(data_directory, *, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)",
-      "load_10x_samples": "load_10x_samples(sample_paths, *, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, return_type='object')",
+      "find_sample_paths": "find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)",
+      "load_samples": "load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
       "read_h5ad_dict": "read_h5ad_dict(directory)",
       "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)"
@@ -4493,6 +4498,7 @@
     },
     "private": [
       "_rho",
+      "_auto_raw",
       "_raw_spec",
       "_raw_counts",
       "_check_unfiltered",
@@ -4521,8 +4527,8 @@
         "run_pca"
       ],
       "object_io": [
-        "_matrix_kind",
-        "load_10x_samples"
+        "_read_10x_sample",
+        "_vendor_matrix"
       ],
       "sc_ambient_rna": [
         "_finite_real",
@@ -8000,7 +8006,6 @@
   "spatial_io": {
     "public": {
       "read_visium": "path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires'",
-      "read_visium_list": "paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires'",
       "read_visium_hd": "path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires'",
       "read_stereoseq": "path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown'"
     },
@@ -8021,31 +8026,26 @@
       "_read_gem",
       "_attr_text",
       "_read_gef",
+      "_seurat_feature_names",
       "_finish_square_bins"
     ],
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
       ],
-      "_species": [
-        "DEFAULT_SPECIES"
-      ],
       "_threads": [
         "single_threaded"
       ],
       "object_io": [
+        "_r_make_unique",
+        "_read_10x_matrix",
         "_validate_count_values",
         "_validated_ids",
-        "create_sc_object",
-        "read_sc_object"
-      ],
-      "sc_qc": [
-        "add_qc_metrics"
+        "create_sc_object"
       ]
     },
     "top_level_functions": {
       "read_visium": "read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')",
-      "read_visium_list": "read_visium_list(paths, *, species=DEFAULT_SPECIES, matrix_file=None, tissue_only=True, sample_column='sample', add_qc_metrics=True, load_images=False, image_resolution='hires')",
       "read_visium_hd": "read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')",
       "read_stereoseq": "read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')"
     }
@@ -8228,6 +8228,9 @@
       ],
       "fastq_workflow": [
         "_private_write_h5ad"
+      ],
+      "object_io": [
+        "_read_10x_sample"
       ],
       "sc_tidy_object": [
         "sctidy_object"

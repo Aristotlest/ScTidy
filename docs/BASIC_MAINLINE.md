@@ -73,7 +73,7 @@ above with fixed arguments and records them in the history:
 
 | Call | Steps of the table above |
 | --- | --- |
-| `load_10x_samples` | input and 1 (QC metrics are added on load) |
+| `load_samples` | input and 1 (QC metrics are added on load) |
 | `remove_doublets_scdblfinder` | 3 (scDblFinder) |
 | `run_qc_report` (on the sample dict) | 2 |
 | `run_samples_integration` | merge, 4, 5 (Harmony) |
@@ -101,8 +101,9 @@ Replace step 1 with the loader and keep the rest:
 ```python
 import sctidy as st
 
-samples = st.load_10x_samples(
-    st.find_10x_sample_paths('data'),
+samples = st.load_samples(
+    st.find_sample_paths('data', platform='10x_chromium'),
+    platform='10x_chromium',
     species='human',
 )  # {sample_id: sctidy_object}; obj.adata is the AnnData
 ```

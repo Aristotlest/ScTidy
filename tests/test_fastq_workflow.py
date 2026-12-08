@@ -134,8 +134,10 @@ def test_cellranger_reader_gene_counts_only(tmp_path):
     run=synthetic_cellranger(tmp_path)
     before={p:p.read_bytes() for p in run.rglob('*') if p.is_file()}
     a=fw._read_cellranger_counts(run,sample_id='S1')
-    assert a.obs_names.tolist()==['S1:AAAC-1','S1:CCCG-2'] and a.var_names.tolist()==['id1','id2']
-    assert a.obs['original_barcode'].tolist()==['AAAC-1','CCCG-2'] and set(a.obs['sample_id'])=={'S1'}
+    # load_samples conventions: bare barcodes, Seurat symbols made unique, IDs in var['gene_ids']
+    assert a.obs_names.tolist()==['AAAC-1','CCCG-2'] and a.var_names.tolist()==['SYM','SYM.1']
+    assert a.var['gene_ids'].tolist()==['id1','id2'] and list(a.obs)==['sample_id']
+    assert set(a.obs['sample_id'])=={'S1'}
     assert set(a.layers)=={'counts'} and sparse.issparse(a.X)
     np.testing.assert_array_equal(a.X.toarray(),[[2,0],[0,3]])
     assert (a.X!=a.layers['counts']).nnz==0 and a.X is not a.layers['counts']
@@ -149,9 +151,9 @@ def test_cellranger_reader_gene_counts_only(tmp_path):
 
 def test_cellranger_reader_excludes_non_gene_expression_features(tmp_path):
     run=synthetic_cellranger(tmp_path,extra_feature=('ab1','CD3','Antibody Capture'))
-    with pytest.warns(UserWarning,match='non-Gene Expression'):
-        a=fw._read_cellranger_counts(run,sample_id='S1')
-    assert a.var_names.tolist()==['id1','id2']
+    a=fw._read_cellranger_counts(run,sample_id='S1')
+    assert a.var_names.tolist()==['SYM','SYM.1'] and a.var['gene_ids'].tolist()==['id1','id2']
+    assert set(a.var['feature_type'])=={'Gene Expression'}
 
 
 def test_cellranger_reader_rejects_noninteger_counts_and_bad_sample(tmp_path):
@@ -164,14 +166,14 @@ def test_h5_preferred_corrupt_h5_does_not_fallback(tmp_path,monkeypatch):
     from sctidy import object_io
     run=synthetic_cellranger(tmp_path); h5=run/'outs'/'filtered_feature_bc_matrix.h5'
     write_10x_h5(h5)
-    calls=[]; reader=object_io.read_sc_object
+    calls=[]; reader=object_io._read_10x_files
     def tracked(path,*args,**kwargs):
         calls.append(Path(path)); return reader(path,*args,**kwargs)
-    monkeypatch.setattr(object_io,'read_sc_object',tracked)
+    monkeypatch.setattr(object_io,'_read_10x_files',tracked)
     a=fw._read_cellranger_counts(run,sample_id='S1')
     assert calls==[h5] and a.uns['sctidy']['fastq_workflow']['counts_format']=='10x-h5'
     np.testing.assert_array_equal(a.X.toarray(),[[7,0],[0,11]])
-    assert a.var['gene_name'].tolist()==['SYM','SYM']
+    assert a.var_names.tolist()==['SYM','SYM.1'] and a.var['gene_ids'].tolist()==['id1','id2']
     h5.write_bytes(b'corrupt')
     with pytest.raises((OSError,ValueError)): fw._read_cellranger_counts(run,sample_id='S1')
     h5.unlink()
@@ -294,21 +296,20 @@ def test_cellranger_failure_still_redacts(tmp_path,monkeypatch):
     assert all(x.endswith('='+ve.REDACTED) for x in (target/'_log').read_text().splitlines())
 
 
-def test_import_cellranger_result_raw_pairs_with_filtered_for_ambient_rna(tmp_path):
-    from sctidy.sc_tidy_object import sctidy_object
+def test_removed_import_cellranger_result():
+    assert not hasattr(fw,'import_cellranger_result')
+
+
+def test_cellranger_raw_pairs_with_filtered_for_ambient_rna(tmp_path):
+    from sctidy.object_io import load_samples
     from sctidy.sc_ambient_rna import estimate_ambient_profile, correct_ambient_counts
     extra=('ab1','CD3','Antibody Capture')
     run=synthetic_cellranger(tmp_path,extra_feature=extra); raw_dir=add_raw_matrix(run,extra_feature=extra)
     before={p:p.read_bytes() for p in run.rglob('*') if p.is_file()}
-    with pytest.warns(UserWarning,match='non-Gene Expression'):
-        cells=fw.import_cellranger_result(run,sample_id='S1',matrix='filtered')
-    with pytest.warns(UserWarning,match='non-Gene Expression'):
-        droplets=fw.import_cellranger_result(str(run),sample_id='S1',matrix='raw')
-    assert isinstance(cells,sctidy_object) and isinstance(droplets,sctidy_object)
-    c,r=cells.adata,droplets.adata
-    assert r.obs_names.tolist()==[f'S1:{b}' for b in RAW_BARCODES]
-    assert r.obs['original_barcode'].tolist()==list(RAW_BARCODES) and set(r.obs['sample_id'])=={'S1'}
-    assert r.var_names.tolist()==c.var_names.tolist()==['id1','id2']
+    c=fw._read_cellranger_counts(run,sample_id='S1',matrix='filtered')
+    r=fw._read_cellranger_counts(str(run),sample_id='S1',matrix='raw')
+    assert r.obs_names.tolist()==list(RAW_BARCODES) and set(r.obs['sample_id'])=={'S1'}
+    assert r.var_names.tolist()==c.var_names.tolist()==['SYM','SYM.1']
     np.testing.assert_array_equal(r.X.toarray(),np.asarray(RAW_VALUES).T)
     assert (r.X!=r.layers['counts']).nnz==0 and r.X is not r.layers['counts']
     assert set(c.obs_names)<set(r.obs_names)
@@ -321,42 +322,43 @@ def test_import_cellranger_result_raw_pairs_with_filtered_for_ambient_rna(tmp_pa
     assert rec['counts_path']==str(raw_dir.resolve()) and 'filtered_cells' not in rec
     crec=c.uns['sctidy']['fastq_workflow']
     assert crec['matrix']=='filtered' and crec['filtered_cells']==2 and crec['raw_counts_path']==str(raw_dir.resolve())
+    # load_samples on the run directory gives the same names and counts.
+    same=load_samples({'S1':run},platform='10x_chromium',matrix='raw',add_qc_metrics=False,return_type='anndata')['S1']
+    assert same.obs_names.equals(r.obs_names) and same.var_names.equals(r.var_names)
+    assert (same.X!=r.X).nnz==0
     # The pair satisfies the ambient-RNA provenance checks without renaming.
-    profile=estimate_ambient_profile(droplets,source='layer:counts',capture_column='sample_id',
+    profile=estimate_ambient_profile(r,source='layer:counts',capture_column='sample_id',
                                      raw_unfiltered=True,called_cells=c.obs_names)
     assert profile['counters'].loc['S1','n_droplets']==3 and profile['counters'].loc['S1','n_excluded_called']==2
     np.testing.assert_allclose(profile['profile']['S1'].to_numpy(),[0.5,0.5])
-    out=correct_ambient_counts(cells,profile=profile,contamination=0.2,source='layer:counts',capture_column='sample_id')
+    out=correct_ambient_counts(c,profile=profile,contamination=0.2,source='layer:counts',capture_column='sample_id')
     assert out['corrected_counts'].shape==c.shape
     assert all(p.read_bytes()==b for p,b in before.items())
 
 
-def test_import_cellranger_result_raw_h5_preferred(tmp_path):
+def test_cellranger_raw_h5_preferred(tmp_path):
     run=synthetic_cellranger(tmp_path); add_raw_matrix(run)
     h5=run/'outs'/'raw_feature_bc_matrix.h5'
     write_10x_h5(h5,values=RAW_VALUES,barcodes=RAW_BARCODES)
-    r=fw.import_cellranger_result(run,sample_id='S1',matrix='raw').adata
+    r=fw._read_cellranger_counts(run,sample_id='S1',matrix='raw')
     rec=r.uns['sctidy']['fastq_workflow']
     assert rec['counts_format']=='10x-h5' and rec['counts_path']==str(h5.resolve())
     np.testing.assert_array_equal(r.X.toarray(),np.asarray(RAW_VALUES).T)
-    c=fw.import_cellranger_result(run,sample_id='S1',matrix='filtered').adata
+    c=fw._read_cellranger_counts(run,sample_id='S1',matrix='filtered')
     assert c.uns['sctidy']['fastq_workflow']['raw_counts_path']==str(h5.resolve())
     h5.write_bytes(b'corrupt')
-    with pytest.raises((OSError,ValueError)): fw.import_cellranger_result(run,sample_id='S1',matrix='raw')
+    with pytest.raises((OSError,ValueError)): fw._read_cellranger_counts(run,sample_id='S1',matrix='raw')
 
 
-def test_import_cellranger_result_rejects_bad_inputs(tmp_path):
+def test_cellranger_counts_reader_rejects_bad_inputs(tmp_path):
     run=synthetic_cellranger(tmp_path)
-    with pytest.raises(TypeError): fw.import_cellranger_result(run,sample_id='S1')
     for bad in ('unfiltered','Raw',None,1):
         with pytest.raises(ValueError,match='matrix must be one of'):
-            fw.import_cellranger_result(run,sample_id='S1',matrix=bad)
+            fw._read_cellranger_counts(run,sample_id='S1',matrix=bad)
     with pytest.raises(FileNotFoundError,match='raw matrix not found'):
-        fw.import_cellranger_result(run,sample_id='S1',matrix='raw')
-    with pytest.raises(FileNotFoundError,match='outs/'):
-        fw.import_cellranger_result(run/'outs',sample_id='S1',matrix='filtered')
+        fw._read_cellranger_counts(run,sample_id='S1',matrix='raw')
     with pytest.raises(ValueError,match='invalid sample_id'):
-        fw.import_cellranger_result(run,sample_id='S 1',matrix='filtered')
-    # Without a raw matrix the filtered import still works and records its absence.
-    c=fw.import_cellranger_result(run,sample_id='S1',matrix='filtered').adata
+        fw._read_cellranger_counts(run,sample_id='S 1',matrix='filtered')
+    # Without a raw matrix the filtered read still works and records its absence.
+    c=fw._read_cellranger_counts(run,sample_id='S1',matrix='filtered')
     assert c.uns['sctidy']['fastq_workflow']['raw_counts_path'] is None

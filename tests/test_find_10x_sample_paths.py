@@ -11,7 +11,7 @@ import pytest
 from scipy import io, sparse
 
 import _paths
-from sctidy.object_io import find_10x_sample_paths, read_sc_object
+from sctidy.object_io import find_sample_paths, read_sc_object
 
 
 def _write_matrix(directory, prefix='', gz=True, features='features'):
@@ -45,24 +45,24 @@ def subdirectory_root(tmp_path):
 
 
 def test_subdirectories_sorted_and_cellranger_prefers_filtered(subdirectory_root):
-    paths = find_10x_sample_paths(subdirectory_root)
+    paths = find_sample_paths(subdirectory_root, platform='10x_chromium')
     assert list(paths) == ['S1', 'S2', 'S3']
     assert paths['S3'].endswith(os.path.join('outs', 'filtered_feature_bc_matrix'))
     assert all(Path(p).is_absolute() for p in paths.values())
-    assert list(find_10x_sample_paths(subdirectory_root, pattern='^S[12]$')) == ['S1', 'S2']
+    assert list(find_sample_paths(subdirectory_root, platform='10x_chromium', pattern='^S[12]$')) == ['S1', 'S2']
 
 
 def test_ambiguous_matrix_directories_raise(subdirectory_root):
     _write_matrix(subdirectory_root / 'S3' / 'rerun' / 'filtered_feature_bc_matrix')
     with pytest.raises(ValueError, match='several filtered matrix directories'):
-        find_10x_sample_paths(subdirectory_root)
+        find_sample_paths(subdirectory_root, platform='10x_chromium')
     with pytest.raises(ValueError, match='several filtered matrix directories'):
-        find_10x_sample_paths(subdirectory_root, matrix_subdirectory='other')
-    assert list(find_10x_sample_paths(subdirectory_root, matrix='raw', pattern='S3')) == ['S3']
+        find_sample_paths(subdirectory_root, platform='10x_chromium', matrix_subdirectory='other')
+    assert list(find_sample_paths(subdirectory_root, platform='10x_chromium', matrix='raw', pattern='S3')) == ['S3']
 
 
 def test_paths_feed_read_sc_object(subdirectory_root):
-    paths = find_10x_sample_paths(subdirectory_root)
+    paths = find_sample_paths(subdirectory_root, platform='10x_chromium')
     obj = read_sc_object(paths['S3'])
     assert obj.adata.shape == (12, 30)
 
@@ -73,35 +73,35 @@ def test_prefixed_layout_links_without_touching_originals(tmp_path):
     _write_matrix(root, prefix='GSM2_S10_', features='genes')
     before = {p.name: p.read_bytes() for p in root.iterdir()}
     links = tmp_path / 'links'
-    paths = find_10x_sample_paths(root, link_directory=links)
+    paths = find_sample_paths(root, platform='10x_chromium', link_directory=links)
     assert list(paths) == ['GSM1_S1', 'GSM2_S10']
     assert {p.name: p.read_bytes() for p in root.iterdir()} == before
     assert sorted(os.listdir(paths['GSM2_S10'])) == ['barcodes.tsv.gz', 'features.tsv.gz', 'matrix.mtx.gz']
     assert all((Path(paths['GSM1_S1']) / n).is_symlink() for n in os.listdir(paths['GSM1_S1']))
     assert read_sc_object(paths['GSM2_S10']).adata.shape == (12, 30)
     with pytest.raises(ValueError, match='empty or absent'):
-        find_10x_sample_paths(root, link_directory=links)
+        find_sample_paths(root, platform='10x_chromium', link_directory=links)
 
 
 def test_prefixed_uncompressed_and_mixed(tmp_path):
     plain = tmp_path / 'plain'
     _write_matrix(plain, prefix='P1_', gz=False, features='genes')
-    paths = find_10x_sample_paths(plain, link_directory=tmp_path / 'l1')
+    paths = find_sample_paths(plain, platform='10x_chromium', link_directory=tmp_path / 'l1')
     assert sorted(os.listdir(paths['P1'])) == ['barcodes.tsv', 'genes.tsv', 'matrix.mtx']
     mixed = tmp_path / 'mixed'
     _write_matrix(mixed, prefix='M1_')
     (mixed / 'M1_barcodes.tsv.gz').rename(mixed / 'M1_barcodes.tsv')
     with pytest.raises(ValueError, match='all gzipped or all uncompressed'):
-        find_10x_sample_paths(mixed, link_directory=tmp_path / 'l2')
+        find_sample_paths(mixed, platform='10x_chromium', link_directory=tmp_path / 'l2')
 
 
 def test_invalid_inputs(tmp_path):
     with pytest.raises(ValueError, match='no 10x samples'):
-        find_10x_sample_paths(tmp_path, link_directory=tmp_path / 'links')
+        find_sample_paths(tmp_path, platform='10x_chromium', link_directory=tmp_path / 'links')
     with pytest.raises(ValueError, match='existing directory'):
-        find_10x_sample_paths(tmp_path / 'missing')
+        find_sample_paths(tmp_path / 'missing', platform='10x_chromium')
     with pytest.raises(ValueError, match='layout'):
-        find_10x_sample_paths(tmp_path, layout='flat')
+        find_sample_paths(tmp_path, platform='10x_chromium', layout='flat')
 
 
 R_SCRIPT = Path(_paths.R_SCRIPTS_DIR) / 'find_10x_sample_paths.R'
@@ -119,12 +119,12 @@ def test_matches_r_script(subdirectory_root, tmp_path):
                            str(subdirectory_root), str(out)], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr[-2000:]
     want = dict(line.split('\t') for line in out.read_text().splitlines())
-    assert find_10x_sample_paths(subdirectory_root) == want, json.dumps(want)
+    assert find_sample_paths(subdirectory_root, platform='10x_chromium') == want, json.dumps(want)
 
 
 def test_returns_sc_tidy_dict(subdirectory_root):
     from sctidy.sc_tidy_dict import sctidy_dict
-    paths = find_10x_sample_paths(subdirectory_root)
+    paths = find_sample_paths(subdirectory_root, platform='10x_chromium')
     assert type(paths) is sctidy_dict
     first = next(iter(paths))
     assert paths.pick_sub_dict(first) == {first: paths[first]}
@@ -137,41 +137,41 @@ def test_matrix_selects_raw_or_filtered_with_the_same_sample_ids(tmp_path):
         _write_matrix(root / s / 'outs' / 'raw_feature_bc_matrix')
     _write_matrix(root / 'S3' / 'filtered_gene_bc_matrices' / 'GRCh38')      # Cell Ranger v2
     _write_matrix(root / 'S3' / 'raw_gene_bc_matrices' / 'GRCh38')
-    filtered = find_10x_sample_paths(root)
-    raw = find_10x_sample_paths(root, matrix='raw')
+    filtered = find_sample_paths(root, platform='10x_chromium')
+    raw = find_sample_paths(root, platform='10x_chromium', matrix='raw')
     assert list(filtered) == list(raw) == ['S1', 'S2', 'S3']
     assert all(Path(p).name == 'filtered_feature_bc_matrix' for k, p in filtered.items() if k != 'S3')
     assert all(Path(p).name == 'raw_feature_bc_matrix' for k, p in raw.items() if k != 'S3')
     assert Path(filtered['S3']).parent.name == 'filtered_gene_bc_matrices'
     assert Path(raw['S3']).parent.name == 'raw_gene_bc_matrices'
-    assert find_10x_sample_paths(root, matrix='filtered') == filtered
-    assert list(find_10x_sample_paths(root, matrix='raw', pattern='S1')) == ['S1']
+    assert find_sample_paths(root, platform='10x_chromium', matrix='filtered') == filtered
+    assert list(find_sample_paths(root, platform='10x_chromium', matrix='raw', pattern='S1')) == ['S1']
 
 
 def test_matrix_kind_from_a_data_directory_named_raw(tmp_path):
     for kind in ('raw', 'filtered'):
         _write_matrix(tmp_path / kind / 'S1')
         _write_matrix(tmp_path / kind / 'S2')
-    assert find_10x_sample_paths(tmp_path / 'raw', matrix='raw') == {
+    assert find_sample_paths(tmp_path / 'raw', platform='10x_chromium', matrix='raw') == {
         s: str((tmp_path / 'raw' / s).resolve()) for s in ('S1', 'S2')}
     with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S1', 'S2'\]"):
-        find_10x_sample_paths(tmp_path / 'raw')
+        find_sample_paths(tmp_path / 'raw', platform='10x_chromium')
     plain = tmp_path / 'raw_data'                          # only an exact 'raw' name labels
     _write_matrix(plain / 'S1')
-    assert list(find_10x_sample_paths(plain)) == ['S1']
+    assert list(find_sample_paths(plain, platform='10x_chromium')) == ['S1']
 
 
 def test_a_sample_without_the_requested_kind_raises(tmp_path, subdirectory_root):
     # S1 and S2 are unlabelled (count as filtered); only S3 has a raw matrix.
     with pytest.raises(ValueError, match=r"no raw matrix for samples \['S1', 'S2'\]"):
-        find_10x_sample_paths(subdirectory_root, matrix='raw')
-    assert list(find_10x_sample_paths(subdirectory_root, matrix='raw', pattern='S3')) == ['S3']
+        find_sample_paths(subdirectory_root, platform='10x_chromium', matrix='raw')
+    assert list(find_sample_paths(subdirectory_root, platform='10x_chromium', matrix='raw', pattern='S3')) == ['S3']
     only_raw = tmp_path / 'only_raw'
     _write_matrix(only_raw / 'S1' / 'outs' / 'raw_feature_bc_matrix')
     with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S1'\]"):
-        find_10x_sample_paths(only_raw)
+        find_sample_paths(only_raw, platform='10x_chromium')
     with pytest.raises(ValueError, match='matrix must be'):
-        find_10x_sample_paths(subdirectory_root, matrix='unfiltered')
+        find_sample_paths(subdirectory_root, platform='10x_chromium', matrix='unfiltered')
 
 
 def test_prefixed_layout_splits_raw_and_filtered(tmp_path):
@@ -180,8 +180,8 @@ def test_prefixed_layout_splits_raw_and_filtered(tmp_path):
         _write_matrix(root, prefix=f'{sample}_raw_')
         _write_matrix(root, prefix=f'{sample}_filtered_')
     before = {p.name: p.read_bytes() for p in root.iterdir()}
-    filtered = find_10x_sample_paths(root, link_directory=tmp_path / 'lf')
-    raw = find_10x_sample_paths(root, matrix='raw', link_directory=tmp_path / 'lr')
+    filtered = find_sample_paths(root, platform='10x_chromium', link_directory=tmp_path / 'lf')
+    raw = find_sample_paths(root, platform='10x_chromium', matrix='raw', link_directory=tmp_path / 'lr')
     assert list(filtered) == list(raw) == ['GSM1_S1', 'GSM2_S2']
     assert os.readlink(Path(raw['GSM1_S1']) / 'matrix.mtx.gz') == str(root / 'GSM1_S1_raw_matrix.mtx.gz')
     assert os.readlink(Path(filtered['GSM1_S1']) / 'matrix.mtx.gz') == str(
@@ -190,5 +190,5 @@ def test_prefixed_layout_splits_raw_and_filtered(tmp_path):
     lonely = tmp_path / 'lonely'
     _write_matrix(lonely, prefix='S9_raw_')
     with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S9'\]"):
-        find_10x_sample_paths(lonely, link_directory=tmp_path / 'l9')
+        find_sample_paths(lonely, platform='10x_chromium', link_directory=tmp_path / 'l9')
     assert not (tmp_path / 'l9').exists()                  # nothing created on failure

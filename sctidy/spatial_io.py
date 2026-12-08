@@ -697,9 +697,11 @@ def read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=
     -------
     ``sctidy_object`` with sparse integer counts in ``X`` and ``layers['counts']``, obs columns
     ``bin_x``, ``bin_y``, ``original_barcode``, ``sample_id``, ``library_id``, ``platform``
-    (``'stereoseq'``), ``observation_unit`` (``'square_bin'``), var sorted by gene ID with optional
-    ``gene_name``, ``obsm['spatial']`` (bin lower edges, bin index x ``bin_size``), coordinate
-    metadata (offsets, units, and ``physical_bin_size`` when a pitch is declared) in
+    (``'stereoseq'``), ``observation_unit`` (``'square_bin'``), var sorted by gene ID, named as in
+    ``load_samples`` (``gene_name``, a missing name replaced by the ID, made unique with R
+    ``make.unique``, ``_`` -> ``-``) with the IDs in ``gene_ids`` and the original ``gene_name``
+    kept, ``obsm['spatial']`` (bin lower edges, bin index x ``bin_size``), coordinate metadata
+    (offsets, units, and ``physical_bin_size`` when a pitch is declared) in
     ``uns['spatial'][library_id]``, and provenance in ``uns['sctidy']['import']``.
 
     Examples

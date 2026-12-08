@@ -40,15 +40,17 @@ def run_omics_workflow(
     Parameters
     ----------
     platform : required
-        Required; one of ``'single_cell'``, ``'visium'``, ``'visium_hd'``, ``'stereoseq'``. The
-        assay is never inferred from FASTQ names.
+        Required; one of ``'10x_chromium'`` (10x Chromium single-cell or single-nucleus Gene
+        Expression), ``'visium'``, ``'visium_hd'``, ``'stereoseq'``. The assay is never inferred
+        from FASTQ names; the former name ``'single_cell'`` raises with this hint.
     sample_id : required
         Sample identifier forwarded to the selected workflow.
     output_dir : required
         Output directory forwarded to the selected workflow.
     run : default False
         Bool. ``False`` returns the plan only; ``True`` launches the vendor tool. For
-        ``single_cell``, the Cell Ranger output is parsed to validate the counts.
+        ``10x_chromium``, the Cell Ranger output is read as
+        ``load_samples(platform='10x_chromium')`` reads it, validating the counts.
     return_result : default False
         Bool. When ``True`` together with ``run=True``, the imported data are returned as a
         ``sctidy_object`` in ``result``.

@@ -41,19 +41,20 @@ result = correct_ambient_counts(
 cells.layers['ambient_corrected'] = result['corrected_counts']
 ```
 
-For a Cell Ranger `count` run, read both matrices with one convention through
-`fastq_workflow.import_cellranger_result` (`matrix='raw'` for all droplets,
-`matrix='filtered'` for the called cells; a `fastq_to_object(backend='cellranger')`
-result equals the filtered import). Obs names are `<sample_id>:<barcode>`, the
-`sample_id` column is the capture, counts are registered as `counts`, and only
-Gene Expression features are kept, so the provenance checks below hold without
-renaming. Barcodes are prefixed with `sample_id`, so several runs can be
-concatenated without barcode collisions.
+For a Cell Ranger or STARsolo run, read both matrices with one convention through
+`object_io.load_samples(platform='10x_chromium')` (`matrix='raw'` for all droplets,
+`matrix='filtered'` for the called cells; a `fastq_to_object` or `run_omics_workflow`
+result is named the same way). Obs names are the barcodes (STARsolo barcodes get the
+Cell Ranger suffix `-1`), the `sample_id` column is the capture, var names are the
+Seurat feature names with the IDs in `var['gene_ids']`, counts are registered as
+`counts`, and only Gene Expression features are kept, so the provenance checks below
+hold without renaming. `run_samples_integration` prefixes barcodes with the sample ID
+when samples are merged.
 
 ```python
-from sctidy.fastq_workflow import import_cellranger_result
-cells = import_cellranger_result('runs/S1', sample_id='S1', matrix='filtered')
-droplets = import_cellranger_result('runs/S1', sample_id='S1', matrix='raw')
+from sctidy.object_io import load_samples
+cells = load_samples({'S1': 'runs/S1'}, platform='10x_chromium')['S1']
+droplets = load_samples({'S1': 'runs/S1'}, platform='10x_chromium', matrix='raw')['S1']
 profile = estimate_ambient_profile(
     droplets, source='layer:counts', capture_column='sample_id',
     raw_unfiltered=True, called_cells=cells.adata.obs_names,
@@ -302,18 +303,22 @@ filtering stays with QC and doublet removal. `run_samples_integration` keeps
 each sample's record under `uns['sctidy']['samples'][sample_id]`. A sample whose automatic estimate is
 unavailable raises instead of falling back. A second call on corrected objects
 raises unless `overwrite=True`. On a `sctidy_dict` the same call is also
-available as the method `samples.remove_ambient_rna(raw, ...)`. The raw droplets can be
-collected like the cells: `find_10x_sample_paths('data', matrix='raw')` returns the
+available as the method `samples.remove_ambient_rna(raw, ...)`. `raw='auto'` takes each sample's raw
+matrix from the run its cells were read from (`load_samples`, `fastq_to_object` and
+`run_omics_workflow` record it: Cell Ranger `raw_feature_bc_matrix[.h5]`, STARsolo
+`Gene/raw`). The raw droplets can also be collected like the cells:
+`find_sample_paths('data', platform='10x_chromium', matrix='raw')` returns the
 `raw_feature_bc_matrix` folder of each sample under the same sample IDs, and
-`load_10x_samples(..., matrix='raw')` reads them without cell or gene filtering.
+`load_samples(..., platform='10x_chromium', matrix='raw')` reads them without cell or
+gene filtering; a raw path may also be a `.h5` file or a run directory.
 A filtered or filtered-on-read object passed as `raw` raises.
 
 ```python
 import sctidy as st
-samples = st.load_10x_samples(st.find_10x_sample_paths('data'), min_cells=0)
-raw = st.load_10x_samples(st.find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+samples = st.load_samples(st.find_sample_paths('data', platform='10x_chromium'),
+                          platform='10x_chromium', min_cells=0)
 filtered = st.run_qc_report(st.remove_doublets_scdblfinder(samples))['obj_filtered']
-corrected = filtered.remove_ambient_rna(raw)    # or a path template 'data/{sample}/outs/raw_feature_bc_matrix'
+corrected = filtered.remove_ambient_rna('auto')  # or a dict / path template 'data/{sample}/outs/raw_feature_bc_matrix'
 for sample, obj in corrected.items():
     print(sample, obj.uns['sctidy']['ambient_rna']['rho'])
 ```

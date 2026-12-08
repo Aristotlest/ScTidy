@@ -43,18 +43,13 @@ def _auto_raw(adata, sample):
         return Path(record['raw_counts_path'])
     record = root.get('import', {})
     path = record.get('path') if isinstance(record, Mapping) else None
-    layout = record.get('layout') if isinstance(record, Mapping) else None
     if isinstance(path, str) and record.get('matrix') == 'filtered':
+        # Sibling raw matrix of the same run: Cell Ranger filtered_feature_bc_matrix[.h5] ->
+        # raw_feature_bc_matrix[.h5], STARsolo Gene/filtered -> Gene/raw, <x>_filtered_... -> <x>_raw_...
         path = Path(path)
-        if layout == 'cellranger':
-            candidate = path.with_name(path.name.replace('filtered_feature_bc_matrix', 'raw_feature_bc_matrix'))
-            if candidate != path and candidate.exists():
-                return candidate
-            other = path.parent / 'raw_feature_bc_matrix'
-            if other.exists():
-                return other
-        if layout == 'starsolo' and (path.parent / 'raw').is_dir():
-            return path.parent / 'raw'
+        candidate = path.with_name(path.name.replace('filtered', 'raw'))
+        if candidate != path and candidate.exists():
+            return candidate
     raise ValueError(f"sample {sample!r}: raw='auto' needs cells read by load_samples or "
                      'fastq_to_object from a Cell Ranger or STARsolo run that kept its raw matrix; '
                      'pass the raw droplets explicitly')
@@ -124,7 +119,8 @@ def _check_unfiltered(adata, sample):
 def _raw_source(spec):
     """Where the raw droplets came from, for the record: a path, or 'object'."""
     if isinstance(spec, Path):
-        return str(spec)
+        from sctidy.object_io import _vendor_matrix
+        return str(_vendor_matrix(spec, 'raw')[0])
     record = spec.uns.get('sctidy', {})
     record = record.get('import', {}) if isinstance(record, Mapping) else {}
     path = record.get('path') if isinstance(record, Mapping) else None
@@ -333,12 +329,15 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         and the counts in ``source`` the uncorrected raw counts.
     raw : required
         Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
-        containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), or for one
-        sample one path or object. A path is a 10x ``raw_feature_bc_matrix`` directory, read as
-        ``load_10x_samples(matrix='raw')``; an object must hold the counts in ``source``, e.g. the
-        ``sctidy_dict`` of ``load_10x_samples(find_10x_sample_paths(..., matrix='raw'),
-        matrix='raw')`` (a filtered or cell-filtered one raises). Must contain every cell barcode
-        and every gene of the cells.
+        containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), ``'auto'``,
+        or for one sample one path or object. ``'auto'`` uses the raw matrix of the run each
+        sample's cells were read from (recorded by ``load_samples(platform='10x_chromium')``,
+        ``fastq_to_object`` or ``run_omics_workflow``: Cell Ranger ``raw_feature_bc_matrix[.h5]``,
+        STARsolo ``Gene/raw``). A path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger
+        or STARsolo run directory, read as ``load_samples(platform='10x_chromium', matrix='raw')``;
+        an object must hold the counts in ``source``, e.g. the ``sctidy_dict`` of
+        ``load_samples(..., platform='10x_chromium', matrix='raw')`` (a filtered or cell-filtered
+        one raises). Must contain every cell barcode and every gene of the cells.
     source : default 'layer:counts'
         Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the corrected
         counts (``X`` too when it holds the same matrix as the layer).
@@ -388,9 +387,9 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
 
     Examples
     --------
-    >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
+    >>> from sctidy.object_io import find_sample_paths, load_samples
     >>> from sctidy.sc_ambient_workflow import remove_ambient_rna
-    >>> raw = load_10x_samples(find_10x_sample_paths('data', matrix='raw'), matrix='raw')
+    >>> raw = load_samples(find_sample_paths('data', platform='10x_chromium', matrix='raw'), platform='10x_chromium', matrix='raw')
     >>> corrected = remove_ambient_rna(samples, raw)
     """
     import anndata as ad

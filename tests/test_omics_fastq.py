@@ -20,7 +20,7 @@ def prepare(root, platform):
     if platform == 'stereoseq':
         return saw_inputs(root)
     kw = inputs(root)
-    if platform == 'single_cell':
+    if platform == '10x_chromium':
         for name in ('slide', 'area', 'image'):
             kw.pop(name)
     elif platform == 'visium_hd':
@@ -30,7 +30,7 @@ def prepare(root, platform):
     return kw
 
 
-@pytest.mark.parametrize('platform', ['single_cell', 'visium', 'visium_hd', 'stereoseq'])
+@pytest.mark.parametrize('platform', ['10x_chromium', 'visium', 'visium_hd', 'stereoseq'])
 def test_dry_run_real_planners_no_writes(tmp_path, platform):
     kw = prepare(tmp_path, platform)
     before = snapshot(tmp_path)
@@ -42,7 +42,7 @@ def test_dry_run_real_planners_no_writes(tmp_path, platform):
     assert output['result'] is None and output['logs'] == [] and output['validation'] == {}
     assert len(output['workflow']['steps']) == 1
     stage = output['workflow']['steps'][0]['stage']
-    assert stage == ('cellranger_count' if platform == 'single_cell' else
+    assert stage == ('cellranger_count' if platform == '10x_chromium' else
                      'spaceranger_count' if platform.startswith('visium') else 'saw_count')
     assert not kw['output_dir'].exists()
     assert snapshot(tmp_path) == before and kw == original
@@ -66,7 +66,7 @@ shutil.copytree({str(source)!r},out)
     return tool
 
 
-@pytest.mark.parametrize('platform', ['single_cell', 'visium', 'visium_hd', 'stereoseq'])
+@pytest.mark.parametrize('platform', ['10x_chromium', 'visium', 'visium_hd', 'stereoseq'])
 @pytest.mark.parametrize('return_result', [False, True])
 def test_synthetic_subprocess_and_real_import(tmp_path, monkeypatch, platform, return_result):
     total = 6
@@ -81,7 +81,7 @@ def test_synthetic_subprocess_and_real_import(tmp_path, monkeypatch, platform, r
         source = tmp_path / 'native-fixture'
         matrix = source / 'binned_outputs' / 'square_008um' if platform == 'visium_hd' else source
         fixture_10x(matrix)
-        if platform == 'single_cell':
+        if platform == '10x_chromium':
             kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
             opts = None
         else:
@@ -106,7 +106,7 @@ def test_synthetic_subprocess_and_real_import(tmp_path, monkeypatch, platform, r
         else:
             obj.adata.X[0, 0] = 100
         assert obj.adata.layers['counts'].sum() == total
-        if platform != 'single_cell':
+        if platform != '10x_chromium':
             assert obj.adata.obs['platform'].eq(platform).all()
             assert 'spatial' in obj.adata.obsm
     else:
@@ -121,6 +121,14 @@ def test_no_fastq_platform_guess(tmp_path, platform):
     assert not (tmp_path / 'out').exists()
 
 
+def test_former_single_cell_name_points_to_10x_chromium(tmp_path):
+    with pytest.raises(ValueError, match="use platform='10x_chromium'"):
+        run_omics_workflow(platform='single_cell', sample_id='s', output_dir=tmp_path / 'out')
+    with pytest.raises(ValueError, match="use platform='10x_chromium'"):
+        run_omics_workflow_batch(['s'], platform='single_cell', output_dir=tmp_path / 'out')
+    assert not (tmp_path / 'out').exists()
+
+
 @pytest.mark.parametrize('option', [{'run': 1}, {'return_result': 'yes'},
                                   {'reader_options': []}, {'reader_options': {'bad': 1}},
                                   {'reader_options': {'load_images': 1}}])
@@ -131,7 +139,7 @@ def test_invalid_controls_no_writes(tmp_path, option):
     assert snapshot(tmp_path) == before
 
 
-@pytest.mark.parametrize('platform', ['single_cell', 'visium', 'visium_hd', 'stereoseq'])
+@pytest.mark.parametrize('platform', ['10x_chromium', 'visium', 'visium_hd', 'stereoseq'])
 def test_unknown_platform_parameters_fail_before_execution(tmp_path, platform):
     kw = prepare(tmp_path, platform)
     before = snapshot(tmp_path)
@@ -151,10 +159,10 @@ def test_stereo_outputs_are_validated_gef_and_gem(tmp_path):
     assert output['result'].adata.n_obs == output['validation']['n_obs']
 
 
-@pytest.mark.parametrize('platform', ['single_cell', 'visium', 'visium_hd', 'stereoseq'])
+@pytest.mark.parametrize('platform', ['10x_chromium', 'visium', 'visium_hd', 'stereoseq'])
 def test_missing_tools_never_report_success(tmp_path, platform):
     kw = prepare(tmp_path, platform)
-    if platform == 'single_cell':
+    if platform == '10x_chromium':
         kw['cellranger'] = str(tmp_path / 'missing')
     elif platform.startswith('visium'):
         kw['spaceranger'] = str(tmp_path / 'missing')
@@ -164,14 +172,14 @@ def test_missing_tools_never_report_success(tmp_path, platform):
     assert not kw['output_dir'].exists()
 
 
-@pytest.mark.parametrize('platform', ['single_cell', 'visium', 'stereoseq'])
+@pytest.mark.parametrize('platform', ['10x_chromium', 'visium', 'stereoseq'])
 def test_failed_subprocess_retains_logs(tmp_path, monkeypatch, platform):
     if platform == 'stereoseq':
         kw = synthetic_saw(tmp_path, mode='fail')
     else:
         kw = prepare(tmp_path, platform)
         source = fixture_10x(tmp_path / 'source')
-        if platform == 'single_cell':
+        if platform == '10x_chromium':
             kw['cellranger'] = str(synthetic_cellranger(tmp_path, source, mode='fail'))
         else:
             kw['spaceranger'] = str(executable(tmp_path, source, mode='fail'))
@@ -182,7 +190,7 @@ def test_failed_subprocess_retains_logs(tmp_path, monkeypatch, platform):
 
 
 def test_zero_exit_invalid_counts_not_success(tmp_path):
-    kw = prepare(tmp_path, 'single_cell')
+    kw = prepare(tmp_path, '10x_chromium')
     source = fixture_10x(tmp_path / 'source')
     matrix = source / 'filtered_feature_bc_matrix' / 'matrix.mtx'
     matrix.write_text(matrix.read_text().replace('1 1 1', '1 1 -1'))
@@ -190,12 +198,12 @@ def test_zero_exit_invalid_counts_not_success(tmp_path):
     assert '-1' in matrix.read_text()
     kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
     with pytest.raises(RuntimeError, match='output validation failed'):
-        run_omics_workflow(platform='single_cell', run=True, **kw)
+        run_omics_workflow(platform='10x_chromium', run=True, **kw)
     assert (kw['output_dir'] / 'logs' / 's_cellranger_count.log').is_file()
 
 
 def batch_inputs(root, extra=('t',)):
-    kw = prepare(root, 'single_cell')
+    kw = prepare(root, '10x_chromium')
     kw.pop('sample_id')
     for sid in extra:
         for lane in (1, 2):
@@ -207,17 +215,17 @@ def batch_inputs(root, extra=('t',)):
 def test_batch_plan_matches_single_calls_without_writes(tmp_path):
     kw = batch_inputs(tmp_path)
     before = snapshot(tmp_path)
-    out = run_omics_workflow_batch(['s', 't'], platform='single_cell', **kw)
+    out = run_omics_workflow_batch(['s', 't'], platform='10x_chromium', **kw)
     assert set(out) == {'platform', 'status', 'samples', 'failed'}
-    assert (out['platform'], out['status'], out['failed']) == ('single_cell', 'planned', {})
+    assert (out['platform'], out['status'], out['failed']) == ('10x_chromium', 'planned', {})
     assert list(out['samples']) == ['s', 't']
     for sid, plan in out['samples'].items():
-        assert plan == run_omics_workflow(platform='single_cell', sample_id=sid, **kw)
+        assert plan == run_omics_workflow(platform='10x_chromium', sample_id=sid, **kw)
         assert plan['status'] == 'planned' and plan['result'] is None
     assert snapshot(tmp_path) == before and not kw['output_dir'].exists()
     frame = pd.DataFrame({'sample_id': ['s', 't'], 'chemistry': ['SC3Pv3', None]})
-    by_frame = run_omics_workflow_batch(frame, platform='single_cell', **kw)
-    by_dict = run_omics_workflow_batch({'s': {'chemistry': 'SC3Pv3'}, 't': None}, platform='single_cell', **kw)
+    by_frame = run_omics_workflow_batch(frame, platform='10x_chromium', **kw)
+    by_dict = run_omics_workflow_batch({'s': {'chemistry': 'SC3Pv3'}, 't': None}, platform='10x_chromium', **kw)
     assert by_frame == by_dict
     chem = {sid: r['workflow']['chemistry'] for sid, r in by_frame['samples'].items()}
     assert chem == {'s': 'SC3Pv3', 't': 'auto'}
@@ -227,7 +235,7 @@ def test_batch_runs_samples_sequentially(tmp_path):
     kw = batch_inputs(tmp_path)
     source = fixture_10x(tmp_path / 'source')
     kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
-    out = run_omics_workflow_batch(('s', 't'), platform='single_cell', run=True, return_result=True, **kw)
+    out = run_omics_workflow_batch(('s', 't'), platform='10x_chromium', run=True, return_result=True, **kw)
     assert out['status'] == 'completed' and out['failed'] == {}
     for sid in ('s', 't'):
         one = out['samples'][sid]
@@ -242,7 +250,7 @@ def test_batch_planning_failure_runs_nothing(tmp_path):
     source = fixture_10x(tmp_path / 'source')
     kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
     with pytest.raises(ValueError, match=r'planning failed; no sample was run:\n  absent:'):
-        run_omics_workflow_batch(['s', 'absent'], platform='single_cell', run=True, **kw)
+        run_omics_workflow_batch(['s', 'absent'], platform='10x_chromium', run=True, **kw)
     assert not kw['output_dir'].exists()
 
 
@@ -254,13 +262,13 @@ def test_batch_on_error(tmp_path):
     samples = {'s': {'cellranger': str(synthetic_cellranger(tmp_path / 'ok', source))},
                't': {'cellranger': str(synthetic_cellranger(tmp_path / 'bad', source, mode='fail'))}}
     with pytest.warns(UserWarning, match="sample 't' failed and was skipped"):
-        out = run_omics_workflow_batch(samples, platform='single_cell', run=True, on_error='continue', **kw)
+        out = run_omics_workflow_batch(samples, platform='10x_chromium', run=True, on_error='continue', **kw)
     assert out['status'] == 'partial' and list(out['samples']) == ['s']
     assert list(out['failed']) == ['t'] and out['failed']['t'].startswith('RuntimeError')
     assert out['samples']['s']['result'] is None
     kw['output_dir'] = tmp_path / 'second'
     with pytest.raises(RuntimeError, match=r"sample 't' failed after 1 completed sample\(s\) \['s'\]"):
-        run_omics_workflow_batch(samples, platform='single_cell', run=True, **kw)
+        run_omics_workflow_batch(samples, platform='10x_chromium', run=True, **kw)
 
 
 def test_batch_rejects_bad_inputs(tmp_path):
@@ -279,7 +287,7 @@ def test_batch_rejects_bad_inputs(tmp_path):
         (['s'], {'platform': 'auto'}, ValueError, 'explicitly'),
     ]
     for samples, extra, error, match in cases:
-        options = {'platform': 'single_cell', **kw, **extra}
+        options = {'platform': '10x_chromium', **kw, **extra}
         with pytest.raises(error, match=match):
             run_omics_workflow_batch(samples, **options)
     assert not kw['output_dir'].exists()

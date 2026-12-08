@@ -419,41 +419,47 @@ def find_sample_paths(data_directory, *, platform, matrix='filtered', layout='au
     ``platform='visium'``/``'visium_hd'`` collects the Space Ranger ``outs`` directory of each
     sample subdirectory (``<sample>/outs`` or ``<sample>`` itself when it holds ``spatial/``).
     Only the file system is inspected; no matrix is read.
+
     Parameters
     ----------
     data_directory : required
         Existing directory containing the samples.
+    platform : required
+        Required: ``'10x_chromium'``, ``'visium'`` or ``'visium_hd'``. ``'stereoseq'`` raises (one
+        GEF/GEM file per sample: pass ``{sample_id: file}`` to ``load_samples``).
     matrix : default 'filtered'
-        ``'filtered'`` (called cells) or ``'raw'`` (all droplets, e.g. for ``remove_ambient_rna``).
-        A folder's kind is the deepest ``raw``/``filtered`` word in its path below the sample
-        directory (``raw_feature_bc_matrix``, ``filtered_gene_bc_matrices``,
+        ``'10x_chromium'`` only: ``'filtered'`` (called cells) or ``'raw'`` (all droplets, e.g. for
+        ``remove_ambient_rna``). A folder's kind is the deepest ``raw``/``filtered`` word in its
+        path below the sample directory (``raw_feature_bc_matrix``, ``filtered_gene_bc_matrices``,
         ``sample_filtered_feature_bc_matrix``), else ``data_directory`` itself when it is named
         exactly ``raw`` or ``filtered``; for prefixed files it is that word in the prefix, which is
         removed from the sample ID (``S1_raw_matrix.mtx.gz`` -> ``S1``). Unlabelled matrices count
         as filtered. A sample with matrices of the other kind only raises ``ValueError`` naming it.
     layout : default 'auto'
-        ``'auto'`` (subdirectories if any sample is found there, otherwise prefixed files),
-        ``'subdirectories'`` or ``'prefixed'``.
+        ``'10x_chromium'`` only: ``'auto'`` (subdirectories if any sample is found there, otherwise
+        prefixed files), ``'subdirectories'`` or ``'prefixed'``.
     matrix_subdirectory : default None
-        Preferred folder name when a sample holds several matrix directories of the chosen kind.
-        ``None`` uses ``'filtered_feature_bc_matrix'`` or ``'raw_feature_bc_matrix'``.
+        ``'10x_chromium'`` only: preferred folder name when a sample holds several matrix
+        directories of the chosen kind. ``None`` uses ``'filtered_feature_bc_matrix'`` or
+        ``'raw_feature_bc_matrix'``.
     link_directory : default None
-        Where per-sample link folders are created for the prefixed layout; must be empty or absent.
-        ``None`` creates a new temporary directory (not removed automatically).
+        ``'10x_chromium'`` only: where per-sample link folders are created for the prefixed layout;
+        must be empty or absent. ``None`` creates a new temporary directory (not removed
+        automatically).
     pattern : default None
         Optional regular expression (``re.search``); only matching sample IDs are kept.
 
     Returns
     -------
     ``sctidy_dict`` mapping sample ID -> absolute directory path (``str``), sorted by sample ID
-    (code point order); each path can be passed to ``read_sc_object`` or ``load_10x_samples``.
+    (code point order); pass it to ``load_samples`` with the same ``platform``.
 
     Examples
     --------
-    >>> from sctidy.object_io import find_10x_sample_paths, load_10x_samples
-    >>> paths = find_10x_sample_paths('data')
-    >>> raw_paths = find_10x_sample_paths('data', matrix='raw')
-    >>> raw = load_10x_samples(raw_paths, matrix='raw')
+    >>> from sctidy.object_io import find_sample_paths, load_samples
+    >>> paths = find_sample_paths('data', platform='10x_chromium')
+    >>> raw_paths = find_sample_paths('data', platform='10x_chromium', matrix='raw')
+    >>> raw = load_samples(raw_paths, platform='10x_chromium', matrix='raw')
     """
     platform = _check_platform(platform)
     if platform == 'stereoseq':
@@ -614,8 +620,9 @@ def _vendor_matrix(path, matrix):
         if gene.name == 'Gene' and (gene / matrix).is_dir():
             return gene / matrix, 'starsolo'
     if p.is_dir() and _is_10x_matrix_dir(p):
-        starsolo = p.parent.name == 'Gene' and p.name in _MATRIX_KINDS
-        return p, 'starsolo' if starsolo else 'mtx'
+        if p.parent.name == 'Gene' and p.name in _MATRIX_KINDS:
+            return p, 'starsolo'
+        return p, 'cellranger' if p.parent.name == 'outs' else 'mtx'
     raise FileNotFoundError(f'no 10x {matrix} matrix in {p}: expected a matrix directory or H5, a Cell '
                             'Ranger run/outs directory or a STARsolo run/Solo.out directory')
 
@@ -701,12 +708,13 @@ def load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_S
         Mapping ``sample_id -> path`` (e.g. from ``find_sample_paths``) or a sequence of paths,
         whose basenames are then the sample IDs. IDs must be unique nonblank strings.
     platform : required
-        ``'10x_chromium'``, ``'visium'``, ``'visium_hd'`` or ``'stereoseq'``.
+        Required: ``'10x_chromium'``, ``'visium'``, ``'visium_hd'`` or ``'stereoseq'``; never
+        inferred from the files.
     matrix : default 'filtered'
         ``'10x_chromium'`` only: ``'filtered'`` (called cells) or ``'raw'`` (all droplets, every
-        gene kept). ``'raw'`` on a matrix named as filtered raises ``ValueError``, and so does
-        cell or gene filtering of a matrix named as raw. Spatial platforms accept only
-        ``'filtered'``; select another matrix with ``reader_options={'matrix_file': ...}``.
+        gene kept). ``'raw'`` on a matrix named as filtered raises ``ValueError``, and so does cell
+        or gene filtering of a matrix named as raw. Spatial platforms accept only ``'filtered'``;
+        select another matrix with ``reader_options={'matrix_file': ...}``.
     species : default DEFAULT_SPECIES
         ``'human'`` or ``'mouse'``; gene patterns of ``add_qc_metrics``. When omitted, human is
         used and mouse-like gene names emit a ``UserWarning``.
@@ -728,7 +736,8 @@ def load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_S
         Spatial platforms only: dict of keyword arguments for the reader shared by all samples
         (``read_visium``/``read_visium_hd``: e.g. ``bin_size``, ``tissue_only``, ``matrix_file``,
         ``load_images``; ``read_stereoseq``: ``bin_size`` (required), ``lattice_pitch``, ...).
-        ``tissue_only`` defaults to ``True`` here (R ``filter.matrix = TRUE``).
+        ``tissue_only`` defaults to ``True`` here (R ``filter.matrix = TRUE``); ``sample_id``
+        cannot be set.
     return_type : default 'object'
         ``'object'`` wraps each sample in a ``sctidy_object``; ``'anndata'`` returns the
         ``AnnData`` objects themselves.
@@ -745,8 +754,7 @@ def load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_S
     Examples
     --------
     >>> from sctidy.object_io import find_sample_paths, load_samples
-    >>> samples = load_samples(find_sample_paths('data', platform='10x_chromium'),
-    ...                        platform='10x_chromium', species='human')
+    >>> samples = load_samples(find_sample_paths('data', platform='10x_chromium'), platform='10x_chromium', species='human')
     >>> raw = load_samples({'PBMC1': 'runs/PBMC1'}, platform='10x_chromium', matrix='raw')
     >>> slides = load_samples({'A1': 'spaceranger/A1/outs'}, platform='visium')
     """

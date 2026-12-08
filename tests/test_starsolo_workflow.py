@@ -57,8 +57,10 @@ def test_sparse_reader_alignment_roundtrip_no_input_mutation(tmp_path,zipped,col
     assert all(sparse.issparse(obj.adata.layers[k]) for k in ('counts','spliced','unspliced','ambiguous'))
     np.testing.assert_array_equal(obj.adata.layers['spliced'].toarray(),[[40,10],[30,20]])
     np.testing.assert_array_equal(obj.adata.X.toarray(),[[2,0],[0,3]])
-    assert obj.adata.obs_names.tolist()==['S1:AAAC-1','S1:CCCG-2']
-    assert obj.adata.var.gene_ids.tolist()==['id1','id2']
+    # load_samples conventions: bare barcodes, Seurat symbols (SYM, SYM.1), IDs in var['gene_ids']
+    assert obj.adata.obs_names.tolist()==['AAAC-1','CCCG-2']
+    assert obj.adata.var_names.tolist()==['SYM','SYM.1'] and obj.adata.var.gene_ids.tolist()==['id1','id2']
+    assert set(obj.adata.obs['sample_id'])=={'S1'}
     record=back.adata.uns['sctidy']['fastq_workflow']
     assert record['star_version']=='unknown' and record['extra_velocity_gene_count']==1
     assert record['extra_velocity_cell_count']==1 and record['velocity_matrix_scope']=='raw'
@@ -74,7 +76,7 @@ def test_bare_starsolo_barcodes_get_cellranger_suffix(tmp_path):
     (filtered/'barcodes.tsv').write_text('AAAC\nCCCG-2\n')
     (raw/'barcodes.tsv').write_text('CCCG-2\nextra\nAAAC\n')
     obj=sw.read_starsolo_velocity(root,sample_id='S1')
-    assert obj.adata.obs_names.tolist()==['S1:AAAC-1','S1:CCCG-2']
+    assert obj.adata.obs_names.tolist()==['AAAC-1','CCCG-2']
     assert obj.adata.obs['original_barcode'].tolist()==['AAAC','CCCG-2']
     np.testing.assert_array_equal(obj.adata.layers['spliced'].toarray(),[[40,10],[30,20]])
     assert obj.adata.uns['sctidy']['fastq_workflow']['obs_barcode_suffix_added_cells']==1
