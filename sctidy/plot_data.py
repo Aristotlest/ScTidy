@@ -3,11 +3,11 @@
 A ``prepare_*`` function returns a ``sctidy_plot_dict`` (a ``sctidy_dict``) or a
 ``sctidy_plot_table`` (a ``pandas.DataFrame``) that records which function made it
 and which ``plot_*`` functions draw it. ``prepared.plot_umap(...)`` is
-``plot_umap(prepared, ...)``, ``prepared.plot(...)`` calls the first (default) plot
-function, and a plot method that does not belong to this data raises an error naming
-the ones that do. The data are the same values the function form returns: the dict
-keeps its keys, the table its columns, index, dtypes and ``attrs``, and selecting
-from or copying the table gives a plain ``DataFrame``.
+``plot_umap(prepared, ...)``, and a plot method that does not belong to this data raises
+an error naming the ones that do. There is no generic ``.plot()`` for scTidy figures: on a
+prepared table ``.plot`` stays pandas' own plot accessor. The data are the same values the
+function form returns: the dict keeps its keys, the table its columns, index, dtypes and
+``attrs``, and selecting from or copying the table gives a plain ``DataFrame``.
 
 The plot functions of each ``prepare_*`` are listed in ``_PLOTS``; the decorator
 ``_plot_data_decorator`` converts the result of a ``prepare_*`` call made from outside the
@@ -23,8 +23,7 @@ from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ['sctidy_plot_dict', 'sctidy_plot_table']
 
-#: ``prepare_*`` function -> its ``plot_*`` functions as ``'module.function'``; the first is
-#: the default drawn by ``.plot()``.
+#: ``prepare_*`` function -> its ``plot_*`` functions as ``'module.function'``.
 _PLOTS = {
     'prepare_seurat_umap': ('sc_embedding_plotting.plot_umap',),
     'prepare_seurat_dotplot': ('sc_dotplot.plot_dotplot',),
@@ -71,18 +70,14 @@ def _draw(data, name, args, kwargs):
 
 
 class _PlotMethods:
-    """``plot``, ``plot_functions`` and one ``plot_*`` method per name in _PLOT_NAMES."""
+    """``plot_functions`` and one ``plot_*`` method per name in _PLOT_NAMES."""
 
     __slots__ = ()
 
     @property
     def plot_functions(self):
-        """Names of the plot functions that draw this data, default first (read only)."""
+        """Names of the plot functions that draw this data (read only)."""
         return tuple(p.rsplit('.', 1)[1] for p in _plot_paths(self.prepared_by))
-
-    def plot(self, *args, **kwargs):
-        """Draw with the default plot function (the first of ``plot_functions``)."""
-        return _draw(self, self.plot_functions[0], args, kwargs)
 
 
 def _plot_method(name):
@@ -155,8 +150,8 @@ class sctidy_plot_table(_PlotMethods, pd.DataFrame):
 
     Columns, index, dtypes and ``attrs`` are those of the function's documented result;
     selecting, copying or computing on it gives a plain ``DataFrame``. ``prepared_by`` names the
-    ``prepare_*`` function. ``.plot()`` draws the default plot function, so pandas' own plot
-    accessor is reached through ``table.native().plot``.
+    ``prepare_*`` function. ``.plot`` is pandas' own plot accessor (``table.plot.hist()``);
+    scTidy figures are drawn by name (``table.plot_dotplot()``).
 
     Examples
     --------

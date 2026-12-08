@@ -59,8 +59,8 @@ def test_dict_result_chains_and_matches_the_function_form(adata):
     assert type(umap) is sctidy_plot_dict and isinstance(umap, sctidy_dict)
     assert umap.prepared_by == 'prepare_seurat_umap' and umap.plot_functions == ('plot_umap',)
     assert type(umap.native()) is dict and umap.native().keys() == umap.keys()
-    chained, direct, default = umap.plot_umap(), plot_umap(umap.native()), umap.plot()
-    assert chained.data.equals(direct.data) and default.data.equals(direct.data)
+    assert umap.plot_umap().data.equals(plot_umap(umap.native()).data)
+    assert not hasattr(umap, 'plot')
 
 
 def test_table_result_chains_keeps_values_and_degrades_on_selection(adata):
@@ -73,7 +73,14 @@ def test_table_result_chains_keeps_values_and_degrades_on_selection(adata):
     pd.testing.assert_frame_equal(native, pd.DataFrame(dots))
     assert type(dots[['group']]) is pd.DataFrame and type(dots.copy()) is pd.DataFrame
     assert dots.plot_dotplot().data.equals(plot_dotplot(native).data)
-    assert dots.plot().data.equals(plot_dotplot(native).data)
+
+def test_table_keeps_the_pandas_plot_accessor(adata):
+    from pandas.plotting import PlotAccessor
+    dots = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='cl',
+                                  features=['A', 'B'])
+    assert type(dots.plot) is PlotAccessor
+    ax = dots.plot.scatter(x='avg_exp_scaled', y='pct_exp')
+    assert type(ax).__name__ == 'Axes'
 
 
 def test_wrong_plot_method_names_the_right_one(adata):
@@ -86,8 +93,8 @@ def test_wrong_plot_method_names_the_right_one(adata):
 def test_several_plot_functions_default_first(adata):
     qc = prepare_qc_plots(adata.obs)
     assert qc.plot_functions == ('plot_qc_metrics', 'plot_qc_scatter')
+    qc.plot_qc_metrics()
     qc.plot_qc_scatter()
-    qc.plot()
 
 
 def test_feature_panels_chain(adata):

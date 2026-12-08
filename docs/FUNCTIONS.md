@@ -3921,9 +3921,9 @@ corrected = samples.remove_ambient_rna('auto')
 
 ### `sctidy.plot_data`
 
-Prepared plot data that knows its plot functions, so a figure is one chain: `prepare_seurat_umap(obj, ...).plot_umap()`. Every `prepare_*` function with a matching plot function returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it and `.plot()` for the first (default) of them; any other `plot_*` method raises `TypeError` naming the right one. Calls between scTidy modules receive the native dict or DataFrame unchanged.
+Prepared plot data that knows its plot functions, so a figure is one chain: `prepare_seurat_umap(obj, ...).plot_umap()`. Every `prepare_*` function with a matching plot function returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it; any other `plot_*` method raises `TypeError` naming the right one. There is no generic `.plot()` for scTidy figures, so on a `sctidy_plot_table` `.plot` stays pandas' own plot accessor (`table.plot.hist()`). Calls between scTidy modules receive the native dict or DataFrame unchanged.
 
-| `prepare_*` | Plot methods (default first) |
+| `prepare_*` | Plot methods |
 | --- | --- |
 | `prepare_seurat_umap` | `plot_umap` |
 | `prepare_seurat_dotplot` | `plot_dotplot` |
@@ -3949,7 +3949,7 @@ Prepared plot data that knows its plot functions, so a figure is one chain: `pre
 sctidy_plot_dict(*args, prepared_by, **kwargs)
 ```
 
-A `sctidy_dict` returned by a `prepare_*` function. `prepared_by` names that function and `plot_functions` lists the plot functions that draw it, default first; `native()` returns the plain `dict`. Pickles with its `prepared_by`.
+A `sctidy_dict` returned by a `prepare_*` function. `prepared_by` names that function and `plot_functions` lists the plot functions that draw it; `native()` returns the plain `dict`. Pickles with its `prepared_by`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -3978,7 +3978,7 @@ plain = prepare_seurat_umap(obj, cell_type_column='seurat_louvain_res_0_5').nati
 
 #### `sctidy_plot_table`
 
-A `pandas.DataFrame` returned by a `prepare_*` function, with the same `prepared_by`, `plot_functions`, plot methods, `.plot()` and `native()` (the plain `DataFrame`, `attrs` kept) as `sctidy_plot_dict`. Columns, index, dtypes and `attrs` are those of the documented result; selecting, copying or computing on it gives a plain `DataFrame`. `.plot()` draws the default plot function, so pandas' own plot accessor is `table.native().plot`.
+A `pandas.DataFrame` returned by a `prepare_*` function, with the same `prepared_by`, `plot_functions`, plot methods and `native()` (the plain `DataFrame`, `attrs` kept) as `sctidy_plot_dict`. Columns, index, dtypes and `attrs` are those of the documented result; selecting, copying or computing on it gives a plain `DataFrame`. `.plot` is pandas' own plot accessor (`table.plot.hist()`); scTidy figures are drawn by name (`table.plot_dotplot()`).
 
 **Example:**
 

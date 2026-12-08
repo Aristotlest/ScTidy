@@ -292,8 +292,8 @@ The plotting functions are imported from their modules:
 | Gene–score correlation | `plot_gene_score_correlation` | `sctidy.gene_score_correlation_plotting` |
 
 A `prepare_*` function returns the plot data, which carries its plot functions as methods:
-`prepare_seurat_umap(...).plot_umap()` is `plot_umap(prepare_seurat_umap(...))`, and `.plot()`
-draws the default one. Dict results come back as `sctidy_plot_dict`, tables as
+`prepare_seurat_umap(...).plot_umap()` is `plot_umap(prepare_seurat_umap(...))`. Figures are
+drawn by name; on a table result `.plot` stays the pandas plot accessor. Dict results come back as `sctidy_plot_dict`, tables as
 `sctidy_plot_table` (a `pandas.DataFrame`), so the data can be inspected before drawing; a plot
 method that does not fit the data raises an error naming the one that does
 ([`sctidy.plot_data`](docs/FUNCTIONS.md#sctidyplot_data)). For example, after the quick start:
