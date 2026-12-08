@@ -72,6 +72,7 @@ _BACKENDS = {
     'pydeseq2': 'pydeseq2', 'xgboost': 'xgboost', 'networkx': 'networkx',
     'skmisc': 'scikit-misc', 'pyarrow': 'pyarrow', 'h5py': 'h5py',
     'matplotlib': 'matplotlib', 'plotnine': 'plotnine',
+    'leidenalg': 'leidenalg', 'louvain': 'louvain',
 }
 _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 

@@ -2216,7 +2216,7 @@ Delegates to `sctidy.sc_clustering.run_clustering`.
 | `resolutions` | `(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)` | Nonempty sequence of unique positive resolutions. |
 | `n_pcs` | `None` | Number of leading embedding dimensions; `None` uses all. |
 | `neighbors_key` | `'neighbors'` | Name of the neighbours graph family to write. |
-| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden) or `'louvain'` (igraph multilevel Louvain, `cluster_louvain`). |
+| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden), `'leiden_leidenalg'` (scanpy's default leidenalg flavor), `'louvain'` (igraph multilevel Louvain, `cluster_louvain`) or `'louvain_vtraag'` (scanpy's default vtraag flavor); the last two of these need a seed <= 2**31-1. |
 | `cluster_prefix` | `None` | Optional prefix prepended to label columns (`'harmony'` gives `harmony_scanpy_leiden_res_0_8`). |
 | `umap_key` | `'umap'` | UMAP output name (`obsm['X_<umap_key>']`, `uns[umap_key]`). |
 | `n_neighbors` | `15` | Integer in [2, n_obs-1]. |
@@ -3504,7 +3504,7 @@ obj = obj.FindNeighborsSNN(reduction='pca', n_dims=30, k_param=20)
 ScTidyObject.FindClustersSNN(*, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False)
 ```
 
-Exact port of Seurat's `FindClusters` modularity optimiser followed by `GroupSingletons`; for the same SNN graph and seed the labels equal Seurat's. Leiden (algorithm 4) is not ported. Columns are named `seurat_<algorithm>_res_<r>` (e.g. `seurat_louvain_res_0_8`); `seurat_clusters` is not written. Single-cell data only.
+Exact port of Seurat's `FindClusters` modularity optimiser (algorithms 1-3) followed by `GroupSingletons`; for the same SNN graph and seed the labels equal Seurat's. Algorithm 4 (Leiden) follows Seurat `RunLeiden` with its default `leiden_method='leidenbase'` (leidenalg on the directed, unweighted SNN graph; equal to Seurat 6.0.1 on the oracle fixture). Columns are named `seurat_<algorithm>_res_<r>` (e.g. `seurat_louvain_res_0_8`); `seurat_clusters` is not written. Single-cell data only.
 
 Delegates to `sctidy.sc_snn_clustering.find_snn_clusters`.
 
@@ -3512,7 +3512,7 @@ Delegates to `sctidy.sc_snn_clustering.find_snn_clusters`.
 | --- | --- | --- |
 | `graph_key` | `'snn'` | Existing obsp graph (only the strict lower triangle is read). A graph not recorded as SNN by `build_snn_graph` triggers a warning. |
 | `resolutions` | `0.8` | Positive number or nonempty sequence of unique positive numbers; one obs column each. |
-| `algorithm` | `1` | `1` Louvain, `2` Louvain with multilevel refinement, `3` SLM. |
+| `algorithm` | `1` | `1` Louvain, `2` Louvain with multilevel refinement, `3` SLM, `4` Leiden (SNN weights unused, as in Seurat; `modularity_function` must be 1 and `n_start` does not apply; needs leidenalg, in the `scanpy` extra). |
 | `modularity_function` | `1` | `1` standard or `2` alternative modularity (requires resolution <= 1). |
 | `n_start` | `10` | Positive integer number of random starts (Seurat `n.start`). |
 | `n_iter` | `10` | Positive integer number of iterations per start (Seurat `n.iter`). |
@@ -6923,16 +6923,16 @@ adata = run_umap(adata, neighbors_key='neighbors', min_dist=0.3)
 cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_method='leiden', cluster_prefix=None, random_seed=0, overwrite=False, inplace=False)
 ```
 
-Runs `cluster_leiden` (or `cluster_louvain`) at several explicit resolutions on the same graph with the same seed; the graph is never rebuilt and results are committed only after all resolutions succeed. Columns are named `scanpy_<cluster_method>_res_<r>` (e.g. `scanpy_leiden_res_0_4`).
+Runs `cluster_leiden` (or `cluster_louvain`) with the flavor of `cluster_method` at several explicit resolutions on the same graph with the same seed; the graph is never rebuilt and results are committed only after all resolutions succeed. Columns are named `scanpy_<cluster_method>_res_<r>` (e.g. `scanpy_leiden_res_0_4`).
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or ScTidyObject. |
 | `neighbors_key` | — | Existing neighbors graph key. |
 | `resolutions` | — | Nonempty sequence of unique, finite, positive numbers. |
-| `cluster_method` | `'leiden'` | `'leiden'` or `'louvain'`. |
+| `cluster_method` | `'leiden'` | `'leiden'` (igraph), `'leiden_leidenalg'` (`cluster_leiden(flavor='leidenalg')`), `'louvain'` (igraph multilevel) or `'louvain_vtraag'` (`cluster_louvain(flavor='vtraag')`). |
 | `cluster_prefix` | `None` | Optional nonblank prefix without whitespace prepended to each column name (`'sub'` gives `sub_scanpy_leiden_res_0_4`). |
-| `random_seed` | `0` | Integer seed in [0, 2**32-1], shared by all resolutions. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1] ([0, 2**31-1] for the leidenalg and vtraag methods), shared by all resolutions. |
 | `overwrite` | `False` | Allow replacing existing cluster columns. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -6948,10 +6948,10 @@ adata = cluster_leiden_multiresolution(adata, neighbors_key='neighbors', resolut
 #### `cluster_leiden`
 
 ```python
-cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)
+cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False)
 ```
 
-Weighted, undirected igraph Leiden partition (Scanpy `tl.leiden`, `flavor='igraph'`, 2 iterations); no biological annotation. Single-cell data only.
+Scanpy `tl.leiden` partition; no biological annotation. `flavor='igraph'` (default): weighted, undirected igraph Leiden (2 iterations). `flavor='leidenalg'`: Scanpy's own default flavor, leidenalg `RBConfigurationVertexPartition` on the weighted, directed connectivity graph until no improvement (`n_iterations=-1`), column `scanpy_leiden_leidenalg_res_<r>`. Single-cell data only.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -6959,7 +6959,8 @@ Weighted, undirected igraph Leiden partition (Scanpy `tl.leiden`, `flavor='igrap
 | `neighbors_key` | — | Existing neighbors graph key. |
 | `key_added` | `None` | Output obs column; `None` gives `scanpy_leiden_res_<r>` (resolution 1.0 gives `scanpy_leiden_res_1_0`). |
 | `resolution` | `1.0` | Positive real. |
-| `random_seed` | `0` | Integer seed in [0, 2**32-1]. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1] ([0, 2**31-1] for `flavor='leidenalg'`). |
+| `flavor` | `'igraph'` | `'igraph'` (weighted undirected igraph Leiden) or `'leidenalg'` (scanpy's default flavor; needs leidenalg, in the `scanpy` extra). |
 | `overwrite` | `False` | Allow replacing an existing column. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -6975,10 +6976,10 @@ adata = cluster_leiden(adata, neighbors_key='neighbors', resolution=0.8)
 #### `cluster_louvain`
 
 ```python
-cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)
+cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False)
 ```
 
-Weighted, undirected igraph multilevel Louvain (`Graph.community_multilevel`) on the same connectivity graph as `cluster_leiden`, seeded by `random_seed`. It is not the vtraag `louvain` package, so labels may differ from Scanpy's default Louvain flavor.
+`flavor='igraph'` (default): weighted, undirected igraph multilevel Louvain (`Graph.community_multilevel`) on the same connectivity graph as `cluster_leiden`, with `resolution` and `random_seed` honoured. `flavor='vtraag'`: Scanpy's own default `tl.louvain(flavor='vtraag')`, the `louvain` package (`RBConfigurationVertexPartition`) on the directed, unweighted connectivity graph, column `scanpy_louvain_vtraag_res_<r>`. The two flavors give different labels.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -6986,7 +6987,8 @@ Weighted, undirected igraph multilevel Louvain (`Graph.community_multilevel`) on
 | `neighbors_key` | — | Existing neighbors graph key. |
 | `key_added` | `None` | Output obs column; `None` gives `scanpy_louvain_res_<r>`. |
 | `resolution` | `1.0` | Positive real. |
-| `random_seed` | `0` | Integer seed in [0, 2**32-1]. |
+| `random_seed` | `0` | Integer seed in [0, 2**32-1] ([0, 2**31-1] for `flavor='vtraag'`). |
+| `flavor` | `'igraph'` | `'igraph'` (weighted undirected igraph multilevel Louvain, resolution and seed honoured) or `'vtraag'` (scanpy's default flavor; needs the `louvain` package, in the `scanpy` extra). |
 | `overwrite` | `False` | Allow replacing an existing column. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -7203,14 +7205,14 @@ adata = build_snn_graph(adata, reduction='pca', n_dims=30, k_param=20)
 find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False)
 ```
 
-Exact port of Seurat's `FindClusters` modularity optimiser followed by `GroupSingletons`; for the same SNN graph and seed the labels equal Seurat's. Leiden (algorithm 4) is not ported. Columns are named `seurat_<algorithm>_res_<r>` (e.g. `seurat_louvain_res_0_8`); `seurat_clusters` is not written. Single-cell data only.
+Exact port of Seurat's `FindClusters` modularity optimiser (algorithms 1-3) followed by `GroupSingletons`; for the same SNN graph and seed the labels equal Seurat's. Algorithm 4 (Leiden) follows Seurat `RunLeiden` with its default `leiden_method='leidenbase'` (leidenalg on the directed, unweighted SNN graph; equal to Seurat 6.0.1 on the oracle fixture). Columns are named `seurat_<algorithm>_res_<r>` (e.g. `seurat_louvain_res_0_8`); `seurat_clusters` is not written. Single-cell data only.
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or ScTidyObject. |
 | `graph_key` | `'snn'` | Existing obsp graph (only the strict lower triangle is read). A graph not recorded as SNN by `build_snn_graph` triggers a warning. |
 | `resolutions` | `0.8` | Positive number or nonempty sequence of unique positive numbers; one obs column each. |
-| `algorithm` | `1` | `1` Louvain, `2` Louvain with multilevel refinement, `3` SLM. |
+| `algorithm` | `1` | `1` Louvain, `2` Louvain with multilevel refinement, `3` SLM, `4` Leiden (SNN weights unused, as in Seurat; `modularity_function` must be 1 and `n_start` does not apply; needs leidenalg, in the `scanpy` extra). |
 | `modularity_function` | `1` | `1` standard or `2` alternative modularity (requires resolution <= 1). |
 | `n_start` | `10` | Positive integer number of random starts (Seurat `n.start`). |
 | `n_iter` | `10` | Positive integer number of iterations per start (Seurat `n.iter`). |
@@ -7288,7 +7290,7 @@ Builds one neighbours graph (`build_neighbors`), runs Leiden or Louvain at every
 | `resolutions` | `(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)` | Nonempty sequence of unique positive resolutions. |
 | `n_pcs` | `None` | Number of leading embedding dimensions; `None` uses all. |
 | `neighbors_key` | `'neighbors'` | Name of the neighbours graph family to write. |
-| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden) or `'louvain'` (igraph multilevel Louvain, `cluster_louvain`). |
+| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden), `'leiden_leidenalg'` (scanpy's default leidenalg flavor), `'louvain'` (igraph multilevel Louvain, `cluster_louvain`) or `'louvain_vtraag'` (scanpy's default vtraag flavor); the last two of these need a seed <= 2**31-1. |
 | `cluster_prefix` | `None` | Optional prefix prepended to label columns (`'harmony'` gives `harmony_scanpy_leiden_res_0_8`). |
 | `umap_key` | `'umap'` | UMAP output name (`obsm['X_<umap_key>']`, `uns[umap_key]`). |
 | `n_neighbors` | `15` | Integer in [2, n_obs-1]. |
@@ -7355,12 +7357,12 @@ integrated = run_samples_integration(cleaned, source='layer:counts')
 run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)
 ```
 
-Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` Louvain (`find_snn_clusters`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_louvain_res_<r>`. `method='scanpy'`: `sc_clustering.run_clustering` on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; igraph Leiden, or Louvain with `cluster_method='louvain'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_leiden_res_<r>`. Both routes use `random_seed=42` (`run_clustering` alone defaults to 0). Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `ScTidyObject.SetIdents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
+Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` (`find_snn_clusters`; `cluster_method` `'louvain'` by default, or `'louvain_mlr'`, `'slm'`, `'leiden'`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>`. `method='scanpy'`: `sc_clustering.run_clustering` on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; `cluster_method` `'leiden'` (igraph) by default, or `'leiden_leidenalg'`, `'louvain'` (igraph multilevel), `'louvain_vtraag'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. Both routes use `random_seed=42` (`run_clustering` alone defaults to 0). Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `ScTidyObject.SetIdents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or ScTidyObject (same type returned) with at least three cells (four for `method='scanpy'`). |
-| `method` | `'seurat'` | `'seurat'` (SNN graph, Seurat Louvain, Seurat RunUMAP) or `'scanpy'` (scanpy neighbours, igraph Leiden/Louvain, scanpy UMAP). |
+| `method` | `'seurat'` | `'seurat'` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or `'scanpy'` (scanpy neighbours, scanpy Leiden/Louvain, scanpy UMAP). |
 | `reduction` | `'pca_harmony'` | Lowercase reduction name (`'pca_harmony'` reads `obsm['X_pca_harmony']`). |
 | `dims` | `30` | Positive integer; the leading `dims` columns are used (Seurat `dims = 1:dims`). |
 | `resolutions` | `None` | Optional explicit sequence of unique positive resolutions; `None` builds the R grid from `resolution_start`, `resolution_end` and `resolution_step`. |
@@ -7373,7 +7375,7 @@ Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of
 | `umap_min_dist` | `None` | Positive UMAP `min_dist`; `None` uses 0.3 (`'seurat'`) or 0.5 (`'scanpy'`). |
 | `n_neighbors` | `None` | `method='scanpy'` only: integer in [2, n_cells-1]; `None` uses `min(15, n_cells - 1)`. |
 | `spread` | `None` | `method='scanpy'` only: positive UMAP spread (>= `umap_min_dist`); `None` uses 1.0. |
-| `cluster_method` | `None` | `method='scanpy'` only: `'leiden'` or `'louvain'`; `None` uses `'leiden'`. |
+| `cluster_method` | `None` | Clustering algorithm; `None` uses the route default. `method='seurat'`: `'louvain'` (default), `'louvain_mlr'`, `'slm'` or `'leiden'` (Seurat algorithms 1-4; Leiden needs leidenalg). `method='scanpy'`: `'leiden'` (default), `'leiden_leidenalg'`, `'louvain'` or `'louvain_vtraag'` (the last needs the `louvain` package). |
 | `overwrite` | `False` | Bool; allow replacing existing graphs, label columns and UMAP of an earlier run. |
 | `inplace` | `False` | Bool; modify and return `data`. |
 

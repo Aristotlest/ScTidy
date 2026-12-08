@@ -5,8 +5,10 @@ not dependency tracking or evidence of biological validity. P1 private helpers
 supply validation and ordinary nested-metadata isolation boundaries.
 """
 from collections.abc import Sequence
+import contextlib
 from copy import deepcopy
 import functools
+import importlib.util
 import inspect
 import numbers
 import warnings
@@ -29,9 +31,19 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 _OPERATIONS = {'run_pca': 'pca', 'build_neighbors': 'neighbors',
                'run_umap': 'umap', 'cluster_leiden': 'leiden',
                'cluster_louvain': 'louvain', 'run_diffusion_map': 'diffmap'}
-#: cluster_method -> (operation, implementation) of the ScTidy scanpy route.
-CLUSTER_METHODS = {'leiden': ('cluster_leiden', 'igraph community_leiden'),
-                   'louvain': ('cluster_louvain', 'igraph community_multilevel')}
+#: cluster_method -> (operation, flavor, implementation) of the ScTidy scanpy route.
+#: 'leiden'/'louvain' are the igraph defaults of ScTidy; the '_leidenalg' and
+#: '_vtraag' methods are the default flavors of scanpy ``tl.leiden``/``tl.louvain``.
+CLUSTER_METHODS = {
+    'leiden': ('cluster_leiden', 'igraph', 'igraph community_leiden'),
+    'leiden_leidenalg': ('cluster_leiden', 'leidenalg', 'leidenalg RBConfigurationVertexPartition'),
+    'louvain': ('cluster_louvain', 'igraph', 'igraph community_multilevel'),
+    'louvain_vtraag': ('cluster_louvain', 'vtraag', 'louvain (vtraag) RBConfigurationVertexPartition'),
+}
+#: (operation, flavor) -> cluster_method.
+_FLAVOR_METHODS = {(op, flavor): name for name, (op, flavor, _) in CLUSTER_METHODS.items()}
+#: leidenalg and louvain take a C int seed.
+_C_SEED_MAX = 2**31 - 1
 _RESERVED = {'pca', 'neighbors', 'umap', 'log1p', 'hvg', 'sctidy'}
 
 
@@ -609,8 +621,10 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
                                    overwrite=False, inplace=False):
     """Run the same Leiden (or Louvain) adapter at several explicit resolutions, no overwrite.
 
-    ``cluster_method='leiden'`` (default) uses :func:`cluster_leiden`,
-    ``'louvain'`` uses :func:`cluster_louvain` (igraph multilevel Louvain).
+    ``cluster_method='leiden'`` (default) uses :func:`cluster_leiden` (igraph),
+    ``'leiden_leidenalg'`` ``cluster_leiden(flavor='leidenalg')``, ``'louvain'``
+    :func:`cluster_louvain` (igraph multilevel Louvain) and ``'louvain_vtraag'``
+    ``cluster_louvain(flavor='vtraag')``; see ``CLUSTER_METHODS``.
     Every column is named ``scanpy_{cluster_method}_res_<r>`` (for example
     ``scanpy_leiden_res_0_4``; ``r`` from ``_api_utils.format_resolution``);
     an optional ``cluster_prefix`` is prepended (``'sub'`` ->
@@ -626,12 +640,15 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
     resolutions : required
         Nonempty sequence of unique, finite, positive numbers.
     cluster_method : default 'leiden'
-        ``'leiden'`` or ``'louvain'``.
+        ``'leiden'`` (igraph), ``'leiden_leidenalg'`` (``cluster_leiden(flavor='leidenalg')``),
+        ``'louvain'`` (igraph multilevel) or ``'louvain_vtraag'``
+        (``cluster_louvain(flavor='vtraag')``).
     cluster_prefix : default None
         Optional nonblank prefix without whitespace prepended to each column name (``'sub'`` gives
         ``sub_scanpy_leiden_res_0_4``).
     random_seed : default 0
-        Integer seed in [0, 2**32-1], shared by all resolutions.
+        Integer seed in [0, 2**32-1] ([0, 2**31-1] for the leidenalg and vtraag methods), shared by
+        all resolutions.
     overwrite : default False
         Allow replacing existing cluster columns.
     inplace : default False
@@ -655,8 +672,10 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
     _bool(copy, 'copy')
     _writable(data, copy)
     seed = _positive_int(random_seed, 'random_seed', minimum=0, maximum=2**32 - 1)
-    if cluster_method not in CLUSTER_METHODS:
+    if not isinstance(cluster_method, str) or cluster_method not in CLUSTER_METHODS:
         raise ValueError(f"cluster_method must be one of {sorted(CLUSTER_METHODS)}")
+    operation, flavor, _ = CLUSTER_METHODS[cluster_method]
+    _c_seed(seed, flavor, 'leidenalg' if operation == 'cluster_leiden' else 'vtraag')
     if cluster_prefix is not None and (not isinstance(cluster_prefix, str) or not cluster_prefix.strip()
                                        or any(c.isspace() for c in cluster_prefix)):
         raise ValueError('cluster_prefix must be None or nonblank without whitespace')
@@ -684,13 +703,18 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
         if not overwrite and key in data.uns:
             raise ValueError('existing output family requires overwrite=True')
     _require_backend('scanpy', 'igraph')
+    if flavor == 'leidenalg':
+        _require_backend('leidenalg')
+    elif flavor == 'vtraag':
+        _flavor_backend('vtraag')
+        import louvain  # noqa: F401  (imported above under the shim; names it for the history)
     working = data.copy()
     from sctidy.single_cell import _detach_target_metadata
     _detach_target_metadata(working)
-    runner = cluster_leiden if cluster_method == 'leiden' else cluster_louvain
+    runner = cluster_leiden if operation == 'cluster_leiden' else cluster_louvain
     for value, key in zip(values, keys):
         runner(working, neighbors_key=neighbors_key, key_added=key,
-               resolution=value, random_seed=seed, overwrite=overwrite,
+               resolution=value, random_seed=seed, flavor=flavor, overwrite=overwrite,
                inplace=True)
     root = working.uns.setdefault('sctidy', {})
     workflow = root.setdefault('dimensionality', {})
@@ -710,6 +734,68 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
     return result
 
 
+def _cluster_flavor(operation, flavor):
+    """cluster_method name of ``flavor`` for ``operation`` (cluster_leiden/cluster_louvain)."""
+    flavors = [f for op, f in _FLAVOR_METHODS if op == operation]
+    if not isinstance(flavor, str) or (operation, flavor) not in _FLAVOR_METHODS:
+        raise ValueError(f'flavor must be one of {flavors}, not {flavor!r}')
+    return _FLAVOR_METHODS[operation, flavor]
+
+
+def _c_seed(seed, flavor, c_flavor):
+    if flavor == c_flavor and seed > _C_SEED_MAX:
+        raise ValueError(f"random_seed must be at most 2**31-1 for flavor={c_flavor!r}")
+
+
+def _flavor_backend(flavor):
+    """Import the extra backend of a clustering flavor (leidenalg / louvain) or raise."""
+    if flavor == 'leidenalg':
+        _require_backend('leidenalg')
+    elif flavor == 'vtraag':
+        with _pkg_resources_shim(), warnings.catch_warnings():
+            # louvain 0.8.2 announces it is superseded by leidenalg on import.
+            warnings.filterwarnings('ignore', message='This package has been superseded',
+                                    category=DeprecationWarning)
+            try:
+                import louvain  # noqa: F401  (scanpy imports it again from sys.modules)
+            except ImportError as exc:
+                raise ImportError("flavor='vtraag' requires louvain; no installation or fallback "
+                                  'performed') from exc
+
+
+@contextlib.contextmanager
+def _pkg_resources_shim():
+    """Minimal ``pkg_resources`` while importing louvain 0.8.2 (setuptools >= 81 has none).
+
+    louvain only calls ``get_distribution(__name__).version``; the stand-in
+    answers from ``importlib.metadata`` and is removed again afterwards.
+    """
+    import sys
+    import types
+    from importlib import metadata
+    if 'louvain' in sys.modules or importlib.util.find_spec('pkg_resources') is not None:
+        yield
+        return
+
+    class DistributionNotFound(Exception):
+        pass
+
+    def get_distribution(name):
+        try:
+            return types.SimpleNamespace(version=metadata.version(name))
+        except metadata.PackageNotFoundError as exc:
+            raise DistributionNotFound(name) from exc
+
+    shim = types.ModuleType('pkg_resources')
+    shim.get_distribution, shim.DistributionNotFound = get_distribution, DistributionNotFound
+    sys.modules['pkg_resources'] = shim
+    try:
+        yield
+    finally:
+        if sys.modules.get('pkg_resources') is shim:
+            del sys.modules['pkg_resources']
+
+
 def _cluster_output(data, key_added, labels, method):
     if (not labels.index.equals(data.obs_names) or labels.isna().any()
             or not isinstance(labels.dtype, pd.CategoricalDtype)
@@ -721,11 +807,18 @@ def _cluster_output(data, key_added, labels, method):
 @accepts_sctidy_object
 @single_cell_only
 def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
-                   random_seed=0, overwrite=False, inplace=False):
-    """Weighted undirected igraph Leiden partition; no biological annotation.
+                   random_seed=0, flavor='igraph', overwrite=False, inplace=False):
+    """Scanpy ``tl.leiden`` partition (igraph or leidenalg flavor); no biological annotation.
+
+    ``flavor='igraph'`` (default) is scanpy's igraph flavor: weighted undirected
+    ``community_leiden`` (modularity, ``n_iterations=2``). ``flavor='leidenalg'``
+    is scanpy's own default flavor: leidenalg ``RBConfigurationVertexPartition``
+    on the weighted directed connectivity graph, iterated until no improvement
+    (``n_iterations=-1``); its seed must be at most 2**31-1.
 
     ``key_added=None`` names the column ``scanpy_leiden_res_<r>`` (resolution
-    1.0 -> ``scanpy_leiden_res_1_0``); an explicit ``key_added`` is used
+    1.0 -> ``scanpy_leiden_res_1_0``), or ``scanpy_leiden_leidenalg_res_<r>``
+    for ``flavor='leidenalg'``; an explicit ``key_added`` is used
     verbatim. ``uns[key_added]['params']`` and
     ``uns['sctidy']['cluster_columns'][key_added]`` record source 'scanpy',
     algorithm 'leiden', implementation, neighbors key, graph type, ``use_rep``
@@ -745,7 +838,10 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     resolution : default 1.0
         Positive real.
     random_seed : default 0
-        Integer seed in [0, 2**32-1].
+        Integer seed in [0, 2**32-1] ([0, 2**31-1] for ``flavor='leidenalg'``).
+    flavor : default 'igraph'
+        ``'igraph'`` (weighted undirected igraph Leiden) or ``'leidenalg'`` (scanpy's default
+        flavor; needs leidenalg, in the ``scanpy`` extra).
     overwrite : default False
         Allow replacing an existing column.
     inplace : default False
@@ -763,21 +859,33 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     """
     _bool(inplace, 'inplace')
     copy = not inplace
+    method = _cluster_flavor('cluster_leiden', flavor)
     if key_added is None:
-        key_added = cluster_column('scanpy', 'leiden', _positive_real(resolution, 'resolution'))
+        key_added = cluster_column('scanpy', method, _positive_real(resolution, 'resolution'))
     seed = _start(data, 'cluster_leiden', key_added, random_seed, overwrite, copy)
+    _c_seed(seed, flavor, 'leidenalg')
     resolution = _positive_real(resolution, 'resolution')
     _conflict(data, [('obs', key_added), ('uns', key_added)], overwrite)
-    sc, _ = _require_backend('scanpy', 'igraph')
+    if flavor == 'igraph':
+        sc, _ = _require_backend('scanpy', 'igraph')
+        options = dict(directed=False, use_weights=True, n_iterations=2)
+    else:
+        sc, _, _ = _require_backend('scanpy', 'igraph', 'leidenalg')
+        options = dict(directed=True, use_weights=True, n_iterations=-1)
     temp = _graphs(data, neighbors_key)
-    sc.tl.leiden(temp, neighbors_key=neighbors_key, key_added=key_added,
-                 resolution=resolution, random_state=seed, flavor='igraph',
-                 directed=False, use_weights=True, n_iterations=2)
+    with warnings.catch_warnings():
+        # scanpy announces a future igraph default for the leidenalg flavor.
+        warnings.filterwarnings('ignore', message='In the future, the default backend for leiden',
+                                category=FutureWarning)
+        sc.tl.leiden(temp, neighbors_key=neighbors_key, key_added=key_added,
+                     resolution=resolution, random_state=seed, flavor=flavor, **options)
     labels = temp.obs[key_added]
     _cluster_output(data, key_added, labels, 'Leiden')
     config = dict(neighbors_key=neighbors_key, key_added=key_added, resolution=resolution,
-                  random_state=seed, flavor='igraph', directed=False, use_weights=True, n_iterations=2,
-                  source='scanpy', algorithm='leiden', implementation=CLUSTER_METHODS['leiden'][1])
+                  random_state=seed, flavor=flavor, **options,
+                  source='scanpy', algorithm=method, implementation=CLUSTER_METHODS[method][2])
+    if flavor == 'leidenalg':
+        config['partition_type'] = 'RBConfigurationVertexPartition'
     _warn_downstream(data, change='partition', key=key_added,
                      exclude=[('obs', key_added), ('uns', key_added)])
     return _finish(data, 'cluster_leiden', key_added, config, temp.uns[key_added], [('obs', key_added, labels.copy())], copy)
@@ -787,10 +895,15 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
 @accepts_sctidy_object
 @single_cell_only
 def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
-                    random_seed=0, overwrite=False, inplace=False):
-    """Weighted undirected igraph multilevel Louvain partition; no biological annotation.
+                    random_seed=0, flavor='igraph', overwrite=False, inplace=False):
+    """Louvain partition (igraph multilevel or scanpy vtraag flavor); no biological annotation.
 
-    The partition is igraph ``Graph.community_multilevel(weights, resolution)``
+    ``flavor='vtraag'`` runs scanpy ``tl.louvain(flavor='vtraag')`` with its
+    defaults: the ``louvain`` package of Traag (``RBConfigurationVertexPartition``
+    with ``resolution``) on the directed, unweighted connectivity graph; its
+    seed must be at most 2**31-1 and the column is
+    ``scanpy_louvain_vtraag_res_<r>``. The rest of this paragraph is the
+    default ``flavor='igraph'``. The partition is igraph ``Graph.community_multilevel(weights, resolution)``
     (Blondel et al. multilevel Louvain) on the same undirected weighted
     connectivity graph that :func:`cluster_leiden` uses, with igraph's random
     generator seeded by ``random_seed`` (deterministic; single-threaded). It is
@@ -814,7 +927,11 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     resolution : default 1.0
         Positive real.
     random_seed : default 0
-        Integer seed in [0, 2**32-1].
+        Integer seed in [0, 2**32-1] ([0, 2**31-1] for ``flavor='vtraag'``).
+    flavor : default 'igraph'
+        ``'igraph'`` (weighted undirected igraph multilevel Louvain, resolution and seed honoured)
+        or ``'vtraag'`` (scanpy's default flavor; needs the ``louvain`` package, in the ``scanpy``
+        extra).
     overwrite : default False
         Allow replacing an existing column.
     inplace : default False
@@ -832,12 +949,30 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     """
     _bool(inplace, 'inplace')
     copy = not inplace
+    method = _cluster_flavor('cluster_louvain', flavor)
     if key_added is None:
-        key_added = cluster_column('scanpy', 'louvain', _positive_real(resolution, 'resolution'))
+        key_added = cluster_column('scanpy', method, _positive_real(resolution, 'resolution'))
     seed = _start(data, 'cluster_louvain', key_added, random_seed, overwrite, copy)
+    _c_seed(seed, flavor, 'vtraag')
     resolution = _positive_real(resolution, 'resolution')
     _conflict(data, [('obs', key_added), ('uns', key_added)], overwrite)
     sc, _ = _require_backend('scanpy', 'igraph')
+    if flavor == 'vtraag':
+        _flavor_backend('vtraag')
+        import louvain  # noqa: F401  (imported above under the shim; names it for the history)
+        temp = _graphs(data, neighbors_key)
+        sc.tl.louvain(temp, resolution=resolution, random_state=seed, key_added=key_added,
+                      flavor='vtraag', directed=True, use_weights=False, neighbors_key=neighbors_key)
+        labels = temp.obs[key_added]
+        _cluster_output(data, key_added, labels, 'Louvain')
+        config = dict(neighbors_key=neighbors_key, key_added=key_added, resolution=resolution,
+                      random_state=seed, flavor='vtraag', directed=True, use_weights=False,
+                      partition_type='RBConfigurationVertexPartition',
+                      source='scanpy', algorithm=method, implementation=CLUSTER_METHODS[method][2])
+        _warn_downstream(data, change='partition', key=key_added,
+                         exclude=[('obs', key_added), ('uns', key_added)])
+        return _finish(data, 'cluster_louvain', key_added, config, temp.uns[key_added],
+                       [('obs', key_added, labels.copy())], copy)
     from natsort import natsorted
     from scanpy._utils import get_igraph_from_adjacency
     from scanpy._utils.random import set_igraph_random_state
@@ -854,7 +989,7 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     _cluster_output(data, key_added, labels, 'Louvain')
     config = dict(neighbors_key=neighbors_key, key_added=key_added, resolution=resolution,
                   random_state=seed, flavor='igraph_multilevel', directed=False, use_weights=True,
-                  source='scanpy', algorithm='louvain', implementation=CLUSTER_METHODS['louvain'][1])
+                  source='scanpy', algorithm='louvain', implementation=CLUSTER_METHODS['louvain'][2])
     _warn_downstream(data, change='partition', key=key_added,
                      exclude=[('obs', key_added), ('uns', key_added)])
     native = {'params': {'resolution': resolution, 'random_state': seed}}

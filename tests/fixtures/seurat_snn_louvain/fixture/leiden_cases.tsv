@@ -1,0 +1,7 @@
+resolution	seed	name
+0.3	0	leiden_r0.3_s0
+0.8	0	leiden_r0.8_s0
+1.5	0	leiden_r1.5_s0
+0.3	7	leiden_r0.3_s7
+0.8	7	leiden_r0.8_s7
+1.5	7	leiden_r1.5_s7

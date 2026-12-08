@@ -15,6 +15,15 @@ from sctidy._api_utils import resolve_reduction
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 
+#: cluster_method -> recorded backend summary.
+_BACKEND_NAMES = {'leiden': 'scanpy/igraph Leiden/graph UMAP',
+                  'leiden_leidenalg': 'scanpy/leidenalg Leiden/graph UMAP',
+                  'louvain': 'scanpy/igraph multilevel Louvain/graph UMAP',
+                  'louvain_vtraag': 'scanpy/louvain (vtraag) Louvain/graph UMAP'}
+#: Extra distributions whose version is recorded for a clustering flavor.
+_FLAVOR_PACKAGES = {'leidenalg': ('leidenalg',), 'vtraag': ('louvain',)}
+
+
 def _name(value, label):
     if not isinstance(value, str) or not value.strip() or any(c.isspace() for c in value) or '/' in value:
         raise ValueError(f'{label} must be nonblank without whitespace or slash')
@@ -67,6 +76,9 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     the ScTidy scanpy route) runs igraph Leiden; ``'louvain'`` runs igraph
     multilevel Louvain (``dimensionality.cluster_louvain``; not the vtraag
     ``louvain`` package, so labels may differ from scanpy's default flavor).
+    ``'leiden_leidenalg'`` and ``'louvain_vtraag'`` run scanpy's own default
+    flavors (``cluster_leiden(flavor='leidenalg')``,
+    ``cluster_louvain(flavor='vtraag')``).
     An existing column with the same name raises unless ``overwrite=True``.
 
     Parameters
@@ -83,8 +95,9 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     neighbors_key : default 'neighbors'
         Name of the neighbours graph family to write.
     cluster_method : default 'leiden'
-        ``'leiden'`` (igraph Leiden) or ``'louvain'`` (igraph multilevel Louvain,
-        ``cluster_louvain``).
+        ``'leiden'`` (igraph Leiden), ``'leiden_leidenalg'`` (scanpy's default leidenalg flavor),
+        ``'louvain'`` (igraph multilevel Louvain, ``cluster_louvain``) or ``'louvain_vtraag'``
+        (scanpy's default vtraag flavor); the last two of these need a seed <= 2**31-1.
     cluster_prefix : default None
         Optional prefix prepended to label columns (``'harmony'`` gives
         ``harmony_scanpy_leiden_res_0_8``).
@@ -149,9 +162,10 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
         raise ValueError('resolutions must be nonempty and unique')
     _name(neighbors_key,'neighbors_key'); _name(umap_key,'umap_key')
     if cluster_prefix is not None: _name(cluster_prefix,'cluster_prefix')
-    if cluster_method not in _dim.CLUSTER_METHODS:
+    if not isinstance(cluster_method, str) or cluster_method not in _dim.CLUSTER_METHODS:
         raise ValueError(f'cluster_method must be one of {sorted(_dim.CLUSTER_METHODS)}')
-    operation = _dim.CLUSTER_METHODS[cluster_method][0]
+    operation, flavor, _ = _dim.CLUSTER_METHODS[cluster_method]
+    _dim._c_seed(seed, flavor, 'leidenalg' if operation == 'cluster_leiden' else 'vtraag')
     kind = _dim._OPERATIONS[operation]
     keys = [cluster_column('scanpy', cluster_method, v, prefix=cluster_prefix) for v in values]
     # Resolutions equal to 12 significant digits stay rejected (pre-2026-11-25 rule).
@@ -216,6 +230,11 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
     _dim._conflict(a,families,overwrite)
     # Check every backend before graph computation or the transactional copy.
     _dim._require_backend('scanpy', 'igraph', 'umap')
+    if flavor == 'leidenalg':
+        _dim._require_backend('leidenalg')
+    elif flavor == 'vtraag':
+        _dim._flavor_backend('vtraag')
+        import louvain  # noqa: F401  (imported above under the shim; names it for the history)
     # Isolate ordinary nested metadata, including pandas object cells.
     candidate = a.copy()
     candidate.obs = _copy_uns(a.obs); candidate.var = _copy_uns(a.var)
@@ -232,10 +251,10 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
         warnings.filterwarnings('ignore', message='Existing downstream results retained', category=UserWarning)
         _dim.build_neighbors(candidate,reduction=reduction,n_pcs=n_pcs,n_neighbors=n_neighbors,
                              key_added=neighbors_key,random_seed=seed,overwrite=overwrite,inplace=True)
-        runner = _dim.cluster_leiden if cluster_method == 'leiden' else _dim.cluster_louvain
+        runner = _dim.cluster_leiden if operation == 'cluster_leiden' else _dim.cluster_louvain
         for value,key in zip(values,keys):
             runner(candidate,neighbors_key=neighbors_key,key_added=key,
-                   resolution=value,random_seed=seed,overwrite=overwrite,inplace=True)
+                   resolution=value,random_seed=seed,flavor=flavor,overwrite=overwrite,inplace=True)
         _dim.run_umap(candidate,neighbors_key=neighbors_key,key_added=umap_key,min_dist=min_dist,
                       spread=spread,random_seed=seed,overwrite=overwrite,inplace=True)
     from sctidy.scanpy_workflow import _downstream_keys
@@ -258,9 +277,9 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
         default_resolution='unset' if selected is None else float(default_resolution),
         selected_cluster='unset' if selected is None else selected,
         identity_column='unset' if selected is None else identity_column,
-        backend='scanpy/igraph Leiden/graph UMAP' if cluster_method == 'leiden'
-        else 'scanpy/igraph multilevel Louvain/graph UMAP',
-        versions={name:version(name) for name in ('scanpy','igraph','umap-learn','anndata')})
+        backend=_BACKEND_NAMES[cluster_method],
+        versions={name:version(name) for name in ('scanpy','igraph','umap-learn','anndata')
+                  + _FLAVOR_PACKAGES.get(flavor, ())})
     candidate.uns = _prepare_metadata(candidate,config)
     result = ScTidyObject(candidate) if wrapped else candidate
     if not inplace: return result

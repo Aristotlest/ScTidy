@@ -4,6 +4,8 @@ R 4.6.2, RANN 2.6.3).
 The fixture uses exact neighbours (nn.method='rann') so graph and labels are
 compared for identity: SNN weights bitwise, labels for algorithms 1-3,
 resolutions 0.3/0.8/1.5, seeds 0/7, plus the alternative modularity function.
+Algorithm 4 (Leiden, Seurat default leiden_method='leidenbase'; leiden_exporter.R,
+leidenbase 0.1.37) is compared for the same resolutions and seeds.
 """
 from pathlib import Path
 
@@ -65,6 +67,52 @@ def test_clusters_match_seurat(dataset):
         col = f'seurat_{name}_res_{format_resolution(c.resolution)}'
         np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
                                       final[c['name']].to_numpy(), err_msg=c['name'])
+
+
+def test_leiden_matches_seurat(dataset):
+    pytest.importorskip('leidenalg')
+    if not (FIX / 'leiden_cases.tsv').exists():
+        pytest.skip('Seurat Leiden fixture not generated (needs the reference R)')
+    ds, emb, nn, snn_r = dataset
+    cases = pd.read_csv(FIX / 'leiden_cases.tsv', sep='\t')
+    final = pd.read_csv(FIX / f'{ds}_leiden_clusters.tsv', sep='\t', dtype=str)
+    a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsp={'g': snn_r})
+    for _, c in cases.iterrows():
+        out = find_snn_clusters(a, graph_key='g', resolutions=c.resolution, algorithm=4,
+                                random_seed=int(c.seed))
+        col = f'seurat_leiden_res_{format_resolution(c.resolution)}'
+        np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
+                                      final[c['name']].to_numpy(), err_msg=f"{ds} {c['name']}")
+    record = out.uns['sctidy']['cluster_columns'][col]
+    assert (record['algorithm'], record['implementation']) == (
+        'leiden', 'leidenalg_rbconfiguration_unweighted')
+
+
+def test_leiden_ignores_snn_weights_as_seurat():
+    """The hard graph separates weighted from unweighted Leiden, so the fixture discriminates."""
+    leidenalg = pytest.importorskip('leidenalg')
+    import igraph as ig
+    if not (FIX / 'leiden_cases.tsv').exists():
+        pytest.skip('Seurat Leiden fixture not generated (needs the reference R)')
+    n = np.fromfile(FIX / 'hard_embedding.f64', '<f8').size // DIMS['hard']
+    snn = _snn('hard_snn.tsv', n)
+    final = pd.read_csv(FIX / 'hard_leiden_clusters.tsv', sep='\t', dtype=str)
+    coo = sparse.csc_matrix(snn).tocoo()
+    graph = ig.Graph(n=n, edges=list(zip(coo.row.tolist(), coo.col.tolist())), directed=True)
+    weighted = leidenalg.find_partition(graph, leidenalg.RBConfigurationVertexPartition,
+                                        weights=coo.data.tolist(), resolution_parameter=0.8,
+                                        seed=1, n_iterations=10)
+    labels = (np.asarray(weighted.membership) + 1).astype(str)
+    assert not np.array_equal(labels, final['leiden_r0.8_s0'].to_numpy())
+
+
+def test_leiden_argument_checks():
+    pytest.importorskip('leidenalg')
+    a = ad.AnnData(np.zeros((4, 1)), obsp={'g': sparse.csr_matrix(np.ones((4, 4)) - np.eye(4))})
+    with pytest.raises(ValueError, match='modularity_function'):
+        find_snn_clusters(a, graph_key='g', algorithm=4, modularity_function=2)
+    with pytest.raises(ValueError, match='algorithm'):
+        find_snn_clusters(a, graph_key='g', algorithm=5)
 
 
 def test_group_singletons_matches_seurat():

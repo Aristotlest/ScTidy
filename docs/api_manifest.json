@@ -874,6 +874,7 @@
       "compose": "entries"
     },
     "private": [
+      "_samples_clustering",
       "_flavour_template",
       "_value",
       "_parameters",
@@ -1694,6 +1695,7 @@
       "compute_snn": "nn_index, prune",
       "snn_network": "snn, modularity_function=1",
       "run_modularity_clustering": "snn, *, resolution=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0",
+      "run_leiden": "snn, *, resolution=0.8, n_iter=10, random_seed=0",
       "group_singletons": "ids, snn, *, group_singletons=True"
     },
     "private": [
@@ -1722,6 +1724,7 @@
       "compute_snn": "compute_snn(nn_index, prune)",
       "snn_network": "snn_network(snn, modularity_function=1)",
       "run_modularity_clustering": "run_modularity_clustering(snn, *, resolution=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0)",
+      "run_leiden": "run_leiden(snn, *, resolution=0.8, n_iter=10, random_seed=0)",
       "group_singletons": "group_singletons(ids, snn, *, group_singletons=True)"
     }
   },
@@ -2234,8 +2237,8 @@
       "build_neighbors": "data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False",
       "run_umap": "data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
       "cluster_leiden_multiresolution": "data, *, neighbors_key, resolutions, cluster_method='leiden', cluster_prefix=None, random_seed=0, overwrite=False, inplace=False",
-      "cluster_leiden": "data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False",
-      "cluster_louvain": "data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False",
+      "cluster_leiden": "data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False",
+      "cluster_louvain": "data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False",
       "run_diffusion_map": "data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False"
     },
     "private": [
@@ -2254,6 +2257,10 @@
       "_scanpy_knn_transformer",
       "_scanpy_neighbors",
       "_finish",
+      "_cluster_flavor",
+      "_c_seed",
+      "_flavor_backend",
+      "_pkg_resources_shim",
       "_cluster_output"
     ],
     "internal_from_imports": {
@@ -2299,8 +2306,8 @@
       "build_neighbors": "build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)",
       "run_umap": "run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)",
       "cluster_leiden_multiresolution": "cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_method='leiden', cluster_prefix=None, random_seed=0, overwrite=False, inplace=False)",
-      "cluster_leiden": "cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)",
-      "cluster_louvain": "cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)",
+      "cluster_leiden": "cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False)",
+      "cluster_louvain": "cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False)",
       "run_diffusion_map": "run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)"
     }
   },
@@ -6947,6 +6954,9 @@
       ],
       "sc_tidy_object": [
         "ScTidyObject"
+      ],
+      "scanpy_workflow": [
+        "_require_backend"
       ],
       "single_cell": [
         "_copy_metadata",

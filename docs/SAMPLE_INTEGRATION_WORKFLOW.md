@@ -58,15 +58,18 @@ the Scanpy route was added, and the old name was removed.
 
 ### `method='seurat'` (default)
 
-`build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))`, `find_snn_clusters` (Louvain,
-`random_seed`) over every resolution and `run_seurat_umap(n_neighbors=min(30, n_cells - 1),
+`build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))`, `find_snn_clusters`
+(`random_seed`) over every resolution and `run_seurat_umap(n_neighbors=min(30, n_cells - 1),
 min_dist=umap_min_dist, random_seed)`. Dimensions beyond the reduction width are dropped with a warning
 and fewer than two remaining raise, as in R. The resolution grid is built from
 `resolution_start`/`resolution_end`/`resolution_step` exactly like the R script (rounded to 12 digits);
 `resolutions=` gives an explicit list instead.
 
-Label columns use the `find_snn_clusters` names `[<cluster_prefix>_]seurat_louvain_res_<r>` (e.g.
-`seurat_louvain_res_0_5`) rather than R `RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
+`cluster_method` selects the Seurat `FindClusters` algorithm: `'louvain'` (default, algorithm 1, as in
+the R script), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4, Seurat `RunLeiden` with
+leidenbase; needs leidenalg). Label columns use the `find_snn_clusters` names
+`[<cluster_prefix>_]seurat_<cluster_method>_res_<r>` (e.g. `seurat_louvain_res_0_5`) rather than R
+`RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
 identity is stored as the ScTidy default (`uns['sctidy']['defaults']['idents']`, see
 `ScTidyObject.SetIdents`). As after `FindClusters` it is the last resolution, or the
 `default_resolution` column; a `default_resolution` that matches no resolution warns, as in R.
@@ -78,14 +81,18 @@ and are not bitwise uwot output.
 
 `sc_clustering.run_clustering` on the leading `dims` columns of the same reduction (`n_pcs=dims`
 after the same width check): scanpy neighbours (`n_neighbors`, default `min(15, n_cells - 1)`) in
-`obsp['connectivities']`/`obsp['distances']`, igraph Leiden for every resolution (or multilevel
-Louvain with `cluster_method='louvain'`), and scanpy UMAP (`umap_min_dist` default 0.5, `spread`
-default 1.0) in `obsm['X_umap']`. Label columns are `[<cluster_prefix>_]scanpy_leiden_res_<r>`. The
+`obsp['connectivities']`/`obsp['distances']`, the `cluster_method` partition for every resolution,
+and scanpy UMAP (`umap_min_dist` default 0.5, `spread` default 1.0) in `obsm['X_umap']`.
+`cluster_method` is `'leiden'` (default, igraph Leiden), `'leiden_leidenalg'` (scanpy's own default
+Leiden flavor, leidenalg), `'louvain'` (igraph multilevel Louvain, resolution and seed honoured) or
+`'louvain_vtraag'` (scanpy's own default Louvain flavor, the `louvain` package). Label columns are
+`[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. The
 result equals a direct `run_clustering` call with the same arguments (tested). Two choices differ
 from calling `run_clustering` directly: the seed is `random_seed=42` (`run_clustering` defaults to
 0), and the active identity is set as in the Seurat route (last resolution or
-`default_resolution`) without an extra identity column. `n_neighbors`, `spread` and
-`cluster_method` apply to this route only and raise with `method='seurat'`.
+`default_resolution`) without an extra identity column. `n_neighbors` and `spread` apply to this
+route only and raise with `method='seurat'`; `cluster_method` names valid for one route only raise
+on the other route.
 
 ## Records
 

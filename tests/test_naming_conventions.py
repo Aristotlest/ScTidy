@@ -114,6 +114,63 @@ def test_louvain_igraph_multilevel_names_and_determinism():
     assert out.obs['scanpy_louvain_res_0_8'].nunique() >= 2
 
 
+def _have(module):
+    import importlib.util
+    return importlib.util.find_spec(module) is not None   # louvain needs the import shim
+
+
+@pytest.mark.parametrize('function, flavor, backend, scanpy_name', [
+    ('cluster_leiden', 'leidenalg', 'leidenalg', 'leiden'),
+    ('cluster_louvain', 'vtraag', 'louvain', 'louvain')])
+def test_scanpy_default_flavors_equal_scanpy_and_are_named(function, flavor, backend, scanpy_name):
+    if not _have(backend):
+        pytest.skip(f'{backend} not installed')
+    import sys
+    import warnings
+    import scanpy as sc
+    from sctidy import dimensionality
+    from sctidy.dimensionality import build_neighbors
+    a = build_neighbors(_graph_data(), reduction='pca', n_neighbors=5)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')        # the flavor runs without warnings
+        out = getattr(dimensionality, function)(a, neighbors_key='neighbors', resolution=0.8,
+                                                random_seed=3, flavor=flavor)
+    column = f'scanpy_{scanpy_name}_{flavor}_res_0_8'
+    assert column in out.obs and 'pkg_resources' not in sys.modules
+    record = out.uns['sctidy']['cluster_columns'][column]
+    assert record['algorithm'] == f'{scanpy_name}_{flavor}' and backend in record['implementation']
+    ref = a.copy()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        getattr(sc.tl, scanpy_name)(ref, resolution=0.8, random_state=3, key_added='ref',
+                                    neighbors_key='neighbors')
+    np.testing.assert_array_equal(out.obs[column].astype(str).to_numpy(),
+                                  ref.obs['ref'].astype(str).to_numpy())
+    with pytest.raises(ValueError, match='2\\*\\*31-1'):
+        getattr(dimensionality, function)(a, neighbors_key='neighbors', flavor=flavor,
+                                          random_seed=2**31)
+    with pytest.raises(ValueError, match='flavor must be one of'):
+        getattr(dimensionality, function)(a, neighbors_key='neighbors', flavor='rapids')
+
+
+def test_multiresolution_and_run_clustering_take_every_scanpy_method():
+    pytest.importorskip('umap')
+    from sctidy.dimensionality import CLUSTER_METHODS, build_neighbors, cluster_leiden_multiresolution
+    from sctidy.sc_clustering import run_clustering
+    assert list(CLUSTER_METHODS) == ['leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag']
+    a = build_neighbors(_graph_data(), reduction='pca', n_neighbors=5)
+    for method in CLUSTER_METHODS:
+        if not _have({'leiden_leidenalg': 'leidenalg', 'louvain_vtraag': 'louvain'}.get(method, 'igraph')):
+            continue
+        multi = cluster_leiden_multiresolution(a, neighbors_key='neighbors', resolutions=[0.5, 1.0],
+                                               cluster_method=method)
+        assert {f'scanpy_{method}_res_0_5', f'scanpy_{method}_res_1_0'} <= set(multi.obs)
+        full = run_clustering(_graph_data(), reduction='pca', resolutions=(0.5,), n_neighbors=5,
+                              cluster_method=method)
+        assert f'scanpy_{method}_res_0_5' in full.obs
+        assert full.uns['sctidy']['clustering']['cluster_method'] == method
+
+
 def test_run_clustering_column_names():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')

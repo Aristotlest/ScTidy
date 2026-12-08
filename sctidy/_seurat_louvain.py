@@ -419,6 +419,29 @@ def run_modularity_clustering(snn, *, resolution=0.8, algorithm=1, modularity_fu
     return labels, float(best_q)
 
 
+def run_leiden(snn, *, resolution=0.8, n_iter=10, random_seed=0):
+    """Seurat ``RunLeiden`` with the default ``leiden_method='leidenbase'``: 1-based labels.
+
+    Seurat builds ``graph_from_adjacency_matrix(snn, weighted=TRUE)`` (directed,
+    one edge per stored entry, column-major order) and calls
+    ``leidenbase::leiden_find_partition`` with ``edge_weights=NULL``, so the SNN
+    weights are not used. leidenbase wraps the leidenalg C++ code; leidenalg runs
+    the same ``RBConfigurationVertexPartition`` optimisation. A ``random_seed``
+    <= 0 becomes 1, as in Seurat. Labels match Seurat 6.0.1 on the oracle fixture.
+    """
+    import igraph as ig
+    import leidenalg
+    snn = sparse.csc_matrix(snn)
+    snn.sort_indices()
+    rows, cols = snn.indices, np.repeat(np.arange(snn.shape[1]), np.diff(snn.indptr))
+    graph = ig.Graph(n=snn.shape[0], edges=list(zip(rows.tolist(), cols.tolist())), directed=True)
+    seed = 1 if random_seed <= 0 else int(random_seed)
+    partition = leidenalg.find_partition(graph, leidenalg.RBConfigurationVertexPartition,
+                                         resolution_parameter=float(resolution), seed=seed,
+                                         n_iterations=int(n_iter))
+    return np.asarray(partition.membership, dtype=np.int64) + 1, float(partition.quality())
+
+
 def group_singletons(ids, snn, *, group_singletons=True):
     """Seurat ``GroupSingletons``; ``ids`` are labels (strings) per cell, returned as strings."""
     from sctidy.sc_cell_cycle import _RRandom

@@ -314,8 +314,10 @@ def test_integration_rejects_missing_batches_and_bad_input():
     (dict(method='harmony'), 'method'),
     (dict(method='Seurat'), 'method'),
     (dict(n_neighbors=10), "method='scanpy' only"),
-    (dict(spread=1.0, cluster_method='leiden'), "spread, cluster_method apply to method='scanpy'"),
-    (dict(method='scanpy', cluster_method='slm'), 'cluster_method'),
+    (dict(n_neighbors=10, spread=1.0), "n_neighbors, spread apply to method='scanpy'"),
+    (dict(cluster_method='leiden_leidenalg'), "method='seurat' cluster_method must be one of"),
+    (dict(cluster_method=1), "method='seurat' cluster_method"),
+    (dict(method='scanpy', cluster_method='slm'), "method='scanpy' cluster_method must be one of"),
     (dict(method='scanpy', n_neighbors=1), 'n_neighbors'),
     (dict(method='scanpy', umap_min_dist=2.0), 'min_dist'),
 ])
@@ -417,6 +419,52 @@ def test_scanpy_route_dims_warning_and_methods_text():
     assert "method='scanpy'" in text and 'ScTidy run_samples_clustering' in text
     seurat = _quiet_clustering(a, dims=10, resolutions=[0.5])
     assert 'ports of Seurat FindNeighbors' in methods_text(seurat)
+
+
+@pytest.mark.parametrize('cluster_method, algorithm', [('louvain_mlr', 2), ('slm', 3), ('leiden', 4)])
+def test_seurat_route_cluster_methods_equal_find_snn_clusters(cluster_method, algorithm):
+    if algorithm == 4:
+        pytest.importorskip('leidenalg')
+    from sctidy.history import methods_text
+    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    a = _scanpy_input(per=40)
+    got = _quiet_clustering(a, dims=10, resolutions=[0.5, 1.0], random_seed=7,
+                            cluster_method=cluster_method)
+    b = build_snn_graph(a, reduction='pca_harmony', n_dims=10, k_param=min(20, a.n_obs - 1))
+    b = find_snn_clusters(b, graph_key='snn', resolutions=[0.5, 1.0], algorithm=algorithm,
+                          random_seed=7)
+    columns = [f'seurat_{cluster_method}_res_0_5', f'seurat_{cluster_method}_res_1_0']
+    for column in columns:
+        pd.testing.assert_series_equal(got.obs[column], b.obs[column])
+    assert 'seurat_louvain_res_0_5' not in got.obs
+    record = got.uns['sctidy']['workflows']['run_samples_clustering']
+    assert record['algorithm'] == cluster_method and record['cluster_columns'] == columns
+    assert got.uns['sctidy']['defaults']['idents'] == columns[-1]
+    assert got.uns['sctidy']['cluster_columns'][columns[0]]['algorithm'] == cluster_method
+    if cluster_method == 'leiden':
+        assert 'FindClusters (Leiden, with leidenalg' in methods_text(got)
+
+
+@pytest.mark.parametrize('cluster_method, backend', [('leiden_leidenalg', 'leidenalg'),
+                                                     ('louvain_vtraag', 'louvain')])
+def test_scanpy_route_scanpy_default_flavors(cluster_method, backend):
+    import importlib.util
+    if importlib.util.find_spec(backend) is None:   # louvain cannot be imported bare (pkg_resources)
+        pytest.skip(f'{backend} not installed')
+    from sctidy.history import methods_text
+    from sctidy.sc_clustering import run_clustering
+    a = _scanpy_input(per=40)
+    got = _quiet_clustering(a, method='scanpy', dims=10, resolutions=[0.5, 1.0],
+                            cluster_method=cluster_method)
+    ref = _quiet(run_clustering, a, reduction='pca_harmony', resolutions=[0.5, 1.0], n_pcs=10,
+                 n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=42,
+                 cluster_method=cluster_method)
+    columns = [f'scanpy_{cluster_method}_res_0_5', f'scanpy_{cluster_method}_res_1_0']
+    for column in columns:
+        pd.testing.assert_series_equal(got.obs[column], ref.obs[column])
+    record = got.uns['sctidy']['workflows']['run_samples_clustering']
+    assert record['algorithm'] == cluster_method and record['cluster_columns'] == columns
+    assert backend in methods_text(got)
 
 
 def test_old_name_is_gone():

@@ -11,8 +11,11 @@ graphs agree with Seurat ``nn.method='rann'`` and only approximately with annoy.
 Seurat's C++ ModularityOptimizer (Java ``Random`` stream, visiting order, tie
 rules, ``n_start`` random starts, ``n_iter`` iterations, clusters renumbered by
 decreasing size) followed by ``GroupSingletons``. Given the same SNN graph and
-``random_seed`` the labels equal Seurat's. Leiden (algorithm 4) is not ported;
-use ``sc_clustering.run_clustering`` / ``dimensionality.cluster_leiden``.
+``random_seed`` the labels equal Seurat's. Algorithm 4 (Leiden) follows Seurat
+``RunLeiden`` with its default ``leiden_method='leidenbase'``: the SNN graph as a
+directed, unweighted igraph graph, ``RBConfigurationVertexPartition`` optimised
+with leidenalg (the code leidenbase wraps), labels from 1, then
+``GroupSingletons``; labels equal Seurat 6.0.1 on the oracle fixture.
 
 ``run_seurat_umap`` exposes Seurat ``RunUMAP`` arguments and defaults (uwot
 method: cosine, 30 neighbours, min.dist 0.3, spectral init, seed 42) on an
@@ -187,7 +190,7 @@ def _resolutions(values):
 def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
                       modularity_function=1, n_start=10, n_iter=10, random_seed=0,
                       group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False):
-    """Seurat ``FindClusters`` (algorithms 1-3) on an SNN graph in ``obsp``.
+    """Seurat ``FindClusters`` (algorithms 1-4) on an SNN graph in ``obsp``.
 
     Parameters
     ----------
@@ -201,9 +204,11 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
         unchanged); the warning suggests a ``cluster_prefix`` that marks it.
     resolutions : float or sequence of float
         Seurat ``resolution`` (default 0.8); one obs column per value.
-    algorithm : {1, 2, 3}
+    algorithm : {1, 2, 3, 4}
         1 Louvain (Seurat ``FindClusters`` default), 2 Louvain with multilevel
-        refinement, 3 SLM.
+        refinement, 3 SLM, 4 Leiden (Seurat default ``leiden_method='leidenbase'``:
+        SNN weights are not used; ``modularity_function`` and ``n_start`` do not
+        apply; needs leidenalg, in the ``scanpy`` extra).
     modularity_function : {1, 2}
         1 standard, 2 alternative modularity (resolution <= 1).
     n_start, n_iter, random_seed : int
@@ -214,7 +219,7 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
     cluster_prefix : str, optional
         Optional extra prefix (default None). Columns are
         ``seurat_{algorithm}_res_{r}`` with algorithm ``louvain`` (1),
-        ``louvain_mlr`` (2) or ``slm`` (3) and ``r`` from
+        ``louvain_mlr`` (2), ``slm`` (3) or ``leiden`` (4) and ``r`` from
         ``_api_utils.format_resolution`` (0.8 -> ``seurat_louvain_res_0_8``;
         Seurat ``RNA_snn_res.0.8``); a prefix is prepended
         (``cluster_prefix='harmony'`` -> ``harmony_seurat_louvain_res_0_8``).
@@ -247,9 +252,12 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
     adata, wrapped = _object(data, inplace)
     if not isinstance(graph_key, str) or graph_key not in adata.obsp:
         raise ValueError('graph_key must name an existing obsp graph')
-    if algorithm not in (1, 2, 3) or isinstance(algorithm, bool):
-        raise ValueError('algorithm must be 1 (Louvain), 2 (multilevel refinement) or 3 (SLM); '
-                         'Leiden is available through sc_clustering.run_clustering')
+    if algorithm not in (1, 2, 3, 4) or isinstance(algorithm, bool):
+        raise ValueError('algorithm must be 1 (Louvain), 2 (multilevel refinement), 3 (SLM) '
+                         'or 4 (Leiden)')
+    if algorithm == 4 and modularity_function != 1:
+        raise ValueError('modularity_function applies to algorithms 1-3 only (Seurat RunLeiden '
+                         'uses RBConfigurationVertexPartition)')
     if modularity_function not in (1, 2) or isinstance(modularity_function, bool):
         raise ValueError('modularity_function must be 1 or 2')
     values = _resolutions(resolutions)
@@ -288,12 +296,21 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
         warnings.warn(f'find_snn_clusters: graph_key {graph_key!r} has graph type {graph_type!r}, not '
                       f'the SNN graph recorded by build_snn_graph; it is clustered as given{hint}.',
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    if algorithm == 4:
+        from sctidy.scanpy_workflow import _require_backend
+        _require_backend('igraph', 'leidenalg')
+    implementation = 'leidenalg_rbconfiguration_unweighted' if algorithm == 4 \
+        else 'seurat_modularity_optimizer'
     labels, details = {}, {}
     for value, column in zip(values, columns):
-        raw, modularity = _core.run_modularity_clustering(
-            graph, resolution=value, algorithm=int(algorithm),
-            modularity_function=int(modularity_function), n_start=n_start, n_iter=n_iter,
-            random_seed=int(random_seed))
+        if algorithm == 4:
+            raw, modularity = _core.run_leiden(graph, resolution=value, n_iter=n_iter,
+                                               random_seed=int(random_seed))
+        else:
+            raw, modularity = _core.run_modularity_clustering(
+                graph, resolution=value, algorithm=int(algorithm),
+                modularity_function=int(modularity_function), n_start=n_start, n_iter=n_iter,
+                random_seed=int(random_seed))
         ids, n_single = _core.group_singletons(raw.astype(str), graph,
                                                group_singletons=group_singletons)
         levels = sorted(set(ids), key=lambda s: (s == 'singleton', int(s) if s.isdigit() else 0, s))
@@ -304,13 +321,13 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
                   modularity_function=int(modularity_function), n_start=n_start, n_iter=n_iter,
                   random_seed=int(random_seed), group_singletons=group_singletons,
                   columns=columns, results=details, source='seurat', algorithm_name=name,
-                  implementation='seurat_modularity_optimizer',
+                  implementation=implementation,
                   cluster_prefix='unset' if prefix is None else prefix)
     uns = _record(adata, 'find_snn_clusters', config)
     entries = {}
     for column, value in zip(columns, values):
         entries[column] = dict(source='seurat', algorithm=name,
-                               implementation='seurat_modularity_optimizer',
+                               implementation=implementation,
                                function='find_snn_clusters', graph_key=graph_key,
                                graph_type=graph_type, use_rep=use_rep,
                                resolution=value, random_seed=int(random_seed),

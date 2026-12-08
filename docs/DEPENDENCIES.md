@@ -41,7 +41,7 @@ environment with a project that needs other versions, relax the pins with
 
 | Feature | Extra | Packages |
 | --- | --- | --- |
-| Normalisation, variable genes, PCA, UMAP via Scanpy | `scanpy` | scanpy 1.11.3, scikit-misc 0.5.2, umap-learn 0.5.9.post2 |
+| Normalisation, variable genes, PCA, UMAP via Scanpy; Leiden/Louvain flavors | `scanpy` | scanpy 1.11.3, scikit-misc 0.5.2, umap-learn 0.5.9.post2, leidenalg 0.10.2, louvain 0.8.2 |
 | Plots | `plotting` | matplotlib 3.10.3, plotnine 0.15.1, mizani 0.14.6, adjustText 1.4.0 |
 | scDblFinder-style doublet model | `doublets` | xgboost 3.4.1, networkx 3.7 |
 | PyDESeq2 solver for Milo | `de` | pydeseq2 0.5.4 |
@@ -51,6 +51,15 @@ environment with a project that needs other versions, relax the pins with
 | cisTarget databases | `regulon` | pyarrow 26.0.1 |
 | `>>>` pipeline in Jupyter | `interactive` | ipython 9.1.0 |
 | Tests | `test` | pytest 9.2.0, nbformat 5.11.1, nbclient 0.11.0, ipykernel 6.29.5, jupyter-client 8.6.3 |
+
+leidenalg runs Seurat `FindClusters` Leiden (`find_snn_clusters(algorithm=4)`,
+`run_samples_clustering(cluster_method='leiden')`) and scanpy's default Leiden
+flavor (`cluster_method='leiden_leidenalg'`); louvain runs scanpy's default
+vtraag Louvain flavor (`cluster_method='louvain_vtraag'`). louvain 0.8.2 is
+published as source only, so pip compiles it (needs CMake and a C/C++
+compiler); it imports `pkg_resources`, which setuptools 84 no longer ships, so
+ScTidy supplies a minimal stand-in while importing it. The igraph Leiden and
+Louvain defaults need neither package.
 
 Core packages are enough for QC, filtering, clustering, markers, pseudobulk
 differential expression and spatial deconvolution. Scanpy-backed steps load
@@ -103,7 +112,7 @@ variable.
 
 Linux, CPython 3.12.16: NumPy 2.2.6, pandas 2.3.1, SciPy 1.15.2,
 AnnData 0.12.0, Scanpy 1.11.3, scikit-misc 0.5.2, umap-learn 0.5.9.post2,
-igraph 0.11.9, Matplotlib 3.10.3, IPython 9.1.0, scvelo 0.3.4,
+igraph 0.11.9, leidenalg 0.10.2, louvain 0.8.2, Matplotlib 3.10.3, IPython 9.1.0, scvelo 0.3.4,
 CellRank 2.3.3, pygpcca 1.0.4, Jinja2 3.0.3.
 
 `pip check` passes in this environment (verified 2026-11-09). The full version

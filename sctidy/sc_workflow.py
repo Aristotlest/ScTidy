@@ -481,8 +481,9 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
     min_dist = _real(umap_min_dist, 'umap_min_dist')
     if cluster_prefix is not None:
         _name(cluster_prefix, 'cluster_prefix')
-    if cluster_method not in ('leiden', 'louvain'):
-        raise ValueError(f"cluster_method must be 'leiden' or 'louvain', not {cluster_method!r}")
+    if not isinstance(cluster_method, str) or cluster_method not in _SCANPY_CLUSTER_METHODS:
+        raise ValueError(f"method='scanpy' cluster_method must be one of {list(_SCANPY_CLUSTER_METHODS)}, "
+                         f"not {cluster_method!r}")
     values = _resolution_values(resolutions, resolution_start, resolution_end, resolution_step)
     default = None if default_resolution is None else _real(default_resolution, 'default_resolution', False)
     n = adata.n_obs
@@ -525,8 +526,10 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
 
 
 _METHODS = ('seurat', 'scanpy')
-#: Arguments of the scanpy route only (``method='scanpy'``).
-_SCANPY_ONLY = ('n_neighbors', 'spread', 'cluster_method')
+#: method='seurat' cluster_method -> FindClusters algorithm (first is the default).
+_SEURAT_CLUSTER_METHODS = {'louvain': 1, 'louvain_mlr': 2, 'slm': 3, 'leiden': 4}
+#: method='scanpy' cluster_methods (first is the default); see dimensionality.CLUSTER_METHODS.
+_SCANPY_CLUSTER_METHODS = ('leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag')
 
 
 @single_threaded
@@ -540,16 +543,21 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing ScTidy
     functions: ``build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))``
     (graphs ``obsp['snn']`` and ``obsp['snn_nn']``), ``find_snn_clusters``
-    (Louvain, ``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
+    (``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
     dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist, random_seed)``
-    into ``obsm['X_umap']``. Label columns are ``seurat_louvain_res_<r>``.
+    into ``obsm['X_umap']``. ``cluster_method`` picks the Seurat ``FindClusters``
+    algorithm: ``'louvain'`` (default, 1), ``'louvain_mlr'`` (2), ``'slm'`` (3)
+    or ``'leiden'`` (4). Label columns are ``seurat_<cluster_method>_res_<r>``.
 
     ``method='scanpy'`` runs ``sc_clustering.run_clustering`` on the same
     reduction and dimensions: scanpy neighbours (``n_neighbors``, default 15) in
-    ``obsp['connectivities']``/``obsp['distances']``, igraph Leiden (or Louvain
-    with ``cluster_method='louvain'``) for every resolution, and scanpy UMAP
-    (``umap_min_dist`` default 0.5, ``spread`` default 1.0) into ``obsm['X_umap']``.
-    Label columns are ``scanpy_leiden_res_<r>`` (``scanpy_louvain_res_<r>``).
+    ``obsp['connectivities']``/``obsp['distances']``, the ``cluster_method``
+    partition for every resolution, and scanpy UMAP (``umap_min_dist`` default
+    0.5, ``spread`` default 1.0) into ``obsm['X_umap']``. ``cluster_method`` is
+    ``'leiden'`` (default, igraph Leiden), ``'leiden_leidenalg'`` (scanpy's
+    default leidenalg flavor), ``'louvain'`` (igraph multilevel Louvain) or
+    ``'louvain_vtraag'`` (scanpy's default vtraag flavor). Label columns are
+    ``scanpy_<cluster_method>_res_<r>``.
     ``run_clustering`` itself (default seed 0) stays available for its other
     options; here both routes use ``random_seed=42``.
 
@@ -568,8 +576,8 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
         AnnData or ScTidyObject (same type returned) with at least three cells (four for
         ``method='scanpy'``).
     method : default 'seurat'
-        ``'seurat'`` (SNN graph, Seurat Louvain, Seurat RunUMAP) or ``'scanpy'`` (scanpy
-        neighbours, igraph Leiden/Louvain, scanpy UMAP).
+        ``'seurat'`` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or ``'scanpy'`` (scanpy
+        neighbours, scanpy Leiden/Louvain, scanpy UMAP).
     reduction : default 'pca_harmony'
         Lowercase reduction name (``'pca_harmony'`` reads ``obsm['X_pca_harmony']``).
     dims : default 30
@@ -598,7 +606,10 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     spread : default None
         ``method='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses 1.0.
     cluster_method : default None
-        ``method='scanpy'`` only: ``'leiden'`` or ``'louvain'``; ``None`` uses ``'leiden'``.
+        Clustering algorithm; ``None`` uses the route default. ``method='seurat'``: ``'louvain'``
+        (default), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'`` (Seurat algorithms 1-4; Leiden
+        needs leidenalg). ``method='scanpy'``: ``'leiden'`` (default), ``'leiden_leidenalg'``,
+        ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the ``louvain`` package).
     overwrite : default False
         Bool; allow replacing existing graphs, label columns and UMAP of an earlier run.
     inplace : default False
@@ -618,10 +629,13 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     if not isinstance(method, str) or method not in _METHODS:
         raise ValueError(f"method must be 'seurat' or 'scanpy', not {method!r}")
     if method == 'seurat':
-        given = [k for k, v in (('n_neighbors', n_neighbors), ('spread', spread),
-                                ('cluster_method', cluster_method)) if v is not None]
+        given = [k for k, v in (('n_neighbors', n_neighbors), ('spread', spread)) if v is not None]
         if given:
             raise ValueError(f"{', '.join(given)} apply to method='scanpy' only")
+        cluster_method = 'louvain' if cluster_method is None else cluster_method
+        if not isinstance(cluster_method, str) or cluster_method not in _SEURAT_CLUSTER_METHODS:
+            raise ValueError(f"method='seurat' cluster_method must be one of "
+                             f"{list(_SEURAT_CLUSTER_METHODS)}, not {cluster_method!r}")
     min_dist = (0.3 if method == 'seurat' else 0.5) if umap_min_dist is None else umap_min_dist
     if method == 'scanpy':
         return _scanpy_clustering(
@@ -658,12 +672,13 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     candidate = _private_copy(adata)
     build_snn_graph(candidate, reduction=reduction, n_dims=n_dims, k_param=min(20, n - 1),
                     overwrite=overwrite, inplace=True)
-    find_snn_clusters(candidate, graph_key='snn', resolutions=values, algorithm=1,
+    find_snn_clusters(candidate, graph_key='snn', resolutions=values,
+                      algorithm=_SEURAT_CLUSTER_METHODS[cluster_method],
                       random_seed=seed, cluster_prefix=cluster_prefix, overwrite=overwrite,
                       inplace=True)
     run_seurat_umap(candidate, reduction=reduction, dims=n_dims, n_neighbors=min(30, n - 1),
                     min_dist=min_dist, random_seed=seed, overwrite=overwrite, inplace=True)
-    columns = [cluster_column('seurat', 'louvain', v, prefix=cluster_prefix) for v in values]
+    columns = [cluster_column('seurat', cluster_method, v, prefix=cluster_prefix) for v in values]
     identity = columns[-1]
     selected = 'unset'
     if default is not None:
@@ -676,7 +691,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     ScTidyObject(candidate, validate=False).SetIdents(identity, inplace=True)
     config = dict(config_version='1.0', use_rep=use_rep, dims_requested=requested, n_dims=int(n_dims),
                   k_param=int(min(20, n - 1)), resolutions=values, cluster_columns=columns,
-                  algorithm='louvain', random_seed=seed,
+                  algorithm=cluster_method, random_seed=seed,
                   cluster_prefix='unset' if cluster_prefix is None else cluster_prefix,
                   umap_n_neighbors=int(min(30, n - 1)), umap_min_dist=min_dist,
                   default_resolution='unset' if default is None else default,

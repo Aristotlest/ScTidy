@@ -83,8 +83,8 @@ def test_errors_and_inplace():
     assert build_snn_graph(a, reduction='pca', inplace=True) is a
     with pytest.raises(ValueError, match='overwrite'):
         build_snn_graph(a, reduction='pca')
-    with pytest.raises(ValueError, match='Leiden'):
-        find_snn_clusters(a, algorithm=4)
+    with pytest.raises(ValueError, match='4 \\(Leiden\\)'):
+        find_snn_clusters(a, algorithm=5)        # algorithm 4 (Leiden) is valid since 2026-12-08
     with pytest.raises(ValueError, match='resolution <= 1'):
         find_snn_clusters(a, modularity_function=2, resolutions=1.5)
     with pytest.raises(ValueError, match='graph_key'):

@@ -113,7 +113,7 @@ def format_resolution(resolution):
 
 
 #: Seurat ``FindClusters`` algorithm number -> name token (source 'seurat').
-SEURAT_CLUSTER_ALGORITHMS = {1: 'louvain', 2: 'louvain_mlr', 3: 'slm'}
+SEURAT_CLUSTER_ALGORITHMS = {1: 'louvain', 2: 'louvain_mlr', 3: 'slm', 4: 'leiden'}
 
 
 def cluster_column(source, algorithm, resolution, prefix=None):

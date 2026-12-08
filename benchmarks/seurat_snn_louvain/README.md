@@ -13,4 +13,10 @@ cd benchmarks/seurat_snn_louvain   # from the repository root
 "$SCTIDY_RSCRIPT" --vanilla exporter.R fixture   # reference R 4.6.2
 ```
 
+`leiden_exporter.R` adds `FindClusters(algorithm = 4)` labels on the same SNN graphs (resolutions 0.3/0.8/1.5, seeds 0/7): `<ds>_leiden_clusters.tsv` with the default `leiden_method = "leidenbase"` (what `find_snn_clusters(algorithm=4)` reproduces) and `<ds>_leiden_igraph_clusters.tsv` with `leiden_method = "igraph"`, kept for reference only. Versions are in `fixture/leiden_versions.json` (R 4.6.2, Seurat 6.0.1, leidenbase 0.1.37, igraph 2.3.4).
+
+```bash
+"$SCTIDY_RSCRIPT" --vanilla leiden_exporter.R fixture
+```
+
 Checked by `tests/test_sc_snn_clustering_oracle.py`, which skips when the fixture is absent. Versions are recorded in `fixture/versions.json`. The ModularityOptimizer port was transcribed from the Seurat 5.3.0 C++ source. Its identity with the installed Seurat 6.0.1 binary rests on this fixture (regenerated 2026-11-30 under R 4.6.2; every data file is identical to the earlier Seurat 5.4.0 export).

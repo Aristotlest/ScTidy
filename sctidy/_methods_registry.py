@@ -96,7 +96,7 @@ PACKAGE_NAMES = {
     'anndata': 'AnnData', 'scanpy': 'Scanpy', 'umap-learn': 'umap-learn', 'igraph': 'igraph',
     'scvelo': 'scVelo', 'cellrank': 'CellRank', 'gseapy': 'GSEApy', 'pydeseq2': 'PyDESeq2',
     'scikit-learn': 'scikit-learn', 'statsmodels': 'statsmodels', 'xgboost': 'XGBoost',
-    'scikit-misc': 'scikit-misc',
+    'scikit-misc': 'scikit-misc', 'leidenalg': 'leidenalg', 'louvain': 'louvain',
 }
 
 # category -> (sentence opening, backend distributions to name with versions, references)
@@ -510,14 +510,40 @@ HARMONY_R = ('The embedding was integrated across batches with a native port of 
              'RunHarmony', (), ('harmony_korsunsky2019',))
 
 
+# Scanpy-route flavours: cluster_method (batch entry points) or flavor (cluster_leiden/louvain).
+LEIDEN_LEIDENALG = ('Cells were clustered with the Scanpy default Leiden flavour, leidenalg '
+                    'RBConfigurationVertexPartition',
+                    ('scanpy', 'leidenalg'), ())
+LOUVAIN_VTRAAG = ('Cells were clustered with the Scanpy default Louvain flavour, '
+                  'RBConfigurationVertexPartition of the louvain package',
+                  ('scanpy', 'louvain'), ())
+SNN_CLUSTERS_LEIDEN = ('Cells were clustered on the shared-nearest-neighbour graph with a port of '
+                       'Seurat FindClusters Leiden, run with leidenalg on the unweighted graph',
+                       ('leidenalg',), SEURAT)
 # run_samples_clustering(method='scanpy'): sc_clustering.run_clustering route.
-SAMPLES_CLUSTERING_SCANPY = ('Cells were clustered on a Scanpy k-nearest-neighbour graph with the '
-                             'Leiden algorithm over a grid of resolutions, and a UMAP embedding was '
-                             'computed with Scanpy', ('scanpy', 'igraph', 'umap-learn'), ())
-SAMPLES_CLUSTERING_SCANPY_LOUVAIN = ('Cells were clustered on a Scanpy k-nearest-neighbour graph with '
-                                     'igraph multilevel Louvain community detection over a grid of '
-                                     'resolutions, and a UMAP embedding was computed with Scanpy',
-                                     ('scanpy', 'igraph', 'umap-learn'), ())
+_SCANPY_ROUTE = {'leiden': ('the Leiden algorithm', ('scanpy', 'igraph', 'umap-learn')),
+                 'leiden_leidenalg': ('the Leiden algorithm (leidenalg, the Scanpy default flavour)',
+                                      ('scanpy', 'leidenalg', 'umap-learn')),
+                 'louvain': ('igraph multilevel Louvain community detection',
+                             ('scanpy', 'igraph', 'umap-learn')),
+                 'louvain_vtraag': ('the Louvain algorithm of the louvain package (the Scanpy '
+                                    'default vtraag flavour)', ('scanpy', 'louvain', 'umap-learn'))}
+_SEURAT_ROUTE = {'louvain_mlr': 'Louvain with multilevel refinement', 'slm': 'SLM',
+                 'leiden': 'Leiden, with leidenalg'}
+
+
+def _samples_clustering(params):
+    method = params.get('cluster_method')
+    if params.get('method') == 'scanpy':
+        what, packages = _SCANPY_ROUTE.get(method, _SCANPY_ROUTE['leiden'])
+        return (f'Cells were clustered on a Scanpy k-nearest-neighbour graph with {what} over a '
+                'grid of resolutions, and a UMAP embedding was computed with Scanpy', packages, ())
+    if method in _SEURAT_ROUTE:
+        return ('Cells were clustered with ports of Seurat FindNeighbors (shared-nearest-neighbour '
+                f'graph) and FindClusters ({_SEURAT_ROUTE[method]}, over a grid of resolutions), and '
+                'a UMAP embedding was computed following Seurat RunUMAP',
+                ('umap-learn', 'leidenalg') if method == 'leiden' else ('umap-learn',), SEURAT)
+    return None
 
 
 def _flavour_template(category, params):
@@ -534,9 +560,17 @@ def _flavour_template(category, params):
         return HARMONY_R
     if category == 'leiden' and params.get('cluster_method') == 'louvain':
         return TEMPLATES['louvain']  # igraph multilevel Louvain, not Scanpy Leiden
-    if category == 'samples_clustering' and params.get('method') == 'scanpy':
-        return SAMPLES_CLUSTERING_SCANPY_LOUVAIN if params.get('cluster_method') == 'louvain' \
-            else SAMPLES_CLUSTERING_SCANPY
+    if category == 'leiden' and params.get('cluster_method') == 'louvain_vtraag':
+        return LOUVAIN_VTRAAG
+    if category == 'leiden' and (params.get('cluster_method') == 'leiden_leidenalg'
+                                 or params.get('flavor') == 'leidenalg'):
+        return LEIDEN_LEIDENALG
+    if category == 'louvain' and params.get('flavor') == 'vtraag':
+        return LOUVAIN_VTRAAG
+    if category == 'snn_clusters' and params.get('algorithm') == 4:
+        return SNN_CLUSTERS_LEIDEN
+    if category == 'samples_clustering':
+        return _samples_clustering(params)
     return None
 
 # category -> execution parameters (otherwise plumbing) that change the numerical

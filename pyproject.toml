@@ -41,7 +41,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # Feature extras: packages imported only lazily inside the feature's functions.
-scanpy = ["scanpy==1.11.3", "scikit-misc==0.5.2", "umap-learn==0.5.9.post2"]
+# leidenalg: Seurat FindClusters Leiden and scanpy leidenalg flavor; louvain: scanpy vtraag flavor.
+scanpy = ["scanpy==1.11.3", "scikit-misc==0.5.2", "umap-learn==0.5.9.post2", "leidenalg==0.10.2", "louvain==0.8.2"]
 plotting = ["matplotlib==3.10.3", "plotnine==0.15.1", "mizani==0.14.6", "adjustText==1.4.0", "scikit-misc==0.5.2"]
 # de: PyDESeq2 only for Milo run_milo_da(solver='pydeseq2'); the pseudobulk DE routes
 # (method='deseq2') use the built-in native DESeq2 1.54.0 port.

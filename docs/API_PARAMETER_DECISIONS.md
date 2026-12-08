@@ -633,7 +633,8 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Shared arguments keep the Seurat names (`dims`, the resolution grid, `default_resolution`,
   `umap_min_dist`). Defaults that differ by route are `None` in the signature and resolved per
   route: `umap_min_dist` 0.3 / 0.5. `n_neighbors` (15), `spread` (1.0) and `cluster_method`
-  ('leiden') belong to the scanpy route and raise with `method='seurat'` instead of being ignored.
+  ('leiden') belong to the scanpy route and raise with `method='seurat'` instead of being ignored
+  (`cluster_method` was extended to both routes the same day, see below).
 - Both routes use `random_seed=42` (user decision); `run_clustering` itself keeps its default 0.
 - Both routes set the active identity the same way (last resolution or `default_resolution`; a
   value matching none warns) and record `method` in
@@ -641,6 +642,31 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   one of its own label columns is the active identity; with `overwrite=True` the wrapper clears that
   stale identity on its private copy first.
 - `run_clustering` and `ScTidyObject.RunClustering` are unchanged.
+
+### `cluster_method` on both `run_samples_clustering` routes (2026-12-08, user request)
+
+- `cluster_method` applies to both routes; `None` resolves to the route default. `method='seurat'`:
+  `'louvain'` (default, as in the R script), `'louvain_mlr'`, `'slm'`, `'leiden'`, mapped to
+  `find_snn_clusters(algorithm=1..4)`. `method='scanpy'`: `'leiden'` (default), `'leiden_leidenalg'`,
+  `'louvain'`, `'louvain_vtraag'`. A name valid for one route only raises on the other route
+  (`'leiden'` exists on both and means each route's own Leiden). Columns are
+  `seurat_<cluster_method>_res_<r>` and `scanpy_<cluster_method>_res_<r>`.
+- `find_snn_clusters(algorithm=4)` is new: Seurat `RunLeiden` with the default
+  `leiden_method='leidenbase'`. Seurat passes the SNN graph to leidenbase as a directed graph without
+  edge weights, so the port does the same with leidenalg (the C++ code leidenbase wraps); seed 0 is
+  treated as 1 as in leidenbase. Labels equal Seurat 6.0.1 on the oracle fixture (12/12 cases), and
+  weighted Leiden would differ on the hard dataset. `modularity_function=2` raises with algorithm 4.
+- The scanpy route gained scanpy's own default flavors as new names, leaving `'leiden'`/`'louvain'`
+  (igraph) unchanged: `cluster_leiden(flavor='leidenalg')` (leidenalg RBConfiguration, weighted,
+  directed, `n_iterations=-1`) and `cluster_louvain(flavor='vtraag')` (louvain package,
+  RBConfiguration, unweighted, directed). Both equal a direct `sc.tl.leiden()` / `sc.tl.louvain()` call
+  with scanpy defaults (tested); their seed must be at most 2**31-1 (C int). `cluster_leiden_multiresolution`
+  and `run_clustering` take the same four `cluster_method` names. scanpy's `flavor='rapids'` (GPU,
+  deprecated in scanpy) is not exposed.
+- Dependencies (user authorisation): `leidenalg==0.10.2` and `louvain==0.8.2` joined the `scanpy`
+  extra. louvain is source-only on PyPI and imports `pkg_resources`, absent from setuptools 84; ScTidy
+  imports it under a minimal stand-in that is removed afterwards instead of pinning an older
+  setuptools.
 
 ### `remove_ambient_rna` on a `ScTidyDict` (2026-12-08, user request)
 

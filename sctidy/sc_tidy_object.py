@@ -1792,8 +1792,10 @@ class ScTidyObject:
         neighbors_key : default 'neighbors'
             Name of the neighbours graph family to write.
         cluster_method : default 'leiden'
-            ``'leiden'`` (igraph Leiden) or ``'louvain'`` (igraph multilevel Louvain,
-            ``cluster_louvain``).
+            ``'leiden'`` (igraph Leiden), ``'leiden_leidenalg'`` (scanpy's default leidenalg
+            flavor), ``'louvain'`` (igraph multilevel Louvain, ``cluster_louvain``) or
+            ``'louvain_vtraag'`` (scanpy's default vtraag flavor); the last two of these need a
+            seed <= 2**31-1.
         cluster_prefix : default None
             Optional prefix prepended to label columns (``'harmony'`` gives
             ``harmony_scanpy_leiden_res_0_8``).
@@ -3936,9 +3938,11 @@ class ScTidyObject:
     def FindClustersSNN(self, *, graph_key='snn', resolutions=0.8, algorithm=1,
                         modularity_function=1, n_start=10, n_iter=10, random_seed=0,
                         group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False):
-        """Exact port of Seurat's ``FindClusters`` modularity optimiser followed by
-        ``GroupSingletons``; for the same SNN graph and seed the labels equal Seurat's. Leiden
-        (algorithm 4) is not ported. Columns are named ``seurat_<algorithm>_res_<r>`` (e.g.
+        """Exact port of Seurat's ``FindClusters`` modularity optimiser (algorithms 1-3)
+        followed by ``GroupSingletons``; for the same SNN graph and seed the labels equal
+        Seurat's. Algorithm 4 (Leiden) follows Seurat ``RunLeiden`` with its default
+        ``leiden_method='leidenbase'`` (leidenalg on the directed, unweighted SNN graph; equal
+        to Seurat 6.0.1 on the oracle fixture). Columns are named ``seurat_<algorithm>_res_<r>`` (e.g.
         ``seurat_louvain_res_0_8``); ``seurat_clusters`` is not written. Single-cell data only.
 
         Method form of ``sctidy.sc_snn_clustering.find_snn_clusters`` applied to this object.
@@ -3951,7 +3955,9 @@ class ScTidyObject:
         resolutions : default 0.8
             Positive number or nonempty sequence of unique positive numbers; one obs column each.
         algorithm : default 1
-            ``1`` Louvain, ``2`` Louvain with multilevel refinement, ``3`` SLM.
+            ``1`` Louvain, ``2`` Louvain with multilevel refinement, ``3`` SLM, ``4`` Leiden (SNN
+            weights unused, as in Seurat; ``modularity_function`` must be 1 and ``n_start`` does
+            not apply; needs leidenalg, in the ``scanpy`` extra).
         modularity_function : default 1
             ``1`` standard or ``2`` alternative modularity (requires resolution <= 1).
         n_start : default 10
