@@ -1095,6 +1095,7 @@ def _neighbor_result(neighbors):
     return idx, cells, lms
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared',
                            scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None):

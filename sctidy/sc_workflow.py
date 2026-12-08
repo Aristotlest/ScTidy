@@ -24,6 +24,7 @@ from sctidy._threads import single_threaded
 from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
+from sctidy._boundary import sctidy_io
 
 __all__ = ['run_samples_integration', 'run_samples_clustering']
 
@@ -175,6 +176,7 @@ def _record(candidate, name, config):
     candidate.uns = uns
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-',
                             variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False,
@@ -528,6 +530,7 @@ _SEURAT_CLUSTER_METHODS = {'louvain': 1, 'louvain_mlr': 2, 'slm': 3, 'leiden': 4
 _SCANPY_CLUSTER_METHODS = ('leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag')
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30,
                            resolutions=None, resolution_start=0.1, resolution_end=0.9,

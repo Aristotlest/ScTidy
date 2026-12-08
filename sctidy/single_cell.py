@@ -16,6 +16,7 @@ from scipy import sparse
 from sctidy.tidy_table import _copy_metadata  # noqa: F401  (shared pandas-only helper)
 from sctidy.tidy_table import _metadata_columns as _columns  # noqa: F401  (shared; re-exported)
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 class Expression(NamedTuple):
@@ -132,6 +133,7 @@ def _axis_table(adata, axis, columns):
     return _table(result.reset_index(drop=True))
 
 
+@sctidy_io(wrap='input')
 def get_metadata(adata, *, columns=None):
     """Returns cell metadata as a detached DataFrame with an ``obs_id`` first column and a default
     integer index.
@@ -139,7 +141,7 @@ def get_metadata(adata, *, columns=None):
     Parameters
     ----------
     adata : required
-        Native AnnData; ``obs`` must not contain a column named ``obs_id``.
+        AnnData or ``ScTidyObject``; ``obs`` must not contain a column named ``obs_id``.
     columns : default None
         Unique existing obs column names; ``None`` returns all.
 
@@ -155,6 +157,7 @@ def get_metadata(adata, *, columns=None):
     return _axis_table(adata, 'obs', columns)
 
 
+@sctidy_io(wrap='input')
 def get_features(adata, *, columns=None):
     """Returns feature metadata as a detached DataFrame with a ``feature_id`` first column and a
     default integer index.
@@ -162,7 +165,7 @@ def get_features(adata, *, columns=None):
     Parameters
     ----------
     adata : required
-        Native AnnData; ``var`` must not contain a column named ``feature_id``.
+        AnnData or ``ScTidyObject``; ``var`` must not contain a column named ``feature_id``.
     columns : default None
         Unique existing var column names; ``None`` returns all.
 
@@ -197,6 +200,7 @@ def _embedding(adata, key):
     return result
 
 
+@sctidy_io(wrap='input')
 def get_embedding(adata, key):
     """Returns an obsm embedding as a table aligned to obs IDs. ndarray columns are named ``<key>:1``,
     ``<key>:2``, ...; DataFrame embeddings keep their column names and must be indexed by
@@ -205,7 +209,7 @@ def get_embedding(adata, key):
     Parameters
     ----------
     adata : required
-        Native AnnData.
+        AnnData or ``ScTidyObject``.
     key : required
         Exact existing obsm key (e.g. ``'X_umap'``) holding a 2-D ndarray or DataFrame.
 
@@ -224,6 +228,7 @@ def get_embedding(adata, key):
     return _table(result.reset_index(drop=True))
 
 
+@sctidy_io(wrap='input')
 def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
                    order='original', copy=True):
     """Return matrix + axes; never infer biological meaning or gene symbols.
@@ -231,7 +236,7 @@ def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
     Parameters
     ----------
     adata : required
-        Native AnnData.
+        AnnData or ``ScTidyObject``.
     source : required
         ``'X'``, an existing ``'layer:<key>'``, or ``'raw'`` (uses the raw feature axis).
     obs_ids : default None
@@ -277,6 +282,7 @@ def get_expression(adata, *, source, obs_ids=None, feature_ids=None,
     return Expression(selected, adata.obs_names[oi].copy(), features[fi].copy())
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
                embeddings=None, max_values=1000000, format='pandas'):
@@ -285,7 +291,7 @@ def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
     Parameters
     ----------
     adata : required
-        Native AnnData.
+        AnnData or ``ScTidyObject``.
     obs_columns : default None
         Obs columns to include as ``obs:<name>``; ``None`` includes no metadata.
     feature_ids : default None
@@ -347,6 +353,7 @@ def fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None,
     return table
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def subset(adata, *, obs_ids=None, feature_ids=None):
     """Returns an independent AnnData restricted to the given IDs, keeping complete categorical levels
@@ -356,7 +363,7 @@ def subset(adata, *, obs_ids=None, feature_ids=None):
     Parameters
     ----------
     adata : required
-        Native AnnData.
+        AnnData or ``ScTidyObject``.
     obs_ids : default None
         Nonempty unique existing obs IDs; ``None`` keeps all (original order).
     feature_ids : default None
@@ -364,7 +371,7 @@ def subset(adata, *, obs_ids=None, feature_ids=None):
 
     Returns
     -------
-    New ``AnnData``.
+    New object of the input type (``AnnData`` or ``ScTidyObject``).
 
     Examples
     --------
@@ -460,6 +467,7 @@ def _updated_column(old, incoming, index):
     return result
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False,
                  allow_partial=False, inplace=False):
@@ -468,7 +476,7 @@ def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=Fa
     Parameters
     ----------
     adata : required
-        Native AnnData (backed objects rejected; views require ``inplace=False``).
+        AnnData or ``ScTidyObject`` (backed objects rejected; views require ``inplace=False``).
     table : required
         ``pandas.DataFrame`` containing ``id_column`` with unique IDs that all exist in obs_names.
     columns : default None
@@ -485,7 +493,8 @@ def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=Fa
 
     Returns
     -------
-    ``AnnData`` with updated ``obs`` (a copy unless ``inplace=True``).
+    Object of the input type (``AnnData`` or ``ScTidyObject``) with updated ``obs`` (a copy unless
+    ``inplace=True``).
 
     Examples
     --------
@@ -526,6 +535,7 @@ def set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=Fa
     return target
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
                     unmapped='error', inplace=False):
@@ -535,7 +545,7 @@ def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
     Parameters
     ----------
     adata : required
-        Native AnnData.
+        AnnData or ``ScTidyObject``.
     groupby : required
         Existing obs column whose values are looked up.
     mapping : required
@@ -553,7 +563,8 @@ def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
 
     Returns
     -------
-    ``AnnData`` with the annotation column (a copy unless ``inplace=True``).
+    Object of the input type (``AnnData`` or ``ScTidyObject``) with the annotation column (a copy
+    unless ``inplace=True``).
 
     Examples
     --------
@@ -586,6 +597,7 @@ def map_annotations(adata, *, groupby, mapping, column, overwrite=False,
                         columns=[column], overwrite=overwrite, inplace=not (copy))
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False):
     """Copies obs columns from a child (e.g. a subset) back to the parent by cell ID; parent cells
@@ -594,9 +606,9 @@ def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=Fal
     Parameters
     ----------
     parent : required
-        Native AnnData receiving the columns.
+        AnnData or ``ScTidyObject`` receiving the columns.
     child : required
-        Native AnnData whose obs IDs are a subset of the parent's.
+        AnnData or ``ScTidyObject`` whose obs IDs are a subset of the parent's.
     columns : required
         Unique existing child obs columns to transfer.
     overwrite : default False
@@ -606,7 +618,8 @@ def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=Fal
 
     Returns
     -------
-    Parent ``AnnData`` with the transferred columns (a copy unless ``inplace=True``).
+    Parent of the input type (``AnnData`` or ``ScTidyObject``) with the transferred columns (a copy
+    unless ``inplace=True``).
 
     Examples
     --------

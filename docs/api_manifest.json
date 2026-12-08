@@ -64,7 +64,7 @@
       "unwrap_sctidy": "value, wrappers=None",
       "plain_dicts": "value",
       "to_sctidy": "value, wrappers=None",
-      "sctidy_io": "function=None, *, unwrap=True"
+      "sctidy_io": "function=None, *, unwrap=True, wrap='always'"
     },
     "private": [
       "_types",
@@ -72,6 +72,7 @@
       "_NoWrapper",
       "_unwrap",
       "_convert",
+      "_has_sctidy",
       "_boundary_args"
     ],
     "internal_from_imports": {
@@ -86,7 +87,7 @@
       "unwrap_sctidy": "unwrap_sctidy(value, wrappers=None)",
       "plain_dicts": "plain_dicts(value)",
       "to_sctidy": "to_sctidy(value, wrappers=None)",
-      "sctidy_io": "sctidy_io(function=None, *, unwrap=True)"
+      "sctidy_io": "sctidy_io(function=None, *, unwrap=True, wrap='always')"
     }
   },
   "_cellchat_native": {
@@ -2182,6 +2183,9 @@
         "neighbors_graph_type",
         "qc_assay",
         "record_cluster_columns"
+      ],
+      "_boundary": [
+        "sctidy_io"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES"
@@ -4658,6 +4662,9 @@
       "_group_value"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7612,6 +7619,9 @@
         "cluster_column",
         "resolve_reduction"
       ],
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_checks": [
         "_warn_user"
       ],
@@ -7783,6 +7793,9 @@
       "_finish_write"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
       "_threads": [
         "single_threaded"
       ],

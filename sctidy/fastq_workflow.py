@@ -520,6 +520,7 @@ def plan_cellranger_workflow(
     return p
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def execute_cellranger_workflow(plan, *, run=False):
     """Execute a canonical Cell Ranger count plan; run=False returns the plan unchanged.
@@ -754,6 +755,7 @@ def _private_write_h5ad(a, dest, *, overwrite=False):
             os.unlink(tmp)
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def fastq_to_h5ad(
     sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs

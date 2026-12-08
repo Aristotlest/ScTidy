@@ -14,6 +14,7 @@ from sctidy.sc_features import _memory_only
 from sctidy.single_cell import set_metadata, _validate
 from sctidy.sample_analysis import _strings
 from sctidy._threads import single_threaded
+from sctidy._boundary import sctidy_io
 
 
 def _mapping(value, label):
@@ -53,6 +54,7 @@ def _group_value(value):
     return '<NA>' if pd.isna(value) else value
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def annotate_clusters(data, cluster_column, cluster_annotations, *,
                              annotation_column='cell_type', unmatched_value='original',
@@ -123,6 +125,7 @@ def annotate_clusters(data, cluster_column, cluster_annotations, *,
 
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
                           unmapped='uncertain', uncertain_label='Uncertain',

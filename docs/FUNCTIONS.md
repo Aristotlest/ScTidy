@@ -7564,7 +7564,7 @@ Returns cell metadata as a detached DataFrame with an `obs_id` first column and 
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData; `obs` must not contain a column named `obs_id`. |
+| `adata` | — | AnnData or `ScTidyObject`; `obs` must not contain a column named `obs_id`. |
 | `columns` | `None` | Unique existing obs column names; `None` returns all. |
 
 **Returns:** `pandas.DataFrame` with `obs_id` plus the requested columns.
@@ -7586,7 +7586,7 @@ Returns feature metadata as a detached DataFrame with a `feature_id` first colum
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData; `var` must not contain a column named `feature_id`. |
+| `adata` | — | AnnData or `ScTidyObject`; `var` must not contain a column named `feature_id`. |
 | `columns` | `None` | Unique existing var column names; `None` returns all. |
 
 **Returns:** `pandas.DataFrame` with `feature_id` plus the requested columns.
@@ -7608,7 +7608,7 @@ Returns an obsm embedding as a table aligned to obs IDs. ndarray columns are nam
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData. |
+| `adata` | — | AnnData or `ScTidyObject`. |
 | `key` | — | Exact existing obsm key (e.g. `'X_umap'`) holding a 2-D ndarray or DataFrame. |
 
 **Returns:** `pandas.DataFrame` with `obs_id` followed by the embedding columns.
@@ -7630,7 +7630,7 @@ Returns a selected expression matrix with its axes; sparse storage is kept (neve
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData. |
+| `adata` | — | AnnData or `ScTidyObject`. |
 | `source` | — | `'X'`, an existing `'layer:<key>'`, or `'raw'` (uses the raw feature axis). |
 | `obs_ids` | `None` | Nonempty unique existing obs IDs; `None` selects all. |
 | `feature_ids` | `None` | Nonempty unique existing feature IDs of the source; `None` selects all. |
@@ -7656,7 +7656,7 @@ Combines explicitly requested metadata, expression and embedding columns into on
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData. |
+| `adata` | — | AnnData or `ScTidyObject`. |
 | `obs_columns` | `None` | Obs columns to include as `obs:<name>`; `None` includes no metadata. |
 | `feature_ids` | `None` | Nonempty unique feature IDs to include as `gene:<id>`; requires `source`. |
 | `source` | `None` | Expression source for `feature_ids` (`'X'`, `'layer:<key>'` or `'raw'`). |
@@ -7683,11 +7683,11 @@ Returns an independent AnnData restricted to the given IDs, keeping complete cat
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData. |
+| `adata` | — | AnnData or `ScTidyObject`. |
 | `obs_ids` | `None` | Nonempty unique existing obs IDs; `None` keeps all (original order). |
 | `feature_ids` | `None` | Nonempty unique existing var IDs; `None` keeps all (original order). |
 
-**Returns:** New `AnnData`.
+**Returns:** New object of the input type (`AnnData` or `ScTidyObject`).
 
 **Example:**
 
@@ -7706,7 +7706,7 @@ Joins a table into `obs` by ID after validating every column, then commits one n
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData (backed objects rejected; views require `inplace=False`). |
+| `adata` | — | AnnData or `ScTidyObject` (backed objects rejected; views require `inplace=False`). |
 | `table` | — | `pandas.DataFrame` containing `id_column` with unique IDs that all exist in obs_names. |
 | `columns` | `None` | Table columns to write; `None` writes all except `id_column`. |
 | `id_column` | `'obs_id'` | Nonempty name of the ID column in `table`; must not be an obs column. |
@@ -7714,7 +7714,7 @@ Joins a table into `obs` by ID after validating every column, then commits one n
 | `allow_partial` | `False` | Allow a table covering only some cells; uncovered cells keep old values or get missing values. |
 | `inplace` | `False` | Modify `adata` instead of returning a copy. |
 
-**Returns:** `AnnData` with updated `obs` (a copy unless `inplace=True`).
+**Returns:** Object of the input type (`AnnData` or `ScTidyObject`) with updated `obs` (a copy unless `inplace=True`).
 
 **Example:**
 
@@ -7733,7 +7733,7 @@ Maps group labels (e.g. cluster IDs) to annotations through a dict and writes th
 
 | Parameter | Default | Description |
 |---|---|---|
-| `adata` | — | Native AnnData. |
+| `adata` | — | AnnData or `ScTidyObject`. |
 | `groupby` | — | Existing obs column whose values are looked up. |
 | `mapping` | — | Mapping from group value to annotation; missing-value (NA) keys are not allowed (groups absent from the mapping follow `unmapped`). |
 | `column` | — | Nonempty output obs column name other than `obs_id`. |
@@ -7741,7 +7741,7 @@ Maps group labels (e.g. cluster IDs) to annotations through a dict and writes th
 | `unmapped` | `'error'` | Policy for unmapped or missing groups: `'error'`, `'na'` (missing value) or `'keep'` (keep the original value; missing stays missing). |
 | `inplace` | `False` | Modify `adata` instead of returning a copy. |
 
-**Returns:** `AnnData` with the annotation column (a copy unless `inplace=True`).
+**Returns:** Object of the input type (`AnnData` or `ScTidyObject`) with the annotation column (a copy unless `inplace=True`).
 
 **Example:**
 
@@ -7760,13 +7760,13 @@ Copies obs columns from a child (e.g. a subset) back to the parent by cell ID; p
 
 | Parameter | Default | Description |
 |---|---|---|
-| `parent` | — | Native AnnData receiving the columns. |
-| `child` | — | Native AnnData whose obs IDs are a subset of the parent's. |
+| `parent` | — | AnnData or `ScTidyObject` receiving the columns. |
+| `child` | — | AnnData or `ScTidyObject` whose obs IDs are a subset of the parent's. |
 | `columns` | — | Unique existing child obs columns to transfer. |
 | `overwrite` | `False` | Allow replacing existing parent columns. |
 | `inplace` | `False` | Modify `parent` instead of returning a copy. |
 
-**Returns:** Parent `AnnData` with the transferred columns (a copy unless `inplace=True`).
+**Returns:** Parent of the input type (`AnnData` or `ScTidyObject`) with the transferred columns (a copy unless `inplace=True`).
 
 **Example:**
 

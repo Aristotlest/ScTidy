@@ -71,7 +71,8 @@ def test_plan_pairs_many_lanes_count_only_and_no_writes(tmp_path):
     assert set(p['tools'])=={'cellranger'}
     assert not {'gtf','repeat_mask','loom_dir','samtools_threads','samtools_memory_mb','velocity_enabled'} & set(p)
     assert not out.exists() and 'shell' not in p
-    assert execute_cellranger_workflow(p) is p
+    same = execute_cellranger_workflow(p)
+    assert same == p and type(same).__name__ == 'ScTidyDict'
 
 
 def test_bad_prefix_and_legacy_names_rejected(tmp_path):

@@ -57,6 +57,7 @@ from scipy import sparse
 from sctidy._api_utils import cluster_column, qc_assay, data_type_of, record_cluster_columns
 from sctidy._api_utils import neighbors_graph_type, graph_reduction
 from sctidy._threads import SKIP_PACKAGE_FRAMES
+from sctidy._boundary import sctidy_io
 
 __all__ = ['standardize_column_names', 'ColumnsRenamedWarning']
 
@@ -440,6 +441,7 @@ def _warn(reports, semantic=True):
     warnings.warn(message, ColumnsRenamedWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
 
 
+@sctidy_io(wrap='input')
 def standardize_column_names(data, *, default_assay=None):
     """Return a copy of ``data`` with metadata columns renamed to ScTidy names.
 

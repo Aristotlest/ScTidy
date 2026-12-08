@@ -122,7 +122,10 @@ def _convert(value, adata_cls, wrapper_cls, wrappers):
     return value
 
 
-def sctidy_io(function=None, *, unwrap=True):
+_WRAP_MODES = ('always', 'input')
+
+
+def sctidy_io(function=None, *, unwrap=True, wrap='always'):
     """Decorator: ScTidy types at the user boundary, native objects inside (see module doc).
 
     Apply it outermost (above ``single_threaded``) so that the caller seen here is
@@ -130,20 +133,47 @@ def sctidy_io(function=None, *, unwrap=True):
     replaces a wrapper's AnnData in place (``filter_qc(inplace=True)``): its
     ``ScTidyObject`` arguments are passed through unchanged (``ScTidyDict``
     arguments still become plain dicts) and only the result is converted.
+
+    ``wrap='input'`` keeps the shape of the input: ScTidy inputs are accepted and
+    the result is converted only when an argument held a ``ScTidyObject`` or
+    ``ScTidyDict``; an all-native call (AnnData, dict, DataFrame) gets the native
+    result back, from any caller. Used for AnnData-native accessors and editors
+    whose AnnData -> AnnData contract is public.
     """
+    if wrap not in _WRAP_MODES:
+        raise ValueError(f'wrap must be one of {_WRAP_MODES}')
     if function is None:
-        return lambda f: sctidy_io(f, unwrap=unwrap)
+        return lambda f: sctidy_io(f, unwrap=unwrap, wrap=wrap)
 
     @wraps(function)
     def wrapper(*args, **kwargs):
         wrappers = {}
+        tidy = wrap == 'input' and (_has_sctidy(args) or _has_sctidy(kwargs))
         args = _boundary_args(args, wrappers, unwrap)
         kwargs = _boundary_args(kwargs, wrappers, unwrap)
-        if not wrappers and _from_package(sys._getframe(1)):
+        if wrap == 'input':
+            if not tidy:
+                return function(*args, **kwargs)    # native in -> native out
+        elif not wrappers and _from_package(sys._getframe(1)):
             return function(*args, **kwargs)        # internal call on native objects
         return to_sctidy(function(*args, **kwargs), wrappers)
     wrapper._sctidy_io = True
     return wrapper
+
+
+def _has_sctidy(value):
+    """True when ``value`` is, or holds in a dict/list/tuple, a ScTidyObject or ScTidyDict."""
+    _, wrapper_cls = _types()
+    if wrapper_cls is not None and isinstance(value, wrapper_cls):
+        return True
+    kind = type(value)
+    if kind is ScTidyDict:
+        return True
+    if kind is dict:
+        return any(_has_sctidy(v) for v in value.values())
+    if kind is list or kind is tuple:
+        return any(_has_sctidy(v) for v in value)
+    return False
 
 
 def _boundary_args(value, wrappers, unwrap):

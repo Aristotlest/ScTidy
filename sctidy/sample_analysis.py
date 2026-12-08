@@ -237,6 +237,7 @@ def _counts(adata, source, *, copy=True):
     return sparse.csr_matrix(matrix.astype(np.int64, copy=copy)), _copy_metadata(var)
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None,
                          groups=None, min_cells=1, missing='error'):

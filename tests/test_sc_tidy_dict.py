@@ -121,6 +121,44 @@ def test_package_call_with_a_wrapper_is_converted():
     assert isinstance(namespace['result']['obj'], ScTidyObject) and namespace['same'] is obj
 
 
+@sctidy_io(wrap='input')
+def _keep_shape(data, *, inplace=False):
+    assert isinstance(data, (ad.AnnData, dict))  # the body only ever sees native objects
+    if isinstance(data, dict):
+        return {k: v[:1].copy() for k, v in data.items()}
+    if inplace:
+        data.obs['flag'] = True
+        return data
+    return data[:2].copy()
+
+
+def test_wrap_input_keeps_native_calls_native():
+    a = _adata()
+    out = _keep_shape(a)
+    assert type(out) is ad.AnnData and out.n_obs == 2
+    assert _keep_shape(a, inplace=True) is a
+    out = _keep_shape({'s1': _adata(), 's2': _adata(2)})
+    assert type(out) is dict and all(type(v) is ad.AnnData for v in out.values())
+
+
+def test_wrap_input_returns_wrappers_for_sctidy_inputs():
+    obj = ScTidyObject(_adata())
+    out = _keep_shape(obj)
+    assert isinstance(out, ScTidyObject) and out.n_obs == 2
+    assert _keep_shape(obj, inplace=True) is obj and obj.obs['flag'].all()
+    samples = ScTidyDict(s1=ScTidyObject(_adata()), s2=ScTidyObject(_adata(2)))
+    out = _keep_shape(samples)
+    assert type(out) is ScTidyDict and list(out) == ['s1', 's2']
+    assert all(isinstance(v, ScTidyObject) and v.n_obs == 1 for v in out.values())
+    mixed = _keep_shape({'s1': ScTidyObject(_adata()), 's2': _adata(2)})
+    assert type(mixed) is ScTidyDict and all(isinstance(v, ScTidyObject) for v in mixed.values())
+
+
+def test_wrap_input_rejects_unknown_modes():
+    with pytest.raises(ValueError, match='wrap must be one of'):
+        sctidy_io(wrap='never')
+
+
 def test_caller_scope_skips_the_boundary_frame():
     @sctidy_io
     def env_of_caller(df):
