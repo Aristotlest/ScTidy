@@ -33,6 +33,7 @@ from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_mean, r_quantile7
 from sctidy._boundary import sctidy_io
+from sctidy._checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
 
 NICHENETR_VERSION = '2.2.1.1'
 NICHENETR_COMMIT = '66f90d5'
@@ -71,12 +72,6 @@ def _intersect(x, y):
     """R ``intersect(x, y)``: unique elements of ``x`` that occur in ``y``."""
     ys = set(y)
     return [v for v in _unique(x) if v in ys]
-
-
-def _positive_int(value, name):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < 1:
-        raise ValueError(f'{name} must be a positive integer')
-    return int(value)
 
 
 def _fraction(value, name):

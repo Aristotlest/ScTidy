@@ -23,6 +23,7 @@ import numpy as np
 from scipy import sparse
 
 from sctidy._threads import single_threaded
+from sctidy._checks import _bool_flag as _flag, _integral_at_least as _int  # noqa: F401  (shared helper)
 
 __all__ = ['run_sctransform']
 
@@ -36,18 +37,6 @@ _CHUNK_ARRAYS = 8
 _VAR_SUFFIXES = ('modeled', 'step1', 'detection_rate', 'gmean', 'amean', 'variance',
                  'residual_mean', 'residual_variance', 'theta', 'intercept', 'log_umi',
                  'variable', 'variable_rank')
-
-
-def _int(value, name, low=1):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < low:
-        raise ValueError(f'{name} must be an integer >= {low}')
-    return int(value)
-
-
-def _flag(value, name):
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValueError(f'{name} must be bool')
-    return bool(value)
 
 
 def _r_median(values):

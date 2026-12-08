@@ -827,6 +827,24 @@ Step 1a moved private helpers that made lower layers import from higher ones. Ea
 
 `sample_analysis`, `_glmgampoi_overdisp`, `_glmgampoi_122` and the `_sct_*` modules are assigned to analysis: they are platform-independent models used by both single cell and spatial.
 
+Step 1b merged private helpers whose arguments and body were identical in several modules (checked on the AST). Each module now imports the shared copy under its old private name; error types, messages and return values are unchanged (`tests/test_shared_checks.py`):
+
+| Shared helper | Replaces the identical copies in |
+| --- | --- |
+| `_checks._python_bool` | `_bool` of sc_ambient_workflow, sc_cnv, sc_milo, sc_snn_clustering |
+| `_checks._positive_integral` | `_positive_int` of sc_cnv, sc_nichenet, sc_regulon_heatmap, ucell_scoring |
+| `_checks._positive_python_int` | `_positive_int` of gsva_analysis, preranked_gsea |
+| `_checks._integral_at_least` | `_int` of fgsea_gsea, sc_sctransform |
+| `_checks._bool_flag` / `_checks._r_logical_flag` | `_flag` of sc_sample_density, sc_sctransform / pseudotime_composition_plotting, sc_regulon_evidence |
+| `_checks._whole_number` | `_whole` of sc_regulon_auc_plotting, sc_regulon_module_plotting |
+| `_checks._source_spec` / `_checks._is_source_name` | `_source` of sc_cnv, spatial_banksy / `_source_name` of sc_input, sc_qc |
+| `_checks._warn_user` | `_warn` of _fastmnn_core, sc_ambient_workflow, sc_seurat_integration, sc_workflow |
+| `single_cell._writable_object`, `single_cell._finish_write` | `_object` of sc_cnv, ucell_scoring; `_finish` of sc_cnv, sc_milo, sc_slingshot |
+| `fastq_resources._reference_bytes` | fastq_workflow, spatial_fastq |
+| `_deseq2_size_factors._libm`, `spatial_banksy._coordinates` | _deseq2_dispersion; spatial_niche |
+
+Same-named checks that differ in behaviour were not merged, because merging would change accepted inputs or exception types: `_ids` (8 versions: empty input, blank strings, uniqueness and return type differ), `_real` (14), `_bool` (5: `np.bool_` acceptance, TypeError vs ValueError, return value), `_positive_int` (8, incl. `minimum`/`maximum` variants), `_strings` (5). Unifying them is a behaviour change and needs a separate decision.
+
 Output shape rule for later steps (not yet applied to every function): one object in -> the same object type out; a `ScTidyDict` of samples in -> a `ScTidyDict` with the same keys and order; several results -> one `ScTidyDict` keyed by result name (samples inside each result); DataFrames and figures are returned as they are.
 
 ## Current parameters per module (AST)

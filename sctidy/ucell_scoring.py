@@ -8,31 +8,11 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate, get_expression
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, get_expression
 from sctidy._threads import require_single_thread, single_threaded
 from sctidy._boundary import sctidy_io
-
-
-def _object(data, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
-    if type(inplace) is not bool:
-        raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, ScTidyObject)
-    a = data.adata if wrapped else data
-    if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
-    _validate(a)
-    if a.isbacked:
-        raise ValueError('backed writes rejected; explicitly call to_memory() first')
-    if inplace and a.is_view:
-        raise ValueError('view inplace writes rejected')
-    return a, wrapped
-
-
-def _positive_int(value, name):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < 1:
-        raise ValueError(f'{name} must be a positive integer')
-    return int(value)
+from sctidy._checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
+from sctidy.single_cell import _writable_object as _object  # noqa: F401  (shared helper)
 
 
 def _signatures(signatures):

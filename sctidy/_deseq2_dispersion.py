@@ -33,6 +33,7 @@ import numpy as np
 
 from sctidy._r_random import _RUnif
 from sctidy._r_stats import r_mean, r_sum
+from sctidy._deseq2_size_factors import _libm  # noqa: F401  (shared helper)
 
 __all__ = []
 
@@ -42,11 +43,6 @@ MIN_DISP = 1e-8
 # ---------------------------------------------------------------------------
 # C library scalar functions (glibc, through Python ``math``), applied as R does.
 # ---------------------------------------------------------------------------
-def _libm(values, fn):
-    values = np.asarray(values, dtype=float)
-    uniq, inverse = np.unique(values, return_inverse=True)
-    mapped = np.fromiter((fn(float(v)) for v in uniq), dtype=float, count=len(uniq))
-    return mapped[inverse].reshape(values.shape)
 
 
 def _r_median(values):

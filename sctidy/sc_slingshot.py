@@ -31,9 +31,10 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate
+from sctidy.single_cell import _validate
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
+from sctidy.single_cell import _finish_write as _finish  # noqa: F401  (shared helper)
 
 __all__ = ['run_slingshot']
 
@@ -56,19 +57,6 @@ def _object(data, inplace):
     if inplace and a.is_view:
         raise ValueError('view inplace writes rejected')
     return a, wrapped
-
-
-def _finish(data, a, wrapped, inplace, write):
-    """Write results into the input (inplace) or a detached same-type copy."""
-    from sctidy.sc_tidy_object import ScTidyObject
-    target = a if inplace else a.copy()
-    if not inplace:
-        _detach_target_metadata(target)
-        target.obs = _copy_metadata(a.obs)
-    write(target)
-    if wrapped:
-        return data if inplace else ScTidyObject(target, validate=False)
-    return target
 
 
 def _storage_keys(key_added):

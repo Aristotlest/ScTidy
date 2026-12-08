@@ -146,6 +146,10 @@ Responsibilities by module: pipeline does lexing/AST lowering; interactive handl
 | `_axes_labels` | visualization |
 | `_continuous` | visualization |
 
+## Shared checks
+
+`_checks` (core) holds small argument checks that several modules had copied verbatim; the modules import them under their old private names. Checks that differ between modules stay local. See "Module layers and shared helpers" in [API_PARAMETER_DECISIONS.md](API_PARAMETER_DECISIONS.md).
+
 ## Potential coupling (not moved for now)
 
 paired imports `_positive/_label/_STATS` from differential_expression and does not call the old independent DE model. Both interfaces call the built-in native DESeq2 1.54.0 port (`sctidy._vendor.deseq2`) through `_fit_deseq2`.

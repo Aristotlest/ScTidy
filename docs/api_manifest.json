@@ -194,6 +194,27 @@
       "call": "call(*, cpdb_file_path, meta, counts, counts_data, iterations=1000, threshold=0.1, threads=1, debug_seed=-1, result_precision=3, pvalue=0.05, separator='|')"
     }
   },
+  "_checks": {
+    "public": {},
+    "private": [
+      "_python_bool",
+      "_positive_integral",
+      "_positive_python_int",
+      "_integral_at_least",
+      "_r_logical_flag",
+      "_bool_flag",
+      "_whole_number",
+      "_source_spec",
+      "_is_source_name",
+      "_warn_user"
+    ],
+    "internal_from_imports": {
+      "_threads": [
+        "SKIP_PACKAGE_FRAMES"
+      ]
+    },
+    "top_level_functions": {}
+  },
   "_ctxcore_native": {
     "public": {
       "Regulon": {
@@ -259,7 +280,6 @@
       "prior_variance": "disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None"
     },
     "private": [
-      "_libm",
       "_r_median",
       "_gamma_dev",
       "_valid_mu",
@@ -273,6 +293,9 @@
       "_loess_argmin"
     ],
     "internal_from_imports": {
+      "_deseq2_size_factors": [
+        "_libm"
+      ],
       "_glmgampoi_overdisp": [
         "_backend"
       ],
@@ -348,7 +371,6 @@
       "multi_batch_pca": "x, codes, nbatches, d, weights, *, get_variance=False, leftovers=None"
     },
     "private": [
-      "_warn",
       "_rsum",
       "_rmean",
       "_colmeans",
@@ -365,8 +387,8 @@
       "_tree_weights"
     ],
     "internal_from_imports": {
-      "_threads": [
-        "SKIP_PACKAGE_FRAMES"
+      "_checks": [
+        "_warn_user"
       ]
     },
     "top_level_functions": {
@@ -2447,7 +2469,8 @@
       "_reject_renamed_plan_fields",
       "_positive",
       "_physical_memory_gb",
-      "_available_cpus"
+      "_available_cpus",
+      "_reference_bytes"
     ],
     "internal_from_imports": {
       "_boundary": [
@@ -2473,7 +2496,6 @@
       "fastq_to_object": "sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None"
     },
     "private": [
-      "_reference_bytes",
       "_batch_samples",
       "_plan_count",
       "_check_backend",
@@ -2490,6 +2512,7 @@
         "single_threaded"
       ],
       "fastq_resources": [
+        "_reference_bytes",
         "_reject_renamed_plan_fields",
         "resolve_fastq_resources"
       ],
@@ -2566,7 +2589,6 @@
       "_r_unif_index",
       "_RLecuyer",
       "_r_sample_int",
-      "_int",
       "_real",
       "_stats",
       "_gene_sets",
@@ -2578,6 +2600,9 @@
       "_empty_gsea_table"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_integral_at_least"
+      ],
       "_qvalue": [
         "calculate_qvalue"
       ],
@@ -2816,13 +2841,15 @@
       "compare_score_conditions": "scores, *, sample_metadata, condition, biological_unit, reference, contrast, design, descriptive=False, memory_budget_mb=512"
     },
     "private": [
-      "_positive_int",
       "_ExactIdGSVA",
       "_score_design"
     ],
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_positive_python_int"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
@@ -4165,10 +4192,12 @@
       "run_preranked_gsea": "ranking, *, gene_sets, min_gene_set_size=15, max_gene_set_size=500, n_permutations=1000, weight=1.0, random_seed=42, n_jobs=1"
     },
     "private": [
-      "_positive_int",
       "_ExactIdPrerank"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_positive_python_int"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "require_single_thread",
@@ -4241,7 +4270,6 @@
       "plot_monocle2_pseudotime_composition_breakpoints": "prepared, *, color_column='celltype', pseudotime_column='Pseudotime', max_bins=40, color_order=None, color_values=None, facet_column=None, point_order=None, facet_by_color_column=False, mark_boundary_cells=True, marker_merge_distance=0.03, state_column='State', binning=None, auto_merge=True, bin_candidates=None, min_cells_candidates=None, sample_column=None"
     },
     "private": [
-      "_flag",
       "_column",
       "_r_format_percent",
       "_legend_labels",
@@ -4250,6 +4278,9 @@
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_r_logical_flag"
       ],
       "_plotnine_compat": [
         "stacked_plots"
@@ -4454,8 +4485,6 @@
       "remove_ambient_rna": "data, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False"
     },
     "private": [
-      "_warn",
-      "_bool",
       "_rho",
       "_raw_spec",
       "_raw_counts",
@@ -4471,11 +4500,14 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_python_bool",
+        "_warn_user"
+      ],
       "_species": [
         "DEFAULT_SPECIES"
       ],
       "_threads": [
-        "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
       "dimensionality": [
@@ -5062,13 +5094,8 @@
       "score_ithcna": "data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False"
     },
     "private": [
-      "_object",
-      "_finish",
-      "_source",
-      "_positive_int",
       "_nonnegative_real",
       "_key",
-      "_bool",
       "_finite",
       "_positions",
       "_groups",
@@ -5081,17 +5108,18 @@
       "_api_utils": [
         "resolve_reduction"
       ],
+      "_checks": [
+        "_positive_integral",
+        "_python_bool",
+        "_source_spec"
+      ],
       "_threads": [
         "require_single_thread",
         "single_threaded"
       ],
-      "sc_tidy_object": [
-        "ScTidyObject"
-      ],
       "single_cell": [
-        "_copy_metadata",
-        "_detach_target_metadata",
-        "_validate",
+        "_finish_write",
+        "_writable_object",
         "get_expression"
       ]
     },
@@ -5413,7 +5441,6 @@
     },
     "private": [
       "_string",
-      "_source_name",
       "_axis",
       "_columns",
       "_annotation",
@@ -5421,6 +5448,9 @@
       "_matrix"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_is_source_name"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -5620,9 +5650,7 @@
     },
     "private": [
       "_object",
-      "_finish",
       "_key",
-      "_bool",
       "_obs_column",
       "_string_values",
       "_storage_keys",
@@ -5639,6 +5667,9 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_python_bool"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -5650,7 +5681,7 @@
       ],
       "single_cell": [
         "_copy_metadata",
-        "_detach_target_metadata",
+        "_finish_write",
         "_validate"
       ]
     },
@@ -5678,7 +5709,6 @@
       "_strings",
       "_unique",
       "_intersect",
-      "_positive_int",
       "_fraction",
       "_real",
       "_rank_average",
@@ -5719,6 +5749,9 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_positive_integral"
       ],
       "_r_hclust": [
         "r_dist",
@@ -5813,7 +5846,6 @@
     },
     "private": [
       "_outputs",
-      "_source_name",
       "_registry",
       "_gene_registry",
       "_flag_masks",
@@ -5826,6 +5858,9 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_is_source_name"
       ],
       "_species": [
         "DEFAULT_SPECIES",
@@ -6136,12 +6171,14 @@
       "plot_pyscenic_auc": "prepared, *, legend_limits=(-2, 2), color_palette='coolwarm', show_row_names=False, row_name_size=8, group_label_size=8"
     },
     "private": [
-      "_whole",
       "_r_row_stat",
       "_palette_values",
       "_r_palette"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_whole_number"
+      ],
       "_r_hclust": [
         "DIST_METHODS",
         "LINKAGE_METHODS",
@@ -6294,7 +6331,6 @@
       "integrate_pyscenic_evidence": "table, pseudotime=None, *, hc_min_gap=0, hc_require_candidate=True, hc_require_module=True, pseudotime_require_dynamic=True"
     },
     "private": [
-      "_flag",
       "_number",
       "_strings",
       "_logical",
@@ -6307,6 +6343,9 @@
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_r_logical_flag"
       ],
       "_threads": [
         "single_threaded"
@@ -6347,10 +6386,13 @@
   "sc_regulon_heatmap": {
     "public": {},
     "private": [
-      "_positive_int",
       "_facet_factor"
     ],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "_checks": [
+        "_positive_integral"
+      ]
+    },
     "top_level_functions": {}
   },
   "sc_regulon_inference": {
@@ -6415,10 +6457,12 @@
     },
     "private": [
       "_names",
-      "_whole",
       "_module_palette"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_whole_number"
+      ],
       "_r_hclust": [
         "DIST_METHODS",
         "LINKAGE_METHODS",
@@ -6602,7 +6646,6 @@
       "_dense",
       "_int",
       "_real",
-      "_flag",
       "_names",
       "_feature_positions",
       "_obs_column",
@@ -6627,6 +6670,9 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_bool_flag"
       ],
       "_kernel_pls": [
         "kernel_pls",
@@ -6739,8 +6785,6 @@
       "run_sctransform": "data, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False"
     },
     "private": [
-      "_int",
-      "_flag",
       "_r_median",
       "_libm",
       "_model_arrays",
@@ -6752,6 +6796,10 @@
       "_variable_features"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_bool_flag",
+        "_integral_at_least"
+      ],
       "_sct_glmgampoi_pipeline": [
         "_fit_library_v2"
       ],
@@ -6791,7 +6839,6 @@
       "run_seurat_integration": "data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None"
     },
     "private": [
-      "_warn",
       "_knn",
       "_l2norm",
       "_scale",
@@ -6812,11 +6859,13 @@
       "_api_utils": [
         "resolve_reduction"
       ],
+      "_checks": [
+        "_warn_user"
+      ],
       "_r_hclust": [
         "r_hclust"
       ],
       "_threads": [
-        "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
       "sc_anchor_transfer": [
@@ -6905,7 +6954,6 @@
     },
     "private": [
       "_object",
-      "_finish",
       "_storage_keys",
       "_labels",
       "_cluster_list"
@@ -6921,8 +6969,7 @@
         "ScTidyObject"
       ],
       "single_cell": [
-        "_copy_metadata",
-        "_detach_target_metadata",
+        "_finish_write",
         "_validate"
       ]
     },
@@ -6937,7 +6984,6 @@
       "run_seurat_umap": "data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False"
     },
     "private": [
-      "_bool",
       "_key",
       "_record",
       "_target",
@@ -6956,6 +7002,9 @@
         "resolve_reduction",
         "single_cell_only",
         "snn_graph_type"
+      ],
+      "_checks": [
+        "_python_bool"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
@@ -7542,7 +7591,6 @@
       "run_samples_clustering": "data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False"
     },
     "private": [
-      "_warn",
       "_flag",
       "_int",
       "_real",
@@ -7564,8 +7612,10 @@
         "cluster_column",
         "resolve_reduction"
       ],
+      "_checks": [
+        "_warn_user"
+      ],
       "_threads": [
-        "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
       "dimensionality": [
@@ -7728,11 +7778,16 @@
       "_restore_category_colors",
       "_input_table",
       "_writable",
-      "_updated_column"
+      "_updated_column",
+      "_writable_object",
+      "_finish_write"
     ],
     "internal_from_imports": {
       "_threads": [
         "single_threaded"
+      ],
+      "sc_tidy_object": [
+        "ScTidyObject"
       ],
       "tidy_table": [
         "_copy_metadata",
@@ -7799,13 +7854,15 @@
     },
     "private": [
       "_native",
-      "_source",
       "_integer",
       "_lambda",
       "_coordinates",
       "_expression"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_source_spec"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7881,7 +7938,6 @@
       "_file",
       "_fastq",
       "_common",
-      "_reference_bytes",
       "_resources",
       "_resources_match",
       "_space_plan",
@@ -7901,6 +7957,7 @@
         "single_threaded"
       ],
       "fastq_resources": [
+        "_reference_bytes",
         "_reject_renamed_plan_fields",
         "resolve_fastq_resources"
       ],
@@ -8012,7 +8069,6 @@
       "build_niche_assay": "data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False"
     },
     "private": [
-      "_coordinates",
       "_labels",
       "_neighbor_counts",
       "_seurat_sparse_scale"
@@ -8035,6 +8091,9 @@
       "scanpy_workflow": [
         "_bool",
         "_positive_int"
+      ],
+      "spatial_banksy": [
+        "_coordinates"
       ]
     },
     "top_level_functions": {
@@ -8286,8 +8345,6 @@
       "score_ucell_bulk": "expression, *, signatures, gene_column=None, sample_metadata=None, sample_column='sample_id', groupby='groups_', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, store_ranks=False, ranks=None, overwrite=True"
     },
     "private": [
-      "_object",
-      "_positive_int",
       "_signatures",
       "_finite_nonnegative",
       "_rank_record"
@@ -8295,6 +8352,9 @@
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_positive_integral"
       ],
       "_threads": [
         "require_single_thread",
@@ -8306,7 +8366,7 @@
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
-        "_validate",
+        "_writable_object",
         "get_expression"
       ]
     },

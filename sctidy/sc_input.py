@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sctidy._threads import single_threaded
+from sctidy._checks import _is_source_name as _source_name  # noqa: F401  (shared helper)
 
 
 def _string(value, name, optional=True):
@@ -15,11 +16,6 @@ def _string(value, name, optional=True):
         raise TypeError(f'{name} must be a string' + (' or None' if optional else ''))
     if not value.strip():
         raise ValueError(f'{name} must be nonempty and nonblank')
-
-
-def _source_name(value):
-    return isinstance(value, str) and (value in ('X', 'raw') or
-           (value.startswith('layer:') and bool(value[6:].strip())))
 
 
 def _axis(index, label, issue):

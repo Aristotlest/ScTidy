@@ -15,15 +15,15 @@ See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
 from collections.abc import Mapping, Sequence
 import numbers
 import re
-import warnings
 
 import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._threads import single_threaded
 from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
+from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 
 __all__ = ['run_samples_integration', 'run_samples_clustering']
 
@@ -31,10 +31,6 @@ _SEED_MAX = 2 ** 31 - 1           # harmony_r and find_snn_clusters accept signe
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
 #: Arguments of the former in-workflow doublet step (removed 2026-12-07): rejected with a pointer.
 _REMOVED_DOUBLET_ARGUMENTS = ('run_doublet_detection', 'min_cells_for_doublet', 'scdblfinder_arguments')
-
-
-def _warn(message):
-    warnings.warn(message, UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
 
 
 def _flag(value, name):

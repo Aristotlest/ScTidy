@@ -30,6 +30,7 @@ from scipy import sparse
 
 from sctidy.single_cell import _copy_metadata, _validate, get_expression
 from sctidy._threads import single_threaded
+from sctidy._checks import _source_spec as _source  # noqa: F401  (shared helper)
 
 __all__ = ['build_banksy_matrix']
 
@@ -49,12 +50,6 @@ def _native(data):
     if a.isbacked:
         raise ValueError('backed AnnData is unsupported; explicitly call to_memory() first')
     return a, wrapped
-
-
-def _source(source):
-    if not isinstance(source, str) or not (source in ('X', 'raw') or source.startswith('layer:')):
-        raise ValueError("source must be 'X', an existing 'layer:<key>', or 'raw'")
-    return source
 
 
 def _integer(value, name, minimum):

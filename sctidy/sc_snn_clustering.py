@@ -36,16 +36,11 @@ from sctidy._api_utils import single_cell_only, cluster_column, cluster_collisio
 from sctidy._api_utils import resolve_reduction, record_cluster_columns, SEURAT_CLUSTER_ALGORITHMS
 from sctidy._api_utils import graph_reduction, snn_graph_type
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._checks import _python_bool as _bool  # noqa: F401  (shared helper)
 
 __all__ = ['build_snn_graph', 'find_snn_clusters', 'run_seurat_umap']
 
 _RECORD = 'snn_clustering'
-
-
-def _bool(value, name):
-    if type(value) is not bool:
-        raise TypeError(f'{name} must be Python bool')
-    return value
 
 
 def _key(value, name):

@@ -8,7 +8,6 @@ reimplemented here; see docs/AMBIENT_RNA.md.
 """
 from collections.abc import Mapping
 from pathlib import Path
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -16,23 +15,14 @@ from scipy import sparse
 
 from sctidy._boundary import sctidy_io
 from sctidy._species import DEFAULT_SPECIES
-from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._threads import single_threaded
+from sctidy._checks import _python_bool as _bool, _warn_user as _warn  # noqa: F401  (shared helper)
 
 __all__ = ['remove_ambient_rna']
 
 _RECORD = 'ambient_rna'
 _RHO_COLUMN = 'ambient_rho'
 _QC_PERCENT = ('pct_mt', 'pct_hb', 'pct_rb')
-
-
-def _warn(message):
-    warnings.warn(message, UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
-
-
-def _bool(value, name):
-    if type(value) is not bool:
-        raise TypeError(f'{name} must be Python bool')
-    return value
 
 
 def _rho(value, label):

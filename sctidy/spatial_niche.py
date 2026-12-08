@@ -20,22 +20,11 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.sc_annotation_transfer import _candidate, _native
 from sctidy.sc_tidy_object import ScTidyObject
 from sctidy.scanpy_workflow import _bool, _positive_int
+from sctidy.spatial_banksy import _coordinates  # noqa: F401  (shared helper)
 
 __all__ = ['build_niche_assay']
 
 _SCALE_MAX = 10.0
-
-
-def _coordinates(a, coordinate_key):
-    if not isinstance(coordinate_key, str) or coordinate_key not in a.obsm:
-        raise ValueError('coordinate_key must name an existing obsm key')
-    value = a.obsm[coordinate_key]
-    coords = value.to_numpy() if isinstance(value, pd.DataFrame) else np.asarray(value)
-    if (coords.ndim != 2 or coords.shape != (a.n_obs, 2) or coords.dtype.kind not in 'iuf'
-            or not np.isfinite(coords).all()):
-        raise ValueError(f'obsm[{coordinate_key!r}] must be finite real numeric (x, y) '
-                         'coordinates with exactly two columns')
-    return np.array(coords, dtype=np.float64, copy=True)
 
 
 def _labels(a, groupby):

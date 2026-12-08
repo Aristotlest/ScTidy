@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from sctidy._r_hclust import DIST_METHODS, LINKAGE_METHODS, r_dist, r_hclust, r_linkage_name
 from sctidy._threads import single_threaded
+from sctidy._checks import _whole_number as _whole  # noqa: F401  (shared helper)
 
 
 def _names(value, name):
@@ -14,12 +15,6 @@ def _names(value, name):
     if not result or any(not isinstance(x, str) or not x.strip() for x in result) or len(set(result)) != len(result):
         raise ValueError(f'{name} must contain unique nonempty strings')
     return result
-
-
-def _whole(value):
-    """R ``is.numeric && finite && value == floor(value)`` (logicals rejected)."""
-    return (isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
-            and np.isfinite(value) and float(value) == np.floor(value))
 
 
 def _module_palette(color_palette):

@@ -209,3 +209,11 @@ def resolve_fastq_resources(*, memory_gb=None, total_memory_gb=None, n_jobs=None
                         'set memory_gb/n_jobs explicitly to use more. ' if tier_capped else '') +
                        (f'Default n_jobs capped at {cpus} available CPUs. ' if capped else '') +
                        'Reference size is only a lower bound; vendor/runtime RSS can exceed budgets. No queue or hard RSS enforcement.')
+
+
+def _reference_bytes(reference):
+    # Only inspect known STAR index metadata, never FASTQ contents.
+    root = Path(reference) / 'star'
+    return sum(
+        (root / name).stat().st_size for name in ('Genome', 'SA', 'SAindex') if (root / name).is_file()
+    )

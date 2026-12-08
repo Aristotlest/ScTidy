@@ -22,6 +22,7 @@ import pandas as pd
 from scipy import sparse
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._checks import _bool_flag as _flag  # noqa: F401  (shared helper)
 
 __all__ = ['normalize_chi_squared', 'sketch_data', 'sketch_data_by_group', 'quick_cor_test',
            'run_pls', 'project_cell_embeddings', 'find_sm_nn', 'find_mm_nn',
@@ -157,12 +158,6 @@ def _real(value, name, low=None, high=None, low_open=False):
     if high is not None and value > high:
         raise ValueError(f'{name} must be <= {high}')
     return value
-
-
-def _flag(value, name):
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValueError(f'{name} must be bool')
-    return bool(value)
 
 
 def _names(values, label):

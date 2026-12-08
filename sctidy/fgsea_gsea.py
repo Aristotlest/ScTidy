@@ -34,6 +34,7 @@ from sctidy._r_stats import P_ADJUST_METHODS, p_adjust, r_sum
 from sctidy._qvalue import calculate_qvalue
 from sctidy._r_random import _RRandom
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._checks import _integral_at_least as _int  # noqa: F401  (shared helper)
 
 __all__ = ['fgsea_multilevel', 'run_fgsea_gsea']
 
@@ -155,10 +156,6 @@ def _r_sample_int(rng, n, k):
 
 
 # ------------------------------------------------------------------ validation
-def _int(value, name, low=1):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < low:
-        raise ValueError(f'{name} must be an integer >= {low}')
-    return int(value)
 
 
 def _real(value, name):

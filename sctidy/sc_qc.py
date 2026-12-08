@@ -14,6 +14,7 @@ from sctidy._api_utils import single_cell_only, qc_assay
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._checks import _is_source_name as _source_name  # noqa: F401  (shared helper)
 
 _SETS = ('mt', 'ribo', 'hb')
 # Seurat-style obs names; the count columns carry the assay (RNA or Spatial).
@@ -27,11 +28,6 @@ def _outputs(assay):
 
 _GENE_OUTPUTS = ('gene_qc_n_cells_detected', 'gene_qc_pct_cells_detected',
                  'gene_qc_total_counts', 'gene_qc_mean_counts')
-
-
-def _source_name(value):
-    return isinstance(value, str) and (value in ('X', 'raw') or
-           (value.startswith('layer:') and bool(value[6:].strip())))
 
 
 def _registry(a, source, overwrite):

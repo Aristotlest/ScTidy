@@ -21,55 +21,16 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate, get_expression
+from sctidy.single_cell import get_expression
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import require_single_thread, single_threaded
+from sctidy._checks import _positive_integral as _positive_int, _python_bool as _bool, _source_spec as _source  # noqa: F401  (shared helper)
+from sctidy.single_cell import _finish_write as _finish, _writable_object as _object  # noqa: F401  (shared helper)
 
 _POSITION_COLUMNS = ('chromosome', 'start', 'end')
 _KEY = re.compile(r'[a-z][a-z0-9_]*')
 # Internal key of the CNV matrix inside the isolated backend AnnData.
 _WORK_REP = 'cnv'
-
-
-def _object(data, inplace):
-    from sctidy.sc_tidy_object import ScTidyObject
-    if type(inplace) is not bool:
-        raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, ScTidyObject)
-    a = data.adata if wrapped else data
-    if not isinstance(a, ad.AnnData):
-        raise TypeError('data must be AnnData or ScTidyObject')
-    _validate(a)
-    if a.isbacked:
-        raise ValueError('backed writes rejected; explicitly call to_memory() first')
-    if inplace and a.is_view:
-        raise ValueError('view inplace writes rejected')
-    return a, wrapped
-
-
-def _finish(data, a, wrapped, inplace, write):
-    """Write results into the input (inplace) or a detached same-type copy."""
-    from sctidy.sc_tidy_object import ScTidyObject
-    target = a if inplace else a.copy()
-    if not inplace:
-        _detach_target_metadata(target)
-        target.obs = _copy_metadata(a.obs)
-    write(target)
-    if wrapped:
-        return data if inplace else ScTidyObject(target, validate=False)
-    return target
-
-
-def _source(source):
-    if not isinstance(source, str) or not (source in ('X', 'raw') or source.startswith('layer:')):
-        raise ValueError("source must be 'X', an existing 'layer:<key>', or 'raw'")
-    return source
-
-
-def _positive_int(value, name):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < 1:
-        raise ValueError(f'{name} must be a positive integer')
-    return int(value)
 
 
 def _nonnegative_real(value, name, *, positive=False):
@@ -83,12 +44,6 @@ def _nonnegative_real(value, name, *, positive=False):
 def _key(value, name):
     if not isinstance(value, str) or not _KEY.fullmatch(value):
         raise ValueError(f'{name} must be a lowercase snake_case name such as {"cnv"!r}')
-    return value
-
-
-def _bool(value, name):
-    if type(value) is not bool:
-        raise TypeError(f'{name} must be Python bool')
     return value
 
 

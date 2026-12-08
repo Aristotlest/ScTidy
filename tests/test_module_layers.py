@@ -19,7 +19,7 @@ CORE = set('''
     _methods_registry column_names pipeline pipeline_interactive _icu_han_order _vendor_env
     fastq_resources _r_stats _r_random _r_hclust _r_kmeans _r_nlminb _smooth_spline _mt19937_64
     _qvalue _rds_reader r_object_bridge object_io gene_annotation_db gene_positions _sex_genes_data
-    _mgi_homology feature_statistics
+    _mgi_homology feature_statistics _checks
 '''.split())
 ANALYSIS = set('''
     bulk_deseq2 bulk_limma _deseq2_dispersion _deseq2_size_factors differential_expression

@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._checks import _r_logical_flag as _flag  # noqa: F401  (shared helper)
 
 
 _HC_REQUIRED = ['regulon', 'cell_group', 'hc_tree_eligible', 'mean_auc', 'delta_auc', 'rss', 'module',
@@ -34,12 +35,6 @@ _HC_REQUIRED = ['regulon', 'cell_group', 'hc_tree_eligible', 'mean_auc', 'delta_
 _PT_REQUIRED = ['regulon', 'cell_group', 'pt_rho', 'pt_fdr', 'pt_dynamic']
 _ADDED = ['hc_selection_rank', 'hc_evidence', 'pt_max_abs_rho', 'pt_min_fdr', 'pt_any_dynamic',
           'pseudotime_evidence', 'evidence_count', 'evidence_tier', 'evidence_sources']
-
-
-def _flag(value, name):
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValueError(f'`{name}` must be TRUE or FALSE.')
-    return bool(value)
 
 
 def _number(value, name):

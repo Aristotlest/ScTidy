@@ -224,6 +224,7 @@ CI_TEST_FILES = [
     'tests/test_seurat_lognorm_hvg_consensus.py',
     'tests/test_seurat_marker_tests_niche_contract.py',
     'tests/test_seurat_vst_oracle.py',
+    'tests/test_shared_checks.py',
     'tests/test_single_cell.py',
     'tests/test_singler_contract.py',
     'tests/test_spatial_analysis.py',

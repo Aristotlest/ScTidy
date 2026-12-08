@@ -11,14 +11,7 @@ from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan
 from sctidy._threads import single_threaded, SKIP_PACKAGE_FRAMES
 from sctidy import _vendor_env
 from sctidy._boundary import sctidy_io
-
-
-def _reference_bytes(reference):
-    # Only inspect known STAR index metadata, never FASTQ contents.
-    root = Path(reference) / 'star'
-    return sum(
-        (root / name).stat().st_size for name in ('Genome', 'SA', 'SAindex') if (root / name).is_file()
-    )
+from sctidy.fastq_resources import _reference_bytes  # noqa: F401  (shared helper)
 
 
 _SAFE = re.compile(r'^[A-Za-z0-9_-]+$')

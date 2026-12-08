@@ -10,11 +10,7 @@ import pandas as pd
 
 from sctidy.overrepresentation import _gene_sets
 from sctidy._threads import SKIP_PACKAGE_FRAMES, require_single_thread, single_threaded
-
-
-def _positive_int(value, name):
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ValueError(f"{name} must be a positive integer.")
+from sctidy._checks import _positive_python_int as _positive_int  # noqa: F401  (shared helper)
 
 
 class _ExactIdPrerank:

@@ -14,6 +14,7 @@ from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory, _discre
 from sctidy._plotnine_compat import stacked_plots
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._checks import _r_logical_flag as _flag  # noqa: F401  (shared helper)
 
 _REASONS = {   # R select_monocle2_composition_bins reason strings
     'unassessable_zero_pseudotime_span': 'Usable pseudotime has zero span; no region recommendation is available.',
@@ -25,12 +26,6 @@ _COMPOSITION_COLUMNS = ['bin', 'group_label', 'pseudotime_min', 'pseudotime_max'
 _CORE_BOUNDARY = ['boundary_id', 'before_bin', 'after_bin', 'breakpoint_pseudotime', 'composition_total_variation']
 _MARKER_BOUNDARY = ['marker_cell_id', 'marker_observed_pseudotime', 'marker_boundary_role', 'marker_cell_type',
                     'draw_group']
-
-
-def _flag(value, name):
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValueError(f'`{name}` must be TRUE or FALSE.')
-    return bool(value)
 
 
 def _column(metadata, value, message):

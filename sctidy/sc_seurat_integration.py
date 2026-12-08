@@ -10,7 +10,6 @@ SVD instead of irlba (CCA) and EigenGramPCA (RPCA), exact Euclidean nearest
 neighbours instead of Annoy. Everything else follows the R code path.
 """
 import numbers
-import warnings
 
 import numpy as np
 import pandas as pd
@@ -19,23 +18,20 @@ from scipy.spatial.distance import cdist
 
 from sctidy._api_utils import resolve_reduction
 from sctidy._r_hclust import r_hclust
-from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._threads import single_threaded
 from sctidy.sc_anchor_transfer import _top_dim_features
 from sctidy.sc_annotation_transfer import _native
 from sctidy.sc_integration import _batch, _copy_uns, _mapping, _protected
 from sctidy.sc_label_prediction import _dense, _integer, _source
 from sctidy.scanpy_workflow import _bool, _positive_real, _target
 from sctidy.single_cell import _columns, _ids, _writable
+from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 
 __all__ = ['run_seurat_integration']
 SEURAT_VERSION = '6.0.1'
 _METHODS = {m: f'seurat_{SEURAT_VERSION}_log_normalize_{m}_integration_exact_v1'
             for m in ('cca', 'rpca')}
 _KNN_BLOCK = 2 ** 22          # distance entries per kNN block (memory bound only)
-
-
-def _warn(message):
-    warnings.warn(message, UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
 
 
 def _knn(data, query, k):

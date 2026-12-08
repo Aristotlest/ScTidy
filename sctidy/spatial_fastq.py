@@ -11,6 +11,7 @@ from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan
 from sctidy._threads import single_threaded
 from sctidy import _vendor_env
 from sctidy._boundary import sctidy_io
+from sctidy.fastq_resources import _reference_bytes  # noqa: F401  (shared helper)
 
 _SAFE = re.compile(r'^[A-Za-z0-9_-]+$')
 _FASTQ = re.compile(r'(?P<sample>.+)_S\d+_L\d{3}_R(?P<read>[12])_\d{3}\.fastq(?:\.gz)?$', re.I)
@@ -60,12 +61,6 @@ def _common(sample_id, fastq_dir, output_dir, n_jobs):
     out = Path(output_dir).resolve(); run = out / sample_id
     if out.exists() or out.is_symlink(): raise FileExistsError(out)
     return fq, pairs, out, run
-
-
-def _reference_bytes(reference):
-    # Same lower-bound check as Cell Ranger: known STAR index files only.
-    root = Path(reference) / 'star'
-    return sum((root / name).stat().st_size for name in ('Genome', 'SA', 'SAindex') if (root / name).is_file())
 
 
 def _resources(n_jobs, memory_gb, total_memory_gb, reference_index_bytes=0, name='n_jobs'):

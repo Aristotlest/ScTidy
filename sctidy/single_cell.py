@@ -621,3 +621,32 @@ def transfer_annotations(parent, child, *, columns, overwrite=False, inplace=Fal
     table = get_metadata(child, columns=names)
     return set_metadata(parent, table, columns=names, overwrite=overwrite,
                         allow_partial=True, inplace=not (copy))
+
+
+def _writable_object(data, inplace):
+    from sctidy.sc_tidy_object import ScTidyObject
+    if type(inplace) is not bool:
+        raise TypeError('inplace must be Python bool')
+    wrapped = isinstance(data, ScTidyObject)
+    a = data.adata if wrapped else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or ScTidyObject')
+    _validate(a)
+    if a.isbacked:
+        raise ValueError('backed writes rejected; explicitly call to_memory() first')
+    if inplace and a.is_view:
+        raise ValueError('view inplace writes rejected')
+    return a, wrapped
+
+
+def _finish_write(data, a, wrapped, inplace, write):
+    """Write results into the input (inplace) or a detached same-type copy."""
+    from sctidy.sc_tidy_object import ScTidyObject
+    target = a if inplace else a.copy()
+    if not inplace:
+        _detach_target_metadata(target)
+        target.obs = _copy_metadata(a.obs)
+    write(target)
+    if wrapped:
+        return data if inplace else ScTidyObject(target, validate=False)
+    return target

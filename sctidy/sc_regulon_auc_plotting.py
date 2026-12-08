@@ -1,6 +1,5 @@
 """Cell-level precomputed AUC heatmaps; no inference, tests or persistence."""
 from collections.abc import Mapping
-import numbers
 import warnings
 
 import numpy as np
@@ -11,16 +10,11 @@ from sctidy.sc_regulon_module_plotting import _names
 from sctidy.sc_regulon_heatmap import _facet_factor, _positive_int
 from sctidy.visualization import _real
 from sctidy._threads import single_threaded
+from sctidy._checks import _whole_number as _whole  # noqa: F401  (shared helper)
 
 __all__ = ['prepare_pyscenic_auc', 'plot_pyscenic_auc']
 
 _COOLWARM = ('#3B4CC0', '#F7F7F7', '#B40426')
-
-
-def _whole(value):
-    """R ``is.numeric && finite && value == floor(value)`` (logicals rejected)."""
-    return (isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
-            and np.isfinite(value) and float(value) == np.floor(value))
 
 
 def _r_row_stat(frame, stat):

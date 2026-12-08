@@ -9,13 +9,8 @@ import numbers
 
 import numpy as np
 import pandas as pd
+from sctidy._checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
 
-
-
-def _positive_int(value, name):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < 1:
-        raise ValueError(f"{name} must be a positive integer")
-    return int(value)
 
 
 _FACET_NAME_ERROR = 'facet_column must name one existing metadata column.'

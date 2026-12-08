@@ -29,23 +29,18 @@ R function -> port:
   ``.get_batch_magnitude``, ``.choose_k`` -> functions of the same name.
 """
 import math
-import warnings
 
 import numpy as np
 from scipy import linalg
 
 from sctidy import _knncolle_kmknn
-from sctidy._threads import SKIP_PACKAGE_FRAMES
+from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 
 BATCHELOR_VERSION = '1.30.0'
 BIOCNEIGHBORS_VERSION = '2.8.0'
 _KNN_BLOCK = 2 ** 22          # distance entries per kNN block (memory bound only)
 _MUTUAL_BLOCK = 2 ** 23       # neighbour-list comparisons per block
 NN_METHODS = ('kmknn', 'exhaustive')   # BiocNeighbors KmknnParam() / ExhaustiveParam()
-
-
-def _warn(message):
-    warnings.warn(message, UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
 
 
 # ------------------------------------------------------------------ R arithmetic
