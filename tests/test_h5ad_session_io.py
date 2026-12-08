@@ -219,7 +219,7 @@ def _session_objects():
 @pytest.mark.parametrize('compress', [True, False])
 def test_session_round_trip_keeps_types(tmp_path, compress):
     saved = _session_objects()
-    path = tmp_path / ('analysis.sctidy.pkl' + ('.gz' if compress else ''))
+    path = tmp_path / 'analysis.session'
     st.save_session(saved, path, compress=compress)
     assert (path.read_bytes()[:2] == b'\x1f\x8b') is compress
     with warnings.catch_warnings():
@@ -234,7 +234,7 @@ def test_session_round_trip_keeps_types(tmp_path, compress):
 
 
 def test_session_loads_in_a_new_process(tmp_path):
-    path = tmp_path / 's.sctidy.pkl.gz'
+    path = tmp_path / 's.session.gz'
     st.save_session(_session_objects(), path)
     code = ('import sys, sctidy as st\n'
             's = st.load_session(sys.argv[1])\n'
@@ -248,7 +248,7 @@ def test_session_loads_in_a_new_process(tmp_path):
 
 
 def test_session_overwrite_and_path_checks(tmp_path):
-    path = tmp_path / 's.sctidy.pkl.gz'
+    path = tmp_path / 's.session.gz'
     st.save_session([1], path)
     with pytest.raises(FileExistsError, match='overwrite=True'):
         st.save_session([2], path)
@@ -256,36 +256,17 @@ def test_session_overwrite_and_path_checks(tmp_path):
     st.save_session([2], path, overwrite=True)
     assert st.load_session(path) == [2]
     with pytest.raises(FileNotFoundError):
-        st.save_session(1, tmp_path / 'no' / 'x.sctidy.pkl.gz')
+        st.save_session(1, tmp_path / 'no' / 'x.gz')
     with pytest.raises(IsADirectoryError):
         st.save_session(1, tmp_path)
     with pytest.raises(TypeError):
-        st.save_session(1, tmp_path / 'y.sctidy.pkl.gz', overwrite='yes')
-    assert sorted(p.name for p in tmp_path.iterdir()) == ['s.sctidy.pkl.gz']
-
-
-@pytest.mark.parametrize('name,compress,match', [
-    ('s.session.gz', True, "must end in '.sctidy.pkl.gz'"),
-    ('s.pkl.gz', True, "must end in '.sctidy.pkl.gz'"),
-    ('s', True, "must end in '.sctidy.pkl.gz'"),
-    ('.sctidy.pkl.gz', True, "must end in '.sctidy.pkl.gz'"),
-    ('s.sctidy.pkl', True, "'.sctidy.pkl' is for compress=False"),
-    ('s.sctidy.pkl.gz', False, "'.sctidy.pkl.gz' is for compress=True"),
-])
-def test_session_file_name_shows_the_format(tmp_path, name, compress, match):
-    with pytest.raises(ValueError, match=match):
-        st.save_session([1], tmp_path / name, compress=compress)
-    assert list(tmp_path.iterdir()) == []
-    # load_session reads by content: a renamed session file still loads
-    path = tmp_path / 'ok.sctidy.pkl'
-    st.save_session([1], path, compress=False)
-    renamed = path.rename(tmp_path / 'renamed.bin')
-    assert st.load_session(renamed) == [1]
+        st.save_session(1, tmp_path / 'y.gz', overwrite='yes')
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['s.session.gz']
 
 
 def test_session_save_failure_leaves_no_file(tmp_path):
     import threading
-    path = tmp_path / 's.sctidy.pkl.gz'
+    path = tmp_path / 's.session.gz'
     with pytest.raises(Exception):
         st.save_session({'lock': threading.Lock()}, path)
     assert list(tmp_path.iterdir()) == []
@@ -302,7 +283,7 @@ def test_load_session_rejects_other_files_and_warns_on_version_change(tmp_path):
     with pytest.raises(ValueError, match='not a sctidy session'):
         st.load_session(plain)
 
-    path = tmp_path / 's.sctidy.pkl.gz'
+    path = tmp_path / 's.session.gz'
     st.save_session({'a': 1}, path)
     with gzip.open(path, 'rb') as stream:
         header = pickle.load(stream)

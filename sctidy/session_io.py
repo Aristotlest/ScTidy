@@ -24,7 +24,6 @@ FORMAT = 'sctidy-session'
 FORMAT_VERSION = 1
 _PACKAGES = ('sctidy', 'anndata', 'numpy', 'pandas', 'scipy', 'plotnine', 'matplotlib', 'cloudpickle')
 _GZIP_MAGIC = b'\x1f\x8b'
-SUFFIX = '.sctidy.pkl'          # + '.gz' when compressed; the name tells what the file is
 
 
 def _versions():
@@ -47,8 +46,7 @@ def save_session(objects, path, *, overwrite=False, compress=True):
         The object to save, usually a dict such as ``{'obj': obj, 'qc': qc}``; everything it
         references is saved with it.
     path : required
-        Output file ending in ``.sctidy.pkl.gz`` (``.sctidy.pkl`` with ``compress=False``), e.g.
-        ``'analysis.sctidy.pkl.gz'``; the parent directory must exist.
+        Output file (e.g. ``'analysis.session.gz'``); the parent directory must exist.
     overwrite : default False
         Python bool. ``False`` raises ``FileExistsError`` when ``path`` exists.
     compress : default True
@@ -61,7 +59,7 @@ def save_session(objects, path, *, overwrite=False, compress=True):
     Examples
     --------
     >>> from sctidy.session_io import save_session
-    >>> save_session({'obj': obj, 'qc': qc}, 'analysis.sctidy.pkl.gz')
+    >>> save_session({'obj': obj, 'qc': qc}, 'analysis.session.gz')
     """
     import cloudpickle
     for name, value in (('overwrite', overwrite), ('compress', compress)):
@@ -70,12 +68,6 @@ def save_session(objects, path, *, overwrite=False, compress=True):
     dest = Path(path)
     if dest.is_dir():
         raise IsADirectoryError(f'{dest} is a directory; give a file path')
-    suffix = SUFFIX + ('.gz' if compress else '')
-    if not dest.name.endswith(suffix) or dest.name == suffix:
-        other = SUFFIX if compress else SUFFIX + '.gz'
-        hint = (f'; {other!r} is for compress={not compress}' if dest.name.endswith(other) else '')
-        raise ValueError(f'session file name must end in {suffix!r} (compress={compress}), '
-                         f'e.g. {"analysis" + suffix!r}; got {dest.name!r}{hint}')
     if not dest.parent.is_dir():
         raise FileNotFoundError(f'parent directory {dest.parent} does not exist')
     if dest.exists() and not overwrite:
@@ -114,7 +106,7 @@ def load_session(path):
     Examples
     --------
     >>> from sctidy.session_io import load_session
-    >>> session = load_session('analysis.sctidy.pkl.gz')
+    >>> session = load_session('analysis.session.gz')
     >>> qc = session['qc']
     """
     import warnings
