@@ -4,6 +4,7 @@ Uses P1 private validation/ordinary-metadata copy helpers and P2 _counts.
 Counts use the conservative total-stored-counts <= int64 max bound.
 No filtering, downstream recomputation, automatic counts discovery or audit trail.
 """
+import contextlib
 import numbers
 import warnings
 
@@ -460,6 +461,37 @@ def _seurat_log_normalize_source(matrix, target_sum):
     return view, int(zero), not nonfinite
 
 
+# dloess messages that R stats::loess (simpleLoess) reports with warning(); scikit-misc raises
+# them as ValueError after the fit is complete (fitted values equal R's).
+_LOESS_R_WARNINGS = ('pseudoinverse used at', 'neighborhood radius', 'reciprocal condition number',
+                     'There are other near singularities as well')
+
+
+@contextlib.contextmanager
+def _loess_warns_like_r():
+    """Inside the block, scikit-misc loess fits warn instead of raising on R's warning messages."""
+    import skmisc.loess as module
+    original = module.loess
+
+    class loess(original):
+        def fit(self):
+            try:
+                return super().fit()
+            except ValueError as exc:
+                text = exc.args[0] if exc.args else ''
+                text = text.decode() if isinstance(text, bytes) else str(text)
+                if not text.startswith(_LOESS_R_WARNINGS):
+                    raise
+                warnings.warn(f'vst loess: {text} (R stats::loess warns and keeps the fit; so does scTidy)',
+                              UserWarning, stacklevel=2)
+
+    module.loess = loess
+    try:
+        yield
+    finally:
+        module.loess = original
+
+
 def _seurat_consensus_hvg(sc, temp, batch_key, n_top, n_bins, span):
     """Seurat ``.GetConsensusFeatures`` over per-batch vst rankings; returns (selected, nbatches, rank)."""
     names = np.asarray(temp.var_names, dtype=object)
@@ -470,8 +502,9 @@ def _seurat_consensus_hvg(sc, temp, batch_key, n_top, n_bins, span):
     for level in levels:
         part = temp[(batches == level).to_numpy()].copy()
         part.obs = pd.DataFrame(index=part.obs_names)
-        sc.pp.highly_variable_genes(part, flavor='seurat_v3', n_top_genes=n_top, n_bins=n_bins,
-                                    span=span, subset=False, inplace=True)
+        with _loess_warns_like_r():
+            sc.pp.highly_variable_genes(part, flavor='seurat_v3', n_top_genes=n_top, n_bins=n_bins,
+                                        span=span, subset=False, inplace=True)
         v = part.var['variances_norm'].to_numpy(dtype=np.float64)
         # R order(decreasing=TRUE) keeps NA last; -NaN also sorts last here.
         top = np.argsort(-v, kind='stable')[:n_top]
@@ -926,7 +959,9 @@ def select_highly_variable(data, *, source, flavor='seurat', n_top_genes, batch_
     """Mark (never subset) HVG with the Seurat route (vst) or the scanpy route (dispersion).
 
     ``flavor='seurat'`` (default) runs Scanpy's ``flavor='seurat_v3'`` (Seurat
-    ``FindVariableFeatures`` vst on counts); ``flavor='scanpy'`` runs Scanpy's
+    ``FindVariableFeatures`` vst on counts; loess messages that R reports as warnings, such
+    as near singularities in small samples, are warnings here too and the fit is kept);
+    ``flavor='scanpy'`` runs Scanpy's
     default ``flavor='seurat'`` dispersion rule on log-normalized values, a USER
     semantic declaration of natural-log1p normalization;
     numeric validation cannot prove normalization and does not guess counts.
@@ -1054,9 +1089,10 @@ def select_highly_variable(data, *, source, flavor='seurat', n_top_genes, batch_
         matrix = matrix[:, np.flatnonzero(kept)]
     temp = ad.AnnData(matrix, obs=obs, var=pd.DataFrame(index=data.var_names[kept]))
     sc = _require_backend('scanpy')
-    sc.pp.highly_variable_genes(temp, flavor=scanpy_flavor, n_top_genes=n_top_genes,
-                               batch_key=batch_column, n_bins=n_bins, span=span,
-                               subset=False, inplace=True)
+    with _loess_warns_like_r():
+        sc.pp.highly_variable_genes(temp, flavor=scanpy_flavor, n_top_genes=n_top_genes,
+                                   batch_key=batch_column, n_bins=n_bins, span=span,
+                                   subset=False, inplace=True)
     if batch_combine == 'seurat' and batch_column is not None:
         selected, nbatches, rank = _seurat_consensus_hvg(sc, temp, batch_column, n_top_genes, n_bins, span)
         temp.var['highly_variable'] = selected
