@@ -243,7 +243,10 @@ def _metadata(frame, ids, label):
         raise ValueError(f'{label} IDs must exactly match counts IDs')
     if not frame.columns.is_unique or any(not isinstance(c, str) or not c.strip() for c in frame.columns):
         raise ValueError(f'{label} columns must be unique nonempty strings')
-    return _copy_metadata(frame.loc[list(ids)])
+    out = _copy_metadata(frame.loc[list(ids)])
+    if not isinstance(out.index.name, (str, type(None))):
+        out.index.name = None  # e.g. 1 from read_csv(header=None); AnnData rejects it on later subsets
+    return out
 
 
 _MATRIX_FILE = re.compile(r'^matrix\.mtx(\.gz)?$')

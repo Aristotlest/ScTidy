@@ -39,6 +39,17 @@ class CreateScObjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'required'):
             create_sc_object(matrix)
 
+    def test_integer_index_names_of_metadata_are_dropped(self):
+        genes = pd.read_csv(pd.io.common.StringIO('x\ta\nx\tb\n'), sep='\t', header=None)[1]
+        var = pd.DataFrame(index=pd.Index(genes))
+        obs = pd.DataFrame({'s': ['u', 'v']}, index=pd.Index(['c1', 'c2'], name=0))
+        self.assertEqual(var.index.name, 1)
+        obj = create_sc_object(sparse.csr_matrix(np.array([[1, 0], [2, 3]])), obs=obs, var=var,
+                               obs_ids=['c1', 'c2'], feature_ids=['a', 'b'])
+        self.assertIsNone(obj.adata.var.index.name)
+        self.assertIsNone(obj.adata.obs.index.name)
+        self.assertEqual(obj.split_by_sample(sample_column='s')[0].adata.n_obs, 1)
+
     def test_categorical_metadata_preserved_and_h5ad(self):
         counts = pd.DataFrame([[1, 0], [0, 2]], index=['c1', 'c2'], columns=['g1', 'g2'])
         obs = pd.DataFrame({'group': pd.Categorical(['a', None], categories=['b', 'a', 'unused'], ordered=True)}, index=['c1', 'c2'])
