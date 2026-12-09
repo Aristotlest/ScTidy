@@ -19,7 +19,7 @@ The Seurat route is the default; every step that differs takes `flavor=` or `met
 | What you get | Why it matters |
 | --- | --- |
 | R methods without R | Seurat, Monocle, CellChat and other R workflows run natively in Python, each checked by tests against one pinned R release (R 4.6.2, Bioconductor 3.24, Seurat 6.0.1). |
-| One interface for every module | Every function takes an AnnData and returns a new AnnData, so steps chain without conversion code; results stay in standard AnnData slots that Scanpy can read. |
+| One interface for every module | Every function takes an AnnData or its `sctidy_object` wrapper and returns a new object (the AnnData is `obj.adata`), so steps chain without conversion code; results stay in standard AnnData slots that Scanpy can read. |
 | Written for R and Python users | Seurat-ordered workflows with one snake_case name per step, written as a method chain: `obj.find_all_markers(...)` is `find_all_markers(obj, ...)`. dplyr-style verbs on cell metadata chain the same way; a `>>>` pipe is available as an optional form. |
 | One sample or many, step by step or in one chain | The same calls handle one sample and many (a dict `{sample_id: object}`). Run the 13 steps one by one to inspect every result, or chain one method per stage ([quick start](#quick-start)). |
 | FASTQ to velocity in one pass | With STARsolo, spliced/unspliced counts are made during alignment and stored as layers of the object; velocity analysis never re-reads the BAM file. |
