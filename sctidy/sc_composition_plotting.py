@@ -283,7 +283,8 @@ def plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, s
     from mizani.bounds import squish
     from plotnine import (aes, element_blank, element_text, facet_wrap, geom_col, geom_segment, geom_text,
                           ggplot, guide_legend, labs, position_stack, scale_fill_manual, scale_y_continuous,
-                          theme, theme_bw)
+                          theme)
+    from sctidy._plotnine_compat import INK, theme_sctidy
     faceted = 'plot_facet' in frame
     p = ggplot(frame, aes('group', 'percentage', fill='cell_category')) + \
         geom_col(width=bar_width, color='black', position=position_stack(reverse=True))
@@ -300,10 +301,9 @@ def plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, s
                                guide=guide_legend(reverse=True))
          + scale_y_continuous(limits=(0, 100), breaks=[0, 25, 50, 75, 100],
                               labels=['0%', '25%', '50%', '75%', '100%'], expand=(0, 0), oob=squish)
-         + labs(x=None, y='Cell proportion', title=title) + theme_bw()
-         + theme(legend_position=legend_position, axis_title=element_text(size=14, weight='bold'),
-                 axis_text_x=element_text(size=14, color='black'), axis_text_y=element_text(size=14, color='black'),
-                 panel_grid_major_x=element_blank(), panel_grid_minor=element_blank(),
+         + labs(x=None, y='Cell proportion', title=title) + theme_sctidy(base_size=13, frame=False)
+         + theme(legend_position=legend_position,
+                 axis_text_x=element_text(size=12, color=INK, rotation=30, ha='right'),
                  axis_title_x=element_blank()))     # R labs(x = NULL): no x title
     if faceted:
         p = p + facet_wrap('plot_facet')

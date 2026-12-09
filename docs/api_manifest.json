@@ -1124,7 +1124,8 @@
     "public": {
       "stacked_plots": "plots",
       "free_facet_wrap": "*args, **kwargs",
-      "free_facet_grid": "*args, **kwargs"
+      "free_facet_grid": "*args, **kwargs",
+      "theme_sctidy": "base_size=11, *, frame=True, grid=False"
     },
     "private": [
       "_preserved_facet"
@@ -1133,7 +1134,8 @@
     "top_level_functions": {
       "stacked_plots": "stacked_plots(plots)",
       "free_facet_wrap": "free_facet_wrap(*args, **kwargs)",
-      "free_facet_grid": "free_facet_grid(*args, **kwargs)"
+      "free_facet_grid": "free_facet_grid(*args, **kwargs)",
+      "theme_sctidy": "theme_sctidy(base_size=11, *, frame=True, grid=False)"
     }
   },
   "_pyscenic_native": {
@@ -3946,7 +3948,8 @@
       "_plotnine_compat": [
         "free_facet_grid",
         "free_facet_wrap",
-        "stacked_plots"
+        "stacked_plots",
+        "theme_sctidy"
       ],
       "_rplot_scales": [
         "R_PLASMA_256",
@@ -5052,6 +5055,10 @@
       "_is_cellchat_result"
     ],
     "internal_from_imports": {
+      "_plotnine_compat": [
+        "INK",
+        "theme_sctidy"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -5277,6 +5284,10 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_plotnine_compat": [
+        "INK",
+        "theme_sctidy"
+      ],
       "_rplot_scales": [
         "r_hue_pal"
       ],
@@ -5308,7 +5319,9 @@
     ],
     "internal_from_imports": {
       "_plotnine_compat": [
-        "free_facet_grid"
+        "INK",
+        "free_facet_grid",
+        "theme_sctidy"
       ],
       "_r_stats": [
         "r_mean"
@@ -5424,6 +5437,9 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_plotnine_compat": [
+        "theme_sctidy"
       ],
       "_rplot_scales": [
         "R_GREY50",

@@ -289,17 +289,22 @@ def plot_dotplot(table, *, point_size=10, legend_position='right',
     if isinstance(color_values,str) or len(color_values)<2 or not all(is_color_like(x) for x in color_values):
         raise ValueError('color_values must contain at least two valid colors')
     from plotnine import (ggplot,aes,geom_point,scale_size_radius,
-        labs,theme_bw,theme,element_text,element_blank)
+        labs,theme,element_text,element_blank,element_line)
+    from sctidy._plotnine_compat import INK, theme_sctidy
     from sctidy._rplot_scales import R_GREY50, scale_color_r_gradientn
     frame = table.copy(deep=True)
     x = 'feature_label' if 'feature_label' in frame else 'feature'
+    # Dots on a light dotted guide grid; text in the shared scTidy look (appearance only).
     plot = (ggplot(frame,aes(x,'group',size='pct_exp',color='avg_exp_scaled'))
         + geom_point()
         + scale_size_radius(range=(0,point_size),name='Percent Expressed')
         + scale_color_r_gradientn(list(color_values),name='Average Expression',na_value=R_GREY50)
-        + labs(x=None,y=None,title=title) + theme_bw()
-        + theme(legend_position=legend_position,axis_title=element_blank(),axis_text_y=element_text(size=16),
-            axis_text_x=element_text(size=16,rotation=angle,ha='right'),panel_grid=element_blank()))
+        + labs(x=None,y=None,title=title) + theme_sctidy(base_size=13)
+        + theme(legend_position=legend_position,axis_title=element_blank(),
+            axis_text_y=element_text(size=12,color=INK),
+            axis_text_x=element_text(size=12,color=INK,rotation=angle,ha='right' if angle else 'center'),
+            panel_grid_major=element_line(color='#ececec',size=0.3,linetype='dotted'),
+            panel_spacing=0.004))
     if 'plot_facet' in frame:
         # R: facet_grid(rows=.plot_facet, cols=feature.groups) with feature panels, else facet_wrap.
         if 'feature_panel' in frame:

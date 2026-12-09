@@ -338,7 +338,8 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
     >>> from sctidy.monocle_trajectory_plotting import plot_monocle2_trajectory
     >>> fig = plot_monocle2_trajectory(prepared_plot, 'State')
     """
-    from plotnine import aes, geom_point, coord_cartesian, labs, theme_bw, theme, element_blank, element_text
+    from plotnine import aes, geom_point, coord_cartesian, labs, theme, element_blank, element_text
+    from sctidy._plotnine_compat import theme_sctidy
     from sctidy._plotnine_compat import free_facet_grid, stacked_plots
     prepared = _as_prepared(prepared)
     if color_column not in prepared['cells']:
@@ -388,9 +389,7 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
             raise ValueError('No valid celltype levels are available for vertically stacked panels.')
         xlim = (float(data.x.min()), float(data.x.max()))
         ylim = (float(data.y.min()), float(data.y.max()))
-        panel_theme = theme(axis_title=element_blank(), axis_text=element_text(size=14, color='black'),
-                            plot_title=element_text(size=14, weight='bold', ha='left'),
-                            legend_text=element_text(size=14), legend_title=element_text(size=16),
+        panel_theme = theme(axis_title=element_blank(), plot_title=element_text(size=13, weight='bold', ha='left'),
                             legend_position='none')
         panels = []
         for level in levels:
@@ -404,7 +403,7 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
             p += coord_cartesian(xlim=xlim, ylim=ylim, expand=False)
             p += labels
             p += labs(title=level)
-            p += theme_bw()
+            p += theme_sctidy(base_size=13)
             p += panel_theme
             panels.append(p)
         return stacked_plots(panels)
@@ -429,10 +428,7 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
         p += _discrete_scale(_observed(frame['_color']), color_values)
     if facet_column is not None:
         p += free_facet_grid(rows='_facet')
-    return p + labels + theme_bw() + theme(
-        axis_title=element_blank(), axis_text=element_text(size=14, color='black'),
-        strip_text=element_text(size=14, color='black'), legend_text=element_text(size=14),
-        legend_title=element_text(size=16), legend_position='top')
+    return p + labels + theme_sctidy(base_size=13) + theme(axis_title=element_blank(), legend_position='top')
 
 
 def _medians(frame, keys):
@@ -505,9 +501,9 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
     >>> from sctidy.monocle_trajectory_plotting import plot_monocle3_trajectory
     >>> fig = plot_monocle3_trajectory(prepared_plot, 'celltype', label_branch_points=True)
     """
-    from plotnine import (ggplot, aes, geom_point, geom_segment, geom_text, labs, theme_bw, theme,
-                          element_text, element_rect, scale_color_manual)
-    from sctidy._plotnine_compat import free_facet_wrap
+    from plotnine import (ggplot, aes, geom_point, geom_segment, geom_text, labs, theme,
+                          scale_color_manual)
+    from sctidy._plotnine_compat import free_facet_wrap, theme_sctidy
     from sctidy.visualization import _real
     prepared = _as_prepared(prepared)
     _real(point_size, 'point_size', positive=True)
@@ -610,10 +606,8 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
             p += free_facet_wrap('~_facet', ncol=int(facet_n_columns))
     # Lowercase '<reduction>_<n>' axis labels (R draws '<reduction_method> n').
     axis = reduction_method.lower()
-    return p + labs(x=f'{axis}_1', y=f'{axis}_2', color=color_column) + theme_bw() + theme(
-        axis_text=element_text(size=12, color='black'), legend_text=element_text(size=12),
-        legend_title=element_text(size=14, weight='bold'), legend_position='top',
-        panel_border=element_rect(fill='none', color=R_COLOURS['grey80'], size=.5))
+    return p + labs(x=f'{axis}_1', y=f'{axis}_2', color=color_column) + theme_sctidy(base_size=12) + theme(
+        legend_position='top')
 
 
 @single_threaded

@@ -155,7 +155,8 @@ def plot_cellchat_communication_dotplot(communication_table, *, source_column='s
                               'prob': probability,
                               'neg_log10_p': neg_log10_p})
     from plotnine import (aes, element_text, geom_point, ggplot, labs,
-                          scale_fill_gradient2, scale_size_area, theme, theme_bw)
+                          scale_fill_gradient2, scale_size_area, theme)
+    from sctidy._plotnine_compat import INK, theme_sctidy
     upper = float(neg_log10_p.max())
     return (ggplot(plot_data, aes(x='pair_label', y='interaction'))
             + geom_point(aes(size='neg_log10_p', fill='prob'), shape='o',
@@ -164,9 +165,8 @@ def plot_cellchat_communication_dotplot(communication_table, *, source_column='s
                               limits=(0.0, upper if upper > 0 else 1.0))
             + scale_fill_gradient2(name='Probability', low=color_low, mid=color_mid,
                                    high=color_high, midpoint=color_midpoint)
-            + theme_bw()
-            + theme(axis_title=element_text(size=12, weight='bold'),
-                    axis_text_x=element_text(size=12, colour='black', angle=45, hjust=1),
-                    axis_text_y=element_text(size=12, colour='black'))
+            + theme_sctidy(base_size=12)
+            + theme(axis_text_x=element_text(size=11, colour=INK, angle=45, hjust=1),
+                    axis_text_y=element_text(size=11, colour=INK))
             + labs(x=None, y='Ligand-Receptor Interactions',
                    title='Cell-Cell Communication Network'))

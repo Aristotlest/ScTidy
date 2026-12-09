@@ -295,7 +295,9 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
         from sctidy.sc_regulon_io import _positive_int
         _positive_int(facet_n_columns,'facet_n_columns')
     from plotnine import (ggplot,aes,geom_point,geom_text,facet_wrap,guides,guide_legend,
-        scale_color_manual,theme_bw,theme,element_blank,labs)
+        scale_color_manual,theme,element_blank,labs)
+    from matplotlib import patheffects
+    from sctidy._plotnine_compat import theme_sctidy
     from mizani.bounds import squish
     from sctidy._rplot_scales import R_GREY50, R_VIRIDIS_256, r_hue_pal, scale_color_r_gradientn
     n_invalid=int(prepared.get('n_invalid',0))
@@ -342,9 +344,11 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
         # R skips the median labels for reduction "spatial".
         if label_repel and prepared['reduction']!='spatial':
             labels=prepared['medians'].copy(deep=True)
+            # White halo keeps the labels readable over the points (appearance only).
             p=p+geom_text(labels,aes(xcol,ycol,label='ColorValue'),
                 inherit_aes=False,adjust_text={'arrowprops':{'arrowstyle':'-','color':'#7F7F7F'}},
-                size=4*_PT,fontweight='bold',color='black')
+                size=4*_PT,fontweight='bold',color='black',
+                path_effects=[patheffects.withStroke(linewidth=2.5,foreground='white')])
         if show_counts:
             drawn=frame.loc[frame.selected]
             counts=prepared['counts']
@@ -366,12 +370,13 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
             blocks['_x']=float(drawn[xcol].max())-count_position
             blocks['_y']=float(drawn[ycol].max())
             p=p+geom_text(blocks,aes('_x','_y',label='label'),inherit_aes=False,ha='left',va='top',
-                          size=5*_PT,lineheight=1.2,color='black')
-        p=p+guides(color=guide_legend(override_aes={'size':4}))
+                          size=3.2*_PT,lineheight=1.25,color='#333333')
+        p=p+guides(color=guide_legend(override_aes={'size':4,'alpha':1}))
     if prepared['split_by'] is not None:
         p=p+facet_wrap('~Split',ncol=facet_n_columns or min(4,frame.Split.nunique()))
     dim_names=prepared.get('dim_names',[f"{prepared['reduction']}_1",f"{prepared['reduction']}_2"])
-    p=p+theme_bw()+theme(legend_position=legend_position,panel_grid=element_blank())
+    p=p+theme_sctidy(base_size=12)+theme(legend_position=legend_position,aspect_ratio=1,
+        legend_key_size=14)
     if axis_labels:
         return p+labs(color=prepared['color_name'],x=dim_names[0],y=dim_names[1])
     # R labs(x = NULL, y = NULL): no axis titles (plotnine keeps mapping names for None).
