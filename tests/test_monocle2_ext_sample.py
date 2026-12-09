@@ -113,6 +113,24 @@ def test_condition_interaction_calibrated_and_powered():
     assert result['diagnostics']['hypothesis'] == 'trend shape differs between conditions'
 
 
+def test_condition_levels_must_share_pseudotime_and_effects_stay_inside_it():
+    counts, meta, pt, _ = simulate(seed=3, condition=True)
+    is_b = (meta['condition'] == 'B').to_numpy()
+    apart = pd.Series(np.where(is_b, 0.55 + 0.45 * pt, 0.45 * pt), index=pt.index)
+    with pytest.raises(ValueError, match='share no pseudotime range'):
+        run(apart, counts, meta, sample_column='sample', condition_column='condition', n_bins=N_BINS)
+    shifted = pd.Series(np.where(is_b, 0.3 + 0.7 * pt, 0.7 * pt), index=pt.index)
+    with pytest.warns(UserWarning, match='cover different pseudotime bins'):
+        result = run(shifted, counts, meta, sample_column='sample', condition_column='condition', n_bins=N_BINS)
+    units = result['units'].loc[result['units'].included]
+    lo, hi = result['parameters']['shared_pseudotime_range']
+    per_level = units.groupby(units.sample_id.map(meta.groupby('sample')['condition'].first()))['mean_pseudotime']
+    assert lo == pytest.approx(per_level.min().max()) and hi == pytest.approx(per_level.max().min())
+    assert result['parameters']['spline_boundary'][0] < lo < hi < result['parameters']['spline_boundary'][1]
+    effect = result['statistics']['trend_difference_range_log2_B']
+    assert np.isfinite(effect[result['statistics'].passed_filter]).all()
+
+
 def test_trajectory_states_unit_exclusion_and_linear_spline():
     counts, meta, pt, _ = simulate(seed=5, n_samples=4, cells=200)
     state = pd.Series(np.where(pt < 0.5, '1', '2'), index=pt.index)

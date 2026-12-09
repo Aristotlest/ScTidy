@@ -20,6 +20,8 @@ It reuses the vendored limma/edgeR ports (the same chain as run_bulk_limma) and
 does not modify any replicated Monocle 2 function. It is not validated against
 an R oracle; tests use synthetic data with a known null and known trends.
 """
+import warnings
+
 import numpy as np
 import pandas as pd
 from scipy import sparse
@@ -133,9 +135,12 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
     Returns a dict: ``statistics`` (gene_id, passed_filter, ave_expr (limma AveExpr), F,
     p_value, fdr = BH over retained genes, and the shift-invariant
     effect size ``trend_range_log2`` or ``trend_difference_range_log2_<level>``:
-    max - min of the fitted log2-CPM trend, or of the trend difference to the
-    reference, over the observed unit pseudotime range; NaN for filtered
-    genes), ``units``, ``design``, ``parameters`` and ``diagnostics``.
+    max - min of the fitted log2-CPM trend over the observed unit pseudotime
+    range, or of the trend difference to the reference over the range where
+    every condition has retained units (``parameters['shared_pseudotime_range']``);
+    NaN for filtered genes), ``units``, ``design``, ``parameters`` and
+    ``diagnostics``. With ``condition_column``, levels without a shared
+    pseudotime range raise, and levels covering different pseudotime bins warn.
 
     Parameters
     ----------
@@ -286,7 +291,24 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
     lo, hi = float(t.min()), float(t.max())
     if hi <= lo:
         raise ValueError('retained units span no pseudotime range')
-    grid = np.linspace(lo, hi, _GRID)
+    shared = (lo, hi)
+    if condition_column is not None:
+        # Condition curves are compared only where every level has retained units; outside that
+        # range a level's curve is an extrapolation.
+        by_level = used.groupby('condition')['mean_pseudotime']
+        shared = (float(by_level.min().max()), float(by_level.max().min()))
+        if shared[1] <= shared[0]:
+            raise ValueError('condition levels share no pseudotime range (retained unit mean pseudotime '
+                             'per level: ' + ', '.join(f'{k} {v.min():.3g}-{v.max():.3g}' for k, v in by_level)
+                             + '); the condition x trend test needs overlapping trajectories')
+        covered = used.groupby('condition')['bin'].agg(lambda b: tuple(sorted(set(b))))
+        if covered.nunique() > 1:
+            warnings.warn('condition levels cover different pseudotime bins ('
+                          + '; '.join(f'{k}: {list(v)}' for k, v in covered.items())
+                          + '); the F test extrapolates each curve beyond its own units, and '
+                          'trend_difference_range_log2 is taken over the shared range '
+                          f'{shared[0]:.3g}-{shared[1]:.3g} only', UserWarning, stacklevel=2)
+    grid = np.linspace(*shared, _GRID)  # effect sizes: full range, or the conditions' shared range
     if spline_df == 1:  # column space of R ns(x, df=1): linear in x
         basis, grid_basis = ((t - lo) / (hi - lo))[:, None], ((grid - lo) / (hi - lo))[:, None]
     else:
@@ -352,7 +374,7 @@ def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_
                       states=None if states is None else [str(s) for s in states], n_bins=n_bins,
                       bin_edges=edges.tolist(), min_cells_per_unit=min_cells,
                       min_units_per_sample=min_units, spline_df=spline_df,
-                      spline_boundary=(lo, hi), min_count=float(min_count),
+                      spline_boundary=(lo, hi), shared_pseudotime_range=shared, min_count=float(min_count),
                       min_total_count=float(min_total_count), large_n=float(large_n),
                       min_prop=float(min_prop), max_n_samples=float(max_n_samples),
                       filter_required_units=required,
