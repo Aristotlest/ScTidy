@@ -202,6 +202,9 @@ TEMPLATES = {
     'label_copy': ('Labels were transferred between objects by exact shared cell barcodes', (), ()),
     'anchor_transfer': ('Reference labels were transferred with a native port of Seurat 5.4.0 '
                         'anchor-based label transfer', (), SEURAT),
+    'ingest_transfer': ('Reference labels were transferred with Scanpy ingest (query projected onto '
+                        'the reference principal components, k-nearest-neighbour label voting)',
+                        ('scanpy',), ('scanpy_wolf2018',)),
     'singler': ('Cell types were annotated against a labelled reference with a native port of '
                 'SingleR 2.16.0 (single reference, classic markers, Spearman correlation of '
                 'scaled ranks with per-label quantile scores, fine-tuning and pruning)', (),
@@ -339,6 +342,7 @@ _MEMBERS = {
                    'sctidy_object.transfer_cell_labels'),
     'anchor_transfer': ('find_transfer_anchors', 'run_seurat_label_transfer', 'transfer_anchor_labels',
                         'sctidy_object.find_transfer_anchors'),
+    'ingest_transfer': ('run_scanpy_label_transfer',),
     'singler': ('run_singler',),
     'label_prediction': ('predict_cell_labels', 'fit_reference_mapping', 'map_query_labels',
                          'apply_cell_label_prediction', 'sctidy_object.predict_cell_labels',
@@ -444,6 +448,7 @@ KEY_PARAMETERS = {
     'label_copy': ('columns',),
     'anchor_transfer': ('normalization_method', 'n_pcs', 'k_anchor', 'k_score', 'k_filter',
                         'k_weight'),
+    'ingest_transfer': ('embedding_method', 'n_neighbors'),
     'label_prediction': ('n_components', 'n_neighbors', 'k', 'min_support', 'random_seed'),
     'paga': ('groupby',),
     'dpt': ('root_cell', 'n_dcs'),

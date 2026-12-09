@@ -8478,6 +8478,41 @@ from sctidy.sc_anchor_transfer import transfer_anchor_labels
 transfer = transfer_anchor_labels(anchor_set, ref.obs['celltype'], k_weight=50)
 ```
 
+### `sctidy.sc_ingest_transfer`
+
+Scanpy route of reference label transfer: `scanpy.tl.ingest` with k-nearest-neighbour label voting in the reference PCA. The Seurat route is `sctidy.sc_anchor_transfer.run_seurat_label_transfer`.
+
+#### `run_scanpy_label_transfer`
+
+```python
+run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False)
+```
+
+Projects the query onto the reference PCA loadings (the query is centred on its own feature means, as in scanpy), finds its nearest reference cells in the PCA space of the reference graph and assigns the most frequent reference label. Writes `obs['<prefix>predicted_id']` (categorical) and `obsm['X_pca_ingest']` / `obsm['X_umap_ingest']` to a query copy; the query's own `X_pca` and `X_umap` are kept. The neighbour search is pynndescent's approximate search, as in scanpy, so a few cells can get other neighbours than an exact search or another pynndescent version. scanpy 1.11 ingest needs pynndescent < 0.7; on 0.7 the reference index is built with one search tree, the 0.5 default, for this call only.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reference` | — | Reference AnnData or `sctidy_object` with `run_pca` output (`obsm['X_pca']`, `varm['PCs']`, `uns['pca']`), a graph from `build_neighbors(method='scanpy', reduction='pca')` and, for `'umap'`, `run_scanpy_umap` output. |
+| `reference_label_column` | — | Reference `obs` column with labels (non-blank strings or integers). |
+| `query` | — | Query AnnData or `sctidy_object` with the reference features in the same order. |
+| `query_source` | — | `'X'`, `'layer:<key>'` or `'raw'`, on the scale the reference PCA was computed from (for example both `'layer:lognorm'`). |
+| `neighbors_key` | `'neighbors'` | Reference `uns` key of the scanpy graph; its `n_neighbors` and PCA dimensions are used. |
+| `embedding_method` | `('pca', 'umap')` | `'pca'`, `'umap'` or both: embeddings to map onto the reference. |
+| `n_neighbors` | `None` | Neighbours for the vote; `None` uses the reference graph's `n_neighbors`. |
+| `metadata_prefix` | `'Transfer_'` | Non-blank prefix of the written `obs` column. |
+| `overwrite` | `True` | Python bool; required to replace existing outputs. |
+| `random_seed` | `0` | Integer seed of the UMAP transform. |
+| `inplace` | `False` | Python bool; write into `query` instead of a copy. |
+
+**Returns:** Query object of the input type with `obs['<prefix>predicted_id']` and the mapped embeddings.
+
+**Example:**
+
+```python
+from sctidy.sc_ingest_transfer import run_scanpy_label_transfer
+adata = run_scanpy_label_transfer(ref, 'celltype', adata, query_source='layer:lognorm')
+```
+
 ### `sctidy.sc_label_prediction`
 
 Reference-only PCA with exact uniform kNN voting to predict query cell labels, an explicit step to write predictions into metadata, and a fit/map API for a frozen reference model. Vote fractions are not calibrated probabilities or Seurat anchor scores.

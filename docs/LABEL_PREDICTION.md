@@ -16,6 +16,14 @@ R's default approximate backends; no HVGs are computed automatically.
 `reduction='pcaproject'|'rpca'|'cca'` and `weight_reduction` follow the R wrapper;
 cca needs `weight_reduction='cca'` and jpca is rejected, both as in Seurat 5.4.0.
 
+The scanpy route is `sc_ingest_transfer.run_scanpy_label_transfer`, a wrapper of
+`scanpy.tl.ingest`: the query, centred on its own feature means, is projected onto the
+reference PCA loadings and takes the most frequent label of its nearest reference cells in
+the PCA space of the reference graph (`build_neighbors(method='scanpy', reduction='pca')`).
+It writes `<prefix>predicted_id` and `X_pca_ingest`/`X_umap_ingest`; it reports no scores.
+The neighbour search is pynndescent's approximate search, not the exact search of
+`sc_label_prediction`.
+
 `sc_label_prediction` offers reference-only PCA followed by exact Euclidean kNN with uniform votes. It is not anchor transfer, integration, calibrated probability, accuracy validation, or OOD detection. The caller must assert `same_scale=True` and describe shared units and preprocessing; no transformation is inferred.
 
 ```python

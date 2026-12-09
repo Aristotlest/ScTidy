@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **210** modules and **692** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **211** modules and **693** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -1875,6 +1875,14 @@ Source: [sc_features.py](../sctidy/sc_features.py); package module.
 
 ```python
 annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
+```
+
+### `sc_ingest_transfer.py`
+
+Source: [sc_ingest_transfer.py](../sctidy/sc_ingest_transfer.py); package module.
+
+```python
+run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False)
 ```
 
 ### `sc_input.py`

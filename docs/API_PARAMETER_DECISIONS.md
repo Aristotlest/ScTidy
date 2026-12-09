@@ -1992,6 +1992,12 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | --- | --- |
 | `sc_integration.run_harmony` | `data` [K], `*`, `batch_column` [K], `reduction` [R], `key_added` [K], `random_seed` [R], `theta` [K], `lamb` [K], `sigma` [K], `n_clusters` [R], `max_iter_harmony` [K], `max_iter_kmeans` [K], `epsilon_harmony` [K], `epsilon_cluster` [K], `backend` [K], `overwrite` [B], `inplace` [B] |
 
+### `sc_ingest_transfer.py`
+
+| Top-level function | All current parameters (status per parameter) |
+| --- | --- |
+| `sc_ingest_transfer.run_scanpy_label_transfer` | `reference` [K], `reference_label_column` [K], `query` [K], `*`, `query_source` [K], `neighbors_key` [K], `embedding_method` [K], `n_neighbors` [K], `metadata_prefix` [K], `overwrite` [B], `random_seed` [R], `inplace` [B] |
+
 ### `sc_label_prediction.py`
 
 | Top-level function | All current parameters (status per parameter) |

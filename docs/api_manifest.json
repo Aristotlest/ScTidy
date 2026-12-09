@@ -5620,6 +5620,45 @@
       "annotate_sc_features": "annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)"
     }
   },
+  "sc_ingest_transfer": {
+    "public": {
+      "run_scanpy_label_transfer": "reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False"
+    },
+    "private": [
+      "_pynndescent_search_trees",
+      "_embedding_methods",
+      "_reference_view"
+    ],
+    "internal_from_imports": {
+      "_boundary": [
+        "sctidy_io"
+      ],
+      "_threads": [
+        "single_threaded"
+      ],
+      "sc_annotation_transfer": [
+        "_candidate",
+        "_native"
+      ],
+      "sc_label_prediction": [
+        "_labels"
+      ],
+      "sc_tidy_object": [
+        "_mapping",
+        "_record",
+        "sctidy_object"
+      ],
+      "scanpy_workflow": [
+        "_require_backend"
+      ],
+      "single_cell": [
+        "_source"
+      ]
+    },
+    "top_level_functions": {
+      "run_scanpy_label_transfer": "run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False)"
+    }
+  },
   "sc_input": {
     "public": {
       "check_sc_input": "data, *, source=None, sample_column=None, library_column=None, gene_symbol_column=None, species=None, cell_calling='unknown'"

@@ -46,7 +46,7 @@ scTidy runs single-cell data along two parallel routes, **Seurat** (the default)
 | Route | Calls |
 | --- | --- |
 | Seurat | `run_seurat_umap`, `run_seurat_integration` (IntegrateLayers CCA/RPCA), `run_seurat_label_transfer` |
-| scanpy | `run_scanpy_umap` |
+| scanpy | `run_scanpy_umap`, `run_scanpy_label_transfer` (`scanpy.tl.ingest`) |
 
 ## Spatial layer
 
