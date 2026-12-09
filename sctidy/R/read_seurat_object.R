@@ -55,8 +55,8 @@ if (joined) {
       f(paste('Split counts feature axis differs from assay:', counts_sources[i],
               '(same feature set required; no zero filling; explicitly select feature_policy=union)'))
     coverage[[counts_sources[i]]] <- list(source=counts_sources[i],
-      n_features=nrow(m), n_cells=ncol(m), feature_ids=unname(as.list(rownames(m))),
-      cell_ids=unname(as.list(colnames(m))), missing_feature_ids=unname(as.list(missing_features)),
+      n_features=nrow(m), n_cells=ncol(m), feature_ids=unname(rownames(m)),
+      cell_ids=unname(colnames(m)), missing_feature_ids=unname(missing_features),
       n_missing_features=length(missing_features))
     if (!inherits(m, 'sparseMatrix')) m <- Matrix::Matrix(m, sparse=TRUE)
     # Remap stored entries only; absent rows remain structural zeros, never dense masks.
@@ -123,7 +123,7 @@ manifest$var <- metaout(vmeta, features, 'var')
 ident <- SeuratObject::Idents(x)
 col <- 'active_ident'
 while (col %in% names(manifest$obs)) col <- paste0(col, '_')
-manifest$obs[[col]] <- list(name=col, type='factor', values=unname(as.list(as.character(ident[cells]))),
+manifest$obs[[col]] <- list(name=col, type='factor', values=unname(as.character(ident[cells])),
                            levels=levels(ident), ordered=is.ordered(ident))
 manifest$active_ident <- col
 if (isTRUE(opts$reductions)) {
