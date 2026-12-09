@@ -85,6 +85,24 @@ def test_seurat_qc_metrics_guard_both_directions():
         add_qc_metrics(human, source='X', species='hsa')
 
 
+def test_qc_metrics_on_ensembl_ids_use_gene_symbols():
+    from sctidy.sc_qc import add_qc_metrics
+    symbols = adata(HUMAN)
+    ids = symbols.copy()
+    ids.var['gene_name'] = ids.var_names.to_numpy()
+    ids.var_names = [f'ENSG{i:011d}' for i in range(ids.n_vars)]
+    with pytest.warns(UserWarning, match=r"gene symbols in var\['gene_name'\]"):
+        out = add_qc_metrics(ids, source='X', species='human')
+    expected = add_qc_metrics(symbols, source='X', species='human')
+    np.testing.assert_array_equal(out.obs[['pct_mt', 'pct_hb', 'pct_rb']].to_numpy(),
+                                  expected.obs[['pct_mt', 'pct_hb', 'pct_rb']].to_numpy())
+    assert (out.obs['pct_mt'] > 0).all()
+    del ids.var['gene_name']
+    with pytest.warns(UserWarning, match='mitochondrial percentage is 0'):
+        zero = add_qc_metrics(ids, source='X', species='human')
+    assert (zero.obs['pct_mt'] == 0).all()
+
+
 def test_split_by_ident_guard():
     from sctidy.sc_sample_split import split_by_ident
     import itertools

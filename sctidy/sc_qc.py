@@ -469,6 +469,35 @@ def preview_qc(data, *, method='mad', thresholds=None, qc_columns=None,
                      overwrite=True, return_type='report')
 
 
+_SYMBOL_COLUMNS = ('gene_name', 'gene_symbols', 'gene_symbol', 'feature_name')
+
+
+def _qc_gene_names(var, mitochondrial_pattern):
+    """Feature names the QC patterns are matched against.
+
+    The patterns are gene-symbol patterns. When no feature ID matches the mitochondrial pattern
+    (for example Ensembl IDs from ``read_sc_object`` on 10x output) and a symbol column does,
+    the symbols are used; when neither matches, the percentages are 0 and a warning says so.
+    """
+    import re
+    import warnings
+    ids = var.index.astype(str)
+    if any(re.search(mitochondrial_pattern, gene) for gene in ids):
+        return ids
+    for column in _SYMBOL_COLUMNS:
+        if column in var:
+            symbols = var[column].astype(str)
+            if any(re.search(mitochondrial_pattern, gene) for gene in symbols):
+                warnings.warn(f'add_qc_metrics: no feature ID matches {mitochondrial_pattern!r}; '
+                              f'the QC patterns are matched against the gene symbols in '
+                              f'var[{column!r}]', UserWarning, stacklevel=3)
+                return pd.Index(symbols)
+    warnings.warn(f'add_qc_metrics: no feature matches {mitochondrial_pattern!r}, so the '
+                  'mitochondrial percentage is 0 for every cell; check species and that the '
+                  'feature names are gene symbols', UserWarning, stacklevel=3)
+    return ids
+
+
 @single_threaded
 @single_cell_only
 def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
@@ -477,8 +506,12 @@ def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
                            overwrite=True, inplace=False):
     """Compute the R helper's species-pattern percentages on explicit counts.
 
-    This separate entry uses gene IDs and R's patterns; calculate_qc continues
-    to use annotated feature flags and retains its missing-annotation semantics.
+    This separate entry matches R's patterns against the feature IDs (``var_names``);
+    calculate_qc continues to use annotated feature flags and retains its missing-annotation
+    semantics. When no feature ID matches the mitochondrial pattern (Ensembl IDs, as
+    ``read_sc_object`` gives for 10x output) and a gene-symbol column (``gene_name``,
+    ``gene_symbols``, ``gene_symbol`` or ``feature_name``) does, the patterns are matched against
+    the symbols, with a UserWarning; when nothing matches, the percentages are 0 with a warning.
     ``species`` is 'human' (``^MT-``, ``^HB[^P]``, ``^RP[SL]``; default) or
     'mouse' (``^mt-``, ``^Hb[^p]``, ``^Rp[sl]``). When omitted, mouse-like
     feature names emit a UserWarning; the species is never switched.
@@ -545,11 +578,12 @@ def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
     counts, var = _counts(a, source)
     patterns = ('^MT-', '^HB[^P]', '^RP[SL]') if species == 'human' else ('^mt-', '^Hb[^p]', '^Rp[sl]')
     totals = np.asarray(counts.sum(axis=1)).ravel().astype(float)
+    names = _qc_gene_names(var, patterns[0])
     metrics = {}
     for column, pattern in zip(columns, patterns):
         if column not in targets:
             continue
-        mask = np.array([bool(re.search(pattern, gene)) for gene in var.index])
+        mask = np.array([bool(re.search(pattern, gene)) for gene in names])
         numerator = np.asarray(counts[:, mask].sum(axis=1)).ravel().astype(float)
         value = np.full(a.n_obs, np.nan)
         np.divide(100. * numerator, totals, out=value, where=totals != 0)
