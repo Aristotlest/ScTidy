@@ -57,7 +57,7 @@ resources = resolve_fastq_resources(memory_gb=64, n_jobs=16)
 
 ### `sctidy.fastq_workflow`
 
-Single-sample 10x Gene Expression FASTQ orchestration: Cell Ranger `count` for gene counts, STARsolo for counts plus spliced/unspliced/ambiguous layers, and a unified entry that dispatches to the single-cell and spatial vendor workflows. With the default `run=False` every function only returns a plan (no writes, no subprocesses, no tool-availability check).
+Single-sample 10x Gene Expression FASTQ orchestration: Cell Ranger `count` for gene counts, STARsolo for counts plus spliced/unspliced/ambiguous layers, a unified entry that dispatches to the single-cell and spatial vendor workflows, and a batch form fed by `find_fastq_paths`. With the default `run=False` every workflow function only returns a plan (no writes, no subprocesses, no tool-availability check).
 
 #### `run_omics_workflow`
 
@@ -87,6 +87,29 @@ result = run_omics_workflow(platform='10x_chromium', sample_id='PBMC1', output_d
                             fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A')
 ```
 
+#### `find_fastq_paths`
+
+```python
+find_fastq_paths(fastq_directory, *, platform, pattern=None)
+```
+
+Collects FASTQ samples into a `{sample_id: fastq_dir}` dict for `run_omics_workflow_batch`. For `10x_chromium`, `visium` and `visium_hd` a sample is the prefix of Illumina-named reads `<sample>_S<n>_L<nnn>_R1/R2_<nnn>.fastq[.gz]` (the `--sample` that Cell Ranger and Space Ranger select by), found in `fastq_directory` itself and in each of its direct subdirectories. Index reads (`I1`/`I2`) are ignored; every sample needs paired R1/R2 files in one folder. `stereoseq` raises, because SAW takes explicit `fastq_r1`/`fastq_r2` lists per sample. Only file names are read; nothing is written.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `fastq_directory` | — | Existing directory holding the FASTQ files or one subdirectory per sample. |
+| `platform` | — | Required: `'10x_chromium'`, `'visium'` or `'visium_hd'`; never inferred. |
+| `pattern` | `None` | Optional regular expression (`re.search`); only matching sample IDs are kept. |
+
+**Returns:** `sctidy_dict` mapping sample ID -> absolute FASTQ directory (`str`), sorted by sample ID; pass it to `run_omics_workflow_batch` as `samples`.
+
+**Example:**
+
+```python
+from sctidy.fastq_workflow import find_fastq_paths
+fastqs = find_fastq_paths('fastq', platform='10x_chromium')
+```
+
 #### `run_omics_workflow_batch`
 
 ```python
@@ -97,7 +120,7 @@ Runs `run_omics_workflow` for several samples of one platform. Every sample is p
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `samples` | — | A list of sample IDs (all other parameters shared; for Cell Ranger one `fastq_dir` can hold every sample because FASTQ files are selected by the `<sample_id>_S..` prefix), a `{sample_id: dict}` mapping of per-sample parameters (`None` for none), or a DataFrame with a `sample_id` column whose other columns are per-sample parameters (missing cells are left unset). |
+| `samples` | — | A `{sample_id: fastq_dir}` mapping such as `find_fastq_paths` returns, a list of sample IDs (all other parameters shared; for Cell Ranger one `fastq_dir` can hold every sample because FASTQ files are selected by the `<sample_id>_S..` prefix), a `{sample_id: dict}` mapping of per-sample parameters (`None` for none), or a DataFrame with a `sample_id` column whose other columns are per-sample parameters (missing cells are left unset). |
 | `platform` | — | Required; as in `run_omics_workflow`, shared by all samples. |
 | `output_dir` | — | Output directory shared by all samples. |
 | `run` | `False` | Bool. `False` returns the plans only. |
@@ -106,16 +129,17 @@ Runs `run_omics_workflow` for several samples of one platform. Every sample is p
 | `reader_options` | `None` | As in `run_omics_workflow`, shared by all samples. |
 | `**kwargs` | — | Parameters of the selected workflow shared by all samples. A parameter set both here and per sample raises an error. |
 
-**Returns:** `dict` with keys `platform`, `status` (`'planned'`, `'completed'`, `'partial'` or `'failed'`), `samples` (`{sample_id: run_omics_workflow result}` in input order, successful samples only) and `failed` (`{sample_id: error message}`).
+**Returns:** `dict` with keys `platform`, `status` (`'planned'`, `'completed'`, `'partial'` or `'failed'`), `samples` (`{sample_id: run_omics_workflow result}` in input order, successful samples only), `failed` (`{sample_id: error message}`) and `sample_paths` (`sctidy_dict` `{sample_id: path}` of the successful samples for `load_samples`: the Cell Ranger run directory, the Space Ranger `outs` directory or the SAW GEF; `None` when planned).
 
 **Example:**
 
 ```python
 from sctidy.fastq_workflow import run_omics_workflow_batch
-batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='10x_chromium', output_dir='runs/',
-                                 fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A',
-                                 run=True, return_result=True)
-adatas = {sid: r['result'].adata for sid, r in batch['samples'].items()}
+from sctidy import find_fastq_paths, load_samples
+runs = run_omics_workflow_batch(find_fastq_paths('fastq', platform='10x_chromium'),
+                                platform='10x_chromium', output_dir='runs/',
+                                transcriptome='refdata-gex-GRCh38-2024-A', run=True)
+samples = load_samples(runs['sample_paths'], platform='10x_chromium')
 ```
 
 #### `plan_cellranger_workflow`

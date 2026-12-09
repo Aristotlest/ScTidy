@@ -54,9 +54,12 @@ and preserve vendor logs/native outputs. Cell Ranger dispatch here is count-only
 always validates the selected GEF before reporting `validated`.
 
 `run_omics_workflow_batch(samples, platform=..., output_dir=..., **shared)`
-plans every sample first, then runs them sequentially; it returns one dict with
-`platform`, `status`, `samples` (per-sample results above) and `failed`
-(`on_error='continue'` records failures instead of raising).
+plans every sample first, then runs them sequentially; `samples` may be the
+`{sample_id: fastq_dir}` dict from `find_fastq_paths(fastq_dir, platform=...)`
+(Visium/HD; Stereo-seq takes per-sample `fastq_r1`/`fastq_r2`). It returns one
+dict with `platform`, `status`, `samples` (per-sample results above), `failed`
+(`on_error='continue'` records failures instead of raising) and `sample_paths`
+(`{sample_id: outs or GEF}` for `load_samples(..., platform=...)`).
 
 Examples (platform-specific required arguments omitted here for brevity):
 `result = run_omics_workflow(platform='10x_chromium', sample_id=..., output_dir=..., fastq_dir=..., transcriptome=...)`;

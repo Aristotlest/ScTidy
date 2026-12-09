@@ -87,8 +87,9 @@ BARS = [
 # The code column is one runnable chain (one sample or many); every name is a public scTidy call.
 WORK_TITLE = 'Single-cell workflow: one chain of methods, one sample or many'
 UP_LABEL = 'From FASTQ\n(optional)'
-UP = ['fq.gz\n+ platform', 'run_omics_workflow', 'Cell Ranger / STARsolo\nSpace Ranger / SAW',
-      'one folder\nper sample']
+UP = ['find_fastq_paths\n(fq.gz)', 'run_omics_workflow_batch', 'Cell Ranger / STARsolo\nSpace Ranger / SAW',
+      'load_samples']
+UP_MONO = {'find_fastq_paths\n(fq.gz)', 'run_omics_workflow_batch', 'load_samples'}
 CHAIN = [
     ('p = "10x_chromium"', None, None, 'code'),
     ('paths = st.find_sample_paths("data", platform=p)', None, None, 'code'),
@@ -353,14 +354,14 @@ def main(out):
     text(ax, ext_all, wx0, y_up + up_h / 2, UP_LABEL, fontsize=FS, fontweight='bold', color=INK2,
          va='center', linespacing=1.1)
     ux0, agap = wx0 + lab_w, 0.20
-    need = [tw(u, family=MONO) if u == 'run_omics_workflow' else tw(u) for u in UP]
+    need = [tw(u, family=MONO) if u in UP_MONO else tw(u) for u in UP]
     spare = (wx1 - ux0 - sum(need) - (len(UP) - 1) * agap) / len(UP)
     x, up_exts = ux0, []
     for u, wn in zip(UP, need):
         bw = wn + spare
         e = box(ax, x, y_up, bw, up_h, '#ffffff', c_sc, lw=0.6, r=0.03, ls=(0, (2.5, 1.5)))
         text(ax, e, x + bw / 2, y_up + up_h / 2, u, fontsize=FS, color=INK2, ha='center', va='center',
-             family=MONO if u == 'run_omics_workflow' else None, linespacing=1.15)
+             family=MONO if u in UP_MONO else None, linespacing=1.15)
         up_exts.append(e)
         x += bw + agap
     for a, b in zip(up_exts, up_exts[1:]):

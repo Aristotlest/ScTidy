@@ -876,6 +876,11 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - `plot_mfuzz_fpc` (draws a parameter scan, not a result) and `plot_monocle2_gene_trends` (draws raw expression plus metadata, three inputs) stay functions.
 - The single-cell workflow chains end to end: `sctidy_dict.run_qc_report`, `sctidy_dict.run_samples_integration` and `sctidy_object.run_samples_clustering` delegate to the functions of the same name (results identical, checked on synthetic data: cluster labels and UMAP equal to the function form). README Quick start and Fig 1 show the chain; the `>>>` pipe is the optional form.
 
+## FASTQ batches: find, compute, load (2026-12-09, user request)
+
+- Rule: `fastq_workflow.find_fastq_paths(fastq_directory, *, platform, pattern=None)` returns a `sctidy_dict` `{sample_id: fastq_dir}`, like `find_sample_paths` for matrices. The sample ID is the Illumina FASTQ prefix (`<sample>_S<n>_L<nnn>_R1/R2_<nnn>.fastq[.gz]`), not the folder name, because Cell Ranger and Space Ranger select files by `--sample`; the root and its direct subdirectories are scanned, I1/I2 reads are ignored, unpaired R1/R2 lanes and a sample found in two folders raise. `stereoseq` raises (SAW takes explicit `fastq_r1`/`fastq_r2` lists per sample).
+- Rule: `run_omics_workflow_batch` accepts that dict as `samples` (a `str`/`Path` value means `{'fastq_dir': value}`; a shared `fastq_dir` as well raises). Its result gains `sample_paths`, a `sctidy_dict` `{sample_id: path}` of the successful samples (Cell Ranger run directory, Space Ranger `outs`, SAW GEF), `None` when planned, so `load_samples(runs['sample_paths'], platform=...)` continues the matrix workflow; `remove_ambient_rna('auto')` finds the Cell Ranger raw matrix of each run.
+
 ## Lowercase class and method names, scTidy display name (0.4.0, 2026-12-08, user request)
 
 - Rule: the classes are `sctidy_object` and `sctidy_dict` (formerly `ScTidyObject`, `ScTidyDict`); `obj.type` returns `'sctidy_object'` / `'sctidy_dict'`. Not `sctidy.object`/`sctidy.dict`: `object` and `dict` would shadow the builtins on `from sctidy import *` and read as submodules.
@@ -1364,6 +1369,7 @@ No top-level public (non-underscore) functions.
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `fastq_workflow.run_omics_workflow` | `*`, `platform` [K], `sample_id` [K], `output_dir` [B], `run` [K], `return_result` [K], `reader_options` [K], `**kwargs` [K] |
+| `fastq_workflow.find_fastq_paths` | `fastq_directory` [K], `*`, `platform` [K], `pattern` [K] |
 | `fastq_workflow.run_omics_workflow_batch` | `samples` [K], `*`, `platform` [K], `output_dir` [B], `run` [K], `return_result` [K], `on_error` [K], `reader_options` [K], `**kwargs` [K] |
 | `fastq_workflow.plan_cellranger_workflow` | `sample_id` [K], `fastq_dir` [K], `transcriptome` [K], `output_dir` [K], `*`, `cellranger` [K], `n_jobs` [R], `memory_gb` [K], `include_introns` [K], `chemistry` [K], `total_memory_gb` [K] |
 | `fastq_workflow.execute_cellranger_workflow` | `plan` [K], `*`, `run` [K] |

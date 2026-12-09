@@ -8,7 +8,7 @@ You do not need R to use it.
 
 > Status: pre-release (0.4.0). Linux, Python 3.12.
 
-![scTidy architecture and workflow: module layers (top) with the tidy core on AnnData/Scanpy, whose objects return new objects so calls chain (the >>> pipe is the optional form); the single-cell workflow (bottom) as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text, each line marked with its step number and Seurat equivalent, the optional SoupX line drawn dashed, an optional FASTQ step before it and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it, each naming its scTidy call](docs/images/architecture.png)
+![scTidy architecture and workflow: module layers (top) with the tidy core on AnnData/Scanpy, whose objects return new objects so calls chain (the >>> pipe is the optional form); the single-cell workflow (bottom) as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text, each line marked with its step number and Seurat equivalent, the optional SoupX line drawn dashed, an optional FASTQ step before it (find_fastq_paths, run_omics_workflow_batch, then load_samples) and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it, each naming its scTidy call](docs/images/architecture.png)
 
 | What you get | Why it matters |
 | --- | --- |
@@ -178,40 +178,42 @@ runs the 13 steps one by one on synthetic data
 
 ### Start from FASTQ (optional)
 
-If you start from `fq.gz` files instead of a count matrix, scTidy plans and
-runs the vendor counting tool and reads its output into AnnData. The platform
+If you start from `fq.gz` files instead of a count matrix, the pattern is the
+same: find the samples, run the counting tool, load the outputs. The platform
 is always stated explicitly; scTidy does not guess it from file names.
 
 ```python
 import sctidy as st
 
-upstream = st.run_omics_workflow(
-    platform="10x_chromium",
-    sample_id="donorA",
-    output_dir="runs/",
-    fastq_dir="fastq/donorA/",
-    transcriptome="refdata-gex-GRCh38-2024-A",
-    run=True,
-    return_result=True,
-)
-obj = upstream["result"]                       # sctidy_object
-```
+# 1 - Find: {sample_id: fastq_dir}; the sample is the FASTQ prefix
+#     (donorA_S1_L001_R1_001.fastq.gz -> "donorA"), in fastq/ or its subfolders
+fastqs = st.find_fastq_paths("fastq", platform="10x_chromium")
 
-Several samples run one after another with `run_omics_workflow_batch`; every
-sample is planned (FASTQs found, parameters checked) before the first one runs:
-
-```python
-batch = st.run_omics_workflow_batch(
-    ["donorA", "donorB", "donorC"],   # FASTQs named donorA_S1_L001_R1_001.fastq.gz, ...
+# 2 - Compute: Cell Ranger count per sample; all samples are checked first,
+#     then run one after another into runs/<sample_id>
+runs = st.run_omics_workflow_batch(
+    fastqs,
     platform="10x_chromium",
     output_dir="runs/",
-    fastq_dir="fastq/",
     transcriptome="refdata-gex-GRCh38-2024-A",
     run=True,
-    return_result=True,
 )
-samples = {sid: r["result"] for sid, r in batch["samples"].items()}
+
+# 3 - Load: runs["sample_paths"] is {sample_id: Cell Ranger run}, read like data/
+filtered = (
+    st.load_samples(runs["sample_paths"], platform="10x_chromium", species="human")
+    .remove_doublets_scdblfinder()
+    .run_qc_report()["obj_filtered"]
+    .remove_ambient_rna("auto")                # raw matrix of each Cell Ranger run
+)
+# ... then .run_samples_integration(...).run_samples_clustering(...) as above
 ```
+
+Per-sample settings go in the dict, for example
+`fastqs = {"donorA": {"fastq_dir": "fastq/A", "chemistry": "SC3Pv3"}, ...}`;
+`fastqs.pick_sub_dict(["donorA"])` runs one sample. For a single sample,
+`st.run_omics_workflow(platform="10x_chromium", sample_id="donorA", ...)` takes
+the same parameters.
 
 | `platform` | Tool run by scTidy | Result in AnnData |
 | --- | --- | --- |

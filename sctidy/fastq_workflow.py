@@ -171,6 +171,80 @@ def run_omics_workflow(
     }
 
 
+@single_threaded
+def find_fastq_paths(fastq_directory, *, platform, pattern=None):
+    """Collect FASTQ samples into a ``{sample_id: fastq_dir}`` dict for run_omics_workflow_batch.
+
+    ``platform='10x_chromium'``, ``'visium'`` or ``'visium_hd'``: a sample is the prefix of
+    Illumina-named reads ``<sample>_S<n>_L<nnn>_R1/R2_<nnn>.fastq[.gz]`` (the ``--sample`` that
+    Cell Ranger / Space Ranger select by), found in ``fastq_directory`` itself (several samples
+    in one folder) and in each of its direct subdirectories (one or more samples per folder).
+    Index reads (``I1``/``I2``) are ignored. Every sample must have paired R1/R2 files and occur in
+    one folder only. ``platform='stereoseq'`` raises: SAW takes explicit ``fastq_r1``/``fastq_r2``
+    lists per sample. Only file names are inspected; no file is opened.
+
+    Parameters
+    ----------
+    fastq_directory : required
+        Existing directory holding the FASTQ files or one subdirectory per sample.
+    platform : required
+        Required: ``'10x_chromium'``, ``'visium'`` or ``'visium_hd'``; never inferred.
+    pattern : default None
+        Optional regular expression (``re.search``); only matching sample IDs are kept.
+
+    Returns
+    -------
+    ``sctidy_dict`` mapping sample ID -> absolute FASTQ directory (``str``), sorted by sample ID;
+    pass it to ``run_omics_workflow_batch`` as ``samples``.
+
+    Examples
+    --------
+    >>> from sctidy.fastq_workflow import find_fastq_paths
+    >>> fastqs = find_fastq_paths('fastq', platform='10x_chromium')
+    """
+    from sctidy.object_io import _check_platform
+    from sctidy.sc_tidy_dict import sctidy_dict
+
+    platform = _check_platform(platform)
+    if platform == 'stereoseq':
+        raise ValueError("platform='stereoseq': SAW takes explicit fastq_r1/fastq_r2 lists per sample; "
+                         'pass {sample_id: {"fastq_r1": [...], "fastq_r2": [...], ...}} to '
+                         'run_omics_workflow_batch')
+    if not isinstance(fastq_directory, (str, Path)) or not Path(fastq_directory).is_dir():
+        raise ValueError('fastq_directory must be one existing directory')
+    if pattern is not None and not isinstance(pattern, str):
+        raise TypeError('pattern must be None or one regular expression string')
+    regex = re.compile(pattern) if pattern is not None else None
+    root = Path(fastq_directory).resolve()
+    reads = {}                                   # (sample, folder) -> {lane/chunk key: {read}}
+    for folder in [root, *sorted(p for p in root.iterdir() if p.is_dir())]:
+        for f in sorted(p for p in folder.iterdir() if p.is_file()):
+            if _INDEX_FASTQ.fullmatch(f.name):
+                continue
+            m = _FASTQ.fullmatch(f.name)
+            if m is None:
+                continue
+            key = re.sub(r'_R[12]_', '_R_', f.name, flags=re.I)
+            reads.setdefault((m.group('prefix'), folder), {}).setdefault(key, set()).add(m.group('read'))
+    found, unpaired = {}, []
+    for (sample, folder), pairs in sorted(reads.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
+        if regex is not None and not regex.search(sample):
+            continue
+        if any(v != {'1', '2'} for v in pairs.values()):
+            unpaired.append(f'{sample} ({folder})')
+            continue
+        if sample in found:
+            raise ValueError(f'sample {sample!r} has FASTQ files in two folders: {found[sample]} and '
+                             f'{folder}; keep one folder per sample')
+        found[sample] = str(folder)
+    if unpaired:
+        raise ValueError('FASTQ R1/R2 files must be paired; unpaired lanes for: ' + ', '.join(unpaired))
+    if not found:
+        raise ValueError(f'no Illumina-named FASTQ samples (<sample>_S<n>_L<nnn>_R1/R2_<nnn>.fastq.gz) '
+                         f'found in {root} or its subdirectories')
+    return sctidy_dict((k, found[k]) for k in sorted(found))
+
+
 _BATCH_RESERVED = ('platform', 'sample_id', 'output_dir', 'run', 'return_result', 'reader_options')
 
 
@@ -189,13 +263,18 @@ def _batch_samples(samples):
         for sid, extra in samples.items():
             if extra is None:
                 extra = {}
+            elif isinstance(extra, (str, Path)):
+                # find_fastq_paths result: {sample_id: fastq_dir}
+                extra = {'fastq_dir': extra}
             if not isinstance(extra, dict):
-                raise TypeError(f'samples[{sid!r}] must be a dict of per-sample parameters or None')
+                raise TypeError(f'samples[{sid!r}] must be a FASTQ directory, a dict of per-sample '
+                                'parameters or None')
             rows.append((sid, dict(extra)))
     elif isinstance(samples, (list, tuple, pd.Index, pd.Series)):
         rows = [(sid, {}) for sid in samples]
     else:
-        raise TypeError('samples must be a list of sample IDs, a {sample_id: dict} mapping or a DataFrame')
+        raise TypeError('samples must be a list of sample IDs, a {sample_id: fastq_dir or dict} mapping '
+                        '(e.g. from find_fastq_paths) or a DataFrame')
     if not rows:
         raise ValueError('samples is empty')
     out = {}
@@ -227,11 +306,12 @@ def run_omics_workflow_batch(
     Parameters
     ----------
     samples : required
-        A list of sample IDs (all other parameters shared; for Cell Ranger one ``fastq_dir`` can
-        hold every sample because FASTQ files are selected by the ``<sample_id>_S..`` prefix), a
-        ``{sample_id: dict}`` mapping of per-sample parameters (``None`` for none), or a DataFrame
-        with a ``sample_id`` column whose other columns are per-sample parameters (missing cells
-        are left unset).
+        A ``{sample_id: fastq_dir}`` mapping such as ``find_fastq_paths`` returns, a list of sample
+        IDs (all other parameters shared; for Cell Ranger one ``fastq_dir`` can hold every sample
+        because FASTQ files are selected by the ``<sample_id>_S..`` prefix), a ``{sample_id:
+        dict}`` mapping of per-sample parameters (``None`` for none), or a DataFrame with a
+        ``sample_id`` column whose other columns are per-sample parameters (missing cells are left
+        unset).
     platform : required
         Required; as in ``run_omics_workflow``, shared by all samples.
     output_dir : required
@@ -255,15 +335,19 @@ def run_omics_workflow_batch(
     -------
     ``dict`` with keys ``platform``, ``status`` (``'planned'``, ``'completed'``, ``'partial'`` or
     ``'failed'``), ``samples`` (``{sample_id: run_omics_workflow result}`` in input order,
-    successful samples only) and ``failed`` (``{sample_id: error message}``).
+    successful samples only), ``failed`` (``{sample_id: error message}``) and ``sample_paths``
+    (``sctidy_dict`` ``{sample_id: path}`` of the successful samples for ``load_samples``: the Cell
+    Ranger run directory, the Space Ranger ``outs`` directory or the SAW GEF; ``None`` when
+    planned).
 
     Examples
     --------
     >>> from sctidy.fastq_workflow import run_omics_workflow_batch
-    >>> batch = run_omics_workflow_batch(['donorA', 'donorB'], platform='10x_chromium', output_dir='runs/',
-    ...                                  fastq_dir='fastq/', transcriptome='refdata-gex-GRCh38-2024-A',
-    ...                                  run=True, return_result=True)
-    >>> adatas = {sid: r['result'].adata for sid, r in batch['samples'].items()}
+    >>> from sctidy import find_fastq_paths, load_samples
+    >>> runs = run_omics_workflow_batch(find_fastq_paths('fastq', platform='10x_chromium'),
+    ...                                 platform='10x_chromium', output_dir='runs/',
+    ...                                 transcriptome='refdata-gex-GRCh38-2024-A', run=True)
+    >>> samples = load_samples(runs['sample_paths'], platform='10x_chromium')
     """
     if on_error not in ('raise', 'continue'):
         raise ValueError("on_error must be 'raise' or 'continue'")
@@ -284,7 +368,8 @@ def run_omics_workflow_batch(
     if problems:
         raise ValueError('planning failed; no sample was run:\n  ' + '\n  '.join(problems))
     if not run:
-        return {'platform': platform, 'status': 'planned', 'samples': plans, 'failed': {}}
+        return {'platform': platform, 'status': 'planned', 'samples': plans, 'failed': {},
+                'sample_paths': None}
     done, failed = {}, {}
     for sid, extra in table.items():
         try:
@@ -298,7 +383,24 @@ def run_omics_workflow_batch(
             warnings.warn(f'sample {sid!r} failed and was skipped: {failed[sid]}', UserWarning,
                           skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     status = 'completed' if not failed else 'partial' if done else 'failed'
-    return {'platform': platform, 'status': status, 'samples': done, 'failed': failed}
+    return {'platform': platform, 'status': status, 'samples': done, 'failed': failed,
+            'sample_paths': _batch_sample_paths(platform, done)}
+
+
+def _batch_sample_paths(platform, done):
+    """``sctidy_dict`` {sample_id: path that ``load_samples(platform=...)`` reads} of finished runs."""
+    from sctidy.sc_tidy_dict import sctidy_dict
+
+    paths = {}
+    for sid, one in done.items():
+        out = one['outputs']
+        if platform == '10x_chromium':
+            paths[sid] = out['run_dir']                  # Cell Ranger run: filtered and raw matrices
+        elif platform in ('visium', 'visium_hd'):
+            paths[sid] = out['outs_dir']
+        else:
+            paths[sid] = out.get('native_gef') or out.get('gem_path')
+    return sctidy_dict(paths)
 
 
 def _plan_count(

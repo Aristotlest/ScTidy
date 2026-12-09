@@ -216,7 +216,7 @@ def test_batch_plan_matches_single_calls_without_writes(tmp_path):
     kw = batch_inputs(tmp_path)
     before = snapshot(tmp_path)
     out = run_omics_workflow_batch(['s', 't'], platform='10x_chromium', **kw)
-    assert set(out) == {'platform', 'status', 'samples', 'failed'}
+    assert set(out) == {'platform', 'status', 'samples', 'failed', 'sample_paths'}
     assert (out['platform'], out['status'], out['failed']) == ('10x_chromium', 'planned', {})
     assert list(out['samples']) == ['s', 't']
     for sid, plan in out['samples'].items():
@@ -291,3 +291,83 @@ def test_batch_rejects_bad_inputs(tmp_path):
         with pytest.raises(error, match=match):
             run_omics_workflow_batch(samples, **options)
     assert not kw['output_dir'].exists()
+
+
+# ------------------------------------------- find_fastq_paths -> batch -> load_samples
+def touch_pair(folder, sample, lanes=(1,), s=1):
+    folder.mkdir(parents=True, exist_ok=True)
+    for lane in lanes:
+        for r in (1, 2):
+            (folder / f'{sample}_S{s}_L{lane:03d}_R{r}_001.fastq.gz').touch()
+        (folder / f'{sample}_S{s}_L{lane:03d}_I1_001.fastq.gz').touch()
+
+
+def test_find_fastq_paths_layouts(tmp_path):
+    from sctidy.fastq_workflow import find_fastq_paths
+    from sctidy.sc_tidy_dict import sctidy_dict
+    flat = tmp_path / 'flat'
+    touch_pair(flat, 'donorB', lanes=(1, 2))
+    touch_pair(flat, 'donorA', s=2)
+    (flat / 'notes.txt').touch()
+    before = snapshot(flat)
+    found = find_fastq_paths(flat, platform='10x_chromium')
+    assert snapshot(flat) == before                   # file names only, nothing written
+    assert type(found) is sctidy_dict and list(found) == ['donorA', 'donorB']
+    assert set(found.values()) == {str(flat.resolve())}
+    nested = tmp_path / 'nested'
+    touch_pair(nested / 'run1', 'donorA')
+    touch_pair(nested / 'run2', 'donorB')
+    found = find_fastq_paths(nested, platform='visium')
+    assert found == {'donorA': str((nested / 'run1').resolve()), 'donorB': str((nested / 'run2').resolve())}
+    assert list(find_fastq_paths(nested, platform='10x_chromium', pattern='B$')) == ['donorB']
+
+
+def test_find_fastq_paths_rejects(tmp_path):
+    from sctidy.fastq_workflow import find_fastq_paths
+    touch_pair(tmp_path / 'a', 'x')
+    touch_pair(tmp_path / 'b', 'x')
+    with pytest.raises(ValueError, match="sample 'x' has FASTQ files in two folders"):
+        find_fastq_paths(tmp_path, platform='10x_chromium')
+    single = tmp_path / 'single'
+    single.mkdir()
+    (single / 'y_S1_L001_R1_001.fastq.gz').touch()
+    with pytest.raises(ValueError, match='unpaired lanes for: y'):
+        find_fastq_paths(single, platform='10x_chromium')
+    empty = tmp_path / 'empty'
+    empty.mkdir()
+    for args, error, match in [((empty,), ValueError, 'no Illumina-named FASTQ'),
+                               ((tmp_path / 'absent',), ValueError, 'existing directory')]:
+        with pytest.raises(error, match=match):
+            find_fastq_paths(*args, platform='10x_chromium')
+    with pytest.raises(ValueError, match='SAW takes explicit'):
+        find_fastq_paths(empty, platform='stereoseq')
+    with pytest.raises(ValueError, match='explicitly'):
+        find_fastq_paths(empty, platform='auto')
+
+
+def test_fastq_dict_batch_then_load_samples_chain(tmp_path):
+    from sctidy.fastq_workflow import find_fastq_paths
+    from sctidy.object_io import load_samples
+    from sctidy.sc_tidy_dict import sctidy_dict
+    kw = batch_inputs(tmp_path)
+    fastq_dir = kw.pop('fastq_dir')
+    fastqs = find_fastq_paths(fastq_dir, platform='10x_chromium')
+    assert list(fastqs) == ['s', 't']
+    # the dict input plans exactly as the list input with a shared fastq_dir
+    planned = run_omics_workflow_batch(fastqs, platform='10x_chromium', **kw)
+    assert planned == dict(run_omics_workflow_batch(['s', 't'], platform='10x_chromium',
+                                                    fastq_dir=fastq_dir, **kw))
+    assert planned['sample_paths'] is None
+    with pytest.raises(ValueError, match='both per sample'):
+        run_omics_workflow_batch(fastqs, platform='10x_chromium', fastq_dir=fastq_dir, **kw)
+    source = fixture_10x(tmp_path / 'source')
+    kw['cellranger'] = str(synthetic_cellranger(tmp_path, source))
+    runs = run_omics_workflow_batch(fastqs, platform='10x_chromium', run=True, **kw)
+    paths = runs['sample_paths']
+    assert type(paths) is sctidy_dict and list(paths) == ['s', 't']
+    assert all(Path(p) == kw['output_dir'].resolve() / sid for sid, p in paths.items())
+    samples = load_samples(paths, platform='10x_chromium', min_cells=0, min_features=0)
+    assert type(samples) is sctidy_dict and list(samples) == ['s', 't']
+    for one in samples.values():
+        assert one.adata.layers['counts'].sum() == 6
+    assert not list(tmp_path.rglob('*.h5ad'))

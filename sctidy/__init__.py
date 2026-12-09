@@ -15,6 +15,7 @@ _LAZY_EXPORTS = {
     # Object input/output
     'run_omics_workflow': 'sctidy.fastq_workflow',
     'run_omics_workflow_batch': 'sctidy.fastq_workflow',
+    'find_fastq_paths': 'sctidy.fastq_workflow',
     'fastq_to_object': 'sctidy.fastq_workflow',
     'find_sample_paths': 'sctidy.object_io',
     'load_samples': 'sctidy.object_io',
