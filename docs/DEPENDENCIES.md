@@ -19,7 +19,7 @@ pip install "sctidy[all]"
 From GitHub (latest code on `main`):
 
 ```bash
-pip install "sctidy[all] @ git+https://github.com/Aristotlest/ScTidy.git"
+pip install "sctidy[all] @ git+https://github.com/Aristotlest/scTidy.git"
 ```
 
 `[all]` installs every feature in one step. The PyPI wheel is prebuilt for

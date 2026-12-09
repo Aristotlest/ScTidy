@@ -38,7 +38,7 @@ pip install "sctidy[all]"
 From GitHub (latest code on `main`):
 
 ```bash
-pip install "sctidy[all] @ git+https://github.com/Aristotlest/ScTidy.git"
+pip install "sctidy[all] @ git+https://github.com/Aristotlest/scTidy.git"
 ```
 
 One command installs every feature; there are no per-module installs to
@@ -358,13 +358,13 @@ scTidy builds on [Scanpy](https://doi.org/10.1186/s13059-017-1382-0) and
 ## Citing
 
 A paper describing scTidy is in preparation. Until then, please cite this
-repository (https://github.com/Aristotlest/ScTidy, with the version you used)
+repository (https://github.com/Aristotlest/scTidy, with the version you used)
 **and** the original papers of the methods you ran, listed in the table above.
 
 ## For developers
 
 ```bash
-git clone https://github.com/Aristotlest/ScTidy.git && cd ScTidy
+git clone https://github.com/Aristotlest/scTidy.git && cd scTidy
 pip install ".[all]"
 python setup.py build_ext --inplace
 python -B -m pytest -q tests/
