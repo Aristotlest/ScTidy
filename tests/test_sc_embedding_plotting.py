@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from anndata import AnnData
 from pandas.testing import assert_frame_equal
-from sctidy.sc_embedding_plotting import prepare_seurat_umap as prepare, plot_umap as plot
+from sctidy.sc_embedding_plotting import prepare_umap as prepare, plot_umap as plot
 
 
 def data():

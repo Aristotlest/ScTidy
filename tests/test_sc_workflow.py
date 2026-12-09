@@ -411,7 +411,7 @@ def _scanpy_input(per=60):
 
 
 def test_scanpy_route_equals_run_clustering_and_records():
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     a = _scanpy_input()
     before = a.copy()
     got = _quiet_clustering(a, method='scanpy', dims=10, resolutions=[0.3, 0.8],
@@ -493,7 +493,7 @@ def test_scanpy_route_scanpy_default_flavors(cluster_method, backend):
     if importlib.util.find_spec(backend) is None:   # louvain cannot be imported bare (pkg_resources)
         pytest.skip(f'{backend} not installed')
     from sctidy.history import methods_text
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     a = _scanpy_input(per=40)
     got = _quiet_clustering(a, method='scanpy', dims=10, resolutions=[0.5, 1.0],
                             cluster_method=cluster_method)

@@ -241,11 +241,11 @@ def test_palette_changes_fill_only_and_native_plot_does_not_test(monkeypatch):
                color_values=['red', 'green', 'blue'])
     assert_frame_equal(a['stats'], b['stats'])
     assert_frame_equal(a['df'], b['df'])
-    table = module.prepare_seurat_violin(cells(), source='X', features=['FREM1'], groupby='groups_')
+    table = module.prepare_sc_violin(cells(), source='X', features=['FREM1'], groupby='groups_')
     def forbidden(*args, **kwargs):
         raise AssertionError('plotting must not compute tests')
-    monkeypatch.setattr(module, 'compare_seurat_violin_groups', forbidden)
-    module.plot_seurat_violin(table)
+    monkeypatch.setattr(module, 'compare_sc_violin_groups', forbidden)
+    module.plot_sc_violin(table)
     assert violin(cells(), ['FREM1'], source='X')['stats'].empty
 
 

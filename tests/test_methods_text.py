@@ -338,7 +338,7 @@ def test_harmony_backend_and_cluster_method_select_the_opening():
     assert 'harmonypy' not in native and "backend='harmony_r'" in native
     vendored, _ = _one('sctidy_object.run_harmony', {'batch_column': 'b'}, {'backend': 'harmonypy'})
     assert vendored.startswith(registry.TEMPLATES['harmony'][0])
-    louvain, _ = _one('run_clustering', {'cluster_method': 'louvain'})
+    louvain, _ = _one('cluster_leiden_multiresolution', {'resolutions': [0.5], 'cluster_method': 'louvain'})
     assert louvain.startswith(registry.TEMPLATES['louvain'][0]) and 'Leiden' not in louvain
     leiden, _ = _one('cluster_leiden_multiresolution', {'resolutions': [0.5]},
                      {'cluster_method': 'leiden'})

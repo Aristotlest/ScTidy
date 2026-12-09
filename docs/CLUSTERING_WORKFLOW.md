@@ -1,19 +1,21 @@
-# Clustering workflow convenience interface
+# Scanpy clustering route
 
-`sc_clustering.run_clustering` (wrapper method `sctidy_object.run_clustering`) combines
-existing `dimensionality.build_neighbors`, `cluster_leiden` (one call per
-resolution), and `run_scanpy_umap`. `sctidy_object.run_clustering` delegates to the same
-function. Independent primitives remain available with their existing copy API.
+The public one-step entry of the scanpy route is
+`sc_workflow.run_samples_clustering(method='scanpy')` (see
+[SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md)). It runs the private
+`sc_clustering._run_clustering`, which combines existing `dimensionality.build_neighbors`,
+`cluster_leiden` (one call per resolution) and `run_scanpy_umap`; these single steps stay
+public for other graph or UMAP keys. `run_clustering` and `sctidy_object.run_clustering`
+were public until 2026-12-09. This page is the contract of `_run_clustering`; the wrapper
+fixes `neighbors_key`, `umap_key` and the identity selection (see the wrapper's page).
 
 ```python
-from sctidy.sc_clustering import run_clustering
-clustered = run_clustering(
-    integrated, reduction='pca_harmony', n_pcs=20,
-    resolutions=(0.2, 0.4, 0.8), neighbors_key='cluster_neighbors',
-    cluster_prefix='cluster', umap_key='cluster_umap', n_neighbors=15,
-    min_dist=0.3, spread=1.0, random_seed=17,
-    default_resolution=0.4, identity_column='selected_cluster')
-labels = clustered.obs['cluster_res_0_4']
+from sctidy.sc_workflow import run_samples_clustering
+clustered = run_samples_clustering(
+    integrated, method='scanpy', reduction='pca_harmony', dims=20,
+    resolutions=(0.2, 0.4, 0.8), cluster_prefix='cluster', n_neighbors=15,
+    umap_min_dist=0.3, spread=1.0, random_seed=17, default_resolution=0.4)
+labels = clustered.obs['cluster_scanpy_leiden_res_0_4']
 ```
 
 Input must be native AnnData or sctidy_object; output preserves that container

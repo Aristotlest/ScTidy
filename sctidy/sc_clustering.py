@@ -1,4 +1,8 @@
-"""Transactional convenience workflow over the existing dimensionality adapters."""
+"""Transactional convenience workflow over the existing dimensionality adapters.
+
+Private since 2026-12-09: the public one-step entry is
+``sc_workflow.run_samples_clustering(method='scanpy')``, which calls ``_run_clustering``.
+"""
 from collections.abc import Sequence
 from importlib.metadata import version
 import numbers
@@ -59,7 +63,7 @@ def _commit(target, candidate, families, obs):
 
 @single_threaded
 @single_cell_only
-def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9),
+def _run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9),
                    n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None,
                    umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0,
                    default_resolution=None, identity_column=None, overwrite=False, inplace=False):
@@ -130,8 +134,8 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
 
     Examples
     --------
-    >>> from sctidy.sc_clustering import run_clustering
-    >>> adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
+    >>> from sctidy.sc_clustering import _run_clustering
+    >>> adata = _run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
     """
     from sctidy.sc_tidy_object import sctidy_object
     wrapped = isinstance(data, sctidy_object)

@@ -29,13 +29,13 @@ __all__ = ['sctidy_plot_dict', 'sctidy_plot_table']
 
 #: Function -> the ``plot_*`` functions that draw its result, as ``'module.function'``.
 _PLOTS = {
-    'prepare_seurat_umap': ('sc_embedding_plotting.plot_umap',),
-    'prepare_seurat_dotplot': ('sc_dotplot.plot_dotplot',),
-    'prepare_seurat_violin': ('expression_violin.plot_seurat_violin',),
+    'prepare_umap': ('sc_embedding_plotting.plot_umap',),
+    'prepare_dotplot': ('sc_dotplot.plot_dotplot',),
+    'prepare_sc_violin': ('expression_violin.plot_sc_violin',),
     'prepare_bulk_violin': ('expression_violin.plot_bulk_violin',),
-    'prepare_seurat_spatial': ('sc_spatial_plotting.plot_spatial',),
+    'prepare_spatial': ('sc_spatial_plotting.plot_spatial',),
     'prepare_clustree_overlay': ('sc_clustree_plotting.plot_clustree_overlay',),
-    'prepare_seurat_cell_type_percentage': ('sc_composition_plotting.plot_cell_type_percentage',),
+    'prepare_cell_type_percentage': ('sc_composition_plotting.plot_cell_type_percentage',),
     'prepare_qc_plots': ('sc_qc_plotting.plot_qc_metrics', 'sc_qc_plotting.plot_qc_scatter'),
     'prepare_preranked_gsea_curve': ('gsea_plotting.plot_preranked_gsea_gene',),
     'prepare_monocle2_pseudotime_heatmap': ('monocle2_heatmap.plot_monocle2_heatmap',),
@@ -61,6 +61,15 @@ _PLOTS = {
     'summarize_composition': ('visualization.plot_composition',),
     'summarize_pyscenic_auc': ('sc_regulon_plotting.plot_pyscenic_sample_diagnostics',),
     'learn_monocle3_graph': ('monocle3_trajectory.plot_monocle3_graph',),
+}
+
+#: Former names of renamed prepare functions (2026-12-09), accepted when unpickling saved plot data.
+_FORMER_NAMES = {
+    'prepare_seurat_umap': 'prepare_umap',
+    'prepare_seurat_dotplot': 'prepare_dotplot',
+    'prepare_seurat_violin': 'prepare_sc_violin',
+    'prepare_seurat_spatial': 'prepare_spatial',
+    'prepare_seurat_cell_type_percentage': 'prepare_cell_type_percentage',
 }
 
 #: Functions whose result is plot data only in one form: name -> test on (result, kwargs).
@@ -134,7 +143,7 @@ class sctidy_plot_dict(_PlotMethods, sctidy_dict):
     Examples
     --------
     >>> from sctidy.plot_data import sctidy_plot_dict
-    >>> umap = sctidy_plot_dict(prepared_umap, prepared_by='prepare_seurat_umap')
+    >>> umap = sctidy_plot_dict(prepared_umap, prepared_by='prepare_umap')
     >>> fig = umap.plot_umap()
     """
 
@@ -157,14 +166,14 @@ class sctidy_plot_dict(_PlotMethods, sctidy_dict):
 
         Examples
         --------
-        >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap
-        >>> plain = prepare_seurat_umap(obj, cell_type_column='seurat_louvain_res_0_5').native()
+        >>> from sctidy.sc_embedding_plotting import prepare_umap
+        >>> plain = prepare_umap(obj, cell_type_column='seurat_louvain_res_0_5').native()
         """
         return dict(self)
 
 
 def _rebuild_dict(items, prepared_by):
-    return sctidy_plot_dict(items, prepared_by=prepared_by)
+    return sctidy_plot_dict(items, prepared_by=_FORMER_NAMES.get(prepared_by, prepared_by))
 
 
 class sctidy_plot_table(_PlotMethods, pd.DataFrame):
@@ -179,7 +188,7 @@ class sctidy_plot_table(_PlotMethods, pd.DataFrame):
     --------
     >>> from sctidy.plot_data import sctidy_plot_table
     >>> dots = sctidy_plot_table(dot_table)
-    >>> dots.prepared_by = 'prepare_seurat_dotplot'
+    >>> dots.prepared_by = 'prepare_dotplot'
     >>> fig = dots.plot_dotplot()
     """
 
@@ -198,8 +207,8 @@ class sctidy_plot_table(_PlotMethods, pd.DataFrame):
 
         Examples
         --------
-        >>> from sctidy.sc_dotplot import prepare_seurat_dotplot
-        >>> plain = prepare_seurat_dotplot(obj, source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E']).native()
+        >>> from sctidy.sc_dotplot import prepare_dotplot
+        >>> plain = prepare_dotplot(obj, source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E']).native()
         """
         out = pd.DataFrame(self, copy=False)
         out.attrs = self.attrs
@@ -210,7 +219,7 @@ class sctidy_plot_table(_PlotMethods, pd.DataFrame):
 
 
 def _rebuild_table(frame, prepared_by):
-    return _make_plot_data(frame, prepared_by)
+    return _make_plot_data(frame, _FORMER_NAMES.get(prepared_by, prepared_by))
 
 
 def _make_plot_data(value, prepared_by, kwargs=None):

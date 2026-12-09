@@ -13,7 +13,7 @@ from sctidy.plot_data import _plot_data_decorator as plot_data
 @plot_data
 @sctidy_io
 @single_threaded
-def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
+def prepare_umap(adata, *, reduction='umap', cell_type_column=None,
         features=None, source=None, split_by=None, split_levels=None,
         filter_unassigned=False, order=True, facet_column=None):
     """Return named df/counts/medians plus display metadata (R plot_umap data).
@@ -81,8 +81,8 @@ def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
 
     Examples
     --------
-    >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap
-    >>> prepared = prepare_seurat_umap(adata, cell_type_column='celltype', split_by='condition')
+    >>> from sctidy.sc_embedding_plotting import prepare_umap
+    >>> prepared = prepare_umap(adata, cell_type_column='celltype', split_by='condition')
     """
     _start(adata)
     if facet_column is not None:
@@ -98,7 +98,7 @@ def prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None,
         # facet_column) but drops facet_column, so R panels fall back to first
         # appearance. Python keeps facet_column, so every feature panel follows
         # the facet column's level order, as in the single-feature path.
-        return {'feature_panels':{name:prepare_seurat_umap(adata,reduction=reduction,
+        return {'feature_panels':{name:prepare_umap(adata,reduction=reduction,
             features=name,source=source,split_by=split_by,split_levels=split_levels,
             filter_unassigned=filter_unassigned,order=order,facet_column=facet_column) for name in names}}
     if (cell_type_column is None)==(features is None):
@@ -234,7 +234,7 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
     Parameters
     ----------
     prepared : required
-        Result of ``prepare_seurat_umap``.
+        Result of ``prepare_umap``.
     point_size : default 0.5
         Non-negative point size.
     point_alpha : default 0.6
@@ -268,8 +268,8 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
 
     Examples
     --------
-    >>> from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
-    >>> prepared = prepare_seurat_umap(adata, features='CD3E', source='layer:lognorm')
+    >>> from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
+    >>> prepared = prepare_umap(adata, features='CD3E', source='layer:lognorm')
     >>> fig = plot_umap(prepared, point_size=0.3)
     """
     if plot_n_columns is not None:

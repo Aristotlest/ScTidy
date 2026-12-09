@@ -34,7 +34,7 @@ quality or behaviour on real data.
 | 6 | `build_snn_graph`, `find_snn_clusters`, `run_seurat_umap` | an SNN graph, cluster columns and `obsm['X_umap']` | cluster labels per sample |
 | 7 | one `>>>` chain | the same normalisation and variable-gene result in one expression | that the shortcut matches step 4 |
 | 8 | `find_all_markers` | one marker table for all clusters | the top genes of each cluster |
-| 9 | `prepare_seurat_dotplot`, `plot_dotplot` | a dot-plot table and the figure | average expression and percent expressing |
+| 9 | `prepare_dotplot`, `plot_dotplot` | a dot-plot table and the figure | average expression and percent expressing |
 | 10 | `methods_text` | a Methods paragraph and reference list | that parameters match the calls you made |
 | 11 | `sctidy_object.count` | a table of cell counts per sample and cluster | the tidy-verb interface |
 

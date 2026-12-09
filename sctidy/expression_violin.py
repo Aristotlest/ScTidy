@@ -23,7 +23,7 @@ from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['plot_expression_violin', 'prepare_bulk_violin', 'plot_bulk_violin',
-           'prepare_seurat_violin', 'compare_seurat_violin_groups', 'plot_seurat_violin']
+           'prepare_sc_violin', 'compare_sc_violin_groups', 'plot_sc_violin']
 
 
 def _detach(frame):
@@ -831,7 +831,7 @@ def _plot_bulk(result):
 
 @plot_data
 @single_threaded
-def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
+def prepare_sc_violin(data, *, source, features, groupby, group_order=None,
                           facet_column=None):
     """Return cell x feature rows with original obs metadata, without transformation.
 
@@ -867,8 +867,8 @@ def prepare_seurat_violin(data, *, source, features, groupby, group_order=None,
 
     Examples
     --------
-    >>> from sctidy.expression_violin import prepare_seurat_violin
-    >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> from sctidy.expression_violin import prepare_sc_violin
+    >>> table = prepare_sc_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
     """
     from sctidy.sc_tidy_object import sctidy_object
     if isinstance(data, sctidy_object):
@@ -931,7 +931,7 @@ def _feature_levels(table, feature):
 
 
 @single_threaded
-def compare_seurat_violin_groups(table, *, comparisons):
+def compare_sc_violin_groups(table, *, comparisons):
     """Optional CELL-level rank-sum tests, BH within each feature (R
     seurat_violin_impl).
 
@@ -952,7 +952,7 @@ def compare_seurat_violin_groups(table, *, comparisons):
     Parameters
     ----------
     table : required
-        Result of ``prepare_seurat_violin``.
+        Result of ``prepare_sc_violin``.
     comparisons : required
         Non-empty list of unique unordered two-group pairs; groups must be observed for each
         feature.
@@ -965,9 +965,9 @@ def compare_seurat_violin_groups(table, *, comparisons):
 
     Examples
     --------
-    >>> from sctidy.expression_violin import prepare_seurat_violin, compare_seurat_violin_groups
-    >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
-    >>> stats = compare_seurat_violin_groups(table, comparisons=[('T cells', 'B cells')])
+    >>> from sctidy.expression_violin import prepare_sc_violin, compare_sc_violin_groups
+    >>> table = prepare_sc_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> stats = compare_sc_violin_groups(table, comparisons=[('T cells', 'B cells')])
     """
     pairs = _pairs(comparisons)
     if table.attrs.get('facet_column') is not None:
@@ -1040,7 +1040,7 @@ def _plot_seurat_faceted(table, stats, *, point_size, offset, plot_n_columns, ra
 
 
 @single_threaded
-def plot_seurat_violin(table, *, stats=None, point_size=.02, plot_n_columns=None,
+def plot_sc_violin(table, *, stats=None, point_size=.02, plot_n_columns=None,
         p_value_label_offset=.03, random_seed=42, color_values=None, facet_n_columns=None):
     """R seurat_violin_impl plots from precomputed optional stats only.
 
@@ -1061,9 +1061,9 @@ def plot_seurat_violin(table, *, stats=None, point_size=.02, plot_n_columns=None
     Parameters
     ----------
     table : required
-        Result of ``prepare_seurat_violin``.
+        Result of ``prepare_sc_violin``.
     stats : default None
-        Optional result of ``compare_seurat_violin_groups`` used for brackets and labels.
+        Optional result of ``compare_sc_violin_groups`` used for brackets and labels.
     point_size : default 0.02
         Non-negative jitter point size.
     plot_n_columns : default None
@@ -1084,9 +1084,9 @@ def plot_seurat_violin(table, *, stats=None, point_size=.02, plot_n_columns=None
 
     Examples
     --------
-    >>> from sctidy.expression_violin import prepare_seurat_violin, plot_seurat_violin
-    >>> table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
-    >>> fig = plot_seurat_violin(table, plot_n_columns=2)
+    >>> from sctidy.expression_violin import prepare_sc_violin, plot_sc_violin
+    >>> table = prepare_sc_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+    >>> fig = plot_sc_violin(table, plot_n_columns=2)
     """
     point_size=_real(point_size,'point_size')
     offset=_real(p_value_label_offset,'p_value_label_offset')
@@ -1307,24 +1307,24 @@ def plot_expression_violin(data, features, groupby='groups_', comparisons=None, 
         if feature_aliases is not None or row_names is not None or sample_names is not None:
             raise ValueError('bulk-only options cannot be applied to AnnData')
         if facet_column is None:
-            table = prepare_seurat_violin(data, source=source, features=features,
+            table = prepare_sc_violin(data, source=source, features=features,
                         groupby=groupby, group_order=group_order)
-            stats = (compare_seurat_violin_groups(table, comparisons=comparisons)
+            stats = (compare_sc_violin_groups(table, comparisons=comparisons)
                      if comparisons is not None else pd.DataFrame(columns=['feature', 'group1', 'group2', 'p_value', 'fdr', 'label']))
-            plot = plot_seurat_violin(table, stats=stats, point_size=size,
+            plot = plot_sc_violin(table, stats=stats, point_size=size,
                         p_value_label_offset=offset, plot_n_columns=plot_n_columns,
                         random_seed=random_seed, color_values=color_values)
             return {'plot': plot, 'stats': stats, 'df': table}
-        table = prepare_seurat_violin(data, source=source, features=features,
+        table = prepare_sc_violin(data, source=source, features=features,
                     groupby=groupby, group_order=group_order, facet_column=facet_column)
         if comparisons is not None:
             pairs = _pairs(comparisons)
-            stats = compare_seurat_violin_groups(table, comparisons=comparisons)
+            stats = compare_sc_violin_groups(table, comparisons=comparisons)
             stats['label_y'] = _facet_label_y(stats, _cell_facet_frame(table), pairs, offset)
             stats = _facet_columns(stats)
         else:
             stats = _facet_columns(pd.DataFrame(columns=_FACET_R_COLUMNS).drop(columns=['gene_id', 'facet']))
-        plot = plot_seurat_violin(table, stats=stats, point_size=size,
+        plot = plot_sc_violin(table, stats=stats, point_size=size,
                     p_value_label_offset=offset, plot_n_columns=plot_n_columns,
                     random_seed=random_seed, color_values=color_values,
                     facet_n_columns=facet_n_columns)

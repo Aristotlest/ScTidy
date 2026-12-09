@@ -3,7 +3,7 @@
 `sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, which mirrors the R
 helper `run_seurat_integration()` (`run_seurat_integration.R`), and `run_samples_clustering`, whose
 `method='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
-`method='scanpy'` route runs `sc_clustering.run_clustering`. Each wrapper only calls existing public scTidy functions with fixed
+`method='scanpy'` route is the one-step scanpy route (private `sc_clustering._run_clustering`). Each wrapper only calls existing public scTidy functions with fixed
 arguments; no step is reimplemented, so the numerical behaviour and validation status of every step is
 that of the underlying function (see [VALIDATION.md](VALIDATION.md)). The wrappers themselves have not
 been compared end to end with the R scripts.
@@ -19,7 +19,7 @@ from sctidy.sc_workflow import run_samples_integration, run_samples_clustering
 cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # sctidy_dict
 adata = run_samples_integration(cleaned, source='layer:counts')
 adata = run_samples_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
-# Scanpy route: neighbours, Leiden and UMAP from sc_clustering.run_clustering
+# Scanpy route: scanpy neighbours, Leiden and UMAP
 adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resolution=0.5)
 ```
 
@@ -79,7 +79,7 @@ and are not bitwise uwot output.
 
 ### `method='scanpy'`
 
-`sc_clustering.run_clustering` on the leading `dims` columns of the same reduction (`n_pcs=dims`
+The private `sc_clustering._run_clustering` on the leading `dims` columns of the same reduction (`n_pcs=dims`
 after the same width check): scanpy neighbours (`n_neighbors`, default `min(15, n_cells - 1)`) in
 `obsp['connectivities']`/`obsp['distances']`, the `cluster_method` partition for every resolution,
 and scanpy UMAP (`umap_min_dist` default 0.5, `spread` default 1.0) in `obsm['X_umap']`.
@@ -87,10 +87,11 @@ and scanpy UMAP (`umap_min_dist` default 0.5, `spread` default 1.0) in `obsm['X_
 Leiden flavor, leidenalg), `'louvain'` (igraph multilevel Louvain, resolution and seed honoured) or
 `'louvain_vtraag'` (scanpy's own default Louvain flavor, the `louvain` package). Label columns are
 `[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. The
-result equals a direct `run_clustering` call with the same arguments (tested). Two choices differ
-from calling `run_clustering` directly: the seed is `random_seed=42` (`run_clustering` defaults to
-0), and the active identity is set as in the Seurat route (last resolution or
-`default_resolution`) without an extra identity column. `n_neighbors` and `spread` apply to this
+result equals a direct `_run_clustering` call with the same arguments (tested). The seed is
+`random_seed=42`, and the active identity is set as in the Seurat route (last resolution or
+`default_resolution`) without an extra identity column. `run_clustering` was public until
+2026-12-09; for other graph or UMAP keys call `build_neighbors`, `cluster_leiden_multiresolution`
+and `run_scanpy_umap` directly. `n_neighbors` and `spread` apply to this
 route only and raise with `method='seurat'`; `cluster_method` names valid for one route only raise
 on the other route.
 

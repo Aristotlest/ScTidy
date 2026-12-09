@@ -1062,7 +1062,7 @@ Core methods:
 Analysis methods: each has the name of the function it delegates to, with the object as `data` (`obj.filter_qc(...)` is `filter_qc(obj, ...)`). The Seurat name of the corresponding R function is given in parentheses where it differs:
 - Input and QC: `check_sc_input`, `annotate_sc_features`, `calculate_qc`, `calculate_gene_qc`, `calculate_qc_metrics`, `preview_qc`, `filter_qc`, `flag_sc_qc`, `filter_flagged_cells`, `summarize_cell_retention`, `call_droplet_cells`, `run_scrublet`, `run_scdblfinder`, `remove_doublets`.
 - Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP).
-- Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_clustering`, `build_snn_graph` (FindNeighbors SNN), `find_snn_clusters` (FindClusters), `run_subcluster_workflow`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
+- Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_samples_clustering`, `build_snn_graph` (FindNeighbors SNN), `find_snn_clusters` (FindClusters), `run_subcluster_workflow`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
 - Markers and annotation: `find_all_markers` (FindAllMarkers), `annotate_cells_manual`, `summarize_celltype_qc`, `transfer_cell_labels`, `predict_cell_labels`, `find_transfer_anchors` (FindTransferAnchors), `apply_cell_label_prediction`, `calculate_gene_score_correlation`, `summarize_celltype_state_expression`, `summarize_state_expression`.
 - Sample handling: `split_by_sample`, `split_by_ident`, `rename_cells_to_barcode`, `remove_cell_prefix`.
 - Trajectories: `preprocess_monocle3_cds`, `align_monocle3_cds`, `reduce_monocle3_dimension`, `cluster_monocle3_cells`, `learn_monocle3_graph`, `order_monocle3_cells` (Monocle 3), `downsample_cells`, `build_trajectory_input`, `prepare_trajectory_input`, `run_paga`, `run_dpt`, `select_pseudotime_composition_bins`, `compare_pseudotime_composition_bin_sensitivity`, `apply_pseudotime_composition_bins`.
@@ -1930,76 +1930,76 @@ Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
 plot = obj.plot_clustree_overlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
 ```
 
-##### `sctidy_object.prepare_seurat_umap`
+##### `sctidy_object.prepare_umap`
 
 ```python
-sctidy_object.prepare_seurat_umap(*, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
+sctidy_object.prepare_umap(*, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
 ```
 
 UMAP plot data for this object, drawn with `.plot_umap()`.
 
-Delegates to `sctidy.sc_embedding_plotting.prepare_seurat_umap`.
+Delegates to `sctidy.sc_embedding_plotting.prepare_umap`.
 
-**Returns:** `sctidy_plot_dict` (the `prepare_seurat_umap` result).
+**Returns:** `sctidy_plot_dict` (the `prepare_umap` result).
 
 **Example:**
 
 ```python
-fig = obj.prepare_seurat_umap(cell_type_column='seurat_louvain_res_0_5').plot_umap()
+fig = obj.prepare_umap(cell_type_column='seurat_louvain_res_0_5').plot_umap()
 ```
 
-##### `sctidy_object.prepare_seurat_dotplot`
+##### `sctidy_object.prepare_dotplot`
 
 ```python
-sctidy_object.prepare_seurat_dotplot(*, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
+sctidy_object.prepare_dotplot(*, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
 ```
 
 Dot-plot table for this object, drawn with `.plot_dotplot()`.
 
-Delegates to `sctidy.sc_dotplot.prepare_seurat_dotplot`.
+Delegates to `sctidy.sc_dotplot.prepare_dotplot`.
 
-**Returns:** `sctidy_plot_table` (the `prepare_seurat_dotplot` result).
-
-**Example:**
-
-```python
-fig = obj.prepare_seurat_dotplot(source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E', 'MS4A1']).plot_dotplot()
-```
-
-##### `sctidy_object.prepare_seurat_violin`
-
-```python
-sctidy_object.prepare_seurat_violin(*, source, features, groupby, group_order=None, facet_column=None)
-```
-
-Violin-plot table for this object, drawn with `.plot_seurat_violin()`.
-
-Delegates to `sctidy.expression_violin.prepare_seurat_violin`.
-
-**Returns:** `sctidy_plot_table` (the `prepare_seurat_violin` result).
+**Returns:** `sctidy_plot_table` (the `prepare_dotplot` result).
 
 **Example:**
 
 ```python
-fig = obj.prepare_seurat_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_seurat_violin()
+fig = obj.prepare_dotplot(source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E', 'MS4A1']).plot_dotplot()
 ```
 
-##### `sctidy_object.prepare_seurat_spatial`
+##### `sctidy_object.prepare_sc_violin`
 
 ```python
-sctidy_object.prepare_seurat_spatial(*, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
+sctidy_object.prepare_sc_violin(*, source, features, groupby, group_order=None, facet_column=None)
+```
+
+Violin-plot table for this object, drawn with `.plot_sc_violin()`.
+
+Delegates to `sctidy.expression_violin.prepare_sc_violin`.
+
+**Returns:** `sctidy_plot_table` (the `prepare_sc_violin` result).
+
+**Example:**
+
+```python
+fig = obj.prepare_sc_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_sc_violin()
+```
+
+##### `sctidy_object.prepare_spatial`
+
+```python
+sctidy_object.prepare_spatial(*, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
 ```
 
 Spatial plot data for this object, drawn with `.plot_spatial()`.
 
-Delegates to `sctidy.sc_spatial_plotting.prepare_seurat_spatial`.
+Delegates to `sctidy.sc_spatial_plotting.prepare_spatial`.
 
-**Returns:** `sctidy_plot_dict` (the `prepare_seurat_spatial` result).
+**Returns:** `sctidy_plot_dict` (the `prepare_spatial` result).
 
 **Example:**
 
 ```python
-fig = obj.prepare_seurat_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatial()
+fig = obj.prepare_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatial()
 ```
 
 ##### `sctidy_object.prepare_clustree_overlay`
@@ -2020,22 +2020,22 @@ Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
 fig = obj.prepare_clustree_overlay(prefix='seurat_louvain_res_').plot_clustree_overlay()
 ```
 
-##### `sctidy_object.prepare_seurat_cell_type_percentage`
+##### `sctidy_object.prepare_cell_type_percentage`
 
 ```python
-sctidy_object.prepare_seurat_cell_type_percentage(groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
+sctidy_object.prepare_cell_type_percentage(groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
 ```
 
 Cell-type percentages from this object's `obs` (passed as `metadata`), drawn with `.plot_cell_type_percentage()`.
 
-Delegates to `sctidy.sc_composition_plotting.prepare_seurat_cell_type_percentage`.
+Delegates to `sctidy.sc_composition_plotting.prepare_cell_type_percentage`.
 
-**Returns:** `sctidy_plot_dict` (the `prepare_seurat_cell_type_percentage` result).
+**Returns:** `sctidy_plot_dict` (the `prepare_cell_type_percentage` result).
 
 **Example:**
 
 ```python
-fig = obj.prepare_seurat_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
+fig = obj.prepare_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
 ```
 
 ##### `sctidy_object.plot_annotated_heatmap`
@@ -2429,42 +2429,6 @@ Delegates to `sctidy.sc_subcluster.run_subcluster_workflow`.
 
 ```python
 sub = obj.run_subcluster_workflow(mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
-```
-
-##### `sctidy_object.run_clustering`
-
-```python
-sctidy_object.run_clustering(*, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False)
-```
-
-Delegate transactional clustering; see sc_clustering.run_clustering.
-
-Delegates to `sctidy.sc_clustering.run_clustering`.
-
-| Parameter | Default | Description |
-| --- | --- | --- |
-| `reduction` | `'pca_harmony'` | Reduction name of the input embedding; the default reads `obsm['X_pca_harmony']` and raises if missing. |
-| `resolutions` | `(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)` | Nonempty sequence of unique positive resolutions. |
-| `n_pcs` | `None` | Number of leading embedding dimensions; `None` uses all. |
-| `neighbors_key` | `'neighbors'` | Name of the neighbours graph family to write. |
-| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden), `'leiden_leidenalg'` (scanpy's default leidenalg flavor), `'louvain'` (igraph multilevel Louvain, `cluster_louvain`) or `'louvain_vtraag'` (scanpy's default vtraag flavor); the last two of these need a seed <= 2**31-1. |
-| `cluster_prefix` | `None` | Optional prefix prepended to label columns (`'harmony'` gives `harmony_scanpy_leiden_res_0_8`). |
-| `umap_key` | `'umap'` | UMAP output name (`obsm['X_<umap_key>']`, `uns[umap_key]`). |
-| `n_neighbors` | `15` | Integer in [2, n_obs-1]. |
-| `min_dist` | `0.5` | Finite real between 0 and `spread`. |
-| `spread` | `1.0` | Positive real. |
-| `random_seed` | `0` | Integer seed in [0, 2**32-1] for graph, clustering and UMAP. |
-| `default_resolution` | `None` | Resolution (matching exactly one requested value) whose labels are copied to `identity_column` and set as active identities; must be given together with `identity_column`. |
-| `identity_column` | `None` | New obs column for the selected labels; requires `default_resolution`. |
-| `overwrite` | `False` | Allow replacing outputs owned by an earlier run. |
-| `inplace` | `False` | Modify and return `data` instead of an independent copy. |
-
-**Returns:** Object of the input type with the graph, one categorical label column per resolution, the UMAP embedding, optional identity column, and the latest configuration in `uns['sctidy']['clustering']`.
-
-**Example:**
-
-```python
-obj = obj.run_clustering(reduction='pca_harmony', resolutions=[0.2, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
 ```
 
 ##### `sctidy_object.run_harmony`
@@ -4187,17 +4151,17 @@ integrated = filtered.run_samples_integration(source='layer:counts')
 
 ### `sctidy.plot_data`
 
-Plot data that knows its plot functions, so a figure is one chain: `prepare_seurat_umap(obj, ...).plot_umap()`, `run_mfuzz(expression, ...).plot_mfuzz_clusters()`. Every `prepare_*` function with a matching plot function, and every analysis function whose result a plot function draws as it is, returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it; any other `plot_*` method raises `TypeError` naming the right one. There is no generic `.plot()` for scTidy figures, so on a `sctidy_plot_table` `.plot` stays pandas' own plot accessor (`table.plot.hist()`). Calls between scTidy modules receive the native dict or DataFrame unchanged.
+Plot data that knows its plot functions, so a figure is one chain: `prepare_umap(obj, ...).plot_umap()`, `run_mfuzz(expression, ...).plot_mfuzz_clusters()`. Every `prepare_*` function with a matching plot function, and every analysis function whose result a plot function draws as it is, returns, when called by the user, a `sctidy_plot_dict` (for dict results) or a `sctidy_plot_table` (for table results); the values are those the function documents, and `plot_*(prepared, ...)` keeps working on them. Each plot-data object has one method per plot function that draws it; any other `plot_*` method raises `TypeError` naming the right one. There is no generic `.plot()` for scTidy figures, so on a `sctidy_plot_table` `.plot` stays pandas' own plot accessor (`table.plot.hist()`). Calls between scTidy modules receive the native dict or DataFrame unchanged.
 
 | Function | Plot methods |
 | --- | --- |
-| `prepare_seurat_umap` | `plot_umap` |
-| `prepare_seurat_dotplot` | `plot_dotplot` |
-| `prepare_seurat_violin` | `plot_seurat_violin` |
+| `prepare_umap` | `plot_umap` |
+| `prepare_dotplot` | `plot_dotplot` |
+| `prepare_sc_violin` | `plot_sc_violin` |
 | `prepare_bulk_violin` | `plot_bulk_violin` |
-| `prepare_seurat_spatial` | `plot_spatial` |
+| `prepare_spatial` | `plot_spatial` |
 | `prepare_clustree_overlay` | `plot_clustree_overlay` |
-| `prepare_seurat_cell_type_percentage` | `plot_cell_type_percentage` |
+| `prepare_cell_type_percentage` | `plot_cell_type_percentage` |
 | `prepare_qc_plots` | `plot_qc_metrics`, `plot_qc_scatter` |
 | `prepare_preranked_gsea_curve` | `plot_preranked_gsea_gene` |
 | `prepare_monocle2_pseudotime_heatmap`, `prepare_monocle2_branched_heatmap` | `plot_monocle2_heatmap` |
@@ -4216,7 +4180,7 @@ Plot data that knows its plot functions, so a figure is one chain: `prepare_seur
 | `summarize_pyscenic_auc` (`level='sample'` only) | `plot_pyscenic_sample_diagnostics` |
 | `learn_monocle3_graph` (DataFrame input: the graph dict) | `plot_monocle3_graph` |
 
-`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it, so `run_nichenet(...).plot_nichenet_ligand_target_heatmap()` draws it). `sctidy_object` has the object-level functions as methods returning the same plot data (`obj.prepare_seurat_umap(...).plot_umap()`, `obj.summarize_composition(...).plot_composition()`, `obj.run_nichenet(...)`, `obj.calculate_gene_score_correlation(...)`), and the plot functions that draw an object directly as methods (`obj.plot_qc_overview()`, `obj.plot_embedding(...)`, `obj.plot_feature(...)`, `obj.plot_annotated_heatmap(...)`, `obj.plot_expression_violin(...)`). `plot_mfuzz_fpc` and `plot_monocle2_gene_trends` take expression tables and stay functions.
+`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it, so `run_nichenet(...).plot_nichenet_ligand_target_heatmap()` draws it). `sctidy_object` has the object-level functions as methods returning the same plot data (`obj.prepare_umap(...).plot_umap()`, `obj.summarize_composition(...).plot_composition()`, `obj.run_nichenet(...)`, `obj.calculate_gene_score_correlation(...)`), and the plot functions that draw an object directly as methods (`obj.plot_qc_overview()`, `obj.plot_embedding(...)`, `obj.plot_feature(...)`, `obj.plot_annotated_heatmap(...)`, `obj.plot_expression_violin(...)`). `plot_mfuzz_fpc` and `plot_monocle2_gene_trends` take expression tables and stay functions.
 
 #### `sctidy_plot_dict`
 
@@ -4236,7 +4200,7 @@ A `sctidy_dict` returned by a function of the table above. `prepared_by` names t
 
 ```python
 from sctidy.plot_data import sctidy_plot_dict
-umap = sctidy_plot_dict(prepared_umap, prepared_by='prepare_seurat_umap')
+umap = sctidy_plot_dict(prepared_umap, prepared_by='prepare_umap')
 fig = umap.plot_umap()
 ```
 
@@ -4247,8 +4211,8 @@ fig = umap.plot_umap()
 **Example:**
 
 ```python
-from sctidy.sc_embedding_plotting import prepare_seurat_umap
-plain = prepare_seurat_umap(obj, cell_type_column='seurat_louvain_res_0_5').native()
+from sctidy.sc_embedding_plotting import prepare_umap
+plain = prepare_umap(obj, cell_type_column='seurat_louvain_res_0_5').native()
 ```
 
 #### `sctidy_plot_table`
@@ -4260,7 +4224,7 @@ A `pandas.DataFrame` returned by a function of the table above, with the same `p
 ```python
 from sctidy.plot_data import sctidy_plot_table
 dots = sctidy_plot_table(dot_table)
-dots.prepared_by = 'prepare_seurat_dotplot'
+dots.prepared_by = 'prepare_dotplot'
 fig = dots.plot_dotplot()
 ```
 
@@ -4271,8 +4235,8 @@ fig = dots.plot_dotplot()
 **Example:**
 
 ```python
-from sctidy.sc_dotplot import prepare_seurat_dotplot
-plain = prepare_seurat_dotplot(obj, source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E']).native()
+from sctidy.sc_dotplot import prepare_dotplot
+plain = prepare_dotplot(obj, source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E']).native()
 ```
 
 ### `sctidy.session_io`
@@ -7758,49 +7722,9 @@ from sctidy.sc_snn_clustering import run_seurat_umap
 adata = run_seurat_umap(adata, reduction='pca', dims=30)
 ```
 
-### `sctidy.sc_clustering`
-
-One-call Scanpy clustering workflow from an explicit representation.
-
-#### `run_clustering`
-
-```python
-run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False)
-```
-
-Builds one neighbours graph (`build_neighbors`), runs Leiden or Louvain at every resolution with the same seed, then UMAP (`run_scanpy_umap`), all on a transactional copy. Label columns are `scanpy_<cluster_method>_res_<r>`; partitions are exploratory, not cell types. Existing annotations and registered reductions are never overwritten, and retained downstream results trigger a warning.
-
-| Parameter | Default | Description |
-|---|---|---|
-| `data` | — | AnnData or sctidy_object (same type returned). |
-| `reduction` | `'pca_harmony'` | Reduction name of the input embedding; the default reads `obsm['X_pca_harmony']` and raises if missing. |
-| `resolutions` | `(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)` | Nonempty sequence of unique positive resolutions. |
-| `n_pcs` | `None` | Number of leading embedding dimensions; `None` uses all. |
-| `neighbors_key` | `'neighbors'` | Name of the neighbours graph family to write. |
-| `cluster_method` | `'leiden'` | `'leiden'` (igraph Leiden), `'leiden_leidenalg'` (scanpy's default leidenalg flavor), `'louvain'` (igraph multilevel Louvain, `cluster_louvain`) or `'louvain_vtraag'` (scanpy's default vtraag flavor); the last two of these need a seed <= 2**31-1. |
-| `cluster_prefix` | `None` | Optional prefix prepended to label columns (`'harmony'` gives `harmony_scanpy_leiden_res_0_8`). |
-| `umap_key` | `'umap'` | UMAP output name (`obsm['X_<umap_key>']`, `uns[umap_key]`). |
-| `n_neighbors` | `15` | Integer in [2, n_obs-1]. |
-| `min_dist` | `0.5` | Finite real between 0 and `spread`. |
-| `spread` | `1.0` | Positive real. |
-| `random_seed` | `0` | Integer seed in [0, 2**32-1] for graph, clustering and UMAP. |
-| `default_resolution` | `None` | Resolution (matching exactly one requested value) whose labels are copied to `identity_column` and set as active identities; must be given together with `identity_column`. |
-| `identity_column` | `None` | New obs column for the selected labels; requires `default_resolution`. |
-| `overwrite` | `False` | Allow replacing outputs owned by an earlier run. |
-| `inplace` | `False` | Modify and return `data` instead of an independent copy. |
-
-**Returns:** Object of the input type with the graph, one categorical label column per resolution, the UMAP embedding, optional identity column, and the latest configuration in `uns['sctidy']['clustering']`.
-
-**Example:**
-
-```python
-from sctidy.sc_clustering import run_clustering
-adata = run_clustering(adata, reduction='pca_harmony', resolutions=[0.3, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
-```
-
 ### `sctidy.sc_workflow`
 
-Seurat v5 style sample integration (mirroring the R script `run_seurat_integration.R`) and clustering with a Seurat route (mirroring `run_seurat_clustering.R`) or a Scanpy route (`sc_clustering.run_clustering`); every step is an existing scTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
+Seurat v5 style sample integration (mirroring the R script `run_seurat_integration.R`) and clustering with a Seurat route (mirroring `run_seurat_clustering.R`) or a Scanpy route; every step is an existing scTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
 
 #### `run_samples_integration`
 
@@ -7844,7 +7768,7 @@ integrated = run_samples_integration(cleaned, source='layer:counts')
 run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)
 ```
 
-Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` (`find_snn_clusters`; `cluster_method` `'louvain'` by default, or `'louvain_mlr'`, `'slm'`, `'leiden'`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>`. `method='scanpy'`: `sc_clustering.run_clustering` on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; `cluster_method` `'leiden'` (igraph) by default, or `'leiden_leidenalg'`, `'louvain'` (igraph multilevel), `'louvain_vtraag'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. Both routes use `random_seed=42` (`run_clustering` alone defaults to 0). Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `sctidy_object.set_idents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
+Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_snn_graph`, `k_param=min(20, n_cells - 1)`), `FindClusters` (`find_snn_clusters`; `cluster_method` `'louvain'` by default, or `'louvain_mlr'`, `'slm'`, `'leiden'`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>`. `method='scanpy'`: the one-step scanpy route on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; `cluster_method` `'leiden'` (igraph) by default, or `'leiden_leidenalg'`, `'louvain'` (igraph multilevel), `'louvain_vtraag'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. Both routes use `random_seed=42`; for other graph or UMAP keys call `build_neighbors`, `cluster_leiden_multiresolution` and `run_scanpy_umap` directly. Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `sctidy_object.set_idents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -9297,10 +9221,10 @@ fig = plot_gene_score_correlation(correlation, plot_n_columns=3)
 
 Seurat `DotPlot`-style dot plot (as called by the R wrapper `plot_dotplot`): a preparation step computing group x feature summaries and a plotnine rendering step. Not an invocation of Seurat.
 
-#### `prepare_seurat_dotplot`
+#### `prepare_dotplot`
 
 ```python
-prepare_seurat_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
+prepare_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
 ```
 
 Computes per group (and facet) and feature: `avg_exp` (mean of `expm1(x)` for log1p input, else mean of `x`), `pct_exp` (percent of finite values > 0), `avg_exp_log1p` and `avg_exp_scaled` (per-gene SD standardisation across retained groups, clipped). Missing expression is ignored with support counts kept; absent features are skipped with a warning. Read-only; no plotting.
@@ -9326,8 +9250,8 @@ Computes per group (and facet) and feature: `avg_exp` (mean of `expm1(x)` for lo
 **Example:**
 
 ```python
-from sctidy.sc_dotplot import prepare_seurat_dotplot
-table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
+from sctidy.sc_dotplot import prepare_dotplot
+table = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
 ```
 
 #### `plot_dotplot`
@@ -9340,7 +9264,7 @@ Plots a prepared table with Seurat `DotPlot` scales: dot radius from `pct_exp` o
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `table` | — | Non-empty result of `prepare_seurat_dotplot`. |
+| `table` | — | Non-empty result of `prepare_dotplot`. |
 | `point_size` | `10` | Positive maximum dot radius (`scale_radius(range = c(0, point_size))`). |
 | `legend_position` | `'right'` | `'left'`, `'right'`, `'top'`, `'bottom'` or `'none'`. |
 | `x_axis_text_angle` | `45` | Rotation of x-axis feature labels in degrees. |
@@ -9352,8 +9276,8 @@ Plots a prepared table with Seurat `DotPlot` scales: dot radius from `pct_exp` o
 **Example:**
 
 ```python
-from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
-table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
+from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
+table = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
 fig = plot_dotplot(table, point_size=8)
 ```
 
@@ -9361,10 +9285,10 @@ fig = plot_dotplot(table, point_size=8)
 
 Seurat-style embedding (UMAP) plots following the R wrapper `plot_umap`, drawn from existing two-dimensional reductions; embeddings are never computed here.
 
-#### `prepare_seurat_umap`
+#### `prepare_umap`
 
 ```python
-prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
+prepare_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
 ```
 
 Builds the plotting data for one categorical `obs` column or one continuous feature: coordinates, colour values, split panels, per-group counts/percentages and median label positions. Missing or empty categories become `'unassigned'`; category levels use natural numeric sort. Cells with non-finite coordinates or values are kept with `selected=False` and counted in `n_invalid`. Read-only.
@@ -9387,8 +9311,8 @@ Builds the plotting data for one categorical `obs` column or one continuous feat
 **Example:**
 
 ```python
-from sctidy.sc_embedding_plotting import prepare_seurat_umap
-prepared = prepare_seurat_umap(adata, cell_type_column='celltype', split_by='condition')
+from sctidy.sc_embedding_plotting import prepare_umap
+prepared = prepare_umap(adata, cell_type_column='celltype', split_by='condition')
 ```
 
 #### `plot_umap`
@@ -9401,7 +9325,7 @@ Plots prepared coordinates with the R wrapper's layers and scales: ggplot hue pa
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Result of `prepare_seurat_umap`. |
+| `prepared` | — | Result of `prepare_umap`. |
 | `point_size` | `0.5` | Non-negative point size. |
 | `point_alpha` | `0.6` | Point alpha in (0, 1]. |
 | `color_values` | `None` | Categorical only: mapping category -> colour (partial; others use the default hue) or a sequence with at least one colour per level. |
@@ -9420,8 +9344,8 @@ Plots prepared coordinates with the R wrapper's layers and scales: ggplot hue pa
 **Example:**
 
 ```python
-from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
-prepared = prepare_seurat_umap(adata, features='CD3E', source='layer:lognorm')
+from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
+prepared = prepare_umap(adata, features='CD3E', source='layer:lognorm')
 fig = plot_umap(prepared, point_size=0.3)
 ```
 
@@ -9490,10 +9414,10 @@ prepared = prepare_bulk_violin(bulk_expression, sample_metadata, ['CD3E', 'MS4A1
 fig = plot_bulk_violin(prepared)
 ```
 
-#### `prepare_seurat_violin`
+#### `prepare_sc_violin`
 
 ```python
-prepare_seurat_violin(data, *, source, features, groupby, group_order=None, facet_column=None)
+prepare_sc_violin(data, *, source, features, groupby, group_order=None, facet_column=None)
 ```
 
 Builds a long cell x feature table with the original `obs` metadata (prefixed `obs:`), values without transformation, and a `selected` flag for finite values with non-empty group labels. Read-only.
@@ -9512,21 +9436,21 @@ Builds a long cell x feature table with the original `obs` metadata (prefixed `o
 **Example:**
 
 ```python
-from sctidy.expression_violin import prepare_seurat_violin
-table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+from sctidy.expression_violin import prepare_sc_violin
+table = prepare_sc_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
 ```
 
-#### `compare_seurat_violin_groups`
+#### `compare_sc_violin_groups`
 
 ```python
-compare_seurat_violin_groups(table, *, comparisons)
+compare_sc_violin_groups(table, *, comparisons)
 ```
 
 Optional cell-level Wilcoxon rank-sum tests per feature and comparison (R 4.6 `wilcox.test` defaults: exact if both n < 50, otherwise normal approximation with corrections), BH within each feature. Descriptive only; cells are not biological replicates. Faceted tables test feature x facet x comparison with BH over all of them.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `table` | — | Result of `prepare_seurat_violin`. |
+| `table` | — | Result of `prepare_sc_violin`. |
 | `comparisons` | — | Non-empty list of unique unordered two-group pairs; groups must be observed for each feature. |
 
 **Returns:** `DataFrame` with `feature`, `group1`, `group2`, `p_value`, `fdr`, `label` (faceted: also `facet_value`, counts, medians and `testability`). `fdr` is R's `p_fdr` (BH, `p.adjust(method = "fdr")`); the plot label text keeps R's `"p_fdr = ..."`.
@@ -9534,23 +9458,23 @@ Optional cell-level Wilcoxon rank-sum tests per feature and comparison (R 4.6 `w
 **Example:**
 
 ```python
-from sctidy.expression_violin import prepare_seurat_violin, compare_seurat_violin_groups
-table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
-stats = compare_seurat_violin_groups(table, comparisons=[('T cells', 'B cells')])
+from sctidy.expression_violin import prepare_sc_violin, compare_sc_violin_groups
+table = prepare_sc_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+stats = compare_sc_violin_groups(table, comparisons=[('T cells', 'B cells')])
 ```
 
-#### `plot_seurat_violin`
+#### `plot_sc_violin`
 
 ```python
-plot_seurat_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)
+plot_sc_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)
 ```
 
 Plots one violin per feature as R `seurat_violin_impl` (width-scaled violin for groups with at least 2 values, grey jitter, narrow boxplot, white median points, optional brackets with `p_fdr` labels), composed in rows. Statistics are taken from `stats`, not recomputed.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `table` | — | Result of `prepare_seurat_violin`. |
-| `stats` | `None` | Optional result of `compare_seurat_violin_groups` used for brackets and labels. |
+| `table` | — | Result of `prepare_sc_violin`. |
+| `stats` | `None` | Optional result of `compare_sc_violin_groups` used for brackets and labels. |
 | `point_size` | `0.02` | Non-negative jitter point size. |
 | `plot_n_columns` | `None` | Positive integer plots per row (default `min(n_features, 3)`). |
 | `p_value_label_offset` | `0.03` | Non-negative label offset as a fraction of the y range. |
@@ -9563,9 +9487,9 @@ Plots one violin per feature as R `seurat_violin_impl` (width-scaled violin for 
 **Example:**
 
 ```python
-from sctidy.expression_violin import prepare_seurat_violin, plot_seurat_violin
-table = prepare_seurat_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
-fig = plot_seurat_violin(table, plot_n_columns=2)
+from sctidy.expression_violin import prepare_sc_violin, plot_sc_violin
+table = prepare_sc_violin(adata, source='layer:lognorm', features=['CD3E', 'MS4A1'], groupby='celltype')
+fig = plot_sc_violin(table, plot_n_columns=2)
 ```
 
 #### `plot_expression_violin`
@@ -9827,10 +9751,10 @@ fig = plot_annotated_heatmap(adata, features=['CD3E', 'MS4A1', 'LYZ', 'NKG7'], s
 
 Cell-composition percentage plot from explicit cell metadata, a Python port of `r_scripts/plot_cell_type_percentage.R` (`plot_cell_type_percentage`); nothing is saved.
 
-#### `prepare_seurat_cell_type_percentage`
+#### `prepare_cell_type_percentage`
 
 ```python
-prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
+prepare_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
 ```
 
 Counts cells per group and cell type, completes missing combinations with zero (rows in code-point order, per facet when faceted) and computes `percentage = 100 * n / sum(n)` within each group (or facet x group). Labels are compared as strings; missing or empty labels raise. No plotting or file writes.
@@ -9849,8 +9773,8 @@ Counts cells per group and cell type, completes missing combinations with zero (
 **Example:**
 
 ```python
-from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
-prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+from sctidy.sc_composition_plotting import prepare_cell_type_percentage
+prepared = prepare_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
 ```
 
 #### `plot_cell_type_percentage`
@@ -9863,7 +9787,7 @@ Draws stacked percentage bars with black outlines, optional boundary segments jo
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Dict returned by `prepare_seurat_cell_type_percentage`. |
+| `prepared` | — | Dict returned by `prepare_cell_type_percentage`. |
 | `color_values` | `None` | `None` (`scales::hue_pal()` over all cell types), a dict overriding matching cell types (unmatched names warn; no match raises), or a sequence with at least one colour per cell type (the first ones are used). Colours must be valid matplotlib colours. |
 | `show_value` | `True` | Bool; draw percentage and count labels. |
 | `show_line` | `True` | Bool; draw boundary segments between adjacent bars (only when there is more than one group). |
@@ -9876,8 +9800,8 @@ Draws stacked percentage bars with black outlines, optional boundary segments jo
 **Example:**
 
 ```python
-from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_cell_type_percentage
-prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+from sctidy.sc_composition_plotting import prepare_cell_type_percentage, plot_cell_type_percentage
+prepared = prepare_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
 fig = plot_cell_type_percentage(prepared, show_value=False)
 ```
 
@@ -14798,10 +14722,10 @@ slices = run_rctd_list(reference, cell_type_column='celltype', reference_source=
 
 Read-only spatial scatter plots with plotnine: a preparation step builds plotting tables and a drawing step renders them. Plot-data parity target is `r_scripts/plot_spatial.R` (Seurat 6.0.1 `SpatialDimPlot`/`SpatialFeaturePlot` for Visium images, otherwise a metadata-coordinate fallback); caller-registered images are Python extensions.
 
-#### `prepare_seurat_spatial`
+#### `prepare_spatial`
 
 ```python
-prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
+prepare_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
 ```
 
 Builds detached per-panel plotting tables (coordinates, colour values, split labels and validity/sampling flags) from one coordinate source and either one categorical column or one or more features. Optional sampling reproduces R `set.seed(random_seed); sample(cells, max_cell_count)`. Invalid rows are kept with flags but not selected; the input is not modified.
@@ -14828,8 +14752,8 @@ Builds detached per-panel plotting tables (coordinates, colour values, split lab
 **Example:**
 
 ```python
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial
-prepared = prepare_seurat_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
+from sctidy.sc_spatial_plotting import prepare_spatial
+prepared = prepare_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
 ```
 
 #### `plot_spatial`
@@ -14842,7 +14766,7 @@ Draws a prepared result as a plotnine plot following R `plot_spatial` (points wi
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prepared` | — | Dict returned by `prepare_seurat_spatial`. |
+| `prepared` | — | Dict returned by `prepare_spatial`. |
 | `y_direction` | `None` | `'up'` (as R) or `'down'` (reverses y); required on the coordinate fallback path; must be unset for Visium and image-mapped preparations. |
 | `point_size` | `1` | Positive point size (drawn as `point_size / 5`); must stay at default on the Visium path. |
 | `point_alpha` | `0.8` | Point opacity in (0, 1]; must stay at default on the Visium path. |

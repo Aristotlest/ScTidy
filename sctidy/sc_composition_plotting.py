@@ -45,7 +45,7 @@ def _levels(order, observed):
 @plot_data
 @sctidy_io
 @single_threaded
-def prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *,
+def prepare_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *,
                                         group_order=None, cell_type_order=None, facet_column=None):
     """Group x cell-type counts/percentages (R plot_data); no plotting or file writes.
 
@@ -86,8 +86,8 @@ def prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type
 
     Examples
     --------
-    >>> from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
-    >>> prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+    >>> from sctidy.sc_composition_plotting import prepare_cell_type_percentage
+    >>> prepared = prepare_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
     """
     if not isinstance(metadata, pd.DataFrame) or not metadata.columns.is_unique:
         raise TypeError('metadata must be a DataFrame')
@@ -237,7 +237,7 @@ def plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, s
     Parameters
     ----------
     prepared : required
-        Dict returned by ``prepare_seurat_cell_type_percentage``.
+        Dict returned by ``prepare_cell_type_percentage``.
     color_values : default None
         ``None`` (``scales::hue_pal()`` over all cell types), a dict overriding matching cell types
         (unmatched names warn; no match raises), or a sequence with at least one colour per cell
@@ -260,8 +260,8 @@ def plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, s
 
     Examples
     --------
-    >>> from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage, plot_cell_type_percentage
-    >>> prepared = prepare_seurat_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
+    >>> from sctidy.sc_composition_plotting import prepare_cell_type_percentage, plot_cell_type_percentage
+    >>> prepared = prepare_cell_type_percentage(adata.obs, groupby='sample', cell_type_column='celltype')
     >>> fig = plot_cell_type_percentage(prepared, show_value=False)
     """
     if not isinstance(prepared, dict) or not {'table', 'group_levels', 'cell_type_levels'} <= set(prepared):

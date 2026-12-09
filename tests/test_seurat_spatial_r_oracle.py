@@ -32,7 +32,7 @@ import pandas as pd
 import pytest
 
 from sctidy import sc_spatial_plotting as ssp
-from sctidy.sc_spatial_plotting import plot_spatial, prepare_seurat_spatial
+from sctidy.sc_spatial_plotting import plot_spatial, prepare_spatial
 
 RSCRIPT = _paths.RSCRIPT
 R_SCRIPT = _paths.r_script('plot_spatial.R')
@@ -396,11 +396,11 @@ def _split(kw):
 def _python(a, obj, kw):
     prep, plot, visium = _split(kw)
     if obj == 'fb':
-        prepared = prepare_seurat_spatial(a, coordinate_columns=['X', 'Y'], **prep)
+        prepared = prepare_spatial(a, coordinate_columns=['X', 'Y'], **prep)
         return plot_spatial(prepared, y_direction='up', **plot)
     if obj == 'nw':
         a = _wide_anndata(a)
-    prepared = prepare_seurat_spatial(a, coordinate_key='spatial',
+    prepared = prepare_spatial(a, coordinate_key='spatial',
                                       visium={'library_id': 'slice1', **visium}, **prep)
     return plot_spatial(prepared, **plot)
 

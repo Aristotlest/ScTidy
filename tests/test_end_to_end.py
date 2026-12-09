@@ -48,7 +48,7 @@ class EndToEndTests(unittest.TestCase):
         from sctidy.scanpy_workflow import calculate_scanpy_qc, normalize_log1p, select_highly_variable
         from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap, cluster_leiden
         from sctidy.visualization import summarize_expression, plot_feature
-        from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
+        from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
         from matplotlib.figure import Figure
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         a, _ = cells()
@@ -85,7 +85,7 @@ class EndToEndTests(unittest.TestCase):
         self.assertIs(plot_feature(a, reduction='umap', source='layer:lognorm', feature='g003', ax=ax), ax)
         canvas.draw()
         self.assertGreater(len(canvas.buffer_rgba()), 0)
-        dots = prepare_seurat_dotplot(a, source='layer:lognorm', features=['g000', 'g003'],
+        dots = prepare_dotplot(a, source='layer:lognorm', features=['g000', 'g003'],
                                       cell_type_column='type')
         self.assertEqual(set(dots['feature']), {'g000', 'g003'})
         dot_figure = plot_dotplot(dots).draw()

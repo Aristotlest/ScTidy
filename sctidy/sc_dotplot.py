@@ -15,7 +15,7 @@ from sctidy.plot_data import _plot_data_decorator as plot_data
 
 @plot_data
 @single_threaded
-def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
+def prepare_dotplot(data, *, source, cell_type_column, features=None,
         additional_features=None, group_order=None, input_scale='log1p',
         scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None,
         feature_label=None):
@@ -95,8 +95,8 @@ def prepare_seurat_dotplot(data, *, source, cell_type_column, features=None,
 
     Examples
     --------
-    >>> from sctidy.sc_dotplot import prepare_seurat_dotplot
-    >>> table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
+    >>> from sctidy.sc_dotplot import prepare_dotplot
+    >>> table = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features={'T cells': ['CD3E', 'CD3D'], 'B cells': ['MS4A1', 'CD79A']})
     """
     from sctidy.sc_tidy_object import sctidy_object
     data = data.adata if isinstance(data, sctidy_object) else data
@@ -244,7 +244,7 @@ def plot_dotplot(table, *, point_size=10, legend_position='right',
     """Plot a prepared table with Seurat DotPlot's scales (R plot_dotplot).
 
     No aggregation or scientific inference occurs here. The x axis shows the
-    'feature_label' column when prepare_seurat_dotplot added one. Dot radius follows
+    'feature_label' column when prepare_dotplot added one. Dot radius follows
     scale_radius(range = c(0, point_size)) over the OBSERVED pct_exp range (R
     limits c(NA, NA)); colour is scale_colour_gradient(low, high) in R's Lab
     interpolation over the observed avg_exp_scaled range, NA in grey50 with the
@@ -254,7 +254,7 @@ def plot_dotplot(table, *, point_size=10, legend_position='right',
     Parameters
     ----------
     table : required
-        Non-empty result of ``prepare_seurat_dotplot``.
+        Non-empty result of ``prepare_dotplot``.
     point_size : default 10
         Positive maximum dot radius (``scale_radius(range = c(0, point_size))``).
     legend_position : default 'right'
@@ -272,8 +272,8 @@ def plot_dotplot(table, *, point_size=10, legend_position='right',
 
     Examples
     --------
-    >>> from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
-    >>> table = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
+    >>> from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
+    >>> table = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='celltype', features=['CD3E', 'MS4A1', 'LYZ'])
     >>> fig = plot_dotplot(table, point_size=8)
     """
     required = {'group','feature','avg_exp_scaled','pct_exp'}

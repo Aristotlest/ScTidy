@@ -8,9 +8,9 @@ import pytest
 def test_umap_plot_and_facet_columns_are_independent():
     import matplotlib.pyplot as plt
     from test_r_sync_overwrite import data
-    from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
+    from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
     a = data(); a.obs['split'] = ['A', 'B', 'C']
-    prepared = prepare_seurat_umap(a, features=['g', 'MT-A'], source='X', split_by='split')
+    prepared = prepare_umap(a, features=['g', 'MT-A'], source='X', split_by='split')
     plot = plot_umap(prepared, plot_n_columns=2, facet_n_columns=1, show_counts=False)
     fig = plot.draw()
     assert len(fig.axes) == 6
@@ -36,10 +36,10 @@ def test_layout_public_names_no_old_aliases():
 def test_spatial_composition_columns_do_not_override_split_facets():
     import matplotlib.pyplot as plt
     from test_r_sync_overwrite import data
-    from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
+    from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
     a = data(); a.obsm['spatial'] = np.array([[0., 0.], [1., 1.], [2., 2.]])
     a.obs['split'] = ['A', 'B', 'C']
-    prepared = prepare_seurat_spatial(a, coordinate_key='spatial',
+    prepared = prepare_spatial(a, coordinate_key='spatial',
         features='g', source='X', split_by='split')
     for columns in (1, 3):
         plot = plot_spatial(prepared, y_direction='up', plot_n_columns=columns)

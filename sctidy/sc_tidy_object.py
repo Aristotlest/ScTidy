@@ -132,7 +132,7 @@ class sctidy_object:
     (FindNeighbors), ``run_scanpy_umap`` (RunUMAP).
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
-    (IntegrateLayers), ``run_clustering``, ``build_snn_graph`` (FindNeighbors SNN),
+    (IntegrateLayers), ``run_samples_clustering``, ``build_snn_graph`` (FindNeighbors SNN),
     ``find_snn_clusters`` (FindClusters), ``run_subcluster_workflow``,
     ``summarize_cluster_transitions``, ``plot_clustree_overlay``.
 
@@ -1429,7 +1429,7 @@ class sctidy_object:
         return plot_clustree_overlay(prepared, **plot_options)
 
     @single_threaded
-    def prepare_seurat_umap(self, *, reduction='umap', cell_type_column=None, features=None,
+    def prepare_umap(self, *, reduction='umap', cell_type_column=None, features=None,
                             source=None, split_by=None, split_levels=None, filter_unassigned=False,
                             order=True, facet_column=None):
         """UMAP plot data for this object; draw it with ``.plot_umap()``.
@@ -1464,22 +1464,22 @@ class sctidy_object:
 
         Returns
         -------
-        ``sctidy_plot_dict`` (the ``prepare_seurat_umap`` result).
+        ``sctidy_plot_dict`` (the ``prepare_umap`` result).
 
         Examples
         --------
-        >>> fig = obj.prepare_seurat_umap(cell_type_column='seurat_louvain_res_0_5').plot_umap()
+        >>> fig = obj.prepare_umap(cell_type_column='seurat_louvain_res_0_5').plot_umap()
         """
         from sctidy.plot_data import _make_plot_data as make_plot_data
-        from sctidy.sc_embedding_plotting import prepare_seurat_umap
-        return make_plot_data(prepare_seurat_umap(
+        from sctidy.sc_embedding_plotting import prepare_umap
+        return make_plot_data(prepare_umap(
             self, reduction=reduction, cell_type_column=cell_type_column, features=features,
             source=source, split_by=split_by, split_levels=split_levels,
             filter_unassigned=filter_unassigned, order=order, facet_column=facet_column),
-            'prepare_seurat_umap')
+            'prepare_umap')
 
     @single_threaded
-    def prepare_seurat_dotplot(self, *, source, cell_type_column, features=None,
+    def prepare_dotplot(self, *, source, cell_type_column, features=None,
                                additional_features=None, group_order=None, input_scale='log1p',
                                scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True,
                                facet_column=None, feature_label=None):
@@ -1521,25 +1521,25 @@ class sctidy_object:
 
         Returns
         -------
-        ``sctidy_plot_table`` (the ``prepare_seurat_dotplot`` result).
+        ``sctidy_plot_table`` (the ``prepare_dotplot`` result).
 
         Examples
         --------
-        >>> fig = obj.prepare_seurat_dotplot(source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E', 'MS4A1']).plot_dotplot()
+        >>> fig = obj.prepare_dotplot(source='layer:lognorm', cell_type_column='seurat_louvain_res_0_5', features=['CD3E', 'MS4A1']).plot_dotplot()
         """
         from sctidy.plot_data import _make_plot_data as make_plot_data
-        from sctidy.sc_dotplot import prepare_seurat_dotplot
-        return make_plot_data(prepare_seurat_dotplot(
+        from sctidy.sc_dotplot import prepare_dotplot
+        return make_plot_data(prepare_dotplot(
             self, source=source, cell_type_column=cell_type_column, features=features,
             additional_features=additional_features, group_order=group_order,
             input_scale=input_scale, scale=scale, scale_min=scale_min, scale_max=scale_max,
             sort_by_percent=sort_by_percent, facet_column=facet_column,
-            feature_label=feature_label), 'prepare_seurat_dotplot')
+            feature_label=feature_label), 'prepare_dotplot')
 
     @single_threaded
-    def prepare_seurat_violin(self, *, source, features, groupby, group_order=None,
+    def prepare_sc_violin(self, *, source, features, groupby, group_order=None,
                               facet_column=None):
-        """Violin-plot table for this object; draw it with ``.plot_seurat_violin()``.
+        """Violin-plot table for this object; draw it with ``.plot_sc_violin()``.
 
         Parameters
         ----------
@@ -1559,20 +1559,20 @@ class sctidy_object:
 
         Returns
         -------
-        ``sctidy_plot_table`` (the ``prepare_seurat_violin`` result).
+        ``sctidy_plot_table`` (the ``prepare_sc_violin`` result).
 
         Examples
         --------
-        >>> fig = obj.prepare_seurat_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_seurat_violin()
+        >>> fig = obj.prepare_sc_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_louvain_res_0_5').plot_sc_violin()
         """
-        from sctidy.expression_violin import prepare_seurat_violin
+        from sctidy.expression_violin import prepare_sc_violin
         from sctidy.plot_data import _make_plot_data as make_plot_data
-        return make_plot_data(prepare_seurat_violin(
+        return make_plot_data(prepare_sc_violin(
             self, source=source, features=features, groupby=groupby, group_order=group_order,
-            facet_column=facet_column), 'prepare_seurat_violin')
+            facet_column=facet_column), 'prepare_sc_violin')
 
     @single_threaded
-    def prepare_seurat_spatial(self, *, coordinate_key=None, coordinate_columns=None,
+    def prepare_spatial(self, *, coordinate_key=None, coordinate_columns=None,
                                cell_type_column=None, features=None, source=None, split_by=None,
                                max_cell_count=200000, random_seed=42, order=False,
                                library_column=None, image_mapping=None, facet_column=None,
@@ -1623,20 +1623,20 @@ class sctidy_object:
 
         Returns
         -------
-        ``sctidy_plot_dict`` (the ``prepare_seurat_spatial`` result).
+        ``sctidy_plot_dict`` (the ``prepare_spatial`` result).
 
         Examples
         --------
-        >>> fig = obj.prepare_seurat_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatial()
+        >>> fig = obj.prepare_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatial()
         """
         from sctidy.plot_data import _make_plot_data as make_plot_data
-        from sctidy.sc_spatial_plotting import prepare_seurat_spatial
-        return make_plot_data(prepare_seurat_spatial(
+        from sctidy.sc_spatial_plotting import prepare_spatial
+        return make_plot_data(prepare_spatial(
             self, coordinate_key=coordinate_key, coordinate_columns=coordinate_columns,
             cell_type_column=cell_type_column, features=features, source=source,
             split_by=split_by, max_cell_count=max_cell_count, random_seed=random_seed,
             order=order, library_column=library_column, image_mapping=image_mapping,
-            facet_column=facet_column, visium=visium), 'prepare_seurat_spatial')
+            facet_column=facet_column, visium=visium), 'prepare_spatial')
 
     @single_threaded
     def prepare_clustree_overlay(self, *, prefix='seurat_louvain_res_', reduction='umap',
@@ -1672,7 +1672,7 @@ class sctidy_object:
             library_column=library_column), 'prepare_clustree_overlay')
 
     @single_threaded
-    def prepare_seurat_cell_type_percentage(self, groupby='sample_id', cell_type_column='celltype',
+    def prepare_cell_type_percentage(self, groupby='sample_id', cell_type_column='celltype',
                                             *, group_order=None, cell_type_order=None,
                                             facet_column=None):
         """Cell-type percentages from this object's ``obs``; draw with
@@ -1695,18 +1695,18 @@ class sctidy_object:
 
         Returns
         -------
-        ``sctidy_plot_dict`` (the ``prepare_seurat_cell_type_percentage`` result).
+        ``sctidy_plot_dict`` (the ``prepare_cell_type_percentage`` result).
 
         Examples
         --------
-        >>> fig = obj.prepare_seurat_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
+        >>> fig = obj.prepare_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
         """
         from sctidy.plot_data import _make_plot_data as make_plot_data
-        from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
-        return make_plot_data(prepare_seurat_cell_type_percentage(
+        from sctidy.sc_composition_plotting import prepare_cell_type_percentage
+        return make_plot_data(prepare_cell_type_percentage(
             self._adata.obs, groupby, cell_type_column, group_order=group_order,
             cell_type_order=cell_type_order, facet_column=facet_column),
-            'prepare_seurat_cell_type_percentage')
+            'prepare_cell_type_percentage')
 
     @single_threaded
     def transfer_cell_labels(self, source, *, columns, overwrite=True,
@@ -2054,72 +2054,6 @@ class sctidy_object:
         return run_subcluster_workflow(self, mode=mode, groupby=groupby,
             groups=groups, resolutions=resolutions, random_seed=random_seed,
             **route_parameters)
-
-    @single_threaded
-    def run_clustering(self, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9),
-                      n_pcs=None, neighbors_key='neighbors', cluster_method='leiden',
-                      cluster_prefix=None, umap_key='umap',
-                      n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0,
-                      default_resolution=None, identity_column=None, overwrite=False, inplace=False):
-        """Delegate transactional clustering; see sc_clustering.run_clustering.
-
-        Parameters
-        ----------
-        reduction : default 'pca_harmony'
-            Reduction name of the input embedding; the default reads ``obsm['X_pca_harmony']`` and
-            raises if missing.
-        resolutions : default (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
-            Nonempty sequence of unique positive resolutions.
-        n_pcs : default None
-            Number of leading embedding dimensions; ``None`` uses all.
-        neighbors_key : default 'neighbors'
-            Name of the neighbours graph family to write.
-        cluster_method : default 'leiden'
-            ``'leiden'`` (igraph Leiden), ``'leiden_leidenalg'`` (scanpy's default leidenalg
-            flavor), ``'louvain'`` (igraph multilevel Louvain, ``cluster_louvain``) or
-            ``'louvain_vtraag'`` (scanpy's default vtraag flavor); the last two of these need a
-            seed <= 2**31-1.
-        cluster_prefix : default None
-            Optional prefix prepended to label columns (``'harmony'`` gives
-            ``harmony_scanpy_leiden_res_0_8``).
-        umap_key : default 'umap'
-            UMAP output name (``obsm['X_<umap_key>']``, ``uns[umap_key]``).
-        n_neighbors : default 15
-            Integer in [2, n_obs-1].
-        min_dist : default 0.5
-            Finite real between 0 and ``spread``.
-        spread : default 1.0
-            Positive real.
-        random_seed : default 0
-            Integer seed in [0, 2**32-1] for graph, clustering and UMAP.
-        default_resolution : default None
-            Resolution (matching exactly one requested value) whose labels are copied to
-            ``identity_column`` and set as active identities; must be given together with
-            ``identity_column``.
-        identity_column : default None
-            New obs column for the selected labels; requires ``default_resolution``.
-        overwrite : default False
-            Allow replacing outputs owned by an earlier run.
-        inplace : default False
-            Modify and return ``data`` instead of an independent copy.
-
-        Returns
-        -------
-        Object of the input type with the graph, one categorical label column per resolution, the
-        UMAP embedding, optional identity column, and the latest configuration in
-        ``uns['sctidy']['clustering']``.
-
-        Examples
-        --------
-        >>> obj = obj.run_clustering(reduction='pca_harmony', resolutions=[0.2, 0.5, 0.8], default_resolution=0.5, identity_column='cluster')
-        """
-        from sctidy.sc_clustering import run_clustering
-        return run_clustering(self, reduction=reduction, resolutions=resolutions, n_pcs=n_pcs,
-            neighbors_key=neighbors_key, cluster_method=cluster_method,
-            cluster_prefix=cluster_prefix, umap_key=umap_key,
-            n_neighbors=n_neighbors, min_dist=min_dist, spread=spread, random_seed=random_seed,
-            default_resolution=default_resolution, identity_column=identity_column,
-            overwrite=overwrite, inplace=inplace)
 
     @single_threaded
     def run_harmony(self, *, batch_column, reduction='pca', key_added='X_pca_harmony',

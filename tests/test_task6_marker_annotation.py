@@ -6,7 +6,7 @@ import anndata as ad
 from scipy import sparse
 from plotnine import ggplot, theme, labs
 from sctidy.sc_markers import find_all_markers, summarize_marker_consistency
-from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
+from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
 from sctidy.sc_annotation import annotate_cells_manual
 from sctidy.sample_analysis import summarize_composition
 from sctidy.visualization import summarize_expression
@@ -36,7 +36,7 @@ class Task6Tests(unittest.TestCase):
             self.assertEqual(q.loc[('B','idT'),'pct_expressing'],0)
             self.assertTrue(np.isnan(q.loc[('unused','idT'),'mean']))
             for scale in (False, True):
-                p=plot_dotplot(prepare_seurat_dotplot(a, source='layer:lognorm', features=['idB','idT'],
+                p=plot_dotplot(prepare_dotplot(a, source='layer:lognorm', features=['idB','idT'],
                                                              cell_type_column='cluster', scale=scale))
                 self.assertIsInstance(p,ggplot)
                 (p+theme(figure_size=(5,3))+labs(title='oracle')).draw().canvas.draw()
@@ -112,7 +112,7 @@ class Task6Tests(unittest.TestCase):
         self.assertEqual(table.loc[(table.sample_id=='s2') & (table.group=='B'),'proportion'].iloc[0],0)
         self.assertTrue(table.loc[table.sample_id=='empty','proportion'].isna().all())
         for features in ([],['unknown']):
-            with self.assertRaises(ValueError): prepare_seurat_dotplot(a,source='X',features=features,cell_type_column='cluster')
+            with self.assertRaises(ValueError): prepare_dotplot(a,source='X',features=features,cell_type_column='cluster')
 
 class BackendAndSymbolTests(unittest.TestCase):
     def test_real_backend_seed_and_qc_duplicate_symbols(self):

@@ -114,7 +114,7 @@ session log instead. Exactly one of the two sources must be given.
   | `run_pca`, `build_neighbors` | (no flavour) | Scanpy | Scanpy |
   | `find_all_markers` | `method='seurat'` (default) / `'scanpy'` | port of Seurat `FindAllMarkers` / Scanpy `rank_genes_groups` | Seurat port / Scanpy |
   | `run_harmony` | `backend='harmonypy'` (default) / `'harmony_r'` | vendored harmonypy 0.0.10 / native port of R harmony 2.1.0 | as run |
-  | `run_clustering`, `cluster_leiden_multiresolution` | `cluster_method='leiden'` (default) / `'louvain'` | Scanpy/igraph Leiden / igraph multilevel Louvain | as run |
+  | `cluster_leiden_multiresolution` | `cluster_method='leiden'` (default) / `'louvain'` | Scanpy/igraph Leiden / igraph multilevel Louvain | as run |
 
   `run_pseudobulk_de` (`method`) and `run_milo_da` (`solver`) select their
   sentence the same way.

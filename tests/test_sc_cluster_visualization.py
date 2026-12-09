@@ -69,7 +69,7 @@ class OverlayTests(unittest.TestCase):
         w=sctidy_object(fixture())
         pd.testing.assert_frame_equal(w.summarize_cluster_transitions().nodes,summarize_cluster_transitions(w.adata).nodes)
         from test_sc_clustering import fixture as clustering_fixture
-        from sctidy.sc_clustering import run_clustering
+        from sctidy.sc_clustering import _run_clustering as run_clustering
         b=run_clustering(clustering_fixture(),resolutions=(.2,.6),n_neighbors=5)
         t=summarize_cluster_transitions(b)
         self.assertEqual(t.edges.n_shared.sum(),30)

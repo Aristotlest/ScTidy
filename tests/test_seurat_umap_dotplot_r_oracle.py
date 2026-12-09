@@ -36,8 +36,8 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
-from sctidy.sc_embedding_plotting import plot_umap, prepare_seurat_umap
+from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
+from sctidy.sc_embedding_plotting import plot_umap, prepare_umap
 
 RSCRIPT = _paths.RSCRIPT
 R_UMAP = _paths.r_script('plot_umap.R')
@@ -365,17 +365,17 @@ def _py_umap(a, kw):
     prep, plot = _umap_args(kw, a)
     feats = kw.get('features')
     if isinstance(feats, list) and all(f in a.var_names for f in feats):
-        prepared = _quiet(prepare_seurat_umap, a, **dict(prep, source='X'))   # real recursion
+        prepared = _quiet(prepare_umap, a, **dict(prep, source='X'))   # real recursion
     elif isinstance(feats, list):
         # Mixed gene/obs features need one Python prepare call per source (R FetchData
         # resolves each); emulate the Python recursion (split_by and facet_column kept).
         panels = {}
         for f in feats:
             one = dict(prep, features=f, source='obs' if f in a.obs.columns else 'X')
-            panels[f] = _quiet(prepare_seurat_umap, a, **one)
+            panels[f] = _quiet(prepare_umap, a, **one)
         prepared = {'feature_panels': panels}
     else:
-        prepared = _quiet(prepare_seurat_umap, a, **prep)
+        prepared = _quiet(prepare_umap, a, **prep)
     return prepared, _quiet(plot_umap, prepared, **plot)
 
 
@@ -521,7 +521,7 @@ def test_plot_seurat_dotplot_matches_r(oracle, name):
     kw = DOT[name]
     obs, before = a.obs.copy(deep=True), a.X.copy()
     prep, plot = _dot_args(kw)
-    table = _quiet(prepare_seurat_dotplot, a, **prep)
+    table = _quiet(prepare_dotplot, a, **prep)
     p = _quiet(plot_dotplot, table, **plot)
     w = want['dot'][name]
     # 1. DotPlot summaries keyed by (feature, group[, facet]).
@@ -586,10 +586,10 @@ def _py_error(a, kind, kw):
     if kind == 'umap':
         prep, plot = _umap_args(kw, a)
         if 'color_values' in kw and 'features' in kw:
-            return plot_umap(prepare_seurat_umap(a, **prep), **plot)
-        return plot_umap(prepare_seurat_umap(a, **prep), **plot)
+            return plot_umap(prepare_umap(a, **prep), **plot)
+        return plot_umap(prepare_umap(a, **prep), **plot)
     prep, plot = _dot_args(kw)
-    return plot_dotplot(prepare_seurat_dotplot(a, **prep), **plot)
+    return plot_dotplot(prepare_dotplot(a, **prep), **plot)
 
 
 @pytest.mark.parametrize('name', list(ERRORS))

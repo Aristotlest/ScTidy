@@ -12,9 +12,9 @@ import scipy.sparse as sp
 from sctidy import sctidy_dict, sctidy_object
 from sctidy import plot_data as pdm
 from sctidy.plot_data import sctidy_plot_dict, sctidy_plot_table
-from sctidy.sc_composition_plotting import prepare_seurat_cell_type_percentage
-from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
-from sctidy.sc_embedding_plotting import plot_umap, prepare_seurat_umap
+from sctidy.sc_composition_plotting import prepare_cell_type_percentage
+from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
+from sctidy.sc_embedding_plotting import plot_umap, prepare_umap
 from sctidy.sc_qc_plotting import prepare_qc_plots
 
 
@@ -66,16 +66,16 @@ def test_every_registered_function_is_decorated():
 
 
 def test_dict_result_chains_and_matches_the_function_form(adata):
-    umap = prepare_seurat_umap(adata, cell_type_column='cl')
+    umap = prepare_umap(adata, cell_type_column='cl')
     assert type(umap) is sctidy_plot_dict and isinstance(umap, sctidy_dict)
-    assert umap.prepared_by == 'prepare_seurat_umap' and umap.plot_functions == ('plot_umap',)
+    assert umap.prepared_by == 'prepare_umap' and umap.plot_functions == ('plot_umap',)
     assert type(umap.native()) is dict and umap.native().keys() == umap.keys()
     assert umap.plot_umap().data.equals(plot_umap(umap.native()).data)
     assert not hasattr(umap, 'plot')
 
 
 def test_table_result_chains_keeps_values_and_degrades_on_selection(adata):
-    dots = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='cl',
+    dots = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='cl',
                                   features=['A', 'B'])
     assert type(dots) is sctidy_plot_table and isinstance(dots, pd.DataFrame)
     assert dots.type == 'sctidy_plot_table'
@@ -87,7 +87,7 @@ def test_table_result_chains_keeps_values_and_degrades_on_selection(adata):
 
 def test_table_keeps_the_pandas_plot_accessor(adata):
     from pandas.plotting import PlotAccessor
-    dots = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='cl',
+    dots = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='cl',
                                   features=['A', 'B'])
     assert type(dots.plot) is PlotAccessor
     ax = dots.plot.scatter(x='avg_exp_scaled', y='pct_exp')
@@ -95,9 +95,9 @@ def test_table_keeps_the_pandas_plot_accessor(adata):
 
 
 def test_wrong_plot_method_names_the_right_one(adata):
-    umap = prepare_seurat_umap(adata, cell_type_column='cl')
+    umap = prepare_umap(adata, cell_type_column='cl')
     with pytest.raises(TypeError, match=r'plot_dotplot does not draw the result of '
-                                        r'prepare_seurat_umap; use \.plot_umap\(\)'):
+                                        r'prepare_umap; use \.plot_umap\(\)'):
         umap.plot_dotplot()
 
 
@@ -109,24 +109,24 @@ def test_several_plot_functions_default_first(adata):
 
 
 def test_feature_panels_chain(adata):
-    panels = prepare_seurat_umap(adata, features=['A', 'B'], source='layer:lognorm')
+    panels = prepare_umap(adata, features=['A', 'B'], source='layer:lognorm')
     assert type(panels) is sctidy_plot_dict
     panels.plot_umap()
 
 
 def test_object_methods_return_plot_data_with_the_function_values(adata):
     obj = sctidy_object(adata)
-    umap = obj.prepare_seurat_umap(cell_type_column='cl')
+    umap = obj.prepare_umap(cell_type_column='cl')
     assert type(umap) is sctidy_plot_dict
-    pd.testing.assert_frame_equal(umap['df'], prepare_seurat_umap(adata, cell_type_column='cl')['df'])
-    dots = obj.prepare_seurat_dotplot(source='layer:lognorm', cell_type_column='cl', features=['A'])
+    pd.testing.assert_frame_equal(umap['df'], prepare_umap(adata, cell_type_column='cl')['df'])
+    dots = obj.prepare_dotplot(source='layer:lognorm', cell_type_column='cl', features=['A'])
     assert type(dots) is sctidy_plot_table
-    violin = obj.prepare_seurat_violin(source='layer:lognorm', features=['A'], groupby='cl')
+    violin = obj.prepare_sc_violin(source='layer:lognorm', features=['A'], groupby='cl')
     assert type(violin) is sctidy_plot_table
-    violin.plot_seurat_violin()
-    share = obj.prepare_seurat_cell_type_percentage('sample_id', 'cl')
+    violin.plot_sc_violin()
+    share = obj.prepare_cell_type_percentage('sample_id', 'cl')
     assert type(share) is sctidy_plot_dict
-    expected = prepare_seurat_cell_type_percentage(adata.obs, 'sample_id', 'cl')
+    expected = prepare_cell_type_percentage(adata.obs, 'sample_id', 'cl')
     pd.testing.assert_frame_equal(share['table'], expected['table'])
     share.plot_cell_type_percentage()
 
@@ -134,17 +134,28 @@ def test_object_methods_return_plot_data_with_the_function_values(adata):
 def test_internal_calls_receive_native_results(adata):
     # sc_qc_filter and nested feature panels call prepare_* from inside the package
     from sctidy import sc_embedding_plotting as emb
-    panels = emb.prepare_seurat_umap(adata, features=['A', 'B'], source='layer:lognorm')
+    panels = emb.prepare_umap(adata, features=['A', 'B'], source='layer:lognorm')
     assert all(type(v) is not sctidy_plot_dict for v in panels['feature_panels'].values())
-    assert pdm._make_plot_data([1], 'prepare_seurat_umap') == [1]
+    assert pdm._make_plot_data([1], 'prepare_umap') == [1]
 
 
 def test_pickle_round_trip(adata):
-    umap = prepare_seurat_umap(adata, cell_type_column='cl')
-    dots = prepare_seurat_dotplot(adata, source='layer:lognorm', cell_type_column='cl', features=['A'])
+    umap = prepare_umap(adata, cell_type_column='cl')
+    dots = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='cl', features=['A'])
     for value in (umap, dots):
         back = pickle.loads(pickle.dumps(value))
         assert type(back) is type(value) and back.prepared_by == value.prepared_by
+
+
+def test_plot_data_pickled_under_a_former_name_loads_under_the_new_name(adata):
+    dots = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='cl', features=['A'])
+    umap = prepare_umap(adata, cell_type_column='cl')
+    # What pickles written before the 2026-12-09 rename contain.
+    old_dots = pdm._rebuild_table(dots.native(), 'prepare_seurat_dotplot')
+    old_umap = pdm._rebuild_dict(dict(umap), 'prepare_seurat_umap')
+    assert old_dots.prepared_by == 'prepare_dotplot' and old_umap.prepared_by == 'prepare_umap'
+    assert old_dots.plot_functions == ('plot_dotplot',) and old_umap.plot_functions == ('plot_umap',)
+    assert set(pdm._FORMER_NAMES.values()) <= set(pdm._PLOTS)
 
 
 def test_unknown_prepare_name_rejected():

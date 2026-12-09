@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.sc_composition_plotting import plot_cell_type_percentage, prepare_seurat_cell_type_percentage
+from sctidy.sc_composition_plotting import plot_cell_type_percentage, prepare_cell_type_percentage
 
 RSCRIPT = _paths.RSCRIPT
 R_SOURCE = _paths.r_script('plot_cell_type_percentage.R')
@@ -276,7 +276,7 @@ def _split(kw):
 
 def _py(meta, kw):
     prep, plot = _split(kw)
-    prepared = _quiet(prepare_seurat_cell_type_percentage, meta, **prep)
+    prepared = _quiet(prepare_cell_type_percentage, meta, **prep)
     return prepared, _quiet(plot_cell_type_percentage, prepared, **plot)
 
 

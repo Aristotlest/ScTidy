@@ -2379,9 +2379,9 @@
     "public": {
       "prepare_bulk_violin": "expression_data, sample_metadata, features, comparisons, *, gene_column=0, sample_column='sample_id', groupby='groups_', log_transform=True, feature_aliases=None, point_size=1.0, plot_n_columns=5, p_value_label_offset=0.12, random_seed=42, color_values=None, row_names=None, sample_names=None, group_order=None, facet_column=None, facet_n_columns=None",
       "plot_bulk_violin": "prepared",
-      "prepare_seurat_violin": "data, *, source, features, groupby, group_order=None, facet_column=None",
-      "compare_seurat_violin_groups": "table, *, comparisons",
-      "plot_seurat_violin": "table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None",
+      "prepare_sc_violin": "data, *, source, features, groupby, group_order=None, facet_column=None",
+      "compare_sc_violin_groups": "table, *, comparisons",
+      "plot_sc_violin": "table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None",
       "plot_expression_violin": "data, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None"
     },
     "private": [
@@ -2469,9 +2469,9 @@
     "top_level_functions": {
       "prepare_bulk_violin": "prepare_bulk_violin(expression_data, sample_metadata, features, comparisons, *, gene_column=0, sample_column='sample_id', groupby='groups_', log_transform=True, feature_aliases=None, point_size=1.0, plot_n_columns=5, p_value_label_offset=0.12, random_seed=42, color_values=None, row_names=None, sample_names=None, group_order=None, facet_column=None, facet_n_columns=None)",
       "plot_bulk_violin": "plot_bulk_violin(prepared)",
-      "prepare_seurat_violin": "prepare_seurat_violin(data, *, source, features, groupby, group_order=None, facet_column=None)",
-      "compare_seurat_violin_groups": "compare_seurat_violin_groups(table, *, comparisons)",
-      "plot_seurat_violin": "plot_seurat_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)",
+      "prepare_sc_violin": "prepare_sc_violin(data, *, source, features, groupby, group_order=None, facet_column=None)",
+      "compare_sc_violin_groups": "compare_sc_violin_groups(table, *, comparisons)",
+      "plot_sc_violin": "plot_sc_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)",
       "plot_expression_violin": "plot_expression_violin(data, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None)"
     }
   },
@@ -5159,13 +5159,12 @@
     }
   },
   "sc_clustering": {
-    "public": {
-      "run_clustering": "data, *, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False"
-    },
+    "public": {},
     "private": [
       "_name",
       "_prepare_metadata",
-      "_commit"
+      "_commit",
+      "_run_clustering"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -5195,9 +5194,7 @@
         "_writable"
       ]
     },
-    "top_level_functions": {
-      "run_clustering": "run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False)"
-    }
+    "top_level_functions": {}
   },
   "sc_clustree_plotting": {
     "public": {
@@ -5283,7 +5280,7 @@
   },
   "sc_composition_plotting": {
     "public": {
-      "prepare_seurat_cell_type_percentage": "metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None",
+      "prepare_cell_type_percentage": "metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None",
       "plot_cell_type_percentage": "prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None"
     },
     "private": [
@@ -5318,13 +5315,13 @@
       ]
     },
     "top_level_functions": {
-      "prepare_seurat_cell_type_percentage": "prepare_seurat_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)",
+      "prepare_cell_type_percentage": "prepare_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)",
       "plot_cell_type_percentage": "plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)"
     }
   },
   "sc_dotplot": {
     "public": {
-      "prepare_seurat_dotplot": "data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None",
+      "prepare_dotplot": "data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None",
       "plot_dotplot": "table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF')"
     },
     "private": [
@@ -5371,7 +5368,7 @@
       ]
     },
     "top_level_functions": {
-      "prepare_seurat_dotplot": "prepare_seurat_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)",
+      "prepare_dotplot": "prepare_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)",
       "plot_dotplot": "plot_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))"
     }
   },
@@ -5437,7 +5434,7 @@
   },
   "sc_embedding_plotting": {
     "public": {
-      "prepare_seurat_umap": "adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None",
+      "prepare_umap": "adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None",
       "plot_umap": "prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None"
     },
     "private": [
@@ -5483,7 +5480,7 @@
       ]
     },
     "top_level_functions": {
-      "prepare_seurat_umap": "prepare_seurat_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)",
+      "prepare_umap": "prepare_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)",
       "plot_umap": "plot_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)"
     }
   },
@@ -7225,7 +7222,7 @@
   },
   "sc_spatial_plotting": {
     "public": {
-      "prepare_seurat_spatial": "data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None",
+      "prepare_spatial": "data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None",
       "plot_spatial": "prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None"
     },
     "private": [
@@ -7295,7 +7292,7 @@
       ]
     },
     "top_level_functions": {
-      "prepare_seurat_spatial": "prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)",
+      "prepare_spatial": "prepare_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)",
       "plot_spatial": "plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)"
     }
   },
@@ -7439,12 +7436,12 @@
           "summarize_state_expression": "self, *, source, state_values, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000",
           "summarize_cluster_transitions": "self, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1)",
           "plot_clustree_overlay": "self, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None, **plot_options",
-          "prepare_seurat_umap": "self, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None",
-          "prepare_seurat_dotplot": "self, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None",
-          "prepare_seurat_violin": "self, *, source, features, groupby, group_order=None, facet_column=None",
-          "prepare_seurat_spatial": "self, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None",
+          "prepare_umap": "self, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None",
+          "prepare_dotplot": "self, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None",
+          "prepare_sc_violin": "self, *, source, features, groupby, group_order=None, facet_column=None",
+          "prepare_spatial": "self, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None",
           "prepare_clustree_overlay": "self, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None",
-          "prepare_seurat_cell_type_percentage": "self, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None",
+          "prepare_cell_type_percentage": "self, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None",
           "transfer_cell_labels": "self, source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None",
           "predict_cell_labels": "self, reference, *, label_column, reference_source, query_source, same_scale, scale_description, features=None, n_components=30, n_neighbors=15, min_support=None, min_score_margin=None, max_dense_bytes=268435456, random_seed=42",
           "find_transfer_anchors": "self, reference, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456",
@@ -7454,7 +7451,6 @@
           "rename_cells_to_barcode": "self",
           "remove_cell_prefix": "self, *, prefix=None, identity_column='sample_id'",
           "run_subcluster_workflow": "self, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters",
-          "run_clustering": "self, *, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False",
           "run_harmony": "self, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False",
           "run_seurat_integration": "self, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None",
           "run_sctransform": "self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False",
@@ -7561,7 +7557,7 @@
       ],
       "expression_violin": [
         "plot_expression_violin",
-        "prepare_seurat_violin"
+        "prepare_sc_violin"
       ],
       "gene_score_correlation": [
         "calculate_gene_score_correlation"
@@ -7616,18 +7612,15 @@
       "sc_cluster_visualization": [
         "summarize_cluster_transitions"
       ],
-      "sc_clustering": [
-        "run_clustering"
-      ],
       "sc_clustree_plotting": [
         "plot_clustree_overlay",
         "prepare_clustree_overlay"
       ],
       "sc_composition_plotting": [
-        "prepare_seurat_cell_type_percentage"
+        "prepare_cell_type_percentage"
       ],
       "sc_dotplot": [
-        "prepare_seurat_dotplot"
+        "prepare_dotplot"
       ],
       "sc_doublets": [
         "remove_doublets",
@@ -7635,7 +7628,7 @@
         "run_scrublet"
       ],
       "sc_embedding_plotting": [
-        "prepare_seurat_umap"
+        "prepare_umap"
       ],
       "sc_expression_comparison": [
         "summarize_celltype_state_expression",
@@ -7699,7 +7692,7 @@
         "find_snn_clusters"
       ],
       "sc_spatial_plotting": [
-        "prepare_seurat_spatial"
+        "prepare_spatial"
       ],
       "sc_subcluster": [
         "run_subcluster_workflow"
@@ -7897,7 +7890,7 @@
         "score_cell_cycle"
       ],
       "sc_clustering": [
-        "run_clustering"
+        "_run_clustering"
       ],
       "sc_integration": [
         "_copy_uns",

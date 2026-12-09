@@ -370,10 +370,10 @@ For width W and height H, recorded full-resolution pixel-edge extent is
 No physical calibration or spot diameter is invented.
 
 ```python
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
+from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
 v = read_visium('/path/to/outs', sample_id='a', load_images=True)
 entry = v.uns['spatial']['a']
-prepared = prepare_seurat_spatial(v, coordinate_key='spatial',
+prepared = prepare_spatial(v, coordinate_key='spatial',
                                   features=['actual_feature_id'], source='layer:counts')
 plot = plot_spatial(prepared, y_direction='down',
                            image=entry['images']['hires'],

@@ -7,11 +7,11 @@ import pytest
 from anndata import AnnData
 from pandas.testing import assert_frame_equal
 
-from sctidy.sc_composition_plotting import (prepare_seurat_cell_type_percentage as prep_pct,
+from sctidy.sc_composition_plotting import (prepare_cell_type_percentage as prep_pct,
                                      plot_cell_type_percentage as plot_pct)
-from sctidy.sc_embedding_plotting import prepare_seurat_umap as prep_umap, plot_umap as plot_umap
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial as prep_spatial, plot_spatial as plot_spatial
-from sctidy.sc_dotplot import prepare_seurat_dotplot as prep_dot, plot_dotplot as plot_dot
+from sctidy.sc_embedding_plotting import prepare_umap as prep_umap, plot_umap as plot_umap
+from sctidy.sc_spatial_plotting import prepare_spatial as prep_spatial, plot_spatial as plot_spatial
+from sctidy.sc_dotplot import prepare_dotplot as prep_dot, plot_dotplot as plot_dot
 
 
 def n_panels(p):

@@ -70,7 +70,7 @@ The package is not released yet, so no compatibility aliases are kept: old names
 | `convert_bulk_gene_ids_to_symbol`, `convert_anndata_gene_ids_to_symbol` | `gene_annotation_db.convert_gene_ids_to_symbol`: DataFrame -> `{'bulk_data','mapping'}`; AnnData/sctidy_object -> object of the same type |
 | `paired_differential_expression.run_paired_pseudobulk_de` | `differential_expression.run_pseudobulk_de(..., design_mode='subject_fixed_effect')`. This mode does not accept extra covariates. The default `design_mode='independent'` is value-for-value identical to the original independent design |
 | `run_bulk_limma_counts` and `run_bulk_limma(reference=, contrast=)` | `bulk_limma.run_bulk_limma(counts, samples, comparisons, *, condition, biological_unit, ...)` |
-| `sc_markers.plot_marker_dotplot`, `visualization.plot_expression_dotplot` | `sc_dotplot.prepare_seurat_dotplot` → `plot_dotplot` |
+| `sc_markers.plot_marker_dotplot`, `visualization.plot_expression_dotplot` | `sc_dotplot.prepare_dotplot` → `plot_dotplot` |
 | `sc_cluster_visualization.plot_clustree_overlay` and the direct-from-data plotting form of `sc_clustree_plotting` | `sc_clustree_plotting.prepare_clustree_overlay(data, *, prefix, reduction, components)` -> `plot_clustree_overlay(prepared, ...)` |
 | `sc_regulon_heatmap.prepare_pyscenic_auc_heatmap` / its `plot_pyscenic_auc` | `sc_regulon_auc_plotting.prepare_pyscenic_auc` + `plot_pyscenic_auc` |
 | `monocle3_trajectory.learn_monocle3_graph_anndata` / `order_monocle3_cells_anndata` | `learn_monocle3_graph(data, *, reduction=None, ...)` / `order_monocle3_cells` in the same module (accept an embedding DataFrame or AnnData/sctidy_object) |
@@ -111,7 +111,7 @@ The package is not released yet, so again no compatibility aliases are kept: old
 | `sctidy_object.FindMarkers` | `sctidy_object.FindClusterMarkers` -> now `sctidy_object.find_all_markers(method='scanpy')` | The original method ran one-vs-rest for all groups, while Seurat `FindMarkers` compares two identities, so it was renamed; merged on 2026-11-25 |
 | `fastq_workflow.plan_fastq_workflow` / `execute_fastq_workflow` | `plan_cellranger_workflow` / `execute_cellranger_workflow` | |
 | `fastq_workflow.run_cellranger_count` | `run_cellranger_workflow` | |
-| `expression_violin.test_seurat_violin_comparisons` | `compare_seurat_violin_groups` | No longer starts with `test_`; the alias workaround in the test module was deleted |
+| `expression_violin.test_seurat_violin_comparisons` | `compare_sc_violin_groups` | No longer starts with `test_`; the alias workaround in the test module was deleted |
 | `monocle2_smooth.test_monocle2_design` | `run_monocle2_design_test` | Same as above |
 | `monocle2_smooth.test_monocle2_models` | `run_monocle2_model_tests` | Same as above |
 | `monocle3_clustering.cluster_cells` | `monocle3_cluster_cells` | Prefix added for the Monocle3 port (REPORT A3) |
@@ -136,20 +136,20 @@ The methods of `sctidy_object` kept their R-style CamelCase names until 0.4.0 (`
 | First parameter | `object` | `data` | `add_qc_metrics`, `add_ucell_score`, `annotate_clusters`, `add_monocle2_custom_group`, `map_umap_to_monocle3`, `plot_expression_violin` (the 6 in REPORT §7) |
 | First parameter | `object` | `query` | `run_seurat_label_transfer(reference, reference_label_column, query, ...)`: the first parameter is reference, and `query` is symmetric with `reference` |
 | First parameter | `target` | `data` | `transfer_cell_labels` (accepts AnnData/sctidy_object) |
-| First parameter | `adata` | `data` | Functions that accept AnnData or sctidy_object, such as `run_pca`, `build_neighbors`, `run_scanpy_umap`, `cluster_leiden(_multiresolution)`, `run_diffusion_map`, `normalize_log1p`, `select_highly_variable`, `scale_data`, `mark_low_expression`, `calculate_scanpy_qc`, `find_all_markers`, `find_cluster_markers`, `score_markers`, `summarize_marker_consistency`, `prepare_seurat_dotplot`, `prepare_seurat_violin`, `prepare_seurat_spatial` and `monocle3_*` |
+| First parameter | `adata` | `data` | Functions that accept AnnData or sctidy_object, such as `run_pca`, `build_neighbors`, `run_scanpy_umap`, `cluster_leiden(_multiresolution)`, `run_diffusion_map`, `normalize_log1p`, `select_highly_variable`, `scale_data`, `mark_low_expression`, `calculate_scanpy_qc`, `find_all_markers`, `find_cluster_markers`, `score_markers`, `summarize_marker_consistency`, `prepare_dotplot`, `prepare_sc_violin`, `prepare_spatial` and `monocle3_*` |
 | First parameter | `pb` | `adata` | `run_pseudobulk_de`, `run_pseudobulk_design_de`: accept only pseudobulk AnnData |
 | Random seed | `seed`, `random_state`, `seed_use` | `random_seed` | All public functions and methods (now 90 places); defaults unchanged per function. When wrapping scanpy/sklearn/harmonypy/scVelo, `random_state=random_seed` is still passed internally. The clean-room SoupX `correct_ambient_counts` defaults to 0, and results are value-for-value identical |
 | Sample column | `sample_key` | `sample_column` | `summarize_composition`, `aggregate_pseudobulk`, `check_sample_design`, `run_sample_differential_abundance`, `summarize_celltype_qc`, `build_pseudobulk_design`, `run_pseudobulk_de`, `run_pseudobulk_design_de` |
 | Cell-type column | `celltype_key` | `cell_type_column` | `summarize_celltype_qc` |
-| Group column | `group_column`, `group_key` | `groupby` | `run_bulk_limma_expression`, `prepare_bulk_violin`, `prepare_seurat_violin`, `plot_expression_violin`, `correlate_gene_scores`, `calculate_gene_score_correlation`, `compare_gsva_groups`, `compare_monocle2_smooth_groups`, `prepare_seurat_cell_type_percentage`, `score_ucell_bulk`; `group_key`: `build_pseudobulk_design`, `run_pseudobulk_de`, `run_pseudobulk_design_de` |
-| Reduction | `use_rep`, `basis`, `embedding_key` | `reduction` | `use_rep`: `build_neighbors`, `run_clustering`, `run_harmony`, `build_snn_graph`, `summarize_cluster_transitions`; `basis`: `prepare_seurat_umap`, `plot_rna_velocity`, `plot_embedding`, `plot_feature`; `embedding_key`: `monocle3_align_cds`, `monocle3_reduce_dimension`, `monocle3_cluster_cells`, `monocle3_graph_test`, `monocle3_graph_weights` |
+| Group column | `group_column`, `group_key` | `groupby` | `run_bulk_limma_expression`, `prepare_bulk_violin`, `prepare_sc_violin`, `plot_expression_violin`, `correlate_gene_scores`, `calculate_gene_score_correlation`, `compare_gsva_groups`, `compare_monocle2_smooth_groups`, `prepare_cell_type_percentage`, `score_ucell_bulk`; `group_key`: `build_pseudobulk_design`, `run_pseudobulk_de`, `run_pseudobulk_design_de` |
+| Reduction | `use_rep`, `basis`, `embedding_key` | `reduction` | `use_rep`: `build_neighbors`, `run_clustering`, `run_harmony`, `build_snn_graph`, `summarize_cluster_transitions`; `basis`: `prepare_umap`, `plot_rna_velocity`, `plot_embedding`, `plot_feature`; `embedding_key`: `monocle3_align_cds`, `monocle3_reduce_dimension`, `monocle3_cluster_cells`, `monocle3_graph_test`, `monocle3_graph_weights` |
 | Reduction list | `use_reps` | `reductions` | `find_mm_nn` (moved out in U1; added back to `sctidy/sc_sample_density` on 2026-11-28 with the Seurat 6.0.1 port) |
 | NormalizeData | `set_X` | `set_x` | `sctidy_object.normalize_log1p` (the top-level `normalize_log1p` was renamed earlier) |
 | Marker filtering | `marker_test_min_pct`, `marker_test_logfc_threshold`, `pvalue_adj_threshold`, `top_markers_per_group`, `max_cells_per_group` | `min_pct`, `logfc_threshold`, `p_val_adj_threshold`, `top_n`, `max_cells_per_ident` | The former `find_cluster_markers` / `FindClusterMarkers` (now `find_all_markers(method='scanpy')`) adopt the Seurat-style names of `find_all_markers` / `filter_all_markers` |
 
 **Reduction value rules.** User values are lowercase reduction names (`'umap'`, `'pca'`, `'pca_harmony'`, `'monocle3_umap'` and so on), which read `obsm['X_<reduction>']`. A lowercase obsm key without the `X_` prefix is also accepted and read as is. `'X_umap'` or a non-lowercase value raises `ValueError` and suggests the canonical form; an empty value or a non-string raises `TypeError`. All of this reuses `_api_utils.resolve_reduction`. **Behavior change:** an unknown reduction name now raises `KeyError("unknown reduction ...; available: [...]")` (some functions raised `ValueError` before); the related tests were updated. `run_clustering` defaults to `reduction='pca_harmony'`.
 
-**Coordinate columns and axis labels.** Unified to lowercase `<reduction>_<n>`: the `prepare_seurat_umap` data frame changes `Dim_1/Dim_2` -> `umap_1/umap_2` (following the reduction); in `run_pls`, `PLS_k` -> `pls_k` and the projection `pPLS_k` -> `proj_pls_k`; plot axes were updated to match. R oracle tests map Seurat column names inside the tests; the package does not map them.
+**Coordinate columns and axis labels.** Unified to lowercase `<reduction>_<n>`: the `prepare_umap` data frame changes `Dim_1/Dim_2` -> `umap_1/umap_2` (following the reduction); in `run_pls`, `PLS_k` -> `pls_k` and the projection `pPLS_k` -> `proj_pls_k`; plot axes were updated to match. R oracle tests map Seurat column names inside the tests; the package does not map them.
 
 **Return forms.** `summarize_marker_consistency` changed from a `(detail, summary)` tuple to `{'detail': ..., 'summary': ...}`. An AST scan of public functions found no other function that returns a bare tuple. `summarize_cluster_transitions` returns the named tuple `ClusterTransitions(nodes, edges)` (field access, not a bare tuple), which is kept.
 
@@ -161,10 +161,10 @@ The methods of `sctidy_object` kept their R-style CamelCase names until 0.4.0 (`
 
 | Name | Location | Reason |
 | --- | --- | --- |
-| `adata` (first parameter) | Functions that accept only AnnData (`single_cell.*` accessors, `spatial_sct.sctransform_*`, the sketch/PLS/NN functions of `sc_sample_density`, `run_pseudobulk_de`, `run_sample_differential_abundance`, `prepare_seurat_umap`, `visualization.*` and so on) | Rule: keep `adata` when only AnnData is accepted |
+| `adata` (first parameter) | Functions that accept only AnnData (`single_cell.*` accessors, `spatial_sct.sctransform_*`, the sketch/PLS/NN functions of `sc_sample_density`, `run_pseudobulk_de`, `run_sample_differential_abundance`, `prepare_umap`, `visualization.*` and so on) | Rule: keep `adata` when only AnnData is accepted |
 | `group_column` + `group_value` | `trajectory_sample_statistics` | A (column, value) filter pair that analyzes only one group; not a grouping variable |
 | `rng='numpy'/'r'` | `downsample_cells`, `prepare_trajectory_input` and methods | A string that selects the sampling algorithm (NumPy or the R replica), not a seed; the seed is `random_seed` |
-| `coordinate_key` | `prepare_seurat_spatial`, `build_spatial_neighbors`, `run_rctd`, `find_spatially_variable_features` | Spatial coordinates (`obsm['spatial']` and so on), not a reduction |
+| `coordinate_key` | `prepare_spatial`, `build_spatial_neighbors`, `run_rctd`, `find_spatially_variable_features` | Spatial coordinates (`obsm['spatial']` and so on), not a reduction |
 | `organism`, `tissue` | `plan_stereoseq_workflow` | Verbatim text of the SAW 8.3 CLI options `--organism`/`--tissue` (a single token), not the `'human'`/`'mouse'` species convention |
 | `UMAP_1`/`UMAP_2` CSV columns | `map_umap_to_monocle3` | Reads a CSV exported from an external Seurat session; the column names are set by that file |
 | `Component 1/2` axis labels | monocle2 trajectory plots | Match the labels of R monocle2 `plot_cell_trajectory` |
@@ -622,6 +622,21 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `plot_qc_overview` gains `sqrt_columns=('pct_mt',)`: these columns are drawn on a square-root axis with raw-value ticks (histogram/density, scatter axes and the colour bar), so a few cells with high `pct_mt` no longer squeeze the bulk of cells against zero. Display only: cutoffs, filtering and subtitles stay on the raw scale. Columns in `log_columns`, absent columns and columns with negative values keep their scale; `sqrt_columns=None` restores the R raw-scale drawing.
 - Rule: the `plot_qc_overview` figure has three rows: (1) the metric distributions on the decision/display scale, (2) the same distributions on the raw scale (`<metric> (raw scale)`), for reading cutoffs in raw units before a manual `obj.subset(cells="nFeature_RNA > 200")`, and (3) grey scatters `scatter_x` vs `scatter_y` and `scatter_x` vs `color_column`, the latter with a least-squares line on the drawn axes and Pearson r / Spearman rho. The first scatter is no longer coloured by `color_column`. Cutoff lines in the scatters use the colours of the distribution panels (red, or one colour per batch).
 
+### `run_clustering` made private; shared plotting functions lose `seurat` (2026-12-09, user request)
+
+- `sc_clustering.run_clustering` becomes the private `_run_clustering`, and
+  `sctidy_object.run_clustering` is removed. `run_samples_clustering(method=)` is the one-step
+  entry of both routes; `method='scanpy'` already called this function, so its results are
+  unchanged. Options only the former public function had (`neighbors_key`, `umap_key`,
+  `identity_column`) are reached by calling the single steps (`build_neighbors`,
+  `cluster_leiden_multiresolution`, `run_scanpy_umap`).
+- Plotting functions shared by the Seurat and scanpy routes drop `seurat`:
+  `prepare_umap`, `prepare_dotplot`, `prepare_spatial`, `prepare_cell_type_percentage`,
+  `prepare_sc_violin`, `plot_sc_violin`, `compare_sc_violin_groups` (with their `sctidy_object`
+  methods). `prepare_sc_violin` pairs with `prepare_bulk_violin`. Old names are removed, not
+  aliased; plot data pickled under an old `prepared_by` name loads under the new name
+  (`plot_data._FORMER_NAMES`).
+
 ### `run_umap` renamed to `run_scanpy_umap` (2026-12-09, user request)
 
 - Seurat and scanpy are parallel routes: shared functions keep generic names, and a function that
@@ -791,7 +806,7 @@ Public parameter values and text in records/plots no longer use R's dotted spell
 
 ### dotplot clipping parameters and pseudotime default column (2026-12-01, user approved)
 
-- `col_min`/`col_max` of `prepare_seurat_dotplot` (Seurat `col.min`/`col.max`, which clip the scaled average expression before coloring) -> `scale_min`/`scale_max`. This matches the names of similar clipping parameters in the monocle2 heatmaps and avoids confusion with the `col_*` column selectors; the `attrs` record keys were updated to match. Old names are not kept.
+- `col_min`/`col_max` of `prepare_dotplot` (Seurat `col.min`/`col.max`, which clip the scaled average expression before coloring) -> `scale_min`/`scale_max`. This matches the names of similar clipping parameters in the monocle2 heatmaps and avoids confusion with the `col_*` column selectors; the `attrs` record keys were updated to match. Old names are not kept.
 - The default of `pseudotime_column` in `run_monocle2_design_test`, `fit_monocle2_gene_trends` and `compare_monocle2_smooth_groups` changed from `'pseudotime'` to `'Pseudotime'`, consistent with the monocle2 ordering output column and the other 8 defaults. The `pseudotime` column in long-table outputs (part of a fixed schema with `gene_id`, `group`, `fitted_mean`) is unchanged.
 
 ### bulk sample column and abbreviated parameters spelled out in full (2026-12-01, user approved)
@@ -878,7 +893,7 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - Table selection, copies and arithmetic give a plain `DataFrame` (`_constructor`), so plot methods appear only on the prepared table itself.
 - No generic `.plot()` (2026-12-08, user decision): figures are drawn by the specific method name, so `.plot` on a prepared table stays pandas' plot accessor and no "default plot" order is implied when a `prepare_*` has several plot functions (`prepare_qc_plots`, `prepare_monocle_trajectory`). `native()` returns the plain dict or DataFrame.
 - `prepare_ligand_target_visualization` is not chained: it returns targets x ligands and `plot_nichenet_ligand_target_heatmap` draws ligands x targets, so chaining would need a silent transpose.
-- Object-level `prepare_*` are also `sctidy_object` methods (`prepare_seurat_umap`, `prepare_seurat_dotplot`, `prepare_seurat_violin`, `prepare_seurat_spatial`, `prepare_clustree_overlay`, `prepare_seurat_cell_type_percentage` on `obs`), returning the same plot data.
+- Object-level `prepare_*` are also `sctidy_object` methods (`prepare_umap`, `prepare_dotplot`, `prepare_sc_violin`, `prepare_spatial`, `prepare_clustree_overlay`, `prepare_cell_type_percentage` on `obs`), returning the same plot data.
 - Prepare functions that build analysis input rather than a figure (`prepare_trajectory_input`, `prepare_velocity_input`, `prepare_monocle2*`, `prepare_sample_object`, `prepare_monocle2_knn_graph`) are unchanged.
 
 ## Analysis results as plot data; object plot and workflow methods (2026-12-08, user approved)
@@ -1397,9 +1412,9 @@ No top-level public (non-underscore) functions.
 | --- | --- |
 | `expression_violin.prepare_bulk_violin` | `expression_data` [K], `sample_metadata` [U], `features` [U], `comparisons` [K], `*`, `gene_column` [K], `sample_column` [K], `groupby` [R], `log_transform` [K], `feature_aliases` [K], `point_size` [K], `plot_n_columns` [K], `p_value_label_offset` [K], `random_seed` [U], `color_values` [K], `row_names` [K], `sample_names` [K], `group_order` [K], `facet_column` [K], `facet_n_columns` [K] |
 | `expression_violin.plot_bulk_violin` | `prepared` [K] |
-| `expression_violin.prepare_seurat_violin` | `data` [R], `*`, `source` [B], `features` [U], `groupby` [R], `group_order` [K], `facet_column` [K] |
-| `expression_violin.compare_seurat_violin_groups` | `table` [K], `*`, `comparisons` [K] |
-| `expression_violin.plot_seurat_violin` | `table` [K], `*`, `stats` [K], `point_size` [K], `plot_n_columns` [K], `p_value_label_offset` [K], `random_seed` [U], `color_values` [K], `facet_n_columns` [K] |
+| `expression_violin.prepare_sc_violin` | `data` [R], `*`, `source` [B], `features` [U], `groupby` [R], `group_order` [K], `facet_column` [K] |
+| `expression_violin.compare_sc_violin_groups` | `table` [K], `*`, `comparisons` [K] |
+| `expression_violin.plot_sc_violin` | `table` [K], `*`, `stats` [K], `point_size` [K], `plot_n_columns` [K], `p_value_label_offset` [K], `random_seed` [U], `color_values` [K], `facet_n_columns` [K] |
 | `expression_violin.plot_expression_violin` | `data` [R], `features` [U], `groupby` [R], `comparisons` [K], `*`, `sample_metadata` [U], `source` [B], `group_order` [K], `plot_n_columns` [K], `point_size` [K], `p_value_label_offset` [K], `random_seed` [U], `color_values` [K], `gene_column` [K], `sample_column` [K], `log_transform` [K], `feature_aliases` [K], `row_names` [K], `sample_names` [K], `facet_column` [K], `facet_n_columns` [K] |
 
 ### `fastq_resources.py`
@@ -1826,9 +1841,7 @@ No top-level public (non-underscore) functions.
 
 ### `sc_clustering.py`
 
-| Top-level function | All current parameters (status per parameter) |
-| --- | --- |
-| `sc_clustering.run_clustering` | `data` [K], `*`, `reduction` [R], `resolutions` [K], `n_pcs` [K], `neighbors_key` [K], `cluster_prefix` [K], `umap_key` [K], `n_neighbors` [K], `min_dist` [K], `spread` [K], `random_seed` [R], `default_resolution` [K], `identity_column` [K], `overwrite` [B], `inplace` [B] |
+No top-level public (non-underscore) functions (since 2026-12-09; `run_clustering` became `_run_clustering`, reached through `run_samples_clustering(method='scanpy')`).
 
 ### `sc_clustree_plotting.py`
 
@@ -1841,14 +1854,14 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_composition_plotting.prepare_seurat_cell_type_percentage` | `metadata` [K], `groupby` [R], `cell_type_column` [K], `*`, `group_order` [K], `cell_type_order` [K], `facet_column` [K] |
+| `sc_composition_plotting.prepare_cell_type_percentage` | `metadata` [K], `groupby` [R], `cell_type_column` [K], `*`, `group_order` [K], `cell_type_order` [K], `facet_column` [K] |
 | `sc_composition_plotting.plot_cell_type_percentage` | `prepared` [K], `*`, `color_values` [K], `show_value` [K], `show_line` [K], `bar_width` [K], `legend_position` [K], `title` [K] |
 
 ### `sc_dotplot.py`
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_dotplot.prepare_seurat_dotplot` | `data` [R], `*`, `source` [B], `cell_type_column` [K], `features` [U], `additional_features` [K], `group_order` [K], `input_scale` [B], `scale` [K], `scale_min` [K], `scale_max` [K], `sort_by_percent` [K], `facet_column` [K], `feature_label` [K] |
+| `sc_dotplot.prepare_dotplot` | `data` [R], `*`, `source` [B], `cell_type_column` [K], `features` [U], `additional_features` [K], `group_order` [K], `input_scale` [B], `scale` [K], `scale_min` [K], `scale_max` [K], `sort_by_percent` [K], `facet_column` [K], `feature_label` [K] |
 | `sc_dotplot.plot_dotplot` | `table` [K], `*`, `point_size` [K], `legend_position` [K], `x_axis_text_angle` [K], `title` [K], `color_values` [K] |
 
 ### `sc_doublets.py`
@@ -1863,7 +1876,7 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_embedding_plotting.prepare_seurat_umap` | `adata` [K], `*`, `reduction` [R], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `split_levels` [K], `filter_unassigned` [K], `order` [K], `facet_column` [K] |
+| `sc_embedding_plotting.prepare_umap` | `adata` [K], `*`, `reduction` [R], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `split_levels` [K], `filter_unassigned` [K], `order` [K], `facet_column` [K] |
 | `sc_embedding_plotting.plot_umap` | `prepared` [K], `*`, `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `label_repel` [K], `show_counts` [K], `count_position` [K], `axis_labels` [K], `facet_n_columns` [K], `legend_position` [K], `plot_n_columns` [K] |
 
 ### `sc_expression_comparison.py`
@@ -2104,7 +2117,7 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_spatial_plotting.prepare_seurat_spatial` | `data` [R], `*`, `coordinate_key` [K], `coordinate_columns` [K], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `max_cell_count` [K], `random_seed` [R], `order` [K], `library_column` [U], `image_mapping` [K], `facet_column` [K], `visium` [K] |
+| `sc_spatial_plotting.prepare_spatial` | `data` [R], `*`, `coordinate_key` [K], `coordinate_columns` [K], `cell_type_column` [K], `features` [U], `source` [B], `split_by` [K], `max_cell_count` [K], `random_seed` [R], `order` [K], `library_column` [U], `image_mapping` [K], `facet_column` [K], `visium` [K] |
 | `sc_spatial_plotting.plot_spatial` | `prepared` [K], `*`, `y_direction` [K], `point_size` [K], `point_alpha` [K], `color_values` [K], `expression_range` [K], `expression_colors` [K], `plot_n_columns` [K], `title` [K], `image` [K], `image_extent` [K] |
 
 ### `sc_subcluster.py`

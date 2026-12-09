@@ -25,7 +25,7 @@ from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data
 
-__all__ = ['prepare_seurat_spatial', 'plot_spatial']
+__all__ = ['prepare_spatial', 'plot_spatial']
 
 _R_INT_MAX = 2147483647
 # RColorBrewer "Spectral" (11) reversed: Seurat:::SpatialColors' colorRampPalette input.
@@ -130,7 +130,7 @@ def _numeric(value, label):
 @plot_data
 @sctidy_io
 @single_threaded
-def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None,
+def prepare_spatial(data, *, coordinate_key=None, coordinate_columns=None,
         cell_type_column=None, features=None, source=None, split_by=None,
         max_cell_count=200000, random_seed=42, order=False, library_column=None,
         image_mapping=None, facet_column=None, visium=None):
@@ -227,8 +227,8 @@ def prepare_seurat_spatial(data, *, coordinate_key=None, coordinate_columns=None
 
     Examples
     --------
-    >>> from sctidy.sc_spatial_plotting import prepare_seurat_spatial
-    >>> prepared = prepare_seurat_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
+    >>> from sctidy.sc_spatial_plotting import prepare_spatial
+    >>> prepared = prepare_spatial(spatial, coordinate_key='spatial', features=['IFIT1', 'ISG15'], source='layer:lognorm')
     """
     from sctidy.sc_tidy_object import sctidy_object
     if isinstance(data, sctidy_object):
@@ -397,7 +397,7 @@ def _prepare_visium(adata, *, visium, coordinate_key, coordinate_columns, facet_
                 or not np.isfinite(value) or value <= 0):
             raise ValueError(f'scalefactors[{key!r}] must be a finite positive real')
         numbers_[key] = float(value)
-    base = prepare_seurat_spatial(adata, coordinate_key=coordinate_key, facet_column=facet_column, **kwargs)
+    base = prepare_spatial(adata, coordinate_key=coordinate_key, facet_column=facet_column, **kwargs)
     scalef, spot = numbers_[f'tissue_{scale}_scalef'], numbers_['spot_diameter_fullres']
     for name, panel in base['panels'].items():
         df = panel['df']
@@ -464,7 +464,7 @@ def _prepare_images(adata, *, library_column, image_mapping, **kwargs):
                                         y_direction=direction, image=image, image_extent=extent)
     if {s['library'] for s in registrations.values()} != set(labels):
         raise ValueError('image_mapping must cover every observed library explicitly')
-    base = prepare_seurat_spatial(adata, **kwargs)
+    base = prepare_spatial(adata, **kwargs)
     # Full tables, including invalid/unsampled rows, remain stored only once.
     # Image membership is applied during plotting, not by modifying coordinates.
     for panel in base['panels'].values():
@@ -707,7 +707,7 @@ def plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=.8,
     ``plot_n_columns`` or ``min(4, n)`` columns (``title`` is rejected; R
     ignores it).
 
-    Native image path (``prepare_seurat_spatial(..., visium=...)``): Seurat
+    Native image path (``prepare_spatial(..., visium=...)``): Seurat
     ``SpatialDimPlot``/``SpatialFeaturePlot`` (crop = TRUE). Spot centres are
     scaled image pixels with y reversed, the library image spans x [0, width],
     y [-height, 0]; fill = ``hue_pal`` (factor: all categories; character:
@@ -735,7 +735,7 @@ def plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=.8,
     Parameters
     ----------
     prepared : required
-        Dict returned by ``prepare_seurat_spatial``.
+        Dict returned by ``prepare_spatial``.
     y_direction : default None
         ``'up'`` (as R) or ``'down'`` (reverses y); required on the coordinate fallback path; must
         be unset for Visium and image-mapped preparations.

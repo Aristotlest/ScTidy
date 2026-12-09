@@ -9,10 +9,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sctidy.spatial_io import read_stereoseq
 from sctidy.sc_tidy_object import sctidy_object
 from sctidy.sc_qc_flags import flag_sc_qc
-from sctidy.sc_clustering import run_clustering
+from sctidy.sc_workflow import run_samples_clustering
 from sctidy.spatial_analysis import (build_spatial_neighbors, spatial_autocorrelation,
                               summarize_spatial_neighborhoods)
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
+from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
 
 
 def synthetic_platform_input():
@@ -43,7 +43,8 @@ def main():
     obj = obj.normalize_log1p(source='layer:counts')
     obj = obj.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=16)
     obj = obj.run_pca(source='layer:lognorm', n_comps=6, mask_var='highly_variable')
-    obj = run_clustering(obj, reduction='pca', resolutions=(0.5,), n_neighbors=6, random_seed=7)
+    obj = run_samples_clustering(obj, method='scanpy', reduction='pca', dims=6, resolutions=[0.5],
+                                 n_neighbors=6, random_seed=7)
     # Caller-provided toy labels, not inferred cell types or spatial domains.
     obj.adata.obs['caller_label'] = np.where(obj.adata.obsm['spatial'][:, 1] < 3, 'toy_A', 'toy_B')
     obj = build_spatial_neighbors(obj, coordinate_key='spatial', library_column='library_id',
@@ -52,7 +53,7 @@ def main():
         library_column='library_id', features=['toy00', 'toy12'], n_permutations=49, random_seed=7)
     neighborhoods = summarize_spatial_neighborhoods(obj, graph_key='spatial_local_connectivities',
         library_column='library_id', annotation_column='caller_label')
-    p = plot_spatial(prepare_seurat_spatial(obj, coordinate_key='spatial',
+    p = plot_spatial(prepare_spatial(obj, coordinate_key='spatial',
         features=['toy00'], source='layer:lognorm'), y_direction='down')
     figure = p.draw()
     assert figure.axes and (counts != obj.adata.layers['counts']).nnz == 0

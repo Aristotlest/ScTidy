@@ -1,13 +1,13 @@
 # Native spatial plotting (R plot-data parity, 2026-11-22)
 
-`sc_spatial_plotting.prepare_seurat_spatial` accepts AnnData or sctidy_object;
+`sc_spatial_plotting.prepare_spatial` accepts AnnData or sctidy_object;
 `plot_spatial` consumes the prepared dictionary and returns a plotnine
 plot or native composition. Preparation does not draw, and neither function
 reads/saves files, normalizes values, infers coordinates, or updates an object.
 
 ```python
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
-prepared = prepare_seurat_spatial(
+from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
+prepared = prepare_spatial(
     adata, coordinate_key='spatial', features=['GeneA', 'GeneB'], source='X',
     split_by='sample', max_cell_count=200000, random_seed=42, order=True)
 plot = plot_spatial(prepared, y_direction='down', plot_n_columns=2)
@@ -72,7 +72,7 @@ composition with `.panel_plots` and `.dims`; short rows are padded with
 
 ## Native Seurat image path (`visium=`)
 
-`prepare_seurat_spatial(adata, coordinate_key='spatial', visium={'library_id':
+`prepare_spatial(adata, coordinate_key='spatial', visium={'library_id':
 ..., 'image_scale': 'lowres' | 'hires', 'pt_size_factor': 1.6}, ...)` mirrors
 R's branch that calls Seurat 6.0.1 `SpatialDimPlot` / `SpatialFeaturePlot`
 (crop = TRUE; crop = FALSE with `facet_column`, below) for one AnnData Visium library in `uns['spatial']`. Spot
@@ -160,7 +160,7 @@ registrations = {
         'library': 'B', 'coordinate_unit': 'micrometer', 'y_direction': 'up',
         'image': image_B, 'image_extent': (100, 500, 200, 800)},
 }
-prepared = prepare_seurat_spatial(
+prepared = prepare_spatial(
     adata, coordinate_key='spatial', library_column='library',
     image_mapping=registrations, features=['GeneA', 'GeneB'], source='X',
     split_by='condition', random_seed=42, order=True)

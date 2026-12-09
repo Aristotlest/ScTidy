@@ -15,7 +15,7 @@ from sctidy.object_io import create_sc_object
 from sctidy.sc_features import annotate_sc_features
 from sctidy.sc_qc import calculate_qc
 from sctidy.sc_markers import find_all_markers
-from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
+from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
 
 ids = ['ENSG00000141510', 'ENSG00000146648', 'UNMAPPED_ID']
 counts = sparse.csr_matrix(np.tile([[30, 0, 1], [0, 30, 1]], (12, 1)))
@@ -31,7 +31,7 @@ qc.adata.layers['log1p'].data = np.log1p(qc.adata.layers['log1p'].data)
 markers = find_all_markers(qc, source='layer:log1p', groupby='cluster', method='scanpy',
                            gene_symbol_column='gene_symbol', exclude_qc_genes=False)
 assert set(markers.gene_id) == set(ids[:2])
-table = prepare_seurat_dotplot(qc, source='layer:log1p', cell_type_column='cluster',
+table = prepare_dotplot(qc, source='layer:log1p', cell_type_column='cluster',
                                features=ids, sort_by_percent=False, feature_label='gene_label')
 plot = plot_dotplot(table)
 fig = plot.draw()

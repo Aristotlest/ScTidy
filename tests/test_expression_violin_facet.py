@@ -9,7 +9,7 @@ from pandas.testing import assert_frame_equal
 from scipy.stats import mannwhitneyu
 
 from sctidy.expression_violin import (plot_expression_violin as violin, prepare_bulk_violin,
-                               prepare_seurat_violin, compare_seurat_violin_groups)
+                               prepare_sc_violin, compare_sc_violin_groups)
 
 PAIRS = [('A', 'B'), ('B', 'C')]
 
@@ -98,12 +98,12 @@ def test_violin_facet_cell_functions_compose_and_object_column_order():
     adata = cell_adata()
     adata.obs['site'] = np.where(np.arange(adata.n_obs) % 2, 'knee', 'hip')
     adata.obs.loc[adata.obs_names[0], 'site'] = 'knee'  # first appearance: knee
-    table = prepare_seurat_violin(adata, source='X', features=['G1'], groupby='groups_',
+    table = prepare_sc_violin(adata, source='X', features=['G1'], groupby='groups_',
                                   facet_column='site')
     assert table.attrs['facet_column'] == 'site'
     assert table.facet_value.cat.categories.tolist() == ['knee', 'hip']
     assert 'facet_value' in table and not any(c == 'obs:facet_value' for c in table)
-    stats = compare_seurat_violin_groups(table, comparisons=[('A', 'B')])
+    stats = compare_sc_violin_groups(table, comparisons=[('A', 'B')])
     assert stats.attrs['bh_n'] == 1 * 2 * 1
     assert stats.facet_value.astype(str).tolist() == ['knee', 'hip']
 

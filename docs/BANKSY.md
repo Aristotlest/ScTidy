@@ -45,7 +45,7 @@ b = build_banksy_matrix(hvg, source='X', coordinate_key='spatial', lambda_value=
 b = run_pca(b, source='X', n_comps=20)
 b = build_neighbors(b, reduction='pca', n_neighbors=15)
 b = cluster_leiden(b, neighbors_key='neighbors', key_added='banksy_leiden', resolution=0.5)
-# or: b = sc_clustering.run_clustering(b, reduction='pca', resolutions=(...))
+# or: b = run_samples_clustering(b, method='scanpy', reduction='pca', resolutions=(...))
 labelled = transfer_cell_labels(adata, b, columns=['banksy_leiden'])
 ```
 
@@ -67,7 +67,7 @@ labelled = transfer_cell_labels(adata, b, columns=['banksy_leiden'])
 | returned `banksy_dict` (weights, intermediate matrices) | not returned; parameters in `uns['banksy']` |
 | `banksy_matrix.var` `is_nbr`, `k` | kept, plus `feature` |
 | `banksy_matrix.obsm[coord_keys[2]]` | `obsm[coordinate_key]` |
-| `pca_umap`, `run_Leiden_partition`, `run_mclust_partition`, plotting | `run_pca`, `build_neighbors`, `cluster_leiden` / `run_clustering`, scTidy plotting |
+| `pca_umap`, `run_Leiden_partition`, `run_mclust_partition`, plotting | `run_pca`, `build_neighbors`, `cluster_leiden` / `run_samples_clustering(method='scanpy')`, scTidy plotting |
 
 ## Upstream behaviour kept
 

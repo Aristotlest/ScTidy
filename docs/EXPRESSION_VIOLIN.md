@@ -73,8 +73,8 @@ plotting entry points are available in this same module for explicit workflows.
 
 Both branches return a named dict with `plot`, `stats`, `df`; bulk additionally
 returns `sample_metadata`. `prepare_bulk_violin` computes data/tests without
-rendering. `prepare_seurat_violin` computes only data;
-`compare_seurat_violin_groups` explicitly computes tests; `plot_seurat_violin`
+rendering. `prepare_sc_violin` computes only data;
+`compare_sc_violin_groups` explicitly computes tests; `plot_sc_violin`
 only uses supplied stats. The unified entry runs AnnData tests only if
 `comparisons` is supplied. All file output is caller-controlled.
 

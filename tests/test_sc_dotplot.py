@@ -6,7 +6,7 @@ import pytest
 from anndata import AnnData
 from scipy.sparse import csr_matrix
 from pandas.testing import assert_frame_equal
-from sctidy.sc_dotplot import prepare_seurat_dotplot as prepare, plot_dotplot as plot
+from sctidy.sc_dotplot import prepare_dotplot as prepare, plot_dotplot as plot
 
 
 def data(sparse=False):

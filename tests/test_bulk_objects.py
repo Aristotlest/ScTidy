@@ -140,7 +140,7 @@ def test_verbs_work_on_bulk_objects():
 def test_single_cell_only_functions_reject_bulk():
     from sctidy.dimensionality import build_neighbors, run_scanpy_umap
     from sctidy.sc_cell_calling import call_droplet_cells
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     from sctidy.sc_doublets import run_scrublet
     from sctidy.sc_qc import calculate_qc
     from sctidy.sc_qc_filter import filter_qc

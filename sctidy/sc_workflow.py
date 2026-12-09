@@ -6,7 +6,7 @@ LogNormalize, split-layer VST features, optional cell-cycle scoring, ScaleData
 with regression, PCA, HarmonyIntegration) and ``run_samples_clustering`` runs
 the clustering step: ``method='seurat'`` mirrors ``run_seurat_clustering.R``
 (FindNeighbors, FindClusters over a resolution grid, RunUMAP) and
-``method='scanpy'`` runs ``sc_clustering.run_clustering`` (scanpy neighbours,
+``method='scanpy'`` runs ``sc_clustering._run_clustering`` (scanpy neighbours,
 Leiden, UMAP). Both only compose existing public scTidy functions with fixed
 arguments; no step is reimplemented. The R script's optional scDblFinder step is
 not part of the workflow: remove doublets first with ``remove_doublets_scdblfinder``.
@@ -486,9 +486,9 @@ def _usable_dims(adata, reduction, requested):
 def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, resolution_end,
                        resolution_step, random_seed, cluster_prefix, default_resolution,
                        umap_min_dist, n_neighbors, spread, cluster_method, overwrite, inplace):
-    """``run_samples_clustering(method='scanpy')``: run_clustering on a private copy."""
+    """``run_samples_clustering(method='scanpy')``: _run_clustering on a private copy."""
     from sctidy._api_utils import cluster_column
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering
     from sctidy.sc_tidy_object import sctidy_object
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
     wrapped = isinstance(data, sctidy_object)
@@ -520,7 +520,7 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
             and root['defaults'].get('idents') in columns:
         # An earlier run made one of these columns the active identity; it is replaced below.
         root['defaults'] = {k: v for k, v in root['defaults'].items() if k != 'idents'}
-    candidate = run_clustering(candidate, reduction=reduction, resolutions=values, n_pcs=n_dims,
+    candidate = _run_clustering(candidate, reduction=reduction, resolutions=values, n_pcs=n_dims,
                                cluster_method=cluster_method, cluster_prefix=cluster_prefix,
                                n_neighbors=neighbors, min_dist=min_dist, spread=spread,
                                random_seed=seed, overwrite=overwrite)
@@ -572,8 +572,8 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     algorithm: ``'louvain'`` (default, 1), ``'louvain_mlr'`` (2), ``'slm'`` (3)
     or ``'leiden'`` (4). Label columns are ``seurat_<cluster_method>_res_<r>``.
 
-    ``method='scanpy'`` runs ``sc_clustering.run_clustering`` on the same
-    reduction and dimensions: scanpy neighbours (``n_neighbors``, default 15) in
+    ``method='scanpy'`` is the one-step scanpy route on the same reduction and
+    dimensions: scanpy neighbours (``n_neighbors``, default 15) in
     ``obsp['connectivities']``/``obsp['distances']``, the ``cluster_method``
     partition for every resolution, and scanpy UMAP (``umap_min_dist`` default
     0.5, ``spread`` default 1.0) into ``obsm['X_umap']``. ``cluster_method`` is
@@ -581,8 +581,9 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     default leidenalg flavor), ``'louvain'`` (igraph multilevel Louvain) or
     ``'louvain_vtraag'`` (scanpy's default vtraag flavor). Label columns are
     ``scanpy_<cluster_method>_res_<r>``.
-    ``run_clustering`` itself (default seed 0) stays available for its other
-    options; here both routes use ``random_seed=42``.
+    Both routes use ``random_seed=42``. For other graph or UMAP keys, call the
+    single steps (``build_neighbors``, ``cluster_leiden_multiresolution``,
+    ``run_scanpy_umap``) directly.
 
     ``r`` comes from ``_api_utils.format_resolution`` (``seurat_louvain_res_0_5``);
     ``cluster_prefix`` is prepended when given. ``dims`` is Seurat ``1:dims``:

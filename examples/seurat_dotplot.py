@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from anndata import AnnData
 from scipy.sparse import csr_matrix
-from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
+from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
 
 adata = AnnData(
     csr_matrix(np.log1p([[0., 2.], [1., 3.], [4., 0.], [6., 1.]])),
@@ -17,7 +17,7 @@ adata = AnnData(
 )
 # Reuse your normalized AnnData; source can be X, raw, or layer:<name>.
 # Scaling uses only retained groups. Default scale_min=0 follows the R wrapper.
-dotplot_table = prepare_seurat_dotplot(
+dotplot_table = prepare_dotplot(
     adata, source='X', cell_type_column='celltype', features=['GENE_A','GENE_B'],
     input_scale='log1p', group_order=['T','Myeloid'], scale=True, scale_min=0, scale_max=2.5,
 )

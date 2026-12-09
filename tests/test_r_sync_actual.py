@@ -6,7 +6,7 @@ import pytest
 from pandas.testing import assert_frame_equal
 from sctidy.sc_sample_split import split_by_sample
 from sctidy.sc_annotation_transfer import transfer_cell_labels
-from sctidy.sc_embedding_plotting import prepare_seurat_umap, plot_umap
+from sctidy.sc_embedding_plotting import prepare_umap, plot_umap
 
 
 def data():
@@ -73,7 +73,7 @@ def test_rctd_metadata_copy_and_collision():
 def test_embedding_layout_draw_agg():
     import matplotlib.pyplot as plt
     a = data()
-    prepared = prepare_seurat_umap(a, features=['g0', 'g1'], source='X')
+    prepared = prepare_umap(a, features=['g0', 'g1'], source='X')
     p = plot_umap(prepared, plot_n_columns=2, show_counts=False)
     figure = p.draw()
     assert len(figure.axes) == 2

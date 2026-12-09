@@ -12,7 +12,7 @@ from scipy import sparse
 
 from sctidy import dimensionality as d
 from sctidy import scanpy_workflow as w
-from sctidy.sc_clustering import run_clustering
+from sctidy.sc_clustering import _run_clustering as run_clustering
 from sctidy.sc_qc_filter import filter_qc
 
 

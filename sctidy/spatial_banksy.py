@@ -11,7 +11,7 @@ azimuthal Gabor filter (AGF) phases) followed by ``generate_banksy_matrix``
 Only feature construction is vendored. Upstream PCA, UMAP, Leiden/mclust,
 plotting and data loading are not: chain the returned object into the
 existing scTidy functions (``dimensionality.run_pca``, ``build_neighbors``,
-``cluster_leiden``/``sc_clustering.run_clustering``). See docs/BANKSY.md.
+``cluster_leiden``/``run_samples_clustering(method='scanpy')``). See docs/BANKSY.md.
 
 scTidy conventions are applied here only (the vendored copy keeps upstream
 names): ``data``/``source``/``coordinate_key`` parameters, explicit

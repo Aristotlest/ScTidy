@@ -10,7 +10,7 @@ import pytest
 from scipy import sparse
 import warnings
 
-from sctidy.sc_dotplot import plot_dotplot, prepare_seurat_dotplot
+from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
 from sctidy.visualization import plot_feature, _feature_display_labels
 
 
@@ -18,7 +18,7 @@ def dotplot(data, *, source, features, groupby, feature_label=None):
     """The kept R-parity dotplot on linear values, features in request order."""
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='Scaling data with a low number of groups')
-        table = prepare_seurat_dotplot(data, source=source, cell_type_column=groupby,
+        table = prepare_dotplot(data, source=source, cell_type_column=groupby,
                                        features=features, input_scale='linear',
                                        sort_by_percent=False, feature_label=feature_label)
     return plot_dotplot(table)

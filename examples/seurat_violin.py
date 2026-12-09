@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from anndata import AnnData
 from sctidy.expression_violin import (
-    prepare_seurat_violin, compare_seurat_violin_groups, plot_seurat_violin,
+    prepare_sc_violin, compare_sc_violin_groups, plot_sc_violin,
 )
 
 adata = AnnData(
@@ -18,15 +18,15 @@ adata = AnnData(
     var=pd.DataFrame(index=['GENE_A','GENE_B']),
 )
 # Uses values in the explicit source as-is. In practice provide normalized data.
-violin_table = prepare_seurat_violin(
+violin_table = prepare_sc_violin(
     adata, source='X', features=['GENE_A','GENE_B'], groupby='celltype',
 )
 # Optional cell-level tests: descriptive only, not patient-level replication.
 # Omit this call and omit stats= below when no comparison is wanted.
-violin_stats = compare_seurat_violin_groups(
+violin_stats = compare_sc_violin_groups(
     violin_table, comparisons=[['A','B'],['A','C']],
 )
-violin_plot = plot_seurat_violin(
+violin_plot = plot_sc_violin(
     violin_table, stats=violin_stats, point_size=.2,
     plot_n_columns=2, p_value_label_offset=.03, random_seed=0,
 )

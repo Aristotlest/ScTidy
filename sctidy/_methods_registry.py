@@ -312,8 +312,7 @@ _MEMBERS = {
     'mnn': ('align_monocle3_cds', 'reduced_mnn', 'sctidy_object.align_monocle3_cds'),
     'neighbours': ('build_neighbors', 'sctidy_object.build_neighbors'),
     'snn': ('build_snn_graph', 'sctidy_object.build_snn_graph'),
-    'leiden': ('cluster_leiden', 'cluster_leiden_multiresolution', 'run_clustering',
-               'sctidy_object.run_clustering'),
+    'leiden': ('cluster_leiden', 'cluster_leiden_multiresolution'),
     'louvain': ('cluster_louvain',),
     'snn_clusters': ('find_snn_clusters', 'sctidy_object.find_snn_clusters'),
     'monocle3_clusters': ('cluster_monocle3_cells', 'sctidy_object.cluster_monocle3_cells'),
@@ -410,7 +409,7 @@ KEY_PARAMETERS = {
     'mnn': ('alignment_group', 'alignment_k', 'k'),
     'neighbours': ('reduction', 'n_neighbors', 'n_pcs', 'random_seed'),
     'snn': ('reduction', 'n_dims', 'k_param', 'prune_snn'),
-    'leiden': ('resolution', 'resolutions', 'reduction', 'n_neighbors', 'min_dist', 'random_seed'),
+    'leiden': ('resolution', 'resolutions', 'random_seed'),
     'louvain': ('resolution', 'random_seed'),
     'snn_clusters': ('resolutions', 'algorithm', 'random_seed'),
     'monocle3_clusters': ('k', 'cluster_method', 'resolution', 'random_seed'),
@@ -552,7 +551,7 @@ LOUVAIN_VTRAAG = ('Cells were clustered with the Scanpy default Louvain flavour,
 SNN_CLUSTERS_LEIDEN = ('Cells were clustered on the shared-nearest-neighbour graph with a port of '
                        'Seurat FindClusters Leiden, run with leidenalg on the unweighted graph',
                        ('leidenalg',), SEURAT)
-# run_samples_clustering(method='scanpy'): sc_clustering.run_clustering route.
+# run_samples_clustering(method='scanpy'): sc_clustering._run_clustering route.
 _SCANPY_ROUTE = {'leiden': ('the Leiden algorithm', ('scanpy', 'igraph', 'umap-learn')),
                  'leiden_leidenalg': ('the Leiden algorithm (leidenalg, the Scanpy default flavour)',
                                       ('scanpy', 'leidenalg', 'umap-learn')),

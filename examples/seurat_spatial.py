@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 from anndata import AnnData
-from sctidy.sc_spatial_plotting import prepare_seurat_spatial, plot_spatial
+from sctidy.sc_spatial_plotting import prepare_spatial, plot_spatial
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
                    var=pd.DataFrame(index=['GeneA', 'GeneB']))
     data.obsm['spatial'] = np.array([[.5, .5], [1.5, .5], [.5, 1.5], [1.5, 1.5]])
     image = np.array([[[.9, .8, .8], [.8, .9, .8]], [[.8, .8, .9], [.9, .9, .9]]])
-    prepared = prepare_seurat_spatial(data, coordinate_key='spatial',
+    prepared = prepare_spatial(data, coordinate_key='spatial',
                                      features=['GeneA', 'GeneB'], source='X',
                                      split_by='sample', random_seed=42, order=True)
     figure = plot_spatial(prepared, y_direction='down', plot_n_columns=2,
@@ -40,12 +40,12 @@ def multi_image_example():
                         image=1-image, image_extent=(100, 102, 100, 102)),
         'A-alternative': dict(library='A', coordinate_unit='pixel', y_direction='up',
                               image=1-image, image_extent=(0, 2, 0, 2))}
-    prepared = prepare_seurat_spatial(
+    prepared = prepare_spatial(
         data, coordinate_key='spatial', library_column='library',
         image_mapping=registrations, features=['GeneA', 'GeneB'], source='X',
         split_by='sample', random_seed=42, order=True)
     figure = plot_spatial(prepared, plot_n_columns=3, expression_range=(0, 3))
-    categorical = prepare_seurat_spatial(
+    categorical = prepare_spatial(
         data, coordinate_key='spatial', library_column='library',
         image_mapping=registrations, cell_type_column='region')
     category_figure = plot_spatial(categorical, color_values={'B': 'orange'})

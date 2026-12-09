@@ -156,7 +156,7 @@ def test_scanpy_default_flavors_equal_scanpy_and_are_named(function, flavor, bac
 def test_multiresolution_and_run_clustering_take_every_scanpy_method():
     pytest.importorskip('umap')
     from sctidy.dimensionality import CLUSTER_METHODS, build_neighbors, cluster_leiden_multiresolution
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     assert list(CLUSTER_METHODS) == ['leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag']
     a = build_neighbors(_graph_data(), reduction='pca', n_neighbors=5)
     for method in CLUSTER_METHODS:
@@ -174,7 +174,7 @@ def test_multiresolution_and_run_clustering_take_every_scanpy_method():
 def test_run_clustering_column_names():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     out = run_clustering(_graph_data(), reduction='pca', resolutions=(0.2, 1), n_neighbors=5)
     assert {'scanpy_leiden_res_0_2', 'scanpy_leiden_res_1_0'} <= set(out.obs)
     assert not any(c.startswith('leiden') for c in out.obs)
@@ -304,7 +304,7 @@ def test_sample_id_defaults():
     assert inspect.signature(sc_qc_filter.run_qc_report).parameters['batch_column'].default == 'sample_id'
     assert inspect.signature(sc_sample_split.split_by_ident).parameters['identity_column'].default == 'sample_id'
     assert inspect.signature(
-        sc_composition_plotting.prepare_seurat_cell_type_percentage).parameters['groupby'].default == 'sample_id'
+        sc_composition_plotting.prepare_cell_type_percentage).parameters['groupby'].default == 'sample_id'
 
 
 def _defaults(node):
@@ -464,7 +464,7 @@ def test_scanpy_multiresolution_collision_suggests_reduction():
 def test_run_clustering_collision_suggests_reduction():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     out = run_clustering(_two_reductions(), reduction='pca', resolutions=(0.8,), n_neighbors=5)
     with pytest.raises(ValueError) as info:
         run_clustering(out, reduction='harmony', resolutions=(0.8,), n_neighbors=5,
@@ -545,7 +545,7 @@ def test_scanpy_collision_names_recorded_reduction_after_rebuild():
 def test_run_clustering_records_use_rep():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     out = run_clustering(_two_reductions(), reduction='harmony', resolutions=(0.8,), n_neighbors=5)
     assert out.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['use_rep'] == 'X_harmony'
 
@@ -608,7 +608,7 @@ def test_scanpy_graph_type_recorded():
 def test_run_clustering_graph_type_recorded():
     pytest.importorskip('leidenalg')
     pytest.importorskip('umap')
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     out = run_clustering(_graph_data(), reduction='pca', resolutions=(0.2, 1), n_neighbors=5)
     registry = out.uns['sctidy']['cluster_columns']
     assert {registry[c]['graph_type'] for c in ('scanpy_leiden_res_0_2', 'scanpy_leiden_res_1_0')} \

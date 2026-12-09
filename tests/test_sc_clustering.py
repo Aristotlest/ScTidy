@@ -26,7 +26,7 @@ def fixture(n=30):
 
 
 def run(a, **kw):
-    from sctidy.sc_clustering import run_clustering
+    from sctidy.sc_clustering import _run_clustering as run_clustering
     return run_clustering(a, **dict({'resolutions': (.2,.6), 'n_neighbors': 5}, **kw))
 
 
@@ -74,7 +74,7 @@ class ClusteringTests(unittest.TestCase):
 
     def test_wrapper_identity_and_overwrite(self):
         a=fixture(); obj=sctidy_object(a).set_idents('reference',inplace=True)
-        b=obj.run_clustering(resolutions=(.2,),n_neighbors=5)
+        b=run(obj,resolutions=(.2,),n_neighbors=5)
         self.assertIsInstance(b,sctidy_object)
         self.assertEqual(b.adata.uns['sctidy']['defaults']['idents'],'reference')
         self.assertIs(run(obj,inplace=True),obj); self.assertIs(obj.adata,a)

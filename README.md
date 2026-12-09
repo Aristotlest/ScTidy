@@ -292,14 +292,14 @@ The plotting functions are imported from their modules:
 | Plot | Functions | Module |
 | --- | --- | --- |
 | QC distributions, cutoffs and before/after | `plot_qc_overview`, `plot_qc_metrics`, `plot_qc_scatter`, `prepare_qc_plots` | `sctidy.sc_qc_plotting` |
-| UMAP by cluster, cell type or gene | `prepare_seurat_umap` → `plot_umap` | `sctidy.sc_embedding_plotting` |
+| UMAP by cluster, cell type or gene | `prepare_umap` → `plot_umap` | `sctidy.sc_embedding_plotting` |
 | Any embedding, one feature, expression summaries, composition | `plot_embedding`, `plot_feature`, `plot_expression_summary`, `plot_composition` | `sctidy.visualization` |
-| Dot plot (Seurat `DotPlot`) | `prepare_seurat_dotplot` → `plot_dotplot` | `sctidy.sc_dotplot` |
-| Violin plots | `plot_expression_violin`, `plot_seurat_violin`, `plot_bulk_violin` | `sctidy.expression_violin` |
+| Dot plot (Seurat `DotPlot`) | `prepare_dotplot` → `plot_dotplot` | `sctidy.sc_dotplot` |
+| Violin plots | `plot_expression_violin`, `plot_sc_violin`, `plot_bulk_violin` | `sctidy.expression_violin` |
 | Annotated expression heatmap | `plot_annotated_heatmap` | `sctidy.sc_annotated_heatmap` |
-| Cell-type percentages per sample | `prepare_seurat_cell_type_percentage` → `plot_cell_type_percentage` | `sctidy.sc_composition_plotting` |
+| Cell-type percentages per sample | `prepare_cell_type_percentage` → `plot_cell_type_percentage` | `sctidy.sc_composition_plotting` |
 | Clustering across resolutions (clustree) | `plot_clustree_overlay` | `sctidy.sc_clustree_plotting` |
-| Spatial spots and features | `prepare_seurat_spatial` → `plot_spatial` | `sctidy.sc_spatial_plotting` |
+| Spatial spots and features | `prepare_spatial` → `plot_spatial` | `sctidy.sc_spatial_plotting` |
 | Monocle 2 / 3 trajectories | `plot_monocle_trajectory`, `plot_monocle2_trajectory`, `plot_monocle3_trajectory` | `sctidy.monocle_trajectory_plotting` |
 | Monocle 3 principal graph | `plot_monocle3_graph` | `sctidy.monocle3_trajectory` |
 | Monocle 2 gene trends, heatmap, branch volcano | `plot_monocle2_gene_trends`, `plot_monocle2_heatmap`, `plot_monocle2_branch_volcano` | `sctidy.monocle2_plotting`, `sctidy.monocle2_heatmap`, `sctidy.monocle2_volcano_plotting` |
@@ -312,8 +312,8 @@ The plotting functions are imported from their modules:
 | Gene–score correlation | `plot_gene_score_correlation` | `sctidy.gene_score_correlation_plotting` |
 
 Plots chain like the workflow. A `prepare_*` function returns the plot data, which carries its
-plot functions as methods: `clustered.prepare_seurat_umap(...).plot_umap()` is
-`plot_umap(prepare_seurat_umap(clustered, ...))`. Analysis results that a plot function draws
+plot functions as methods: `clustered.prepare_umap(...).plot_umap()` is
+`plot_umap(prepare_umap(clustered, ...))`. Analysis results that a plot function draws
 directly work the same way (`run_mfuzz(...).plot_mfuzz_clusters()`,
 `clustered.summarize_composition(...).plot_composition()`, `run_nichenet`,
 `infer_cellchat_communication`, ...), and plots drawn straight from the object are object
@@ -326,12 +326,12 @@ method that does not fit the data raises an error naming the one that does
 
 ```python
 filtered["donorA"].plot_qc_overview().save("qc_donorA.png", dpi=150)
-umap = clustered.prepare_seurat_umap(
+umap = clustered.prepare_umap(
     reduction="umap",
     cell_type_column="seurat_louvain_res_0_5",
 ).plot_umap()
 umap.save("umap.png", width=6, height=6, dpi=150)
-dots = clustered.prepare_seurat_dotplot(
+dots = clustered.prepare_dotplot(
     source="layer:lognorm",
     cell_type_column="seurat_louvain_res_0_5",
     features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],

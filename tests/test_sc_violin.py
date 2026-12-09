@@ -7,7 +7,7 @@ from anndata import AnnData
 from scipy.sparse import csr_matrix
 from scipy.stats import mannwhitneyu
 from pandas.testing import assert_frame_equal
-from sctidy.expression_violin import prepare_seurat_violin as prepare, compare_seurat_violin_groups, plot_seurat_violin as plot
+from sctidy.expression_violin import prepare_sc_violin as prepare, compare_sc_violin_groups, plot_sc_violin as plot
 
 
 def data(sparse=False):
@@ -37,21 +37,21 @@ def test_group_order_reorders_levels_and_keeps_all_observed_groups():
 def test_tests_oracle_and_per_feature_bh():
     from statsmodels.stats.multitest import multipletests
     t=prepare(data(),source='X',features=['gene','constant'],groupby='celltype')
-    s=compare_seurat_violin_groups(t,comparisons=[['A','B'],['A','C']])
+    s=compare_sc_violin_groups(t,comparisons=[['A','B'],['A','C']])
     raw=[mannwhitneyu(np.arange(4),np.arange(4,8),method='auto').pvalue,
          mannwhitneyu(np.arange(4),np.arange(8,12),method='auto').pvalue]
     np.testing.assert_allclose(s.loc[s.feature.eq('gene'),'p_value'],raw)
     np.testing.assert_allclose(s.loc[s.feature.eq('gene'),'fdr'],multipletests(raw,method='fdr_bh')[1])
     # R 4.6 wilcox.test: constant input with both n < 50 takes the exact branch, p = 1.
     assert (s.loc[s.feature.eq('constant'),'p_value']==1.0).all()
-    with pytest.raises(ValueError):compare_seurat_violin_groups(t,comparisons=[['A','absent']])
-    with pytest.raises(ValueError):compare_seurat_violin_groups(t,comparisons=[['A','B'],['B','A']])
+    with pytest.raises(ValueError):compare_sc_violin_groups(t,comparisons=[['A','absent']])
+    with pytest.raises(ValueError):compare_sc_violin_groups(t,comparisons=[['A','B'],['B','A']])
 
 
 def test_real_layers_annotations_draw_save_and_seed():
     t=prepare(data(),source='X',features=['gene'],groupby='celltype')
     before=t.copy(deep=True);state=np.random.get_state()
-    s=compare_seurat_violin_groups(t,comparisons=[['A','B']])
+    s=compare_sc_violin_groups(t,comparisons=[['A','B']])
     p=plot(t,stats=s,point_size=.2,random_seed=7)
     p.draw()
     assert len(p.layers)==8
@@ -67,7 +67,7 @@ def test_real_layers_annotations_draw_save_and_seed():
 def test_multiple_feature_facets_and_annotations():
     a=data();a.X[:,1]=a.X[:,0]*2
     t=prepare(a,source='X',features=['gene','constant'],groupby='celltype')
-    s=compare_seurat_violin_groups(t,comparisons=[['A','B']])
+    s=compare_sc_violin_groups(t,comparisons=[['A','B']])
     p=plot(t,stats=s,plot_n_columns=2,point_size=0)
     p.draw()
     # R: one ggplot per feature (title = feature) joined by wrap_plots(ncol = 2).

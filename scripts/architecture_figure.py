@@ -105,7 +105,7 @@ CHAIN = [
     ('       .run_samples_clustering())', '9–11', ['FindNeighbors, FindClusters,', 'RunUMAP'], 'step'),
     ('cl = "seurat_louvain_res_0_5"', None, None, 'code'),
     ('obj.find_all_markers(source="layer:lognorm", groupby=cl)', '12', ['FindAllMarkers'], 'step'),
-    ('obj.prepare_seurat_umap(cell_type_column=cl).plot_umap()', 'plot', ['DimPlot'], 'plot'),
+    ('obj.prepare_umap(cell_type_column=cl).plot_umap()', 'plot', ['DimPlot'], 'plot'),
     ('obj.methods_text()', '13', ['Methods paragraph of all calls'], 'step'),
 ]
 
