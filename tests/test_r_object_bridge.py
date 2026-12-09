@@ -1,5 +1,6 @@
 """Integration tests build their own trusted R fixtures in temporary storage."""
 import _paths
+import json
 import shutil
 import subprocess
 import tempfile
@@ -245,6 +246,69 @@ def test_binary_matrix_transfer_is_bit_exact_for_every_sparse_class(tmp_path):
     assert (explicit.data == 0).any()          # the stored explicit zero is transferred as stored
 
 
+@pytest.mark.skipif(not R, reason='Rscript required')
+def test_seurat_reduction_state_and_graphs_are_bit_exact(tmp_path):
+    """Loadings (on a feature subset), projected loadings, stdev, key/assay, graphs, commands."""
+    code = r'''
+    suppressPackageStartupMessages({library(Seurat); library(Matrix)})
+    d <- commandArgs(TRUE)[1]; set.seed(3)
+    m <- Matrix(rpois(60*80, 2), 60, 80, sparse=TRUE, dimnames=list(paste0('g', 1:60), paste0('c', 1:80)))
+    s <- CreateSeuratObject(m); s <- NormalizeData(s, verbose=FALSE)
+    s <- FindVariableFeatures(s, nfeatures=30, verbose=FALSE); s <- ScaleData(s, verbose=FALSE)
+    s <- RunPCA(s, npcs=10, verbose=FALSE); s <- ProjectDim(s, verbose=FALSE)
+    s[['pca']]@cell.embeddings[1, 1] <- -0
+    s[['other']] <- CreateDimReducObject(embeddings=Embeddings(s, 'pca')[, 1:3] * 2, key='OTH_', assay='RNA')
+    s <- FindNeighbors(s, dims=1:5, verbose=FALSE)
+    saveRDS(s, file.path(d, 'dims.rds'))
+    w <- function(x, n) writeBin(as.vector(as.matrix(x)), file.path(d, n), size=8L, endian='little')
+    w(Embeddings(s, 'pca'), 'pca.emb'); w(Loadings(s, 'pca'), 'pca.load')
+    w(Loadings(s, 'pca', projected=TRUE), 'pca.proj'); w(Stdev(s, 'pca'), 'pca.stdev')
+    writeLines(rownames(Loadings(s, 'pca')), file.path(d, 'load.features'))
+    writeLines(rownames(Loadings(s, 'pca', projected=TRUE)), file.path(d, 'proj.features'))
+    for (g in Graphs(s)) w(s[[g]], paste0(g, '.graph'))
+    writeLines(VariableFeatures(s), file.path(d, 'vf')); writeLines(names(s@commands), file.path(d, 'commands'))
+    '''
+    script = tmp_path / 'make.R'; script.write_text(code)
+    result = subprocess.run([R, '--vanilla', str(script), str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    a = read_sc_object(tmp_path / 'dims.rds', rscript=R).adata
+    n, g = a.shape
+    dump = lambda name, shape: np.fromfile(tmp_path / name, dtype='<f8').reshape(shape, order='F')
+    def same_bits(x, y):
+        assert x.shape == y.shape
+        np.testing.assert_array_equal(np.ascontiguousarray(x).view(np.uint64), np.ascontiguousarray(y).view(np.uint64))
+    reds = a.uns['sctidy']['reductions']
+    same_bits(a.obsm['X_pca'], dump('pca.emb', (n, 10)))
+    assert np.signbit(a.obsm['X_pca'][0, 0])                       # -0 survives
+    same_bits(a.obsm['X_other'], 2 * a.obsm['X_pca'][:, :3])
+    for part, key, listing in (('loadings', 'PCs', 'load.features'), ('projected', 'PCs_projected', 'proj.features')):
+        feats = (tmp_path / listing).read_text().split()
+        rows = a.var_names.get_indexer(feats)
+        same_bits(a.varm[key][rows], dump('pca.load' if part == 'loadings' else 'pca.proj', (len(feats), 10)))
+        assert not a.varm[key][np.setdiff1d(np.arange(g), rows)].any()
+        assert reds['pca'][part + '_key'] == key and list(reds['pca'][part + '_features']) == feats
+    assert len((tmp_path / 'load.features').read_text().split()) == 30
+    same_bits(reds['pca']['stdev'], np.fromfile(tmp_path / 'pca.stdev', dtype='<f8'))
+    assert (reds['pca']['seurat_key'], reds['pca']['assay'], reds['other']['seurat_key']) == ('PC_', 'RNA', 'OTH_')
+    assert list(reds['pca']['dim_names']) == [f'PC_{i}' for i in range(1, 11)]
+    assert 'loadings_key' not in reds['other'] and set(a.varm) == {'PCs', 'PCs_projected'}
+    for name in ('RNA_nn', 'RNA_snn'):
+        assert a.obsp[name].format == 'csr'
+        same_bits(a.obsp[name].toarray(), dump(name + '.graph', (n, n)))
+    report = a.uns['sctidy']['import']
+    assert report['graphs']['RNA_snn'] == {'key': 'RNA_snn', 'assay': 'RNA', 'source': 'seurat'}
+    assert list(report['variable_features']) == (tmp_path / 'vf').read_text().split()
+    assert list(report['commands']['name']) == (tmp_path / 'commands').read_text().split()
+    pca_cmd = report['commands'].set_index('name').loc['RunPCA.RNA', 'params_json']
+    assert json.loads(pca_cmd)['npcs'] == [10]
+    sctidy_object(a).validate(strict=True)
+    a.write_h5ad(tmp_path / 'rt.h5ad'); b = ad.read_h5ad(tmp_path / 'rt.h5ad')
+    same_bits(b.varm['PCs'], a.varm['PCs']); same_bits(b.obsp['RNA_snn'].toarray(), a.obsp['RNA_snn'].toarray())
+    # reductions=False keeps graphs but drops embeddings and loadings.
+    c = read_sc_object(tmp_path / 'dims.rds', rscript=R, reductions=False).adata
+    assert not c.obsm and not c.varm and set(c.obsp) == {'RNA_nn', 'RNA_snn'}
+
+
 def test_binary_matrix_reader_rejects_corrupt_files(tmp_path):
     def write(name, head, p, i, x, tail=b''):
         path = tmp_path / name
@@ -265,6 +329,15 @@ def test_binary_matrix_reader_rejects_corrupt_files(tmp_path):
     for name, args in bad.items():
         with pytest.raises(ValueError, match='R matrix transfer file'):
             bridge._read_csc(write(name + '.csc', *args))
+    dense = tmp_path / 'good.bin'
+    with open(dense, 'wb') as f:
+        np.asarray([2, 3], '<i4').tofile(f); np.asarray([1, 2, 3, 4, 5, 6], '<f8').tofile(f)
+    np.testing.assert_array_equal(bridge._read_dense(dense), [[1, 3, 5], [2, 4, 6]])
+    for name, tail in (('short', -8), ('long', 1)):
+        raw = dense.read_bytes(); bad_path = tmp_path / f'{name}.bin'
+        bad_path.write_bytes(raw[:tail] if tail < 0 else raw + b'\0')
+        with pytest.raises(ValueError, match='R matrix transfer file'):
+            bridge._read_dense(bad_path)
 
 
 if __name__ == '__main__': unittest.main()

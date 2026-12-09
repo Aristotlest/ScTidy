@@ -105,7 +105,8 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
         Which imported layer becomes ``X``: ``'counts'``, ``'data'`` or ``'scale'`` (the latter two
         need the matching layer argument).
     reductions : default True
-        Bool; import Seurat embeddings (a missing ``'umap'`` reduction warns).
+        Bool; import Seurat reductions (a missing ``'umap'`` reduction warns), as in
+        ``read_sc_object``.
     feature_policy : default 'strict'
         Handling of split count layers: ``'strict'`` or ``'union'``.
     rscript : default None
@@ -1242,7 +1243,13 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         Seurat layer placed in ``X``: ``'counts'``, ``'data'`` or ``'scale'``; ``None`` means
         ``'counts'``.
     reductions : default None
-        Bool; import Seurat embeddings; ``None`` means ``True``.
+        Bool; import Seurat reductions; ``None`` means ``True``. Each reduction keeps its
+        embeddings in ``obsm['X_<name>']`` and its Seurat key, assay, stdev and ``total.variance``
+        in ``uns['sctidy']['reductions'][<name>]``; feature loadings (and projected loadings) go to
+        ``varm['PCs']``/``varm['PCs_projected']`` for ``pca`` and ``varm[<name>]`` otherwise, zero
+        for features the reduction did not use (listed in ``loadings_features``). Seurat graphs are
+        always imported into ``obsp`` under their Seurat names (e.g. ``RNA_snn``, ``RNA_nn``);
+        variable features and the command log go to ``uns['sctidy']['import']``.
     feature_policy : default None
         Seurat split-count feature handling: ``'strict'`` or ``'union'``; ``None`` means
         ``'strict'``.

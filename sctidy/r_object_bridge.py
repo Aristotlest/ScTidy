@@ -45,6 +45,24 @@ def _read_csc(path):
     return m
 
 
+def _read_dense(path):
+    """Read a float64 matrix written by dense_out() in read_r_object.R (R column-major order).
+
+    Layout (little-endian): int32 nrow, ncol; float64 values column by column. Returns the R
+    matrix as a C-contiguous (nrow, ncol) array; the size is checked exactly.
+    """
+    with open(path, 'rb') as f:
+        head = np.fromfile(f, dtype='<i4', count=2)
+        if head.size != 2 or (head < 0).any():
+            raise ValueError(f'Corrupt R matrix transfer file: {path.name}')
+        nrow, ncol = (int(v) for v in head)
+        x = np.fromfile(f, dtype='<f8', count=nrow * ncol)
+        extra = f.read(1)
+    if x.size != nrow * ncol or extra:
+        raise ValueError(f'Truncated or oversized R matrix transfer file: {path.name}')
+    return np.ascontiguousarray(x.reshape((nrow, ncol), order='F').astype(np.float64, copy=False))
+
+
 def _metadata(specs, index):
     frame = pd.DataFrame(index=pd.Index(index))
     for col in (specs or {}).values():
@@ -298,10 +316,53 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
         reductions = {}
         for name, spec in (m.get('reductions') or {}).items():
             key = 'X_' + name
-            obj.obsm[key] = matrix(spec).toarray()
-            reductions[name] = {'key': key, 'source': 'unknown', 'method': 'unknown', 'n_dims': int(obj.obsm[key].shape[1])}
+            if spec.get('dense'):
+                # Seurat reductions: dims x cells dense float64 with key, assay, stdev, loadings.
+                emb = _read_dense(Path(tmp) / _one(spec['file'])).T
+                if emb.shape != (obj.n_obs, len(spec['rows'])) or [_one(v) for v in spec['cols']] != list(obj.obs_names):
+                    raise ValueError(f'Reduction {name!r} axes do not match the imported cells')
+                obj.obsm[key] = np.ascontiguousarray(emb)
+            else:
+                obj.obsm[key] = matrix(spec).toarray()
+            entry = {'key': key, 'source': 'unknown', 'method': 'unknown', 'n_dims': int(obj.obsm[key].shape[1])}
+            if spec.get('dense'):
+                entry.update({'seurat_key': _one(spec['seurat_key']), 'assay': _one(spec['assay']),
+                              'global': bool(_one(spec['global'])),
+                              'dim_names': np.asarray([_one(v) for v in spec['rows']], dtype=object),
+                              'stdev': np.asarray(spec.get('stdev') or [], dtype=np.float64)})
+                if spec.get('total_variance') is not None:
+                    entry['total_variance'] = float(_one(spec['total_variance']))
+                for part, suffix in (('loadings', ''), ('projected', '_projected')):
+                    lspec = spec.get(part)
+                    if not lspec:
+                        continue
+                    # scTidy convention: PCA loadings in varm['PCs'], others in varm[<name>];
+                    # rows of features the reduction did not use are zero, listed features are exact.
+                    vkey = ('PCs' if name == 'pca' else name) + suffix
+                    if vkey in obj.varm:
+                        raise ValueError(f'Reduction {name!r} loadings collide with varm[{vkey!r}]')
+                    values = _read_dense(Path(tmp) / _one(lspec['file']))
+                    feats = [_one(v) for v in lspec['features']]
+                    rows = obj.var_names.get_indexer(feats)
+                    if values.shape != (len(feats), entry['n_dims']) or (rows < 0).any():
+                        raise ValueError(f'Reduction {name!r} {part} axes do not match the imported features')
+                    full = np.zeros((obj.n_vars, values.shape[1]), dtype=np.float64)
+                    full[rows] = values
+                    obj.varm[vkey] = full
+                    entry[part + '_key'] = vkey
+                    entry[part + '_features'] = np.asarray(feats, dtype=object)
+            reductions[name] = entry
         for name, spec in (m.get('loadings') or {}).items():
             obj.varm[name] = matrix(spec).toarray()
+        graphs = {}
+        for name, spec in (m.get('graphs') or {}).items():
+            if name in obj.obsp:
+                raise ValueError(f'Duplicate graph {name!r}')
+            g = matrix(spec)
+            if g.shape != (obj.n_obs, obj.n_obs):
+                raise ValueError(f'Graph {name!r} does not match the imported cells')
+            obj.obsp[name] = g
+            graphs[name] = {'key': name, 'assay': _one(spec['assay']), 'source': 'seurat'}
         report = {k: _one(m.get(k)) for k in ('format', 'object_name', 'class', 'assay', 'orientation')}
         for field in ('default_assay', 'available_assays', 'unconverted_assays', 'unconverted_layers',
                      'counts_sources', 'counts_joined', 'counts_axis_order',
@@ -319,7 +380,15 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
         if 'counts_joined' in m:
             report['counts_joined'] = bool(_one(m['counts_joined']))
             report['counts_axis_order'] = {k: _one(v) for k, v in m['counts_axis_order'].items()}
-        report.update(retained={'layers': list(obj.layers), 'obsm': list(obj.obsm), 'varm': list(obj.varm), 'obs': list(obs), 'var': list(var)}, dropped=m.get('dropped', []), warnings=m.get('warnings', []))
+        if graphs:
+            report['graphs'] = graphs
+        if 'variable_features' in m:
+            report['variable_features'] = np.asarray([_one(v) for v in m['variable_features'] or []], dtype=object)
+        if m.get('commands'):
+            report['commands'] = pd.DataFrame([{k: _one(c[k]) for k in ('name', 'time_stamp', 'assay_used',
+                                                                         'call_string', 'params_json')}
+                                               for c in m['commands']])
+        report.update(retained={'layers': list(obj.layers), 'obsm': list(obj.obsm), 'varm': list(obj.varm), 'obsp': list(obj.obsp), 'obs': list(obs), 'var': list(var)}, dropped=m.get('dropped', []), warnings=m.get('warnings', []))
         defaults = {'source': 'X'}
         if 'active_ident' in m:
             ident = _one(m['active_ident']); report['active_ident'] = ident

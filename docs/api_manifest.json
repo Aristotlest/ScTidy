@@ -4393,6 +4393,7 @@
     "private": [
       "_one",
       "_read_csc",
+      "_read_dense",
       "_metadata",
       "_executable",
       "_find_rscript",

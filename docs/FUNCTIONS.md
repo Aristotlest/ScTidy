@@ -822,7 +822,7 @@ Reads trusted Seurat collections (RDS/RData) sequentially into a dictionary of i
 | `data_layer` | `None` | Optional Seurat layer imported as normalized data. |
 | `scale_layer` | `None` | Optional Seurat layer imported as scaled data. |
 | `x` | `'counts'` | Which imported layer becomes `X`: `'counts'`, `'data'` or `'scale'` (the latter two need the matching layer argument). |
-| `reductions` | `True` | Bool; import Seurat embeddings (a missing `'umap'` reduction warns). |
+| `reductions` | `True` | Bool; import Seurat reductions (a missing `'umap'` reduction warns), as in `read_sc_object`. |
 | `feature_policy` | `'strict'` | Handling of split count layers: `'strict'` or `'union'`. |
 | `rscript` | `None` | Rscript path; `None` searches `$SCTIDY_RSCRIPT`, `$R_HOME/bin/Rscript`, an Rscript next to the running Python, then `PATH`. |
 | `timeout` | `120` | Positive finite timeout in seconds for each R call. |
@@ -975,7 +975,7 @@ Reads one single-cell, spatial or bulk input into one `sctidy_object`. Options t
 | `data_layer` | `None` | Seurat normalized-data layer. Seurat only. |
 | `scale_layer` | `None` | Seurat scaled-data layer. Seurat only. |
 | `x` | `None` | Seurat layer placed in `X`: `'counts'`, `'data'` or `'scale'`; `None` means `'counts'`. |
-| `reductions` | `None` | Bool; import Seurat embeddings; `None` means `True`. |
+| `reductions` | `None` | Bool; import Seurat reductions; `None` means `True`. Each reduction keeps its embeddings in `obsm['X_<name>']` and its Seurat key, assay, stdev and `total.variance` in `uns['sctidy']['reductions'][<name>]`; feature loadings (and projected loadings) go to `varm['PCs']`/`varm['PCs_projected']` for `pca` and `varm[<name>]` otherwise, zero for features the reduction did not use (listed in `loadings_features`). Seurat graphs are always imported into `obsp` under their Seurat names (e.g. `RNA_snn`, `RNA_nn`); variable features and the command log go to `uns['sctidy']['import']`. |
 | `feature_policy` | `None` | Seurat split-count feature handling: `'strict'` or `'union'`; `None` means `'strict'`. |
 | `value_type` | `None` | Required for `data_type='bulk'`: `'counts'`, `'tpm'`, `'fpkm'`, `'protein'` or `'log_expression'`. |
 | `samples` | `None` | Bulk sample metadata: `DataFrame` indexed by sample ID or CSV/TSV path whose first column is the sample ID; must list exactly the matrix samples. |

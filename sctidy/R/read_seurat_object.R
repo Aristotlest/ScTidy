@@ -126,16 +126,44 @@ while (col %in% names(manifest$obs)) col <- paste0(col, '_')
 manifest$obs[[col]] <- list(name=col, type='factor', values=unname(as.character(ident[cells])),
                            levels=levels(ident), ordered=is.ordered(ident))
 manifest$active_ident <- col
+# Feature loadings (Loadings, projected Loadings) are features x dims over the features the
+# reduction used; Python places them in varm over the full assay axis with zeros elsewhere and
+# records the used features, so a zero row is never mistaken for a fitted loading.
+loadings_out <- function(L, r, what) {
+  if (!length(L) || !nrow(L) || !ncol(L)) return(NULL)
+  ids <- rownames(L)
+  if (is.null(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids) || !all(ids %in% features)) {
+    # e.g. a reduction computed on another assay: embeddings are still converted.
+    manifest$warnings <<- c(manifest$warnings, paste0('Reduction ', r, ' ', what,
+      ' features are not all in assay ', an, '; ', what, ' not converted'))
+    manifest$dropped <<- c(manifest$dropped, paste('reduction', r, what))
+    return(NULL)
+  }
+  filename <- paste0('load_', length(manifest$reductions)+1L, '_', what, '.bin')
+  dense_out(L, file.path(out, filename))
+  list(file=filename, features=unname(ids), dims=unname(colnames(L)))
+}
 if (isTRUE(opts$reductions)) {
   for (r in SeuratObject::Reductions(x)) {
-    v <- SeuratObject::Embeddings(x[[r]])
+    d <- x[[r]]
+    v <- SeuratObject::Embeddings(d)
     if (is.null(rownames(v)) || anyNA(rownames(v)) || any(!nzchar(trimws(rownames(v)))) ||
         anyDuplicated(rownames(v)) || !all(cells %in% rownames(v)))
       f(paste('Reduction barcodes do not align:', r))
     v <- v[match(cells, rownames(v)), , drop=FALSE]
-    filename <- paste0('red_', length(manifest$reductions)+1L, '.csc')
-    z <- matout(Matrix::Matrix(t(v), sparse=TRUE), file.path(out, filename))
-    manifest$reductions[[r]] <- list(file=filename, rows=z$rows, cols=z$cols)
+    if (is.null(colnames(v)) || anyNA(colnames(v))) f(paste('Reduction dimension names are missing:', r))
+    # Loadings first: loadings_out may append warnings to manifest.
+    L <- loadings_out(SeuratObject::Loadings(d), r, 'loadings')
+    P <- loadings_out(SeuratObject::Loadings(d, projected=TRUE), r, 'projected')
+    filename <- paste0('red_', length(manifest$reductions)+1L, '.bin')
+    dense_out(t(v), file.path(out, filename))
+    sd <- SeuratObject::Stdev(d)
+    tv <- d@misc[['total.variance']]
+    manifest$reductions[[r]] <- list(file=filename, rows=unname(colnames(v)), cols=cells,
+      dense=TRUE, seurat_key=SeuratObject::Key(d), assay=SeuratObject::DefaultAssay(d),
+      global=isTRUE(SeuratObject::IsGlobal(d)), stdev=unname(as.double(sd)),
+      total_variance=if (is.numeric(tv) && length(tv) == 1L) as.double(tv) else NULL,
+      loadings=L, projected=P)
   }
   # Only the exact Seurat reduction name 'umap' maps to standard obsm['X_umap'].
   # Preserve custom/case-variant names verbatim; never infer a method from dimensions.
@@ -146,11 +174,39 @@ if (isTRUE(opts$reductions)) {
       '; existing embeddings are retained; UMAP was not computed.'))
   }
 }
+# Graphs (Seurat FindNeighbors) go to obsp under their Seurat names. The R Graph is
+# cells x cells; t() is written so the Python CSC->CSR reader returns the graph itself.
+for (g in SeuratObject::Graphs(x)) {
+  G <- x[[g]]
+  if (!setequal(rownames(G), cells) || !setequal(colnames(G), cells) ||
+      anyDuplicated(rownames(G)) || anyDuplicated(colnames(G))) {
+    manifest$warnings <- c(manifest$warnings, paste('Graph', g, 'does not cover the object cells; not converted'))
+    manifest$dropped <- c(manifest$dropped, paste('graph', g))
+    next
+  }
+  G <- G[match(cells, rownames(G)), match(cells, colnames(G)), drop=FALSE]
+  filename <- paste0('graph_', length(manifest$graphs)+1L, '.csc')
+  csc_out(Matrix::t(G), file.path(out, filename))
+  manifest$graphs[[g]] <- list(file=filename, assay=SeuratObject::DefaultAssay(x[[g]]))
+}
+manifest$variable_features <- unname(SeuratObject::VariableFeatures(obj))
+# Command log (x@commands): parameters as exact JSON text; R functions are kept as deparsed source.
+commands <- list()
+for (k in names(x@commands)) {
+  cm <- x@commands[[k]]
+  params <- rapply(cm@params, function(z) paste(deparse(z), collapse='\n'), classes='function', how='replace')
+  commands[[length(commands)+1L]] <- list(name=k, time_stamp=format(cm@time.stamp, '%Y-%m-%d %H:%M:%S %Z'),
+    assay_used=if (length(cm@assay.used)) cm@assay.used else '', call_string=paste(cm@call.string, collapse=''),
+    params_json=tryCatch(as.character(jsonlite::toJSON(params, digits=I(17), null='null', na='null', force=TRUE)),
+      error=function(e) { manifest$warnings <<- c(manifest$warnings, paste('Command', k,
+        'parameters could not be serialised; kept as deparsed R')); paste(deparse(params), collapse='\n') }))
+}
+manifest$commands <- commands
 selected <- c(counts_sources, unlist(opts[c('data', 'scale')], use.names=FALSE))
 manifest$unconverted_layers <- setdiff(available, selected)
 manifest$dropped <- c(
   paste('Unconverted assays:', paste(setdiff(assays, an), collapse=', ')),
   paste('Unconverted layers:', paste(setdiff(available, selected), collapse=', ')),
-  'graphs, spatial/images, misc, tools, commands, feature loadings and other Seurat-specific state are not converted')
+  'spatial/images, neighbor (Neighbor) objects, misc, tools and jackstraw results are not converted')
 if (!isTRUE(opts$reductions) && length(SeuratObject::Reductions(x)))
   manifest$dropped <- c(manifest$dropped, 'reductions (opt in with reductions=True)')
