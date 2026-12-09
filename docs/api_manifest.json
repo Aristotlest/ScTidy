@@ -4394,6 +4394,10 @@
       "_one",
       "_read_csc",
       "_read_dense",
+      "_strings",
+      "_cells_block",
+      "_on_full_features",
+      "_is_lognormalized",
       "_metadata",
       "_executable",
       "_find_rscript",
@@ -4407,7 +4411,11 @@
       "_seurat_batch_catalog",
       "_read_r_adata"
     ],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "scanpy_workflow": [
+        "_csr_selected"
+      ]
+    },
     "top_level_functions": {}
   },
   "records": {

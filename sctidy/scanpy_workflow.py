@@ -15,6 +15,7 @@ from scipy import sparse
 from sctidy.single_cell import (_writable, _ids, _copy_metadata,
                          _detach_target_metadata)
 from sctidy.single_cell import _source  # noqa: F401  (moved; re-exported)
+from sctidy.single_cell import _csr_index_dtype, _csr_selected  # moved to core for the R bridge
 from sctidy.sample_analysis import _counts, _count_source, _column, _strings
 from sctidy._api_utils import accepts_sctidy_object, single_cell_only, qc_assay
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
@@ -736,26 +737,6 @@ def _seurat_scale(dense, design, zero_center, max_value):
         y[y > max_value] = max_value
     y[~np.isfinite(y)] = 0.0
     return y, rank
-
-
-def _csr_index_dtype(nnz, n_cols):
-    """CSR index dtype for ``nnz`` stored entries over ``n_cols`` columns (scipy's rule)."""
-    return np.int32 if max(int(nnz), int(n_cols)) <= np.iinfo(np.int32).max else np.int64
-
-
-def _csr_selected(block, columns, n_cols):
-    """CSR over ``n_cols`` columns storing ``block`` (cells x selected) at ``columns``.
-
-    Every value of ``block`` is stored, exact zeros and -0.0 included, so
-    ``toarray()`` reproduces a dense matrix holding ``block`` at ``columns`` and
-    +0.0 elsewhere bit for bit; unselected columns have no stored entries.
-    """
-    n_obs, k = block.shape
-    dtype = _csr_index_dtype(n_obs * k, n_cols)
-    data = np.ascontiguousarray(block, dtype=np.float64).reshape(-1)
-    indices = np.tile(np.asarray(columns, dtype=dtype), n_obs)
-    indptr = np.arange(n_obs + 1, dtype=dtype) * dtype(k)
-    return sparse.csr_matrix((data, indices, indptr), shape=(n_obs, n_cols), copy=False)
 
 
 def _selected_csr_columns(matrix):

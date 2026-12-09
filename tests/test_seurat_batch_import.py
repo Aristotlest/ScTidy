@@ -143,7 +143,7 @@ def test_invalid_paths_and_options(batch):
             read_sc_objects(paths,rscript=R)
     with pytest.raises(RuntimeError,match='absent.rds'):
         read_sc_objects(batch/'absent.rds',rscript=R)
-    for kwargs in ({'timeout':0},{'x':'data'},{'counts_layer':None},{'reductions':'yes'}):
+    for kwargs in ({'timeout':0},{'x':'data','data_layer':False},{'counts_layer':None},{'reductions':'yes'}):
         with pytest.raises((ValueError,TypeError)):
             read_sc_objects(batch/'named.rds',**kwargs)
     with pytest.raises(ValueError,match="unsupported R object class 'list'.*read_sc_objects"):

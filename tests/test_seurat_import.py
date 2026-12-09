@@ -161,7 +161,19 @@ def test_roundtrip(fixtures, version, extension):
     ident = a.uns['sctidy']['defaults']['idents']
     assert ident == 'active_ident_' and a.obs[ident].tolist() == ['B','A','B','A']
     np.testing.assert_array_equal(a.obsm['X_umap'], np.arange(1,9).reshape(2,4).T)
-    assert list(a.layers) == ['counts']
+    assert list(a.layers) == ['counts', 'data', 'scaled']
+    # data (counts*0.5, no NormalizeData command) is imported but not declared log1p.
+    np.testing.assert_array_equal(a.layers['data'].toarray(), a.layers['counts'].toarray()*0.5)
+    assert a.uns['sctidy']['sources']['layer:data']['kind'] == 'unknown'
+    # scale.data covers features ID3, ID1 and every cell: stored for those features only.
+    scaled = a.layers['scaled']
+    assert scaled.format == 'csr' and scaled.nnz == 2 * a.n_obs
+    expected = a.layers['counts'].toarray()
+    expected[:, a.var_names.get_loc('ID2')] = 0
+    np.testing.assert_array_equal(scaled.toarray(), expected)
+    report = a.uns['sctidy']['import']['scale_data']
+    assert list(report['features']) == ['ID3', 'ID1'] and len(report['missing_cells']) == 0
+    assert a.uns['sctidy']['import']['unconverted_layers'] == []
     assert a.uns['sctidy']['import']['assay'] == 'RNA'
     assert a.uns['sctidy']['import']['unconverted_assays'] == ['other']
     assert not np.shares_memory(a.X.data, a.layers['counts'].data)
@@ -179,13 +191,19 @@ def test_selection_and_optional_matrices(fixtures, version):
     assert set(a.obsm) == {'X_umap', 'X_pca'}
     scaled = read(fixtures, f'{version}.rds', scale_layer='data', x='scale').adata
     np.testing.assert_array_equal(scaled.X.toarray(), scaled.layers['counts'].toarray()*0.5)
-    assert 'scale' in scaled.layers
+    assert 'scaled' in scaled.layers and scaled.uns['sctidy']['sources']['X']['origin'] == 'data'
+    skipped = read(fixtures, f'{version}.rds', data_layer=False, scale_layer=False).adata
+    assert list(skipped.layers) == ['counts']
+    assert skipped.uns['sctidy']['import']['unconverted_layers'] == ['data', 'scale.data']
     other = read(fixtures, f'{version}.rds', assay='other').adata
     assert other.uns['sctidy']['import']['assay'] == 'other'
     with pytest.raises(ValueError, match='multiple objects.*object_name'):
         read_sc_object(fixtures / f'{version}-multi.rda', rscript=R)
-    with pytest.raises(RuntimeError, match='different feature/cell axes'):
-        read_sc_object(fixtures / f'{version}.rds', scale_layer='scale.data', rscript=R)
+    # A scale.data over a feature subset is imported (no longer rejected): stored columns only.
+    scaled = read_sc_object(fixtures / f'{version}.rds', scale_layer='scale.data', rscript=R).adata
+    features = scaled.uns['sctidy']['import']['scale_data']['features']
+    assert 0 < len(features) < scaled.n_vars
+    assert scaled.layers['scaled'].nnz == scaled.n_obs * len(features)
 
 
 @pytest.mark.parametrize('filename,kwargs,pattern', [
@@ -331,7 +349,6 @@ def test_explicit_feature_union(fixtures, batch):
     ('split-duplicate-features.rds', {}, 'axis IDs must be unique'),
     ('split-duplicate-cells.rds', {}, 'axis IDs must be unique'),
     ('split.rds', {'counts_layer': 'counts.a'}, 'does not cover'),
-    ('v5.rds', {'scale_layer': 'scale.data'}, 'different feature/cell axes'),
 ])
 def test_union_does_not_relax_other_axes(fixtures, filename, kwargs, pattern):
     with pytest.raises(RuntimeError, match=pattern):
@@ -352,7 +369,8 @@ def test_python_errors(fixtures):
     with pytest.raises(FileNotFoundError): read_sc_object(fixtures / 'absent.rds', rscript=R)
     with pytest.raises(ValueError, match='only to RData'):
         read_sc_object(fixtures / 'v5.rds', object_name='s', rscript=R)
-    with pytest.raises(ValueError): read_sc_object(fixtures / 'v5.rds', x='data')
+    with pytest.raises(ValueError): read_sc_object(fixtures / 'v5.rds', x='data', data_layer=False)
+    with pytest.raises(TypeError): read_sc_object(fixtures / 'v5.rds', scale_layer=True)
     with pytest.raises(ValueError): read_sc_object(fixtures / 'v5.rds', timeout=0)
     with pytest.raises(RuntimeError, match='rscript=.*not an executable file'):
         read_sc_object(fixtures / 'v5.rds', rscript='/nonexistent/Rscript')

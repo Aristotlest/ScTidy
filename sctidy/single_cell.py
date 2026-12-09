@@ -663,3 +663,23 @@ def _finish_write(data, a, wrapped, inplace, write):
     if wrapped:
         return data if inplace else sctidy_object(target, validate=False)
     return target
+
+
+def _csr_index_dtype(nnz, n_cols):
+    """CSR index dtype for ``nnz`` stored entries over ``n_cols`` columns (scipy's rule)."""
+    return np.int32 if max(int(nnz), int(n_cols)) <= np.iinfo(np.int32).max else np.int64
+
+
+def _csr_selected(block, columns, n_cols):
+    """CSR over ``n_cols`` columns storing ``block`` (cells x selected) at ``columns``.
+
+    Every value of ``block`` is stored, exact zeros and -0.0 included, so
+    ``toarray()`` reproduces a dense matrix holding ``block`` at ``columns`` and
+    +0.0 elsewhere bit for bit; unselected columns have no stored entries.
+    """
+    n_obs, k = block.shape
+    dtype = _csr_index_dtype(n_obs * k, n_cols)
+    data = np.ascontiguousarray(block, dtype=np.float64).reshape(-1)
+    indices = np.tile(np.asarray(columns, dtype=dtype), n_obs)
+    indptr = np.arange(n_obs + 1, dtype=dtype) * dtype(k)
+    return sparse.csr_matrix((data, indices, indptr), shape=(n_obs, n_cols), copy=False)

@@ -1,8 +1,31 @@
 # Seurat-only IO branch; shared typed metadata and sparse writer live in read_r_object.R.
 opts <- jsonlite::fromJSON(a[7])
 assays <- SeuratObject::Assays(x)
-an <- if (nzchar(assayarg)) assayarg else SeuratObject::DefaultAssay(x)
-if (!an %in% assays) f(paste('Unknown assay:', an))
+# SCTransform assays hold corrected counts, never raw counts: the main assay is the raw-count
+# assay and the SCT assay is imported alongside it (sct_* layers below).
+is_sct <- function(a) inherits(x[[a]], 'SCTAssay')
+umi_assay <- function(a) {
+  u <- unique(vapply(x[[a]]@SCTModel.list, function(z) as.character(z@umi.assay), ''))
+  u <- u[nzchar(u)]
+  if (length(u) == 1L) u else ''
+}
+default_assay <- SeuratObject::DefaultAssay(x)
+if (nzchar(assayarg)) {
+  an <- assayarg
+  if (!an %in% assays) f(paste('Unknown assay:', an))
+  if (is_sct(an)) f(paste0('Assay ', an, ' is an SCTransform assay (corrected counts, not raw counts); ',
+                           'read its raw-count assay (e.g. assay="RNA"); the SCT assay is then imported as sct_* layers'))
+} else if (is_sct(default_assay)) {
+  an <- umi_assay(default_assay)
+  if (!nzchar(an) && 'RNA' %in% assays) an <- 'RNA'
+  if (!nzchar(an) || !an %in% assays || is_sct(an))
+    f(paste0('DefaultAssay ', default_assay, ' is an SCTransform assay and its raw-count assay is not in ',
+             'the object; raw counts cannot be fabricated from corrected SCT counts'))
+  manifest$warnings <- c(manifest$warnings, paste0('DefaultAssay ', default_assay, ' is an SCTransform ',
+    'assay; raw counts are read from assay ', an, ' and ', default_assay, ' is imported as sct_* layers'))
+} else {
+  an <- default_assay
+}
 obj <- x[[an]]
 if (!inherits(obj, 'Assay') && !inherits(obj, 'Assay5')) f('Unsupported Seurat assay class')
 manifest$assay <- an
@@ -95,23 +118,75 @@ manifest$counts_sources <- counts_sources
 manifest$counts_joined <- joined
 manifest$counts_axis_order <- list(features=if (joined) 'assay' else 'selected_counts', cells='object')
 matrices <- list(counts=counts)
-for (role in c('data', 'scale')) {
-  name <- opts[[role]]
-  if (!is.null(name)) {
-    m <- get_layer(name, role)
-    if (!setequal(rownames(m), features) || !setequal(colnames(m), cells))
-      f(paste('Selected', role, 'has different feature/cell axes; cannot map to AnnData layer without loss'))
-    matrices[[role]] <- m[match(features, rownames(m)), match(cells, colnames(m)), drop=FALSE]
+# Optional layers. opts NULL = the standard layer ('data', 'scale.data') when present and nonempty;
+# FALSE = skip; a name = that exact layer, which must exist (explicit choices error, automatic
+# ones only warn when the layer cannot be mapped).
+layer_dims <- function(name) {
+  if (!name %in% available) return(c(0L, 0L))
+  if (is5) dim(obj@layers[[name]]) else dim(methods::slot(obj, name))
+}
+pick_layer <- function(role, standard) {
+  v <- opts[[role]]
+  if (isFALSE(v)) return(NULL)
+  if (is.null(v)) {
+    d <- layer_dims(standard)
+    if (length(d) != 2L || !all(d > 0L)) return(NULL)
+    return(list(name=standard, auto=TRUE))
   }
+  list(name=v, auto=FALSE)
+}
+skip_layer <- function(sel, why) {
+  if (!sel$auto) f(why)
+  manifest$warnings <<- c(manifest$warnings, paste0(why, '; layer ', sel$name, ' not converted'))
+  NULL
+}
+data_sel <- pick_layer('data', 'data')
+if (!is.null(data_sel)) {
+  m <- get_layer(data_sel$name, 'data')
+  if (!setequal(rownames(m), features) || !setequal(colnames(m), cells)) {
+    data_sel <- skip_layer(data_sel, 'Selected data has different feature/cell axes; cannot map to AnnData layer without loss')
+  } else {
+    matrices$data <- m[match(features, rownames(m)), match(cells, colnames(m)), drop=FALSE]
+  }
+}
+# scale.data usually covers only the scaled (variable) features and may miss cells. It is exported
+# dense over its own features and covered cells; Python stores it on the full axes, with the
+# features not scaled left unstored (scTidy scale_data layout) and the missing cells set to NaN.
+scale_sel <- pick_layer('scale', 'scale.data')
+if (!is.null(scale_sel)) {
+  m <- get_layer(scale_sel$name, 'scale')
+  if (!all(rownames(m) %in% features) || !all(colnames(m) %in% cells)) {
+    scale_sel <- skip_layer(scale_sel, 'Selected scale has features or cells outside the assay; cannot map without loss')
+  } else {
+    covered <- cells[cells %in% colnames(m)]
+    m <- m[, match(covered, colnames(m)), drop=FALSE]
+    dense_out(m, file.path(out, 'scale.bin'))
+    manifest$scale <- list(file='scale.bin', features=unname(rownames(m)), cells=unname(covered),
+                           source=scale_sel$name)
+  }
+}
+# LogNormalize evidence for the standard data layer: the NormalizeData command for this assay.
+# Python additionally checks the values numerically before registering log1p_normalized.
+lognorm <- NULL
+nd <- paste0('NormalizeData.', an)
+if (!is.null(data_sel) && identical(data_sel$name, 'data') && nd %in% names(x@commands)) {
+  p <- x@commands[[nd]]@params
+  if (identical(p$normalization.method, 'LogNormalize') && is.numeric(p$scale.factor) && length(p$scale.factor) == 1L)
+    lognorm <- list(command=nd, scale_factor=as.double(p$scale.factor))
 }
 # X and counts layer are independent copies on the Python side, per object construction contract.
 for (role in names(matrices)) {
   filename <- paste0(role, '.csc')
   ids <- matout(matrices[[role]], file.path(out, filename))
   manifest$layers[[role]] <- list(file=filename, rows=ids$rows, cols=ids$cols,
-                                  source=if(role=='counts') counts_sources else opts[[role]], kind=if(role=='counts') 'counts' else 'unknown')
+                                  source=if(role=='counts') counts_sources else data_sel$name,
+                                  kind=if(role=='counts') 'counts' else 'unknown')
 }
-manifest$X <- manifest$layers[[opts$x]]
+if (!is.null(lognorm)) manifest$layers$data$lognormalize <- lognorm
+if (opts$x == 'data' && is.null(matrices$data)) f('x="data" requires a data layer, and none was converted')
+if (opts$x == 'scale' && is.null(manifest$scale)) f('x="scale" requires a scale.data layer, and none was converted')
+manifest$x_role <- opts$x
+manifest$X <- manifest$layers[[if (opts$x == 'data') 'data' else 'counts']]
 manifest$obs <- metaout(x@meta.data, cells, 'obs')
 vmeta <- if (is5) obj@meta.data else obj@meta.features
 # Assay5 metadata rows are positional in its feature map, not necessarily named.
@@ -202,11 +277,58 @@ for (k in names(x@commands)) {
         'parameters could not be serialised; kept as deparsed R')); paste(deparse(params), collapse='\n') }))
 }
 manifest$commands <- commands
-selected <- c(counts_sources, unlist(opts[c('data', 'scale')], use.names=FALSE))
+# SCTransform companion assay -> sct_counts / sct_data layers and sct_scale_data, as written by
+# scTidy run_sctransform. Its features are a subset of the raw assay (unmodelled genes dropped).
+sct_assays <- assays[vapply(assays, is_sct, logical(1))]
+sct_name <- if (is_sct(default_assay)) default_assay else if ('SCT' %in% sct_assays) 'SCT' else
+  if (length(sct_assays) == 1L) sct_assays else ''
+if (!nzchar(sct_name) && length(sct_assays) > 1L)
+  manifest$warnings <- c(manifest$warnings, paste0('Several SCTransform assays (', paste(sct_assays, collapse=', '),
+    ') and none is the DefaultAssay or named SCT; none imported'))
+if (nzchar(sct_name)) {
+  S <- x[[sct_name]]
+  u <- umi_assay(sct_name)
+  sct_slot <- function(nm) { m <- methods::slot(S, nm); if (length(dim(m)) == 2L && nrow(m) && ncol(m)) m else NULL }
+  sc_counts <- sct_slot('counts'); sc_data <- sct_slot('data'); sc_scale <- sct_slot('scale.data')
+  why <- if (nzchar(u) && u != an) paste0('its raw-count assay is ', u, ', not the imported assay ', an) else
+    if (is.null(sc_counts) || is.null(sc_data)) 'counts or data is empty' else
+    if (!identical(rownames(sc_counts), rownames(sc_data)) || !identical(colnames(sc_counts), colnames(sc_data)))
+      'counts and data axes differ' else
+    if (anyDuplicated(rownames(sc_counts)) || !all(rownames(sc_counts) %in% features))
+      'its features are not all in the imported assay' else
+    if (anyDuplicated(colnames(sc_counts)) || !setequal(colnames(sc_counts), cells)) 'its cells differ from the object cells' else ''
+  if (nzchar(why)) {
+    manifest$warnings <- c(manifest$warnings, paste0('SCTransform assay ', sct_name, ' not imported: ', why))
+    sct_name <- ''
+  } else {
+    o <- match(cells, colnames(sc_counts))
+    csc_out(sc_counts[, o, drop=FALSE], file.path(out, 'sct_counts.csc'))
+    csc_out(sc_data[, o, drop=FALSE], file.path(out, 'sct_data.csc'))
+    entry <- list(assay=sct_name, umi_assay=u, features=unname(rownames(sc_counts)),
+                  counts='sct_counts.csc', data='sct_data.csc',
+                  variable_features=unname(SeuratObject::VariableFeatures(S)))
+    if (!is.null(sc_scale)) {
+      if (!all(rownames(sc_scale) %in% rownames(sc_counts)) || !all(colnames(sc_scale) %in% cells)) {
+        manifest$warnings <- c(manifest$warnings, paste0('SCTransform assay ', sct_name,
+          ' scale.data has features or cells outside the assay; not converted'))
+      } else {
+        covered <- cells[cells %in% colnames(sc_scale)]
+        sc_scale <- sc_scale[, match(covered, colnames(sc_scale)), drop=FALSE]
+        dense_out(sc_scale, file.path(out, 'sct_scale.bin'))
+        entry$scale <- list(file='sct_scale.bin', features=unname(rownames(sc_scale)), cells=unname(covered))
+      }
+    }
+    manifest$sct <- entry
+    manifest$dropped <- c(manifest$dropped, paste0('SCTransform models of ', sct_name,
+      ' (SCTModel.list: feature/cell attributes, clips, model parameters) are not converted'))
+  }
+}
+selected <- c(counts_sources, data_sel$name, scale_sel$name)
 manifest$unconverted_layers <- setdiff(available, selected)
-manifest$dropped <- c(
-  paste('Unconverted assays:', paste(setdiff(assays, an), collapse=', ')),
-  paste('Unconverted layers:', paste(setdiff(available, selected), collapse=', ')),
+manifest$unconverted_assays <- setdiff(assays, c(an, sct_name))
+manifest$dropped <- c(manifest$dropped,
+  if (length(manifest$unconverted_assays)) paste('Unconverted assays:', paste(manifest$unconverted_assays, collapse=', ')),
+  if (length(manifest$unconverted_layers)) paste('Unconverted layers:', paste(manifest$unconverted_layers, collapse=', ')),
   'spatial/images, neighbor (Neighbor) objects, misc, tools and jackstraw results are not converted')
 if (!isTRUE(opts$reductions) && length(SeuratObject::Reductions(x)))
   manifest$dropped <- c(manifest$dropped, 'reductions (opt in with reductions=True)')

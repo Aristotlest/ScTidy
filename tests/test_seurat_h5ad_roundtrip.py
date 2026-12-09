@@ -160,8 +160,9 @@ def test_batch_h5ad(h5fixtures, tmp_path):
         native_roundtrip(obj.adata, tmp_path/f'{name}.h5ad')
 
 
-def test_unsupported_metadata_and_different_scale_still_rejected(source_fixtures):
-    with pytest.raises(RuntimeError, match='different feature/cell axes'):
-        read_sc_object(source_fixtures/'v5.rds', rscript=R, scale_layer='scale.data')
+def test_unsupported_metadata_still_rejected_and_subset_scale_imported(source_fixtures):
+    scaled = read_sc_object(source_fixtures/'v5.rds', rscript=R, scale_layer='scale.data').adata
+    features = scaled.uns['sctidy']['import']['scale_data']['features']
+    assert 0 < len(features) < scaled.n_vars
     with pytest.raises(RuntimeError, match='feature axis differs'):
         read_sc_object(source_fixtures/'split-features.rds', rscript=R)

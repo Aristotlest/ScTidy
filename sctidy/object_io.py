@@ -24,17 +24,20 @@ _SEURAT_DEFAULTS = {'counts_layer': 'counts', 'data_layer': None, 'scale_layer':
 
 
 def _seurat_options(assay, counts_layer, data_layer, scale_layer, x, reductions, timeout, feature_policy):
-    for name, value in (('assay', assay), ('counts_layer', counts_layer),
-                        ('data_layer', data_layer), ('scale_layer', scale_layer)):
+    for name, value in (('assay', assay), ('counts_layer', counts_layer)):
         if value is not None and (not isinstance(value, str) or not value.strip()):
             raise TypeError(f'{name} must be a nonempty string or None')
+    # data_layer/scale_layer: None = the standard layer when present, False = skip, str = exact layer.
+    for name, value in (('data_layer', data_layer), ('scale_layer', scale_layer)):
+        if value is not None and value is not False and (not isinstance(value, str) or not value.strip()):
+            raise TypeError(f'{name} must be None, False or a nonempty layer name')
     if counts_layer is None:
         raise ValueError('counts_layer is required; counts cannot be fabricated')
     if x not in ('counts', 'data', 'scale'):
         raise ValueError('x must be counts, data, or scale')
-    if (x == 'data' and data_layer is None) or (x == 'scale' and scale_layer is None):
-        raise ValueError('x requires the corresponding explicit data_layer/scale_layer')
-    selected = [v for v in (counts_layer, data_layer, scale_layer) if v is not None]
+    if (x == 'data' and data_layer is False) or (x == 'scale' and scale_layer is False):
+        raise ValueError('x cannot use a skipped data_layer/scale_layer')
+    selected = [v for v in (counts_layer, data_layer, scale_layer) if isinstance(v, str)]
     if len(set(selected)) != len(selected):
         raise ValueError('counts/data/scale must select distinct layers')
     if not isinstance(reductions, bool):
@@ -98,12 +101,13 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
     counts_layer : default 'counts'
         Required Seurat layer holding raw counts.
     data_layer : default None
-        Optional Seurat layer imported as normalized data.
+        Seurat normalized layer: ``None`` imports ``'data'`` when present, ``False`` skips it, a
+        name selects that layer. As in ``read_sc_object``.
     scale_layer : default None
-        Optional Seurat layer imported as scaled data.
+        Seurat scaled layer: ``None`` imports ``'scale.data'`` when present, ``False`` skips it, a
+        name selects that layer. As in ``read_sc_object``.
     x : default 'counts'
-        Which imported layer becomes ``X``: ``'counts'``, ``'data'`` or ``'scale'`` (the latter two
-        need the matching layer argument).
+        Which imported layer becomes ``X``: ``'counts'``, ``'data'`` or ``'scale'``.
     reductions : default True
         Bool; import Seurat reductions (a missing ``'umap'`` reduction warns), as in
         ``read_sc_object``.
@@ -1236,12 +1240,23 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
     counts_layer : default None
         Seurat counts layer; ``None`` means ``'counts'``. Seurat only.
     data_layer : default None
-        Seurat normalized-data layer. Seurat only.
+        Seurat normalized layer -> ``layers['data']``. ``None`` imports ``'data'`` when present
+        (registered ``log1p_normalized`` only when the assay's NormalizeData command is
+        LogNormalize and the values equal log1p(counts / total * scale.factor), else ``unknown``);
+        ``False`` skips it; a name selects that layer. Seurat only.
     scale_layer : default None
-        Seurat scaled-data layer. Seurat only.
+        Seurat scaled layer -> ``layers['scaled']`` in the ``scale_data(mask_var=...)`` layout: the
+        scaled features stored for every cell, other features unstored; cells missing from the
+        layer are NaN (features and missing cells in ``uns['sctidy']['import']['scale_data']``).
+        ``None`` imports ``'scale.data'`` when present, ``False`` skips it, a name selects that
+        layer. Seurat only.
     x : default None
         Seurat layer placed in ``X``: ``'counts'``, ``'data'`` or ``'scale'``; ``None`` means
-        ``'counts'``.
+        ``'counts'``. A SCTransform assay is never the counts source: with an SCT DefaultAssay the
+        raw counts come from its RNA (umi) assay, ``assay=<SCT assay>`` raises, and the SCT assay
+        is imported as ``layers['sct_counts']``/``layers['sct_data']`` (genes outside it 0,
+        ``var['sct_modeled']``) and ``obsm['sct_scale_data']`` (missing cells NaN), as written by
+        ``run_sctransform``. Seurat variable features set ``var['highly_variable']``.
     reductions : default None
         Bool; import Seurat reductions; ``None`` means ``True``. Each reduction keeps its
         embeddings in ``obsm['X_<name>']`` and its Seurat key, assay, stdev and ``total.variance``

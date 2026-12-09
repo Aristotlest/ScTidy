@@ -819,9 +819,9 @@ Reads trusted Seurat collections (RDS/RData) sequentially into a dictionary of i
 | `object_names` | `None` | Exact output keys to import, in the requested order; `None` imports all. |
 | `assay` | `None` | Seurat assay to read; `None` uses the object's default assay. |
 | `counts_layer` | `'counts'` | Required Seurat layer holding raw counts. |
-| `data_layer` | `None` | Optional Seurat layer imported as normalized data. |
-| `scale_layer` | `None` | Optional Seurat layer imported as scaled data. |
-| `x` | `'counts'` | Which imported layer becomes `X`: `'counts'`, `'data'` or `'scale'` (the latter two need the matching layer argument). |
+| `data_layer` | `None` | Seurat normalized layer: `None` imports `'data'` when present, `False` skips it, a name selects that layer. As in `read_sc_object`. |
+| `scale_layer` | `None` | Seurat scaled layer: `None` imports `'scale.data'` when present, `False` skips it, a name selects that layer. As in `read_sc_object`. |
+| `x` | `'counts'` | Which imported layer becomes `X`: `'counts'`, `'data'` or `'scale'`. |
 | `reductions` | `True` | Bool; import Seurat reductions (a missing `'umap'` reduction warns), as in `read_sc_object`. |
 | `feature_policy` | `'strict'` | Handling of split count layers: `'strict'` or `'union'`. |
 | `rscript` | `None` | Rscript path; `None` searches `$SCTIDY_RSCRIPT`, `$R_HOME/bin/Rscript`, an Rscript next to the running Python, then `PATH`. |
@@ -972,9 +972,9 @@ Reads one single-cell, spatial or bulk input into one `sctidy_object`. Options t
 | `orientation` | `None` | Matrix orientation: `'features_by_cells'` or `'cells_by_features'` (delimited matrices, explicit MTX, R matrices); for bulk `'genes_by_samples'` (default) or `'samples_by_genes'`. |
 | `metadata_id_column` | `'obs_id'` | Cell ID column in `metadata_file`. |
 | `counts_layer` | `None` | Seurat counts layer; `None` means `'counts'`. Seurat only. |
-| `data_layer` | `None` | Seurat normalized-data layer. Seurat only. |
-| `scale_layer` | `None` | Seurat scaled-data layer. Seurat only. |
-| `x` | `None` | Seurat layer placed in `X`: `'counts'`, `'data'` or `'scale'`; `None` means `'counts'`. |
+| `data_layer` | `None` | Seurat normalized layer -> `layers['data']`. `None` imports `'data'` when present (registered `log1p_normalized` only when the assay's NormalizeData command is LogNormalize and the values equal log1p(counts / total * scale.factor), else `unknown`); `False` skips it; a name selects that layer. Seurat only. |
+| `scale_layer` | `None` | Seurat scaled layer -> `layers['scaled']` in the `scale_data(mask_var=...)` layout: the scaled features stored for every cell, other features unstored; cells missing from the layer are NaN (features and missing cells in `uns['sctidy']['import']['scale_data']`). `None` imports `'scale.data'` when present, `False` skips it, a name selects that layer. Seurat only. |
+| `x` | `None` | Seurat layer placed in `X`: `'counts'`, `'data'` or `'scale'`; `None` means `'counts'`. A SCTransform assay is never the counts source: with an SCT DefaultAssay the raw counts come from its RNA (umi) assay, `assay=<SCT assay>` raises, and the SCT assay is imported as `layers['sct_counts']`/`layers['sct_data']` (genes outside it 0, `var['sct_modeled']`) and `obsm['sct_scale_data']` (missing cells NaN), as written by `run_sctransform`. Seurat variable features set `var['highly_variable']`. |
 | `reductions` | `None` | Bool; import Seurat reductions; `None` means `True`. Each reduction keeps its embeddings in `obsm['X_<name>']` and its Seurat key, assay, stdev and `total.variance` in `uns['sctidy']['reductions'][<name>]`; feature loadings (and projected loadings) go to `varm['PCs']`/`varm['PCs_projected']` for `pca` and `varm[<name>]` otherwise, zero for features the reduction did not use (listed in `loadings_features`). Seurat graphs are always imported into `obsp` under their Seurat names (e.g. `RNA_snn`, `RNA_nn`); variable features and the command log go to `uns['sctidy']['import']`. |
 | `feature_policy` | `None` | Seurat split-count feature handling: `'strict'` or `'union'`; `None` means `'strict'`. |
 | `value_type` | `None` | Required for `data_type='bulk'`: `'counts'`, `'tpm'`, `'fpkm'`, `'protein'` or `'log_expression'`. |

@@ -63,6 +63,47 @@ def _read_dense(path):
     return np.ascontiguousarray(x.reshape((nrow, ncol), order='F').astype(np.float64, copy=False))
 
 
+def _strings(values):
+    """JSON string vector -> str array (also when empty, so it writes to h5ad)."""
+    return np.asarray([str(_one(v)) for v in values or []], dtype=str)
+
+
+def _cells_block(path, spec, obs_names, var_names, what):
+    """Dense features x covered-cells transfer -> (cells x features block, feature positions,
+    missing cells). Cells absent from the source matrix are NaN: unknown, never zero."""
+    values = _read_dense(path)
+    feats, cells = _strings(spec['features']), _strings(spec['cells'])
+    cols, rows = var_names.get_indexer(feats), obs_names.get_indexer(cells)
+    if values.shape != (len(feats), len(cells)) or (cols < 0).any() or (rows < 0).any():
+        raise ValueError(f'{what} axes do not match the imported features/cells')
+    block = np.full((len(obs_names), len(feats)), np.nan)
+    block[rows] = values.T
+    missing = np.ones(len(obs_names), dtype=bool)
+    missing[rows] = False
+    return block, cols, feats, np.asarray(obs_names[missing], dtype=str)
+
+
+def _on_full_features(part, cols, n_vars):
+    """Cells x subset-features CSR -> the same values on all features; absent features are
+    unstored zeros. Stored entries (explicit zeros included) keep their exact values."""
+    full = sparse.csr_matrix((part.data, cols[part.indices].astype(part.indices.dtype), part.indptr),
+                             shape=(part.shape[0], n_vars))
+    full.sort_indices()
+    return full
+
+
+def _is_lognormalized(data, counts, scale_factor):
+    """True when data == log1p(counts / cell total * scale_factor), Seurat LogNormalize."""
+    counts = sparse.csr_matrix(counts, dtype=np.float64)
+    total = np.asarray(counts.sum(axis=1)).ravel()
+    factor = np.zeros_like(total)
+    factor[total > 0] = scale_factor / total[total > 0]
+    expected = sparse.csr_matrix(sparse.diags(factor) @ counts)
+    expected.data = np.log1p(expected.data)
+    diff = expected - sparse.csr_matrix(data, dtype=np.float64)
+    return bool(np.isfinite(diff.data).all() and (diff.nnz == 0 or np.abs(diff.data).max() <= 1e-9))
+
+
 def _metadata(specs, index):
     frame = pd.DataFrame(index=pd.Index(index))
     for col in (specs or {}).values():
@@ -313,6 +354,88 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
             if spec['rows'] != xs['rows'] or spec['cols'] != xs['cols']: raise ValueError('Layer axes differ')
             obj.layers[name] = matrix(spec)
             sources['layer:' + name] = {'kind': kind(spec), 'location': 'layer', 'key': name, 'id': 'layer:' + name}
+        extra = {}
+        notes = m.setdefault('warnings', [])
+        if not isinstance(notes, list):
+            notes = m['warnings'] = [notes]
+        lognorm = (m.get('layers') or {}).get('data', {}).get('lognormalize')
+        if lognorm:
+            # Seurat NormalizeData(LogNormalize) is natural log1p of counts scaled to scale.factor;
+            # registered only when the values reproduce it, so consumers needing log1p data can trust it.
+            sf = float(_one(lognorm['scale_factor']))
+            if _is_lognormalized(obj.layers['data'], obj.layers['counts'], sf):
+                entry = {'kind': 'log1p_normalized', 'operation': 'Seurat NormalizeData(LogNormalize)',
+                         'command': _one(lognorm['command']), 'target_sum': sf}
+                sources['layer:data'].update(entry)
+                if _one(m.get('x_role')) == 'data':
+                    sources['X'].update(entry)
+            else:
+                notes.append(f"{_one(lognorm['command'])} records LogNormalize, but layer data is not "
+                             'log1p(counts / total * scale.factor); registered as kind unknown')
+        scale = m.get('scale')
+        if scale:
+            from sctidy.single_cell import _csr_selected
+            # Same layout as scTidy scale_data(mask_var=...): the scaled features stored for every
+            # cell, the others unstored; cells missing from scale.data are NaN.
+            block, cols, feats, missing = _cells_block(Path(tmp) / _one(scale['file']), scale,
+                                                       obj.obs_names, obj.var_names, 'scale.data')
+            order = np.argsort(cols, kind='stable')
+            obj.layers['scaled'] = _csr_selected(block[:, order], cols[order], obj.n_vars)
+            sources['layer:scaled'] = {'kind': 'unknown', 'location': 'layer', 'key': 'scaled',
+                                       'id': 'layer:scaled', 'origin': _one(scale['source']),
+                                       'layer_format': 'csr_selected'}
+            extra['scale_data'] = {'layer': 'scaled', 'source': _one(scale['source']),
+                                   'layer_format': 'csr_selected', 'features': feats,
+                                   'missing_cells': missing, 'missing_value': 'NaN'}
+            if len(missing):
+                notes.append(f"scale.data lacks {len(missing)} cells; their rows in layers['scaled'] are NaN")
+            if _one(m.get('x_role')) == 'scale':
+                obj.X = obj.layers['scaled'].copy()
+                sources['X'] = {'kind': 'unknown', 'location': 'X', 'id': 'X', 'origin': _one(scale['source']),
+                                'layer_format': 'csr_selected'}
+        sct = m.get('sct')
+        if sct:
+            # As written by scTidy run_sctransform: sct_counts/sct_data on the full feature axis with
+            # genes outside the SCT assay (not modelled) zero, var['sct_modeled'], obsm['sct_scale_data'].
+            feats = _strings(sct['features'])
+            cols = obj.var_names.get_indexer(feats)
+            if (cols < 0).any():
+                raise ValueError('SCT features are not all in the imported assay')
+            assay = _one(sct['assay'])
+            for part, what in (('counts', 'corrected counts'), ('data', 'log1p of the corrected counts')):
+                values = _read_csc(Path(tmp) / _one(sct[part]))
+                if values.shape != (obj.n_obs, len(feats)):
+                    raise ValueError(f'SCT {part} axes do not match the imported cells')
+                key = 'sct_' + part
+                obj.layers[key] = _on_full_features(values, cols, obj.n_vars)
+                sources['layer:' + key] = {'kind': 'unknown', 'location': 'layer', 'key': key, 'id': 'layer:' + key,
+                                           'origin': f'SCTransform assay {assay} {part} ({what})'}
+            if 'sct_modeled' in obj.var:
+                raise ValueError("feature metadata already has a 'sct_modeled' column")
+            modeled = np.zeros(obj.n_vars, dtype=bool)
+            modeled[cols] = True
+            obj.var['sct_modeled'] = modeled
+            extra['sct'] = {'assay': assay, 'umi_assay': _one(sct['umi_assay']),
+                            'layers': {'counts': 'sct_counts', 'data': 'sct_data'},
+                            'features': feats, 'variable_features': _strings(sct.get('variable_features')),
+                            'zero_filled': "features outside the SCT assay are 0 in sct_counts/sct_data; "
+                                           "var['sct_modeled'] marks the SCT features"}
+            if sct.get('scale'):
+                block, _, sfeats, missing = _cells_block(Path(tmp) / _one(sct['scale']['file']), sct['scale'],
+                                                         obj.obs_names, obj.var_names, 'SCT scale.data')
+                obj.obsm['sct_scale_data'] = block
+                extra['sct'].update(scale_data_key='sct_scale_data', scale_data_features=sfeats,
+                                    scale_data_missing_cells=missing, missing_value='NaN')
+        variable = _strings(m.get('variable_features'))
+        if len(variable):
+            if 'highly_variable' in obj.var:
+                notes.append("feature metadata already has 'highly_variable'; Seurat variable features "
+                             "are kept in uns['sctidy']['import']['variable_features'] only")
+            elif obj.var_names.get_indexer(variable).min() < 0:
+                notes.append('Seurat variable features are not all in the imported assay; '
+                             "var['highly_variable'] not set")
+            else:
+                obj.var['highly_variable'] = obj.var_names.isin(variable)
         reductions = {}
         for name, spec in (m.get('reductions') or {}).items():
             key = 'X_' + name
@@ -388,7 +511,8 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
             report['commands'] = pd.DataFrame([{k: _one(c[k]) for k in ('name', 'time_stamp', 'assay_used',
                                                                          'call_string', 'params_json')}
                                                for c in m['commands']])
-        report.update(retained={'layers': list(obj.layers), 'obsm': list(obj.obsm), 'varm': list(obj.varm), 'obsp': list(obj.obsp), 'obs': list(obs), 'var': list(var)}, dropped=m.get('dropped', []), warnings=m.get('warnings', []))
+        report.update(extra)
+        report.update(retained={'layers': list(obj.layers), 'obsm': list(obj.obsm), 'varm': list(obj.varm), 'obsp': list(obj.obsp), 'obs': list(obs), 'var': list(obj.var)}, dropped=m.get('dropped', []), warnings=m.get('warnings', []))
         defaults = {'source': 'X'}
         if 'active_ident' in m:
             ident = _one(m['active_ident']); report['active_ident'] = ident

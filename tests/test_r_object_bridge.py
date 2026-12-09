@@ -309,6 +309,90 @@ def test_seurat_reduction_state_and_graphs_are_bit_exact(tmp_path):
     assert not c.obsm and not c.varm and set(c.obsp) == {'RNA_nn', 'RNA_snn'}
 
 
+def test_seurat_full_import_with_sct_and_partial_scale_data(tmp_path):
+    """Default import: RNA counts/data/scale.data plus the SCTransform assay, against R bit for bit."""
+    code = r'''
+    suppressPackageStartupMessages({library(Seurat); library(Matrix)})
+    d <- commandArgs(TRUE)[1]; set.seed(5)
+    m <- Matrix(rpois(120*90, 1.5), 120, 90, sparse=TRUE, dimnames=list(paste0('g', 1:120), paste0('c', 1:90)))
+    m[119:120, ] <- 0; m[119:120, 1:2] <- 1                 # too rare for SCTransform (min_cells = 5)
+    s <- CreateSeuratObject(m); s <- NormalizeData(s, verbose=FALSE)
+    s <- FindVariableFeatures(s, nfeatures=40, verbose=FALSE); s <- ScaleData(s, verbose=FALSE)
+    sd <- LayerData(s, 'scale.data'); LayerData(s[['RNA']], layer='scale.data') <- sd[, -c(2, 50, 90)]
+    s <- suppressWarnings(SCTransform(s, verbose=FALSE, variable.features.n=30))
+    s@assays$SCT@scale.data <- s@assays$SCT@scale.data[, -7]   # one cell missing from SCT scale.data
+    saveRDS(s, file.path(d, 'sct.rds'))
+    t <- s; DefaultAssay(t) <- 'RNA'; LayerData(t[['RNA']], layer='data')[3, 4] <- 9
+    saveRDS(t, file.path(d, 'tampered.rds'))
+    w <- function(x, n) writeBin(as.vector(as.matrix(x)), file.path(d, n), size=8L, endian='little')
+    w(LayerData(s[['RNA']], 'data'), 'rna.data'); w(LayerData(s[['RNA']], 'scale.data'), 'rna.scale')
+    w(s@assays$SCT@counts, 'sct.counts'); w(s@assays$SCT@data, 'sct.data'); w(s@assays$SCT@scale.data, 'sct.scale')
+    writeLines(colnames(s), file.path(d, 'cells'))
+    writeLines(rownames(LayerData(s[['RNA']], 'scale.data')), file.path(d, 'rna.scale.features'))
+    writeLines(colnames(LayerData(s[['RNA']], 'scale.data')), file.path(d, 'rna.scale.cells'))
+    writeLines(rownames(s@assays$SCT@counts), file.path(d, 'sct.features'))
+    writeLines(rownames(s@assays$SCT@scale.data), file.path(d, 'sct.scale.features'))
+    writeLines(colnames(s@assays$SCT@scale.data), file.path(d, 'sct.scale.cells'))
+    writeLines(VariableFeatures(s[['RNA']]), file.path(d, 'rna.vf')); writeLines(DefaultAssay(s), file.path(d, 'default'))
+    '''
+    script = tmp_path / 'make.R'; script.write_text(code)
+    result = subprocess.run([R, '--vanilla', str(script), str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    words = lambda name: (tmp_path / name).read_text().split()
+    dump = lambda name, shape: np.fromfile(tmp_path / name, dtype='<f8').reshape(shape, order='F')
+    def same_bits(x, y):
+        assert x.shape == y.shape
+        np.testing.assert_array_equal(np.ascontiguousarray(x).view(np.uint64), np.ascontiguousarray(y).view(np.uint64))
+    assert words('default') == ['SCT']
+    with pytest.warns(UserWarning, match='raw counts are read from assay RNA'):
+        a = read_sc_object(tmp_path / 'sct.rds', rscript=R).adata
+    cells, n, g = words('cells'), *a.shape
+    assert list(a.obs_names) == cells and g == 120
+    assert list(a.layers) == ['counts', 'data', 'scaled', 'sct_counts', 'sct_data']
+    report, sources = a.uns['sctidy']['import'], a.uns['sctidy']['sources']
+    assert report['assay'] == 'RNA' and sources['X']['kind'] == 'counts' and report['unconverted_assays'] == []
+    # RNA data: LogNormalize command + values -> log1p_normalized.
+    same_bits(a.layers['data'].toarray(), dump('rna.data', (g, n)).T)
+    assert sources['layer:data']['kind'] == 'log1p_normalized' and sources['layer:data']['target_sum'] == 1e4
+    # RNA scale.data: 40 variable features x 87 cells; the 3 missing cells are NaN, never 0.
+    feats, scells = words('rna.scale.features'), words('rna.scale.cells')
+    cols, rows = a.var_names.get_indexer(feats), a.obs_names.get_indexer(scells)
+    scaled = a.layers['scaled'].toarray()
+    same_bits(scaled[np.ix_(rows, cols)], dump('rna.scale', (len(feats), len(scells))).T)
+    missing = sorted(set(cells) - set(scells))
+    assert np.isnan(scaled[np.ix_(a.obs_names.get_indexer(missing), cols)]).all()
+    assert a.layers['scaled'].nnz == n * len(feats) and not scaled[:, np.setdiff1d(np.arange(g), cols)].any()
+    assert list(report['scale_data']['features']) == feats and sorted(report['scale_data']['missing_cells']) == missing
+    assert set(a.var_names[a.var['highly_variable']]) == set(words('rna.vf')) and len(words('rna.vf')) == 40
+    # SCT: modelled genes only, zero elsewhere; corrected counts never replace the raw counts.
+    sfeats = words('sct.features')
+    scols = a.var_names.get_indexer(sfeats)
+    assert len(sfeats) == 118 and not a.var.loc[['g119', 'g120'], 'sct_modeled'].any()
+    np.testing.assert_array_equal(a.var['sct_modeled'].to_numpy(), np.isin(np.arange(g), scols))
+    for key, name in (('sct_counts', 'sct.counts'), ('sct_data', 'sct.data')):
+        full = a.layers[key].toarray()
+        same_bits(full[:, scols], dump(name, (len(sfeats), n)).T)
+        assert not a.layers[key][:, a.var_names.get_indexer(['g119', 'g120'])].nnz
+    assert sources['layer:sct_counts']['kind'] == 'unknown' and sources['layer:sct_data']['kind'] == 'unknown'
+    xfeats, xcells = words('sct.scale.features'), words('sct.scale.cells')
+    block = a.obsm['sct_scale_data']
+    same_bits(block[a.obs_names.get_indexer(xcells)], dump('sct.scale', (len(xfeats), len(xcells))).T)
+    assert np.isnan(block[a.obs_names.get_loc('c7')]).all() and len(xcells) == n - 1
+    assert list(report['sct']['scale_data_features']) == xfeats and list(report['sct']['scale_data_missing_cells']) == ['c7']
+    sctidy_object(a).validate(strict=True)
+    a.write_h5ad(tmp_path / 'rt.h5ad'); b = ad.read_h5ad(tmp_path / 'rt.h5ad')
+    same_bits(b.layers['scaled'].toarray(), scaled); same_bits(b.obsm['sct_scale_data'], block)
+    same_bits(b.layers['sct_counts'].toarray(), a.layers['sct_counts'].toarray())
+    # Tampered data keeps kind unknown; the SCT assay itself cannot be the raw-count assay.
+    with pytest.warns(UserWarning, match='registered as kind unknown'):
+        t = read_sc_object(tmp_path / 'tampered.rds', rscript=R).adata
+    assert t.uns['sctidy']['sources']['layer:data']['kind'] == 'unknown'
+    with pytest.raises(RuntimeError, match='SCTransform assay'):
+        read_sc_object(tmp_path / 'sct.rds', assay='SCT', rscript=R)
+    x = read_sc_object(tmp_path / 'sct.rds', x='scale', rscript=R).adata
+    same_bits(x.X.toarray(), scaled)
+
+
 def test_binary_matrix_reader_rejects_corrupt_files(tmp_path):
     def write(name, head, p, i, x, tail=b''):
         path = tmp_path / name
