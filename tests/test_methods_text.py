@@ -203,7 +203,7 @@ def test_plumbing_parameters_are_omitted_but_kept_in_history():
                                              method='scanpy', resolutions=[0.5]),
                               'defaults': {'random_seed': 0}, 'versions': {}}])
     body = text.split('\nReferences\n')[0]
-    assert "with resolutions=[0.5], random_seed=0 and method='scanpy'." in body
+    assert "with cluster_method='leiden', resolutions=[0.5], random_seed=0 and method='scanpy'." in body
     assert not any(f'{name}=' in body for name in PLUMBING)
     fallback = registry.compose([{'function': 'other', 'params': params, 'versions': {}}])
     assert 'The scTidy function other was applied with resolution=0.5.' in fallback
@@ -403,8 +403,30 @@ def test_rendered_parameters_use_one_literal_style():
     body, _ = _one('build_neighbors', {'method': 'seurat', 'dims': 30},
                    {'prune_snn': 0.06666666666666667, 'n_neighbors': 20})
     assert 'dims=30, n_neighbors=20, prune_snn=0.0666667' in body
+    # Route defaults recorded as None are stated with the value that ran.
+    body, _ = _one('build_neighbors', {'method': 'seurat', 'dims': 30, 'n_neighbors': 20},
+                   {'prune_snn': None, 'random_seed': None})
+    assert "dims=30, n_neighbors=20, prune_snn=0.0666667 and method='seurat'" in body
+    body, _ = _one('find_clusters', {'method': 'seurat', 'resolutions': [0.5], 'random_seed': 1},
+                   {'cluster_method': None})
+    assert "cluster_method='louvain', resolutions=[0.5], random_seed=1 and method='seurat'" in body
+    body, _ = _one('find_clusters', {'method': 'scanpy'}, {'cluster_method': None, 'resolutions': None})
+    assert "cluster_method='leiden', resolutions=1" in body
+    body, _ = _one('build_neighbors', {'method': 'scanpy', 'reduction': 'pca'},
+                   {'n_neighbors': None, 'random_seed': None})
+    assert "reduction='pca', n_neighbors=15, random_seed=0 and method='scanpy'" in body
     for token in ('true', 'false', 'null', '"'):
         assert token not in body
+
+
+def test_route_defaults_match_the_functions():
+    from sctidy import dimensionality
+    defaults = registry.ROUTE_DEFAULTS
+    for category, route in (('neighbours', 'scanpy'), ('snn', 'seurat')):
+        assert defaults[category]['n_neighbors'] == dimensionality._NEIGHBOR_DEFAULTS[route][0]
+    for category, route in (('leiden', 'scanpy'), ('snn_clusters', 'seurat')):
+        method, _, resolution = dimensionality._CLUSTER_DEFAULTS[route]
+        assert (defaults[category]['cluster_method'], defaults[category]['resolutions']) == (method, resolution)
 
 
 def test_scdblfinder_and_seurat_reference_strings():

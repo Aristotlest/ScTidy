@@ -386,6 +386,13 @@ CATEGORY = {name: category for category, names in _MEMBERS.items() for name in n
 # Functions shared by the Scanpy and Seurat routes: method -> category.
 ROUTED = {'build_neighbors': {'scanpy': 'neighbours', 'seurat': 'snn'},
           'find_clusters': {'scanpy': 'leiden', 'seurat': 'snn_clusters'}}
+# Route-dependent defaults: build_neighbors/find_clusters record None for these and resolve
+# them by route (dimensionality._NEIGHBOR_DEFAULTS/_CLUSTER_DEFAULTS); the Methods text states
+# the value that ran.
+ROUTE_DEFAULTS = {'neighbours': {'n_neighbors': 15, 'random_seed': 0},
+                  'snn': {'n_neighbors': 20, 'prune_snn': 1 / 15},
+                  'leiden': {'cluster_method': 'leiden', 'resolutions': 1.0},
+                  'snn_clusters': {'cluster_method': 'louvain', 'resolutions': 0.8}}
 
 # category -> key methodological parameters, always stated with their effective
 # value (explicit, else the recorded default) when the step's function has them.
@@ -813,6 +820,11 @@ def compose(entries):
         elif category == 'milo_da' and _milo_edger(effective):
             keys = MILO_DA_EDGER_KEYS
             defaults = {k: v for k, v in defaults.items() if k not in ('reml', 'max_iter', 'tol')}
+        for name, value in ROUTE_DEFAULTS.get(category, {}).items():
+            if name in params and params[name] is None:
+                params = {**params, name: value}
+            elif name not in params and defaults.get(name) is None:
+                defaults = {**defaults, name: value}
         if category == 'sample_import' and effective.get('platform') == '10x_chromium':
             # min_cells/min_features None: 3/200 for the filtered matrix, 0 for the raw one
             raw = effective.get('matrix') == 'raw'
