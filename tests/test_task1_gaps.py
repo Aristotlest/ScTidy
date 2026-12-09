@@ -495,7 +495,7 @@ class EndToEndTests(unittest.TestCase):
             retained = filter_flagged_cells(flagged, sample_column='sample')
             normalized = normalize_log1p(retained, source='layer:counts', layer='lognorm')
             low = mark_low_expression(normalized, source='layer:counts', min_cells=5)
-            hvg = select_highly_variable(low, source='layer:lognorm', flavor='seurat',
+            hvg = select_highly_variable(low, source='layer:lognorm', flavor='scanpy',
                                          n_top_genes=20)
             scaled = scale_data(hvg, source='layer:lognorm', allow_dense=True,
                                 max_dense_bytes=1_000_000_000)

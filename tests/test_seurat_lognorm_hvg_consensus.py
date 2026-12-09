@@ -49,14 +49,14 @@ def test_seurat_lognormalize_is_bitwise_seurat_601():
     assert a.uns['sctidy']['scanpy_workflow']['normalize_log1p']['flavor'] == 'seurat'
 
 
-def test_scanpy_flavor_default_unchanged_and_close():
+def test_seurat_flavor_is_the_default_and_close_to_scanpy():
     a = _cc_counts()
     default = w.normalize_log1p(a, source='layer:counts')
-    explicit = w.normalize_log1p(a, source='layer:counts', flavor='scanpy')
-    seurat = w.normalize_log1p(a, source='layer:counts', flavor='seurat')
-    assert default.uns['sctidy']['scanpy_workflow']['normalize_log1p']['flavor'] == 'scanpy'
+    explicit = w.normalize_log1p(a, source='layer:counts', flavor='seurat')
+    scanpy = w.normalize_log1p(a, source='layer:counts', flavor='scanpy')
+    assert default.uns['sctidy']['scanpy_workflow']['normalize_log1p']['flavor'] == 'seurat'
     assert (default.layers['lognorm'] != explicit.layers['lognorm']).nnz == 0
-    np.testing.assert_allclose(default.layers['lognorm'].toarray(), seurat.layers['lognorm'].toarray(),
+    np.testing.assert_allclose(default.layers['lognorm'].toarray(), scanpy.layers['lognorm'].toarray(),
                                rtol=1e-14, atol=0)
 
 
@@ -152,9 +152,9 @@ def test_public_lognormalize_fused_equals_general_and_leaves_counts_untouched(mo
     assert _bits_equal(got, ref)
 
 
-def test_hvg_seurat_v3_leaves_noncanonical_counts_untouched():
+def test_hvg_seurat_vst_leaves_noncanonical_counts_untouched():
     a = _vst_adata()
-    ref = w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=200)
+    ref = w.select_highly_variable(a, source='layer:counts', flavor='seurat', n_top_genes=200)
     m = sparse.csr_matrix(a.layers['counts'], copy=True)
     for i in range(m.shape[0]):                       # reverse the stored order inside every cell
         s, e = m.indptr[i], m.indptr[i + 1]
@@ -162,7 +162,7 @@ def test_hvg_seurat_v3_leaves_noncanonical_counts_untouched():
     m.has_sorted_indices = False
     a.layers['counts'] = m
     before = m.copy()
-    got = w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=200)
+    got = w.select_highly_variable(a, source='layer:counts', flavor='seurat', n_top_genes=200)
     assert _bits_equal(a.layers['counts'], before) and not a.layers['counts'].has_sorted_indices
     pd.testing.assert_frame_equal(got.var, ref.var)
 
@@ -208,7 +208,7 @@ def test_consensus_rule_reproduces_seurat_order_from_seurat_ranks():
 
 def test_batch_combine_seurat_matches_seurat_consensus():
     layers, consensus = _split_oracle()
-    a = w.select_highly_variable(_vst_adata(), source='layer:counts', flavor='seurat_v3', n_top_genes=200,
+    a = w.select_highly_variable(_vst_adata(), source='layer:counts', flavor='seurat', n_top_genes=200,
                                  batch_column='sample', batch_combine='seurat')
     var = a.var
     assert set(var.index[var['highly_variable']]) == set(consensus)
@@ -229,12 +229,21 @@ def test_batch_combine_seurat_matches_seurat_consensus():
 def test_batch_combine_validation_and_default():
     a = _vst_adata()
     with pytest.raises(ValueError, match='batch_combine'):
-        w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=50,
+        w.select_highly_variable(a, source='layer:counts', flavor='seurat', n_top_genes=50,
                                  batch_column='sample', batch_combine='union')
-    with pytest.raises(ValueError, match='requires'):
-        w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=50, batch_combine='seurat')
-    b = w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=50, batch_column='sample')
-    assert b.uns['hvg']['batch_combine'] == 'scanpy'
+    a.layers['lognorm'] = w.normalize_log1p(a, source='layer:counts').layers['lognorm']
+    with pytest.raises(ValueError, match="requires flavor='seurat'"):
+        w.select_highly_variable(a, source='layer:lognorm', flavor='scanpy', n_top_genes=50,
+                                 batch_column='sample')
+    with pytest.raises(ValueError, match="flavor='seurat_v3' was renamed"):
+        w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=50)
+    # Defaults: flavor='seurat' (vst) and batch_combine='seurat' (consensus, needs batch_column).
+    b = w.select_highly_variable(a, source='layer:counts', n_top_genes=50, batch_column='sample')
+    assert b.uns['hvg']['batch_combine'] == 'seurat' and b.uns['hvg']['flavor'] == 'seurat'
+    assert b.uns['hvg']['scanpy_flavor'] == 'seurat_v3'
+    single = w.select_highly_variable(a, source='layer:counts', n_top_genes=50)
+    plain = w.select_highly_variable(a, source='layer:counts', n_top_genes=50, batch_combine='scanpy')
+    pd.testing.assert_frame_equal(single.var, plain.var)
 
 
 def test_presto_pvalues_below_double_underflow_keep_order():

@@ -92,7 +92,7 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | SoupX `load10X` + `autoEstCont` + `adjustCounts` | `filtered.remove_ambient_rna(raw)` | `raw = st.find_sample_paths("data", platform="10x_chromium", matrix="raw").load_samples(platform="10x_chromium", matrix="raw")` |
 | `merge(x, y = list(...), add.cell.ids = names)` + `JoinLayers` | inside `st.run_samples_integration(samples, ...)` | union of genes; cells `<sample>_<barcode>` |
 | `NormalizeData()` | `st.normalize_log1p(obj, source="layer:counts", flavor="seurat")` | `layers["lognorm"]` |
-| `FindVariableFeatures(nfeatures = 2000)` | `st.select_highly_variable(obj, source="layer:counts", flavor="seurat_v3", n_top_genes=2000)` | `var["highly_variable"]` |
+| `FindVariableFeatures(nfeatures = 2000)` | `st.select_highly_variable(obj, source="layer:counts", flavor="seurat", n_top_genes=2000)` | `var["highly_variable"]` |
 | `CellCycleScoring()` | `obj.score_cell_cycle(source="layer:lognorm")` | `S_Score`, `G2M_Score`, `Phase` |
 | `ScaleData(vars.to.regress = "percent.mt")` | `st.scale_data(obj, source="layer:lognorm", flavor="seurat", mask_var="highly_variable", vars_to_regress=["pct_mt"])` | `layers["scaled"]` |
 | `SCTransform()` | `st.run_sctransform(obj, source="layer:counts")` | |

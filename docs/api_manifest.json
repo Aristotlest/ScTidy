@@ -6,6 +6,8 @@
       "data_type_of": "data",
       "require_single_cell": "data, function",
       "single_cell_only": "function",
+      "require_cells": "data, function",
+      "cells_only": "function",
       "accepts_sctidy_object": "function",
       "format_resolution": "resolution",
       "cluster_column": "source, algorithm, resolution, prefix=None",
@@ -42,6 +44,8 @@
       "data_type_of": "data_type_of(data)",
       "require_single_cell": "require_single_cell(data, function)",
       "single_cell_only": "single_cell_only(function)",
+      "require_cells": "require_cells(data, function)",
+      "cells_only": "cells_only(function)",
       "accepts_sctidy_object": "accepts_sctidy_object(function)",
       "format_resolution": "format_resolution(resolution)",
       "cluster_column": "cluster_column(source, algorithm, resolution, prefix=None)",
@@ -2276,8 +2280,8 @@
     "public": {
       "run_pca": "data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
       "run_scanpy_umap": "data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
-      "build_neighbors": "data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
-      "find_clusters": "data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
+      "build_neighbors": "data, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+      "find_clusters": "data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
       "run_diffusion_map": "data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False"
     },
     "private": [
@@ -2354,8 +2358,8 @@
     "top_level_functions": {
       "run_pca": "run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)",
       "run_scanpy_umap": "run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)",
-      "build_neighbors": "build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)",
-      "find_clusters": "find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)",
+      "build_neighbors": "build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)",
+      "find_clusters": "find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)",
       "run_diffusion_map": "run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)"
     }
   },
@@ -4644,6 +4648,9 @@
       "_decontx_arguments"
     ],
     "internal_from_imports": {
+      "_api_utils": [
+        "require_cells"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -5398,6 +5405,8 @@
     ],
     "internal_from_imports": {
       "_api_utils": [
+        "cells_only",
+        "require_cells",
         "single_cell_only"
       ],
       "_boundary": [
@@ -7307,7 +7316,7 @@
   "sc_subcluster": {
     "public": {
       "find_subclusters": "data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42",
-      "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat'",
+      "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy'",
       "run_subcluster_workflow": "data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters"
     },
     "private": [
@@ -7347,7 +7356,7 @@
     },
     "top_level_functions": {
       "find_subclusters": "find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)",
-      "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')",
+      "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy')",
       "run_subcluster_workflow": "run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)"
     }
   },
@@ -7498,15 +7507,15 @@
           "get_history": "self",
           "tidy_records": "self, path=None, *, keys=None",
           "methods_text": "self",
-          "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
+          "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False",
           "mark_low_expression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-          "select_highly_variable": "self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False",
-          "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
+          "select_highly_variable": "self, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False",
+          "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False",
           "add_module_score": "self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "score_cell_cycle": "self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "run_pca": "self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
-          "build_neighbors": "self, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
-          "find_clusters": "self, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
+          "build_neighbors": "self, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+          "find_clusters": "self, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
           "run_scanpy_umap": "self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
           "plot_embedding": "self, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None",
           "plot_feature": "self, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None",
@@ -7927,10 +7936,10 @@
   },
   "scanpy_workflow": {
     "public": {
-      "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
+      "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False",
       "mark_low_expression": "data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
-      "select_highly_variable": "data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False"
+      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False",
+      "select_highly_variable": "data, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False"
     },
     "private": [
       "_bool",
@@ -7984,10 +7993,10 @@
       ]
     },
     "top_level_functions": {
-      "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)",
+      "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False)",
       "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
-      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)",
-      "select_highly_variable": "select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)"
+      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False)",
+      "select_highly_variable": "select_highly_variable(data, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False)"
     }
   },
   "session_io": {

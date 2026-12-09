@@ -17,7 +17,7 @@ from sctidy.sample_analysis import _counts
 from sctidy.sc_features import _memory_only
 from sctidy.sc_qc import _source_name, _registry as _qc_registry
 from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata
-from sctidy._api_utils import single_cell_only
+from sctidy._api_utils import cells_only, require_cells, single_cell_only
 from sctidy._boundary import sctidy_io
 from sctidy._threads import require_single_thread, single_threaded
 
@@ -96,6 +96,7 @@ def _column(a, name, option):
 @sctidy_io
 @single_threaded
 @single_cell_only
+@cells_only
 def run_scrublet(data, *, source, library_column, n_prin_comps=30,
                  n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1,
                  threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False):
@@ -294,6 +295,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
 @sctidy_io
 @single_threaded
 @single_cell_only
+@cells_only
 def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
                     cluster_column=None, n_features=1352, n_components=20,
                     n_artificial=None, n_iter=3, min_cells=30, random_seed=42,
@@ -705,5 +707,8 @@ def remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='
     if isinstance(data, Mapping):
         if not data:
             raise ValueError('data mapping is empty')
+        for obj in data.values():  # check every sample before scoring any
+            require_cells(obj, 'remove_doublets_scdblfinder')
         return {name: one(obj, f'sample {name!r}') for name, obj in data.items()}
+    require_cells(data, 'remove_doublets_scdblfinder')
     return one(data, 'data')

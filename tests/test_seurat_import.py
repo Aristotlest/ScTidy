@@ -426,7 +426,7 @@ for line in sys.stdin:
 def test_missing_dependency(fixtures, tmp_path):
     exe, log = fake_rscript(tmp_path, PROBE_OK, 'error\t"Missing R dependency: SeuratObject"\n')
     with pytest.raises(RuntimeError, match='R object import failed: Missing R dependency: SeuratObject'):
-        read_sc_object(fixtures / 'v5.rds', rscript=exe)
+        read_sc_object(fixtures / 'v5.rds', rscript=exe, cache_h5ad=False)
     request = json.loads(log.read_text().splitlines()[0])
     assert request[0] == str((fixtures / 'v5.rds').resolve()) and json.loads(request[-1])['counts'] == 'counts'
 
@@ -435,5 +435,5 @@ def test_missing_dependency(fixtures, tmp_path):
 def test_missing_seuratobject_is_reported_before_conversion(fixtures, tmp_path):
     exe, log = fake_rscript(tmp_path, PROBE_OK.replace('SeuratObject\tTRUE', 'SeuratObject\tFALSE'), 'done\n')
     with pytest.raises(RuntimeError, match=r"needs the R package\(s\) \['SeuratObject'\]"):
-        read_sc_object(fixtures / 'v5.rds', rscript=exe)
+        read_sc_object(fixtures / 'v5.rds', rscript=exe, cache_h5ad=False)
     assert log.read_text().splitlines() == ['quit']        # no conversion was requested

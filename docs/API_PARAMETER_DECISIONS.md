@@ -624,8 +624,8 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 ### `build_neighbors` and `find_clusters` serve both routes; `calculate_scanpy_qc` removed (2026-12-09, user request)
 
-- Rule: a step that both routes have gets one public function with a required `method`
-  (`'scanpy'` or `'seurat'`, no default). `build_neighbors(method=)` replaces the former
+- Rule: a step that both routes have gets one public function with a `method` argument
+  (`'scanpy'` or `'seurat'`; since the 2026-12-09 entry above it defaults to `'seurat'`). `build_neighbors(method=)` replaces the former
   `build_neighbors` (Scanpy) and `build_snn_graph` (Seurat `FindNeighbors`);
   `find_clusters(method=, cluster_method=)` replaces `cluster_leiden`, `cluster_louvain`,
   `cluster_leiden_multiresolution` (Scanpy) and `find_snn_clusters` (Seurat `FindClusters`). Both live in
@@ -658,6 +658,42 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   same-name `.h5ad` without the key is neither read nor overwritten. Renaming runs after the cache.
   R-import warnings are replayed on cache hits. `cache_h5ad=False` restores the previous behaviour.
 - Scope: `.rds` in `read_sc_object` only; RData/rda and `read_sc_objects` are unchanged.
+
+### HVG flavor values renamed to `'seurat'`/`'scanpy'` (2026-12-09, user request)
+
+- Rule: `select_highly_variable(flavor=)` names the route, like every other route parameter:
+  `'seurat'` (default) is Seurat `FindVariableFeatures` vst on counts, run as Scanpy's
+  `flavor='seurat_v3'`; `'scanpy'` is Scanpy's default dispersion rule on log-normalised values,
+  run as Scanpy's `flavor='seurat'`. `rerun_subclustering(hvg_flavor=)` takes the same two values.
+- The old values were Scanpy's internal names: `'seurat_v3'` (vst) and `'seurat'` (dispersion).
+  Keeping them made `'seurat'` mean the scanpy route. `'seurat_v3'` now raises `ValueError` naming
+  `'seurat'`; there is no alias.
+- Old `flavor='seurat'` calls now run vst instead of dispersion; pass `flavor='scanpy'` for the old
+  result. `rerun_subclustering` keeps its dispersion default under the new name
+  (`hvg_flavor='scanpy'`): the function is a scanpy-route chain (Scanpy normalisation and Leiden).
+- `uns['hvg']` records the user value as `flavor` and the Scanpy value as `scanpy_flavor`.
+  `methods_text` reads `'seurat'` and the former `'seurat_v3'` as vst. History records written
+  before the rename with `flavor='seurat'` (dispersion) are now described as vst; only the
+  scikit-misc version and the opening sentence differ.
+
+### Route parameters default to the Seurat route (2026-12-09, user request)
+
+- Rule: every parameter that switches a step between the Seurat and the scanpy route defaults to
+  the Seurat route, as `run_samples_clustering(method=)` and `find_all_markers(method=)` already did:
+  `normalize_log1p(flavor='seurat')` (was `'scanpy'`), `scale_data(flavor='seurat')` (was
+  `'scanpy'`), `select_highly_variable(flavor='seurat', batch_combine='seurat')` (flavor was
+  required, batch_combine `'scanpy'`; see the HVG rename entry below), `build_neighbors(method='seurat')` and
+  `find_clusters(method='seurat')` (was required). The `sctidy_object` methods follow. The scanpy
+  route is chosen by passing `'scanpy'` (for HVG: `flavor='scanpy'`, Scanpy's dispersion rule, with
+  `batch_combine='scanpy'` when `batch_column` is given). docs/ROUTES.md lists both routes per step.
+- The former `'scanpy'` defaults were not a methodological choice: the functions began as Scanpy
+  wrappers and the Seurat flavors were added later without changing the default.
+- Calls that relied on the old defaults now give Seurat-route results. Internal callers keep their
+  results by passing the former flavor explicitly: the SoupX quick clustering
+  (`sc_ambient_workflow`) and `rerun_subclustering` call `normalize_log1p`/`scale_data` with
+  `flavor='scanpy'`. `batch_combine` is ignored without `batch_column`; with one, `'seurat'` requires
+  `flavor='seurat'`. `scale_data` keeps `max_value=None` (no clipping) for both flavors; pass
+  `max_value=10` for the ScaleData clip, as `run_samples_integration` does.
 
 ### `read_sc_object(data_type=)` renamed to `platform=` (2026-12-09, user request)
 

@@ -40,7 +40,7 @@ def test_first_linear_execution_and_overwrite_have_no_stale_warning(inplace):
     a = fixture()
     a, messages = stale(lambda: w.normalize_log1p(a, source='layer:counts', set_x=True, inplace=inplace))
     assert not messages
-    a, messages = stale(lambda: w.select_highly_variable(a, source='X', flavor='seurat', n_top_genes=6, inplace=inplace))
+    a, messages = stale(lambda: w.select_highly_variable(a, source='X', flavor='scanpy', n_top_genes=6, inplace=inplace))
     assert not messages
     a, messages = stale(lambda: d.run_pca(a, source='X', n_comps=3, inplace=inplace))
     assert not messages
@@ -90,13 +90,13 @@ def test_filter_metadata_raw_registry_and_actual_results(inplace):
 def test_hvg_only_warns_for_hvg_dependent_pca():
     a = fixture()
     a = w.normalize_log1p(a, source='layer:counts', set_x=True)
-    a = w.select_highly_variable(a, source='X', flavor='seurat', n_top_genes=6)
+    a = w.select_highly_variable(a, source='X', flavor='scanpy', n_top_genes=6)
     independent = d.run_pca(a, source='X', n_comps=3)
-    _, messages = stale(lambda: w.select_highly_variable(independent, source='X', flavor='seurat', n_top_genes=6, overwrite=True))
+    _, messages = stale(lambda: w.select_highly_variable(independent, source='X', flavor='scanpy', n_top_genes=6, overwrite=True))
     assert not messages
     dependent = d.run_pca(a, source='X', mask_var='highly_variable', n_comps=3)
     dependent = run_clustering(dependent, reduction='pca', resolutions=[0.3], n_neighbors=4)
-    _, messages = stale(lambda: w.select_highly_variable(dependent, source='X', flavor='seurat', n_top_genes=6, overwrite=True))
+    _, messages = stale(lambda: w.select_highly_variable(dependent, source='X', flavor='scanpy', n_top_genes=6, overwrite=True))
     assert len(messages) == 1 and 'X_pca' in messages[0] and 'connectivities' in messages[0]
 
 
@@ -123,7 +123,7 @@ def test_clustering_missing_backend_before_copy_or_graph(missing):
 
 @pytest.mark.parametrize('name,kwargs,expensive', [
     ('normalize_log1p', {'source': 'layer:counts'}, '_counts'),
-    ('select_highly_variable', {'source': 'X', 'flavor': 'seurat', 'n_top_genes': 6}, '_log_matrix'),
+    ('select_highly_variable', {'source': 'X', 'flavor': 'scanpy', 'n_top_genes': 6}, '_log_matrix'),
     ('scale_data', {'source': 'X', 'allow_dense': True}, None),
 ])
 def test_scanpy_missing_before_matrix_work(name, kwargs, expensive):
@@ -144,7 +144,7 @@ def test_optional_skmisc_and_igraph_fail_before_matrix_graph():
     a = fixture()
     with patch.dict(sys.modules, {'skmisc.loess': None}), patch.object(w, '_counts', side_effect=AssertionError('counts before preflight')):
         with pytest.raises(ImportError, match='skmisc'):
-            w.select_highly_variable(a, source='X', flavor='seurat_v3', n_top_genes=6)
+            w.select_highly_variable(a, source='X', flavor='seurat', n_top_genes=6)
     with patch.dict(sys.modules, {'igraph': None}), patch.object(d, '_graphs', side_effect=AssertionError('graphs before preflight')):
         with pytest.raises(ImportError, match='igraph'):
             d._cluster_leiden(a, neighbors_key='neighbors')

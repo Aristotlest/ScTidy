@@ -170,7 +170,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
                        target_sum=10000.0, scale=False, allow_dense=False,
                        max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None,
                        harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42,
-                       hvg_flavor='seurat'):
+                       hvg_flavor='scanpy'):
     """Reprocess explicit subset counts through lognorm/HVG/PCA/[Harmony]/graph.
 
     Scaling is optional and never regresses metadata. Local HVG statistics use
@@ -179,7 +179,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     Label columns are ``{output_prefix}_scanpy_leiden_res_{r}``; the other
     output slots keep ``{output_prefix}_<slot>`` names (``_pca``, ``_umap``, ...).
 
-    hvg_flavor='seurat' (default) ranks log-normalized dispersion. 'seurat_v3'
+    hvg_flavor='scanpy' (default) ranks log-normalized dispersion. 'seurat'
     ranks clipped standardized variance of the selected subset's raw counts
     (loess span 0.3), the algorithm of Seurat FindVariableFeatures("vst");
     it requires scikit-misc and no fallback is attempted.
@@ -227,8 +227,8 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
         UMAP ``spread``.
     random_seed : default 42
         Integer seed in [0, 2**32-1] shared by PCA, Harmony, graph, clustering and UMAP.
-    hvg_flavor : default 'seurat'
-        ``'seurat'`` (log-normalised dispersion) or ``'seurat_v3'`` (Seurat ``vst`` on subset raw
+    hvg_flavor : default 'scanpy'
+        ``'scanpy'`` (log-normalised dispersion) or ``'seurat'`` (Seurat ``vst`` on subset raw
         counts; requires scikit-misc, no fallback).
 
     Returns
@@ -255,8 +255,11 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
             raise ValueError('Harmony requires explicit batch_column')
         from sctidy.sc_integration import _batch
         _batch(a.obs.loc[ids, batch_column])  # validates >=2 observed batches
-    if hvg_flavor not in ('seurat', 'seurat_v3'):
-        raise ValueError("hvg_flavor must be 'seurat' or 'seurat_v3'; no automatic fallback")
+    if hvg_flavor == 'seurat_v3':
+        raise ValueError("hvg_flavor='seurat_v3' was renamed: use hvg_flavor='seurat' (Seurat vst); "
+                         "hvg_flavor='scanpy' is the dispersion rule (formerly 'seurat', still the default)")
+    if hvg_flavor not in ('scanpy', 'seurat'):
+        raise ValueError("hvg_flavor must be 'scanpy' or 'seurat'; no automatic fallback")
     if len(ids) < 4:
         raise ValueError('rerun requires at least four selected cells for UMAP')
     _prep._positive_int(n_top_genes, 'n_top_genes', minimum=2, maximum=a.n_vars)
@@ -277,7 +280,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     umap = output_prefix + '_umap'
     names = keys + [log, pca, 'X_'+pca, neighbors, neighbors+'_distances',
                     neighbors+'_connectivities', umap, 'X_'+umap]
-    if hvg_flavor == 'seurat':
+    if hvg_flavor == 'scanpy':
         hvg_columns = ['highly_variable', 'means', 'dispersions', 'dispersions_norm']
     else:
         hvg_columns = ['highly_variable', 'means', 'variances', 'variances_norm',
@@ -290,12 +293,12 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     _outputs(a, names)
     child = _detach(subset(a, obs_ids=ids))
     child = _prep.normalize_log1p(child, source=counts_source, target_sum=target_sum,
-        layer=log, set_x=False, inplace=True)
+        layer=log, set_x=False, flavor='scanpy', inplace=True)
     # Isolate the native HVG family, then install namespaced flags/statistics.
     # This preserves inherited parent flags instead of silently deleting them.
     hvg = ad.AnnData(X=None, obs=pd.DataFrame(index=child.obs_names),
                      var=pd.DataFrame(index=child.var_names))
-    if hvg_flavor == 'seurat':
+    if hvg_flavor == 'scanpy':
         hvg.layers[log] = child.layers[log]
         hvg_source = 'layer:' + log
     else:
@@ -314,7 +317,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     source = 'layer:' + log
     if scale:
         child = _prep.scale_data(child, source=source, layer=scaled, mask_var=mask,
-            allow_dense=allow_dense, max_dense_bytes=max_dense_bytes, inplace=True)
+            allow_dense=allow_dense, max_dense_bytes=max_dense_bytes, flavor='scanpy', inplace=True)
         source = 'layer:' + scaled
     child = _dim.run_pca(child, source=source, n_comps=n_comps,
         mask_var=mask, key_added=pca, random_seed=seed, inplace=True)

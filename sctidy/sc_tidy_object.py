@@ -3907,7 +3907,7 @@ class sctidy_object:
         return methods_text(self)
 
     @single_threaded
-    def normalize_log1p(self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False):
+    def normalize_log1p(self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False):
         """Library-size normalisation followed by natural ``log1p``, written as a float CSR layer;
         counts are never replaced. Zero-library cells stay zero with a warning.
 
@@ -3926,10 +3926,11 @@ class sctidy_object:
         set_x : default False
             Bool. ``True`` also replaces ``X`` with the normalised values and sets
             ``uns['log1p']``; not allowed with ``source='X'``.
-        flavor : default 'scanpy'
-            ``'scanpy'`` (``scanpy.pp.normalize_total`` + ``scanpy.pp.log1p``) or ``'seurat'``
-            (reproduces Seurat 6.0.1 ``NormalizeData(normalization.method='LogNormalize')``). The
-            two differ only in floating-point rounding.
+        flavor : default 'seurat'
+            ``'seurat'`` (Seurat route, default: reproduces Seurat 6.0.1
+            ``NormalizeData(normalization.method='LogNormalize')``) or ``'scanpy'`` (scanpy route:
+            ``scanpy.pp.normalize_total`` + ``scanpy.pp.log1p``). The two differ only in
+            floating-point rounding.
         overwrite : default False
             Bool. Required if the target layer already exists.
         inplace : default False
@@ -3983,7 +3984,7 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def select_highly_variable(self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False):
+    def select_highly_variable(self, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False):
         """Marks (never subsets) highly variable genes with ``scanpy.pp.highly_variable_genes``,
         writing the Scanpy HVG columns (``highly_variable``, ``means``, ...) to ``var`` and
         settings to ``uns['hvg']``. Existing HVG columns are reserved and cleared only with
@@ -3994,11 +3995,14 @@ class sctidy_object:
         Parameters
         ----------
         source : required
-            Source with the same feature axis as main ``var``: natural-log1p normalised values for
-            ``'seurat'``, integer counts for ``'seurat_v3'``.
-        flavor : required
-            ``'seurat'`` (the caller declares the source is natural-log1p normalised) or
-            ``'seurat_v3'`` (counts; requires ``scikit-misc``). No automatic fallback.
+            Source with the same feature axis as main ``var``: integer counts for ``'seurat'``
+            (vst), natural-log1p normalised values for ``'scanpy'``.
+        flavor : default 'seurat'
+            ``'seurat'`` (Seurat route, default: Seurat ``vst`` on counts, run as Scanpy
+            ``flavor='seurat_v3'``; requires ``scikit-misc``) or ``'scanpy'`` (scanpy route:
+            Scanpy's default dispersion rule, Scanpy ``flavor='seurat'``; the caller declares the
+            source is natural-log1p normalised). ``'seurat_v3'`` raises with the new name. No
+            automatic fallback.
         n_top_genes : required
             Integer in [1, n_vars]: number of genes to mark (ties may change the exact number).
         batch_column : default None
@@ -4006,11 +4010,12 @@ class sctidy_object:
         n_bins : default 20
             Integer >= 2, forwarded to Scanpy (number of mean-expression bins).
         span : default 0.3
-            Real in (0, 1], forwarded to Scanpy (loess span for ``seurat_v3``).
-        batch_combine : default 'scanpy'
-            How per-batch selections are merged: ``'scanpy'`` (Scanpy's rule) or ``'seurat'``
-            (Seurat 5+/6 ``FindVariableFeatures`` on split layers with ``.GetConsensusFeatures``;
-            requires ``flavor='seurat_v3'`` and ``batch_column``).
+            Real in (0, 1], forwarded to Scanpy (loess span for ``flavor='seurat'``).
+        batch_combine : default 'seurat'
+            How per-batch selections are merged when ``batch_column`` is given: ``'seurat'``
+            (Seurat route, default: Seurat 5+/6 ``FindVariableFeatures`` on split layers with
+            ``.GetConsensusFeatures``; requires ``flavor='seurat'``) or ``'scanpy'`` (Scanpy's
+            rule; pass it with ``flavor='scanpy'``). Ignored without ``batch_column``.
         exclude_genes : default None
             Optional gene ID or list of gene IDs (``var_names``) masked before the computation,
             e.g. chrY genes and ``XIST``/``TSIX`` in a mixed-sex integration. The ``n_top_genes``
@@ -4028,14 +4033,14 @@ class sctidy_object:
 
         Examples
         --------
-        >>> obj = obj.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=2000)
+        >>> obj = obj.select_highly_variable(source='layer:counts', n_top_genes=2000)
         """
         from sctidy.scanpy_workflow import select_highly_variable
         result = select_highly_variable(self, source=source, flavor=flavor, n_top_genes=n_top_genes, batch_column=batch_column, n_bins=n_bins, span=span, batch_combine=batch_combine, exclude_genes=exclude_genes, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
-    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False):
+    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False):
         """Per-feature scaling into a separate layer; the source is unchanged. Without ``mask_var``
         the layer is dense float64 over all features; with ``mask_var`` only the selected features
         are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled
@@ -4064,10 +4069,11 @@ class sctidy_object:
         max_dense_bytes : default 20000000000
             Positive limit in bytes on the dense work array plus the output layer; exceeding it
             raises an error.
-        flavor : default 'scanpy'
-            ``'scanpy'`` (``scanpy.pp.scale``) or ``'seurat'`` (mirrors Seurat ``ScaleData``:
-            optional regression, centring, sd with n-1, constant features set to 0, upper-tail
-            clipping).
+        flavor : default 'seurat'
+            ``'seurat'`` (Seurat route, default: mirrors Seurat ``ScaleData``: optional regression,
+            centring, sd with n-1, constant features set to 0, upper-tail clipping; pass
+            ``max_value=10`` for the ScaleData clip) or ``'scanpy'`` (scanpy route:
+            ``scanpy.pp.scale``).
         vars_to_regress : default None
             Obs column name or list of unique names regressed out by OLS with intercept before
             scaling (numeric columns as is, string/categorical treatment-coded). Requires
@@ -4239,19 +4245,19 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def build_neighbors(self, *, method, reduction, dims=None, n_neighbors=None, key_added=None,
+    def build_neighbors(self, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None,
                         prune_snn=None, random_seed=None, overwrite=False, inplace=False):
         """Neighbour graph from an explicit reduction: Scanpy ``pp.neighbors``
         (``method='scanpy'``) or Seurat ``FindNeighbors`` SNN (``method='seurat'``; exact kNN,
-        matching ``nn.method='rann'``). ``method`` has no default; arguments of one route only
+        matching ``nn.method='rann'``). ``method`` defaults to 'seurat'; arguments of one route only
         raise for the other route. Single-cell data only.
 
         Method form of ``sctidy.dimensionality.build_neighbors`` applied to this object.
 
         Parameters
         ----------
-        method : required
-            ``'scanpy'`` or ``'seurat'``.
+        method : default 'seurat'
+            ``'seurat'`` (Seurat route, default) or ``'scanpy'``.
         reduction : required
             Lowercase reduction name resolved to an obsm key (``'pca'`` reads ``obsm['X_pca']``);
             storage keys such as ``'X_pca'`` are rejected.
@@ -4290,21 +4296,21 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def find_clusters(self, *, method, cluster_method=None, graph_key=None, resolutions=None,
+    def find_clusters(self, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None,
                       random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
                       n_iter=None, group_singletons=None, overwrite=False, inplace=False):
         """Graph clustering at one or more resolutions: Scanpy Leiden/Louvain
         (``method='scanpy'``) or the port of Seurat ``FindClusters`` (``method='seurat'``; labels
         equal Seurat's for the same SNN graph and seed). Columns are
         ``[<cluster_prefix>_]<method>_<cluster_method>_res_<r>``; the last one becomes the active
-        identity (Seurat ``FindClusters``). ``method`` has no default. Single-cell data only.
+        identity (Seurat ``FindClusters``). ``method`` defaults to 'seurat'. Single-cell data only.
 
         Method form of ``sctidy.dimensionality.find_clusters`` applied to this object.
 
         Parameters
         ----------
-        method : required
-            ``'scanpy'`` or ``'seurat'``.
+        method : default 'seurat'
+            ``'seurat'`` (Seurat route, default) or ``'scanpy'``.
         cluster_method : default None
             Algorithm of the route: ``'scanpy'`` takes ``'leiden'`` (``None``; igraph),
             ``'leiden_leidenalg'``, ``'louvain'`` (igraph multilevel) or ``'louvain_vtraag'``;

@@ -218,7 +218,7 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
        mitochondrial_pattern)`` on ``source`` (Python ``re.search``; 100 x
        matched / total counts, NaN for zero totals). An existing column is kept.
     3. ``normalize_log1p(flavor='seurat')`` into ``layers['lognorm']``.
-    4. ``select_highly_variable(flavor='seurat_v3', n_top_genes=
+    4. ``select_highly_variable(flavor='seurat', n_top_genes=
        variable_feature_count)`` on ``source``; with more than one batch
        ``batch_column`` and ``batch_combine='seurat'`` (Seurat v5 split-layer
        consensus). ``exclude_genes`` present in ``var_names`` are then unmarked.
@@ -365,7 +365,7 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
 
     normalize_log1p(candidate, source=source, target_sum=10000.0, layer=_LOGNORM, flavor='seurat',
                     overwrite=overwrite, inplace=True)
-    select_highly_variable(candidate, source=source, flavor='seurat_v3',
+    select_highly_variable(candidate, source=source, flavor='seurat',
                            n_top_genes=min(n_features, candidate.n_vars),
                            batch_column=batch_column if multi else None,
                            batch_combine='seurat' if multi else 'scanpy',

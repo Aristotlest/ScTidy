@@ -56,7 +56,7 @@ PAIRS = [
     (filter_qc, 'filter_qc', {'method': 'fixed', 'thresholds': {'nCount_RNA': (1, None)}}),
     (w.normalize_log1p, 'normalize_log1p', {'source': 'layer:counts'}),
     (w.select_highly_variable, 'select_highly_variable',
-     {'source': 'layer:lognorm', 'flavor': 'seurat', 'n_top_genes': 10}),
+     {'source': 'layer:lognorm', 'flavor': 'scanpy', 'n_top_genes': 10}),
     (d.run_pca, 'run_pca', {'source': 'layer:lognorm', 'n_comps': 3, 'random_seed': 29}),
     (d.build_neighbors, 'build_neighbors', {'method': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5,
                                             'random_seed': 29}),
@@ -166,7 +166,7 @@ def test_raw_axis_exception_and_error_nonmutation(stages):
     got = calculate_qc(a, source='raw', overwrite=True)
     np.testing.assert_array_equal(got.obs.nCount_RNA, np.asarray(raw.X.sum(axis=1)).ravel())
     for func, options in ((w.normalize_log1p, {}),
-                           (w.select_highly_variable, {'flavor': 'seurat', 'n_top_genes': 5}),
+                           (w.select_highly_variable, {'flavor': 'scanpy', 'n_top_genes': 5}),
                            (d.run_pca, {'n_comps': 2}),
                            (find_all_markers, {'groupby': 'group', 'method': 'scanpy'}),
                            (find_all_markers, {'groupby': 'group'})):

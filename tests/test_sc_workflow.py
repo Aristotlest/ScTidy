@@ -55,7 +55,7 @@ def _manual(a, *, multi, cell_cycle=False, regress=('pct_mt',), seed=42):
     b = a.copy()
     b.obs['pct_mt'] = _pct_mt(b)
     b = normalize_log1p(b, source='layer:counts', target_sum=10000.0, layer='lognorm', flavor='seurat')
-    b = select_highly_variable(b, source='layer:counts', flavor='seurat_v3', n_top_genes=FEATURES,
+    b = select_highly_variable(b, source='layer:counts', flavor='seurat', n_top_genes=FEATURES,
                                batch_column='sample_id' if multi else None,
                                batch_combine='seurat' if multi else 'scanpy')
     regress = list(regress)

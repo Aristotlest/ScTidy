@@ -30,7 +30,7 @@ adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resoluti
 | merge | `merge(add.cell.ids = names)` | mapping input is concatenated; cell names become `<sample>_<cell>` with more than one sample; the key is written to `batch_column` |
 | `pct_mt` (only if absent) | `PercentageFeatureSet(pattern = mitochondrial_pattern)` | 100 x matched / total counts of `source` (Python `re.search`; NaN at zero totals) |
 | normalisation | `NormalizeData` | `normalize_log1p(flavor='seurat', target_sum=1e4)` into `layers['lognorm']` |
-| variable features | `FindVariableFeatures('vst', nfeatures)` on split layers | `select_highly_variable(flavor='seurat_v3', n_top_genes=variable_feature_count)` on counts; with several batches `batch_column` and `batch_combine='seurat'` (split-layer consensus) |
+| variable features | `FindVariableFeatures('vst', nfeatures)` on split layers | `select_highly_variable(flavor='seurat', n_top_genes=variable_feature_count)` on counts; with several batches `batch_column` and `batch_combine='seurat'` (split-layer consensus) |
 | exclusion | `setdiff(VariableFeatures, exclude_genes)` | genes in `exclude_genes` are unmarked in `var['highly_variable']` |
 | cell cycle (off by default) | `CellCycleScoring` with `cc.genes.updated.2019` | `score_cell_cycle(source='layer:lognorm')` split by batch when there are several; fewer than 5 matched S or G2M genes warn and skip; `S_Score`, `G2M_Score` are added to the regression |
 | scaling | `ScaleData(vars.to.regress, features = VariableFeatures)` | `scale_data(flavor='seurat', vars_to_regress=..., mask_var='highly_variable', max_value=10)` into `layers['scaled']`; missing regression variables warn and are dropped |

@@ -19,10 +19,8 @@ def _blobs(seed=3, n=40):
 
 
 @pytest.mark.parametrize('function', [d.build_neighbors, d.find_clusters])
-def test_method_required_and_validated(function):
+def test_method_defaults_to_seurat_and_is_validated(function):
     extra = {'reduction': 'pca'} if function is d.build_neighbors else {}
-    with pytest.raises(TypeError, match='method'):
-        function(_blobs(), **extra)
     for bad in ('Scanpy', 'umap', None, 1):
         with pytest.raises(ValueError, match="method must be 'scanpy' or 'seurat'"):
             function(_blobs(), method=bad, **extra)
@@ -42,6 +40,12 @@ def test_route_only_arguments_raise_on_the_other_route():
 
 def test_route_defaults():
     a = _blobs()
+    # Without method both steps take the Seurat route.
+    implicit = d.find_clusters(d.build_neighbors(a, reduction='pca'))
+    explicit = d.find_clusters(d.build_neighbors(a, method='seurat', reduction='pca'), method='seurat')
+    assert (implicit.obsp['snn'] != explicit.obsp['snn']).nnz == 0
+    pd.testing.assert_series_equal(implicit.obs['seurat_louvain_res_0_8'],
+                                   explicit.obs['seurat_louvain_res_0_8'])
     scanpy_graph = d.build_neighbors(a, method='scanpy', reduction='pca')
     assert scanpy_graph.uns['neighbors']['params']['n_neighbors'] == 15
     assert {'distances', 'connectivities'} <= set(scanpy_graph.obsp)
@@ -79,8 +83,13 @@ def test_history_records_the_public_name_with_method():
                           method='seurat')
     steps = get_history(out)['function'].tolist()
     assert steps[-2:] == ['build_neighbors', 'find_clusters']
-    params = get_history(out)['params'].iloc[-1]
-    assert params['method'] == 'seurat'
+    # The route is in the effective call (defaults overlaid by explicit params).
+    last = get_history(out).iloc[-1]
+    assert {**last['defaults'], **last['params']}['method'] == 'seurat'
+    scanpy = d.find_clusters(d.build_neighbors(_blobs(), method='scanpy', reduction='pca'),
+                             method='scanpy')
+    last = get_history(scanpy).iloc[-1]
+    assert {**last['defaults'], **last['params']}['method'] == 'scanpy'
 
 
 def test_object_facade_sets_idents_to_the_last_column():

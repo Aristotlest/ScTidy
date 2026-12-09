@@ -1025,7 +1025,7 @@ def _route_only(function, route, **given):
 
 
 @single_threaded
-def build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None,
+def build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None,
                     prune_snn=None, random_seed=None, overwrite=False, inplace=False):
     """Neighbour graph from an explicit reduction, Scanpy or Seurat route (never from X).
 
@@ -1038,14 +1038,14 @@ def build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key
     kNN graph to ``obsp[key_added + '_nn']``. Graphs match Seurat
     ``nn.method='rann'`` and only approximately the default Annoy search. In both
     routes ``n_neighbors`` counts the cell itself. Arguments of one route only
-    raise for the other route. ``method`` has no default.
+    raise for the other route. ``method`` defaults to the Seurat route.
 
     Parameters
     ----------
     data : required
         AnnData or sctidy_object.
-    method : required
-        ``'scanpy'`` or ``'seurat'``.
+    method : default 'seurat'
+        ``'seurat'`` (Seurat route, default) or ``'scanpy'``.
     reduction : required
         Lowercase reduction name resolved to an obsm key (``'pca'`` reads ``obsm['X_pca']``);
         storage keys such as ``'X_pca'`` are rejected.
@@ -1097,7 +1097,7 @@ def build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key
 
 
 @single_threaded
-def find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None,
+def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None,
                   random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
                   n_iter=None, group_singletons=None, overwrite=False, inplace=False):
     """Graph clustering at one or more resolutions, Scanpy or Seurat route; no annotation.
@@ -1121,14 +1121,14 @@ def find_clusters(data, *, method, cluster_method=None, graph_key=None, resoluti
     existing column of the same name raises unless ``overwrite=True``. A Seurat
     graph not recorded as SNN by ``build_neighbors`` (for example its ``_nn`` kNN
     graph) is clustered as given with a warning. Arguments of one route only
-    raise for the other route. ``method`` has no default.
+    raise for the other route. ``method`` defaults to the Seurat route.
 
     Parameters
     ----------
     data : required
         AnnData or sctidy_object.
-    method : required
-        ``'scanpy'`` or ``'seurat'``.
+    method : default 'seurat'
+        ``'seurat'`` (Seurat route, default) or ``'scanpy'``.
     cluster_method : default None
         Algorithm of the route: ``'scanpy'`` takes ``'leiden'`` (``None``; igraph),
         ``'leiden_leidenalg'``, ``'louvain'`` (igraph multilevel) or ``'louvain_vtraag'``;

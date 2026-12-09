@@ -167,7 +167,7 @@ TEMPLATES = {
                            'irlba and Annoy', (), ('seurat_stuart2019', 'seurat_hao2024')),
     'sample_integration': ('Samples were processed with a Seurat v5 style workflow composed of scTidy '
                            'ports (Seurat 6.0.1 '
-                           'LogNormalize; seurat_v3 highly variable genes combined across samples by '
+                           'LogNormalize; Seurat vst highly variable genes combined across samples by '
                            'the Seurat split-layer consensus; optional CellCycleScoring; ScaleData with '
                            'regression; principal component analysis) and integrated across samples '
                            'with a native port of R harmony 2.1.0 RunHarmony with Seurat '
@@ -585,9 +585,12 @@ def _flavour_template(category, params):
         return NORMALISATION_SEURAT
     if category == 'scaling' and params.get('flavor') == 'seurat':
         return SCALING_SEURAT
-    if category == 'hvg' and params.get('batch_combine') == 'seurat':
+    # HVG flavor 'seurat' is vst (Scanpy seurat_v3); records made before the
+    # 2026-12-09 rename say 'seurat_v3'. The consensus needs a batch column.
+    if (category == 'hvg' and params.get('batch_combine') == 'seurat'
+            and params.get('batch_column') is not None):
         return HVG_SEURAT_CONSENSUS
-    if category == 'hvg' and params.get('flavor') == 'seurat_v3':
+    if category == 'hvg' and params.get('flavor') in ('seurat', 'seurat_v3'):
         return HVG_SEURAT_V3
     if category == 'harmony' and params.get('backend') == 'harmony_r':
         return HARMONY_R

@@ -16,7 +16,7 @@ CASES = [
     (w.normalize_log1p, lambda a: dict(source='layer:counts')),
     (w.mark_low_expression, lambda a: dict(source='layer:counts')),
     (w.scale_data, lambda a: dict(source='layer:counts', allow_dense=True)),
-    (w.select_highly_variable, lambda a: dict(source='layer:counts', flavor='seurat', n_top_genes=3)),
+    (w.select_highly_variable, lambda a: dict(source='layer:counts', flavor='scanpy', n_top_genes=3)),
     (d.run_pca, lambda a: dict(source='layer:counts', n_comps=2)),
     (d.build_neighbors, lambda a: dict(method='scanpy', reduction='rep', n_neighbors=3, key_added='contract_neighbors')),
     (d.run_scanpy_umap, lambda a: dict(neighbors_key='neighbors')),

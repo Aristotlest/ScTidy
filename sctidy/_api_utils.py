@@ -80,6 +80,35 @@ def single_cell_only(function):
     return wrapper
 
 
+# Spatial readers set obs['observation_unit']; spots and bins hold several cells.
+NON_CELL_UNITS = ('spot', 'square_bin')
+
+
+def require_cells(data, function):
+    """Reject spatial spots/bins in methods that model single cells (doublets, ambient RNA)."""
+    adata = getattr(data, '_adata', getattr(data, 'adata', data))
+    obs = getattr(adata, 'obs', None)
+    if obs is None or 'observation_unit' not in obs:
+        return
+    found = sorted(set(map(str, obs['observation_unit'].unique())) & set(NON_CELL_UNITS))
+    if found:
+        raise ValueError(
+            f"{function}() models single cells and received spatial {'/'.join(found)} observations "
+            "(obs['observation_unit']); spots and bins are not cells, so doublet and ambient-RNA "
+            'removal do not apply. Skip this step for spatial data (docs/ROUTES.md).')
+
+
+def cells_only(function):
+    """Decorator: the first argument (or ``adata=``/``data=``) must hold cells, not spots/bins."""
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        data = args[0] if args else kwargs.get('adata', kwargs.get('data'))
+        if data is not None:
+            require_cells(data, function.__name__)
+        return function(*args, **kwargs)
+    return wrapper
+
+
 def accepts_sctidy_object(function):
     """Decorator: an AnnData-native function also takes a sctidy_object ``data``.
 

@@ -63,7 +63,7 @@ class EndToEndTests(unittest.TestCase):
             a.var[flag] = np.arange(a.n_vars) == {'qc_mt': 1, 'qc_ribo': 2, 'qc_hb': 3}[flag]
         a = calculate_qc(a, source='layer:counts')
         a = normalize_log1p(a, source='layer:counts')
-        a = select_highly_variable(a, source='layer:lognorm', flavor='seurat', n_top_genes=60)
+        a = select_highly_variable(a, source='layer:lognorm', flavor='scanpy', n_top_genes=60)
         a = run_pca(a, source='layer:lognorm', mask_var='highly_variable', n_comps=10)
         a = build_neighbors(a, method='scanpy', reduction='pca', dims=10, n_neighbors=8)
         a = run_scanpy_umap(a, neighbors_key='neighbors')

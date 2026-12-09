@@ -42,7 +42,8 @@ def unregistered_step(adata, *, alpha=0.5, label='none'):
 
 
 def _pipeline():
-    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', target_sum=1000.0)
+    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', target_sum=1000.0,
+                                                  flavor='scanpy')
     return sctidy_object(unregistered_step(obj.adata, alpha=0.25))
 
 
@@ -55,7 +56,7 @@ def test_deterministic_and_versioned():
     assert text == methods_text(second) == methods_text(first)
     assert f'scTidy {sctidy.__version__}' in text and f'AnnData {ad.__version__}' in text
     assert f'Scanpy {scanpy.__version__}' in text
-    assert 'with target_sum=1000.' in text and 'target_sum=1000.0' not in text and 'source=' not in text
+    assert "with target_sum=1000 and flavor='scanpy'." in text and 'target_sum=1000.0' not in text and 'source=' not in text
     assert re.search(r'\d{4}-\d{2}-\d{2}T', text) is None
     assert text.rstrip().splitlines()[-1] == 'No literature references are registered for the recorded steps.'
 
@@ -171,7 +172,8 @@ def test_registry_names_exist():
 def test_defaults_are_stated_facade_named_by_module_function_and_source_omitted():
     obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts')
     text = methods_text(obj)
-    assert '(scTidy normalize_log1p; Scanpy ' in text and 'with target_sum=10000.' in text
+    # The default flavor is the Seurat route: the port is named, the target_sum default stated.
+    assert 'native port of Seurat 6.0.1 LogNormalize (scTidy normalize_log1p) with target_sum=10000 [1].' in text
     assert 'NormalizeData' not in text and 'source=' not in text and 'layer=' not in text
     assert list(get_history(obj)['function']) == ['sctidy_object.normalize_log1p']
 
@@ -299,18 +301,21 @@ def test_seurat_flavour_names_the_seurat_port_not_scanpy(function, opening, port
         assert 'Seurat' not in scanpy_text and 'doi' not in scanpy_refs
 
 
-def test_hvg_names_scanpy_and_scikit_misc_for_seurat_v3_and_the_consensus_port():
+def test_hvg_names_scanpy_and_scikit_misc_for_seurat_vst_and_the_consensus_port():
     opening = registry.TEMPLATES['hvg'][0]
-    v3, refs = _one('select_highly_variable', {'flavor': 'seurat_v3', 'n_top_genes': 20})
+    v3, refs = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
+    # Records written before the 2026-12-09 rename say 'seurat_v3' for the same method.
+    old, _ = _one('select_highly_variable', {'flavor': 'seurat_v3', 'n_top_genes': 20})
+    assert old.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
     assert v3.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
     # Scanpy's seurat_v3 flavour is Scanpy code: it cites Scanpy, not the Seurat edition.
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs and not _cites_seurat(refs)
-    dispersion, refs = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
+    dispersion, refs = _one('select_highly_variable', {'flavor': 'scanpy', 'n_top_genes': 20})
     assert dispersion.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9) ')
     assert 'scikit-misc' not in dispersion  # recorded for both flavours, used by seurat_v3 only
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
     consensus, refs = _one('sctidy_object.select_highly_variable',
-                           {'flavor': 'seurat_v3', 'n_top_genes': 20, 'batch_key': 'b',
+                           {'flavor': 'seurat', 'n_top_genes': 20, 'batch_column': 'b',
                             'batch_combine': 'seurat'})
     assert consensus.startswith(registry.HVG_SEURAT_CONSENSUS[0] + ' (scTidy ')
     assert 'Seurat 6.0.1 FindVariableFeatures split-layer consensus' in consensus
@@ -367,10 +372,9 @@ def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     body, refs = text.split('\nReferences\n')
     assert 'Scanpy' not in body
     assert ('log1p-transformed with a native port of Seurat 6.0.1 LogNormalize '
-            "(scTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1].") in body
+            "(scTidy normalize_log1p) with target_sum=10000 [1].") in body
     assert ('scaled per gene with a native port of Seurat 6.0.1 ScaleData (scTidy scale_data) '
-            "with zero_center=True, max_value=10, vars_to_regress=['pct'] and flavor='seurat' "
-            '[1].') in body
+            "with zero_center=True, max_value=10 and vars_to_regress=['pct'] [1].") in body
     assert _cites_seurat(refs)
 
 

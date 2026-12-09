@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **210** modules and **690** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **210** modules and **692** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -78,7 +78,7 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 | `run_seurat_clustering.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_clustering.py](../sctidy/sc_clustering.py), [sc_snn_clustering.py](../sctidy/sc_snn_clustering.py) | mapped (with limits) | sc_workflow.run_samples_clustering(method='seurat') combines build_neighbors(method='seurat')/find_clusters(method='seurat')/run_seurat_umap with fixed parameters to map the whole R function (no end-to-end R comparison); dimensionality.build_neighbors/find_clusters with method='seurat' (implemented in sc_snn_clustering) reproduce FindNeighbors SNN (exact kNN, matching nn.method='rann'; the default annoy is approximate) and FindClusters algorithm 1-3 (exact ModularityOptimizer port + GroupSingletons; labels match Seurat 5.4.0 fixtures); run_samples_clustering(method='scanpy') is the scanpy/Leiden workflow (private sc_clustering._run_clustering); sc_snn_clustering.run_seurat_umap uses Seurat RunUMAP parameters and defaults (computed with umap-learn; coordinates are not bit-identical to uwot; neighborhood preservation is comparable to Seurat's variation across seeds). |
 | `run_seurat_integration.R` | [sc_workflow.py](../sctidy/sc_workflow.py), [sc_integration.py](../sctidy/sc_integration.py), [sc_cell_cycle.py](../sctidy/sc_cell_cycle.py) | mapped (with limits) | sc_workflow.run_samples_integration combines (doublet removal is the separate remove_doublets_scdblfinder) existing steps with fixed parameters to map the whole R function (no end-to-end R comparison); for the related native integration modules, Seurat numeric equivalence cannot be inferred from their names; CellCycleScoring/AddModuleScore are reproduced by sc_cell_cycle (R RNG port, values match Seurat 5.4.0 fixtures), and ScaleData by scanpy_workflow.scale_data(flavor='seurat', vars_to_regress=...); this script uses only HarmonyIntegration; the same-named sc_seurat_integration.run_seurat_integration is an exact-mode port of Seurat 6.0.1 IntegrateLayers CCA/RPCA and does not correspond to this script. |
 | `run_seurat_label_transfer.R` | [sc_anchor_transfer.py](../sctidy/sc_anchor_transfer.py), [sc_label_prediction.py](../sctidy/sc_label_prediction.py) | mapped (with limits) | sc_anchor_transfer provides exact-mode LogNormalize pcaproject/rpca/cca anchors and metadata writing; under the R oracle (RANN, exact SVD), anchors and predictions match; jpca, and cca with the default weight, raise errors as in Seurat 5.4.0, and cca needs weight_reduction=cca; the R defaults irlba/Annoy are used only for diagnostics; SCT/lsiproject are not implemented; sc_label_prediction is a separate PCA/kNN baseline. |
-| `run_seurat_subcluster_workflow.R` | [sc_subcluster.py](../sctidy/sc_subcluster.py) | mapped (with limits) | sc_subcluster.rerun_subclustering(hvg_flavor='seurat_v3') compared against Seurat 5.4.0 FindVariableFeatures(vst) (statistics relative error ≤5e-14, same top-200 set, near-ties may swap order); the default hvg_flavor='seurat' is the dispersion method, not vst; the other steps are mapped by documentation only. |
+| `run_seurat_subcluster_workflow.R` | [sc_subcluster.py](../sctidy/sc_subcluster.py) | mapped (with limits) | sc_subcluster.rerun_subclustering(hvg_flavor='seurat') compared against Seurat 5.4.0 FindVariableFeatures(vst) (statistics relative error ≤5e-14, same top-200 set, near-ties may swap order); the default hvg_flavor='scanpy' is the dispersion method, not vst; the other steps are mapped by documentation only. |
 | `run_singler_annotation.R` | [sc_singler.py](../sctidy/sc_singler.py) | mapped (with limits) | sc_singler.run_singler reproduces SingleR 2.16.0 SingleR(test, ref, labels, de.method='classic', de.n, quantile, fine.tune, tune.thresh, prune, clusters) on dense log-expression; under the R oracle (tests/test_singler_r_oracle.py, 13 cases of fixed-seed synthetic data: default, de_n, no_fine_tune, character/factor clusters, ties, multi-round fine-tune, quantile 0/1, missing labels and gene order, de_n=0, single label, dgCMatrix sparse input), the marker count per label pair and the labels/pruned_labels/cluster names match exactly, dense scores and delta_next match bit for bit, and sparse input has absolute error ≤1e-13. Not ported: de.method 'wilcox'/'t', aggr.ref and restrict (features) raise an explicit NotImplementedError; no Seurat object or file is written; the plotting/saving steps of the R script are not combined into the function. |
 | `run_spatial_sctransform.R` | [sc_sctransform.py](../sctidy/sc_sctransform.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
 | `select_monocle2_composition_bins.R` | [sc_pseudotime_composition.py](../sctidy/sc_pseudotime_composition.py) | mapped (with limits) | sc_pseudotime_composition.select_pseudotime_composition_bins compared against R (sys.source run_monocle_trajectory.R) in 3 cases (merged grid, unmerged, default grid; tied pseudotime, excluding NA/empty types/NaN): the selected state, k/m, number of segments, score (relative 1e-10), candidate table, and bin/composition/cell_groups/sample_support match; proportion relative error ≤1e-15. |
@@ -112,6 +112,8 @@ resolve_reduction(adata, reduction, *, param='reduction')
 data_type_of(data)
 require_single_cell(data, function)
 single_cell_only(function)
+require_cells(data, function)
+cells_only(function)
 accepts_sctidy_object(function)
 format_resolution(resolution)
 cluster_column(source, algorithm, resolution, prefix=None)
@@ -1086,8 +1088,8 @@ Source: [dimensionality.py](../sctidy/dimensionality.py); package module.
 ```python
 run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
 run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
-build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
-find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)
+build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
+find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)
 run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
 ```
 
@@ -2212,7 +2214,7 @@ Source: [sc_subcluster.py](../sctidy/sc_subcluster.py); package module.
 
 ```python
 find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)
-rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='seurat')
+rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy')
 run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
 ```
 
@@ -2346,15 +2348,15 @@ Class (not a top-level function): `sctidy_object`
     "get_history": "self",
     "tidy_records": "self, path=None, *, keys=None",
     "methods_text": "self",
-    "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
+    "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False",
     "mark_low_expression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-    "select_highly_variable": "self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False",
-    "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
+    "select_highly_variable": "self, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False",
+    "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False",
     "add_module_score": "self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
     "score_cell_cycle": "self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False",
     "run_pca": "self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
-    "build_neighbors": "self, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
-    "find_clusters": "self, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
+    "build_neighbors": "self, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+    "find_clusters": "self, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
     "run_scanpy_umap": "self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
     "plot_embedding": "self, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None",
     "plot_feature": "self, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None",
@@ -2411,10 +2413,10 @@ run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=3
 Source: [scanpy_workflow.py](../sctidy/scanpy_workflow.py); package module.
 
 ```python
-normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)
+normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False)
 mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)
-scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)
-select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False)
+scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False)
+select_highly_variable(data, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False)
 ```
 
 ### `session_io.py`

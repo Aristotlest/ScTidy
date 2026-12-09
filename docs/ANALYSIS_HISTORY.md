@@ -104,13 +104,13 @@ session log instead. Exactly one of the two sources must be given.
 
   | Function (category) | Flavour | What runs | Text names |
   | --- | --- | --- | --- |
-  | `normalize_log1p` | `flavor='scanpy'` (default) | `scanpy.pp.normalize_total` + `log1p` | Scanpy |
-  | | `flavor='seurat'` | native port of Seurat 6.0.1 `LogNormalize` | Seurat 6.0.1 port, Seurat references |
-  | `scale_data` | `flavor='scanpy'` (default) | `scanpy.pp.scale` | Scanpy |
-  | | `flavor='seurat'` | native port of Seurat 6.0.1 `ScaleData` | Seurat 6.0.1 port, Seurat references |
-  | `select_highly_variable` | `flavor='seurat'` | `scanpy.pp.highly_variable_genes` (dispersion) | Scanpy |
-  | | `flavor='seurat_v3'` | `scanpy.pp.highly_variable_genes` with scikit-misc LOESS | Scanpy, scikit-misc |
-  | | `batch_combine='seurat'` | per-batch Scanpy `seurat_v3` + native port of the Seurat 6.0.1 split-layer consensus | consensus port, Scanpy, scikit-misc, Seurat references |
+  | `normalize_log1p` | `flavor='seurat'` (default) | native port of Seurat 6.0.1 `LogNormalize` | Seurat 6.0.1 port, Seurat references |
+  | | `flavor='scanpy'` | `scanpy.pp.normalize_total` + `log1p` | Scanpy |
+  | `scale_data` | `flavor='seurat'` (default) | native port of Seurat 6.0.1 `ScaleData` | Seurat 6.0.1 port, Seurat references |
+  | | `flavor='scanpy'` | `scanpy.pp.scale` | Scanpy |
+  | `select_highly_variable` | `flavor='seurat'` (default; records before 2026-12-09 say `'seurat_v3'`) | `scanpy.pp.highly_variable_genes(flavor='seurat_v3')` (vst) with scikit-misc LOESS | Scanpy, scikit-misc |
+  | | `flavor='scanpy'` | `scanpy.pp.highly_variable_genes(flavor='seurat')` (dispersion) | Scanpy |
+  | | `batch_combine='seurat'` (default) with `batch_column` | per-batch Scanpy vst + native port of the Seurat 6.0.1 split-layer consensus | consensus port, Scanpy, scikit-misc, Seurat references |
   | `run_pca` | (no flavour) | Scanpy | Scanpy |
   | `build_neighbors` | `method='scanpy'` / `'seurat'` | Scanpy `pp.neighbors` / port of Seurat `FindNeighbors` | Scanpy / Seurat references |
   | `find_all_markers` | `method='seurat'` (default) / `'scanpy'` | port of Seurat `FindAllMarkers` / Scanpy `rank_genes_groups` | Seurat port / Scanpy |

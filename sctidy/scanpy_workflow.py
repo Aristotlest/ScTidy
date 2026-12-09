@@ -190,11 +190,10 @@ def _copy_uns_for_target(target, uns):
 @single_threaded
 @accepts_sctidy_object
 def normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
-                    set_x=False, flavor='scanpy', overwrite=False, inplace=False):
+                    set_x=False, flavor='seurat', overwrite=False, inplace=False):
     """Library-size normalization then natural log1p, output float CSR layer.
 
-    ``flavor='scanpy'`` (default) is ``scanpy.pp.normalize_total`` then
-    ``scanpy.pp.log1p``. ``flavor='seurat'`` reproduces Seurat 6.0.1
+    ``flavor='seurat'`` (default, the Seurat route) reproduces Seurat 6.0.1
     ``NormalizeData(normalization.method='LogNormalize')`` bit for bit: per cell
     ``log1p(x * (scale_factor / library_size))`` with the C library ``log1p``
     and ``scale_factor`` truncated to an integer as in Seurat's C++ ``LogNorm``
@@ -220,10 +219,11 @@ def normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
     set_x : default False
         Bool. ``True`` also replaces ``X`` with the normalised values and sets ``uns['log1p']``;
         not allowed with ``source='X'``.
-    flavor : default 'scanpy'
-        ``'scanpy'`` (``scanpy.pp.normalize_total`` + ``scanpy.pp.log1p``) or ``'seurat'``
-        (reproduces Seurat 6.0.1 ``NormalizeData(normalization.method='LogNormalize')``). The two
-        differ only in floating-point rounding.
+    flavor : default 'seurat'
+        ``'seurat'`` (Seurat route, default: reproduces Seurat 6.0.1
+        ``NormalizeData(normalization.method='LogNormalize')``) or ``'scanpy'`` (scanpy route:
+        ``scanpy.pp.normalize_total`` + ``scanpy.pp.log1p``). The two differ only in floating-point
+        rounding.
     overwrite : default False
         Bool. Required if the target layer already exists.
     inplace : default False
@@ -687,7 +687,7 @@ def _selected_csr_dense(matrix, columns, features, order='C'):
 @accepts_sctidy_object
 def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None,
                mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000,
-               flavor='scanpy', vars_to_regress=None,
+               flavor='seurat', vars_to_regress=None,
                overwrite=False, inplace=False):
     """Optional per-feature scaling into a separate layer; counts remain intact.
 
@@ -702,9 +702,9 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
     dense work array over the selected features plus the output layer (dense
     over all features, or the CSR arrays).
 
-    ``flavor='scanpy'`` (default) is ``scanpy.pp.scale``: no regression, both
+    ``flavor='scanpy'`` is ``scanpy.pp.scale``: no regression, both
     tails clipped at ``max_value`` and constant features rejected.
-    ``flavor='seurat'`` mirrors Seurat ``ScaleData``: optional linear
+    ``flavor='seurat'`` (default, the Seurat route) mirrors Seurat ``ScaleData``: optional linear
     ``vars_to_regress`` (OLS residuals with intercept; numeric obs columns as
     is, string/categorical columns treatment-coded; aliased columns dropped),
     centring, sd with n-1, constant features set to 0 and only the UPPER tail
@@ -733,9 +733,11 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
     max_dense_bytes : default 20_000_000_000
         Positive limit in bytes on the dense work array plus the output layer; exceeding it raises
         an error.
-    flavor : default 'scanpy'
-        ``'scanpy'`` (``scanpy.pp.scale``) or ``'seurat'`` (mirrors Seurat ``ScaleData``: optional
-        regression, centring, sd with n-1, constant features set to 0, upper-tail clipping).
+    flavor : default 'seurat'
+        ``'seurat'`` (Seurat route, default: mirrors Seurat ``ScaleData``: optional regression,
+        centring, sd with n-1, constant features set to 0, upper-tail clipping; pass
+        ``max_value=10`` for the ScaleData clip) or ``'scanpy'`` (scanpy route:
+        ``scanpy.pp.scale``).
     vars_to_regress : default None
         Obs column name or list of unique names regressed out by OLS with intercept before scaling
         (numeric columns as is, string/categorical treatment-coded). Requires ``flavor='seurat'``.
@@ -918,19 +920,22 @@ def _log_matrix(adata, source):
 
 @single_threaded
 @accepts_sctidy_object
-def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=None,
-                           n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None,
+def select_highly_variable(data, *, source, flavor='seurat', n_top_genes, batch_column=None,
+                           n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None,
                            overwrite=False, inplace=False):
-    """Mark (never subset) HVG via exactly seurat or seurat_v3.
+    """Mark (never subset) HVG with the Seurat route (vst) or the scanpy route (dispersion).
 
-    seurat is a USER semantic declaration of natural-log1p normalization;
+    ``flavor='seurat'`` (default) runs Scanpy's ``flavor='seurat_v3'`` (Seurat
+    ``FindVariableFeatures`` vst on counts); ``flavor='scanpy'`` runs Scanpy's
+    default ``flavor='seurat'`` dispersion rule on log-normalized values, a USER
+    semantic declaration of natural-log1p normalization;
     numeric validation cannot prove normalization and does not guess counts.
     Standard HVG_COLUMNS are reserved, all stale flavor columns cleared only
     with overwrite=True. No downstream graph/representation recomputation.
 
     With ``batch_column``, ``batch_combine`` sets how per-batch selections are merged.
-    ``'scanpy'`` (default) is Scanpy's rule. ``'seurat'`` (``flavor='seurat_v3'``
-    only) reproduces Seurat 5+/6 ``FindVariableFeatures`` on split layers
+    ``'scanpy'`` is Scanpy's rule. ``'seurat'`` (default, the Seurat route;
+    ``flavor='seurat'`` only) reproduces Seurat 5+/6 ``FindVariableFeatures`` on split layers
     followed by ``.GetConsensusFeatures``: each batch ranks features by its vst
     standardized variance (stable descending order) and keeps its top
     ``n_top_genes``; features are then ordered by the number of batches that
@@ -954,11 +959,13 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     data : required
         ``AnnData`` or ``sctidy_object``.
     source : required
-        Source with the same feature axis as main ``var``: natural-log1p normalised values for
-        ``'seurat'``, integer counts for ``'seurat_v3'``.
-    flavor : required
-        ``'seurat'`` (the caller declares the source is natural-log1p normalised) or
-        ``'seurat_v3'`` (counts; requires ``scikit-misc``). No automatic fallback.
+        Source with the same feature axis as main ``var``: integer counts for ``'seurat'`` (vst),
+        natural-log1p normalised values for ``'scanpy'``.
+    flavor : default 'seurat'
+        ``'seurat'`` (Seurat route, default: Seurat ``vst`` on counts, run as Scanpy
+        ``flavor='seurat_v3'``; requires ``scikit-misc``) or ``'scanpy'`` (scanpy route: Scanpy's
+        default dispersion rule, Scanpy ``flavor='seurat'``; the caller declares the source is
+        natural-log1p normalised). ``'seurat_v3'`` raises with the new name. No automatic fallback.
     n_top_genes : required
         Integer in [1, n_vars]: number of genes to mark (ties may change the exact number).
     batch_column : default None
@@ -966,11 +973,12 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     n_bins : default 20
         Integer >= 2, forwarded to Scanpy (number of mean-expression bins).
     span : default 0.3
-        Real in (0, 1], forwarded to Scanpy (loess span for ``seurat_v3``).
-    batch_combine : default 'scanpy'
-        How per-batch selections are merged: ``'scanpy'`` (Scanpy's rule) or ``'seurat'`` (Seurat
-        5+/6 ``FindVariableFeatures`` on split layers with ``.GetConsensusFeatures``; requires
-        ``flavor='seurat_v3'`` and ``batch_column``).
+        Real in (0, 1], forwarded to Scanpy (loess span for ``flavor='seurat'``).
+    batch_combine : default 'seurat'
+        How per-batch selections are merged when ``batch_column`` is given: ``'seurat'`` (Seurat
+        route, default: Seurat 5+/6 ``FindVariableFeatures`` on split layers with
+        ``.GetConsensusFeatures``; requires ``flavor='seurat'``) or ``'scanpy'`` (Scanpy's rule;
+        pass it with ``flavor='scanpy'``). Ignored without ``batch_column``.
     exclude_genes : default None
         Optional gene ID or list of gene IDs (``var_names``) masked before the computation, e.g.
         chrY genes and ``XIST``/``TSIX`` in a mixed-sex integration. The ``n_top_genes`` are chosen
@@ -989,20 +997,26 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     Examples
     --------
     >>> from sctidy.scanpy_workflow import select_highly_variable
-    >>> adata = select_highly_variable(adata, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample',
+    >>> adata = select_highly_variable(adata, source='layer:counts', flavor='seurat', n_top_genes=2000, batch_column='sample',
     ...                                exclude_genes=['XIST', 'TSIX', 'RPS4Y1', 'DDX3Y', 'UTY', 'KDM5D'])
     """
     if batch_combine not in ('scanpy', 'seurat'):
         raise ValueError("batch_combine must be 'scanpy' or 'seurat'")
     excluded = _gene_list(exclude_genes, 'exclude_genes')
-    if batch_combine == 'seurat' and (flavor != 'seurat_v3' or batch_column is None):
-        raise ValueError("batch_combine='seurat' requires flavor='seurat_v3' and a batch_column")
+    if flavor == 'seurat_v3':
+        raise ValueError("flavor='seurat_v3' was renamed: use flavor='seurat' (Seurat vst, the default); "
+                         "flavor='scanpy' is Scanpy's dispersion rule (formerly flavor='seurat')")
+    if flavor not in ('seurat', 'scanpy'):
+        raise ValueError("flavor must be 'seurat' (vst) or 'scanpy' (dispersion); no automatic fallback")
+    if batch_column is not None and batch_combine == 'seurat' and flavor != 'seurat':
+        raise ValueError("batch_combine='seurat' (default) requires flavor='seurat'; "
+                         "pass batch_combine='scanpy' with flavor='scanpy'")
+    # Scanpy's names for the two routes.
+    scanpy_flavor = 'seurat_v3' if flavor == 'seurat' else 'seurat'
     _bool(inplace, 'inplace')
     copy = not inplace
     _start(data, overwrite, copy)
     _same_axis(data, source)
-    if flavor not in ('seurat', 'seurat_v3'):
-        raise ValueError("flavor must be 'seurat' or 'seurat_v3'; no automatic fallback")
     n_top_genes = _positive_int(n_top_genes, 'n_top_genes', maximum=data.n_vars)
     n_bins = _positive_int(n_bins, 'n_bins', minimum=2)
     span = _positive_real(span, 'span')
@@ -1021,11 +1035,11 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
         obs[batch_column] = (batch.cat.remove_unused_categories()
                           if isinstance(batch.dtype, pd.CategoricalDtype) else batch.copy())
     sc = _require_backend('scanpy')
-    if flavor == 'seurat_v3':
+    if flavor == 'seurat':
         try:
             from skmisc.loess import loess  # noqa: F401
         except ImportError as exc:
-            raise ImportError('seurat_v3 requires skmisc (scikit-misc); install explicitly outside this workflow') from exc
+            raise ImportError("flavor='seurat' (vst) requires skmisc (scikit-misc); install explicitly outside this workflow") from exc
         # copy=False: may share arrays with the source layer. scanpy's seurat_v3 only reads X
         # (batch subsets are copies); sum duplicates on a private copy when needed.
         matrix, _ = _counts(data, source, copy=False)
@@ -1040,10 +1054,10 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
         matrix = matrix[:, np.flatnonzero(kept)]
     temp = ad.AnnData(matrix, obs=obs, var=pd.DataFrame(index=data.var_names[kept]))
     sc = _require_backend('scanpy')
-    sc.pp.highly_variable_genes(temp, flavor=flavor, n_top_genes=n_top_genes,
+    sc.pp.highly_variable_genes(temp, flavor=scanpy_flavor, n_top_genes=n_top_genes,
                                batch_key=batch_column, n_bins=n_bins, span=span,
                                subset=False, inplace=True)
-    if batch_combine == 'seurat':
+    if batch_combine == 'seurat' and batch_column is not None:
         selected, nbatches, rank = _seurat_consensus_hvg(sc, temp, batch_column, n_top_genes, n_bins, span)
         temp.var['highly_variable'] = selected
         temp.var['highly_variable_nbatches'] = nbatches
@@ -1053,7 +1067,7 @@ def select_highly_variable(data, *, source, flavor, n_top_genes, batch_column=No
     candidate = _copy_metadata(data.var.drop(columns=list(set(data.var) & HVG_COLUMNS)))
     for name in result_var:
         candidate[name] = result_var[name]
-    config = dict(source=source, flavor=flavor, n_top_genes=n_top_genes,
+    config = dict(source=source, flavor=flavor, scanpy_flavor=scanpy_flavor, n_top_genes=n_top_genes,
                   batch_key=batch_column, n_bins=n_bins, span=span, batch_combine=batch_combine)
     if excluded:
         config.update(exclude_genes=list(dict.fromkeys(excluded)), excluded_genes=excluded_present)

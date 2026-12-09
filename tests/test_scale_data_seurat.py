@@ -73,14 +73,14 @@ def test_seurat_flavor_clips_upper_tail_only_and_zeroes_constant():
     out = scale_data(_toy(), source='X', flavor='seurat', max_value=10.0).layers['scaled']
     assert out[0, 0] == pytest.approx(-17.26277, abs=1e-5)     # Seurat keeps -17.26
     assert out[:, 1].max() == 10.0 and (out[:, 2] == 0).all()
-    scanpy = scale_data(_toy(), source='X', max_value=10.0).layers['scaled']
+    scanpy = scale_data(_toy(), source='X', flavor='scanpy', max_value=10.0).layers['scaled']
     assert scanpy[:, 0].min() == -10.0                           # scanpy clips both tails
 
 
 def test_vars_to_regress_contract():
     a = _toy()
     with pytest.raises(ValueError, match="flavor='seurat'"):
-        scale_data(a, source='X', vars_to_regress=['v'])
+        scale_data(a, source='X', flavor='scanpy', vars_to_regress=['v'])
     with pytest.raises(ValueError, match='obs column'):
         scale_data(a, source='X', flavor='seurat', vars_to_regress=['missing'])
     with pytest.raises(ValueError, match='missing'):

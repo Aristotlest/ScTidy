@@ -396,13 +396,18 @@ implemented because no registration contract is established.
 | Existing sample-level differential/composition modules | Replicate-aware analysis when their inputs/design are supplied | Treating spots/bins as independent biological replicates |
 
 The third scoped batch adds library-local spatial neighbors, global Moran I,
-and descriptive neighborhood counts (see below). Spatial deconvolution,
-biological domain detection, neighborhood significance/enrichment, segmentation,
-registration and histology analysis remain **not implemented here**. Ordinary
+and descriptive neighborhood counts (see below). Later modules add RCTD
+deconvolution ([SPATIAL_RCTD.md](SPATIAL_RCTD.md)), neighbourhood enrichment
+([SPATIAL_NEIGHBORHOOD_STATISTICS.md](SPATIAL_NEIGHBORHOOD_STATISTICS.md)) and
+BANKSY matrices ([BANKSY.md](BANKSY.md)). Segmentation, registration and
+histology analysis are not implemented. Ordinary
 expression neighbors are not spatial neighbors. QC must first receive `qc_mt`, `qc_ribo`, `qc_hb`
 annotations (possibly explicitly unknown); readers intentionally do not infer
 species or fabricate these flags. Bins/spots are not single cells, so ordinary
-single-cell thresholds and doublet/cell-calling assumptions need scientific review.
+single-cell thresholds and cell-calling assumptions need scientific review; the doublet and
+ambient-RNA calls (`run_scrublet`, `run_scdblfinder`, `remove_doublets_scdblfinder`,
+`remove_ambient_rna`) raise on spots and bins. [ROUTES.md](ROUTES.md) maps the spatial layer onto
+the Seurat and scanpy routes.
 Descriptive niches from neighbourhood label composition (Seurat 6.0.1
 `BuildNicheAssay` port, `spatial_niche.build_niche_assay`) are documented in
 [SPATIAL_NICHE.md](SPATIAL_NICHE.md); they are k-means clusters, not tested
@@ -509,9 +514,9 @@ no outputs are saved. These are software demonstrations, not real findings.
 Expression clusters may describe expression structure but neither expression
 clustering nor spatial graph partitioning is a validated biological spatial
 domain algorithm. No substitute is exported under a mature method name.
-Deconvolution requires a real validated model and reference assumptions;
-segmentation requires image/object evidence; registration needs explicit image
-alignment. None is implemented by these descriptive functions.
+Deconvolution is provided by `run_rctd` ([SPATIAL_RCTD.md](SPATIAL_RCTD.md)), not by
+these descriptive functions; segmentation requires image/object evidence and
+registration needs explicit image alignment, and neither is implemented.
 
 For existing reference label mapping, supply an independently annotated
 reference (`obs['cell_type']` complete, at least two labels), shared **exact gene

@@ -1,12 +1,16 @@
-"""README figure: scTidy module layers (top) and the chained workflow (bottom), docs/images/architecture.png.
+"""README figures: scTidy module layers (architecture.png) and the single-cell chain (workflow_chain.png).
 
-usage: python -I -B scripts/architecture_figure.py docs/images/architecture
+usage: python -I -B scripts/architecture_figure.py docs/images
 
-Top: the module layers of docs/MODULE_LAYERS.md (core 0; analysis and plotting 1; sc 2;
-spatial 3) between the inputs and outputs; the core shows a method chain, with the ``>>>`` pipe as
-the optional form. Bottom: the optional FASTQ step, the single-cell workflow as one method chain
-(code as written, its step numbers and the Seurat/R equivalent of each call) and the downstream
-analyses. Every name in the figure is a public scTidy call. 180 mm wide; no text below 8 pt.
+architecture.png: the module layers of docs/MODULE_LAYERS.md stacked top to bottom in layer order
+(core 0; analysis and plotting 1; sc 2; spatial 3; the external AnnData/Scanpy base last) between
+the inputs and outputs; the core shows a method chain, with the ``>>>`` pipe as the optional form.
+180 mm wide.
+workflow_chain.png: the single-cell workflow as one method chain (code as written, its step numbers,
+what the Seurat route (default) and the scanpy route run for each call; 'shared' = one code path for
+both routes) and the downstream analyses. About 8.0 in wide.
+Every name in the figures is a public scTidy call; no text below 8 pt. Each run prints a text
+overflow check per figure.
 """
 import sys
 from pathlib import Path
@@ -18,10 +22,13 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Circle
 INK, INK2 = '#191919', '#666666'
 EDGE = '#9a9a9a'
+SHARED_GREY = '#8a8a8a'
 SCTIDY, SCTIDY_PALE = '#257de0', '#e3eefc'
 # Okabe-Ito hues (colour-blind safe); second value is the box fill
 DOMAIN = {'single-cell': ('#009e73', '#e0f3ec'), 'spatial': ('#e69f00', '#fcf0d6'),
           'downstream': ('#cc79a7', '#f7e6ef')}
+# the two single-cell routes (Okabe-Ito blue and vermillion); shared steps keep the single-cell green
+ROUTE = {'seurat': ('#0072b2', '#dcebf5'), 'scanpy': ('#d55e00', '#fbe6d9')}
 
 MONO = 'DejaVu Sans Mono'
 # font sizes (pt at printed size; nothing below 8 pt)
@@ -50,7 +57,8 @@ OUTPUTS = {
     ]
 }
 
-# Layers above the core (docs/MODULE_LAYERS.md); a module imports only its own or lower layers
+# Layers stacked under the core in layer order (docs/MODULE_LAYERS.md); a module imports only its
+# own or lower-numbered layers. Items fill two columns (first column takes ceil(n / 2) lines).
 DOMAINS = [
     ('Analysis + plotting', 'layer 1, platform-independent', 'downstream',
      ['bulk / pseudobulk DE:', '  limma, edgeR, DESeq2', 'GSEA, ORA, GSVA',
@@ -83,31 +91,37 @@ BARS = [
     ('Recorded', 'call history → methods_text()')
 ]
 
-# Workflow data (bottom). Each chain row: (code, step badge, Seurat/R equivalent lines, kind).
+# Workflow chain figure. Each row: (code, step badge, Seurat route lines, scanpy route lines, kind).
 # The code column is one runnable chain (one sample or many); every name is a public scTidy call.
+# Route lines: None = empty cell; SHARED or lines starting with 'shared' = one code path for both
+# routes (grey italic, no route tick).
 WORK_TITLE = 'Single-cell workflow: one chain of methods, one sample or many'
-UP_LABEL = 'From FASTQ\n(optional)'
-UP = ['find_fastq_paths\n(fq.gz)', 'run_omics_workflow_batch', 'Cell Ranger / STARsolo\nSpace Ranger / SAW',
-      'load_samples']
-UP_MONO = {'find_fastq_paths\n(fq.gz)', 'run_omics_workflow_batch', 'load_samples'}
+SHARED = ['shared']
 CHAIN = [
-    ('p = "10x_chromium"', None, None, 'code'),
-    ('raw = (st.find_sample_paths("data", platform=p, matrix="raw")', None, None, 'code'),
-    ('       .load_samples(platform=p, matrix="raw"))', None, None, 'code'),
-    ('obj = (st.find_sample_paths("data", platform=p)', None, None, 'code'),
+    ('p = "10x_chromium"', None, None, None, 'code'),
+    ('raw = (st.find_sample_paths("data", platform=p,', None, None, None, 'code'),
+    ('                            matrix="raw")', None, None, None, 'code'),
+    ('       .load_samples(platform=p, matrix="raw"))', None, None, None, 'code'),
+    ('obj = (st.find_sample_paths("data", platform=p)', None, None, None, 'code'),
     ('       .load_samples(platform=p)', '1',
-     ['Read10X, CreateSeuratObject', 'per sample: {sample_id: object}'], 'step'),
-    ('       .remove_doublets_scdblfinder()', '2', ['scDblFinder, per sample'], 'step'),
-    ('       .run_qc_report()["obj_filtered"]', '3', ['MAD outlier QC, per sample'], 'step'),
-    ('       .remove_ambient_rna(raw)', 'opt', ['SoupX (optional line)'], 'optional'),
+     ['Read10X,', 'CreateSeuratObject', 'per sample:', '{sample_id: object}'], SHARED, 'step'),
+    ('       .remove_doublets_scdblfinder()', '2', ['scDblFinder,', 'per sample'], SHARED, 'step'),
+    ('       .run_qc_report()["obj_filtered"]', '3', ['MAD outlier QC,', 'per sample'], SHARED, 'step'),
+    ('       .remove_ambient_rna(raw)', 'opt', ['SoupX (optional line)'], SHARED, 'optional'),
     ('       .run_samples_integration(source="layer:counts")', '4–8',
-     ['merge, NormalizeData,', 'FindVariableFeatures, ScaleData,', 'RunPCA, RunHarmony'], 'step'),
-    ('       .run_samples_clustering())', '9–11', ['FindNeighbors, FindClusters,', 'RunUMAP'], 'step'),
-    ('cl = "seurat_louvain_res_0_5"', None, None, 'code'),
-    ('obj.find_all_markers(source="layer:lognorm", groupby=cl)', '12', ['FindAllMarkers'], 'step'),
-    ('obj.prepare_umap(cell_type_column=cl).plot_umap()', 'plot', ['DimPlot'], 'plot'),
-    ('obj.methods_text()', '13', ['Methods paragraph of all calls'], 'step'),
+     ['merge,', 'NormalizeData,', 'FindVariableFeatures,', 'ScaleData, RunPCA,', 'RunHarmony'],
+     ['shared (one call,', 'Seurat-style', 'preprocessing + Harmony)'], 'step'),
+    ('       .run_samples_clustering(method="seurat"))', '9–11',
+     ['FindNeighbors,', 'FindClusters,', 'RunUMAP'],
+     ['method="scanpy": scanpy', 'neighbors, Leiden, UMAP'], 'step'),
+    ('cl = "seurat_louvain_res_0_5"', None, None, ['cl = "scanpy_leiden_res_0_5"'], 'code'),
+    ('obj.find_all_markers(source="layer:lognorm", groupby=cl)', '12', ['FindAllMarkers'],
+     ['method="scanpy":', 'rank_genes_groups'], 'step'),
+    ('obj.prepare_umap(cell_type_column=cl).plot_umap()', 'plot', ['DimPlot'], SHARED, 'plot'),
+    ('obj.methods_text()', '13', ['Methods paragraph', 'of all calls'], SHARED, 'step'),
 ]
+# route cells drawn in monospace (code strings)
+ROUTE_MONO = {'cl = "scanpy_leiden_res_0_5"'}
 
 DOWN_TITLE = 'Downstream analyses of obj (methods or functions)'
 DOWNSTREAM = [
@@ -129,6 +143,23 @@ DOWN_SLOT = [(0, 0), (1, 0), (2, 0), (1, 1), (2, 1)]
 
 CHECK = []
 _R = {}
+
+
+def new_figure(W, H):
+    """Fresh figure with one inch-scaled axes; resets the text check list."""
+    fig = plt.figure(figsize=(W, H))
+    _R['fig'], _R['r'] = fig, fig.canvas.get_renderer()
+    CHECK.clear()
+    return fig
+
+
+def set_axes(fig, W, H):
+    fig.set_size_inches(W, H)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, W)
+    ax.set_ylim(0, H)
+    ax.axis('off')
+    return ax
 
 
 def tw(s, size=FS, **k):
@@ -154,6 +185,29 @@ def text(ax, ext, *a, **k):
 def arrow(ax, p0, p1, c=INK2, lw=0.9):
     ax.add_patch(FancyArrowPatch(p0, p1, arrowstyle='-|>', mutation_scale=7,
                                  lw=lw, color=c, shrinkA=0, shrinkB=0, zorder=6))
+
+
+def finish(fig, ax, name, W, H, path):
+    """Text overflow check (each text inside its extent), font-size report, save PNG at 600 dpi."""
+    fig.canvas.draw()
+    inv = ax.transData.inverted()
+    bad = []
+    for t, (bx0_, by0, bx1_, by1) in CHECK:
+        (a0, b0), (c0, d0) = inv.transform(t.get_window_extent())
+        if not (bx0_ + 0.02 <= a0 and c0 <= bx1_ - 0.02 and by0 + 0.01 <= b0 and d0 <= by1 - 0.01):
+            bad.append((t.get_text()[:25], round(a0 - bx0_, 3), round(c0 - bx1_, 3), round(b0 - by0, 3),
+                        round(d0 - by1, 3)))
+    if bad:
+        print(f'{name}: WARNING: text overflow:', len(bad), 'items')
+        for tag, *dd in bad:
+            print('  ', repr(tag), 'dx0, dx1, dy0, dy1 =', dd)
+    else:
+        print(f'{name}: overflow check OK (0 items outside their boxes)')
+    sizes = sorted({t.get_fontsize() for t in ax.texts})
+    print(f'{name}: {len(CHECK)} text items, {W}×{H:.2f} in ({W * 25.4:.1f}×{H * 25.4:.1f} mm); '
+          f'font sizes {sizes}')
+    fig.savefig(path, dpi=600)
+    plt.close(fig)
 
 
 def icon(ax, kind, x, y, w, h, c):
@@ -223,75 +277,45 @@ def badge(ax, x, y, w, h, label, kind, c_sc, c_down):
     return e
 
 
-def main(out):
+def draw_architecture(path):
+    """Core (layer 0) on top of the middle stack, then layers 1-3 and the external base."""
     W = 7.09
     m = 0.04
-    fig = plt.figure(figsize=(W, 9.0))
-    _R['fig'], _R['r'] = fig, fig.canvas.get_renderer()
+    fig = new_figure(W, 6.0)
+    c_sc = DOMAIN['single-cell'][0]
+    c_down = DOMAIN['downstream'][0]
 
-    # ---------------- horizontal layout (architecture)
+    # ---------------- horizontal layout
     bar_w, b_g = 0.30, 0.06
-    vx, rx = m, W - m - bar_w                     # side bars span the whole architecture block
+    vx, rx = m, W - m - bar_w                     # side bars span the whole figure height
     ix0, ix1 = vx + bar_w + b_g, rx - b_g         # inner area between the bars
-    io_w, a_g = 1.20, 0.12
-    sx = ix0 + io_w + a_g                          # core / base stack
+    # inputs / outputs as narrow as their text allows, so the layer boxes get two item columns
+    io_w = 0.10 + max(max(tw(d['title'], FS_IO, fontweight='bold') + 0.08,
+                          *(tw(g, fontweight='bold') + 0.08 for g, _ in d['groups']),
+                          *(tw(it, linespacing=1.15) + 0.17 for _, its in d['groups'] for it in its))
+                      for d in (INPUTS, OUTPUTS))
+    a_g = 0.12
+    sx = ix0 + io_w + a_g                          # middle stack: core, layers 1-3, base
     sw = ix1 - io_w - a_g - sx
-    d_gap = 0.08
-    dw = (ix1 - ix0 - 2 * d_gap) / 3
 
-    # ---------------- vertical sizes (architecture)
-    dom_top_pad, dom_items0 = 0.07, 0.37
-    dom_h = dom_items0 + max(len(d[3]) for d in DOMAINS) * LH + 0.07
+    # ---------------- vertical sizes
+    dom_items0 = 0.30
+    dom_rows = [(len(d[3]) + 1) // 2 for d in DOMAINS]
+    dom_h = [dom_items0 + r * LH + 0.07 for r in dom_rows]
     n_core_lines = sum(s.count('\n') + 1 for s in CORE_ITEMS)
     code_lh = 0.135
     kh = 0.06 + (len(CODE_LINES) + 2) * code_lh + 0.10
     core_h = 0.30 + n_core_lines * LH + 0.04 + kh + 0.07
     base_h = 0.40
     gap = 0.07
-    low_h = max(core_h + gap + base_h, io_height(INPUTS), io_height(OUTPUTS))
-    arch_h = dom_h + gap + low_h
+    stack_h = core_h + sum(dom_h) + base_h + (len(DOMAINS) + 1) * gap
+    arch_h = max(stack_h, io_height(INPUTS), io_height(OUTPUTS))
+    H = round(2 * m + arch_h, 3)
+    ax = set_axes(fig, W, H)
 
-    # ---------------- workflow layout
-    c_sc, l_sc = DOMAIN['single-cell']
-    c_down, l_down = DOMAIN['downstream']
-    wx0, wx1 = m + 0.10, W - m - 0.10              # content of the workflow panel
-    title_h, up_h, up_g = 0.28, 0.38, 0.18
-    head_h, row_pad, chain_pad = 0.20, 0.035, 0.06
-    rows_h = [max(1, len(r[2] or [])) * LH + 2 * row_pad for r in CHAIN]
-    code_h = head_h + sum(rows_h) + 2 * chain_pad
-    hd_h, it_h, it_g, hd_g, cat_g = 0.20, 0.295, 0.025, 0.035, 0.10
-
-    def cat_h(n):
-        return hd_h + hd_g + n * it_h + (n - 1) * it_g
-
-    ncol = 1 + max(c for c, _ in DOWN_SLOT)
-    col_h = [0.0] * ncol
-    for (c, _), (_, meths) in zip(DOWN_SLOT, DOWNSTREAM):
-        col_h[c] += cat_h(len(meths)) + (cat_g if col_h[c] else 0)
-    down_title_h, down_g = 0.30, 0.20
-    down_h = max(col_h)
-    work_h = 0.06 + title_h + up_h + up_g + code_h + down_g + down_title_h + down_h + 0.08
-    section_gap = 0.12
-    H = round(2 * m + arch_h + section_gap + work_h, 3)
-    fig.set_size_inches(W, H)
-
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, W)
-    ax.set_ylim(0, H)
-    ax.axis('off')
-
-    # === ARCHITECTURE (top) ===
     top = H - m
     y_arch0 = top - arch_h
-    yd = top - dom_h                       # domain row
-    lower_top = yd - gap
-    extra = (lower_top - y_arch0) - (core_h + gap + base_h)
-    y0 = y_arch0 + extra / 2               # base layer
-    yc = y0 + base_h + gap                 # core
-
-    ext = box(ax, sx, y0, sw, base_h, '#ffffff', EDGE, lw=0.8, ls=(0, (3, 2)))
-    text(ax, ext, sx + 0.1, y0 + base_h - 0.07, BASE[0], fontsize=FS_H, fontweight='bold', color=INK2, va='top')
-    text(ax, ext, sx + 0.1, y0 + 0.07, BASE[1], fontsize=FS, color=INK2, va='bottom')
+    yc = top - core_h                       # core box on top
 
     ext = box(ax, sx, yc, sw, core_h, SCTIDY_PALE, SCTIDY, lw=1.3)
     text(ax, ext, sx + 0.09, yc + core_h - 0.07, 'scTidy core (layer 0)',
@@ -315,17 +339,26 @@ def main(out):
     text(ax, kext, kx + 0.05, yl, CODE_NOTE, fontsize=FS, color=INK2, va='bottom', style='italic')
     text(ax, kext, kx + 0.05, ky + 0.06, PIPE_LINE, fontsize=FS, family=MONO, color=INK2, va='bottom')
 
-    for k, (t, sub, kind, items) in enumerate(DOMAINS):
+    # layers 1-3 under the core: title and layer on one line, icon top right, items in two columns
+    yd = yc
+    for (t, sub, kind, items), h, nrow in zip(DOMAINS, dom_h, dom_rows):
+        yd -= gap + h
         c, light = DOMAIN[kind]
-        x = ix0 + k * (dw + d_gap)
-        ext = box(ax, x, yd, dw, dom_h, light, c, lw=1.0)
-        text(ax, ext, x + 0.08, yd + dom_h - dom_top_pad, t, fontsize=FS_H + 0.5, fontweight='bold',
-             color=INK, va='top')
-        if sub:
-            text(ax, ext, x + 0.08, yd + dom_h - 0.235, sub, fontsize=FS, color=INK2, va='top', style='italic')
-        icon(ax, kind, x + dw - 0.52, yd + dom_h - 0.30, 0.44, 0.23, c)
+        ext = box(ax, sx, yd, sw, h, light, c, lw=1.0)
+        text(ax, ext, sx + 0.09, yd + h - 0.07, t, fontsize=FS_H + 0.5, fontweight='bold',
+                  color=INK, va='top')
+        text(ax, ext, sx + 0.09 + tw(t, FS_H + 0.5, fontweight='bold') + 0.12, yd + h - 0.085, sub,
+             fontsize=FS, color=INK2, va='top', style='italic')
+        icon(ax, kind, sx + sw - 0.40, yd + h - 0.27, 0.32, 0.21, c)
+        col2 = sx + 0.09 + max(tw(s) for s in items[:nrow]) + 0.22
         for i, s in enumerate(items):
-            text(ax, ext, x + 0.08, yd + dom_h - dom_items0 - i * LH, s, fontsize=FS, color=INK2, va='top')
+            xx = sx + 0.09 if i < nrow else col2
+            text(ax, ext, xx, yd + h - dom_items0 - (i % nrow) * LH, s, fontsize=FS, color=INK2, va='top')
+
+    yb = yd - gap - base_h                  # external base at the bottom
+    ext = box(ax, sx, yb, sw, base_h, '#ffffff', EDGE, lw=0.8, ls=(0, (3, 2)))
+    text(ax, ext, sx + 0.1, yb + base_h - 0.07, BASE[0], fontsize=FS_H, fontweight='bold', color=INK2, va='top')
+    text(ax, ext, sx + 0.1, yb + 0.07, BASE[1], fontsize=FS, color=INK2, va='bottom')
 
     for bx, (t, body) in zip((vx, rx), BARS):
         ext = box(ax, bx, y_arch0, bar_w, arch_h, BAR_FILL, BAR_EDGE, lw=0.8)
@@ -335,72 +368,106 @@ def main(out):
         text(ax, ext, cxm + 0.065, y_arch0 + arch_h / 2, body, fontsize=FS, color=INK2, rotation=90,
              ha='center', va='center')
 
+    # inputs / outputs level with the core, the entry point of every object and chain
     ymid = yc + core_h / 2
     ih, oh = io_height(INPUTS), io_height(OUTPUTS)
-    lo_mid = (y_arch0 + lower_top) / 2
-    io_box(ax, ix0, lo_mid - ih / 2, io_w, ih, INPUTS, c_sc, '#f3faf7')
-    io_box(ax, ix1 - io_w, lo_mid - oh / 2, io_w, oh, OUTPUTS, c_down, '#fcf5f9')
+    io_box(ax, ix0, top - ih, io_w, ih, INPUTS, c_sc, '#f3faf7')
+    io_box(ax, ix1 - io_w, top - oh, io_w, oh, OUTPUTS, c_down, '#fcf5f9')
     arrow(ax, (ix0 + io_w, ymid), (sx, ymid))
     arrow(ax, (sx + sw, ymid), (ix1 - io_w, ymid))
+    finish(fig, ax, 'architecture', W, H, path)
 
-    # === WORKFLOW (bottom) ===
+
+def route_cell(ax, ext, x, y_top, lines, route):
+    """Route column cell: route-specific lines with a coloured side tick, or grey 'shared'."""
+    if lines is None:
+        return
+    if lines[0].startswith('shared'):
+        for j, s in enumerate(lines):
+            text(ax, ext, x, y_top - j * LH, s, fontsize=FS, va='center', color=SHARED_GREY, style='italic')
+        return
+    c = ROUTE[route][0]
+    ax.plot([x - 0.045] * 2, [y_top + 0.055, y_top - (len(lines) - 1) * LH - 0.055], color=c, lw=1.6,
+            solid_capstyle='round', zorder=4)
+    for j, s in enumerate(lines):
+        mono = s in ROUTE_MONO
+        text(ax, ext, x, y_top - j * LH, s, fontsize=FS, va='center', color=INK2,
+             family=MONO if mono else None)
+
+
+def draw_chain(path):
+    """Single-cell chain: code | step | Seurat route (default) | scanpy route; downstream cards."""
+    W = 8.0
+    m = 0.04
+    fig = new_figure(W, 8.0)
+    c_sc = DOMAIN['single-cell'][0]
+    c_down, l_down = DOMAIN['downstream']
+    wx0, wx1 = m + 0.04, W - m - 0.04              # content of the workflow panel
+    title_h = 0.30
+    head_h, row_pad, chain_pad = 0.22, 0.035, 0.06
+    rows_h = [max(1, len(r[2] or []), len(r[3] or [])) * LH + 2 * row_pad for r in CHAIN]
+    code_h = head_h + sum(rows_h) + 2 * chain_pad
+    hd_h, it_h, it_g, hd_g, cat_g = 0.20, 0.295, 0.025, 0.035, 0.10
+
+    def cat_h(n):
+        return hd_h + hd_g + n * it_h + (n - 1) * it_g
+
+    ncol = 1 + max(c for c, _ in DOWN_SLOT)
+    col_h = [0.0] * ncol
+    for (c, _), (_, meths) in zip(DOWN_SLOT, DOWNSTREAM):
+        col_h[c] += cat_h(len(meths)) + (cat_g if col_h[c] else 0)
+    down_title_h, down_g = 0.30, 0.20
+    down_h = max(col_h)
+    work_h = 0.06 + title_h + code_h + down_g + down_title_h + down_h + 0.08
+    H = round(2 * m + work_h, 3)
+    ax = set_axes(fig, W, H)
+
     ext_all = box(ax, m, m, W - 2 * m, work_h, '#ffffff', c_sc, lw=0.8)
     y = m + work_h - 0.06
     text(ax, ext_all, wx0, y - title_h / 2, WORK_TITLE, fontsize=FS_IO, fontweight='bold', color=INK,
          va='center')
     y -= title_h
 
-    # optional upstream strip: FASTQ -> per-sample folders
-    y_up = y - up_h
-    lab_w = tw(UP_LABEL, fontweight='bold') + 0.12
-    text(ax, ext_all, wx0, y_up + up_h / 2, UP_LABEL, fontsize=FS, fontweight='bold', color=INK2,
-         va='center', linespacing=1.1)
-    ux0, agap = wx0 + lab_w, 0.20
-    need = [tw(u, family=MONO) if u in UP_MONO else tw(u) for u in UP]
-    spare = (wx1 - ux0 - sum(need) - (len(UP) - 1) * agap) / len(UP)
-    x, up_exts = ux0, []
-    for u, wn in zip(UP, need):
-        bw = wn + spare
-        e = box(ax, x, y_up, bw, up_h, '#ffffff', c_sc, lw=0.6, r=0.03, ls=(0, (2.5, 1.5)))
-        text(ax, e, x + bw / 2, y_up + up_h / 2, u, fontsize=FS, color=INK2, ha='center', va='center',
-             family=MONO if u in UP_MONO else None, linespacing=1.15)
-        up_exts.append(e)
-        x += bw + agap
-    for a, b in zip(up_exts, up_exts[1:]):
-        arrow(ax, (a[2] + 0.01, y_up + up_h / 2), (b[0] - 0.01, y_up + up_h / 2), lw=0.7)
-    y = y_up - up_g
-
-    # chain block: code | step | Seurat / R equivalent
-    code_w = max(tw(r[0], family=MONO) for r in CHAIN) + 0.20
-    badge_w = max(tw(r[1], fontweight='bold') for r in CHAIN if r[1]) + 0.16
+    # columns: code | step | Seurat route (default) | scanpy route
+    code_w = max(tw(r[0], family=MONO) for r in CHAIN) + 0.13
+    badge_w = max(tw(r[1], fontweight='bold') for r in CHAIN if r[1]) + 0.12
     cx0 = wx0
-    bx0 = cx0 + code_w + 0.10
-    sx0 = bx0 + badge_w + 0.10
+    bx0 = cx0 + code_w + 0.05
+    sx0 = bx0 + badge_w + 0.07
+    seu_need = max(tw(s) for r in CHAIN if r[2] for s in r[2])
+    seu_need = max(seu_need, tw('Seurat route (default)', fontweight='bold'))
+    px0 = sx0 + seu_need + 0.10
+    pan_need = max(tw(s, family=MONO if s in ROUTE_MONO else None) for r in CHAIN if r[3] for s in r[3])
+    if px0 + pan_need > wx1 - 0.02:
+        print(f'chain: scanpy column short by {px0 + pan_need - wx1 + 0.02:.3f} in')
     y_code = y - code_h
     cext = box(ax, cx0, y_code, code_w, code_h, '#f7f8fa', EDGE, lw=0.7, r=0.04)
-    rext = (bx0 - 0.02, y_code, wx1 + 0.02, y)
-    a = up_exts[-1]
-    ax.plot([(a[0] + a[2]) / 2] * 2, [a[1], a[1] - up_g / 2], color=INK2, lw=0.7, zorder=6)
-    ax.plot([(a[0] + a[2]) / 2, cx0 + 0.9], [a[1] - up_g / 2] * 2, color=INK2, lw=0.7, zorder=6)
-    arrow(ax, (cx0 + 0.9, a[1] - up_g / 2), (cx0 + 0.9, y + 0.005), lw=0.7)
+    bext = (bx0 - 0.02, y_code, sx0 - 0.04, y)
+    sext = (sx0 - 0.02, y_code, px0 - 0.06, y)
+    pext = (px0 - 0.02, y_code, wx1 + 0.02, y)
     yh = y - chain_pad - head_h / 2
-    for xx, lab, e in ((cx0 + 0.10, 'code (runs as written)', cext), (bx0, 'step', rext),
-                       (sx0, 'Seurat / R equivalent', rext)):
-        text(ax, e, xx, yh, lab, fontsize=FS, color=INK2, va='center', fontweight='bold')
+    text(ax, cext, cx0 + 0.10, yh, 'code (runs as written)', fontsize=FS, color=INK2, va='center',
+         fontweight='bold')
+    text(ax, bext, bx0, yh, 'step', fontsize=FS, color=INK2, va='center', fontweight='bold')
+    for xx, lab, e, route in ((sx0, 'Seurat route (default)', sext, 'seurat'),
+                              (px0, 'scanpy route', pext, 'scanpy')):
+        c = ROUTE[route][0]
+        text(ax, e, xx, yh, lab, fontsize=FS, color=c, va='center', fontweight='bold')
+        ax.plot([xx, xx + tw(lab, fontweight='bold')], [yh - 0.095] * 2, color=c, lw=1.2,
+                solid_capstyle='butt', zorder=4)
     yr = y - chain_pad - head_h
     first = last = None
-    for (code, step, seurat, kind), rh in zip(CHAIN, rows_h):
+    for (code, step, seurat, scanpy, kind), rh in zip(CHAIN, rows_h):
         top_line = yr - row_pad - LH / 2
         colour = {'comment': '#8a8a8a', 'optional': INK2}.get(kind, INK)
         text(ax, cext, cx0 + 0.10, top_line, code, fontsize=FS, family=MONO, color=colour, va='center',
              style='italic' if kind in ('comment', 'optional') else 'normal')
         if step:
             badge(ax, bx0, top_line - 0.085, badge_w, 0.17, step, kind, c_sc, c_down)
-            for j, s in enumerate(seurat):
-                text(ax, rext, sx0, top_line - j * LH, s, fontsize=FS, va='center',
-                     color=INK2, style='italic' if kind == 'optional' else 'normal')
             ax.plot([cx0 + 0.10 + tw(code, family=MONO) + 0.05, bx0 - 0.03], [top_line] * 2,
                     color='#c8c8c8', lw=0.5, ls=(0, (1, 1.5)), zorder=3)
+        route_cell(ax, sext, sx0, top_line, seurat, 'seurat')
+        route_cell(ax, pext, px0, top_line, scanpy, 'scanpy')
         if code.startswith('obj = ('):          # the spine marks the obj chain only
             first = top_line
         if first is not None and code.lstrip().startswith(('obj = (', '.')):
@@ -416,6 +483,12 @@ def main(out):
     text(ax, ext_all, cx0 + 1.0, y - 0.02 - down_title_h / 2 + 0.05, DOWN_TITLE, fontsize=FS_H,
          fontweight='bold', color=INK, va='center')
     y_dn_top = y - down_title_h
+    down_cards(ax, wx0, wx1, y_dn_top, cat_g, hd_h, hd_g, it_h, it_g, c_down, l_down)
+    finish(fig, ax, 'workflow_chain', W, H, path)
+
+
+def down_cards(ax, x0, x1, y_top, cat_g, hd_h, hd_g, it_h, it_g, c_down, l_down):
+    """Downstream categories in a column grid (DOWN_SLOT); method name over its scTidy call."""
     cols = sorted({c for c, _ in DOWN_SLOT})
     col_need = []
     for c in cols:
@@ -423,12 +496,12 @@ def main(out):
               for (cc, _), (cat, meths) in zip(DOWN_SLOT, DOWNSTREAM) if cc == c]
         col_need.append(max(ws) + 0.16)
     c_gap = 0.16
-    spare = (wx1 - wx0 - sum(col_need) - (len(cols) - 1) * c_gap) / len(cols)
-    col_x, x = [], wx0
+    spare = (x1 - x0 - sum(col_need) - (len(cols) - 1) * c_gap) / len(cols)
+    col_x, x = [], x0
     for wneed in col_need:
         col_x.append((x, wneed + spare))
         x += wneed + spare + c_gap
-    col_y = {c: y_dn_top for c in cols}
+    col_y = {c: y_top for c in cols}
     for (c, pos), (category, methods) in zip(DOWN_SLOT, DOWNSTREAM):
         x, bw = col_x[c]
         if pos:
@@ -447,24 +520,14 @@ def main(out):
                  ha='center', va='center')
             y_m -= it_g
         col_y[c] = y_m + it_g
+    return min(col_y.values())
 
-    # Check bounds
-    fig.canvas.draw()
-    inv = ax.transData.inverted()
-    bad = []
-    for t, (bx0_, by0, bx1_, by1) in CHECK:
-        (a0, b0), (c0, d0) = inv.transform(t.get_window_extent())
-        if not (bx0_ + 0.02 <= a0 and c0 <= bx1_ - 0.02 and by0 + 0.01 <= b0 and d0 <= by1 - 0.01):
-            bad.append((t.get_text()[:25], round(a0 - bx0_, 3), round(c0 - bx1_, 3), round(b0 - by0, 3),
-                        round(d0 - by1, 3)))
-    if bad:
-        print('WARNING: text overflow:', len(bad), 'items')
-        for tag, *dd in bad:
-            print('  ', repr(tag), 'dx0, dx1, dy0, dy1 =', dd)
-    sizes = sorted({t.get_fontsize() for t in ax.texts})
-    print(f'architecture: {len(CHECK)} text items, {W}×{H:.2f} in ({W * 25.4:.1f}×{H * 25.4:.1f} mm); '
-          f'font sizes {sizes}')
-    fig.savefig(f'{out}.png', dpi=600)
+
+def main(out_dir):
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    draw_architecture(out / 'architecture.png')
+    draw_chain(out / 'workflow_chain.png')
 
 
 if __name__ == '__main__':

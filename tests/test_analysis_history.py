@@ -141,7 +141,7 @@ def test_facade_records_once_under_facade_name():
     assert list(table['function']) == ['sctidy_object.normalize_log1p']
     assert table.loc[0, 'module'] == 'sctidy.sc_tidy_object'
     assert table.loc[0, 'params'] == {'source': 'layer:counts'}
-    assert table.loc[0, 'defaults'] == {'flavor': 'scanpy', 'inplace': False, 'layer': 'lognorm', 'overwrite': False,
+    assert table.loc[0, 'defaults'] == {'flavor': 'seurat', 'inplace': False, 'layer': 'lognorm', 'overwrite': False,
                                         'set_x': False, 'target_sum': 10000.0}
     versions = table.loc[0, 'versions']
     assert versions['sctidy'] and versions['anndata'] == ad.__version__ and 'scanpy' in versions

@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
+from sctidy._api_utils import require_cells
 from sctidy._boundary import sctidy_io
 from sctidy._species import DEFAULT_SPECIES
 from sctidy._threads import single_threaded
@@ -128,14 +129,15 @@ def _quick_clusters(csr, obs_names, var_names, resolution, dims, n_features, see
     from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
     from sctidy.sc_snn_clustering import _build_snn_graph, _find_snn_clusters
     a = _bare(csr, obs_names, var_names)
-    a = normalize_log1p(a, source='layer:counts', layer='lognorm')
-    a = select_highly_variable(a, source='layer:lognorm', flavor='seurat',
+    a = normalize_log1p(a, source='layer:counts', layer='lognorm', flavor='scanpy')
+    a = select_highly_variable(a, source='layer:lognorm', flavor='scanpy',
                                n_top_genes=min(n_features, a.n_vars))
     n_hvg = int(a.var['highly_variable'].sum())
     n_comps = min(dims, a.n_obs - 1, n_hvg - 1)
     if n_comps < 2:
         raise ValueError('too few cells or variable genes for the quick clustering; pass cluster_column')
-    a = scale_data(a, source='layer:lognorm', mask_var='highly_variable', allow_dense=True, max_value=10)
+    a = scale_data(a, source='layer:lognorm', mask_var='highly_variable', allow_dense=True, max_value=10,
+                   flavor='scanpy')
     a = run_pca(a, source='layer:scaled', mask_var='highly_variable', n_comps=n_comps, random_seed=seed)
     a = _build_snn_graph(a, reduction='pca', n_dims=n_comps)
     a = _find_snn_clusters(a, resolutions=resolution, random_seed=seed)
@@ -592,6 +594,8 @@ def remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts',
         if isinstance(raw, Mapping) and len(raw) == 1:
             sample = next(iter(raw))
         samples, objects = [sample], {sample: data}
+    for obj in objects.values():
+        require_cells(obj, 'remove_ambient_rna')
     if contamination is None:
         rhos = dict.fromkeys(samples)
     elif isinstance(contamination, Mapping):

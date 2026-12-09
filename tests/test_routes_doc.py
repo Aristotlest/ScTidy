@@ -1,0 +1,49 @@
+"""docs/ROUTES.md names real calls, and the route parameters default to the Seurat route."""
+import inspect
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+TEXT = (ROOT / 'docs/ROUTES.md').read_text()
+PUBLIC = {name for module in json.loads((ROOT / 'docs/api_manifest.json').read_text()).values()
+          for name in module.get('public', {})}
+
+
+def test_every_named_call_exists():
+    names = set(re.findall(r'`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`', TEXT))
+    calls = {n for n in names if n.split('_')[0] in {'load', 'remove', 'run', 'normalize', 'select',
+                                                    'scale', 'build', 'find', 'methods', 'spatial',
+                                                    'summarize', 'prepare', 'plot', 'read'}}
+    assert len(calls) > 30
+    assert sorted(calls - PUBLIC) == []
+
+
+def test_route_only_calls_carry_the_route_name_and_are_listed():
+    route_only = {n for n in PUBLIC if re.match(r'run_(seurat|scanpy)_', n)}
+    assert route_only and all(f'`{n}`' in TEXT for n in route_only)
+    section = TEXT.split('## Calls on one route only')[1].split('##')[0]
+    for route in ('seurat', 'scanpy'):
+        row = next(line for line in section.splitlines() if line.lower().startswith(f'| {route} |'))
+        assert all(f'run_{route}_' in n for n in re.findall(r'`([a-z_]+)`', row))
+
+
+@pytest.mark.parametrize('module, function, parameter', [
+    ('scanpy_workflow', 'normalize_log1p', 'flavor'),
+    ('scanpy_workflow', 'select_highly_variable', 'flavor'),
+    ('scanpy_workflow', 'scale_data', 'flavor'),
+    ('dimensionality', 'build_neighbors', 'method'),
+    ('dimensionality', 'find_clusters', 'method'),
+    ('sc_markers', 'find_all_markers', 'method'),
+    ('sc_workflow', 'run_samples_clustering', 'method'),
+])
+def test_route_parameters_default_to_seurat(module, function, parameter):
+    import importlib
+    from sctidy.sc_tidy_object import sctidy_object
+    for target in (getattr(importlib.import_module(f'sctidy.{module}'), function),
+                   getattr(sctidy_object, function, None)):
+        if target is None:
+            continue
+        assert inspect.signature(target).parameters[parameter].default == 'seurat', target
