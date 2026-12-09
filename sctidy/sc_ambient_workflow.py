@@ -451,7 +451,9 @@ def remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts',
         ``'decontx'``: the vendored DecontX model (decontX-python 0.3.0, port of the R DecontX of
         celda, now the Bioconductor package decontX; Yang et al. 2020), a Bayesian mixture fitted
         per sample on the same clusters that estimates the contamination of every cell and removes
-        the expected ambient counts of each entry.
+        the expected ambient counts of each entry. DecontX separates native from ambient counts by
+        the expression differences between clusters; when the clusters differ little, it
+        overestimates the contamination, and SoupX is the better choice (docs/AMBIENT_RNA.md).
     source : default 'layer:counts'
         Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the corrected
         counts (``X`` too when it holds the same matrix as the layer).

@@ -379,6 +379,20 @@ simulator): the vendored model reproduces the upstream golden per-cell result
 and recovers the simulated truth at the upstream thresholds (correlation > 0.95,
 mean within 0.03, > 80% of ambient counts removed, > 90% of native counts kept).
 
+When to use it. DecontX tells native from ambient counts by how the clusters
+differ: the ambient profile is a mix of all cells, so a cell whose own profile
+is close to that mix gives the model little to separate. On synthetic data with
+clearly different cell types (the upstream simulator, five types, empty droplets
+drawn from the mean profile), the mean contamination is within 0.04 of the truth
+without raw droplets and within 0.01 with them. When the types share most of
+their expression, it overestimates: on the six-type data of the SoupX tests
+(private markers 8% of each profile; truth 0.05 and 0.15) the mean is 0.22 and
+0.28 without raw droplets and about 0.46 with them, and the overestimate shrinks
+as the markers grow (0.06/0.15 without raw at 40%). With samples of closely related
+cell states, use SoupX, which estimates one fraction per sample from marker genes
+and reports its interval. `tests/test_decontx_vendor.py` checks the distinct-type
+case with raw droplets (mean within 0.03, correlation > 0.95).
+
 ## Validation
 
 Local tests (approved Python, no R):

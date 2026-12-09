@@ -166,6 +166,39 @@ def test_raw_droplets_give_a_fixed_background_and_allow_one_cluster(sim):
         st.remove_ambient_rna(one, method='decontx', cluster_column='cluster')
 
 
+def test_raw_background_recovers_truth_when_cell_types_differ():
+    """Real raw droplets carry the mean profile of all cells: simulate the soup as that mean,
+    contaminate every cell with it and draw the empty droplets from it."""
+    rng = np.random.default_rng(0)
+    n_cells, n_genes, n_types = 600, 1500, 5
+    z = rng.choice(n_types, n_cells)
+    phi = rng.dirichlet(np.full(n_genes, 0.05), size=n_types)       # clearly distinct types
+    soup = np.bincount(z, minlength=n_types) / n_cells @ phi
+    n_umi = rng.lognormal(np.log(2000), 0.5, n_cells).astype(int) + 200
+    contam = rng.beta(2, 12, n_cells)
+    X = np.zeros((n_cells, n_genes))
+    native = np.zeros_like(X)
+    for j in range(n_cells):
+        n_nat = rng.binomial(n_umi[j], 1 - contam[j])
+        native[j] = rng.multinomial(n_nat, phi[z[j]])
+        X[j] = native[j] + rng.multinomial(n_umi[j] - n_nat, soup)
+    empty = np.vstack([rng.multinomial(n, soup) for n in rng.integers(1, 60, 1000)])
+    keep = X.sum(0) > 0
+    X, native, empty = X[:, keep], native[:, keep], empty[:, keep]
+    true_c = 1 - native.sum(1) / X.sum(1)
+    obj = _object(X, z)
+    raw = ad.AnnData(sparse.csr_matrix(np.vstack([X, empty]), dtype=np.float32))
+    raw.obs_names = list(obj.obs_names) + [f'E{i}-1' for i in range(len(empty))]
+    raw.var_names = obj.var_names
+    raw.layers['counts'] = raw.X.copy()
+    raw.uns['sctidy'] = {'sources': {'layer:counts': {'kind': 'counts'}}, 'schema_version': '1.0'}
+    out = st.remove_ambient_rna(obj, raw, method='decontx', cluster_column='cluster')
+    est = out.obs['ambient_contamination'].to_numpy()
+    assert abs(est.mean() - true_c.mean()) < 0.03                       # observed 0.009
+    assert np.corrcoef(est, true_c)[0, 1] > 0.95                        # observed 0.998
+    assert out.uns['sctidy']['ambient_rna']['background'] == 'raw droplets'
+
+
 def test_dict_input_quick_clustering_and_dict_method(sim):
     X, _, z, _ = sim
     half = X.shape[0] // 2
