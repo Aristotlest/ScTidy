@@ -50,7 +50,7 @@ def _model_input(data, overwrite, inplace):
                 raise ValueError(f'malformed default registry entry {key!r}')
     for key, entry in reg.get('sources', {}).items():
         kind = entry.get('kind', 'unknown')
-        if not isinstance(kind, str) or kind not in ('counts', 'processed', 'normalized', 'lognorm', 'scaled', 'unknown'):
+        if not isinstance(kind, str) or kind not in ('counts', 'processed', 'normalized', 'log1p_normalized', 'lognorm', 'scaled', 'unknown'):
             raise ValueError(f'unknown source kind for {key!r}')
         if 'source' in entry and not isinstance(entry['source'], str):
             raise ValueError(f'malformed nested source annotation for {key!r}')

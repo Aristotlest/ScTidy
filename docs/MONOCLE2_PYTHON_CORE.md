@@ -763,7 +763,8 @@ the default log/no-residual path is unchanged, and the real DDRTree/ordering alg
 Opt-in first runs the old statistics-only step and then the new transform, so that pre-filtering with the old log does not wrongly remove VST genes.
 Without explicit VST coefficients it tries the real coefficients of the old dispersion_fit; when that fit failed, no substitute is faked.
 
-**ICA PQ ordering is not implemented**: there is no order_monocle2_ica_cells and no equivalence claim for num_paths/root/reverse/State/lineage,
+**ICA PQ ordering was not implemented in this batch** (superseded: `order_monocle2_ica_cells` was added
+on 2026-11-13, see "Residual numerical-variance correction and bounded ICA PQ" below): there was no order_monocle2_ica_cells and no equivalence claim for num_paths/root/reverse/State/lineage,
 and no arbitrary MST geodesic is used in its place. Zero edges from duplicate coordinates / PQ non-convex paths and the corresponding R topology
 validation all belong to this unfinished scope; there is no fake implementation that silently breaks the graph. The example only plots ICA/PCA/tSNE representations and the actual DDRTree ordering.
 Comparison evidence: synthetic comparisons against the actual installed R VST/normalize/

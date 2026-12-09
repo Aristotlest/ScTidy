@@ -43,6 +43,19 @@ def test_fate_analytic_roundtrip_facade(tmp_path):
     assert pd.isna(reload.obs.loc['start', 'note'])
 
 
+def test_fate_accepts_the_log1p_normalized_kind_that_normalize_log1p_registers():
+    if importlib.util.find_spec('cellrank') is None:
+        pytest.skip('optional CellRank backend is not installed')
+    a = chain()
+    a.uns['sctidy'] = {'sources': {'layer:counts': {'kind': 'counts'},
+                                   'layer:lognorm': {'kind': 'log1p_normalized'}}}
+    out = run_cellrank_fate(a, terminal_states=STATES)
+    np.testing.assert_allclose(out.obsm['cellrank_fate_probabilities'].loc['mid'], [.8, .2], atol=1e-10)
+    a.uns['sctidy']['sources']['layer:lognorm']['kind'] = 'made_up'
+    with pytest.raises(ValueError, match='unknown source kind'):
+        run_cellrank_fate(a, terminal_states=STATES)
+
+
 @pytest.mark.parametrize('states', [{}, {'A': []}, {'A': ['missing']}, {'A': ['end_A'], 'B': ['end_A']}, {'A': [2]}, {'A': ['end_A', 'end_A']}])
 def test_invalid_terminals(states):
     with pytest.raises(ValueError):
