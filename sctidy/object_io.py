@@ -1164,7 +1164,7 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
         if features.iloc[:,0].duplicated().any() or len(set(cells))!=len(cells): raise ValueError('feature and barcode IDs must be unique')
         if orientation=='features_by_cells': matrix=matrix.T.tocsr()
         if matrix.shape!=(len(cells),len(features)): raise ValueError('MTX dimensions do not match axes/orientation')
-        var=pd.DataFrame(index=pd.Index(features.iloc[:,0]));
+        var=pd.DataFrame(index=pd.Index(features.iloc[:,0].tolist()))  # no column-0 index name
         if features.shape[1]>1: var['gene_name']=features.iloc[:,1].values
         if features.shape[1]>2: var['feature_type']=features.iloc[:,2].values
         if metadata_file:

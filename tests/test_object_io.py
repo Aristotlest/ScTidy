@@ -49,6 +49,10 @@ class TestObjectIO(unittest.TestCase):
             (p/'features.tsv').write_text('01\tA\n02\tB\n'); (p/'barcodes.tsv').write_text('001\nNA\n')
             ten=read_sc_object(p,format='10x')
             self.assertIs(ten.adata.layers['counts'],ten.adata.X)
+            # No index name from the header-less feature table (AnnData rejects a non-string name
+            # on the next var assignment, e.g. in run_scdblfinder).
+            self.assertIsNone(ten.adata.var.index.name)
+            ten.adata.var=ten.adata.var.copy()
             self.assertEqual(ten.adata.uns['sctidy']['sources']['X']['kind'],'counts')
             with self.assertRaisesRegex(ValueError,'conflicts'): read_sc_object(p,format='10x',source_kind='unknown')
             (p/'dupe.csv').write_text(',001,001\n01,1,2\n')
