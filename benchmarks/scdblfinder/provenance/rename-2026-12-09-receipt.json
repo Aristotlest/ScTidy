@@ -1,0 +1,30 @@
+{
+  "recorded_utc": "2026-12-09",
+  "type": "project-name text correction (post-score; no protocol content change)",
+  "change": "the word 'ScTidy' replaced by 'scTidy' (regex ScTidy(?![A-Za-z])); no other byte changed",
+  "files": {
+    "PROTOCOL.original.md": {
+      "previous_sha256": "13a1019345359bf19e9df8977d1ff459b4f5331f9049646af1622789167830ad",
+      "sha256": "8a41bf6937250249e9c396b110c204dacb703295572ecd54904c48c21a1e2759",
+      "replacements": 5
+    },
+    "PROTOCOL.md": {
+      "previous_sha256": "c0f37ce9e8529be4392d57e49dcf37099c8e5633c8f6574918bf054df6062833",
+      "sha256": "0a63441df8b9718452bbda144de5887d31df54121c929ac3627086b477ecc23e",
+      "replacements": 5
+    },
+    "PROTOCOL.amendment-002.md": {
+      "previous_sha256": "e016ece4e55eabc58c595b2359a27482adc7b6860a6a4ee589aa07bc755b5245",
+      "sha256": "a02da064e8e1531bb84168088d6d1e388c8eb0a8fb93e6b78c9b65d601364267",
+      "replacements": 1
+    }
+  },
+  "verify": "replace 'scTidy' with 'ScTidy' in the current file; its sha256 equals previous_sha256",
+  "historical_receipts_unchanged": [
+    "PROTOCOL.original.sha256",
+    "PROTOCOL.amendment-001.json",
+    "provenance/amendment-001-original-receipt.json",
+    "provenance/amendment-002-receipt.json"
+  ],
+  "note": "dated receipts keep the hashes recorded at the time; they are bridged to the current files by this receipt"
+}
