@@ -46,7 +46,7 @@ class EndToEndTests(unittest.TestCase):
                          'single-cell chain requires Scanpy/UMAP/igraph/Matplotlib')
     def test_single_cell_chain(self):
         from sctidy.scanpy_workflow import calculate_scanpy_qc, normalize_log1p, select_highly_variable
-        from sctidy.dimensionality import run_pca, build_neighbors, run_umap, cluster_leiden
+        from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap, cluster_leiden
         from sctidy.visualization import summarize_expression, plot_feature
         from sctidy.sc_dotplot import prepare_seurat_dotplot, plot_dotplot
         from matplotlib.figure import Figure
@@ -63,7 +63,7 @@ class EndToEndTests(unittest.TestCase):
         a = select_highly_variable(a, source='layer:lognorm', flavor='seurat', n_top_genes=60)
         a = run_pca(a, source='layer:lognorm', mask_var='highly_variable', n_comps=10)
         a = build_neighbors(a, reduction='pca', n_pcs=10, n_neighbors=8)
-        a = run_umap(a, neighbors_key='neighbors')
+        a = run_scanpy_umap(a, neighbors_key='neighbors')
         a = cluster_leiden(a, neighbors_key='neighbors')
         self.assertTrue(a.obs_names.equals(ids))
         self.assertEqual((a.layers['counts'] != original).nnz, 0)

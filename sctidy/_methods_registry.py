@@ -319,7 +319,7 @@ _MEMBERS = {
     'monocle3_clusters': ('cluster_monocle3_cells', 'sctidy_object.cluster_monocle3_cells'),
     'subcluster': ('find_subclusters', 'rerun_subclustering', 'run_subcluster_workflow',
                    'sctidy_object.run_subcluster_workflow'),
-    'umap': ('run_umap', 'run_seurat_umap', 'reduce_monocle3_dimension', 'sctidy_object.run_umap',
+    'umap': ('run_scanpy_umap', 'run_seurat_umap', 'reduce_monocle3_dimension', 'sctidy_object.run_scanpy_umap',
              'sctidy_object.reduce_monocle3_dimension'),
     'diffmap': ('run_diffusion_map',),
     'harmony': ('run_harmony', 'sctidy_object.run_harmony'),

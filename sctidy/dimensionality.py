@@ -549,7 +549,7 @@ def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
 @single_threaded
 @accepts_sctidy_object
 @single_cell_only
-def run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
+def run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
              n_components=2, random_seed=0, overwrite=False, inplace=False):
     """Exploratory UMAP only; fixed random initialization and 200 epochs.
 
@@ -581,8 +581,8 @@ def run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
 
     Examples
     --------
-    >>> from sctidy.dimensionality import run_umap
-    >>> adata = run_umap(adata, neighbors_key='neighbors', min_dist=0.3)
+    >>> from sctidy.dimensionality import run_scanpy_umap
+    >>> adata = run_scanpy_umap(adata, neighbors_key='neighbors', min_dist=0.3)
     """
     _bool(inplace, 'inplace')
     copy = not inplace

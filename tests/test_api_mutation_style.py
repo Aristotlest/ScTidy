@@ -20,7 +20,7 @@ CASES = [
     (w.select_highly_variable, lambda a: dict(source='layer:counts', flavor='seurat', n_top_genes=3)),
     (d.run_pca, lambda a: dict(source='layer:counts', n_comps=2)),
     (d.build_neighbors, lambda a: dict(reduction='rep', n_neighbors=3, key_added='contract_neighbors')),
-    (d.run_umap, lambda a: dict(neighbors_key='neighbors')),
+    (d.run_scanpy_umap, lambda a: dict(neighbors_key='neighbors')),
     (d.cluster_leiden, lambda a: dict(neighbors_key='neighbors')),
     (d.cluster_leiden_multiresolution, lambda a: dict(neighbors_key='neighbors', resolutions=[0.5, 1.])),
 ]

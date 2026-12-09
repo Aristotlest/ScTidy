@@ -255,7 +255,7 @@ def run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0.
         for value,key in zip(values,keys):
             runner(candidate,neighbors_key=neighbors_key,key_added=key,
                    resolution=value,random_seed=seed,flavor=flavor,overwrite=overwrite,inplace=True)
-        _dim.run_umap(candidate,neighbors_key=neighbors_key,key_added=umap_key,min_dist=min_dist,
+        _dim.run_scanpy_umap(candidate,neighbors_key=neighbors_key,key_added=umap_key,min_dist=min_dist,
                       spread=spread,random_seed=seed,overwrite=overwrite,inplace=True)
     from sctidy.scanpy_workflow import _downstream_keys
     affected = set(_downstream_keys(a, change='graph', key=neighbors_key, exclude=families))

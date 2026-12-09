@@ -66,7 +66,7 @@ class ClusteringTests(unittest.TestCase):
             unchanged(self,a,old)
 
     def test_late_failures_atomic(self):
-        for where in ('cluster_leiden','run_umap'):
+        for where in ('cluster_leiden','run_scanpy_umap'):
             a=fixture(); old=a.copy()
             with patch('sctidy.dimensionality.'+where,side_effect=RuntimeError('late failure')):
                 with self.assertRaises(RuntimeError): run(a,inplace=True)

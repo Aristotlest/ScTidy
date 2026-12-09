@@ -2,7 +2,7 @@
 
 `sc_clustering.run_clustering` (wrapper method `sctidy_object.run_clustering`) combines
 existing `dimensionality.build_neighbors`, `cluster_leiden` (one call per
-resolution), and `run_umap`. `sctidy_object.run_clustering` delegates to the same
+resolution), and `run_scanpy_umap`. `sctidy_object.run_clustering` delegates to the same
 function. Independent primitives remain available with their existing copy API.
 
 ```python

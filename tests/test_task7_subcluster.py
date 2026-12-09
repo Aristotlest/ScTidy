@@ -65,7 +65,7 @@ class RouteTests(unittest.TestCase):
     def test_direct_exact_induced_no_neighbors_no_umap(self):
         a=fixture(); before=pickle.dumps(a)
         with patch.object(dim,'build_neighbors',side_effect=AssertionError('rebuilt')), \
-             patch.object(dim,'run_umap',side_effect=AssertionError('new UMAP')):
+             patch.object(dim,'run_scanpy_umap',side_effect=AssertionError('new UMAP')):
             b=direct(a)
         ids=np.arange(0,96,2)
         np.testing.assert_array_equal(b.obsp['given_c'].toarray(), a.obsp['given_c'][ids][:,ids].toarray())
@@ -185,7 +185,7 @@ class RouteTests(unittest.TestCase):
 
     def test_late_failure_leaves_parent_untouched_and_source_validation(self):
         a=fixture();before=pickle.dumps(a)
-        with patch.object(dim,'run_umap',side_effect=RuntimeError('late UMAP')):
+        with patch.object(dim,'run_scanpy_umap',side_effect=RuntimeError('late UMAP')):
             with self.assertRaisesRegex(RuntimeError,'late UMAP'):rerun(a)
         self.assertEqual(pickle.dumps(a),before)
         a.layers['counts']=a.layers['counts'].astype(float)

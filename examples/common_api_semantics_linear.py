@@ -39,7 +39,7 @@ normalized = filtered.normalize_log1p(source='layer:counts', set_x=False)
 hvg = normalized.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=18)
 pca = hvg.run_pca(source='layer:lognorm', mask_var='highly_variable', n_comps=5, random_seed=17)
 neighbors = pca.build_neighbors(reduction='pca', n_neighbors=8, random_seed=17)
-umap = neighbors.run_umap(neighbors_key='neighbors', random_seed=17)
+umap = neighbors.run_scanpy_umap(neighbors_key='neighbors', random_seed=17)
 # There is no facade ClusterLeiden method: the native API accepts AnnData.
 clustered = cluster_leiden(umap.adata, neighbors_key='neighbors', resolution=0.5, random_seed=17)
 from sctidy.sc_markers import find_all_markers

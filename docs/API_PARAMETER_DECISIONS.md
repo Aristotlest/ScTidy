@@ -136,7 +136,7 @@ The methods of `sctidy_object` kept their R-style CamelCase names until 0.4.0 (`
 | First parameter | `object` | `data` | `add_qc_metrics`, `add_ucell_score`, `annotate_clusters`, `add_monocle2_custom_group`, `map_umap_to_monocle3`, `plot_expression_violin` (the 6 in REPORT §7) |
 | First parameter | `object` | `query` | `run_seurat_label_transfer(reference, reference_label_column, query, ...)`: the first parameter is reference, and `query` is symmetric with `reference` |
 | First parameter | `target` | `data` | `transfer_cell_labels` (accepts AnnData/sctidy_object) |
-| First parameter | `adata` | `data` | Functions that accept AnnData or sctidy_object, such as `run_pca`, `build_neighbors`, `run_umap`, `cluster_leiden(_multiresolution)`, `run_diffusion_map`, `normalize_log1p`, `select_highly_variable`, `scale_data`, `mark_low_expression`, `calculate_scanpy_qc`, `find_all_markers`, `find_cluster_markers`, `score_markers`, `summarize_marker_consistency`, `prepare_seurat_dotplot`, `prepare_seurat_violin`, `prepare_seurat_spatial` and `monocle3_*` |
+| First parameter | `adata` | `data` | Functions that accept AnnData or sctidy_object, such as `run_pca`, `build_neighbors`, `run_scanpy_umap`, `cluster_leiden(_multiresolution)`, `run_diffusion_map`, `normalize_log1p`, `select_highly_variable`, `scale_data`, `mark_low_expression`, `calculate_scanpy_qc`, `find_all_markers`, `find_cluster_markers`, `score_markers`, `summarize_marker_consistency`, `prepare_seurat_dotplot`, `prepare_seurat_violin`, `prepare_seurat_spatial` and `monocle3_*` |
 | First parameter | `pb` | `adata` | `run_pseudobulk_de`, `run_pseudobulk_design_de`: accept only pseudobulk AnnData |
 | Random seed | `seed`, `random_state`, `seed_use` | `random_seed` | All public functions and methods (now 90 places); defaults unchanged per function. When wrapping scanpy/sklearn/harmonypy/scVelo, `random_state=random_seed` is still passed internally. The clean-room SoupX `correct_ambient_counts` defaults to 0, and results are value-for-value identical |
 | Sample column | `sample_key` | `sample_column` | `summarize_composition`, `aggregate_pseudobulk`, `check_sample_design`, `run_sample_differential_abundance`, `summarize_celltype_qc`, `build_pseudobulk_design`, `run_pseudobulk_de`, `run_pseudobulk_design_de` |
@@ -621,6 +621,20 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `run_qc_report(...)['plots']['overview_before']` and `['overview_after']` are now `{sample_id: figure}` dicts, one `plot_qc_overview` per `batch_column` level (keys as `str`; one entry keyed `sample_name` when `batch_column=None`), each drawn with that sample's own cutoffs, with before and after of a sample on shared axes; `overview_after[sample_id]` is `None` when QC leaves the sample without cells. The former pooled figures (R `overview_before`/`overview_after`) move to `overview_before_all`/`overview_after_all`. Code that used `plots['overview_before']` as one figure switches to `plots['overview_before_all']`. Superseded the same day by the shorter keys below.
 - Rule: `plot_qc_overview` gains `sqrt_columns=('pct_mt',)`: these columns are drawn on a square-root axis with raw-value ticks (histogram/density, scatter axes and the colour bar), so a few cells with high `pct_mt` no longer squeeze the bulk of cells against zero. Display only: cutoffs, filtering and subtitles stay on the raw scale. Columns in `log_columns`, absent columns and columns with negative values keep their scale; `sqrt_columns=None` restores the R raw-scale drawing.
 - Rule: the `plot_qc_overview` figure has three rows: (1) the metric distributions on the decision/display scale, (2) the same distributions on the raw scale (`<metric> (raw scale)`), for reading cutoffs in raw units before a manual `obj.subset(cells="nFeature_RNA > 200")`, and (3) grey scatters `scatter_x` vs `scatter_y` and `scatter_x` vs `color_column`, the latter with a least-squares line on the drawn axes and Pearson r / Spearman rho. The first scatter is no longer coloured by `color_column`. Cutoff lines in the scatters use the colours of the distribution panels (red, or one colour per batch).
+
+### `run_umap` renamed to `run_scanpy_umap` (2026-12-09, user request)
+
+- Seurat and scanpy are parallel routes: shared functions keep generic names, and a function that
+  belongs to one route carries the route name. `run_scanpy_umap` (Scanpy `tl.umap` on an existing
+  neighbors graph) and `run_seurat_umap` (Seurat `RunUMAP` from `obsm[reduction][:, :dims]`) are
+  not merged under a `method` argument: their inputs differ (graph key vs reduction and dims), most
+  `run_seurat_umap` arguments have no scanpy counterpart, and the defaults differ (`min_dist` 0.5 vs
+  0.3, seed 0 vs 42).
+- The old name is removed, not aliased, as for `run_samples_clustering`; this applies to
+  `dimensionality.run_umap` and `sctidy_object.run_umap`.
+- Unchanged: the stored record key `uns['sctidy']['dimensionality']['run_umap']` (objects saved
+  before the rename keep working) and the outputs. As with the earlier renames, the Methods registry
+  lists current names only.
 
 ### `run_seurat_clustering` renamed to `run_samples_clustering` with `method` (2026-12-08, user request)
 
@@ -1365,7 +1379,7 @@ No top-level public (non-underscore) functions.
 | --- | --- |
 | `dimensionality.run_pca` | `data` [R], `*`, `source` [B], `n_comps` [U], `mask_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.build_neighbors` | `data` [R], `*`, `reduction` [R], `n_neighbors` [K], `n_pcs` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.run_umap` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `min_dist` [K], `spread` [K], `n_components` [U], `random_seed` [R], `overwrite` [B], `inplace` [B] |
+| `dimensionality.run_scanpy_umap` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `min_dist` [K], `spread` [K], `n_components` [U], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.cluster_leiden_multiresolution` | `data` [R], `*`, `neighbors_key` [K], `resolutions` [K], `prefix` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.cluster_leiden` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `resolution` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_diffusion_map` | `data` [R], `*`, `source` [B], `mask_var` [K], `n_comps` [U], `metric` [K], `distance_matrix` [K], `weight_by_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |

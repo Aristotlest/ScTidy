@@ -51,7 +51,7 @@ def route(D, seed=1):
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-    from sctidy.dimensionality import run_pca, run_umap
+    from sctidy.dimensionality import run_pca, run_scanpy_umap
     from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
     from sctidy.sc_markers import find_all_markers
     out = {}
@@ -77,7 +77,7 @@ def route(D, seed=1):
     out['markers'] = h(mk.reset_index(drop=True))
     from sctidy.dimensionality import build_neighbors
     a = build_neighbors(a, reduction='pca', n_neighbors=30, n_pcs=30, key_added='nn_umap', random_seed=seed)
-    a = run_umap(a, neighbors_key='nn_umap', key_added='umap', random_seed=seed)
+    a = run_scanpy_umap(a, neighbors_key='nn_umap', key_added='umap', random_seed=seed)
     out['umap'] = h(a.obsm['X_umap'])
     return out
 

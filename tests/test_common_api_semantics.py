@@ -59,7 +59,7 @@ PAIRS = [
      {'source': 'layer:lognorm', 'flavor': 'seurat', 'n_top_genes': 10}),
     (d.run_pca, 'run_pca', {'source': 'layer:lognorm', 'n_comps': 3, 'random_seed': 29}),
     (d.build_neighbors, 'build_neighbors', {'reduction': 'pca', 'n_neighbors': 5, 'random_seed': 29}),
-    (d.run_umap, 'run_umap', {'neighbors_key': 'neighbors', 'random_seed': 29}),
+    (d.run_scanpy_umap, 'run_scanpy_umap', {'neighbors_key': 'neighbors', 'random_seed': 29}),
 ]
 
 
@@ -124,7 +124,7 @@ def test_changed_seed_reaches_real_dimensionality_backends(stages):
         for func, native, base, options in (
             (d.run_pca, 'pp.pca', stages[7].adata, {'source': 'layer:lognorm', 'n_comps': 3}),
             (d.build_neighbors, 'pp.neighbors', stages[8].adata, {'reduction': 'pca', 'n_neighbors': 5}),
-            (d.run_umap, 'tl.umap', stages[9].adata, {'neighbors_key': 'neighbors'}),
+            (d.run_scanpy_umap, 'tl.umap', stages[9].adata, {'neighbors_key': 'neighbors'}),
             (d.cluster_leiden, 'tl.leiden', stages[9].adata, {'neighbors_key': 'neighbors'}),
         ):
             namespace, name = native.split('.')

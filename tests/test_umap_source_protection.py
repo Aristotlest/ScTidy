@@ -55,7 +55,7 @@ class UmapSourceProtectionTests(unittest.TestCase):
                             patch.object(self.dim, '_finish') as commit:
                         with self.assertRaisesRegex(
                                 ValueError, 'source representation.*different key_added'):
-                            self.dim.run_umap(
+                            self.dim.run_scanpy_umap(
                                 a, neighbors_key=neighbors_key, key_added=key_added,
                                 inplace=not copy, overwrite=overwrite)
                         backend.assert_not_called()
@@ -95,14 +95,14 @@ class UmapSourceProtectionTests(unittest.TestCase):
                                       key_added=key_added, copy=copy):
                         a = graph.copy()
                         before = pickle.dumps(a)
-                        first = self.dim.run_umap(
+                        first = self.dim.run_scanpy_umap(
                             a, neighbors_key=neighbors_key, key_added=key_added, inplace=not copy)
                         self.assertEqual(first is a, not copy)
                         if copy:
                             self.assertEqual(pickle.dumps(a), before)
                         self._assert_graph_and_source_equal(first, graph, neighbors_key)
                         before_recompute = pickle.dumps(first)
-                        result = self.dim.run_umap(
+                        result = self.dim.run_scanpy_umap(
                             first, neighbors_key=neighbors_key, key_added=key_added,
                             inplace=not copy, overwrite=True)
                         self.assertEqual(result is first, not copy)
@@ -122,7 +122,7 @@ class UmapSourceProtectionTests(unittest.TestCase):
             before = pickle.dumps(a)
             with self.subTest(key_added=key_added), self.assertRaisesRegex(
                     ValueError, "method='umap'"):
-                self.dim.run_umap(a, neighbors_key='neighbors',
+                self.dim.run_scanpy_umap(a, neighbors_key='neighbors',
                                   key_added=key_added, overwrite=True)
             self.assertEqual(pickle.dumps(a), before)
 

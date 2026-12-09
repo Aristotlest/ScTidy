@@ -328,7 +328,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
         key_added=neighbors, random_seed=seed, inplace=True)
     child = _dim.cluster_leiden_multiresolution(child, neighbors_key=neighbors,
         resolutions=values, cluster_prefix=output_prefix, random_seed=seed, inplace=True)
-    child = _dim.run_umap(child, neighbors_key=neighbors, key_added=umap,
+    child = _dim.run_scanpy_umap(child, neighbors_key=neighbors, key_added=umap,
         min_dist=min_dist, spread=spread, random_seed=seed, inplace=True)
     return _finish(child, wrapped, mode='rerun', groupby=groupby, groups=groups,
         parent_n_obs=a.n_obs, seed=seed, counts_source=counts_source,

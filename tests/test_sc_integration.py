@@ -155,7 +155,7 @@ class HarmonyTests(unittest.TestCase):
             np.testing.assert_array_equal(a.obsm['X_pca'],original)
 
     def test_real_backend_roundtrip_downstream(self):
-        from sctidy.dimensionality import build_neighbors, run_umap
+        from sctidy.dimensionality import build_neighbors, run_scanpy_umap
         a=fixture(); original=a.copy()
         b=run_harmony(a,batch_column='batch',n_clusters=3,max_iter_harmony=3)
         c=run_harmony(a,batch_column='batch',n_clusters=3,max_iter_harmony=3)
@@ -165,7 +165,7 @@ class HarmonyTests(unittest.TestCase):
         for key in a.layers: np.testing.assert_array_equal(a.layers[key],b.layers[key])
         pd.testing.assert_frame_equal(a.obs,b.obs); pd.testing.assert_frame_equal(a.var,b.var)
         b=build_neighbors(b,reduction='pca_harmony',key_added='harmony_neighbors',n_neighbors=8)
-        b=run_umap(b,neighbors_key='harmony_neighbors',key_added='harmony_umap')
+        b=run_scanpy_umap(b,neighbors_key='harmony_neighbors',key_added='harmony_umap')
         graph=b.obsp['harmony_neighbors_connectivities'].copy(); umap=b.obsm['X_harmony_umap'].copy()
         b=run_harmony(b,batch_column='batch',n_clusters=3,max_iter_harmony=2,key_added='X_harmony_second')
         np.testing.assert_array_equal(b.obsp['harmony_neighbors_connectivities'].toarray(),graph.toarray())

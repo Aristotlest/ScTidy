@@ -138,7 +138,7 @@ def test_verbs_work_on_bulk_objects():
 
 
 def test_single_cell_only_functions_reject_bulk():
-    from sctidy.dimensionality import build_neighbors, run_umap
+    from sctidy.dimensionality import build_neighbors, run_scanpy_umap
     from sctidy.sc_cell_calling import call_droplet_cells
     from sctidy.sc_clustering import run_clustering
     from sctidy.sc_doublets import run_scrublet
@@ -149,7 +149,7 @@ def test_single_cell_only_functions_reject_bulk():
     calls = [lambda: calculate_qc(obj, source='layer:counts'), lambda: filter_qc(obj),
              lambda: run_scrublet(obj, source='layer:counts', library_column='group'),
              lambda: build_neighbors(obj.adata, reduction='pca'),
-             lambda: run_umap(obj.adata, neighbors_key='neighbors'),
+             lambda: run_scanpy_umap(obj.adata, neighbors_key='neighbors'),
              lambda: run_clustering(obj), lambda: call_droplet_cells(obj, raw_droplets=obj,
                                                                     source='X', library_column='group'),
              lambda: run_velocity(obj), lambda: obj.calculate_qc(source='layer:counts')]

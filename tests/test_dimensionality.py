@@ -120,7 +120,7 @@ class DimensionalityTests(unittest.TestCase):
 
     def umap_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
-        return d.run_umap(a, **kw)
+        return d.run_scanpy_umap(a, **kw)
 
     def leiden_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
@@ -546,12 +546,12 @@ class DimensionalityTests(unittest.TestCase):
         cases = [
             (d.run_pca, dict(source='X', n_comps=3), 'obsm', 'X_pca'),
             (d.build_neighbors, dict(reduction='rep', n_neighbors=5), 'obsp', 'connectivities'),
-            (d.run_umap, dict(neighbors_key='neighbors'), 'obsm', 'X_umap'),
+            (d.run_scanpy_umap, dict(neighbors_key='neighbors'), 'obsm', 'X_umap'),
             (d.cluster_leiden, dict(neighbors_key='neighbors'), 'obs', 'scanpy_leiden_res_1_0'),
         ]
         for func, kw, axis, key in cases:
             with self.subTest(operation=func.__name__):
-                a = self.graphcopy() if func in (d.run_umap, d.cluster_leiden) else fixture()
+                a = self.graphcopy() if func in (d.run_scanpy_umap, d.cluster_leiden) else fixture()
                 old = copy.deepcopy(a)
                 b = func(a, **kw)  # Exercise the actual production default.
                 self.assertIsNot(a, b)

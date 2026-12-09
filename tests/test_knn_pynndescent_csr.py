@@ -24,7 +24,7 @@ from scanpy.neighbors import _connectivity  # noqa: E402
 from scanpy.neighbors._common import _get_indices_distances_from_sparse_matrix  # noqa: E402
 from scanpy.tools._utils import _choose_representation  # noqa: E402
 
-from sctidy.dimensionality import (build_neighbors, run_umap, _numeric,  # noqa: E402
+from sctidy.dimensionality import (build_neighbors, run_scanpy_umap, _numeric,  # noqa: E402
                                    _scanpy_knn_transformer, _scanpy_neighbors)
 
 THRESHOLD = 8192
@@ -159,7 +159,7 @@ def test_build_neighbors_and_umap_above_threshold(above):
     _same(out.obsp['nn_umap_distances'], _numeric(dist, 'distances'))
     _same(out.obsp['nn_umap_connectivities'], _numeric(conn, 'connectivities'))
     assert out.uns['nn_umap']['params']['n_neighbors'] == N_NEIGHBORS
-    emb = run_umap(out, neighbors_key='nn_umap', random_seed=0).obsm['X_umap']
+    emb = run_scanpy_umap(out, neighbors_key='nn_umap', random_seed=0).obsm['X_umap']
     assert emb.shape == (THRESHOLD, 2) and np.isfinite(emb).all()
 
 
@@ -180,7 +180,7 @@ def test_build_neighbors_and_umap_below_threshold_equal_plain_scanpy():
                           key_added='nn_umap', random_seed=SEED)
     _same(out.obsp['nn_umap_distances'], _numeric(plain.obsp['nn_umap_distances'], 'distances'))
     _same(out.obsp['nn_umap_connectivities'], _numeric(plain.obsp['nn_umap_connectivities'], 'c'))
-    emb = run_umap(out, neighbors_key='nn_umap', random_seed=0).obsm['X_umap']
+    emb = run_scanpy_umap(out, neighbors_key='nn_umap', random_seed=0).obsm['X_umap']
     assert emb.shape == (THRESHOLD - 1, 2) and np.isfinite(emb).all()
 
 

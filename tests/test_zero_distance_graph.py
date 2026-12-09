@@ -42,11 +42,11 @@ class ZeroDistanceGraphTests(unittest.TestCase):
     def _assert_success(self, empty_distances=False):
         graph = self._make_graph(empty_distances)
         before = pickle.dumps(graph)
-        for operation in (self.dim.run_umap, self.dim.cluster_leiden):
+        for operation in (self.dim.run_scanpy_umap, self.dim.cluster_leiden):
             with self.subTest(operation=operation.__name__):
                 result = operation(graph, neighbors_key='neighbors', inplace=False)
                 self.assertIsNot(result, graph)
-                if operation is self.dim.run_umap:
+                if operation is self.dim.run_scanpy_umap:
                     self.assertEqual(result.obsm['X_umap'].shape, (8, 2))
                     self.assertTrue(self.np.isfinite(result.obsm['X_umap']).all())
                 else:
@@ -58,7 +58,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
         graph = self._make_graph(empty_distances)
         graph.obsp['connectivities'] = self.sparse.csr_matrix((8, 8))
         before = pickle.dumps(graph)
-        for operation in (self.dim.run_umap, self.dim.cluster_leiden):
+        for operation in (self.dim.run_scanpy_umap, self.dim.cluster_leiden):
             with self.subTest(operation=operation.__name__):
                 with self.assertRaisesRegex(ValueError, 'positive connections'):
                     operation(graph, neighbors_key='neighbors', inplace=False)

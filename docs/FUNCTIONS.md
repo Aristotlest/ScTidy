@@ -1061,7 +1061,7 @@ Core methods:
 
 Analysis methods: each has the name of the function it delegates to, with the object as `data` (`obj.filter_qc(...)` is `filter_qc(obj, ...)`). The Seurat name of the corresponding R function is given in parentheses where it differs:
 - Input and QC: `check_sc_input`, `annotate_sc_features`, `calculate_qc`, `calculate_gene_qc`, `calculate_qc_metrics`, `preview_qc`, `filter_qc`, `flag_sc_qc`, `filter_flagged_cells`, `summarize_cell_retention`, `call_droplet_cells`, `run_scrublet`, `run_scdblfinder`, `remove_doublets`.
-- Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_umap` (RunUMAP).
+- Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP).
 - Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_clustering`, `build_snn_graph` (FindNeighbors SNN), `find_snn_clusters` (FindClusters), `run_subcluster_workflow`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
 - Markers and annotation: `find_all_markers` (FindAllMarkers), `annotate_cells_manual`, `summarize_celltype_qc`, `transfer_cell_labels`, `predict_cell_labels`, `find_transfer_anchors` (FindTransferAnchors), `apply_cell_label_prediction`, `calculate_gene_score_correlation`, `summarize_celltype_state_expression`, `summarize_state_expression`.
 - Sample handling: `split_by_sample`, `split_by_ident`, `rename_cells_to_barcode`, `remove_cell_prefix`.
@@ -3866,15 +3866,15 @@ Delegates to `sctidy.dimensionality.build_neighbors`.
 obj = obj.build_neighbors(reduction='pca', n_neighbors=15, n_pcs=30)
 ```
 
-##### `sctidy_object.run_umap`
+##### `sctidy_object.run_scanpy_umap`
 
 ```python
-sctidy_object.run_umap(*, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
+sctidy_object.run_scanpy_umap(*, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
 ```
 
 Exploratory UMAP (Scanpy `tl.umap`) on an existing neighbors graph, with random initialisation and 200 epochs. Single-cell data only.
 
-Delegates to `sctidy.dimensionality.run_umap`.
+Delegates to `sctidy.dimensionality.run_scanpy_umap`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -3892,7 +3892,7 @@ Delegates to `sctidy.dimensionality.run_umap`.
 **Example:**
 
 ```python
-obj = obj.run_umap(neighbors_key='neighbors', min_dist=0.3)
+obj = obj.run_scanpy_umap(neighbors_key='neighbors', min_dist=0.3)
 ```
 
 ##### `sctidy_object.find_all_markers`
@@ -7375,10 +7375,10 @@ from sctidy.dimensionality import build_neighbors
 adata = build_neighbors(adata, reduction='pca', n_neighbors=15, n_pcs=30)
 ```
 
-#### `run_umap`
+#### `run_scanpy_umap`
 
 ```python
-run_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
+run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
 ```
 
 Exploratory UMAP (Scanpy `tl.umap`) on an existing neighbors graph, with random initialisation and 200 epochs. Single-cell data only.
@@ -7400,8 +7400,8 @@ Exploratory UMAP (Scanpy `tl.umap`) on an existing neighbors graph, with random 
 **Example:**
 
 ```python
-from sctidy.dimensionality import run_umap
-adata = run_umap(adata, neighbors_key='neighbors', min_dist=0.3)
+from sctidy.dimensionality import run_scanpy_umap
+adata = run_scanpy_umap(adata, neighbors_key='neighbors', min_dist=0.3)
 ```
 
 #### `cluster_leiden_multiresolution`
@@ -7768,7 +7768,7 @@ One-call Scanpy clustering workflow from an explicit representation.
 run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), n_pcs=None, neighbors_key='neighbors', cluster_method='leiden', cluster_prefix=None, umap_key='umap', n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=0, default_resolution=None, identity_column=None, overwrite=False, inplace=False)
 ```
 
-Builds one neighbours graph (`build_neighbors`), runs Leiden or Louvain at every resolution with the same seed, then UMAP (`run_umap`), all on a transactional copy. Label columns are `scanpy_<cluster_method>_res_<r>`; partitions are exploratory, not cell types. Existing annotations and registered reductions are never overwritten, and retained downstream results trigger a warning.
+Builds one neighbours graph (`build_neighbors`), runs Leiden or Louvain at every resolution with the same seed, then UMAP (`run_scanpy_umap`), all on a transactional copy. Label columns are `scanpy_<cluster_method>_res_<r>`; partitions are exploratory, not cell types. Existing annotations and registered reductions are never overwritten, and retained downstream results trigger a warning.
 
 | Parameter | Default | Description |
 |---|---|---|

@@ -18,7 +18,7 @@ from sctidy.sc_annotation import (annotate_cells_manual, summarize_celltype_qc)
 from sctidy.sc_markers import find_all_markers
 from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import (mark_low_expression, scale_data, normalize_log1p, select_highly_variable)
-from sctidy.dimensionality import (run_pca, build_neighbors, run_umap, cluster_leiden_multiresolution)
+from sctidy.dimensionality import (run_pca, build_neighbors, run_scanpy_umap, cluster_leiden_multiresolution)
 
 
 def counts_fixture():
@@ -505,7 +505,7 @@ class EndToEndTests(unittest.TestCase):
                                         n_pcs=10, random_seed=7)
             multi = cluster_leiden_multiresolution(neighbors, neighbors_key='neighbors',
                                                     resolutions=[0.2, 0.6], random_seed=7)
-            umap = run_umap(multi, neighbors_key='neighbors', random_seed=7)
+            umap = run_scanpy_umap(multi, neighbors_key='neighbors', random_seed=7)
             markers = find_all_markers(umap, source='layer:lognorm', groupby='group',
                                        method='scanpy', sample_column='sample', min_cells_group=5)
             annotated = annotate_cells_manual(umap, groupby='group',

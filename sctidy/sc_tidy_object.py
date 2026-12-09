@@ -129,7 +129,7 @@ class sctidy_object:
     ``mark_low_expression``, ``select_highly_variable`` (FindVariableFeatures), ``scale_data``
     (ScaleData), ``run_sctransform`` (SCTransform), ``add_module_score`` (AddModuleScore),
     ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``build_neighbors``
-    (FindNeighbors), ``run_umap`` (RunUMAP).
+    (FindNeighbors), ``run_scanpy_umap`` (RunUMAP).
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
     (IntegrateLayers), ``run_clustering``, ``build_snn_graph`` (FindNeighbors SNN),
@@ -4452,11 +4452,11 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def run_umap(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False):
+    def run_scanpy_umap(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False):
         """Exploratory UMAP (Scanpy ``tl.umap``) on an existing neighbors graph, with random
         initialisation and 200 epochs. Single-cell data only.
 
-        Method form of ``sctidy.dimensionality.run_umap`` applied to this object.
+        Method form of ``sctidy.dimensionality.run_scanpy_umap`` applied to this object.
 
         Parameters
         ----------
@@ -4484,10 +4484,10 @@ class sctidy_object:
 
         Examples
         --------
-        >>> obj = obj.run_umap(neighbors_key='neighbors', min_dist=0.3)
+        >>> obj = obj.run_scanpy_umap(neighbors_key='neighbors', min_dist=0.3)
         """
-        from sctidy.dimensionality import run_umap
-        result = run_umap(self, neighbors_key=neighbors_key, key_added=key_added, min_dist=min_dist, spread=spread, n_components=n_components, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
+        from sctidy.dimensionality import run_scanpy_umap
+        result = run_scanpy_umap(self, neighbors_key=neighbors_key, key_added=key_added, min_dist=min_dist, spread=spread, n_components=n_components, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
