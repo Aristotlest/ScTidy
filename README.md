@@ -10,7 +10,7 @@ You do not need R to use it.
 
 ![scTidy architecture: the inputs (10x matrices, h5ad, Seurat .rds, Visium, Visium HD, Stereo-seq) feed the tidy core (layer 0: sctidy_object and sctidy_dict, whose methods return new objects so calls chain, with the optional >>> pipe) on AnnData/Scanpy; above the core, from left to right, the spatial layer (3), the single-cell layer (2) and the analysis and plotting layer (1); outputs are h5ad files with history, tables, figures and the Methods text](docs/images/architecture.png)
 
-![scTidy routes: upstream from FASTQ through run_omics_workflow and Cell Ranger, STARsolo, Space Ranger or SAW to load_samples; the 13 step-by-step calls with the Seurat route (default) and the scanpy route drawn as two lanes and shared steps spanning both; the 7 integrated calls, where run_samples_clustering and find_all_markers choose the route with method=; the spatial layer, which skips doublet and SoupX removal and then uses the same routes plus spatial-only calls](docs/images/workflow_routes.png)
+![scTidy routes: the separate FASTQ module (run_omics_workflow with Cell Ranger, STARsolo, Space Ranger or SAW) makes count matrices, and step 1 reads these or existing count matrices (filtered; raw for SoupX); the 13 step-by-step calls with the Seurat route (default) and the scanpy route drawn as two lanes and shared steps spanning both; the 7 integrated calls, where run_samples_clustering and find_all_markers choose the route with method=; the spatial layer, which skips doublet and SoupX removal and then uses the same routes plus spatial-only calls](docs/images/workflow_routes.png)
 
 ![Single-cell workflow as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text; each line carries its step number, the Seurat route (default) and the scanpy route, with the optional SoupX line dashed and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it](docs/images/workflow_chain.png)
 
@@ -96,7 +96,8 @@ Two **optional** steps fit into this order:
 Put one folder per sample under `data/`, each with the Cell Ranger output
 (`data/donorA/outs/filtered_feature_bc_matrix/` or
 `data/donorA/filtered_feature_bc_matrix/`; plus `raw_feature_bc_matrix/` for the
-optional SoupX step):
+optional SoupX step). The folders can come from a facility, a public data set or
+the [FASTQ module](#fastq-processing-separate-module):
 
 ```python
 import sctidy as st
@@ -199,11 +200,14 @@ runs the 13 steps one by one on synthetic data
 > (otherwise you get `SyntaxError: invalid syntax`). In plain Python, write the calls
 > nested or one per line instead.
 
-### Start from FASTQ (optional)
+### FASTQ processing (separate module)
 
-If you start from `fq.gz` files instead of a count matrix, the pattern is the
-same: find the samples, run the counting tool, load the outputs. The platform
-is always stated explicitly; scTidy does not guess it from file names.
+FASTQ processing is a module of its own: it turns `fq.gz` files into the vendor
+output folders that [Run it](#run-it) starts from (for 10x,
+`outs/filtered_feature_bc_matrix/` and `outs/raw_feature_bc_matrix/`). If you
+already have these folders, skip this module; the optional SoupX step needs
+`raw_feature_bc_matrix/`, not the FASTQ files. The platform is always stated
+explicitly; scTidy does not guess it from file names.
 
 ```python
 import sctidy as st
@@ -222,16 +226,8 @@ runs = st.run_omics_workflow_batch(
     run=True,
 )
 
-# 3 - Load: runs["sample_paths"] is {sample_id: Cell Ranger run}, read like data/;
-#     matrix="raw" reads all droplets of the same runs for SoupX
-raw = runs["sample_paths"].load_samples(platform="10x_chromium", matrix="raw")
-filtered = (
-    runs["sample_paths"].load_samples(platform="10x_chromium", species="human")
-    .remove_doublets_scdblfinder()
-    .run_qc_report()["obj_filtered"]
-    .remove_ambient_rna(raw)                   # OPTIONAL - SoupX per sample
-)
-# ... then .run_samples_integration(...).run_samples_clustering(...) as above
+# runs/<sample_id>/outs/ has the layout of data/<sample_id>/outs/: continue with
+# "Run it" above, reading st.find_sample_paths("runs", platform="10x_chromium")
 ```
 
 Per-sample settings go in the dict, for example

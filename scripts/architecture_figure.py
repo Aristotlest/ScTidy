@@ -188,7 +188,10 @@ def arrow(ax, p0, p1, c=INK2, lw=0.9):
 
 
 def finish(fig, ax, name, W, H, path):
-    """Text overflow check (each text inside its extent), font-size report, save PNG at 600 dpi."""
+    """Text overflow check (each text inside its extent), font-size report, save PNG at 600 dpi.
+
+    path=None: check and report only (the figure is neither saved nor closed), for composed figures.
+    """
     fig.canvas.draw()
     inv = ax.transData.inverted()
     bad = []
@@ -206,6 +209,8 @@ def finish(fig, ax, name, W, H, path):
     sizes = sorted({t.get_fontsize() for t in ax.texts})
     print(f'{name}: {len(CHECK)} text items, {W}×{H:.2f} in ({W * 25.4:.1f}×{H * 25.4:.1f} mm); '
           f'font sizes {sizes}')
+    if path is None:
+        return
     fig.savefig(path, dpi=600)
     plt.close(fig)
 
