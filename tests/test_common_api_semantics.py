@@ -58,7 +58,8 @@ PAIRS = [
     (w.select_highly_variable, 'select_highly_variable',
      {'source': 'layer:lognorm', 'flavor': 'seurat', 'n_top_genes': 10}),
     (d.run_pca, 'run_pca', {'source': 'layer:lognorm', 'n_comps': 3, 'random_seed': 29}),
-    (d.build_neighbors, 'build_neighbors', {'reduction': 'pca', 'n_neighbors': 5, 'random_seed': 29}),
+    (d.build_neighbors, 'build_neighbors', {'method': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5,
+                                            'random_seed': 29}),
     (d.run_scanpy_umap, 'run_scanpy_umap', {'neighbors_key': 'neighbors', 'random_seed': 29}),
 ]
 
@@ -70,7 +71,7 @@ def stages():
     qc = annotated.calculate_qc(source='layer:counts')
     normalized = qc.normalize_log1p(source='layer:counts')
     pca = normalized.run_pca(source='layer:lognorm', n_comps=3, random_seed=29)
-    graph = pca.build_neighbors(reduction='pca', n_neighbors=5, random_seed=29)
+    graph = pca.build_neighbors(method='scanpy', reduction='pca', n_neighbors=5, random_seed=29)
     return [a, annotated, annotated, annotated, qc, qc, normalized, normalized, pca, graph]
 
 
@@ -123,9 +124,10 @@ def test_changed_seed_reaches_real_dimensionality_backends(stages):
     for seed in (7, 31):
         for func, native, base, options in (
             (d.run_pca, 'pp.pca', stages[7].adata, {'source': 'layer:lognorm', 'n_comps': 3}),
-            (d.build_neighbors, 'pp.neighbors', stages[8].adata, {'reduction': 'pca', 'n_neighbors': 5}),
+            (d.build_neighbors, 'pp.neighbors', stages[8].adata,
+             {'method': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5}),
             (d.run_scanpy_umap, 'tl.umap', stages[9].adata, {'neighbors_key': 'neighbors'}),
-            (d.cluster_leiden, 'tl.leiden', stages[9].adata, {'neighbors_key': 'neighbors'}),
+            (d._cluster_leiden, 'tl.leiden', stages[9].adata, {'neighbors_key': 'neighbors'}),
         ):
             namespace, name = native.split('.')
             owner = getattr(sc, namespace)

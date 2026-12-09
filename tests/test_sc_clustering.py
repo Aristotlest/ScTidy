@@ -61,12 +61,12 @@ class ClusteringTests(unittest.TestCase):
              {'default_resolution':.2,'identity_column':'reference','overwrite':True}]
         for kw in bad:
             a=fixture(); old=a.copy()
-            with self.subTest(kw=kw), patch('sctidy.dimensionality.build_neighbors',side_effect=AssertionError('backend before validation')):
+            with self.subTest(kw=kw), patch('sctidy.dimensionality._build_scanpy_neighbors',side_effect=AssertionError('backend before validation')):
                 with self.assertRaises((ValueError,TypeError)): run(a,**kw)
             unchanged(self,a,old)
 
     def test_late_failures_atomic(self):
-        for where in ('cluster_leiden','run_scanpy_umap'):
+        for where in ('_cluster_leiden','run_scanpy_umap'):
             a=fixture(); old=a.copy()
             with patch('sctidy.dimensionality.'+where,side_effect=RuntimeError('late failure')):
                 with self.assertRaises(RuntimeError): run(a,inplace=True)
@@ -128,16 +128,16 @@ class ClusteringTests(unittest.TestCase):
         from sctidy.dimensionality import build_neighbors
         a=fixture()
         b=run(a,n_pcs=2)
-        expected=build_neighbors(a,reduction='pca_harmony',n_pcs=2,n_neighbors=5)
+        expected=build_neighbors(a, method='scanpy',reduction='pca_harmony',dims=2,n_neighbors=5)
         np.testing.assert_array_equal(b.obsp['distances'].toarray(),expected.obsp['distances'].toarray())
-        full=build_neighbors(a,reduction='pca_harmony',n_neighbors=5)
+        full=build_neighbors(a, method='scanpy',reduction='pca_harmony',n_neighbors=5)
         self.assertFalse(np.array_equal(b.obsp['distances'].toarray(),full.obsp['distances'].toarray()))
         np.testing.assert_array_equal(b.uns['sctidy']['clustering']['dimensions'],[0,1])
 
     def test_later_resolution_metadata_and_commit_failure(self):
         from sctidy import dimensionality
         from anndata._core.aligned_mapping import AlignedActual
-        native=dimensionality.cluster_leiden
+        native=dimensionality._cluster_leiden
         setter=AlignedActual.__setitem__
         for stage in ('second','metadata','commit'):
             a=fixture(); old=a.copy(); calls=[]
@@ -148,7 +148,7 @@ class ClusteringTests(unittest.TestCase):
             def commit(mapping,key,value):
                 if mapping.parent is a and key=='X_umap': raise RuntimeError('commit')
                 return setter(mapping,key,value)
-            target={'second':'sctidy.dimensionality.cluster_leiden',
+            target={'second':'sctidy.dimensionality._cluster_leiden',
                     'metadata':'sctidy.sc_clustering._prepare_metadata',
                     'commit':'anndata._core.aligned_mapping.AlignedActual.__setitem__'}[stage]
             replacement={'second':second,'metadata':lambda *args: (_ for _ in ()).throw(RuntimeError('metadata')),

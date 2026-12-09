@@ -14,7 +14,7 @@ from scipy import sparse
 from pandas.testing import assert_frame_equal
 
 from sctidy.object_io import create_sc_object
-from sctidy.dimensionality import cluster_leiden
+from sctidy.dimensionality import find_clusters
 
 # Deliberately distinct synthetic populations; IDs are queried in bundled SQLite.
 rng = np.random.default_rng(731)
@@ -38,10 +38,10 @@ filtered = qc.filter_qc(method='fixed', thresholds={'nCount_RNA': (1, None)})
 normalized = filtered.normalize_log1p(source='layer:counts', set_x=False)
 hvg = normalized.select_highly_variable(source='layer:lognorm', flavor='seurat', n_top_genes=18)
 pca = hvg.run_pca(source='layer:lognorm', mask_var='highly_variable', n_comps=5, random_seed=17)
-neighbors = pca.build_neighbors(reduction='pca', n_neighbors=8, random_seed=17)
+neighbors = pca.build_neighbors(method='scanpy', reduction='pca', n_neighbors=8, random_seed=17)
 umap = neighbors.run_scanpy_umap(neighbors_key='neighbors', random_seed=17)
-# There is no facade ClusterLeiden method: the native API accepts AnnData.
-clustered = cluster_leiden(umap.adata, neighbors_key='neighbors', resolution=0.5, random_seed=17)
+# The module-level API accepts AnnData as well as sctidy_object.
+clustered = find_clusters(umap.adata, method='scanpy', resolutions=0.5, random_seed=17)
 from sctidy.sc_markers import find_all_markers
 markers = find_all_markers(clustered, source='layer:lognorm', groupby='scanpy_leiden_res_0_5', method='scanpy',
                            sample_column='synthetic_library', random_seed=17,

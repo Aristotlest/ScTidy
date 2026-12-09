@@ -72,8 +72,8 @@ calls**. Every call is recorded, and scTidy writes the Methods paragraph for you
 | 6 | Scale | `scale_data` | a scaled layer for PCA |
 | 7 | PCA | `run_pca` | `obsm['X_pca']` |
 | 8 | Integrate | `run_harmony`, `run_seurat_integration` or `run_fastmnn` | a corrected embedding |
-| 9 | Neighbor graph | `build_snn_graph` | an SNN graph |
-| 10 | Cluster | `find_snn_clusters` | cluster labels in `obs` |
+| 9 | Neighbor graph | `build_neighbors(method='seurat')` | an SNN graph |
+| 10 | Cluster | `find_clusters(method='seurat')` | cluster labels in `obs` |
 | 11 | Embed | `run_seurat_umap` | `obsm['X_umap']` |
 | 12 | Markers | `find_all_markers` | a marker table per cluster |
 | 13 | Methods text | `methods_text` | a Methods paragraph from the recorded calls |

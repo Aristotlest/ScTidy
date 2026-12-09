@@ -1,4 +1,4 @@
-"""Explicit native-AnnData Scanpy QC, normalization and HVG adapters.
+"""Explicit native-AnnData Scanpy normalization, scaling and HVG adapters.
 
 Uses P1 private validation/ordinary-metadata copy helpers and P2 _counts.
 Counts use the conservative total-stored-counts <= int64 max bound.
@@ -12,12 +12,12 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import (_writable, _ids, _copy_metadata,
+from sctidy.single_cell import (_writable, _copy_metadata,
                          _detach_target_metadata)
 from sctidy.single_cell import _source  # noqa: F401  (moved; re-exported)
 from sctidy.single_cell import _csr_index_dtype, _csr_selected  # moved to core for the R bridge
 from sctidy.sample_analysis import _counts, _count_source, _column, _strings
-from sctidy._api_utils import accepts_sctidy_object, single_cell_only, qc_assay
+from sctidy._api_utils import accepts_sctidy_object
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 # Reserved Scanpy HVG family: even columns absent from the current flavor
@@ -174,118 +174,6 @@ def _warn_downstream(adata, *, change='X', key=None, exclude=(), context=''):
         slots = ', '.join(f'{axis}[{name!r}]' for axis, name in keys)
         warnings.warn(f'Existing downstream results retained, not recomputed; reassess {slots}. {context}',
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
-
-
-_SEURAT_PCT = {'mt': 'pct_mt', 'ribo': 'pct_rb', 'hb': 'pct_hb'}
-
-
-@single_threaded
-@accepts_sctidy_object
-@single_cell_only
-def calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None,
-                 overwrite=False, inplace=False):
-    """Counts QC only, log1p=False; the entire qc: prefix is reserved.
-
-    Existing qc: columns in obs or main var require overwrite=True, which clears
-    them in candidates before installing current output. raw writes obs QC only
-    and clears stale main-var QC without writing feature QC to raw.var.
-    qc_vars are explicit bool, nonmissing source-var columns. No species/regex
-    inference, filtering or matrix mutation. percent_top defaults to None.
-
-    Seurat-equivalent obs outputs use Seurat-style names: ``qc:nCount_<assay>``,
-    ``qc:nFeature_<assay>`` and ``qc:pct_<set>`` (qc_vars mt/ribo/hb map to
-    pct_mt/pct_rb/pct_hb, any other name to ``pct_<name>``); ``<assay>`` is
-    ``Spatial`` for spatial objects, otherwise ``RNA``. ``qc:total_counts_<name>``,
-    ``qc:pct_counts_in_top_<N>_genes`` and all feature metrics keep scanpy names.
-
-    Parameters
-    ----------
-    data : required
-        ``AnnData`` or ``sctidy_object`` (not bulk).
-    source : required
-        Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite nonnegative integers.
-    qc_vars : default None
-        Names of boolean, nonmissing columns of the source ``var`` defining feature sets for
-        percentage metrics. No species or regex inference.
-    percent_top : default None
-        Sequence of unique positive integers (at most the number of features) for
-        ``pct_counts_in_top_<N>_genes``; ``None`` skips these metrics.
-    overwrite : default False
-        Bool. Required when any ``qc:`` column already exists in obs or var; the whole ``qc:``
-        namespace is then replaced.
-    inplace : default False
-        Bool. ``True`` writes into the input; ``False`` returns a copy.
-
-    Returns
-    -------
-    Same type as ``data`` with ``qc:`` columns in ``obs`` (and ``var`` unless ``source='raw'``).
-
-    Examples
-    --------
-    >>> from sctidy.scanpy_workflow import calculate_scanpy_qc
-    >>> adata = calculate_scanpy_qc(adata, source='layer:counts', qc_vars=['qc_mt'], percent_top=[50, 100])
-    """
-    _bool(inplace, 'inplace')
-    copy = not inplace
-    _start(data, overwrite, copy)
-    old_obs = [name for name in data.obs if name.startswith('qc:')]
-    old_var = [name for name in data.var if name.startswith('qc:')]
-    if not overwrite and (old_obs or old_var):
-        raise ValueError('existing QC namespace columns require overwrite=True')
-    sc = _require_backend('scanpy')
-    counts, var = _counts(data, source)
-    counts.sum_duplicates()
-    names = [] if qc_vars is None else _ids(qc_vars, 'qc_vars').tolist()
-    for name in names:
-        col = _column(var, name)
-        if not pd.api.types.is_bool_dtype(col.dtype) or col.isna().any():
-            raise ValueError('qc_vars must be bool nonmissing source var columns')
-    assay = qc_assay(data)
-    renames = {'total_counts': f'nCount_{assay}', 'n_genes_by_counts': f'nFeature_{assay}'}
-    for name in names:
-        renames['pct_counts_' + name] = _SEURAT_PCT.get(name, 'pct_' + name)
-    if len(set(renames.values())) != len(renames):
-        raise ValueError('qc_vars map to the same Seurat-style percentage column '
-                         f'({sorted(renames.values())}); use distinct qc_vars')
-    tops = None
-    if percent_top is not None:
-        if isinstance(percent_top, (str, bytes)):
-            raise ValueError('percent_top must be a sequence of unique positive integers')
-        tops = [_positive_int(x, 'percent_top', maximum=counts.shape[1]) for x in percent_top]
-        if len(set(tops)) != len(tops):
-            raise ValueError('percent_top must be unique')
-    # Temporary analysis copies only the selected matrix and required metadata.
-    temp_var = pd.DataFrame(index=var.index)
-    for name in names:
-        temp_var[name] = var[name].to_numpy(dtype=bool)
-    temp = ad.AnnData(counts, obs=pd.DataFrame(index=data.obs_names), var=temp_var)
-    sc = _require_backend('scanpy')
-    obs_qc, var_qc = sc.pp.calculate_qc_metrics(
-        temp, qc_vars=names, percent_top=tops, log1p=False, inplace=False)
-    clash = set(renames.values()) & (set(obs_qc.columns) - set(renames))
-    if clash:
-        raise ValueError(f'renamed QC columns collide with scanpy output {sorted(clash)}')
-    obs_qc = obs_qc.rename(columns=renames).add_prefix('qc:')
-    var_qc = var_qc.add_prefix('qc:')
-    # Replace the whole reserved namespace, not just overlapping current output.
-    # Only candidates are cleared: failures leave old QC and audit untouched.
-    obs = _copy_metadata(data.obs.drop(columns=old_obs))
-    candidate_var = _copy_metadata(data.var.drop(columns=old_var))
-    for name in obs_qc:
-        obs[name] = obs_qc[name]
-    if source != 'raw':
-        for name in var_qc:
-            candidate_var[name] = var_qc[name]
-    uns = _audit(data, 'calculate_scanpy_qc', dict(source=source, qc_vars=names,
-                 percent_top=tops, log1p=False, feature_qc_written=source != 'raw',
-                 assay=assay))
-    target = _target(data, copy)
-    final_uns = uns if not copy else _copy_uns_for_target(target, uns)
-    # All calculation, validation and candidate construction precede commit.
-    target.obs = obs
-    target.var = candidate_var
-    target.uns = final_uns
-    return target
 
 
 def _copy_uns_for_target(target, uns):

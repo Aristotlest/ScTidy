@@ -622,6 +622,43 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `plot_qc_overview` gains `sqrt_columns=('pct_mt',)`: these columns are drawn on a square-root axis with raw-value ticks (histogram/density, scatter axes and the colour bar), so a few cells with high `pct_mt` no longer squeeze the bulk of cells against zero. Display only: cutoffs, filtering and subtitles stay on the raw scale. Columns in `log_columns`, absent columns and columns with negative values keep their scale; `sqrt_columns=None` restores the R raw-scale drawing.
 - Rule: the `plot_qc_overview` figure has three rows: (1) the metric distributions on the decision/display scale, (2) the same distributions on the raw scale (`<metric> (raw scale)`), for reading cutoffs in raw units before a manual `obj.subset(cells="nFeature_RNA > 200")`, and (3) grey scatters `scatter_x` vs `scatter_y` and `scatter_x` vs `color_column`, the latter with a least-squares line on the drawn axes and Pearson r / Spearman rho. The first scatter is no longer coloured by `color_column`. Cutoff lines in the scatters use the colours of the distribution panels (red, or one colour per batch).
 
+### `build_neighbors` and `find_clusters` serve both routes; `calculate_scanpy_qc` removed (2026-12-09, user request)
+
+- Rule: a step that both routes have gets one public function with a required `method`
+  (`'scanpy'` or `'seurat'`, no default). `build_neighbors(method=)` replaces the former
+  `build_neighbors` (Scanpy) and `build_snn_graph` (Seurat `FindNeighbors`);
+  `find_clusters(method=, cluster_method=)` replaces `cluster_leiden`, `cluster_louvain`,
+  `cluster_leiden_multiresolution` (Scanpy) and `find_snn_clusters` (Seurat `FindClusters`). Both live in
+  `dimensionality`, with `sctidy_object` methods of the same names; `sctidy_object.find_clusters`
+  sets the last column as active identity, as Seurat `FindClusters` does.
+- Shared parameter names: `dims` (former Scanpy `n_pcs`, Seurat `n_dims`), `n_neighbors` (former
+  Seurat `k_param`), `graph_key` (former Scanpy `neighbors_key`), `resolutions` (a number or a
+  sequence), `cluster_method` (Seurat `algorithm=1..4` becomes `'louvain'`, `'louvain_mlr'`, `'slm'`,
+  `'leiden'`, the names already used in the column names and in `run_samples_clustering`).
+  Route defaults are those of each tool (`n_neighbors` 15 vs 20, resolution 1.0 vs 0.8,
+  `cluster_method` `'leiden'` vs `'louvain'`, graph `'neighbors'` vs `'snn'`). Arguments of one route
+  (`prune_snn`, `modularity_function`, `n_start`, `n_iter`, `group_singletons` for Seurat;
+  `random_seed` of `build_neighbors` for Scanpy) raise with the other `method`.
+- `scanpy_workflow.calculate_scanpy_qc` is removed: `sc_qc.calculate_qc` is the QC step of both
+  routes. A `pct_top` metric was considered and not added.
+- Old names are removed, not aliased. Unchanged: outputs, column names, stored record keys
+  (`uns['sctidy']['snn_clustering']['build_snn_graph'/'find_snn_clusters']`,
+  `uns['sctidy']['dimensionality']['leiden_multiresolution']`, the per-column `function` field) and
+  the algorithms. History records `build_neighbors`/`find_clusters` with `method`, and the Methods
+  registry picks the Scanpy or Seurat sentence from it.
+
+### `read_sc_object` caches an RDS as a same-name `.h5ad` (2026-12-09, user request)
+
+- Rule: an `.rds` is read through R once; `read_sc_object(..., cache_h5ad=True)` (default) writes
+  `<stem>.h5ad` next to it and later reads load that file. This is a deliberate exception, requested by
+  the user, to "import does not save": on the measured object R (start-up, `readRDS`, export) took about
+  37 s of a 49 s read, the `.h5ad` read about 3 s.
+- The cached file is trusted only through its stored key (RDS absolute path, size, mtime, the reader
+  options that change the import, scTidy version); anything else re-reads through R and rewrites it. A
+  same-name `.h5ad` without the key is neither read nor overwritten. Renaming runs after the cache.
+  R-import warnings are replayed on cache hits. `cache_h5ad=False` restores the previous behaviour.
+- Scope: `.rds` in `read_sc_object` only; RData/rda and `read_sc_objects` are unchanged.
+
 ### `run_clustering` made private; shared plotting functions lose `seurat` (2026-12-09, user request)
 
 - `sc_clustering.run_clustering` becomes the private `_run_clustering`, and
@@ -1393,10 +1430,9 @@ No top-level public (non-underscore) functions.
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `dimensionality.run_pca` | `data` [R], `*`, `source` [B], `n_comps` [U], `mask_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.build_neighbors` | `data` [R], `*`, `reduction` [R], `n_neighbors` [K], `n_pcs` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
+| `dimensionality.build_neighbors` | `data` [R], `*`, `method` [K], `reduction` [R], `dims` [K], `n_neighbors` [K], `key_added` [K], `prune_snn` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_scanpy_umap` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `min_dist` [K], `spread` [K], `n_components` [U], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.cluster_leiden_multiresolution` | `data` [R], `*`, `neighbors_key` [K], `resolutions` [K], `prefix` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.cluster_leiden` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `resolution` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
+| `dimensionality.find_clusters` | `data` [R], `*`, `method` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_diffusion_map` | `data` [R], `*`, `source` [B], `mask_var` [K], `n_comps` [U], `metric` [K], `distance_matrix` [K], `weight_by_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 
 ### `emt_scoring.py`
@@ -2109,8 +2145,6 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_snn_clustering.build_snn_graph` | `data` [K], `*`, `reduction` [R], `n_dims` [K], `k_param` [K], `prune_snn` [K], `key_added` [K], `overwrite` [B], `inplace` [B] |
-| `sc_snn_clustering.find_snn_clusters` | `data` [K], `*`, `graph_key` [K], `resolutions` [K], `algorithm` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `random_seed` [U], `group_singletons` [K], `cluster_prefix` [K], `overwrite` [B], `inplace` [B] |
 | `sc_snn_clustering.run_seurat_umap` | `data` [K], `*`, `reduction` [K], `dims` [K], `n_neighbors` [K], `n_components` [U], `metric` [K], `n_epochs` [K], `learning_rate` [K], `min_dist` [K], `spread` [K], `set_op_mix_ratio` [K], `local_connectivity` [K], `repulsion_strength` [K], `negative_sample_rate` [K], `a` [K], `b` [K], `random_seed` [K], `reduction_name` [K], `overwrite` [B], `inplace` [B] |
 
 ### `sc_spatial_plotting.py`
@@ -2151,7 +2185,6 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `scanpy_workflow.calculate_scanpy_qc` | `data` [R], `*`, `source` [B], `qc_vars` [K], `percent_top` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.normalize_log1p` | `data` [R], `*`, `source` [B], `target_sum` [K], `layer` [B], `set_x` [R], `flavor` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.mark_low_expression` | `data` [R], `*`, `source` [B], `min_cells` [K], `min_counts` [K], `key_added` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.scale_data` | `data` [R], `*`, `source` [B], `layer` [B], `zero_center` [K], `max_value` [K], `mask_var` [K], `allow_dense` [K], `max_dense_bytes` [R], `flavor` [K], `vars_to_regress` [K], `overwrite` [B], `inplace` [B] |

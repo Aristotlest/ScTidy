@@ -28,7 +28,7 @@ from sctidy._boundary import sctidy_io
 
 __all__ = ['run_samples_integration', 'run_samples_clustering']
 
-_SEED_MAX = 2 ** 31 - 1           # harmony_r and find_snn_clusters accept signed 32-bit seeds
+_SEED_MAX = 2 ** 31 - 1           # harmony_r and find_clusters(method='seurat') accept signed 32-bit seeds
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
 #: Arguments of the former in-workflow doublet step (removed 2026-12-07): rejected with a pointer.
 _REMOVED_DOUBLET_ARGUMENTS = ('run_doublet_detection', 'min_cells_for_doublet', 'scdblfinder_arguments')
@@ -454,7 +454,7 @@ def _resolution_grid(start, end, step):
     if not values:
         raise ValueError('No valid clustering resolutions were generated.')
     if values[0] <= 0:
-        raise ValueError('resolution_start must be > 0: find_snn_clusters requires positive resolutions')
+        raise ValueError('resolution_start must be > 0: find_clusters requires positive resolutions')
     return values
 
 
@@ -564,9 +564,10 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     """Neighbour graph, clusters over a resolution grid and UMAP in one call (Seurat or Scanpy route).
 
     ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing scTidy
-    functions: ``build_snn_graph(reduction, n_dims, k_param=min(20, n_cells - 1))``
-    (graphs ``obsp['snn']`` and ``obsp['snn_nn']``), ``find_snn_clusters``
-    (``random_seed``) for every resolution, and ``run_seurat_umap(reduction,
+    functions: ``build_neighbors(method='seurat', reduction, dims,
+    n_neighbors=min(20, n_cells - 1))`` (graphs ``obsp['snn']`` and
+    ``obsp['snn_nn']``), ``find_clusters(method='seurat')`` (``random_seed``)
+    for every resolution, and ``run_seurat_umap(reduction,
     dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist, random_seed)``
     into ``obsm['X_umap']``. ``cluster_method`` picks the Seurat ``FindClusters``
     algorithm: ``'louvain'`` (default, 1), ``'louvain_mlr'`` (2), ``'slm'`` (3)
@@ -582,7 +583,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     ``'louvain_vtraag'`` (scanpy's default vtraag flavor). Label columns are
     ``scanpy_<cluster_method>_res_<r>``.
     Both routes use ``random_seed=42``. For other graph or UMAP keys, call the
-    single steps (``build_neighbors``, ``cluster_leiden_multiresolution``,
+    single steps (``build_neighbors``, ``find_clusters``,
     ``run_scanpy_umap``) directly.
 
     ``r`` comes from ``_api_utils.format_resolution`` (``seurat_louvain_res_0_5``);
@@ -672,7 +673,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
             overwrite=overwrite, inplace=inplace)
     umap_min_dist = min_dist
     from sctidy._api_utils import cluster_column
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
+    from sctidy.sc_snn_clustering import _build_snn_graph, _find_snn_clusters, run_seurat_umap
     from sctidy.sc_tidy_object import sctidy_object
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite')
     wrapped = isinstance(data, sctidy_object)
@@ -694,9 +695,9 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
         raise ValueError('At least three cells are required for neighbors and UMAP.')
     use_rep, n_dims = _usable_dims(adata, reduction, requested)
     candidate = _private_copy(adata)
-    build_snn_graph(candidate, reduction=reduction, n_dims=n_dims, k_param=min(20, n - 1),
+    _build_snn_graph(candidate, reduction=reduction, n_dims=n_dims, k_param=min(20, n - 1),
                     overwrite=overwrite, inplace=True)
-    find_snn_clusters(candidate, graph_key='snn', resolutions=values,
+    _find_snn_clusters(candidate, graph_key='snn', resolutions=values,
                       algorithm=_SEURAT_CLUSTER_METHODS[cluster_method],
                       random_seed=seed, cluster_prefix=cluster_prefix, overwrite=overwrite,
                       inplace=True)

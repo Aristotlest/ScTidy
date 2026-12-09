@@ -65,7 +65,7 @@ def test_precise_old_keys_and_source_independence(inplace):
     # An independent representation/graph is unaffected by PCA recomputation.
     c = fixture()
     c.obsm['external'] = np.ones((24, 2))
-    c = d.build_neighbors(c, reduction='external', n_neighbors=4)
+    c = d.build_neighbors(c, method='scanpy', reduction='external', n_neighbors=4)
     _, messages = stale(lambda: d.run_pca(c, source='X', n_comps=3))
     assert not messages
 
@@ -104,7 +104,7 @@ def test_partition_markers_and_workflow_retained_custom_results():
     a = d.run_pca(fixture(), source='X', n_comps=3)
     a = run_clustering(a, reduction='pca', resolutions=[0.3], n_neighbors=4)
     a.uns['markers'] = {'names': ['g'], 'scores': [1.], 'params': {'groupby': 'scanpy_leiden_res_0_3'}}
-    _, messages = stale(lambda: d.cluster_leiden(a, neighbors_key='neighbors', key_added='scanpy_leiden_res_0_3', overwrite=True))
+    _, messages = stale(lambda: d._cluster_leiden(a, neighbors_key='neighbors', key_added='scanpy_leiden_res_0_3', overwrite=True))
     assert len(messages) == 1 and "uns['markers']" in messages[0]
     _, messages = stale(lambda: run_clustering(a, reduction='pca', resolutions=[0.3], n_neighbors=4, overwrite=True))
     assert len(messages) == 1 and "uns['markers']" in messages[0]
@@ -115,7 +115,7 @@ def test_partition_markers_and_workflow_retained_custom_results():
 def test_clustering_missing_backend_before_copy_or_graph(missing):
     a = fixture()
     a.obsm['rep'] = np.ones((24, 3))
-    with patch.dict(sys.modules, {missing: None}), patch.object(ad.AnnData, 'copy', side_effect=AssertionError('copy before preflight')), patch.object(d, 'build_neighbors', side_effect=AssertionError('graph before preflight')):
+    with patch.dict(sys.modules, {missing: None}), patch.object(ad.AnnData, 'copy', side_effect=AssertionError('copy before preflight')), patch.object(d, '_build_scanpy_neighbors', side_effect=AssertionError('graph before preflight')):
         with pytest.raises(ImportError, match=missing):
             run_clustering(a, reduction='rep', n_neighbors=4, resolutions=[0.3], inplace=True)
     assert 'neighbors' not in a.uns
@@ -123,7 +123,6 @@ def test_clustering_missing_backend_before_copy_or_graph(missing):
 
 @pytest.mark.parametrize('name,kwargs,expensive', [
     ('normalize_log1p', {'source': 'layer:counts'}, '_counts'),
-    ('calculate_scanpy_qc', {'source': 'layer:counts'}, '_counts'),
     ('select_highly_variable', {'source': 'X', 'flavor': 'seurat', 'n_top_genes': 6}, '_log_matrix'),
     ('scale_data', {'source': 'X', 'allow_dense': True}, None),
 ])
@@ -148,7 +147,7 @@ def test_optional_skmisc_and_igraph_fail_before_matrix_graph():
             w.select_highly_variable(a, source='X', flavor='seurat_v3', n_top_genes=6)
     with patch.dict(sys.modules, {'igraph': None}), patch.object(d, '_graphs', side_effect=AssertionError('graphs before preflight')):
         with pytest.raises(ImportError, match='igraph'):
-            d.cluster_leiden(a, neighbors_key='neighbors')
+            d._cluster_leiden(a, neighbors_key='neighbors')
 
 
 def test_fastq_scanpy_preflight_before_vendor():

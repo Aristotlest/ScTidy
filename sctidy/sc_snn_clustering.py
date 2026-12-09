@@ -1,12 +1,14 @@
 """Seurat-compatible SNN graph and Louvain/SLM clustering (FindNeighbors / FindClusters).
 
-``build_snn_graph`` mirrors Seurat ``FindNeighbors`` on an embedding: k nearest
+``_build_snn_graph`` (public as ``dimensionality.build_neighbors(method='seurat')``)
+mirrors Seurat ``FindNeighbors`` on an embedding: k nearest
 neighbours (self included), shared-neighbour weights ``v / (2k - v)`` and
 pruning of weights below ``prune_snn`` (``ComputeSNN``). Neighbours are found
 exactly (Euclidean); Seurat's default ``nn.method='annoy'`` is approximate, so
 graphs agree with Seurat ``nn.method='rann'`` and only approximately with annoy.
 
-``find_snn_clusters`` mirrors Seurat ``FindClusters`` for algorithms 1
+``_find_snn_clusters`` (public as ``dimensionality.find_clusters(method='seurat')``)
+mirrors Seurat ``FindClusters`` for algorithms 1
 (Louvain), 2 (Louvain with multilevel refinement) and 3 (SLM): an exact port of
 Seurat's C++ ModularityOptimizer (Java ``Random`` stream, visiting order, tie
 rules, ``n_start`` random starts, ``n_iter`` iterations, clusters renumbered by
@@ -38,7 +40,7 @@ from sctidy._api_utils import graph_reduction, snn_graph_type
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._checks import _python_bool as _bool  # noqa: F401  (shared helper)
 
-__all__ = ['build_snn_graph', 'find_snn_clusters', 'run_seurat_umap']
+__all__ = ['run_seurat_umap']
 
 _RECORD = 'snn_clustering'
 
@@ -87,7 +89,7 @@ def _exact_knn(embedding, k):
 
 @single_threaded
 @single_cell_only
-def build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15,
+def _build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15,
                     key_added='snn', overwrite=False, inplace=False):
     """Seurat ``FindNeighbors``: kNN (self included) and pruned SNN graphs in ``obsp``.
 
@@ -117,8 +119,8 @@ def build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 1
 
     Examples
     --------
-    >>> from sctidy.sc_snn_clustering import build_snn_graph
-    >>> adata = build_snn_graph(adata, reduction='pca', n_dims=30, k_param=20)
+    >>> from sctidy.dimensionality import build_neighbors
+    >>> adata = build_neighbors(adata, method='seurat', reduction='pca', dims=30, n_neighbors=20)
     """
     _bool(overwrite, 'overwrite')
     adata, wrapped = _object(data, inplace)
@@ -131,15 +133,16 @@ def build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 1
     rep = rep.astype(np.float64)
     if not np.isfinite(rep).all():
         raise ValueError('embedding must be finite')
-    dims = rep.shape[1] if n_dims is None else _int(n_dims, 'n_dims')
+    dims = rep.shape[1] if n_dims is None else _int(n_dims, 'dims')
     if dims > rep.shape[1]:
-        raise ValueError(f'n_dims={dims} exceeds the {rep.shape[1]} embedding columns')
+        raise ValueError(f'dims={dims} exceeds the {rep.shape[1]} embedding columns')
     n = adata.n_obs
     if n < 3:
         raise ValueError('SNN graph requires at least three cells')
-    k = _int(k_param, 'k_param', 2)
+    k = _int(k_param, 'n_neighbors', 2)
     if n < k:
-        warnings.warn('k_param set larger than number of cells; using n_cells - 1 as Seurat',
+        warnings.warn('n_neighbors (Seurat k.param) set larger than number of cells; using '
+                      'n_cells - 1 as Seurat',
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
         k = n - 1
     if isinstance(prune_snn, (bool, np.bool_)) or not isinstance(prune_snn, numbers.Real) \
@@ -182,7 +185,7 @@ def _resolutions(values):
 
 @single_threaded
 @single_cell_only
-def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
+def _find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
                       modularity_function=1, n_start=10, n_iter=10, random_seed=0,
                       group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False):
     """Seurat ``FindClusters`` (algorithms 1-4) on an SNN graph in ``obsp``.
@@ -239,8 +242,8 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
 
     Examples
     --------
-    >>> from sctidy.sc_snn_clustering import find_snn_clusters
-    >>> adata = find_snn_clusters(adata, graph_key='snn', resolutions=[0.5, 0.8], algorithm=1)
+    >>> from sctidy.dimensionality import find_clusters
+    >>> adata = find_clusters(adata, method='seurat', resolutions=[0.5, 0.8], cluster_method='louvain')
     """
     _bool(overwrite, 'overwrite')
     _bool(group_singletons, 'group_singletons')
@@ -288,8 +291,9 @@ def find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
         else:
             hint = (f'; pass cluster_prefix={graph_type!r} to mark the columns '
                     f'(-> {cluster_column("seurat", name, values[0], prefix=graph_type)})')
-        warnings.warn(f'find_snn_clusters: graph_key {graph_key!r} has graph type {graph_type!r}, not '
-                      f'the SNN graph recorded by build_snn_graph; it is clustered as given{hint}.',
+        warnings.warn(f'find_clusters: graph_key {graph_key!r} has graph type {graph_type!r}, not '
+                      f"the SNN graph recorded by build_neighbors(method='seurat'); it is "
+                      f'clustered as given{hint}.',
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     if algorithm == 4:
         from sctidy.scanpy_workflow import _require_backend

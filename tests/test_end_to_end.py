@@ -45,8 +45,9 @@ class EndToEndTests(unittest.TestCase):
     @unittest.skipUnless(available('scanpy', 'umap', 'igraph', 'matplotlib'),
                          'single-cell chain requires Scanpy/UMAP/igraph/Matplotlib')
     def test_single_cell_chain(self):
-        from sctidy.scanpy_workflow import calculate_scanpy_qc, normalize_log1p, select_highly_variable
-        from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap, cluster_leiden
+        from sctidy.sc_qc import calculate_qc
+        from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable
+        from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap, find_clusters
         from sctidy.visualization import summarize_expression, plot_feature
         from sctidy.sc_dotplot import prepare_dotplot, plot_dotplot
         from matplotlib.figure import Figure
@@ -58,16 +59,18 @@ class EndToEndTests(unittest.TestCase):
         a = set_metadata(a, table)
         self.assertEqual(a.obs.loc[ids[0], 'quality'], a.n_obs - 1)
         a = map_annotations(a, groupby='cluster', mapping={'c0': 'T', 'c1': 'B', 'unused': 'empty'}, column='type')
-        a = calculate_scanpy_qc(a, source='layer:counts')
+        for flag in ('qc_mt', 'qc_ribo', 'qc_hb'):
+            a.var[flag] = np.arange(a.n_vars) == {'qc_mt': 1, 'qc_ribo': 2, 'qc_hb': 3}[flag]
+        a = calculate_qc(a, source='layer:counts')
         a = normalize_log1p(a, source='layer:counts')
         a = select_highly_variable(a, source='layer:lognorm', flavor='seurat', n_top_genes=60)
         a = run_pca(a, source='layer:lognorm', mask_var='highly_variable', n_comps=10)
-        a = build_neighbors(a, reduction='pca', n_pcs=10, n_neighbors=8)
+        a = build_neighbors(a, method='scanpy', reduction='pca', dims=10, n_neighbors=8)
         a = run_scanpy_umap(a, neighbors_key='neighbors')
-        a = cluster_leiden(a, neighbors_key='neighbors')
+        a = find_clusters(a, method='scanpy')
         self.assertTrue(a.obs_names.equals(ids))
         self.assertEqual((a.layers['counts'] != original).nnz, 0)
-        self.assertTrue({'qc:nCount_RNA', 'scanpy_leiden_res_1_0'} <= set(a.obs))
+        self.assertTrue({'nCount_RNA', 'scanpy_leiden_res_1_0'} <= set(a.obs))
         self.assertEqual(get_embedding(a, 'X_umap').shape, (a.n_obs, 3))
         self.assertEqual(get_metadata(a, columns=['scanpy_leiden_res_1_0']).shape[0], a.n_obs)
         expression = get_expression(a, source='layer:lognorm', feature_ids=['g003'])

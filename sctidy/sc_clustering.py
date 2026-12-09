@@ -78,11 +78,11 @@ def _run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0
     optional ``cluster_prefix`` is prepended (``'harmony'`` ->
     ``harmony_scanpy_leiden_res_0_8``). ``cluster_method='leiden'`` (default of
     the scTidy scanpy route) runs igraph Leiden; ``'louvain'`` runs igraph
-    multilevel Louvain (``dimensionality.cluster_louvain``; not the vtraag
+    multilevel Louvain (``dimensionality._cluster_louvain``; not the vtraag
     ``louvain`` package, so labels may differ from scanpy's default flavor).
     ``'leiden_leidenalg'`` and ``'louvain_vtraag'`` run scanpy's own default
-    flavors (``cluster_leiden(flavor='leidenalg')``,
-    ``cluster_louvain(flavor='vtraag')``).
+    flavors (``_cluster_leiden(flavor='leidenalg')``,
+    ``_cluster_louvain(flavor='vtraag')``).
     An existing column with the same name raises unless ``overwrite=True``.
 
     Parameters
@@ -100,7 +100,7 @@ def _run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0
         Name of the neighbours graph family to write.
     cluster_method : default 'leiden'
         ``'leiden'`` (igraph Leiden), ``'leiden_leidenalg'`` (scanpy's default leidenalg flavor),
-        ``'louvain'`` (igraph multilevel Louvain, ``cluster_louvain``) or ``'louvain_vtraag'``
+        ``'louvain'`` (igraph multilevel Louvain, ``_cluster_louvain``) or ``'louvain_vtraag'``
         (scanpy's default vtraag flavor); the last two of these need a seed <= 2**31-1.
     cluster_prefix : default None
         Optional prefix prepended to label columns (``'harmony'`` gives
@@ -253,9 +253,9 @@ def _run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0
     # own freshly replaced UMAP/partitions. Retained results are checked below.
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='Existing downstream results retained', category=UserWarning)
-        _dim.build_neighbors(candidate,reduction=reduction,n_pcs=n_pcs,n_neighbors=n_neighbors,
+        _dim._build_scanpy_neighbors(candidate,reduction=reduction,n_pcs=n_pcs,n_neighbors=n_neighbors,
                              key_added=neighbors_key,random_seed=seed,overwrite=overwrite,inplace=True)
-        runner = _dim.cluster_leiden if operation == 'cluster_leiden' else _dim.cluster_louvain
+        runner = _dim._cluster_leiden if operation == 'cluster_leiden' else _dim._cluster_louvain
         for value,key in zip(values,keys):
             runner(candidate,neighbors_key=neighbors_key,key_added=key,
                    resolution=value,random_seed=seed,flavor=flavor,overwrite=overwrite,inplace=True)

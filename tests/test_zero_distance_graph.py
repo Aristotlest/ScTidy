@@ -29,7 +29,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
             graph = self.dim.build_neighbors(
-                source, reduction='rep', n_neighbors=3, inplace=False)
+                source, method='scanpy', reduction='rep', n_neighbors=3, inplace=False)
         self.assertIsNot(graph, source)
         self.assertEqual(pickle.dumps(source), before)
         self.assertFalse(self.np.any(graph.obsp['distances'].data != 0))
@@ -42,7 +42,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
     def _assert_success(self, empty_distances=False):
         graph = self._make_graph(empty_distances)
         before = pickle.dumps(graph)
-        for operation in (self.dim.run_scanpy_umap, self.dim.cluster_leiden):
+        for operation in (self.dim.run_scanpy_umap, self.dim._cluster_leiden):
             with self.subTest(operation=operation.__name__):
                 result = operation(graph, neighbors_key='neighbors', inplace=False)
                 self.assertIsNot(result, graph)
@@ -58,7 +58,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
         graph = self._make_graph(empty_distances)
         graph.obsp['connectivities'] = self.sparse.csr_matrix((8, 8))
         before = pickle.dumps(graph)
-        for operation in (self.dim.run_scanpy_umap, self.dim.cluster_leiden):
+        for operation in (self.dim.run_scanpy_umap, self.dim._cluster_leiden):
             with self.subTest(operation=operation.__name__):
                 with self.assertRaisesRegex(ValueError, 'positive connections'):
                     operation(graph, neighbors_key='neighbors', inplace=False)

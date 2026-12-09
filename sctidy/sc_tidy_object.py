@@ -128,12 +128,11 @@ class sctidy_object:
     - Normalisation, features and reductions: ``normalize_log1p`` (NormalizeData),
     ``mark_low_expression``, ``select_highly_variable`` (FindVariableFeatures), ``scale_data``
     (ScaleData), ``run_sctransform`` (SCTransform), ``add_module_score`` (AddModuleScore),
-    ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``build_neighbors``
-    (FindNeighbors), ``run_scanpy_umap`` (RunUMAP).
+    ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``run_scanpy_umap`` (RunUMAP).
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
-    (IntegrateLayers), ``run_samples_clustering``, ``build_snn_graph`` (FindNeighbors SNN),
-    ``find_snn_clusters`` (FindClusters), ``run_subcluster_workflow``,
+    (IntegrateLayers), ``run_samples_clustering``, ``build_neighbors`` (FindNeighbors; Scanpy or
+    Seurat SNN), ``find_clusters`` (FindClusters; Scanpy or Seurat), ``run_subcluster_workflow``,
     ``summarize_cluster_transitions``, ``plot_clustree_overlay``.
 
     - Markers and annotation: ``find_all_markers`` (FindAllMarkers), ``annotate_cells_manual``,
@@ -1375,7 +1374,8 @@ class sctidy_object:
         ----------
         prefix : default 'scanpy_leiden_res_'
             Prefix of the clustering columns; e.g. ``'seurat_louvain_res_'`` for
-            ``find_snn_clusters`` output. Columns without a resolution token are ignored.
+            ``find_clusters(method='seurat')`` output. Columns without a resolution token are
+            ignored.
         reduction : default 'umap'
             Embedding in ``obsm`` (resolved like other scTidy reductions) used for node positions.
         dims : default (0, 1)
@@ -1403,8 +1403,8 @@ class sctidy_object:
         ----------
         prefix : default 'seurat_louvain_res_'
             Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
-            matches ``find_snn_clusters``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy route). At
-            least two are required.
+            matches ``find_clusters(method='seurat')``; e.g. ``'scanpy_leiden_res_'`` for the
+            Scanpy route). At least two are required.
         reduction : default 'umap'
             Embedding name (``'umap'`` reads ``obsm['X_umap']``).
         components : default (0, 1)
@@ -1647,8 +1647,8 @@ class sctidy_object:
         ----------
         prefix : default 'seurat_louvain_res_'
             Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
-            matches ``find_snn_clusters``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy route). At
-            least two are required.
+            matches ``find_clusters(method='seurat')``; e.g. ``'scanpy_leiden_res_'`` for the
+            Scanpy route). At least two are required.
         reduction : default 'umap'
             Embedding name (``'umap'`` reads ``obsm['X_umap']``).
         components : default (0, 1)
@@ -4143,112 +4143,6 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def build_snn_graph(self, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15,
-                         key_added='snn', overwrite=False, inplace=False):
-        """Seurat ``FindNeighbors`` on an embedding: exact Euclidean kNN (self included),
-        shared-neighbour weights ``v / (2k - v)`` and pruning. Graphs match Seurat
-        ``nn.method='rann'`` and only approximately the default Annoy search.
-
-        Method form of ``sctidy.sc_snn_clustering.build_snn_graph`` applied to this object.
-
-        Parameters
-        ----------
-        reduction : required
-            Reduction name such as ``'pca'`` (reads ``obsm['X_pca']``; Seurat ``reduction``).
-        n_dims : default None
-            Use the leading ``n_dims`` columns (Seurat ``dims = 1:n_dims``); ``None`` uses all.
-        k_param : default 20
-            Integer >= 2 neighbours including the cell itself (Seurat ``k.param``); values above
-            the cell count become ``n_cells - 1`` with a warning.
-        prune_snn : default 1 / 15
-            Real in [0, 1); SNN weights below it are removed (Seurat ``prune.SNN``).
-        key_added : default 'snn'
-            Writes the SNN graph to ``obsp[key_added]`` and the binary kNN graph to
-            ``obsp[key_added + '_nn']``.
-        overwrite : default False
-            Allow replacing existing graphs.
-        inplace : default False
-            Modify ``data`` instead of returning a copy.
-
-        Returns
-        -------
-        Object of the input type with both graphs and a record in
-        ``uns['sctidy']['snn_clustering']['build_snn_graph']``.
-
-        Examples
-        --------
-        >>> obj = obj.build_snn_graph(reduction='pca', n_dims=30, k_param=20)
-        """
-        from sctidy.sc_snn_clustering import build_snn_graph
-        result = build_snn_graph(self, reduction=reduction, n_dims=n_dims, k_param=k_param,
-            prune_snn=prune_snn, key_added=key_added, overwrite=overwrite, inplace=inplace)
-        return self if inplace else result
-
-    @single_threaded
-    def find_snn_clusters(self, *, graph_key='snn', resolutions=0.8, algorithm=1,
-                        modularity_function=1, n_start=10, n_iter=10, random_seed=0,
-                        group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False):
-        """Exact port of Seurat's ``FindClusters`` modularity optimiser (algorithms 1-3)
-        followed by ``GroupSingletons``; for the same SNN graph and seed the labels equal
-        Seurat's. Algorithm 4 (Leiden) follows Seurat ``RunLeiden`` with its default
-        ``leiden_method='leidenbase'`` (leidenalg on the directed, unweighted SNN graph; equal
-        to Seurat 6.0.1 on the oracle fixture). Columns are named ``seurat_<algorithm>_res_<r>`` (e.g.
-        ``seurat_louvain_res_0_8``); ``seurat_clusters`` is not written. Single-cell data only.
-
-        Method form of ``sctidy.sc_snn_clustering.find_snn_clusters`` applied to this object.
-
-        Parameters
-        ----------
-        graph_key : default 'snn'
-            Existing obsp graph (only the strict lower triangle is read). A graph not recorded as
-            SNN by ``build_snn_graph`` triggers a warning.
-        resolutions : default 0.8
-            Positive number or nonempty sequence of unique positive numbers; one obs column each.
-        algorithm : default 1
-            ``1`` Louvain, ``2`` Louvain with multilevel refinement, ``3`` SLM, ``4`` Leiden (SNN
-            weights unused, as in Seurat; ``modularity_function`` must be 1 and ``n_start`` does
-            not apply; needs leidenalg, in the ``scanpy`` extra).
-        modularity_function : default 1
-            ``1`` standard or ``2`` alternative modularity (requires resolution <= 1).
-        n_start : default 10
-            Positive integer number of random starts (Seurat ``n.start``).
-        n_iter : default 10
-            Positive integer number of iterations per start (Seurat ``n.iter``).
-        random_seed : default 0
-            32-bit signed integer (Seurat ``random.seed``).
-        group_singletons : default True
-            Merge single-cell clusters into the most connected cluster; if False, label them
-            ``'singleton'``.
-        cluster_prefix : default None
-            Optional prefix prepended to column names (``'harmony'`` gives
-            ``harmony_seurat_louvain_res_0_8``).
-        overwrite : default False
-            Allow replacing existing columns with the same name.
-        inplace : default False
-            Modify ``data`` instead of returning a copy.
-
-        Returns
-        -------
-        Object of the input type with categorical label columns (levels in numeric order), a call
-        record in ``uns['sctidy']['snn_clustering']['find_snn_clusters']`` and per-column records
-        in ``uns['sctidy']['cluster_columns']``.
-
-        Examples
-        --------
-        >>> obj = obj.find_snn_clusters(graph_key='snn', resolutions=[0.5, 0.8])
-        """
-        from sctidy.sc_snn_clustering import find_snn_clusters
-        result = find_snn_clusters(self, graph_key=graph_key, resolutions=resolutions,
-            algorithm=algorithm, modularity_function=modularity_function, n_start=n_start,
-            n_iter=n_iter, random_seed=random_seed, group_singletons=group_singletons,
-            cluster_prefix=cluster_prefix, overwrite=overwrite, inplace=inplace)
-        target = self if inplace else result
-        # Active identities follow the last resolution column (Seurat FindClusters).
-        column = target.adata.uns['sctidy']['snn_clustering']['find_snn_clusters']['columns'][-1]
-        target.set_idents(column, inplace=True)
-        return target
-
-    @single_threaded
     def score_cell_cycle(self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None,
                          n_ctrl=None, n_bins=24, random_seed=1, split_column=None,
                          overwrite=False, inplace=False):
@@ -4345,45 +4239,130 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def build_neighbors(self, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False):
-        """Euclidean UMAP-method kNN graph (Scanpy ``pp.neighbors``) built from an explicit reduction,
-        never from X. Single-cell data only.
+    def build_neighbors(self, *, method, reduction, dims=None, n_neighbors=None, key_added=None,
+                        prune_snn=None, random_seed=None, overwrite=False, inplace=False):
+        """Neighbour graph from an explicit reduction: Scanpy ``pp.neighbors``
+        (``method='scanpy'``) or Seurat ``FindNeighbors`` SNN (``method='seurat'``; exact kNN,
+        matching ``nn.method='rann'``). ``method`` has no default; arguments of one route only
+        raise for the other route. Single-cell data only.
 
         Method form of ``sctidy.dimensionality.build_neighbors`` applied to this object.
 
         Parameters
         ----------
+        method : required
+            ``'scanpy'`` or ``'seurat'``.
         reduction : required
-            Lowercase reduction name resolved to an obsm key (e.g. ``'pca'`` reads
-            ``obsm['X_pca']``); storage keys such as ``'X_pca'`` are rejected.
-        n_neighbors : default 15
-            Integer in [2, n_obs-1].
-        n_pcs : default None
-            Number of leading embedding dimensions to use (at most the embedding width); ``None``
+            Lowercase reduction name resolved to an obsm key (``'pca'`` reads ``obsm['X_pca']``);
+            storage keys such as ``'X_pca'`` are rejected.
+        dims : default None
+            Use the leading ``dims`` columns (Seurat ``dims = 1:dims``, Scanpy ``n_pcs``); ``None``
             uses all.
-        key_added : default 'neighbors'
-            Graph family name: ``uns[key_added]`` plus
-            ``obsp['distances']``/``obsp['connectivities']`` (prefixed ``<key_added>_`` when not
-            ``'neighbors'``).
-        random_seed : default 0
-            Integer seed in [0, 2**32-1].
+        n_neighbors : default None
+            Neighbours including the cell itself; ``None`` uses 15 (``'scanpy'``, integer in [2,
+            n_obs-1]) or 20 (``'seurat'`` ``k.param``; above the cell count it becomes ``n_cells -
+            1`` with a warning, as Seurat).
+        key_added : default None
+            Graph name; ``None`` uses ``'neighbors'`` (``'scanpy'``) or ``'snn'`` (``'seurat'``).
+        prune_snn : default None
+            ``method='seurat'`` only: real in [0, 1); SNN weights below it are removed (Seurat
+            ``prune.SNN``); ``None`` uses 1/15.
+        random_seed : default None
+            ``method='scanpy'`` only: integer seed in [0, 2**32-1]; ``None`` uses 0. The Seurat
+            route uses exact neighbours and takes no seed.
         overwrite : default False
-            Allow replacing an existing graph family.
+            Allow replacing an existing graph.
         inplace : default False
             Modify ``data`` instead of returning a copy.
 
         Returns
         -------
-        Object of the input type with the distances and connectivities graphs and neighbors
-        metadata.
+        Object of the input type with the graph and its record.
 
         Examples
         --------
-        >>> obj = obj.build_neighbors(reduction='pca', n_neighbors=15, n_pcs=30)
+        >>> obj = obj.build_neighbors(method='seurat', reduction='pca', dims=30)
         """
         from sctidy.dimensionality import build_neighbors
-        result = build_neighbors(self, reduction=reduction, n_neighbors=n_neighbors, n_pcs=n_pcs, key_added=key_added, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
+        result = build_neighbors(self, method=method, reduction=reduction, dims=dims,
+            n_neighbors=n_neighbors, key_added=key_added, prune_snn=prune_snn,
+            random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
+
+    @single_threaded
+    def find_clusters(self, *, method, cluster_method=None, graph_key=None, resolutions=None,
+                      random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
+                      n_iter=None, group_singletons=None, overwrite=False, inplace=False):
+        """Graph clustering at one or more resolutions: Scanpy Leiden/Louvain
+        (``method='scanpy'``) or the port of Seurat ``FindClusters`` (``method='seurat'``; labels
+        equal Seurat's for the same SNN graph and seed). Columns are
+        ``[<cluster_prefix>_]<method>_<cluster_method>_res_<r>``; the last one becomes the active
+        identity (Seurat ``FindClusters``). ``method`` has no default. Single-cell data only.
+
+        Method form of ``sctidy.dimensionality.find_clusters`` applied to this object.
+
+        Parameters
+        ----------
+        method : required
+            ``'scanpy'`` or ``'seurat'``.
+        cluster_method : default None
+            Algorithm of the route: ``'scanpy'`` takes ``'leiden'`` (``None``; igraph),
+            ``'leiden_leidenalg'``, ``'louvain'`` (igraph multilevel) or ``'louvain_vtraag'``;
+            ``'seurat'`` takes ``'louvain'`` (``None``; algorithm 1), ``'louvain_mlr'`` (2),
+            ``'slm'`` (3) or ``'leiden'`` (4). Leidenalg-based methods need leidenalg and
+            ``'louvain_vtraag'`` needs louvain (both in the ``scanpy`` extra).
+        graph_key : default None
+            Graph to cluster: a Scanpy neighbors key (``'scanpy'``) or an ``obsp`` graph
+            (``'seurat'``; only the strict lower triangle is read, as Seurat); ``None`` uses
+            ``'neighbors'`` or ``'snn'``.
+        resolutions : default None
+            Positive number or nonempty sequence of unique positive numbers; ``None`` uses 1.0
+            (``'scanpy'``, ``tl.leiden``) or 0.8 (``'seurat'``, ``FindClusters``).
+        random_seed : default 0
+            Integer seed shared by all resolutions: [0, 2**32-1] for ``'scanpy'`` ([0, 2**31-1] for
+            ``'leiden_leidenalg'``/``'louvain_vtraag'``), a signed 32-bit integer for ``'seurat'``
+            (Seurat ``random.seed``).
+        cluster_prefix : default None
+            Optional nonblank prefix without whitespace prepended to each column name.
+        modularity_function : default None
+            ``method='seurat'`` algorithms 1-3 only: ``1`` standard (``None``) or ``2`` alternative
+            modularity (resolution <= 1).
+        n_start : default None
+            ``method='seurat'`` only: random starts (Seurat ``n.start``); ``None`` uses 10.
+        n_iter : default None
+            ``method='seurat'`` only: iterations per start (Seurat ``n.iter``); ``None`` uses 10.
+        group_singletons : default None
+            ``method='seurat'`` only: merge single-cell clusters into the most connected cluster
+            (``None``, Seurat default) or, if False, label them ``'singleton'``.
+        overwrite : default False
+            Allow replacing existing columns with the same name.
+        inplace : default False
+            Modify ``data`` instead of returning a copy.
+
+        Returns
+        -------
+        Object of the input type with categorical label columns, their records and the last column
+        as active identity.
+
+        Examples
+        --------
+        >>> obj = obj.find_clusters(method='seurat', resolutions=[0.5, 0.8])
+        """
+        from sctidy.dimensionality import find_clusters
+        result = find_clusters(self, method=method, cluster_method=cluster_method,
+            graph_key=graph_key, resolutions=resolutions, random_seed=random_seed,
+            cluster_prefix=cluster_prefix, modularity_function=modularity_function,
+            n_start=n_start, n_iter=n_iter, group_singletons=group_singletons,
+            overwrite=overwrite, inplace=inplace)
+        target = self if inplace else result
+        root = target.adata.uns['sctidy']
+        if method == 'seurat':
+            column = root['snn_clustering']['find_snn_clusters']['columns'][-1]
+        else:
+            column = root['dimensionality']['leiden_multiresolution']['keys'][-1]
+        # Active identities follow the last resolution column (Seurat FindClusters).
+        target.set_idents(column, inplace=True)
+        return target
 
     @single_threaded
     def run_scanpy_umap(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False):

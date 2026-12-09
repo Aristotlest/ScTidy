@@ -111,10 +111,12 @@ session log instead. Exactly one of the two sources must be given.
   | `select_highly_variable` | `flavor='seurat'` | `scanpy.pp.highly_variable_genes` (dispersion) | Scanpy |
   | | `flavor='seurat_v3'` | `scanpy.pp.highly_variable_genes` with scikit-misc LOESS | Scanpy, scikit-misc |
   | | `batch_combine='seurat'` | per-batch Scanpy `seurat_v3` + native port of the Seurat 6.0.1 split-layer consensus | consensus port, Scanpy, scikit-misc, Seurat references |
-  | `run_pca`, `build_neighbors` | (no flavour) | Scanpy | Scanpy |
+  | `run_pca` | (no flavour) | Scanpy | Scanpy |
+  | `build_neighbors` | `method='scanpy'` / `'seurat'` | Scanpy `pp.neighbors` / port of Seurat `FindNeighbors` | Scanpy / Seurat references |
   | `find_all_markers` | `method='seurat'` (default) / `'scanpy'` | port of Seurat `FindAllMarkers` / Scanpy `rank_genes_groups` | Seurat port / Scanpy |
   | `run_harmony` | `backend='harmonypy'` (default) / `'harmony_r'` | vendored harmonypy 0.0.10 / native port of R harmony 2.1.0 | as run |
-  | `cluster_leiden_multiresolution` | `cluster_method='leiden'` (default) / `'louvain'` | Scanpy/igraph Leiden / igraph multilevel Louvain | as run |
+  | `find_clusters` | `method='scanpy'`: `cluster_method='leiden'` (default) / `'louvain'` | Scanpy/igraph Leiden / igraph multilevel Louvain | as run |
+  | | `method='seurat'`: `cluster_method='louvain'` (default) / `'leiden'` | port of Seurat `FindClusters` / Seurat `RunLeiden` (leidenalg) | Seurat references |
 
   `run_pseudobulk_de` (`method`) and `run_milo_da` (`solver`) select their
   sentence the same way.

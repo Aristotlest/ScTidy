@@ -8,7 +8,7 @@ Mirrors d3_full_r.R with public scTidy functions:
   sc_sctransform.run_sctransform(source = 'layer:counts', library_column = 'library_id') with all defaults
     (Seurat 6.0.1 SCTransform(vst.flavor = 'v2'));
   dimensionality.run_pca(n_comps = 50, random_seed = SEED) on the SCT scale.data (variable features), as RunPCA(assay='SCT');
-  sc_snn_clustering.build_snn_graph(reduction = 'pca', n_dims = 30, k_param = 20) + find_snn_clusters(0.1-0.9, SEED);
+  sc_snn_clustering.build_neighbors(reduction = 'pca', method='seurat', n_dims = 30, k_param = 20) + find_clusters(0.1-0.9, method='seurat', SEED);
   spatial_deconvolution.run_rctd(mode = 'doublet', random_seed = SEED; other values = run_rctd.R / create.RCTD defaults)
     with the d3_build_reference.py reference (cell_subclass).
 --full-diag additionally runs run_rctd(mode = 'full') (report-only diagnostic for R's doublet-mode 'weights', which hold
@@ -87,7 +87,7 @@ def main(V, REF, OUT, SEED, full_diag):
     fp_start = sctidy_fingerprint()
     from sctidy.sc_sctransform import run_sctransform
     from sctidy.dimensionality import run_pca
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.spatial_deconvolution import run_rctd
     OUT.mkdir(parents=True, exist_ok=False)
     tm = {}; t0 = t = time.time()
@@ -120,8 +120,8 @@ def main(V, REF, OUT, SEED, full_diag):
     p = run_pca(p, source='X', n_comps=50, key_added='pca', random_seed=SEED)
     tm['pca'] = time.time() - t
     t = time.time()
-    p = build_snn_graph(p, reduction='pca', n_dims=30, k_param=20)
-    p = find_snn_clusters(p, resolutions=RES, random_seed=SEED)
+    p = build_neighbors(p, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    p = find_clusters(p, method='seurat', resolutions=RES, random_seed=SEED)
     tm['clustering'] = time.time() - t
     pd.DataFrame(p.obsm['X_pca'], index=p.obs_names, columns=[f'PC_{i}' for i in range(1, 51)]).to_csv(OUT / 'pca.csv')
     spots = pd.DataFrame({'nCount_Spatial': np.asarray(a.layers['counts'].sum(axis=1)).ravel()}, index=a.obs_names)

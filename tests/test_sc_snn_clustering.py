@@ -6,7 +6,7 @@ import pytest
 from scipy import sparse
 
 from sctidy import _seurat_louvain as core
-from sctidy.sc_snn_clustering import (find_snn_clusters, build_snn_graph)
+from sctidy.dimensionality import build_neighbors, find_clusters
 
 
 def _java_next_int_reference(seed, n, count):
@@ -52,9 +52,9 @@ def _blobs(seed=0, n=60):
 
 def test_blobs_recovered_and_non_mutating():
     a = _blobs()
-    g = build_snn_graph(a, reduction='pca', k_param=15)
+    g = build_neighbors(a, method='seurat', reduction='pca', n_neighbors=15)
     assert 'snn' not in a.obsp and g.uns['sctidy']['snn_clustering']['build_snn_graph']['k_param'] == 15
-    out = find_snn_clusters(g, resolutions=[0.3, 0.8])
+    out = find_clusters(g, method='seurat', resolutions=[0.3, 0.8])
     for col in ('seurat_louvain_res_0_3', 'seurat_louvain_res_0_8'):
         assert isinstance(out.obs[col].dtype, pd.CategoricalDtype)
     truth = np.repeat([0, 1, 2], 60)
@@ -66,34 +66,34 @@ def test_blobs_recovered_and_non_mutating():
 
 
 def test_seed_and_algorithms_deterministic():
-    g = build_snn_graph(_blobs(1), reduction='pca')
-    for algorithm, name in ((1, 'louvain'), (2, 'louvain_mlr'), (3, 'slm')):
+    g = build_neighbors(_blobs(1), method='seurat', reduction='pca')
+    for name in ('louvain', 'louvain_mlr', 'slm'):
         column = f'seurat_{name}_res_0_8'
-        one = find_snn_clusters(g, algorithm=algorithm, random_seed=5).obs[column]
-        two = find_snn_clusters(g, algorithm=algorithm, random_seed=5).obs[column]
+        one = find_clusters(g, method='seurat', cluster_method=name, random_seed=5).obs[column]
+        two = find_clusters(g, method='seurat', cluster_method=name, random_seed=5).obs[column]
         pd.testing.assert_series_equal(one, two)
 
 
 def test_errors_and_inplace():
     a = _blobs()
     with pytest.raises(KeyError, match='unknown reduction'):
-        build_snn_graph(a, reduction='missing')
-    with pytest.raises(ValueError, match='n_dims'):
-        build_snn_graph(a, reduction='pca', n_dims=9)
-    assert build_snn_graph(a, reduction='pca', inplace=True) is a
+        build_neighbors(a, method='seurat', reduction='missing')
+    with pytest.raises(ValueError, match='dims'):
+        build_neighbors(a, method='seurat', reduction='pca', dims=9)
+    assert build_neighbors(a, method='seurat', reduction='pca', inplace=True) is a
     with pytest.raises(ValueError, match='overwrite'):
-        build_snn_graph(a, reduction='pca')
-    with pytest.raises(ValueError, match='4 \\(Leiden\\)'):
-        find_snn_clusters(a, algorithm=5)        # algorithm 4 (Leiden) is valid since 2026-12-08
+        build_neighbors(a, method='seurat', reduction='pca')
+    with pytest.raises(ValueError, match='cluster_method must be one of'):
+        find_clusters(a, method='seurat', cluster_method='walktrap')
     with pytest.raises(ValueError, match='resolution <= 1'):
-        find_snn_clusters(a, modularity_function=2, resolutions=1.5)
+        find_clusters(a, method='seurat', modularity_function=2, resolutions=1.5)
     with pytest.raises(ValueError, match='graph_key'):
-        find_snn_clusters(a, graph_key='nope')
-    find_snn_clusters(a, inplace=True)
+        find_clusters(a, method='seurat', graph_key='nope')
+    find_clusters(a, method='seurat', inplace=True)
     with pytest.raises(ValueError, match='overwrite'):
-        find_snn_clusters(a)
-    with pytest.warns(UserWarning, match='k_param'):
-        build_snn_graph(_blobs(n=5), reduction='pca', k_param=20)
+        find_clusters(a, method='seurat')
+    with pytest.warns(UserWarning, match='n_neighbors'):
+        build_neighbors(_blobs(n=5), method='seurat', reduction='pca', n_neighbors=20)
 
 
 def test_singleton_label_mode():

@@ -43,7 +43,7 @@ def main(D, R, OUT):
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.sc_markers import find_all_markers
     OUT.mkdir(parents=True, exist_ok=False)
     out = {}
@@ -130,8 +130,8 @@ def main(D, R, OUT):
     h = pd.read_csv(R / 'pca.csv', index_col=0, float_precision='round_trip').loc[rc.index]
     c = ad.AnnData(np.zeros((h.shape[0], 1), np.float32), obs=pd.DataFrame(index=h.index))
     c.obsm['X_pca'] = h.to_numpy()
-    c = build_snn_graph(c, reduction='pca', n_dims=30, k_param=20)
-    c = find_snn_clusters(c, resolutions=RES, random_seed=seed)
+    c = build_neighbors(c, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    c = find_clusters(c, method='seurat', resolutions=RES, random_seed=seed)
     from sklearn.metrics import adjusted_rand_score as ari
     c2 = {}
     for r in RES:

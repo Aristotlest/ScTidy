@@ -41,7 +41,7 @@ class UmapSourceProtectionTests(unittest.TestCase):
                     key_added=None if neighbors_key == 'neighbors' else neighbors_key)
             else:
                 cls.dim.build_neighbors(
-                    a, reduction=use_rep[2:].lower(), n_neighbors=3, key_added=neighbors_key, inplace=True)
+                    a, method='scanpy', reduction=use_rep[2:].lower(), n_neighbors=3, key_added=neighbors_key, inplace=True)
         return a
 
     def _assert_rejected(self, graph, neighbors_key, key_added):

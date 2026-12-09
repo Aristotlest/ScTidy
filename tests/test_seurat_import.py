@@ -374,7 +374,7 @@ def test_python_errors(fixtures):
     with pytest.raises(TypeError): read_sc_object(fixtures / 'v5.rds', scale_layer=True)
     with pytest.raises(ValueError): read_sc_object(fixtures / 'v5.rds', timeout=0)
     with pytest.raises(RuntimeError, match='rscript=.*not an executable file'):
-        read_sc_object(fixtures / 'v5.rds', rscript='/nonexistent/Rscript')
+        read_sc_object(fixtures / 'v5.rds', rscript='/nonexistent/Rscript', cache_h5ad=False)
 
 
 def test_cleanup_success_failure_timeout(fixtures):
@@ -392,11 +392,13 @@ def test_cleanup_success_failure_timeout(fixtures):
         sessions.append(session)
         return session
     with patch('sctidy.r_object_bridge.tempfile.TemporaryDirectory', side_effect=tracked):
-        read(fixtures, 'v5.rds')
-        with pytest.raises(RuntimeError): read_sc_object(fixtures / 'missing-counts.rds', rscript=R)
+        # cache_h5ad=False: these reads must start R even when an earlier test cached the RDS.
+        read(fixtures, 'v5.rds', cache_h5ad=False)
+        with pytest.raises(RuntimeError):
+            read_sc_object(fixtures / 'missing-counts.rds', rscript=R, cache_h5ad=False)
         with patch('sctidy.r_object_bridge._probe', side_effect=short), \
              pytest.raises(RuntimeError, match='R object import timed out'):
-            read_sc_object(fixtures / 'v5.rds', rscript=R, timeout=0.001)
+            read_sc_object(fixtures / 'v5.rds', rscript=R, timeout=0.001, cache_h5ad=False)
     assert len(paths) == 3 and all(not p.exists() for p in paths)
     assert sessions and sessions[0].proc.poll() is not None      # the R process was stopped
 

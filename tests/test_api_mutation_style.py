@@ -13,16 +13,15 @@ CASES = [
     (s.set_metadata, lambda a: dict(table=pd.DataFrame({'obs_id': a.obs_names, 'new': 1}))),
     (s.map_annotations, lambda a: dict(groupby='group', mapping={'a': 'A'}, column='new')),
     (s.transfer_annotations, lambda a: dict(child=a, columns=['group'] , overwrite=True)),
-    (w.calculate_scanpy_qc, lambda a: dict(source='layer:counts')),
     (w.normalize_log1p, lambda a: dict(source='layer:counts')),
     (w.mark_low_expression, lambda a: dict(source='layer:counts')),
     (w.scale_data, lambda a: dict(source='layer:counts', allow_dense=True)),
     (w.select_highly_variable, lambda a: dict(source='layer:counts', flavor='seurat', n_top_genes=3)),
     (d.run_pca, lambda a: dict(source='layer:counts', n_comps=2)),
-    (d.build_neighbors, lambda a: dict(reduction='rep', n_neighbors=3, key_added='contract_neighbors')),
+    (d.build_neighbors, lambda a: dict(method='scanpy', reduction='rep', n_neighbors=3, key_added='contract_neighbors')),
     (d.run_scanpy_umap, lambda a: dict(neighbors_key='neighbors')),
-    (d.cluster_leiden, lambda a: dict(neighbors_key='neighbors')),
-    (d.cluster_leiden_multiresolution, lambda a: dict(neighbors_key='neighbors', resolutions=[0.5, 1.])),
+    (d._cluster_leiden, lambda a: dict(neighbors_key='neighbors')),
+    (d.find_clusters, lambda a: dict(method='scanpy', graph_key='neighbors', resolutions=[0.5, 1.])),
 ]
 
 
@@ -30,7 +29,7 @@ def prepared():
     a = fixture()
     a.obs['group'] = 'a'
     a.obsm['rep'] = np.random.default_rng(32).normal(size=(a.n_obs, 3))
-    d.build_neighbors(a, reduction='rep', n_neighbors=3, inplace=True)
+    d.build_neighbors(a, method='scanpy', reduction='rep', n_neighbors=3, inplace=True)
     return a
 
 

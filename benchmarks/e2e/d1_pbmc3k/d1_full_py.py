@@ -71,7 +71,7 @@ def main(D, OUT, SEED, RDIR):
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.sc_markers import find_all_markers
     OUT.mkdir(parents=True, exist_ok=False)
     tm = {}; t0 = t = time.time()
@@ -101,8 +101,8 @@ def main(D, OUT, SEED, RDIR):
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=SEED)
     tm['pca'] = time.time() - t
     t = time.time()
-    a = build_snn_graph(a, reduction='pca', n_dims=30, k_param=20)
-    a = find_snn_clusters(a, resolutions=RES, random_seed=SEED)
+    a = build_neighbors(a, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    a = find_clusters(a, method='seurat', resolutions=RES, random_seed=SEED)
     tm['clustering'] = time.time() - t
     cl_cols = {f'res_{r}': f'seurat_louvain_res_{str(r).replace(".", "_")}' for r in RES}
     t = time.time()

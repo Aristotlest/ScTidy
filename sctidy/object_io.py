@@ -983,9 +983,88 @@ def _read_metadata(path, id_column):
     if ids.isna().any() or ids.str.strip().eq('').any(): raise ValueError('metadata IDs must be nonempty')
     return md
 
+_RDS_CACHE_SCHEMA = 1
+
+
+def _rds_cache_key(source, options):
+    """JSON key tying a cached h5ad to the RDS file state, the reader options and the scTidy version."""
+    import json
+    from sctidy import __version__
+    stat = source.stat()
+    return json.dumps({'schema': _RDS_CACHE_SCHEMA, 'sctidy': __version__, 'source': str(source.resolve()),
+                       'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns,
+                       'options': {k: options[k] for k in sorted(options)}}, sort_keys=True)
+
+
+def _stored_cache_key(cache):
+    """Cache key stored in an scTidy-written h5ad, or None for any other h5ad."""
+    import h5py
+    try:
+        with h5py.File(cache, 'r') as f:
+            node = f.get('uns/sctidy/import/h5ad_cache/key')
+            if node is None:
+                return None
+            value = node[()]
+    except OSError:
+        return None
+    return value.decode() if isinstance(value, bytes) else str(value)
+
+
+def _cached_rds_read(source, read_r, options):
+    """Read an RDS through R once; later reads load the same-name h5ad written next to it.
+
+    The cache is used only when its stored key matches the current RDS size, mtime, reader
+    options and scTidy version; a stale scTidy cache is rewritten. A same-name h5ad without an
+    scTidy cache key is never read or overwritten. A failed write warns and returns the R result.
+    Warnings raised by the R import are stored and replayed on every cache hit.
+    """
+    import os
+    import warnings
+    cache = source.with_suffix('.h5ad')
+    key = _rds_cache_key(source, options)
+    stored = _stored_cache_key(cache) if cache.is_file() else None
+    if cache.exists() and stored is None:
+        warnings.warn(f'{cache} exists but was not written by the scTidy RDS cache; reading the RDS '
+                      'through R and leaving that file untouched', UserWarning, stacklevel=4)
+        return read_r()
+    if stored == key:
+        print(f'Loading {cache} (saved from {source.name} by an earlier read; cache_h5ad=False re-reads the RDS '
+              'through R)', flush=True)
+        a = ad.read_h5ad(cache)
+        # Replay the warnings the R import raised (e.g. a missing UMAP reduction).
+        import builtins
+        import json
+        for category, message in json.loads(a.uns['sctidy']['import']['h5ad_cache']['warnings']):
+            kind = getattr(builtins, category, None)
+            kind = kind if isinstance(kind, type) and issubclass(kind, Warning) else UserWarning
+            warnings.warn(message, kind, stacklevel=4)
+        return a
+    print(f'Reading {source.name} through R and converting it to {cache.name} next to it, so that later reads '
+          'load the h5ad quickly', flush=True)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        a = read_r()
+    for w in caught:
+        warnings.warn_explicit(w.message, w.category, w.filename, w.lineno, source=w.source)
+    import json
+    raised = json.dumps([[w.category.__name__, str(w.message)] for w in caught])
+    a.uns.setdefault('sctidy', {}).setdefault('import', {})['h5ad_cache'] = {
+        'path': str(cache), 'key': key, 'warnings': raised}
+    tmp = cache.with_name(f'.{cache.name}.{os.getpid()}.tmp')
+    try:
+        a.write_h5ad(tmp)
+        os.replace(tmp, cache)
+        print(f'Saved {cache}', flush=True)
+    except Exception as exc:  # unwritable directory, disk full, ...: the R result stays valid
+        tmp.unlink(missing_ok=True)
+        del a.uns['sctidy']['import']['h5ad_cache']
+        warnings.warn(f'could not write the h5ad cache {cache}: {exc}', UserWarning, stacklevel=4)
+    return a
+
+
 def _read_single_cell(path, *, format='auto', object_name=None, assay=None, source_kind=None, rscript=None,
                       matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None,
-                      metadata_id_column='obs_id', timeout=None, seurat=None):
+                      metadata_id_column='obs_id', timeout=None, seurat=None, cache_h5ad=False):
     # CSV/TSV metadata preserve literal NA; only empty non-ID fields are missing.
     # Delimited files cannot restore R factor levels or ordered status.
     if object_name is not None and (not isinstance(object_name, str) or not object_name.strip()): raise TypeError('object_name must be a nonempty string or None')
@@ -1025,9 +1104,16 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
         return _manifest(ad.read_h5ad(p),source_kind,'h5ad')
     if fmt in ('rds','rdata','rda'):
         if any(v is not None for v in (matrix_file,feature_file,barcode_file,metadata_file)) or metadata_id_column!='obs_id': raise ValueError('matrix/metadata options are not applicable to R inputs')
+        if fmt=='rds' and object_name is not None: raise ValueError('object_name applies only to RData/rda inputs')
         from sctidy.r_object_bridge import _read_r_object
-        a=_read_r_object(p,format=fmt,object_name=object_name,assay=assay,source_kind=source_kind,rscript=rscript,
-                         orientation=orientation,timeout=120 if timeout is None else timeout,seurat=seurat)
+        def read_r():
+            return _read_r_object(p,format=fmt,object_name=object_name,assay=assay,source_kind=source_kind,rscript=rscript,
+                                  orientation=orientation,timeout=120 if timeout is None else timeout,seurat=seurat)
+        if fmt=='rds' and cache_h5ad:
+            a=_cached_rds_read(p,read_r,{'assay':assay,'source_kind':source_kind,'orientation':orientation,
+                                         **{k:v for k,v in seurat.items() if k!='explicit'}})
+        else:
+            a=read_r()
         return _manifest(a,None,'r')
     if fmt in ('csv','tsv'):
         if orientation not in ('features_by_cells','cells_by_features'): raise ValueError('delimited matrix requires explicit orientation')
@@ -1137,7 +1223,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
                    barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id',
                    counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None,
                    feature_policy=None, value_type=None, samples=None, gene_column=None,
-                   rename_columns=True, **platform_options):
+                   rename_columns=True, cache_h5ad=True, **platform_options):
     """Read one single-cell, spatial or bulk input into one sctidy_object.
 
     data_type
@@ -1285,6 +1371,18 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         (Seurat/scanpy QC, cluster, cell-cycle and Scrublet names) with one
         ``ColumnsRenamedWarning`` and a record in ``uns['sctidy']['import']['renamed_columns']``;
         ``False`` only replaces ``'.'`` with ``'_'``.
+    cache_h5ad : default True
+        Bool; ``.rds`` inputs only (no effect on other formats). ``True`` loads ``<stem>.h5ad``
+        next to the RDS when it was written by this cache for the same RDS (absolute path, size,
+        modification time), the same reader options (``assay``, ``source_kind``, ``orientation``
+        and the Seurat layer/reduction options) and the same scTidy version; otherwise it reads the
+        RDS through R and writes that ``.h5ad`` (record in
+        ``uns['sctidy']['import']['h5ad_cache']``); warnings raised by the R import are replayed on
+        each cache hit. Column renaming is applied after the cache, so ``rename_columns`` does not
+        invalidate it. A same-name ``.h5ad`` not written by the cache is neither read nor
+        overwritten (warning); a failed write warns and returns the R result. Both paths print one
+        line saying what happens (converting the RDS to the ``.h5ad``, or loading the ``.h5ad``).
+        ``False`` always reads through R and writes nothing.
     **platform_options
         Forwarded to ``read_visium``, ``read_visium_hd`` or ``read_stereoseq`` for spatial data
         types (e.g. ``sample_id``, ``bin_size``, ``library_id``); rejected for other data types.
@@ -1302,19 +1400,21 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         raise ValueError(f'data_type must be one of {DATA_TYPES}, got {data_type!r}')
     if not isinstance(rename_columns, (bool, np.bool_)):
         raise TypeError('rename_columns must be True or False')
+    if not isinstance(cache_h5ad, (bool, np.bool_)):
+        raise TypeError('cache_h5ad must be True or False')
     return _rename_read(_read_object(path, data_type=data_type, format=format, object_name=object_name,
         assay=assay, source_kind=source_kind, rscript=rscript, timeout=timeout, matrix_file=matrix_file,
         feature_file=feature_file, barcode_file=barcode_file, metadata_file=metadata_file,
         orientation=orientation, metadata_id_column=metadata_id_column, counts_layer=counts_layer,
         data_layer=data_layer, scale_layer=scale_layer, x=x, reductions=reductions,
         feature_policy=feature_policy, value_type=value_type, samples=samples, gene_column=gene_column,
-        **platform_options), rename_columns)
+        cache_h5ad=bool(cache_h5ad), **platform_options), rename_columns)
 
 
 def _read_object(path, *, data_type, format, object_name, assay, source_kind, rscript, timeout,
                  matrix_file, feature_file, barcode_file, metadata_file, orientation,
                  metadata_id_column, counts_layer, data_layer, scale_layer, x, reductions,
-                 feature_policy, value_type, samples, gene_column, **platform_options):
+                 feature_policy, value_type, samples, gene_column, cache_h5ad=False, **platform_options):
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(p)
@@ -1348,7 +1448,8 @@ def _read_object(path, *, data_type, format, object_name, assay, source_kind, rs
                                  source_kind=source_kind, rscript=rscript, matrix_file=matrix_file,
                                  feature_file=feature_file, barcode_file=barcode_file,
                                  metadata_file=metadata_file, orientation=orientation,
-                                 metadata_id_column=metadata_id_column, timeout=timeout, seurat=seurat)
+                                 metadata_id_column=metadata_id_column, timeout=timeout, seurat=seurat,
+                                 cache_h5ad=cache_h5ad)
     _reject(single_cell_args, 'single-cell/R inputs', data_type)
     if orientation is not None:
         raise ValueError(f'orientation does not apply to data_type={data_type!r}')

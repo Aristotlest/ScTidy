@@ -83,7 +83,7 @@ def test_registered_citations_are_numbered_once():
     entries = [
         {'function': 'run_scdblfinder', 'params': {}, 'versions': {'sctidy': '0.1.0'}},
         {'function': 'sctidy_object.find_all_markers', 'params': {'method': 'seurat'}, 'versions': {}},
-        {'function': 'find_snn_clusters', 'params': {}, 'versions': {}},
+        {'function': 'find_clusters', 'params': {'method': 'seurat'}, 'versions': {}},
         {'function': 'sctidy_object.find_all_markers', 'params': {'method': 'scanpy'},
          'versions': {'scanpy': '9.9'}},
     ]
@@ -196,10 +196,12 @@ def test_plumbing_parameters_are_omitted_but_kept_in_history():
                    ('batch_key', 'batch_column', 'n_comps', 'random_seed', 'resolution', 'flavor'))
     params = {name: 'x' for name in PLUMBING}
     params['resolution'] = 0.5
-    text = registry.compose([{'function': 'cluster_leiden', 'params': params,
+    text = registry.compose([{'function': 'find_clusters',
+                              'params': dict({name: 'x' for name in PLUMBING},
+                                             method='scanpy', resolutions=[0.5]),
                               'defaults': {'random_seed': 0}, 'versions': {}}])
     body = text.split('\nReferences\n')[0]
-    assert 'with resolution=0.5 and random_seed=0.' in body
+    assert "with resolutions=[0.5], random_seed=0 and method='scanpy'." in body
     assert not any(f'{name}=' in body for name in PLUMBING)
     fallback = registry.compose([{'function': 'other', 'params': params, 'versions': {}}])
     assert 'The scTidy function other was applied with resolution=0.5.' in fallback
@@ -320,7 +322,7 @@ def test_pca_and_neighbours_always_name_scanpy():
     assert pca == ('Principal component analysis was performed (scTidy run_pca; Scanpy 9.9) '
                    'with n_comps=5 [1].')
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
-    knn, _ = _one('build_neighbors', {'reduction': 'pca'})
+    knn, _ = _one('build_neighbors', {'method': 'scanpy', 'reduction': 'pca'})
     assert knn.startswith(registry.TEMPLATES['neighbours'][0] + ' (scTidy build_neighbors; Scanpy 9.9)')
 
 
@@ -338,11 +340,19 @@ def test_harmony_backend_and_cluster_method_select_the_opening():
     assert 'harmonypy' not in native and "backend='harmony_r'" in native
     vendored, _ = _one('sctidy_object.run_harmony', {'batch_column': 'b'}, {'backend': 'harmonypy'})
     assert vendored.startswith(registry.TEMPLATES['harmony'][0])
-    louvain, _ = _one('cluster_leiden_multiresolution', {'resolutions': [0.5], 'cluster_method': 'louvain'})
+    louvain, _ = _one('find_clusters', {'method': 'scanpy', 'resolutions': [0.5],
+                                         'cluster_method': 'louvain'})
     assert louvain.startswith(registry.TEMPLATES['louvain'][0]) and 'Leiden' not in louvain
-    leiden, _ = _one('cluster_leiden_multiresolution', {'resolutions': [0.5]},
+    leiden, _ = _one('find_clusters', {'method': 'scanpy', 'resolutions': [0.5]},
                      {'cluster_method': 'leiden'})
-    assert leiden.startswith(registry.TEMPLATES['leiden'][0] + ' (scTidy cluster_leiden_multiresolution; Scanpy 9.9)')
+    assert leiden.startswith(registry.TEMPLATES['leiden'][0] + ' (scTidy find_clusters; Scanpy 9.9)')
+    seurat, refs = _one('sctidy_object.find_clusters', {'method': 'seurat', 'resolutions': [0.8]},
+                        {'cluster_method': 'louvain'})
+    assert seurat.startswith(registry.TEMPLATES['snn_clusters'][0]) and _cites_seurat(refs)
+    seurat_leiden, _ = _one('find_clusters', {'method': 'seurat', 'cluster_method': 'leiden'})
+    assert seurat_leiden.startswith(registry.SNN_CLUSTERS_LEIDEN[0])
+    snn, refs = _one('build_neighbors', {'method': 'seurat', 'reduction': 'pca'})
+    assert snn.startswith(registry.TEMPLATES['snn'][0]) and _cites_seurat(refs)
 
 
 def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
@@ -386,9 +396,9 @@ def test_rendered_parameters_use_one_literal_style():
     body, _ = _one('scale_data', {'flavor': 'seurat', 'vars_to_regress': ['pct_mt'], 'max_value': 10},
                    {'zero_center': True})
     assert "zero_center=True, max_value=10, vars_to_regress=['pct_mt'] and flavor='seurat'" in body
-    body, _ = _one('build_snn_graph', {'n_dims': 30}, {'prune_snn': 0.06666666666666667,
-                                                       'k_param': 20})
-    assert 'k_param=20 and prune_snn=0.0666667' in body and 'n_dims=30' in body
+    body, _ = _one('build_neighbors', {'method': 'seurat', 'dims': 30},
+                   {'prune_snn': 0.06666666666666667, 'n_neighbors': 20})
+    assert 'dims=30, n_neighbors=20, prune_snn=0.0666667' in body
     for token in ('true', 'false', 'null', '"'):
         assert token not in body
 
@@ -404,7 +414,8 @@ def test_scdblfinder_and_seurat_reference_strings():
         'doi:10.1038/s41587-023-01767-y')
     assert registry.SEURAT == ('seurat_hao2024',)  # one Seurat edition in the generated text
     text = registry.compose([{'function': 'run_scdblfinder', 'params': {}, 'versions': {}},
-                             {'function': 'find_snn_clusters', 'params': {}, 'versions': {}}])
+                             {'function': 'find_clusters', 'params': {'method': 'seurat'},
+                              'versions': {}}])
     refs = text.split('\nReferences\n')[1]
     assert '[1] ' + registry.REFERENCES['scdblfinder'][0] + '.' in refs
     assert '[2] ' + registry.REFERENCES['seurat_hao2024'][0] + '.' in refs
@@ -443,7 +454,7 @@ def test_full_reference_strings(key):
 
 
 def test_seurat_steps_print_the_full_seurat_references():
-    _, refs = _one('find_snn_clusters', {})
+    _, refs = _one('find_clusters', {'method': 'seurat'})
     for i, key in enumerate(registry.SEURAT, 1):
         assert f'[{i}] {registry.REFERENCES[key][0]}.' in refs
 

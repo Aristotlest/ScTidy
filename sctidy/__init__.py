@@ -43,8 +43,8 @@ _LAZY_EXPORTS = {
     'run_seurat_integration': 'sctidy.sc_seurat_integration',
     'run_fastmnn': 'sctidy.sc_fastmnn',
     # Graph, clustering and markers
-    'build_snn_graph': 'sctidy.sc_snn_clustering',
-    'find_snn_clusters': 'sctidy.sc_snn_clustering',
+    'build_neighbors': 'sctidy.dimensionality',
+    'find_clusters': 'sctidy.dimensionality',
     'run_seurat_umap': 'sctidy.sc_snn_clustering',
     'find_all_markers': 'sctidy.sc_markers',
     # One-call wrappers (each composes the steps above)

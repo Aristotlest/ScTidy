@@ -1,4 +1,8 @@
-"""Explicit native AnnData PCA, neighbors, UMAP, igraph Leiden and diffusion-map adapters.
+"""Explicit native AnnData PCA, neighbors, UMAP, clustering and diffusion-map adapters.
+
+``build_neighbors`` and ``find_clusters`` are shared by the Scanpy and Seurat
+routes (required ``method``); the Seurat implementations live in
+``sc_snn_clustering``.
 
 Scanpy is imported only at call time. Configuration records are latest values,
 not dependency tracking or evidence of biological validity. P1 private helpers
@@ -461,8 +465,8 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
 @single_threaded
 @accepts_sctidy_object
 @single_cell_only
-def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
-                    key_added='neighbors', random_seed=0, overwrite=False, inplace=False):
+def _build_scanpy_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
+                            key_added='neighbors', random_seed=0, overwrite=False, inplace=False):
     """Euclidean UMAP kNN graph from an explicit reduction ('pca' reads obsm['X_pca']), never from X.
 
     Parameters
@@ -494,7 +498,7 @@ def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
     Examples
     --------
     >>> from sctidy.dimensionality import build_neighbors
-    >>> adata = build_neighbors(adata, reduction='pca', n_neighbors=15, n_pcs=30)
+    >>> adata = build_neighbors(adata, method='scanpy', reduction='pca', n_neighbors=15, dims=30)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -512,7 +516,7 @@ def build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
         raise ValueError('embedding requires at least 3 cells and 1 dimension')
     n_neighbors = _positive_int(n_neighbors, 'n_neighbors', minimum=2, maximum=data.n_obs - 1)
     if n_pcs is not None:
-        n_pcs = _positive_int(n_pcs, 'n_pcs', maximum=rep.shape[1])
+        n_pcs = _positive_int(n_pcs, 'dims', maximum=rep.shape[1])
     dk = 'distances' if key_added == 'neighbors' else key_added + '_distances'
     ck = 'connectivities' if key_added == 'neighbors' else key_added + '_connectivities'
     _conflict(data, [('uns', key_added), ('obsp', dk), ('obsp', ck)], overwrite)
@@ -620,15 +624,15 @@ def run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spre
 @single_threaded
 @accepts_sctidy_object
 @single_cell_only
-def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_method='leiden',
-                                   cluster_prefix=None, random_seed=0,
-                                   overwrite=False, inplace=False):
+def _cluster_scanpy_resolutions(data, *, neighbors_key, resolutions, cluster_method='leiden',
+                                cluster_prefix=None, random_seed=0,
+                                overwrite=False, inplace=False):
     """Run the same Leiden (or Louvain) adapter at several explicit resolutions, no overwrite.
 
-    ``cluster_method='leiden'`` (default) uses :func:`cluster_leiden` (igraph),
-    ``'leiden_leidenalg'`` ``cluster_leiden(flavor='leidenalg')``, ``'louvain'``
-    :func:`cluster_louvain` (igraph multilevel Louvain) and ``'louvain_vtraag'``
-    ``cluster_louvain(flavor='vtraag')``; see ``CLUSTER_METHODS``.
+    ``cluster_method='leiden'`` (default) uses :func:`_cluster_leiden` (igraph),
+    ``'leiden_leidenalg'`` ``_cluster_leiden(flavor='leidenalg')``, ``'louvain'``
+    :func:`_cluster_louvain` (igraph multilevel Louvain) and ``'louvain_vtraag'``
+    ``_cluster_louvain(flavor='vtraag')``; see ``CLUSTER_METHODS``.
     Every column is named ``scanpy_{cluster_method}_res_<r>`` (for example
     ``scanpy_leiden_res_0_4``; ``r`` from ``_api_utils.format_resolution``);
     an optional ``cluster_prefix`` is prepended (``'sub'`` ->
@@ -665,8 +669,8 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
 
     Examples
     --------
-    >>> from sctidy.dimensionality import cluster_leiden_multiresolution
-    >>> adata = cluster_leiden_multiresolution(adata, neighbors_key='neighbors', resolutions=[0.4, 0.8, 1.2])
+    >>> from sctidy.dimensionality import find_clusters
+    >>> adata = find_clusters(adata, method='scanpy', resolutions=[0.4, 0.8, 1.2])
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -715,7 +719,7 @@ def cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_
     working = data.copy()
     from sctidy.single_cell import _detach_target_metadata
     _detach_target_metadata(working)
-    runner = cluster_leiden if operation == 'cluster_leiden' else cluster_louvain
+    runner = _cluster_leiden if operation == 'cluster_leiden' else _cluster_louvain
     for value, key in zip(values, keys):
         runner(working, neighbors_key=neighbors_key, key_added=key,
                resolution=value, random_seed=seed, flavor=flavor, overwrite=overwrite,
@@ -810,8 +814,8 @@ def _cluster_output(data, key_added, labels, method):
 @single_threaded
 @accepts_sctidy_object
 @single_cell_only
-def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
-                   random_seed=0, flavor='igraph', overwrite=False, inplace=False):
+def _cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
+                    random_seed=0, flavor='igraph', overwrite=False, inplace=False):
     """Scanpy ``tl.leiden`` partition (igraph or leidenalg flavor); no biological annotation.
 
     ``flavor='igraph'`` (default) is scanpy's igraph flavor: weighted undirected
@@ -828,7 +832,7 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     algorithm 'leiden', implementation, neighbors key, graph type, ``use_rep``
     (obsm key the graph was built on, None if unknown), resolution and seed.
     Leiden is the default of the scTidy scanpy route; Seurat ``FindClusters``
-    defaults to Louvain (see ``sc_snn_clustering.find_snn_clusters``).
+    defaults to Louvain (``find_clusters(method='seurat')``).
 
     Parameters
     ----------
@@ -858,8 +862,8 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
 
     Examples
     --------
-    >>> from sctidy.dimensionality import cluster_leiden
-    >>> adata = cluster_leiden(adata, neighbors_key='neighbors', resolution=0.8)
+    >>> from sctidy.dimensionality import find_clusters
+    >>> adata = find_clusters(adata, method='scanpy', resolutions=0.8)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -898,8 +902,8 @@ def cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
 @single_threaded
 @accepts_sctidy_object
 @single_cell_only
-def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
-                    random_seed=0, flavor='igraph', overwrite=False, inplace=False):
+def _cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
+                     random_seed=0, flavor='igraph', overwrite=False, inplace=False):
     """Louvain partition (igraph multilevel or scanpy vtraag flavor); no biological annotation.
 
     ``flavor='vtraag'`` runs scanpy ``tl.louvain(flavor='vtraag')`` with its
@@ -909,7 +913,7 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     ``scanpy_louvain_vtraag_res_<r>``. The rest of this paragraph is the
     default ``flavor='igraph'``. The partition is igraph ``Graph.community_multilevel(weights, resolution)``
     (Blondel et al. multilevel Louvain) on the same undirected weighted
-    connectivity graph that :func:`cluster_leiden` uses, with igraph's random
+    connectivity graph that :func:`_cluster_leiden` uses, with igraph's random
     generator seeded by ``random_seed`` (deterministic; single-threaded). It is
     not the vtraag ``louvain`` package used by scanpy's default
     ``tl.louvain(flavor='vtraag')``, and labels may differ from that flavor;
@@ -917,7 +921,7 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     which are honoured here.
 
     ``key_added=None`` names the column ``scanpy_louvain_res_<r>``; an
-    explicit ``key_added`` is used verbatim. Records mirror :func:`cluster_leiden`
+    explicit ``key_added`` is used verbatim. Records mirror :func:`_cluster_leiden`
     (algorithm 'louvain', implementation 'igraph community_multilevel').
 
     Parameters
@@ -948,8 +952,8 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
 
     Examples
     --------
-    >>> from sctidy.dimensionality import cluster_louvain
-    >>> adata = cluster_louvain(adata, neighbors_key='neighbors', resolution=0.8)
+    >>> from sctidy.dimensionality import find_clusters
+    >>> adata = find_clusters(adata, method='scanpy', cluster_method='louvain', resolutions=0.8)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -998,6 +1002,207 @@ def cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
                      exclude=[('obs', key_added), ('uns', key_added)])
     native = {'params': {'resolution': resolution, 'random_state': seed}}
     return _finish(data, 'cluster_louvain', key_added, config, native, [('obs', key_added, labels)], copy)
+
+
+_ROUTES = ('scanpy', 'seurat')
+#: method -> (default n_neighbors, default key_added) of build_neighbors.
+_NEIGHBOR_DEFAULTS = {'scanpy': (15, 'neighbors'), 'seurat': (20, 'snn')}
+#: method -> (default cluster_method, default graph_key, default resolution) of find_clusters.
+_CLUSTER_DEFAULTS = {'scanpy': ('leiden', 'neighbors', 1.0), 'seurat': ('louvain', 'snn', 0.8)}
+
+
+def _route(method, function):
+    if not isinstance(method, str) or method not in _ROUTES:
+        raise ValueError(f"{function}: method must be 'scanpy' or 'seurat', not {method!r}")
+    return method
+
+
+def _route_only(function, route, **given):
+    """Raise for arguments of the other route that were passed (not None)."""
+    names = [name for name, value in given.items() if value is not None]
+    if names:
+        raise ValueError(f"{function}: {', '.join(names)} apply to method={route!r} only")
+
+
+@single_threaded
+def build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None,
+                    prune_snn=None, random_seed=None, overwrite=False, inplace=False):
+    """Neighbour graph from an explicit reduction, Scanpy or Seurat route (never from X).
+
+    ``method='scanpy'`` is Scanpy ``pp.neighbors`` (``method='umap'``, Euclidean
+    kNN): ``obsp['distances']``/``obsp['connectivities']`` and ``uns[key_added]``
+    (graph keys prefixed ``<key_added>_`` when ``key_added`` is not
+    ``'neighbors'``). ``method='seurat'`` mirrors Seurat ``FindNeighbors``: exact
+    Euclidean kNN, shared-neighbour weights ``v / (2k - v)`` pruned below
+    ``prune_snn``; the SNN graph is written to ``obsp[key_added]`` and the binary
+    kNN graph to ``obsp[key_added + '_nn']``. Graphs match Seurat
+    ``nn.method='rann'`` and only approximately the default Annoy search. In both
+    routes ``n_neighbors`` counts the cell itself. Arguments of one route only
+    raise for the other route. ``method`` has no default.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or sctidy_object.
+    method : required
+        ``'scanpy'`` or ``'seurat'``.
+    reduction : required
+        Lowercase reduction name resolved to an obsm key (``'pca'`` reads ``obsm['X_pca']``);
+        storage keys such as ``'X_pca'`` are rejected.
+    dims : default None
+        Use the leading ``dims`` columns (Seurat ``dims = 1:dims``, Scanpy ``n_pcs``); ``None``
+        uses all.
+    n_neighbors : default None
+        Neighbours including the cell itself; ``None`` uses 15 (``'scanpy'``, integer in [2,
+        n_obs-1]) or 20 (``'seurat'`` ``k.param``; above the cell count it becomes ``n_cells - 1``
+        with a warning, as Seurat).
+    key_added : default None
+        Graph name; ``None`` uses ``'neighbors'`` (``'scanpy'``) or ``'snn'`` (``'seurat'``).
+    prune_snn : default None
+        ``method='seurat'`` only: real in [0, 1); SNN weights below it are removed (Seurat
+        ``prune.SNN``); ``None`` uses 1/15.
+    random_seed : default None
+        ``method='scanpy'`` only: integer seed in [0, 2**32-1]; ``None`` uses 0. The Seurat route
+        uses exact neighbours and takes no seed.
+    overwrite : default False
+        Allow replacing an existing graph.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with the graph; record under ``uns['sctidy']['dimensionality']``
+    (``'scanpy'``) or ``uns['sctidy']['snn_clustering']['build_snn_graph']`` (``'seurat'``).
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import build_neighbors
+    >>> adata = build_neighbors(adata, method='seurat', reduction='pca', dims=30)
+    """
+    method = _route(method, 'build_neighbors')
+    default_k, default_key = _NEIGHBOR_DEFAULTS[method]
+    n_neighbors = default_k if n_neighbors is None else n_neighbors
+    key_added = default_key if key_added is None else key_added
+    if method == 'scanpy':
+        _route_only('build_neighbors', 'seurat', prune_snn=prune_snn)
+        return _build_scanpy_neighbors(data, reduction=reduction, n_neighbors=n_neighbors,
+                                       n_pcs=dims, key_added=key_added,
+                                       random_seed=0 if random_seed is None else random_seed,
+                                       overwrite=overwrite, inplace=inplace)
+    _route_only('build_neighbors', 'scanpy', random_seed=random_seed)
+    from sctidy.sc_snn_clustering import _build_snn_graph
+    return _build_snn_graph(data, reduction=reduction, n_dims=dims, k_param=n_neighbors,
+                            prune_snn=1 / 15 if prune_snn is None else prune_snn,
+                            key_added=key_added, overwrite=overwrite, inplace=inplace)
+
+
+@single_threaded
+def find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None,
+                  random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
+                  n_iter=None, group_singletons=None, overwrite=False, inplace=False):
+    """Graph clustering at one or more resolutions, Scanpy or Seurat route; no annotation.
+
+    ``method='scanpy'`` runs the Scanpy partition on a ``build_neighbors(method='scanpy')``
+    graph: ``cluster_method`` ``'leiden'`` (default; igraph ``community_leiden``,
+    weighted undirected, 2 iterations), ``'leiden_leidenalg'`` (Scanpy's default
+    ``tl.leiden`` flavor: leidenalg ``RBConfigurationVertexPartition``),
+    ``'louvain'`` (igraph multilevel Louvain with resolution and seed honoured) or
+    ``'louvain_vtraag'`` (Scanpy's default ``tl.louvain`` flavor, louvain package).
+    ``method='seurat'`` is a port of Seurat ``FindClusters`` on a
+    ``build_neighbors(method='seurat')`` SNN graph: ``cluster_method`` ``'louvain'``
+    (default, algorithm 1), ``'louvain_mlr'`` (2), ``'slm'`` (3) — an exact port of
+    Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and
+    seed — or ``'leiden'`` (4, Seurat ``RunLeiden`` default ``leidenbase``: leidenalg
+    on the directed, unweighted graph), followed by ``GroupSingletons``.
+
+    One categorical obs column per resolution, named
+    ``[<cluster_prefix>_]<method>_<cluster_method>_res_<r>`` (``r`` from
+    ``_api_utils.format_resolution``: 0.8 -> ``seurat_louvain_res_0_8``). An
+    existing column of the same name raises unless ``overwrite=True``. A Seurat
+    graph not recorded as SNN by ``build_neighbors`` (for example its ``_nn`` kNN
+    graph) is clustered as given with a warning. Arguments of one route only
+    raise for the other route. ``method`` has no default.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or sctidy_object.
+    method : required
+        ``'scanpy'`` or ``'seurat'``.
+    cluster_method : default None
+        Algorithm of the route: ``'scanpy'`` takes ``'leiden'`` (``None``; igraph),
+        ``'leiden_leidenalg'``, ``'louvain'`` (igraph multilevel) or ``'louvain_vtraag'``;
+        ``'seurat'`` takes ``'louvain'`` (``None``; algorithm 1), ``'louvain_mlr'`` (2), ``'slm'``
+        (3) or ``'leiden'`` (4). Leidenalg-based methods need leidenalg and ``'louvain_vtraag'``
+        needs louvain (both in the ``scanpy`` extra).
+    graph_key : default None
+        Graph to cluster: a Scanpy neighbors key (``'scanpy'``) or an ``obsp`` graph (``'seurat'``;
+        only the strict lower triangle is read, as Seurat); ``None`` uses ``'neighbors'`` or
+        ``'snn'``.
+    resolutions : default None
+        Positive number or nonempty sequence of unique positive numbers; ``None`` uses 1.0
+        (``'scanpy'``, ``tl.leiden``) or 0.8 (``'seurat'``, ``FindClusters``).
+    random_seed : default 0
+        Integer seed shared by all resolutions: [0, 2**32-1] for ``'scanpy'`` ([0, 2**31-1] for
+        ``'leiden_leidenalg'``/``'louvain_vtraag'``), a signed 32-bit integer for ``'seurat'``
+        (Seurat ``random.seed``).
+    cluster_prefix : default None
+        Optional nonblank prefix without whitespace prepended to each column name.
+    modularity_function : default None
+        ``method='seurat'`` algorithms 1-3 only: ``1`` standard (``None``) or ``2`` alternative
+        modularity (resolution <= 1).
+    n_start : default None
+        ``method='seurat'`` only: random starts (Seurat ``n.start``); ``None`` uses 10.
+    n_iter : default None
+        ``method='seurat'`` only: iterations per start (Seurat ``n.iter``); ``None`` uses 10.
+    group_singletons : default None
+        ``method='seurat'`` only: merge single-cell clusters into the most connected cluster
+        (``None``, Seurat default) or, if False, label them ``'singleton'``.
+    overwrite : default False
+        Allow replacing existing columns with the same name.
+    inplace : default False
+        Modify ``data`` instead of returning a copy.
+
+    Returns
+    -------
+    Object of the input type with the label columns, per-column records in
+    ``uns['sctidy']['cluster_columns']`` and a call record under
+    ``uns['sctidy']['dimensionality']['leiden_multiresolution']`` (``'scanpy'``) or
+    ``uns['sctidy']['snn_clustering']['find_snn_clusters']`` (``'seurat'``).
+
+    Examples
+    --------
+    >>> from sctidy.dimensionality import find_clusters
+    >>> adata = find_clusters(adata, method='seurat', resolutions=[0.5, 0.8])
+    """
+    method = _route(method, 'find_clusters')
+    default_method, default_graph, default_resolution = _CLUSTER_DEFAULTS[method]
+    cluster_method = default_method if cluster_method is None else cluster_method
+    graph_key = default_graph if graph_key is None else graph_key
+    resolutions = default_resolution if resolutions is None else resolutions
+    if method == 'scanpy':
+        _route_only('find_clusters', 'seurat', modularity_function=modularity_function,
+                    n_start=n_start, n_iter=n_iter, group_singletons=group_singletons)
+        if isinstance(resolutions, numbers.Real) and not isinstance(resolutions, (bool, np.bool_)):
+            resolutions = [resolutions]
+        return _cluster_scanpy_resolutions(data, neighbors_key=graph_key, resolutions=resolutions,
+                                           cluster_method=cluster_method,
+                                           cluster_prefix=cluster_prefix, random_seed=random_seed,
+                                           overwrite=overwrite, inplace=inplace)
+    from sctidy.sc_snn_clustering import _find_snn_clusters
+    from sctidy._api_utils import SEURAT_CLUSTER_ALGORITHMS
+    algorithms = {name: number for number, name in SEURAT_CLUSTER_ALGORITHMS.items()}
+    if not isinstance(cluster_method, str) or cluster_method not in algorithms:
+        raise ValueError(f"find_clusters: method='seurat' cluster_method must be one of "
+                         f"{list(algorithms)}, not {cluster_method!r}")
+    return _find_snn_clusters(
+        data, graph_key=graph_key, resolutions=resolutions,
+        algorithm=algorithms[cluster_method],
+        modularity_function=1 if modularity_function is None else modularity_function,
+        n_start=10 if n_start is None else n_start, n_iter=10 if n_iter is None else n_iter,
+        random_seed=random_seed,
+        group_singletons=True if group_singletons is None else group_singletons,
+        cluster_prefix=cluster_prefix, overwrite=overwrite, inplace=inplace)
 
 
 @single_threaded

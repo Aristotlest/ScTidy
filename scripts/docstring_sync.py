@@ -39,8 +39,8 @@ MERGE = frozenset({
     'sc_sample_density.sketch_data', 'sc_sample_density.sketch_data_by_group', 'sc_sample_density.quick_cor_test',
     'sc_sample_density.run_pls', 'sc_sample_density.project_cell_embeddings', 'sc_sample_density.find_sm_nn',
     'sc_sample_density.find_mm_nn', 'sc_sample_density.generate_sample_object',
-    'sc_sample_density.prepare_sample_object', 'sc_slingshot.run_slingshot', 'sc_snn_clustering.build_snn_graph',
-    'sc_snn_clustering.find_snn_clusters', 'sc_snn_clustering.run_seurat_umap', 'spatial_banksy.build_banksy_matrix',
+    'sc_sample_density.prepare_sample_object', 'sc_slingshot.run_slingshot',
+    'sc_snn_clustering.run_seurat_umap', 'spatial_banksy.build_banksy_matrix',
     'trajectory_differential_expression.run_trajectory_de', 'ucell_scoring.add_ucell_score',
 })
 SECTION = re.compile(r'^[ \t]*(Parameters|Other Parameters|Returns|Yields|Raises|Warns|Attributes|Examples|Notes|'

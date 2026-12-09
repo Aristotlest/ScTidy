@@ -2275,11 +2275,9 @@
   "dimensionality": {
     "public": {
       "run_pca": "data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
-      "build_neighbors": "data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False",
       "run_scanpy_umap": "data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
-      "cluster_leiden_multiresolution": "data, *, neighbors_key, resolutions, cluster_method='leiden', cluster_prefix=None, random_seed=0, overwrite=False, inplace=False",
-      "cluster_leiden": "data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False",
-      "cluster_louvain": "data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False",
+      "build_neighbors": "data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+      "find_clusters": "data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
       "run_diffusion_map": "data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False"
     },
     "private": [
@@ -2298,14 +2296,21 @@
       "_scanpy_knn_transformer",
       "_scanpy_neighbors",
       "_finish",
+      "_build_scanpy_neighbors",
+      "_cluster_scanpy_resolutions",
       "_cluster_flavor",
       "_c_seed",
       "_flavor_backend",
       "_pkg_resources_shim",
-      "_cluster_output"
+      "_cluster_output",
+      "_cluster_leiden",
+      "_cluster_louvain",
+      "_route",
+      "_route_only"
     ],
     "internal_from_imports": {
       "_api_utils": [
+        "SEURAT_CLUSTER_ALGORITHMS",
         "accepts_sctidy_object",
         "cluster_collision_error",
         "cluster_column",
@@ -2322,6 +2327,10 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "sc_snn_clustering": [
+        "_build_snn_graph",
+        "_find_snn_clusters"
       ],
       "scanpy_workflow": [
         "_bool",
@@ -2344,11 +2353,9 @@
     },
     "top_level_functions": {
       "run_pca": "run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)",
-      "build_neighbors": "build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)",
       "run_scanpy_umap": "run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)",
-      "cluster_leiden_multiresolution": "cluster_leiden_multiresolution(data, *, neighbors_key, resolutions, cluster_method='leiden', cluster_prefix=None, random_seed=0, overwrite=False, inplace=False)",
-      "cluster_leiden": "cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False)",
-      "cluster_louvain": "cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, flavor='igraph', overwrite=False, inplace=False)",
+      "build_neighbors": "build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)",
+      "find_clusters": "find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)",
       "run_diffusion_map": "run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)"
     }
   },
@@ -4054,7 +4061,7 @@
       "load_samples": "sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object'",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
       "read_h5ad_dict": "directory",
-      "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options"
+      "read_sc_object": "path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, **platform_options"
     },
     "private": [
       "_seurat_options",
@@ -4082,6 +4089,9 @@
       "_manifest",
       "_read_table",
       "_read_metadata",
+      "_rds_cache_key",
+      "_stored_cache_key",
+      "_cached_rds_read",
       "_read_single_cell",
       "_read_object",
       "_reject",
@@ -4142,7 +4152,7 @@
       "load_samples": "load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
       "read_h5ad_dict": "read_h5ad_dict(directory)",
-      "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, **platform_options)"
+      "read_sc_object": "read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, **platform_options)"
     }
   },
   "overrepresentation": {
@@ -4665,8 +4675,8 @@
         "estimate_ambient_profile"
       ],
       "sc_snn_clustering": [
-        "build_snn_graph",
-        "find_snn_clusters"
+        "_build_snn_graph",
+        "_find_snn_clusters"
       ],
       "sc_tidy_dict": [
         "sctidy_dict"
@@ -7168,8 +7178,6 @@
   },
   "sc_snn_clustering": {
     "public": {
-      "build_snn_graph": "data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15, key_added='snn', overwrite=False, inplace=False",
-      "find_snn_clusters": "data, *, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False",
       "run_seurat_umap": "data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False"
     },
     "private": [
@@ -7178,7 +7186,9 @@
       "_target",
       "_finish",
       "_exact_knn",
+      "_build_snn_graph",
       "_resolutions",
+      "_find_snn_clusters",
       "_real"
     ],
     "internal_from_imports": {
@@ -7215,8 +7225,6 @@
       ]
     },
     "top_level_functions": {
-      "build_snn_graph": "build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15, key_added='snn', overwrite=False, inplace=False)",
-      "find_snn_clusters": "find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False)",
       "run_seurat_umap": "run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)"
     }
   },
@@ -7495,11 +7503,10 @@
           "select_highly_variable": "self, *, source, flavor, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='scanpy', exclude_genes=None, overwrite=False, inplace=False",
           "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
           "add_module_score": "self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
-          "build_snn_graph": "self, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15, key_added='snn', overwrite=False, inplace=False",
-          "find_snn_clusters": "self, *, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False",
           "score_cell_cycle": "self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "run_pca": "self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
-          "build_neighbors": "self, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False",
+          "build_neighbors": "self, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+          "find_clusters": "self, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False",
           "run_scanpy_umap": "self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
           "plot_embedding": "self, *, reduction, color=None, components=(0, 1), palette=None, na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None",
           "plot_feature": "self, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None",
@@ -7552,6 +7559,7 @@
       ],
       "dimensionality": [
         "build_neighbors",
+        "find_clusters",
         "run_pca",
         "run_scanpy_umap"
       ],
@@ -7686,10 +7694,6 @@
       ],
       "sc_seurat_integration": [
         "run_seurat_integration"
-      ],
-      "sc_snn_clustering": [
-        "build_snn_graph",
-        "find_snn_clusters"
       ],
       "sc_spatial_plotting": [
         "prepare_spatial"
@@ -7898,8 +7902,8 @@
         "run_harmony"
       ],
       "sc_snn_clustering": [
-        "build_snn_graph",
-        "find_snn_clusters",
+        "_build_snn_graph",
+        "_find_snn_clusters",
         "run_seurat_umap"
       ],
       "sc_tidy_object": [
@@ -7923,7 +7927,6 @@
   },
   "scanpy_workflow": {
     "public": {
-      "calculate_scanpy_qc": "data, *, source, qc_vars=None, percent_top=None, overwrite=False, inplace=False",
       "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
       "mark_low_expression": "data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
       "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False",
@@ -7959,9 +7962,7 @@
     ],
     "internal_from_imports": {
       "_api_utils": [
-        "accepts_sctidy_object",
-        "qc_assay",
-        "single_cell_only"
+        "accepts_sctidy_object"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
@@ -7978,13 +7979,11 @@
         "_csr_index_dtype",
         "_csr_selected",
         "_detach_target_metadata",
-        "_ids",
         "_source",
         "_writable"
       ]
     },
     "top_level_functions": {
-      "calculate_scanpy_qc": "calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None, overwrite=False, inplace=False)",
       "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)",
       "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
       "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='scanpy', vars_to_regress=None, overwrite=False, inplace=False)",

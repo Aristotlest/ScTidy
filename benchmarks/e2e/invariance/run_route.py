@@ -52,7 +52,7 @@ def route(D, seed=1):
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca, run_scanpy_umap
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.sc_markers import find_all_markers
     out = {}
     a = d1.read_input(D)
@@ -69,14 +69,14 @@ def route(D, seed=1):
     out['scaled'] = h(scaled_dense(a.layers['scaled']))
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=seed)
     out['pca'] = h(a.obsm['X_pca']); out['loadings'] = h(a.varm['PCs'])
-    a = build_snn_graph(a, reduction='pca', n_dims=30, k_param=20)
-    a = find_snn_clusters(a, resolutions=d1.RES, random_seed=seed)
+    a = build_neighbors(a, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    a = find_clusters(a, method='seurat', resolutions=d1.RES, random_seed=seed)
     out['clusters'] = h(a.obs[[c for c in a.obs.columns if c.startswith('seurat_louvain_res_')]].astype(str))
     mk = find_all_markers(a, source='layer:lognorm', groupby='seurat_louvain_res_0_5', logfc_threshold=0.1, min_pct=0.1,
                           only_pos=True, max_cells_per_ident=2000, random_seed=42)
     out['markers'] = h(mk.reset_index(drop=True))
     from sctidy.dimensionality import build_neighbors
-    a = build_neighbors(a, reduction='pca', n_neighbors=30, n_pcs=30, key_added='nn_umap', random_seed=seed)
+    a = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=30, dims=30, key_added='nn_umap', random_seed=seed)
     a = run_scanpy_umap(a, neighbors_key='nn_umap', key_added='umap', random_seed=seed)
     out['umap'] = h(a.obsm['X_umap'])
     return out

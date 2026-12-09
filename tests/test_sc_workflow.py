@@ -138,14 +138,15 @@ def _quiet_except_one_group(a, **kwargs):
 
 
 def test_clustering_equals_building_blocks_and_records():
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters, run_seurat_umap
+    from sctidy.dimensionality import build_neighbors, find_clusters
+    from sctidy.sc_snn_clustering import run_seurat_umap
     integrated = _quiet(run_samples_integration, _adata(), source='layer:counts',
                         variable_feature_count=FEATURES)
     with pytest.warns(UserWarning, match='beyond the available 50'):
         got = _quiet_clustering(integrated, dims=60, resolutions=[0.4, 0.9], random_seed=7)
     n = integrated.n_obs
-    b = build_snn_graph(integrated, reduction='pca_harmony', n_dims=50, k_param=min(20, n - 1))
-    b = find_snn_clusters(b, graph_key='snn', resolutions=[0.4, 0.9], algorithm=1, random_seed=7)
+    b = build_neighbors(integrated, method='seurat', reduction='pca_harmony', dims=50, n_neighbors=min(20, n - 1))
+    b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.4, 0.9], cluster_method='louvain', random_seed=7)
     b = _quiet(run_seurat_umap, b, reduction='pca_harmony', dims=50, n_neighbors=min(30, n - 1),
                min_dist=0.3, random_seed=7)
     assert (got.obsp['snn'] != b.obsp['snn']).nnz == 0
@@ -463,17 +464,17 @@ def test_scanpy_route_dims_warning_and_methods_text():
 
 
 @pytest.mark.parametrize('cluster_method, algorithm', [('louvain_mlr', 2), ('slm', 3), ('leiden', 4)])
-def test_seurat_route_cluster_methods_equal_find_snn_clusters(cluster_method, algorithm):
+def test_seurat_route_cluster_methods_equal_find_clusters(cluster_method, algorithm):
     if algorithm == 4:
         pytest.importorskip('leidenalg')
     from sctidy.history import methods_text
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     a = _scanpy_input(per=40)
     got = _quiet_clustering(a, dims=10, resolutions=[0.5, 1.0], random_seed=7,
                             cluster_method=cluster_method)
-    b = build_snn_graph(a, reduction='pca_harmony', n_dims=10, k_param=min(20, a.n_obs - 1))
-    b = find_snn_clusters(b, graph_key='snn', resolutions=[0.5, 1.0], algorithm=algorithm,
-                          random_seed=7)
+    b = build_neighbors(a, method='seurat', reduction='pca_harmony', dims=10, n_neighbors=min(20, a.n_obs - 1))
+    b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.5, 1.0],
+                      cluster_method=cluster_method, random_seed=7)
     columns = [f'seurat_{cluster_method}_res_0_5', f'seurat_{cluster_method}_res_1_0']
     for column in columns:
         pd.testing.assert_series_equal(got.obs[column], b.obs[column])

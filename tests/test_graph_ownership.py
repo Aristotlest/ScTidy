@@ -28,7 +28,7 @@ def call(a, key, workflow, inplace):
     if workflow:
         return run_clustering(a, neighbors_key=key, n_neighbors=3,
                               resolutions=(.2, .6), overwrite=True, inplace=inplace)
-    return d.build_neighbors(a, reduction='pca_harmony', key_added=key,
+    return d.build_neighbors(a, method='scanpy', reduction='pca_harmony', key_added=key,
                              n_neighbors=3, overwrite=True, inplace=inplace)
 
 

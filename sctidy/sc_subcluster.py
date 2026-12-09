@@ -156,7 +156,7 @@ def find_subclusters(data, *, groupby, groups, neighbors_key, resolutions,
         raise ValueError('direct requires at least two selected cells')
     child = _detach(subset(a, obs_ids=ids))
     _dim._graphs(child, neighbors_key)  # rejects empty induced connectivity
-    child = _dim.cluster_leiden_multiresolution(child, neighbors_key=neighbors_key,
+    child = _dim._cluster_scanpy_resolutions(child, neighbors_key=neighbors_key,
         resolutions=values, cluster_prefix=cluster_prefix, random_seed=seed, inplace=True)
     return _finish(child, wrapped, mode='direct', groupby=groupby, groups=groups,
         parent_n_obs=a.n_obs, seed=seed, neighbors_key=neighbors_key,
@@ -324,9 +324,9 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
         child = _harmony(child, batch_column=batch_column, reduction=rep[2:].lower(),
             key_added=harmony, n_clusters=harmony_n_clusters, random_seed=seed, inplace=True)
         rep = harmony
-    child = _dim.build_neighbors(child, reduction=rep[2:].lower(), n_neighbors=n_neighbors,
+    child = _dim._build_scanpy_neighbors(child, reduction=rep[2:].lower(), n_neighbors=n_neighbors,
         key_added=neighbors, random_seed=seed, inplace=True)
-    child = _dim.cluster_leiden_multiresolution(child, neighbors_key=neighbors,
+    child = _dim._cluster_scanpy_resolutions(child, neighbors_key=neighbors,
         resolutions=values, cluster_prefix=output_prefix, random_seed=seed, inplace=True)
     child = _dim.run_scanpy_umap(child, neighbors_key=neighbors, key_added=umap,
         min_dist=min_dist, spread=spread, random_seed=seed, inplace=True)

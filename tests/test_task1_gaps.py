@@ -18,7 +18,7 @@ from sctidy.sc_annotation import (annotate_cells_manual, summarize_celltype_qc)
 from sctidy.sc_markers import find_all_markers
 from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import (mark_low_expression, scale_data, normalize_log1p, select_highly_variable)
-from sctidy.dimensionality import (run_pca, build_neighbors, run_scanpy_umap, cluster_leiden_multiresolution)
+from sctidy.dimensionality import (run_pca, build_neighbors, run_scanpy_umap, find_clusters)
 
 
 def counts_fixture():
@@ -340,8 +340,8 @@ class ClusteringTests(unittest.TestCase):
         a = self.fixture()
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            nb = build_neighbors(a, reduction='pca', n_neighbors=8, random_seed=3)
-            out = cluster_leiden_multiresolution(nb, neighbors_key='neighbors',
+            nb = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=8, random_seed=3)
+            out = find_clusters(nb, method='scanpy', graph_key='neighbors',
                                                  resolutions=[0.3, 0.8], random_seed=3)
         self.assertIn('scanpy_leiden_res_0_3', out.obs)
         self.assertIn('scanpy_leiden_res_0_8', out.obs)
@@ -350,11 +350,11 @@ class ClusteringTests(unittest.TestCase):
         self.assertEqual(record['random_state'], 3)
         self.assertEqual(record['keys'], ['scanpy_leiden_res_0_3', 'scanpy_leiden_res_0_8'])
         with self.assertRaises(ValueError):
-            cluster_leiden_multiresolution(nb, neighbors_key='neighbors',
+            find_clusters(nb, method='scanpy', graph_key='neighbors',
                                            resolutions=[0.3, 0.3])
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            inplace = cluster_leiden_multiresolution(nb, neighbors_key='neighbors',
+            inplace = find_clusters(nb, method='scanpy', graph_key='neighbors',
                                                      resolutions=[0.5], inplace=True)
         self.assertIs(inplace, nb)
         self.assertIn('scanpy_leiden_res_0_5', nb.obs)
@@ -501,9 +501,9 @@ class EndToEndTests(unittest.TestCase):
                                 max_dense_bytes=1_000_000_000)
             pca = run_pca(scaled, source='layer:scaled', mask_var='highly_variable',
                           n_comps=10, random_seed=7)
-            neighbors = build_neighbors(pca, reduction='pca', n_neighbors=10,
-                                        n_pcs=10, random_seed=7)
-            multi = cluster_leiden_multiresolution(neighbors, neighbors_key='neighbors',
+            neighbors = build_neighbors(pca, method='scanpy', reduction='pca', n_neighbors=10,
+                                        dims=10, random_seed=7)
+            multi = find_clusters(neighbors, method='scanpy', graph_key='neighbors',
                                                     resolutions=[0.2, 0.6], random_seed=7)
             umap = run_scanpy_umap(multi, neighbors_key='neighbors', random_seed=7)
             markers = find_all_markers(umap, source='layer:lognorm', groupby='group',

@@ -293,7 +293,7 @@ _MEMBERS = {
     'ambient_removal': ('remove_ambient_rna',),
     'sample_import': ('load_samples',),
     'qc_metrics': ('calculate_qc', 'calculate_gene_qc', 'calculate_qc_metrics',
-                   'add_qc_metrics', 'calculate_scanpy_qc', 'sctidy_object.calculate_qc',
+                   'add_qc_metrics', 'sctidy_object.calculate_qc',
                    'sctidy_object.calculate_gene_qc', 'sctidy_object.calculate_qc_metrics'),
     'qc_flag': ('flag_sc_qc', 'sctidy_object.flag_sc_qc'),
     'qc_filter': ('filter_qc', 'filter_qc_mad', 'run_qc_report', 'filter_flagged_cells',
@@ -310,11 +310,11 @@ _MEMBERS = {
     'pca': ('run_pca', 'sctidy_object.run_pca'),
     'monocle3_preprocess': ('preprocess_monocle3_cds', 'sctidy_object.preprocess_monocle3_cds'),
     'mnn': ('align_monocle3_cds', 'reduced_mnn', 'sctidy_object.align_monocle3_cds'),
+    # build_neighbors/find_clusters serve both routes; ROUTED picks the category by method.
     'neighbours': ('build_neighbors', 'sctidy_object.build_neighbors'),
-    'snn': ('build_snn_graph', 'sctidy_object.build_snn_graph'),
-    'leiden': ('cluster_leiden', 'cluster_leiden_multiresolution'),
-    'louvain': ('cluster_louvain',),
-    'snn_clusters': ('find_snn_clusters', 'sctidy_object.find_snn_clusters'),
+    'snn': ('build_neighbors', 'sctidy_object.build_neighbors'),
+    'leiden': ('find_clusters', 'sctidy_object.find_clusters'),
+    'snn_clusters': ('find_clusters', 'sctidy_object.find_clusters'),
     'monocle3_clusters': ('cluster_monocle3_cells', 'sctidy_object.cluster_monocle3_cells'),
     'subcluster': ('find_subclusters', 'rerun_subclustering', 'run_subcluster_workflow',
                    'sctidy_object.run_subcluster_workflow'),
@@ -379,6 +379,9 @@ _MEMBERS = {
     'slingshot': ('run_slingshot',),
 }
 CATEGORY = {name: category for category, names in _MEMBERS.items() for name in names}
+# Functions shared by the Scanpy and Seurat routes: method -> category.
+ROUTED = {'build_neighbors': {'scanpy': 'neighbours', 'seurat': 'snn'},
+          'find_clusters': {'scanpy': 'leiden', 'seurat': 'snn_clusters'}}
 
 # category -> key methodological parameters, always stated with their effective
 # value (explicit, else the recorded default) when the step's function has them.
@@ -407,11 +410,10 @@ KEY_PARAMETERS = {
     'pca': ('n_comps', 'random_seed'),
     'monocle3_preprocess': ('method', 'n_dims', 'normalization_method', 'random_seed'),
     'mnn': ('alignment_group', 'alignment_k', 'k'),
-    'neighbours': ('reduction', 'n_neighbors', 'n_pcs', 'random_seed'),
-    'snn': ('reduction', 'n_dims', 'k_param', 'prune_snn'),
-    'leiden': ('resolution', 'resolutions', 'random_seed'),
-    'louvain': ('resolution', 'random_seed'),
-    'snn_clusters': ('resolutions', 'algorithm', 'random_seed'),
+    'neighbours': ('reduction', 'dims', 'n_neighbors', 'random_seed'),
+    'snn': ('reduction', 'dims', 'n_neighbors', 'prune_snn'),
+    'leiden': ('cluster_method', 'resolutions', 'random_seed'),
+    'snn_clusters': ('cluster_method', 'resolutions', 'random_seed'),
     'monocle3_clusters': ('k', 'cluster_method', 'resolution', 'random_seed'),
     'subcluster': ('groups', 'resolutions', 'random_seed'),
     'umap': ('n_neighbors', 'min_dist', 'spread', 'n_components', 'metric', 'random_seed'),
@@ -541,7 +543,7 @@ HARMONY_R = ('The embedding was integrated across batches with a native port of 
              'RunHarmony', (), ('harmony_korsunsky2019',))
 
 
-# Scanpy-route flavours: cluster_method (batch entry points) or flavor (cluster_leiden/louvain).
+# Scanpy-route flavours, selected by cluster_method.
 LEIDEN_LEIDENALG = ('Cells were clustered with the Scanpy default Leiden flavour, leidenalg '
                     'RBConfigurationVertexPartition',
                     ('scanpy', 'leidenalg'), ())
@@ -593,12 +595,9 @@ def _flavour_template(category, params):
         return TEMPLATES['louvain']  # igraph multilevel Louvain, not Scanpy Leiden
     if category == 'leiden' and params.get('cluster_method') == 'louvain_vtraag':
         return LOUVAIN_VTRAAG
-    if category == 'leiden' and (params.get('cluster_method') == 'leiden_leidenalg'
-                                 or params.get('flavor') == 'leidenalg'):
+    if category == 'leiden' and params.get('cluster_method') == 'leiden_leidenalg':
         return LEIDEN_LEIDENALG
-    if category == 'louvain' and params.get('flavor') == 'vtraag':
-        return LOUVAIN_VTRAAG
-    if category == 'snn_clusters' and params.get('algorithm') == 4:
+    if category == 'snn_clusters' and params.get('cluster_method') == 'leiden':
         return SNN_CLUSTERS_LEIDEN
     if category == 'samples_clustering':
         return _samples_clustering(params)
@@ -726,14 +725,19 @@ def _marker_opening(params):
             f'({_SEURAT_MARKER_TESTS.get(test, test)}, one-vs-rest, cell-level)', (), SEURAT)
 
 
-def _category(function):
-    return 'markers' if function in MARKER_FUNCTIONS else CATEGORY.get(function)
+def _category(function, params):
+    if function in MARKER_FUNCTIONS:
+        return 'markers'
+    routes = ROUTED.get(function.removeprefix('sctidy_object.'))
+    if routes is not None and params.get('method') in routes:
+        return routes[params['method']]
+    return CATEGORY.get(function)
 
 
 def _template(function, params):
     if function in MARKER_FUNCTIONS:
         return _marker_opening(params)
-    category = CATEGORY.get(function)
+    category = _category(function, params)
     if category == 'pseudobulk_de' and params.get('method') == 'edger_qlf':
         return PSEUDOBULK_DE_EDGER
     if category == 'milo_da' and _milo_edger(params):
@@ -780,7 +784,7 @@ def compose(entries):
         template = _template(function, effective)
         if template is None and function != called:
             template = _template(called, effective)
-        category = _category(function) or _category(called)
+        category = _category(function, effective) or _category(called, effective)
         if template is None:
             sentence = f'The scTidy function {function} was applied'
             packages, references = (), ()

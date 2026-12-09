@@ -13,25 +13,9 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 from scipy import sparse
 
-from sctidy.scanpy_workflow import (calculate_scanpy_qc, normalize_log1p,
-                             select_highly_variable, HVG_COLUMNS)
+from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, HVG_COLUMNS
 
 HAS_SCANPY = importlib.util.find_spec('scanpy') is not None
-
-
-def seurat_qc_names(frame):
-    """Map native scanpy QC obs names to the scTidy Seurat-style names (RNA assay)."""
-    pct = {'mt': 'pct_mt', 'ribo': 'pct_rb', 'hb': 'pct_hb'}
-    def name(c):
-        if c == 'total_counts':
-            return 'nCount_RNA'
-        if c == 'n_genes_by_counts':
-            return 'nFeature_RNA'
-        if c.startswith('pct_counts_') and not c.startswith('pct_counts_in_top_'):
-            key = c[len('pct_counts_'):]
-            return pct.get(key, 'pct_' + key)
-        return c
-    return frame.rename(columns=name)
 
 
 def fixture(dense=False, large=False):
@@ -89,10 +73,6 @@ class ScanpyWorkflowTests(unittest.TestCase):
         import scanpy as sc
         self.sc = sc
 
-    def calculate_qc_inplace(self, a, **kwargs):
-        kwargs.setdefault('inplace', True)
-        return calculate_scanpy_qc(a, **kwargs)
-
     def normalize_log1p_inplace(self, a, **kwargs):
         kwargs.setdefault('inplace', True)
         return normalize_log1p(a, **kwargs)
@@ -110,7 +90,6 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_all_workflow_defaults_copy_and_explicit_inplace(self):
         cases = [
-            (calculate_scanpy_qc, dict(source='layer:counts'), 'obs', 'qc:nCount_RNA'),
             (normalize_log1p, dict(source='layer:counts'), 'layers', 'lognorm'),
             (select_highly_variable,
              dict(source='layer:counts', flavor='seurat_v3', n_top_genes=45),
@@ -137,208 +116,6 @@ class ScanpyWorkflowTests(unittest.TestCase):
                 result.raw.var.iloc[0]['nested']['v'].append('result')
                 result.uns['other']['nested'].append('result')
                 unchanged(self, a, before)
-
-    def test_qc_native_dense_sparse(self):
-        for dense in [False, True]:
-            with self.subTest(dense=dense):
-                a = fixture(dense)
-                temp = ad.AnnData(a.layers['counts'].copy(), var=a.var[['mito_declared']].astype(bool))
-                temp.obs_names = a.obs_names
-                expected_obs, expected_var = self.sc.pp.calculate_qc_metrics(
-                    temp, qc_vars=['mito_declared'], percent_top=[2, 5], log1p=False)
-                x = a.X.copy()
-                self.assertIs(self.calculate_qc_inplace(a, source='layer:counts', qc_vars=['mito_declared'], percent_top=[2, 5]), a)
-                expected_obs = seurat_qc_names(expected_obs)
-                assert_frame_equal(a.obs[list(expected_obs.add_prefix('qc:'))], expected_obs.add_prefix('qc:'), check_dtype=False)
-                assert_frame_equal(a.var[list(expected_var.add_prefix('qc:'))], expected_var.add_prefix('qc:'), check_dtype=False)
-                matrix_equal(self, x, a.X)
-                self.assertFalse(any('log1p' in n for n in a.obs))
-
-    def test_qc_defaults_empty_vars(self):
-        a = fixture()
-        self.calculate_qc_inplace(a, source='X', qc_vars=[])
-        self.assertIn('qc:nCount_RNA', a.obs)
-        self.assertFalse(any('top_' in n for n in a.obs))
-
-    def test_qc_raw_distinct_axis_only_obs(self):
-        a = fixture()
-        raw = ad.AnnData(sparse.csr_matrix(np.ones((a.n_obs, 17), dtype=int)),
-                         obs=pd.DataFrame(index=a.obs_names),
-                         var=pd.DataFrame({'flag': [True] * 17}, index=[f'r{i}' for i in range(17)]))
-        a.raw = raw
-        before = copy.deepcopy(a)
-        self.calculate_qc_inplace(a, source='raw', qc_vars=['flag'])
-        assert_frame_equal(a.var, before.var)
-        np.testing.assert_array_equal(a.obs['qc:nCount_RNA'], 17)
-        self.assertFalse(a.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']['feature_qc_written'])
-        matrix_equal(self, a.raw.X, before.raw.X)
-
-    def test_qc_percent_top_validation(self):
-        for value in [[True], [0], [-1], [1, 1], [14], [1.5], '2']:
-            with self.subTest(value=value):
-                self.rejected(fixture(), calculate_scanpy_qc, source='X', percent_top=value)
-
-    def test_qc_bool_nonmissing_explicit(self):
-        for col in ['nested', 'unknown']:
-            self.rejected(fixture(), calculate_scanpy_qc, source='X', qc_vars=[col])
-        a = fixture()
-        a.var.loc['g0', 'mito_declared'] = pd.NA
-        self.rejected(a, calculate_scanpy_qc, source='X', qc_vars=['mito_declared'])
-        self.rejected(fixture(), calculate_scanpy_qc, source='X', qc_vars='mito_declared')
-
-    def test_qc_conflicts_and_overwrite(self):
-        a = fixture()
-        self.calculate_qc_inplace(a, source='X')
-        self.rejected(a, calculate_scanpy_qc, source='X')
-        self.calculate_qc_inplace(a, source='X', overwrite=True)
-        b = fixture()
-        b.var['qc:mean_counts'] = 42
-        self.rejected(b, calculate_scanpy_qc, source='X')
-
-    def test_qc_source_and_qc_vars_overwrite_replaces_namespace(self):
-        # Exact two-gene reproduction, dense and sparse, in-place/copy.
-        for dense in [False, True]:
-            for use_copy in [False, True]:
-                with self.subTest(dense=dense, copy=use_copy):
-                    a = fixture(dense)[:2, :2].copy()
-                    x = np.array([[1, 9], [2, 8]])
-                    other = np.array([[8, 2], [7, 3]])
-                    a.X = x if dense else sparse.csr_matrix(x)
-                    a.layers['other'] = other if dense else sparse.csr_matrix(other)
-                    a.var['mt'] = [True, False]
-                    self.calculate_qc_inplace(a, source='X', qc_vars=['mt'])
-                    np.testing.assert_array_equal(a.obs['qc:total_counts_mt'], [1, 2])
-                    np.testing.assert_array_equal(a.obs['qc:pct_mt'], [10, 20])
-                    a.obs['qc:legacy_obs'] = 99
-                    a.var['qc:legacy_var'] = 99
-                    before = copy.deepcopy(a)
-                    result = self.calculate_qc_inplace(a, source='layer:other', qc_vars=[],
-                                          overwrite=True, inplace=not (use_copy))
-                    native = ad.AnnData(sparse.csr_matrix(a.layers['other'], dtype=np.int64),
-                                        obs=pd.DataFrame(index=a.obs_names),
-                                        var=pd.DataFrame(index=a.var_names))
-                    obs, var = self.sc.pp.calculate_qc_metrics(
-                        native, qc_vars=[], percent_top=None, log1p=False)
-                    assert_frame_equal(result.obs.filter(like='qc:'), seurat_qc_names(obs).add_prefix('qc:'))
-                    assert_frame_equal(result.var.filter(like='qc:'), var.add_prefix('qc:'))
-                    config = result.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']
-                    self.assertEqual(config['source'], 'layer:other')
-                    self.assertEqual(config['qc_vars'], [])
-                    if use_copy:
-                        unchanged(self, a, before)
-                    else:
-                        self.assertIs(result, a)
-
-    def test_qc_percent_top_overwrite_removes_unrequested(self):
-        a = fixture()
-        self.calculate_qc_inplace(a, source='X', percent_top=[1])
-        self.assertIn('qc:pct_counts_in_top_1_genes', a.obs)
-        self.calculate_qc_inplace(a, source='X', percent_top=[2], overwrite=True)
-        self.assertNotIn('qc:pct_counts_in_top_1_genes', a.obs)
-        self.assertIn('qc:pct_counts_in_top_2_genes', a.obs)
-        self.calculate_qc_inplace(a, source='X', percent_top=None, overwrite=True)
-        self.assertFalse(any(n.startswith('qc:pct_counts_in_top_') for n in a.obs))
-        self.assertIsNone(a.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']['percent_top'])
-
-    def test_qc_raw_overwrite_clears_main_var_not_raw_var(self):
-        for source in ['X', 'layer:counts']:
-            for use_copy in [False, True]:
-                with self.subTest(source=source, copy=use_copy):
-                    a = fixture()
-                    # Distinct feature axis and preexisting raw metadata stay untouched.
-                    a.raw.var['qc:raw_existing'] = 41
-                    a = a[:, :7].copy()
-                    self.calculate_qc_inplace(a, source=source, qc_vars=['mito_declared'], percent_top=[1])
-                    before = copy.deepcopy(a)
-                    result = self.calculate_qc_inplace(a, source='raw', qc_vars=[], overwrite=True, inplace=not (use_copy))
-                    self.assertFalse(any(n.startswith('qc:') for n in result.var))
-                    assert_frame_equal(result.var, before.var.drop(
-                        columns=[n for n in before.var if n.startswith('qc:')]))
-                    assert_frame_equal(result.raw.var, before.raw.var)
-                    matrix_equal(self, result.raw.X, before.raw.X)
-                    np.testing.assert_array_equal(result.obs['qc:nCount_RNA'],
-                                                  np.asarray(before.raw.X.sum(axis=1)).ravel())
-                    self.assertNotIn('qc:total_counts_mito_declared', result.obs)
-                    self.assertNotIn('qc:pct_counts_in_top_1_genes', result.obs)
-                    self.assertFalse(result.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']['feature_qc_written'])
-                    if use_copy:
-                        unchanged(self, a, before)
-
-    def test_qc_old_disjoint_namespace_requires_overwrite(self):
-        for axis in ['obs', 'var']:
-            for name in ['qc:old_only', 'qc:']:
-                for source in ['X', 'layer:counts', 'raw']:
-                    for use_copy in [False, True]:
-                        with self.subTest(axis=axis, name=name, source=source, copy=use_copy):
-                            a = fixture()
-                            getattr(a, axis)[name] = 42
-                            self.rejected(a, calculate_scanpy_qc, source=source, inplace=not (use_copy))
-
-    def test_qc_overwrite_preserves_and_detaches_other_metadata(self):
-        for use_copy in [False, True]:
-            a = fixture()
-            a.var['category'] = pd.Categorical(['a'] * a.n_vars,
-                                               categories=['unused', 'a'], ordered=True)
-            a.var['nullable'] = pd.array([None] + [1] * (a.n_vars - 1), dtype='Int64')
-            # Similar-looking names outside the exact prefix remain ordinary metadata.
-            a.obs['user_qc:keep'] = 7
-            a.var['QC:keep'] = 8
-            self.calculate_qc_inplace(a, source='X', qc_vars=['mito_declared'], percent_top=[1])
-            before = copy.deepcopy(a)
-            result = self.calculate_qc_inplace(a, source='raw', overwrite=True, inplace=not (use_copy))
-            for axis in ['obs', 'var']:
-                original = getattr(before, axis)
-                keep = [n for n in original if not n.startswith('qc:')]
-                assert_frame_equal(getattr(result, axis)[keep], original[keep])
-                getattr(result, axis).iloc[0]['nested']['v'].append('detached')
-                self.assertNotIn('detached', original.iloc[0]['nested']['v'])
-                if use_copy:
-                    self.assertNotIn('detached', getattr(a, axis).iloc[0]['nested']['v'])
-            matrix_equal(self, result.X, before.X)
-            for key in before.layers:
-                matrix_equal(self, result.layers[key], before.layers[key])
-            np.testing.assert_array_equal(result.obsm['rep'], before.obsm['rep'])
-            matrix_equal(self, result.obsp['graph'], before.obsp['graph'])
-            assert_frame_equal(result.raw.var, before.raw.var)
-            self.assertEqual(result.uns['other'], before.uns['other'])
-
-    def test_qc_failed_overwrite_keeps_old_fields_and_audit(self):
-        from sctidy import scanpy_workflow as workflow
-        for use_copy in [False, True]:
-            for source in ['layer:counts', 'raw']:
-                for failure in ['native', 'audit', 'validation']:
-                    with self.subTest(copy=use_copy, source=source, failure=failure):
-                        a = fixture()
-                        self.calculate_qc_inplace(a, source='X', qc_vars=['mito_declared'], percent_top=[1])
-                        a.obs['qc:legacy'] = 37
-                        a.var['qc:legacy'] = 38
-                        a.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']['user_note'] = {'keep': [1]}
-                        before = copy.deepcopy(a)
-                        if failure == 'validation':
-                            self.rejected(a, calculate_scanpy_qc, source=source, qc_vars=['missing'],
-                                          overwrite=True, inplace=not (use_copy))
-                            continue
-                        native = self.sc.pp.calculate_qc_metrics
-                        def late(*args, **kwargs):
-                            native(*args, **kwargs)
-                            raise RuntimeError('QC replacement failed')
-                        obj, name, effect = ((self.sc.pp, 'calculate_qc_metrics', late)
-                                             if failure == 'native' else
-                                             (workflow, '_audit', RuntimeError('QC replacement failed')))
-                        with patch.object(obj, name, side_effect=effect):
-                            with self.assertRaisesRegex(RuntimeError, 'QC replacement failed'):
-                                self.calculate_qc_inplace(a, source=source, qc_vars=[], overwrite=True, inplace=not (use_copy))
-                        unchanged(self, a, before)
-
-    def test_qc_latest_config_retains_user_keys_not_history(self):
-        a = fixture()
-        self.calculate_qc_inplace(a, source='X', qc_vars=['mito_declared'], percent_top=[1])
-        a.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']['user_note'] = {'keep': [1]}
-        self.calculate_qc_inplace(a, source='raw', qc_vars=[], overwrite=True)
-        config = a.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']
-        self.assertEqual(config, dict(source='raw', qc_vars=[], percent_top=None,
-                                     log1p=False, feature_qc_written=False, assay='RNA',
-                                     user_note={'keep': [1]}))
 
     def test_normalize_native_dense_sparse(self):
         for dense in [False, True]:
@@ -585,7 +362,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_count_validation_all_operations(self):
         for value in [-1., np.nan, np.inf, .5, float(2**63)]:
-            for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+            for function, options in [(normalize_log1p, {}),
                                       (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=5))]:
                 a = fixture(dense=True)
                 a.layers['bad'] = a.X.astype(float)
@@ -593,7 +370,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
                 self.rejected(a, function, source='layer:bad', **options)
 
     def test_conservative_overflow_bound(self):
-        for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+        for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=5))]:
             a = fixture(dense=True)
             a.layers['counts'][:] = 0
@@ -609,26 +386,26 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_bad_sources_all_operations(self):
         for source in ['counts', 'layer:missing', None, 'rawmissing']:
-            for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+            for function, options in [(normalize_log1p, {}),
                                       (select_highly_variable, dict(flavor='seurat', n_top_genes=5))]:
                 self.rejected(fixture(), function, source=source, **options)
         a = fixture()
         a.raw = None
-        self.rejected(a, calculate_scanpy_qc, source='raw')
+        self.rejected(a, normalize_log1p, source='raw')
 
     def test_ids_columns_strict_all_operations(self):
         for axis in ['obs', 'var']:
-            for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+            for function, options in [(normalize_log1p, {}),
                                       (select_highly_variable, dict(flavor='seurat', n_top_genes=5))]:
                 a = fixture()
                 getattr(a, axis).index = ['dup'] * len(getattr(a, axis))
                 self.rejected(a, function, source='X', **options)
         a = fixture()
         a.var.columns = ['dup'] * len(a.var.columns)
-        self.rejected(a, calculate_scanpy_qc, source='X')
+        self.rejected(a, normalize_log1p, source='X')
 
     def test_view_and_copy_nested_isolation(self):
-        for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+        for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=45))]:
             a = fixture(large=True)
             a.obsm['frame'] = pd.DataFrame({'nested': [{'v': [1]} for _ in range(a.n_obs)]}, index=a.obs_names)
@@ -666,7 +443,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
             a.write_h5ad(path)
             backed = ad.read_h5ad(path, backed='r')
             try:
-                for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+                for function, options in [(normalize_log1p, {}),
                                           (select_highly_variable, dict(flavor='seurat', n_top_genes=2))]:
                     with self.assertRaisesRegex(ValueError, 'backed'):
                         function(backed, source='X', inplace=False, **options)
@@ -675,7 +452,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_bad_audit_namespaces_preserved(self):
         for bad in ['root', 'workflow', 'operation']:
-            for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+            for function, options in [(normalize_log1p, {}),
                                       (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=45))]:
                 a = fixture(large=True)
                 if bad == 'root':
@@ -689,17 +466,16 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_audit_unknown_keys_preserved_latest_only(self):
         a = fixture()
         a.uns['sctidy']['scanpy_workflow'] = {'future_operation': {'hello': [1]},
-                                            'calculate_scanpy_qc': {'future_key': 'keep'}}
-        self.calculate_qc_inplace(a, source='X')
-        self.calculate_qc_inplace(a, source='raw', overwrite=True)
+                                            'normalize_log1p': {'future_key': 'keep'}}
+        self.normalize_log1p_inplace(a, source='X')
+        self.normalize_log1p_inplace(a, source='raw', overwrite=True)
         workflow = a.uns['sctidy']['scanpy_workflow']
-        self.assertEqual(workflow['calculate_scanpy_qc']['source'], 'raw')
-        self.assertEqual(workflow['calculate_scanpy_qc']['future_key'], 'keep')
+        self.assertEqual(workflow['normalize_log1p']['source'], 'raw')
+        self.assertEqual(workflow['normalize_log1p']['future_key'], 'keep')
         self.assertEqual(workflow['future_operation'], {'hello': [1]})
 
     def test_injected_scanpy_late_failure_atomic_all(self):
         for function, name, options in [
-            (calculate_scanpy_qc, 'calculate_qc_metrics', {}),
             (normalize_log1p, 'log1p', {}),
             (select_highly_variable, 'highly_variable_genes', dict(flavor='seurat_v3', n_top_genes=45)),
         ]:
@@ -716,7 +492,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_injected_candidate_failure_atomic_all(self):
         from sctidy import scanpy_workflow as workflow
-        for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+        for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=45))]:
             a = fixture(large=True)
             before = copy.deepcopy(a)
@@ -734,7 +510,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
         a.obs['bad'] = [Broken()] * a.n_obs
         obs_columns = list(a.obs)
         with self.assertRaisesRegex(TypeError, 'deepcopy'):
-            self.calculate_qc_inplace(a, source='X')
+            normalize_log1p(a, source='X')
         self.assertEqual(list(a.obs), obs_columns)
         self.assertNotIn('scanpy_workflow', a.uns['sctidy'])
 
@@ -756,20 +532,19 @@ class ScanpyWorkflowTests(unittest.TestCase):
         a = fixture(large=True)
         with patch.object(sparse.csr_matrix, 'toarray', side_effect=AssertionError('CSR densify')),	\
              patch.object(sparse.csc_matrix, 'toarray', side_effect=AssertionError('CSC densify')):
-            self.calculate_qc_inplace(a, source='layer:counts', qc_vars=['mito_declared'])
             self.normalize_log1p_inplace(a, source='layer:counts')
             self.hvg_inplace(a, batch_column='batch')
             self.hvg_inplace(a, source='layer:lognorm', flavor='seurat', batch_column='batch', overwrite=True)
 
     def test_flags_strict(self):
-        for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+        for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(flavor='seurat', n_top_genes=5))]:
             for name in ['inplace', 'overwrite']:
                 self.rejected(fixture(), function, source='X', **options, **{name: 1})
 
     def test_counts_bool_complex_refused(self):
         for dtype in [bool, complex]:
-            for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+            for function, options in [(normalize_log1p, {}),
                                       (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=5))]:
                 a = fixture(dense=True)
                 a.layers['bad'] = a.X.astype(dtype)
@@ -778,13 +553,12 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_no_full_anndata_copy_for_analysis(self):
         a = fixture(large=True)
         with patch.object(ad.AnnData, 'copy', side_effect=AssertionError('full copy')):
-            self.calculate_qc_inplace(a, source='X')
             self.normalize_log1p_inplace(a, source='layer:counts')
             self.hvg_inplace(a)
 
     def test_copy_uns_preparation_failure_atomic(self):
         from sctidy import scanpy_workflow as workflow
-        for function, options in [(calculate_scanpy_qc, {}), (normalize_log1p, {}),
+        for function, options in [(normalize_log1p, {}),
                                   (select_highly_variable, dict(flavor='seurat_v3', n_top_genes=45))]:
             a = fixture(large=True)
             before = copy.deepcopy(a)
@@ -796,10 +570,10 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_raw_ids_and_columns_strict(self):
         a = fixture()
         a.raw.var.index = ['dup'] * a.raw.n_vars
-        self.rejected(a, calculate_scanpy_qc, source='raw')
+        self.rejected(a, normalize_log1p, source='raw')
         a = fixture()
         a.raw.var.columns = ['dup'] * len(a.raw.var.columns)
-        self.rejected(a, calculate_scanpy_qc, source='raw')
+        self.rejected(a, normalize_log1p, source='raw')
 
     def test_seurat_duplicate_logical_negative_rejected(self):
         a = fixture()
@@ -813,7 +587,6 @@ class ScanpyWorkflowTests(unittest.TestCase):
                                        np.arange(240)[None, :] % 13))
         # Avoid unrelated arbitrary nested object cells, not settings changes.
         a.layers['counts'] = a.X.copy()
-        self.calculate_qc_inplace(a, source='X')
         self.normalize_log1p_inplace(a, source='layer:counts', set_x=True)
         self.hvg_inplace(a, source='X', flavor='seurat', n_top_genes=30)
         with tempfile.TemporaryDirectory() as d:
@@ -822,7 +595,6 @@ class ScanpyWorkflowTests(unittest.TestCase):
             b = ad.read_h5ad(p)
         self.assertIsNone(b.uns['log1p']['base'])
         self.assertIsNone(b.uns['hvg']['batch_key'])
-        self.assertIsNone(b.uns['sctidy']['scanpy_workflow']['calculate_scanpy_qc']['percent_top'])
         self.assertEqual(b.uns['hvg']['source'], 'X')
         matrix_equal(self, a.layers['counts'], b.layers['counts'])
 

@@ -60,7 +60,7 @@ def test_one_argument_per_line():
 
 def test_scope_and_seeds():
     forbidden = {'write_h5ad', 'read_h5ad', 'save', 'savefig', 'system', 'Popen'}
-    seeded = {'run_scrublet', 'run_pca', 'run_harmony', 'find_snn_clusters',
+    seeded = {'run_scrublet', 'run_pca', 'run_harmony', 'find_clusters',
               'run_seurat_umap', 'find_all_markers'}
     found = set()
     for cell in code_cells():
@@ -112,5 +112,5 @@ def test_markers_plot_and_methods(workflow):
     from plotnine import ggplot
     assert isinstance(n['marker_plot'], ggplot)
     text = n['st'].methods_text(n['result'])
-    for name in ['run_qc_report', 'run_scrublet', 'run_harmony', 'find_snn_clusters', 'run_seurat_umap']:
+    for name in ['run_qc_report', 'run_scrublet', 'run_harmony', 'find_clusters', 'run_seurat_umap']:
         assert name in text

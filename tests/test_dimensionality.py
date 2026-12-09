@@ -104,7 +104,7 @@ class DimensionalityTests(unittest.TestCase):
         cls.graph = fixture()
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            d.build_neighbors(cls.graph, reduction='rep', n_neighbors=5, inplace=True)
+            d.build_neighbors(cls.graph, method='scanpy', reduction='rep', n_neighbors=5, inplace=True)
 
     def setUp(self):
         self.warnings = warnings.catch_warnings()
@@ -116,7 +116,7 @@ class DimensionalityTests(unittest.TestCase):
 
     def neighbors_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
-        return d.build_neighbors(a, **kw)
+        return d._build_scanpy_neighbors(a, **kw)
 
     def umap_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
@@ -124,7 +124,7 @@ class DimensionalityTests(unittest.TestCase):
 
     def leiden_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
-        return d.cluster_leiden(a, **kw)
+        return d._cluster_leiden(a, **kw)
 
     def pca_inplace(self, a, **kw):
         kw.setdefault('inplace', True)
@@ -545,13 +545,13 @@ class DimensionalityTests(unittest.TestCase):
     def test_all_operations_default_copy_and_explicit_inplace(self):
         cases = [
             (d.run_pca, dict(source='X', n_comps=3), 'obsm', 'X_pca'),
-            (d.build_neighbors, dict(reduction='rep', n_neighbors=5), 'obsp', 'connectivities'),
+            (d.build_neighbors, dict(method='scanpy', reduction='rep', n_neighbors=5), 'obsp', 'connectivities'),
             (d.run_scanpy_umap, dict(neighbors_key='neighbors'), 'obsm', 'X_umap'),
-            (d.cluster_leiden, dict(neighbors_key='neighbors'), 'obs', 'scanpy_leiden_res_1_0'),
+            (d._cluster_leiden, dict(neighbors_key='neighbors'), 'obs', 'scanpy_leiden_res_1_0'),
         ]
         for func, kw, axis, key in cases:
             with self.subTest(operation=func.__name__):
-                a = self.graphcopy() if func in (d.run_scanpy_umap, d.cluster_leiden) else fixture()
+                a = self.graphcopy() if func in (d.run_scanpy_umap, d._cluster_leiden) else fixture()
                 old = copy.deepcopy(a)
                 b = func(a, **kw)  # Exercise the actual production default.
                 self.assertIsNot(a, b)

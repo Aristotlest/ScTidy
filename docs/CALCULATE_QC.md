@@ -63,4 +63,4 @@ qc_wrapper = annotated.calculate_qc(source='X')
 pd.testing.assert_frame_equal(qc.meta, qc_wrapper.meta)
 ```
 
-The Scanpy version `scanpy_workflow.calculate_scanpy_qc` (formerly `calculate_qc`, renamed to avoid clashing with this function) keeps its bool/nonmissing qc_vars, percent_top, copy and qc: output, and its per-feature scope. It differs from this missing-aware eight-column interface. calculate_qc itself does not implement preview_qc, MAD, plotting, percent_top, saving or filtering; filtering is handled by the separate filter_qc API. The two are not aliases of each other.
+`calculate_qc` is the single QC entry of both routes; the Scanpy adapter `scanpy_workflow.calculate_scanpy_qc` was removed on 2026-12-09. calculate_qc itself does not implement preview_qc, MAD, plotting, percent_top, saving or filtering; filtering is handled by the separate filter_qc API. The two are not aliases of each other.

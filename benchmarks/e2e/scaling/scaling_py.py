@@ -82,7 +82,7 @@ def main(D, OUT, SEED):
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.sc_markers import find_all_markers
     import scanpy, sklearn, scipy, xgboost, umap, pynndescent, numba  # noqa: F401  (load before the clock starts)
     OUT.mkdir(parents=True, exist_ok=False)
@@ -127,13 +127,13 @@ def main(D, OUT, SEED):
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=SEED)
     stage('pca', t)
     t = time.time()
-    a = build_snn_graph(a, reduction='pca', n_dims=30, k_param=20)
+    a = build_neighbors(a, method='seurat', reduction='pca', dims=30, n_neighbors=20)
     stage('snn', t)
     t = time.time()
-    a = find_snn_clusters(a, resolutions=RES, random_seed=SEED)
+    a = find_clusters(a, method='seurat', resolutions=RES, random_seed=SEED)
     stage('louvain', t)
     t = time.time()
-    a = build_neighbors(a, reduction='pca', n_neighbors=30, n_pcs=30, key_added='nn_umap', random_seed=SEED)
+    a = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=30, dims=30, key_added='nn_umap', random_seed=SEED)
     a = run_scanpy_umap(a, neighbors_key='nn_umap', key_added='umap', random_seed=SEED)
     stage('umap', t)
     cl_cols = {f'res_{r}': f'seurat_louvain_res_{str(r).replace(".", "_")}' for r in RES}

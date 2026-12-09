@@ -114,14 +114,14 @@ def main(R, P, OUT):
                                Py=hashlib.sha256((P / 'sct_scale.bin').read_bytes()).hexdigest()[:16])
 
     # C2: SNN/Louvain port on R's PCA vs R rann clusters
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.dimensionality import build_neighbors, find_clusters
     seed = int([l for l in lines(R / 'r_session.txt') if l.startswith('seed ')][0].split()[1])
     pca = pd.read_csv(R / 'pca.csv', index_col=0, float_precision='round_trip')
     rsp = pd.read_csv(R / 'spots.csv', index_col='spot')
     g = ad.AnnData(np.zeros((len(pca), 1)), obs=pd.DataFrame(index=pca.index))
     g.obsm['X_pca'] = pca.to_numpy()
-    g = build_snn_graph(g, reduction='pca', n_dims=30, k_param=20)
-    g = find_snn_clusters(g, resolutions=RES, random_seed=seed)
+    g = build_neighbors(g, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    g = find_clusters(g, method='seurat', resolutions=RES, random_seed=seed)
     c2 = {}
     for r in RES:
         x = g.obs[f'seurat_louvain_res_{str(r).replace(".", "_")}'].astype(str).to_numpy()

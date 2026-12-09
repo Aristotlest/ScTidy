@@ -126,7 +126,7 @@ def _quick_clusters(csr, obs_names, var_names, resolution, dims, n_features, see
     """README / SoupX-vignette clustering: LogNormalize, HVG, scale, PCA, SNN, Louvain."""
     from sctidy.dimensionality import run_pca
     from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
-    from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+    from sctidy.sc_snn_clustering import _build_snn_graph, _find_snn_clusters
     a = _bare(csr, obs_names, var_names)
     a = normalize_log1p(a, source='layer:counts', layer='lognorm')
     a = select_highly_variable(a, source='layer:lognorm', flavor='seurat',
@@ -137,8 +137,8 @@ def _quick_clusters(csr, obs_names, var_names, resolution, dims, n_features, see
         raise ValueError('too few cells or variable genes for the quick clustering; pass cluster_column')
     a = scale_data(a, source='layer:lognorm', mask_var='highly_variable', allow_dense=True, max_value=10)
     a = run_pca(a, source='layer:scaled', mask_var='highly_variable', n_comps=n_comps, random_seed=seed)
-    a = build_snn_graph(a, reduction='pca', n_dims=n_comps)
-    a = find_snn_clusters(a, resolutions=resolution, random_seed=seed)
+    a = _build_snn_graph(a, reduction='pca', n_dims=n_comps)
+    a = _find_snn_clusters(a, resolutions=resolution, random_seed=seed)
     column = [c for c in a.obs.columns if c.startswith('seurat_louvain_res_')][-1]
     return a.obs[column].astype(str).to_numpy(dtype=object), n_comps
 

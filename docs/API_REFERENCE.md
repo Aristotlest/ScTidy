@@ -243,7 +243,7 @@ Defined in `sc_cnv`. Thin adapters over a vendored infercnvpy 0.6.1 backend (`_v
 build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1)
 ```
 
-Defined in `spatial_banksy`. Thin adapter over a vendored pybanksy 1.3.5 feature-construction closure (`_vendor/banksy`, GPL-3.0); the external pybanksy is a test oracle only and results equal it exactly on identical inputs. Builds the BANKSY matrix (z-scored own expression and distance-weighted neighbour/AGF blocks up to `max_m`, mixed by `lambda_value`) from explicit `source` expression and 2-D `obsm[coordinate_key]` coordinates, and returns a new object of the input type (cells x `(max_m + 2) * n_features` dense float64 `X`, upstream var names and `is_nbr`/`k` plus `feature`, copied obs and coordinates, `uns['banksy']`). The input is never modified; h5ad round-trip safe; no autosave. Chain with `run_pca(..., source='X')`, `build_neighbors` and `cluster_leiden`/`run_samples_clustering(method='scanpy')`, then `transfer_cell_labels`. Upstream-to-scTidy mapping: [BANKSY.md](BANKSY.md).
+Defined in `spatial_banksy`. Thin adapter over a vendored pybanksy 1.3.5 feature-construction closure (`_vendor/banksy`, GPL-3.0); the external pybanksy is a test oracle only and results equal it exactly on identical inputs. Builds the BANKSY matrix (z-scored own expression and distance-weighted neighbour/AGF blocks up to `max_m`, mixed by `lambda_value`) from explicit `source` expression and 2-D `obsm[coordinate_key]` coordinates, and returns a new object of the input type (cells x `(max_m + 2) * n_features` dense float64 `X`, upstream var names and `is_nbr`/`k` plus `feature`, copied obs and coordinates, `uns['banksy']`). The input is never modified; h5ad round-trip safe; no autosave. Chain with `run_pca(..., source='X')`, `build_neighbors` and `find_clusters` (both `method='scanpy'`)/`run_samples_clustering(method='scanpy')`, then `transfer_cell_labels`. Upstream-to-scTidy mapping: [BANKSY.md](BANKSY.md).
 
 ## Spatial niches (Seurat BuildNicheAssay port)
 
@@ -280,17 +280,17 @@ score_cell_cycle(data, *, source, s_genes=None, g2m_genes=None, n_ctrl=None, n_b
 ## Seurat SNN graph and Louvain/SLM clustering
 
 ```python
-build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1/15, key_added='snn', overwrite=False, inplace=False)
-find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1, modularity_function=1, n_start=10, n_iter=10, random_seed=0, group_singletons=True, cluster_prefix=None, overwrite=False, inplace=False)
+build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)   # method='seurat'
+find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)   # method='seurat'
 run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
 ```
 
-`sc_snn_clustering` ports Seurat 6.0.1 `FindNeighbors` (the SNN step) and `FindClusters` for algorithms 1, 2, 3 and 4. `sctidy_object` wrappers are `build_snn_graph` and `find_snn_clusters`.
+`sc_snn_clustering` ports Seurat 6.0.1 `FindNeighbors` (the SNN step) and `FindClusters` for algorithms 1, 2, 3 and 4. The public entries are `dimensionality.build_neighbors(method='seurat')` and `dimensionality.find_clusters(method='seurat')` (`sctidy_object` wrappers of the same names); `method` is required and the same functions serve the Scanpy route with `method='scanpy'`. `build_snn_graph`, `find_snn_clusters` and `cluster_leiden`/`cluster_louvain`/`cluster_leiden_multiresolution` were public until 2026-12-09.
 
-- **`build_snn_graph`** finds exact Euclidean neighbours on `obsm['X_<reduction>'][:, :n_dims]`, with the cell itself included as in Seurat. It computes `ComputeSNN` weights `v/(2k-v)` and prunes those below `prune_snn`. Results are written to `obsp[key_added]` (SNN) and `obsp[key_added + '_nn']` (binary kNN). Seurat's default `nn.method='annoy'` is approximate, so this graph equals Seurat's with `nn.method='rann'` and only approximates the annoy graph.
-- **`find_snn_clusters`** is an exact port of Seurat's C++ ModularityOptimizer: the Java `Random` stream, visiting order, tie rules, `n_start`/`n_iter`, and the `orderClustersByNNodes` renumbering. It is followed by `GroupSingletons`, which reproduces R's `set.seed(1)` tie sampling.
-  - One categorical column `[{cluster_prefix}_]seurat_{algorithm}_res_{r}` is written per resolution (algorithm 1 -> `louvain`, 2 -> `louvain_mlr`, 3 -> `slm`, 4 -> `leiden`; for example `seurat_louvain_res_0_8`); the graph key is recorded in `uns['sctidy']['cluster_columns']`, not in the name. Idents are set to the last column; no `seurat_clusters` column is written. An existing column raises unless `overwrite=True` (the message suggests `cluster_prefix`). Seurat `FindClusters` defaults to algorithm 1 (Louvain). Levels are in numeric order. Seurat's metadata column uses character-sorted levels once singletons are merged; the labels themselves are identical.
-  - Leiden (algorithm 4) follows Seurat `RunLeiden` with its default `leiden_method='leidenbase'`: the SNN graph as a directed igraph graph without weights (Seurat passes `edge_weights=NULL`), `RBConfigurationVertexPartition` optimised with leidenalg (the code leidenbase wraps; `n_iter` iterations, seed 0 treated as 1), labels from 1, then `GroupSingletons`. `modularity_function` must be 1 and `n_start` does not apply. Needs leidenalg (`scanpy` extra). The scanpy route's own Leiden is `cluster_leiden` (one-step: `run_samples_clustering(method='scanpy')`).
+- **`build_neighbors(method='seurat')`** finds exact Euclidean neighbours on `obsm['X_<reduction>'][:, :dims]` (`n_neighbors` default 20, Seurat `k.param`), with the cell itself included as in Seurat. It computes `ComputeSNN` weights `v/(2k-v)` and prunes those below `prune_snn` (default 1/15). Results are written to `obsp[key_added]` (SNN) and `obsp[key_added + '_nn']` (binary kNN). Seurat's default `nn.method='annoy'` is approximate, so this graph equals Seurat's with `nn.method='rann'` and only approximates the annoy graph.
+- **`find_clusters(method='seurat')`** is an exact port of Seurat's C++ ModularityOptimizer: the Java `Random` stream, visiting order, tie rules, `n_start`/`n_iter`, and the `orderClustersByNNodes` renumbering. It is followed by `GroupSingletons`, which reproduces R's `set.seed(1)` tie sampling.
+  - One categorical column `[{cluster_prefix}_]seurat_{cluster_method}_res_{r}` is written per resolution (`cluster_method` `'louvain'` = algorithm 1 (default), `'louvain_mlr'` = 2, `'slm'` = 3, `'leiden'` = 4; for example `seurat_louvain_res_0_8`); the graph key is recorded in `uns['sctidy']['cluster_columns']`, not in the name. The `sctidy_object` wrapper sets idents to the last column; no `seurat_clusters` column is written. An existing column raises unless `overwrite=True` (the message suggests `cluster_prefix`). Seurat `FindClusters` defaults to algorithm 1 (Louvain). Levels are in numeric order. Seurat's metadata column uses character-sorted levels once singletons are merged; the labels themselves are identical.
+  - Leiden (`cluster_method='leiden'`, algorithm 4) follows Seurat `RunLeiden` with its default `leiden_method='leidenbase'`: the SNN graph as a directed igraph graph without weights (Seurat passes `edge_weights=NULL`), `RBConfigurationVertexPartition` optimised with leidenalg (the code leidenbase wraps; `n_iter` iterations, seed 0 treated as 1), labels from 1, then `GroupSingletons`. `modularity_function` must be 1 and `n_start` does not apply. Needs leidenalg (`scanpy` extra). The scanpy route's own Leiden is `find_clusters(method='scanpy')` (one-step: `run_samples_clustering(method='scanpy')`).
 - **Validation:** checked against the reference-R fixture in `benchmarks/seurat_snn_louvain/` (Seurat 6.0.1, RANN 2.6.3, R 4.6.2; regenerated 2026-11-30 with identical values). SNN weights match bitwise, and labels are identical across 19 cases per dataset on 2 datasets, plus a GroupSingletons tie case. Leiden (`leiden_exporter.R`, leidenbase 0.1.37): identical labels for resolutions 0.3/0.8/1.5 and seeds 0/7 on both datasets; on the harder dataset weighted Leiden would differ, so the fixture confirms that weights are unused.
 - **`run_seurat_umap`** takes Seurat 6.0.1 `RunUMAP(reduction=, dims=)` arguments and defaults (`umap.method='uwot'`), with R's `.` replaced by `_`. Defaults: cosine metric, 30 neighbours, `min_dist` 0.3, spectral initialisation, `random_seed` 42 (R `seed.use`); `n_epochs=None` gives 500 epochs for ≤10000 cells and 200 above, the same rule in uwot and umap-learn. The graph is built from `obsm[reduction][:, :dims]`, as Seurat does, not from a precomputed scanpy neighbour graph (that route is `dimensionality.run_scanpy_umap` / `sctidy_object.run_scanpy_umap`). Output: `obsm['X_' + reduction_name]`, `uns[reduction_name]['params']` (a, b) and a record in `uns['sctidy']['snn_clustering']['run_seurat_umap']`.
   - Computed with umap-learn, so coordinates are not uwot's. uwot uses Annoy approximate neighbours for cosine; umap-learn uses exact neighbours below 4096 cells and NN-descent above, and the RNG and SGD details differ.
@@ -421,7 +421,7 @@ transfer_cell_labels(data, source, *, columns, overwrite=True, unmatched='keep',
 ## calculate_qc (basic workflow step 3)
 
 ```python
-# sc_qc module; the Scanpy version is scanpy_workflow.calculate_scanpy_qc
+# sc_qc module; shared by the Scanpy and Seurat routes
 calculate_qc(data, *, source, overwrite=False, inplace=False)
 ```
 
@@ -608,10 +608,10 @@ run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed
 Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below. The PCA input copies only the features selected by `mask_var` (`mask_var=None` means all features); Scanpy receives a temporary AnnData that holds only the selected features. Loadings of unselected features are exactly 0. The CSR scaled layer written by `scale_data(mask_var=...)` is densified only on the selected columns and goes through Scanpy dense PCA, bit-for-bit identical to the old dense scaled layer; other sparse sources still go through Scanpy sparse PCA (as before).
 
 ```python
-build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)
+build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
 ```
 
-Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. `method` (`'scanpy'` or `'seurat'`) is required; arguments of one route raise on the other. Write/overwrite families: see below and the Seurat SNN section.
 
 ```python
 run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
@@ -620,10 +620,10 @@ run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1
 Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
-cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)
+find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)
 ```
 
-Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
+Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. `method` (`'scanpy'` or `'seurat'`) is required; one column `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` per resolution. Write/overwrite families: see below and the Seurat SNN section.
 
 ```python
 run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
@@ -710,12 +710,6 @@ check_sample_design(samples, *, condition, biological_unit, sample_column='sampl
 dict: condition_summary/design_matrix/diagnostics/design_info; descriptive checks only.
 
 ### `scanpy_workflow`
-
-```python
-calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None, overwrite=False, inplace=False)
-```
-
-Native AnnData; an independent copy by default; inplace=True returns the same object, modified in place. Write/overwrite families: see below.
 
 ```python
 normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False)
@@ -812,9 +806,9 @@ Native matplotlib.axes.Axes; returns the caller's ax (same identity) or the Axes
 | Full function signature (each returns the same native AnnData or an independent copy) | Native default output | Output with custom `key_added='alt'` |
 | --- | --- | --- |
 | `run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)` | obsm `X_pca`, varm `PCs`, uns `pca` | obsm `X_alt`, varm `alt`, uns `alt` |
-| `build_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None, key_added='neighbors', random_seed=0, overwrite=False, inplace=False)` | uns `neighbors`, obsp `distances`/`connectivities` | uns `alt`, obsp `alt_distances`/`alt_connectivities` |
+| `build_neighbors(data, *, method, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)` | `'scanpy'`: uns `neighbors`, obsp `distances`/`connectivities`; `'seurat'`: obsp `snn`/`snn_nn` | `'scanpy'`: uns `alt`, obsp `alt_distances`/`alt_connectivities`; `'seurat'`: obsp `alt`/`alt_nn` |
 | `run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)` | obsm `X_umap`, uns `umap` | obsm `X_alt`, uns `alt` |
-| `cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0, random_seed=0, overwrite=False, inplace=False)` | obs string categorical `scanpy_leiden_res_<r>` (e.g. `scanpy_leiden_res_1_0`), uns with the same name | obs categorical `alt`, uns `alt` |
+| `find_clusters(data, *, method, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)` | obs string categorical `<method>_<cluster_method>_res_<r>` per resolution (e.g. `scanpy_leiden_res_1_0`, `seurat_louvain_res_0_8`) | no `key_added`; `cluster_prefix='alt'` gives `alt_scanpy_leiden_res_1_0` |
 | `run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)` | obsm `X_diffmap`, uns `diffmap` (`stdev`/`sigma`/`features`/`params`) | obsm `X_alt`, uns `alt` |
 
 In native Scanpy PCA/UMAP a custom key does not get `X_`; this adapter moves the results explicitly so that the mapping in the table holds.
@@ -993,20 +987,6 @@ A valid but insufficient design keeps all descriptive results; only schema probl
 **Shared write boundary.** source is required: `X` / `layer:<key>` / `raw`; counts are not guessed; IDs/columns on both axes are validated strictly. backed is rejected, inplace on a view is rejected, and the default `inplace=False` makes an independent copy; explicit `inplace=True` returns the same object modified in place. Isolation of plain nested metadata follows the P1 boundary and does not guarantee arbitrary custom objects. A candidate is computed and prepared temporarily, then committed. Explicit `inplace=True` does not copy all layers; the default makes a full copy of the AnnData; whole sparse matrices are not densified. Failure atomicity does not cover memory exhaustion, concurrency, disk or external side effects. counts use the conservative boundary of non-negative finite non-bool/complex integer values whose stored total does not exceed int64 max. No automatic filter/subset; only normalize_log1p(set_x=True) explicitly replaces X. counts/raw and unrelated results are kept, with a warning that old downstream results were not recomputed. `uns['sctidy']['scanpy_workflow'][operation]` records only the latest configuration per operation, keeps unknown dict keys and rejects non-dict history nodes; it is not a full history or automatic audit, and kept unknown old audit keys do not describe the current configuration.
 
 Scanpy is imported on demand; the API was checked against the actual **Scanpy 1.11.3**; this is not a promise of compatibility across all versions.
-
-### `calculate_scanpy_qc`
-
-```python
-calculate_scanpy_qc(data, *, source, qc_vars=None, percent_top=None,
-                    overwrite=False, inplace=False)
-```
-
-- Explicit counts source; calls `sc.pp.calculate_qc_metrics(..., log1p=False)` and produces only natural-count metrics, to reduce redundancy.
-- `qc_vars` is a list of unique column names of **non-missing bool columns** in the source var; None / [] compute no extra feature-set percentages. Species, mitochondrial gene names or regexes are not guessed.
-- `percent_top=None` by default produces no top-N metrics, which avoids the Scanpy default 500 going out of range on small data. An explicit sequence must be unique positive non-bool integers, each not larger than the source n_vars; [] is also allowed.
-- Both obs and feature QC get the `qc:` prefix (e.g. `qc:nCount_RNA`, `qc:n_cells_by_counts`). X/layer sources write obs + main var; **a raw source always installs only the current obs QC and clears old QC from the main var**; even if the axes happen to match, no feature QC is written to the main var, and `feature_qc_written=False` is recorded. raw.var is not written or cleared. This interface does not return a raw feature-QC table.
-- **The whole `qc:` namespace is reserved for this adapter.** With `overwrite=False`, any existing `qc:` column in obs or the main var causes rejection (including columns unrelated to the current output and `qc:` itself), and nothing is committed. With `overwrite=True`, after successful computation all `qc:` columns in obs/main var are first cleared in an independent candidate and then the current results are installed; changing source, qc_vars or percent_top leaves no old metrics behind, and a raw source also clears old QC from the main var. Metadata outside the prefix (e.g. `user_qc:keep`, `QC:keep`), categoricals, nullable dtypes and plain nested metadata are kept, and no matrix is changed.
-- For non-canonical sparse counts with duplicates, `sum_duplicates()` is run on the temporary QC counts so that repeated stored entries of the same feature do not inflate detection counts; the source matrix and its original storage are not changed.
 
 ### `normalize_log1p`
 

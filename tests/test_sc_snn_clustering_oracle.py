@@ -16,7 +16,7 @@ import pytest
 from scipy import sparse
 
 from sctidy import _seurat_louvain as core
-from sctidy.sc_snn_clustering import build_snn_graph, find_snn_clusters
+from sctidy.dimensionality import build_neighbors, find_clusters
 from sctidy._api_utils import format_resolution
 
 FIX = Path(__file__).resolve().parents[1] / 'tests' / 'fixtures' / 'seurat_snn_louvain' / 'fixture'
@@ -42,7 +42,7 @@ def dataset(request):
 def test_exact_neighbours_and_snn_match_seurat(dataset):
     ds, emb, nn, snn_r = dataset
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsm={'X_pca': emb})
-    out = build_snn_graph(a, reduction='pca')
+    out = build_neighbors(a, method='seurat', reduction='pca')
     got = out.obsp['snn']
     assert abs(got - snn_r).max() == 0 and got.nnz == snn_r.nnz
     knn = out.obsp['snn_nn'].tolil().rows
@@ -61,9 +61,10 @@ def test_clusters_match_seurat(dataset):
             snn_r, resolution=c.resolution, algorithm=int(c.algorithm),
             modularity_function=int(c.modularity), random_seed=int(c.seed))
         np.testing.assert_array_equal(labels, raw[c['name']].to_numpy(), err_msg=c['name'])
-        out = find_snn_clusters(a, graph_key='g', resolutions=c.resolution, algorithm=int(c.algorithm),
-                                modularity_function=int(c.modularity), random_seed=int(c.seed))
         name = {1: 'louvain', 2: 'louvain_mlr', 3: 'slm'}[int(c.algorithm)]
+        out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution,
+                            cluster_method=name, modularity_function=int(c.modularity),
+                            random_seed=int(c.seed))
         col = f'seurat_{name}_res_{format_resolution(c.resolution)}'
         np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
                                       final[c['name']].to_numpy(), err_msg=c['name'])
@@ -78,7 +79,7 @@ def test_leiden_matches_seurat(dataset):
     final = pd.read_csv(FIX / f'{ds}_leiden_clusters.tsv', sep='\t', dtype=str)
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsp={'g': snn_r})
     for _, c in cases.iterrows():
-        out = find_snn_clusters(a, graph_key='g', resolutions=c.resolution, algorithm=4,
+        out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution, cluster_method='leiden',
                                 random_seed=int(c.seed))
         col = f'seurat_leiden_res_{format_resolution(c.resolution)}'
         np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
@@ -110,9 +111,9 @@ def test_leiden_argument_checks():
     pytest.importorskip('leidenalg')
     a = ad.AnnData(np.zeros((4, 1)), obsp={'g': sparse.csr_matrix(np.ones((4, 4)) - np.eye(4))})
     with pytest.raises(ValueError, match='modularity_function'):
-        find_snn_clusters(a, graph_key='g', algorithm=4, modularity_function=2)
-    with pytest.raises(ValueError, match='algorithm'):
-        find_snn_clusters(a, graph_key='g', algorithm=5)
+        find_clusters(a, method='seurat', graph_key='g', cluster_method='leiden', modularity_function=2)
+    with pytest.raises(ValueError, match='cluster_method'):
+        find_clusters(a, method='seurat', graph_key='g', cluster_method='walktrap')
 
 
 def test_group_singletons_matches_seurat():

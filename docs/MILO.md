@@ -13,7 +13,7 @@ annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')
 
 ## Input contract
 
-- **Neighbours.** `neighbors_key` names an existing scTidy/Scanpy neighbours result in `uns`, for example `build_neighbors(..., reduction='pca')`. Its distance and connectivity graphs are validated as in `cluster_leiden`. Every cell needs at least one neighbour.
+- **Neighbours.** `neighbors_key` names an existing scTidy/Scanpy neighbours result in `uns`, for example `build_neighbors(..., method='scanpy', reduction='pca')`. Its distance and connectivity graphs are validated as in `find_clusters(method='scanpy')`. Every cell needs at least one neighbour.
 - **Reduction.** `reduction=None` takes the reduction recorded in the neighbours parameters (`params['use_rep']`). Nothing is guessed: upstream falls back to `X_pca` with a warning, scTidy raises instead. An explicit `reduction` must resolve to the same obsm key. The reduction must be a dense, finite, real array.
 - **Sampling.** `prop` is in (0, 1], and `round(n_obs * prop)` candidate index cells are drawn. `random_seed` is a non-negative integer. The same seed draws the same cells as upstream `seed`, but scTidy uses a local `random.Random(seed)`, so the global `random` state is not changed.
 - **Samples.**

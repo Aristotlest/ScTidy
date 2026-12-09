@@ -345,16 +345,17 @@ def test_validation_errors_do_not_mutate():
 
 @pytest.mark.skipif(importlib.util.find_spec('scanpy') is None, reason='scanpy not installed')
 def test_chains_into_existing_pca_neighbors_and_leiden():
-    from sctidy.dimensionality import build_neighbors, cluster_leiden, run_pca
+    from sctidy.dimensionality import build_neighbors, find_clusters, run_pca
     from sctidy.sc_annotation_transfer import transfer_cell_labels
     a = _adata()
     b = build_banksy_matrix(a, source='X', coordinate_key='spatial', lambda_value=0.8,
                             n_neighbors=10)
     b = run_pca(b, source='X', n_comps=10, random_seed=0)
-    b = build_neighbors(b, reduction='pca', n_neighbors=15, random_seed=0)
-    b = cluster_leiden(b, neighbors_key='neighbors', key_added='banksy_leiden', resolution=0.5)
-    labelled = transfer_cell_labels(a, b, columns=['banksy_leiden'])
-    assert list(labelled.obs_names) == list(a.obs_names) and 'banksy_leiden' not in a.obs
-    assert labelled.obs['banksy_leiden'].notna().all()
+    b = build_neighbors(b, method='scanpy', reduction='pca', n_neighbors=15, random_seed=0)
+    b = find_clusters(b, method='scanpy', resolutions=0.5, cluster_prefix='banksy')
+    column = 'banksy_scanpy_leiden_res_0_5'
+    labelled = transfer_cell_labels(a, b, columns=[column])
+    assert list(labelled.obs_names) == list(a.obs_names) and column not in a.obs
+    assert labelled.obs[column].notna().all()
     assert [s for s in get_history(b)['function']] == [
-        'build_banksy_matrix', 'run_pca', 'build_neighbors', 'cluster_leiden']
+        'build_banksy_matrix', 'run_pca', 'build_neighbors', 'find_clusters']
