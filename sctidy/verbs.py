@@ -305,7 +305,8 @@ def row_matches(x, /, *patterns, ignore_case=True):
 
     Returns
     -------
-    ``Selector``.
+    deferred col expression giving a nullable boolean Series; NA where ``x`` is missing (dropped by
+    ``filter``, also under ``~``).
 
     Examples
     --------

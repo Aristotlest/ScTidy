@@ -1936,6 +1936,10 @@ class sctidy_object:
                      return_qc_report=False):
         """Return a dict of R split_seurat_by_ident-style sample wrappers.
 
+        ``obs`` must hold the Seurat columns ``orig_ident``, ``nCount_RNA`` and ``nFeature_RNA``
+        (an object read from a Seurat file has them; a merge from ``run_samples_integration`` does
+        not).
+
         Parameters
         ----------
         source : required

@@ -836,7 +836,7 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 ### Shorter QC overview keys and a sctidy_object `obj_filtered` (2026-12-07, user request)
 
 - Rule: `run_qc_report(...)['plots']` keys are `scatter`, `violin`, `density`, `before`, `after`. `before`/`after` are dicts whose `'all'` entry is the pooled figure (R `overview_before`/`overview_after`), followed by one entry per sample as above; `overview_before`/`overview_after`/`overview_before_all`/`overview_after_all` are removed (`plots['overview_before_all']` -> `plots['before']['all']`, `plots['overview_after'][sid]` -> `plots['after'][sid]`). A sample named `'all'` raises `ValueError` rather than overwriting the pooled figure.
-- Rule: `run_qc_report(...)['obj_filtered']` is always a `sctidy_object` (wrapping the filtered AnnData without a copy), also for AnnData input; use `.adata` for the AnnData. All `obs` columns survive filtering, including `scDblFinder_score`/`scDblFinder_class` from `run_scdblfinder`. `filter_qc_mad` still returns the input type.
+- Rule: `run_qc_report(...)['obj_filtered']` is a `sctidy_object` for one object (wrapping the filtered AnnData without a copy), also for AnnData input, and a `sctidy_dict` for a `{sample_id: object}` mapping; use `.adata` for the AnnData. All `obs` columns survive filtering, including `scDblFinder_score`/`scDblFinder_class` from `run_scdblfinder`. `filter_qc_mad` still returns the input type.
 
 ### `add_velocity_layers_from_loom`: velocyto loom input for data not processed by scTidy (2026-12-07, user request)
 

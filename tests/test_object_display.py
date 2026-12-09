@@ -271,6 +271,17 @@ class DisplayTests(unittest.TestCase):
         self.assertIn("'counts'", text)
         self.assertIn("obsm keys=['embedding']", text)
 
+    @unittest.skipIf(ad is None or np is None, 'AnnData unavailable')
+    def test_sctidy_object_is_summarised_through_its_anndata(self):
+        from sctidy import sctidy_object
+        obj = ad.AnnData(np.zeros((3, 2)))
+        obj.obs['group'] = pd.Categorical(['a', 'b', 'a'])
+        obj.layers['counts'] = np.zeros((3, 2))
+        text = self.capture(sctidy_object(obj))
+        self.assertIn('sctidy_object', text.splitlines()[0])
+        self.assertIn('n_obs=3 n_vars=2', text)
+        self.assertIn("'counts'", text)
+
 
 def peek_text(obj, **kwargs):
     buffer = io.StringIO()

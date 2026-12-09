@@ -134,7 +134,8 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
     """Print a bounded native-object summary to current stdout and return None.
 
     No display hooks, scientific imports, mutation, saving, or iterator consumption.
-    Unknown objects receive only a type summary; third-party coverage is finite.
+    A ``sctidy_object`` is summarised through its AnnData. Unknown objects receive only a type
+    summary; third-party coverage is finite.
 
     Parameters
     ----------
@@ -166,6 +167,9 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
         print(_clip(text, width))
 
     emit('type=' + _type_name(obj))
+    if _loaded(obj, 'sctidy.sc_tidy_object', 'sctidy_object'):
+        obj = obj.adata  # summarise the wrapped AnnData
+        emit('adata type=' + _type_name(obj))
     if _loaded(obj, 'anndata', 'AnnData'):
         emit('n_obs=' + str(obj.n_obs) + ' n_vars=' + str(obj.n_vars) + ' shape=' + str(obj.shape))
         emit('isbacked=' + str(obj.isbacked) + ' is_view=' + str(obj.is_view))

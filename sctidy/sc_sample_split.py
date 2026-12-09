@@ -273,7 +273,9 @@ def split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT
     Parameters
     ----------
     data : required
-        AnnData or ``sctidy_object``.
+        AnnData or ``sctidy_object``; ``obs`` must hold the Seurat columns ``orig_ident``,
+        ``nCount_RNA`` and ``nFeature_RNA`` (objects read from Seurat files have them; a merge from
+        ``run_samples_integration`` does not).
     source : required
         Count source for the QC percentages: ``'X'``, ``'layer:<key>'`` or ``'raw'``.
     identity_column : default 'sample_id'

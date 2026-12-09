@@ -788,8 +788,9 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     """R run_qc_report's returned list as one dict; input unchanged.
 
     Keys: sample_name, params (qc_cols, batch_col, nmads, directions as given,
-    log_cols, fixed_thresholds), obj_filtered (always a sctidy_object; all obs
-    columns kept, e.g. scDblFinder_score/scDblFinder_class), qc_table,
+    log_cols, fixed_thresholds), obj_filtered (a sctidy_object for one object,
+    AnnData included; a sctidy_dict for a mapping; all obs columns kept, e.g.
+    scDblFinder_score/scDblFinder_class), qc_table,
     outlier_cells, thresholds, summary_table, metric_summary_table,
     batch_summary_table (None without batch_column) and plots {scatter, violin,
     density, before, after} (plotnine). before/after are dicts: 'all' pools all
@@ -847,23 +848,24 @@ def run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS,
     -------
     ``sctidy_dict`` with keys ``sample_name``, ``params`` (``qc_cols``, ``batch_col``, ``n_mads``,
     ``directions``, ``log_cols``, ``fixed_thresholds``: ``None`` or ``{metric: (min, max)}`` with
-    ``None`` for an open side), ``obj_filtered`` (always a ``sctidy_object``, whatever the input
-    type; all ``obs`` columns kept), ``qc_table``, ``outlier_cells``, ``thresholds`` (as in
-    ``filter_qc_mad``), ``summary_table``, ``metric_summary_table``, ``batch_summary_table``
-    (``None`` without ``batch_column``) and ``plots``: plotnine ``scatter``, ``violin``,
-    ``density``; ``before`` and ``after``, each a dict of ``plot_qc_overview`` figures: ``'all'``
-    pools all samples on shared axes, followed by one entry per ``batch_column`` level as ``str``
-    (one entry keyed ``sample_name`` when ``batch_column`` is ``None``; ``after[sample_id]`` is
-    ``None`` for a sample with no cells left), drawn with that sample's cutoffs and with
-    before/after on shared axes. A sample named ``'all'`` raises ``ValueError``. Each overview is
-    one row of panels; the ``pct_mt`` distribution x axis is cut to the bulk of cells and
-    ``pct_mt`` is on a square-root axis in the scatter. For a mapping: ``obj_filtered`` is a
-    ``sctidy_dict`` ``{sample_id: sctidy_object}`` in input order, ``outlier_cells`` a
-    ``sctidy_dict`` ``{sample_id: [cell IDs]}``, ``summary_table`` has one row per sample,
-    ``qc_table``/``thresholds``/``batch_summary_table`` are the per-sample tables stacked in input
-    order (cell IDs as in each sample), ``metric_summary_table`` counts all cells, and the plots
-    are those of the merged object: ``'all'`` overviews and the ``scatter``/``violin``/``density``
-    plots pool every sample. A sample that QC empties raises ``ValueError`` naming it.
+    ``None`` for an open side), ``obj_filtered`` (a ``sctidy_object`` for one object, AnnData
+    included; a ``sctidy_dict`` for a mapping, see below; all ``obs`` columns kept), ``qc_table``,
+    ``outlier_cells``, ``thresholds`` (as in ``filter_qc_mad``), ``summary_table``,
+    ``metric_summary_table``, ``batch_summary_table`` (``None`` without ``batch_column``) and
+    ``plots``: plotnine ``scatter``, ``violin``, ``density``; ``before`` and ``after``, each a dict
+    of ``plot_qc_overview`` figures: ``'all'`` pools all samples on shared axes, followed by one
+    entry per ``batch_column`` level as ``str`` (one entry keyed ``sample_name`` when
+    ``batch_column`` is ``None``; ``after[sample_id]`` is ``None`` for a sample with no cells
+    left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named
+    ``'all'`` raises ``ValueError``. Each overview is one row of panels; the ``pct_mt``
+    distribution x axis is cut to the bulk of cells and ``pct_mt`` is on a square-root axis in the
+    scatter. For a mapping: ``obj_filtered`` is a ``sctidy_dict`` ``{sample_id: sctidy_object}`` in
+    input order, ``outlier_cells`` a ``sctidy_dict`` ``{sample_id: [cell IDs]}``, ``summary_table``
+    has one row per sample, ``qc_table``/``thresholds``/``batch_summary_table`` are the per-sample
+    tables stacked in input order (cell IDs as in each sample), ``metric_summary_table`` counts all
+    cells, and the plots are those of the merged object: ``'all'`` overviews and the
+    ``scatter``/``violin``/``density`` plots pool every sample. A sample that QC empties raises
+    ``ValueError`` naming it.
 
     Examples
     --------

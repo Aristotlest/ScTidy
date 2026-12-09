@@ -254,7 +254,7 @@ def aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None,
     Parameters
     ----------
     adata : required
-        Native in-memory AnnData.
+        In-memory AnnData or ``sctidy_object``.
     sample_column : required
         ``obs`` column of nonempty string sample IDs.
     groupby : required
@@ -274,10 +274,10 @@ def aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None,
 
     Returns
     -------
-    AnnData with one observation per included sample x group (IDs ``pb000001``, ...), ``obs`` with
-    sample covariates, ``group`` and support counts, source ``var``, and
-    ``uns['sctidy']['pseudobulk']`` recording parameters and the full ``support`` table (including
-    excluded combinations).
+    AnnData (``sctidy_object`` for a ``sctidy_object`` input) with one observation per included
+    sample x group (IDs ``pb000001``, ...), ``obs`` with sample covariates, ``group`` and support
+    counts, source ``var``, and ``uns['sctidy']['pseudobulk']`` recording parameters and the full
+    ``support`` table (including excluded combinations).
 
     Examples
     --------

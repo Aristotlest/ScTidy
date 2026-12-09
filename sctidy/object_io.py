@@ -1327,6 +1327,9 @@ def read_sc_object(path, *, platform='auto', format='auto', object_name=None, as
         Barcode table for an explicit MTX.
     metadata_file : default None
         CSV/TSV cell metadata for MTX/delimited inputs; IDs must match the matrix cell IDs exactly.
+        Relative ``matrix_file``, ``feature_file``, ``barcode_file`` and ``metadata_file`` paths
+        are resolved against ``path`` (its parent folder when ``path`` is a file), not the working
+        directory.
     orientation : default None
         Matrix orientation: ``'features_by_cells'`` or ``'cells_by_features'`` (delimited matrices,
         explicit MTX, R matrices); for bulk ``'genes_by_samples'`` (default) or

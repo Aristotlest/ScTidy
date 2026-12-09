@@ -968,7 +968,7 @@ Reads one single-cell, spatial or bulk input into one `sctidy_object`. Options t
 | `matrix_file` | `None` | Explicit matrix inside a directory: MTX file (needs `feature_file`, `barcode_file`, `orientation`), named CSV/TSV matrix, or for spatial types the matrix passed to the platform reader. |
 | `feature_file` | `None` | Feature table for an explicit MTX. |
 | `barcode_file` | `None` | Barcode table for an explicit MTX. |
-| `metadata_file` | `None` | CSV/TSV cell metadata for MTX/delimited inputs; IDs must match the matrix cell IDs exactly. |
+| `metadata_file` | `None` | CSV/TSV cell metadata for MTX/delimited inputs; IDs must match the matrix cell IDs exactly. Relative `matrix_file`, `feature_file`, `barcode_file` and `metadata_file` paths are resolved against `path` (its parent folder when `path` is a file), not the working directory. |
 | `orientation` | `None` | Matrix orientation: `'features_by_cells'` or `'cells_by_features'` (delimited matrices, explicit MTX, R matrices); for bulk `'genes_by_samples'` (default) or `'samples_by_genes'`. |
 | `metadata_id_column` | `'obs_id'` | Cell ID column in `metadata_file`. |
 | `counts_layer` | `None` | Seurat counts layer; `None` means `'counts'`. Seurat only. |
@@ -4501,8 +4501,6 @@ Per row: whether the values of `x` are matched by any regular expression (`re.se
 
 **Returns:** deferred col expression giving a nullable boolean Series; NA where `x` is missing (dropped by `filter`, also under `~`).
 
-**Returns:** `Selector`.
-
 **Example:**
 
 ```python
@@ -6155,7 +6153,7 @@ filtered = qc['datasets']
 run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
 ```
 
-Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. `plots['before']` and `plots['after']` are dicts: `'all'` pools all samples as in R, and one more overview per sample (`{sample_id: figure}`) is drawn with that sample's own cutoffs; before and after of a sample share axes. `obj_filtered` is always a `sctidy_object` and keeps every `obs` column of the input, such as `scDblFinder_score` and `scDblFinder_class`. Each overview is one row: nFeature_RNA, nCount_RNA and pct_mt on the raw scale, the QC scatter and the linear-fit scatter; the pct_mt x axis is cut to the bulk of cells (max(Q3 + 3 IQR, cutoffs) plus 5%, shared by before and after), so a few high values do not squeeze the curve against zero; this is display only, cutoffs and filtering stay on the raw scale. The input is unchanged. R's printed preview and file outputs are not part of this API. A mapping `{sample_id: object}`, e.g. the `sctidy_dict` from `remove_doublets_scdblfinder`, is filtered sample by sample with the same per-sample MAD bounds as the merged object with `batch_column` (the expression matrices are never concatenated); `obj_filtered` is then a `sctidy_dict` that can go straight to `run_samples_integration`.
+Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_mad`, builds summary tables, three plotnine plots and before/after `plot_qc_overview` figures on shared axes, so the change made by QC can be compared directly. `plots['before']` and `plots['after']` are dicts: `'all'` pools all samples as in R, and one more overview per sample (`{sample_id: figure}`) is drawn with that sample's own cutoffs; before and after of a sample share axes. For one object (AnnData included) `obj_filtered` is a `sctidy_object`; it keeps every `obs` column of the input, such as `scDblFinder_score` and `scDblFinder_class`. Each overview is one row: nFeature_RNA, nCount_RNA and pct_mt on the raw scale, the QC scatter and the linear-fit scatter; the pct_mt x axis is cut to the bulk of cells (max(Q3 + 3 IQR, cutoffs) plus 5%, shared by before and after), so a few high values do not squeeze the curve against zero; this is display only, cutoffs and filtering stay on the raw scale. The input is unchanged. R's printed preview and file outputs are not part of this API. A mapping `{sample_id: object}`, e.g. the `sctidy_dict` from `remove_doublets_scdblfinder`, is filtered sample by sample with the same per-sample MAD bounds as the merged object with `batch_column` (the expression matrices are never concatenated); `obj_filtered` is then a `sctidy_dict` that can go straight to `run_samples_integration`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -6172,7 +6170,7 @@ Returns the list produced by R `run_qc_report` as one dict: it runs `filter_qc_m
 | `fixed_thresholds` | `None` | `None` keeps MAD filtering. A mapping `{metric: (min, max)}` switches to inclusive fixed thresholds (see `filter_qc_mad`); `qc_columns` then become its names, `log_columns` empty and `directions` `'both'`, as in R. |
 | `overwrite` | `False` | Forwarded to `filter_qc_mad`; must be `True` when a `qc_filter` record already exists. |
 
-**Returns:** `sctidy_dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered` (always a `sctidy_object`, whatever the input type; all `obs` columns kept), `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `before` and `after`, each a dict of `plot_qc_overview` figures: `'all'` pools all samples on shared axes, followed by one entry per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `after[sample_id]` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named `'all'` raises `ValueError`. Each overview is one row of panels; the `pct_mt` distribution x axis is cut to the bulk of cells and `pct_mt` is on a square-root axis in the scatter. For a mapping: `obj_filtered` is a `sctidy_dict` `{sample_id: sctidy_object}` in input order, `outlier_cells` a `sctidy_dict` `{sample_id: [cell IDs]}`, `summary_table` has one row per sample, `qc_table`/`thresholds`/`batch_summary_table` are the per-sample tables stacked in input order (cell IDs as in each sample), `metric_summary_table` counts all cells, and the plots are those of the merged object: `'all'` overviews and the `scatter`/`violin`/`density` plots pool every sample. A sample that QC empties raises `ValueError` naming it.
+**Returns:** `sctidy_dict` with keys `sample_name`, `params` (`qc_cols`, `batch_col`, `n_mads`, `directions`, `log_cols`, `fixed_thresholds`: `None` or `{metric: (min, max)}` with `None` for an open side), `obj_filtered` (a `sctidy_object` for one object, AnnData included; a `sctidy_dict` for a mapping, see below; all `obs` columns kept), `qc_table`, `outlier_cells`, `thresholds` (as in `filter_qc_mad`), `summary_table`, `metric_summary_table`, `batch_summary_table` (`None` without `batch_column`) and `plots`: plotnine `scatter`, `violin`, `density`; `before` and `after`, each a dict of `plot_qc_overview` figures: `'all'` pools all samples on shared axes, followed by one entry per `batch_column` level as `str` (one entry keyed `sample_name` when `batch_column` is `None`; `after[sample_id]` is `None` for a sample with no cells left), drawn with that sample's cutoffs and with before/after on shared axes. A sample named `'all'` raises `ValueError`. Each overview is one row of panels; the `pct_mt` distribution x axis is cut to the bulk of cells and `pct_mt` is on a square-root axis in the scatter. For a mapping: `obj_filtered` is a `sctidy_dict` `{sample_id: sctidy_object}` in input order, `outlier_cells` a `sctidy_dict` `{sample_id: [cell IDs]}`, `summary_table` has one row per sample, `qc_table`/`thresholds`/`batch_summary_table` are the per-sample tables stacked in input order (cell IDs as in each sample), `metric_summary_table` counts all cells, and the plots are those of the merged object: `'all'` overviews and the `scatter`/`violin`/`density` plots pool every sample. A sample that QC empties raises `ValueError` naming it.
 
 **Example:**
 
@@ -14705,7 +14703,7 @@ Sums raw counts of the cells in each sample x group into a pseudobulk AnnData wi
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `adata` | — | Native in-memory AnnData. |
+| `adata` | — | In-memory AnnData or `sctidy_object`. |
 | `sample_column` | — | `obs` column of nonempty string sample IDs. |
 | `groupby` | — | `obs` column of nonempty string group labels. |
 | `source` | — | Count source: `'X'`, `'layer:<key>'` or `'raw'`; must be finite nonnegative integers representable in int64. |
@@ -14714,7 +14712,7 @@ Sums raw counts of the cells in each sample x group into a pseudobulk AnnData wi
 | `min_cells` | `1` | Positive integer minimum number of cells for a sample x group to be included. |
 | `missing` | `'error'` | `'error'` rejects missing group labels; `'drop'` ignores those cells. |
 
-**Returns:** AnnData with one observation per included sample x group (IDs `pb000001`, ...), `obs` with sample covariates, `group` and support counts, source `var`, and `uns['sctidy']['pseudobulk']` recording parameters and the full `support` table (including excluded combinations).
+**Returns:** AnnData (`sctidy_object` for a `sctidy_object` input) with one observation per included sample x group (IDs `pb000001`, ...), `obs` with sample covariates, `group` and support counts, source `var`, and `uns['sctidy']['pseudobulk']` recording parameters and the full `support` table (including excluded combinations).
 
 **Example:**
 
@@ -14833,7 +14831,7 @@ Ports R `split_seurat_by_ident`: for each label of `identity_column` (first-appe
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `data` | — | AnnData or `sctidy_object`. |
+| `data` | — | AnnData or `sctidy_object`; `obs` must hold the Seurat columns `orig_ident`, `nCount_RNA` and `nFeature_RNA` (objects read from Seurat files have them; a merge from `run_samples_integration` does not). |
 | `source` | — | Count source for the QC percentages: `'X'`, `'layer:<key>'` or `'raw'`. |
 | `identity_column` | `'sample_id'` | Existing `obs` column whose labels (R `as.character`) define the split. |
 | `species` | `DEFAULT_SPECIES` | `'human'` (`^MT-`, `^HB[^P]`, `^RP[SL]`) or `'mouse'` (`^mt-`, `^Hb[^p]`, `^Rp[sl]`); when omitted, defaults to human and warns if features look mouse-like. |
