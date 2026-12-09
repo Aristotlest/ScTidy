@@ -6076,7 +6076,8 @@
       "_registry",
       "_gene_registry",
       "_flag_masks",
-      "_copy_qc_metadata"
+      "_copy_qc_metadata",
+      "_qc_gene_names"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -7997,6 +7998,7 @@
       "_check_seurat_scale",
       "_lognorm_fused_kernel",
       "_seurat_log_normalize_source",
+      "_loess_warns_like_r",
       "_seurat_consensus_hvg",
       "_seurat_consensus_order",
       "_regression_design",
