@@ -4405,6 +4405,35 @@
     "internal_from_imports": {},
     "top_level_functions": {}
   },
+  "records": {
+    "public": {
+      "tidy_records": "data, path=None, *, keys=None"
+    },
+    "private": [
+      "_Absent",
+      "_uns_record",
+      "_record_sources",
+      "_own_sample",
+      "_path_parts",
+      "_keys",
+      "_lookup",
+      "_is_scalar",
+      "_scalar",
+      "_kind",
+      "_fields",
+      "_table_rows",
+      "_frame",
+      "_listing"
+    ],
+    "internal_from_imports": {
+      "sc_tidy_object": [
+        "sctidy_object"
+      ]
+    },
+    "top_level_functions": {
+      "tidy_records": "tidy_records(data, path=None, *, keys=None)"
+    }
+  },
   "reference_mapping_validation": {
     "public": {
       "apply_reference_mapping_rule": "predictions, *, rule",
@@ -7286,6 +7315,7 @@
         "constructor": null,
         "methods": {
           "pick_sub_dict": "self, keys, *, missing='error'",
+          "tidy_records": "self, path=None, *, keys=None",
           "write_h5ad": "self, directory, *, overwrite=False, **kwargs",
           "remove_doublets_scdblfinder": "self, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False",
           "remove_ambient_rna": "self, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False",
@@ -7307,6 +7337,9 @@
       ],
       "_species": [
         "DEFAULT_SPECIES"
+      ],
+      "records": [
+        "tidy_records"
       ],
       "sc_ambient_workflow": [
         "remove_ambient_rna"
@@ -7417,6 +7450,7 @@
           "apply_pseudotime_composition_bins": "self, *, binning, pseudotime_column, groupby, sample_column=None, group_order=None",
           "calculate_gene_score_correlation": "self, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'), source='X', groupby=None, sample_column=None, correlation_method='spearman', max_rank=1500, facet_column=None",
           "get_history": "self",
+          "tidy_records": "self, path=None, *, keys=None",
           "methods_text": "self",
           "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='scanpy', overwrite=False, inplace=False",
           "mark_low_expression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
@@ -7510,6 +7544,9 @@
       ],
       "plot_data": [
         "_make_plot_data"
+      ],
+      "records": [
+        "tidy_records"
       ],
       "sample_analysis": [
         "summarize_composition"

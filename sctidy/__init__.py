@@ -52,6 +52,8 @@ _LAZY_EXPORTS = {
     'run_samples_clustering': 'sctidy.sc_workflow',
     # Provenance
     'methods_text': 'sctidy.history',
+    'tidy_records': 'sctidy.records',
+    'summarize_cell_retention': 'sctidy.sc_qc_flags',
 }
 
 __all__ = ['__version__', *_LAZY_EXPORTS]

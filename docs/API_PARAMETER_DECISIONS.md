@@ -876,6 +876,14 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - `plot_mfuzz_fpc` (draws a parameter scan, not a result) and `plot_monocle2_gene_trends` (draws raw expression plus metadata, three inputs) stay functions.
 - The single-cell workflow chains end to end: `sctidy_dict.run_qc_report`, `sctidy_dict.run_samples_integration` and `sctidy_object.run_samples_clustering` delegate to the functions of the same name (results identical, checked on synthetic data: cluster labels and UMAP equal to the function form). README Quick start and Fig 1 show the chain; the `>>>` pipe is the optional form.
 
+## Step records as tables: `tidy_records` (2026-12-09, user approved)
+
+- Rule: `records.tidy_records(data, path=None, *, keys=None)` (core layer; also `sctidy_dict.tidy_records`, `sctidy_object.tidy_records`, top-level `st.tidy_records`) reads one record of `uns['sctidy']`, named by one dotted path, from every sample into one DataFrame. User choices: the name `tidy_records` (it reshapes stored records, like `tidy_cellphonedb_interactions`; `summarize_*` computes statistics and `summarise` aggregates `obs` rows); `sample_id` as the first column, not the index (as `summary_table` and `count`); one path per call.
+- Rule: the value at the path gives the rows: a dict of scalars one row per sample (lists, arrays, nested dicts only when named in `keys`); a dict of dicts one row per entry (`key` column); a DataFrame its rows, a non-default row index (cell barcodes) becoming the first column; a scalar one column. A field one sample lacks is NA; a sample without the record, a `keys` name no sample has and a list path raise. No per-step column lists are kept, so new steps need no change.
+- Rule: on a merged object the records kept per sample (`uns['sctidy']['samples']`, written by `run_samples_integration`) are read when any sample has the path's first part, else the merged object's own record (`cluster_columns`, `integration`) is read without `sample_id`. `path=None` lists the records (`path`, `kind`, `level`, `n_samples`).
+- Rule: read-only and not recorded (no `single_threaded`, like `get_history`), so reading records does not add steps to the history or Methods text.
+- Tables computed from `obs` (`count`, `summarise`, `summarize_composition`), tables a function returns (`run_qc_report()['summary_table']`), the history (`get_history`) and cell retention across steps (`summarize_cell_retention`, now also top-level) stay separate.
+
 ## FASTQ batches: find, compute, load (2026-12-09, user request)
 
 - Rule: `fastq_workflow.find_fastq_paths(fastq_directory, *, platform, pattern=None)` returns a `sctidy_dict` `{sample_id: fastq_dir}`, like `find_sample_paths` for matrices. The sample ID is the Illumina FASTQ prefix (`<sample>_S<n>_L<nnn>_R1/R2_<nnn>.fastq[.gz]`), not the folder name, because Cell Ranger and Space Ranger select files by `--sample`; the root and its direct subdirectories are scanned, I1/I2 reads are ignored, unpaired R1/R2 lanes and a sample found in two folders raise. `stereoseq` raises (SAW takes explicit `fastq_r1`/`fastq_r2` lists per sample).
@@ -1670,6 +1678,12 @@ No top-level public (non-underscore) functions.
 ### `r_object_bridge.py`
 
 No top-level public (non-underscore) functions.
+
+### `records.py`
+
+| Top-level function | All current parameters (status per parameter) |
+| --- | --- |
+| `records.tidy_records` | `data` [K], `path` [K], `*`, `keys` [K] |
 
 ### `reference_mapping_validation.py`
 

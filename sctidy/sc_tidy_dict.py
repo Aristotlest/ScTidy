@@ -3,7 +3,8 @@
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``isinstance(x, dict)`` keep working. It adds :meth:`sctidy_dict.pick_sub_dict` and, for a
 ``{sample_id: object}`` dict, :meth:`sctidy_dict.write_h5ad` and
-:meth:`sctidy_dict.remove_doublets_scdblfinder` and :meth:`sctidy_dict.remove_ambient_rna`.
+:meth:`sctidy_dict.remove_doublets_scdblfinder`, :meth:`sctidy_dict.remove_ambient_rna` and
+:meth:`sctidy_dict.tidy_records`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
@@ -65,6 +66,34 @@ class sctidy_dict(dict):
         if absent and missing == 'error':
             raise KeyError(f'keys not present: {absent!r}; available: {list(self)!r}')
         return sctidy_dict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
+
+    def tidy_records(self, path=None, *, keys=None):
+        """One step record of every sample as a table; see sctidy.records.tidy_records.
+
+        Parameters
+        ----------
+        path : default None
+            Dotted path of one record, e.g. ``'ambient_rna'``, ``'qc_filter.thresholds'``,
+            ``'scdblfinder.removal'``. ``None`` lists the available records instead: one row per
+            record and per dict/table inside it (entries such as history steps or cluster columns
+            are not expanded; registries and history last) with ``kind`` (``'fields'``,
+            ``'entries'``, ``'table'``, ``'value'`` or ``'list'``), ``level`` (``'sample'``, or
+            ``'object'`` for a record of a merged object itself) and ``n_samples`` (samples holding
+            it).
+        keys : default None
+            Optional list of field (or table column) names to keep, in that order; a name no sample
+            has raises. Naming a list or array field keeps it as one value per row.
+
+        Returns
+        -------
+        ``pandas.DataFrame`` as from ``tidy_records``, with a ``sample_id`` column.
+
+        Examples
+        --------
+        >>> rho = samples.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high'])
+        """
+        from sctidy.records import tidy_records
+        return tidy_records(self, path, keys=keys)
 
     def write_h5ad(self, directory, *, overwrite=False, **kwargs):
         """Writes a ``{key: object}`` dict to a directory: one ``.h5ad`` per key plus a manifest.

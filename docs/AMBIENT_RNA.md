@@ -319,8 +319,7 @@ samples = st.load_samples(st.find_sample_paths('data', platform='10x_chromium'),
                           platform='10x_chromium', min_cells=0)
 filtered = st.run_qc_report(st.remove_doublets_scdblfinder(samples))['obj_filtered']
 corrected = filtered.remove_ambient_rna('auto')  # or a dict / path template 'data/{sample}/outs/raw_feature_bc_matrix'
-for sample, obj in corrected.items():
-    print(sample, obj.uns['sctidy']['ambient_rna']['rho'])
+corrected.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high', 'low_support'])
 ```
 
 Synthetic check only (tests/test_sc_ambient_workflow.py, two samples with 6 cell

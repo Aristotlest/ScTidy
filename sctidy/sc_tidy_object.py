@@ -3928,6 +3928,36 @@ class sctidy_object:
         from sctidy.history import get_history
         return get_history(self)
 
+    def tidy_records(self, path=None, *, keys=None):
+        """One step record as a table; see sctidy.records.tidy_records.
+
+        On a merged object the records kept per sample give one row (or block) per sample.
+
+        Parameters
+        ----------
+        path : default None
+            Dotted path of one record, e.g. ``'ambient_rna'``, ``'qc_filter.thresholds'``,
+            ``'scdblfinder.removal'``. ``None`` lists the available records instead: one row per
+            record and per dict/table inside it (entries such as history steps or cluster columns
+            are not expanded; registries and history last) with ``kind`` (``'fields'``,
+            ``'entries'``, ``'table'``, ``'value'`` or ``'list'``), ``level`` (``'sample'``, or
+            ``'object'`` for a record of a merged object itself) and ``n_samples`` (samples holding
+            it).
+        keys : default None
+            Optional list of field (or table column) names to keep, in that order; a name no sample
+            has raises. Naming a list or array field keeps it as one value per row.
+
+        Returns
+        -------
+        ``pandas.DataFrame`` as from ``tidy_records``.
+
+        Examples
+        --------
+        >>> rho = obj.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high'])
+        """
+        from sctidy.records import tidy_records
+        return tidy_records(self, path, keys=keys)
+
     def methods_text(self):
         """English Methods text for the recorded history; see sctidy.history.methods_text.
 

@@ -3535,6 +3535,24 @@ Delegates to `sctidy.history.get_history`.
 history = obj.get_history()
 ```
 
+##### `sctidy_object.tidy_records`
+
+```python
+sctidy_object.tidy_records(path=None, *, keys=None)
+```
+
+One step record as a table; on a merged object the records kept per sample give one row (or block) per sample. See `tidy_records`.
+
+Delegates to `sctidy.records.tidy_records`.
+
+**Returns:** `pandas.DataFrame` as from `tidy_records`.
+
+**Example:**
+
+```python
+rho = obj.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high'])
+```
+
 ##### `sctidy_object.methods_text`
 
 ```python
@@ -3994,6 +4012,24 @@ results = sctidy_dict(plots=plots, thresholds=thresholds)
 ```python
 from sctidy.sc_tidy_dict import sctidy_dict
 plots = sctidy_dict(scatter=1, violin=2, density=3).pick_sub_dict(['violin', 'scatter'])
+```
+
+##### `sctidy_dict.tidy_records`
+
+```python
+sctidy_dict.tidy_records(path=None, *, keys=None)
+```
+
+One step record of every sample of a `{sample_id: object}` dict as one table, as `tidy_records(samples, ...)`.
+
+Delegates to `sctidy.records.tidy_records`.
+
+**Returns:** `pandas.DataFrame` as from `tidy_records`, with a `sample_id` column.
+
+**Example:**
+
+```python
+rho = samples.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high'])
 ```
 
 ##### `sctidy_dict.write_h5ad`
@@ -5507,6 +5543,33 @@ Composes an English Methods paragraph block with a References section from recor
 ```python
 from sctidy.history import methods_text
 text = methods_text(obj)
+```
+
+### `sctidy.records`
+
+Step records as tables. Every scTidy step writes what it did to `uns['sctidy'][<step>]` of each object it returns (`import`, `scdblfinder`, `qc_filter`, `ambient_rna`, `integration`, ...), and `run_samples_integration` keeps the records of every merged sample under `uns['sctidy']['samples'][sample_id]`. `tidy_records` reads one record, named by a dotted path, from every sample into one DataFrame with a `sample_id` column, so per-sample values stay reachable at any point of a method chain. Nothing is computed, the objects are not modified and the call is not added to the analysis history.
+
+#### `tidy_records`
+
+```python
+tidy_records(data, path=None, *, keys=None)
+```
+
+One step record of every sample as a table with a `sample_id` column. The value at `path` gives the rows: a dict of scalars is one row per sample (lists, arrays and nested dicts are left out unless named in `keys`); a dict of dicts is one row per entry with its name in `key`; a DataFrame keeps its rows (row labels that are not 0, 1, 2, ..., such as cell barcodes, become the first column); a scalar is one column named after the last path part. Samples are stacked in input order; a field one sample lacks is missing (NA) there. On a merged object a record kept per sample is read per sample (even when the merged object has a record of the same name, such as `history`); a record only the merged object has (`cluster_columns`, `integration`) is read once, without `sample_id`. A sample that lacks the record raises, naming the sample; a sample merged with no records at all is not kept under `samples` and so has no row.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | A `{sample_id: object}` dict (`sctidy_dict` or `dict`) of `sctidy_object`/AnnData, or one object (one sample, or a merged object from `run_samples_integration`). |
+| `path` | `None` | Dotted path of one record, e.g. `'ambient_rna'`, `'qc_filter.thresholds'`, `'scdblfinder.removal'`. `None` lists the available records instead: one row per record and per dict/table inside it (entries such as history steps or cluster columns are not expanded; registries and history last) with `kind` (`'fields'`, `'entries'`, `'table'`, `'value'` or `'list'`), `level` (`'sample'`, or `'object'` for a record of a merged object itself) and `n_samples` (samples holding it). |
+| `keys` | `None` | Optional list of field (or table column) names to keep, in that order; a name no sample has raises. Naming a list or array field keeps it as one value per row. |
+
+**Returns:** `pandas.DataFrame` with a `RangeIndex`: `sample_id` first (absent for a record of a merged object itself), then `key` for a dict of dicts, then the fields.
+
+**Example:**
+
+```python
+from sctidy.records import tidy_records
+rho = tidy_records(filtered, 'ambient_rna', keys=['rho', 'rho_low', 'rho_high', 'low_support'])
 ```
 
 ### `sctidy.pipeline`

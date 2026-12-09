@@ -493,6 +493,7 @@ Thin wrapper. `.adata` is the only native AnnData; `.meta`/`.features` are refer
 | `set_idents(column, *, levels=None, ordered=None, inplace=False)` | Converts/registers an obs categorical identity column; by default copies the full AnnData and returns a new wrapper; `inplace=True` modifies and returns itself |
 | `set_default_source(source, *, inplace=False)` | source must exist physically as X/raw/layer; missing registry entries are unknown and semantics are not inferred; by default an independent copy, inplace mode returns itself |
 | `get_history()` | Same as `history.get_history(obj)`: returns the analysis history as a pandas DataFrame (one row per step); read-only, does not record itself |
+| `tidy_records(path=None, *, keys=None)` | Same as `records.tidy_records(obj, ...)`: one step record from `uns['sctidy']` as a DataFrame (`sample_id` column; on a merged object the records kept per sample); read-only, does not record itself |
 | `methods_text()` | Same as `history.methods_text(obj)`: returns deterministic English Methods text as str; read-only, does not record itself |
 | `repr(obj)` / `_repr_html_()` | The first line stays `sctidy_object(cells=…, features=…)`, followed by compact lines for metadata, layers, reductions, clusters, sources, defaults and the last 3 history steps; HTML is an inline table after html.escape, with no external CSS/JS |
 
@@ -509,6 +510,14 @@ methods_text(data=None, *, session=False)
 ```
 
 Each successful outermost call of a `single_threaded` public entry point records one step (a facade is recorded once under the facade name; failures are not recorded). The step is written to `uns['sctidy']['history']` of the returned independent object (including objects in a returned dict), and to the input only when `inplace=True`. Non-inplace calls never modify the input, and DataFrame results are not changed. params stores only a data-free summary of non-default values; versions come from `importlib.metadata`; the history survives an h5ad round trip. `get_history` raises TypeError for anything that is not AnnData/sctidy_object; `set_history_recording` accepts only bool and returns the old value (a process-level switch, on by default); `methods_text` needs exactly one of `data` or `session=True`. See [ANALYSIS_HISTORY.md](ANALYSIS_HISTORY.md).
+
+### `records`
+
+```python
+tidy_records(data, path=None, *, keys=None)
+```
+
+Reads one step record (`uns['sctidy'][<step>]`, dotted path such as `'ambient_rna'` or `'qc_filter.thresholds'`) from every sample of a `{sample_id: object}` dict, one object, or the per-sample records of a merged object, into one DataFrame with a `sample_id` column. A dict of scalars gives one row per sample, a dict of dicts one row per entry (`key`), a table its rows; `path=None` lists the records. Also `sctidy_dict.tidy_records` and `sctidy_object.tidy_records`. Read-only; not recorded in the history.
 
 ### `object_io`
 

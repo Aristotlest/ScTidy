@@ -82,7 +82,7 @@ Two **optional** steps fit into this order:
 
 | After step | Optional step | Function | Input | Output |
 | --- | --- | --- | --- | --- |
-| 3 (QC) | Ambient RNA correction (SoupX) | `remove_ambient_rna` | QC-filtered cells with raw counts; the unfiltered droplets of the same run (`raw_feature_bc_matrix`, found automatically with `"auto"`) | corrected integer counts in `layers["counts"]`; the contamination fraction per sample in `uns["sctidy"]["ambient_rna"]` |
+| 3 (QC) | Ambient RNA correction (SoupX) | `remove_ambient_rna` | QC-filtered cells with raw counts; the unfiltered droplets of the same run (`raw_feature_bc_matrix`, found automatically with `"auto"`) | corrected integer counts in `layers["counts"]`; the contamination fraction per sample in `uns["sctidy"]["ambient_rna"]` (table: `tidy_records("ambient_rna")`) |
 | 5 (variable genes) | Cell-cycle correction | `score_cell_cycle`, then `scale_data(vars_to_regress=["S_Score", "G2M_Score"])` (both in `run_samples_integration(run_cell_cycle=True)`) | log-normalised counts; human gene symbols (for mouse, pass `s_genes` and `g2m_genes`) | `obs["S_Score"]`, `obs["G2M_Score"]`, `obs["Phase"]`; the two scores are regressed out of `layers["scaled"]` |
 
 ### Run it
@@ -128,6 +128,17 @@ Every method is also a function of the same name: `clustered.find_all_markers(..
 `"obj_filtered"` entry is the filtered samples. To keep the QC report, assign it first
 (`qc = samples.remove_doublets_scdblfinder().run_qc_report()`, with `samples` the
 `load_samples` result) and continue from `qc["obj_filtered"]`.
+
+**What each step did, per sample.** Every step writes a record into each
+sample (`uns["sctidy"][<step>]`); `tidy_records` reads one record from all
+samples into one table with a `sample_id` column, anywhere in the chain and
+also on the merged object after integration:
+
+```python
+filtered.tidy_records("ambient_rna", keys=["rho", "rho_low", "rho_high", "low_support"])
+clustered.tidy_records("qc_filter.thresholds")   # per-sample QC cut-offs, after merging
+clustered.tidy_records()                         # list the available records
+```
 
 **One sample or many.** The calls are the same. With several samples, cell
 names become `<sample>_<barcode>`, the genes are the union over samples (zero

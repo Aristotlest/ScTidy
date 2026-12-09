@@ -112,6 +112,7 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `saveRDS(obj, "obj.rds")` / `readRDS` | `obj.write_h5ad("obj.h5ad")` / `st.read_sc_object("obj.h5ad")` | the history travels in the file |
 | `saveRDS(obj.list, ...)` for a list of samples | `samples.write_h5ad("dir")` / `st.read_h5ad_dict("dir")` | one `.h5ad` per sample in `dir`, plus `sctidy_dict.json` |
 | `save(a, b, file = "x.RData")` / `load("x.RData")` | `st.save_session({"a": a, "b": b}, "x.session.gz")` / `s = st.load_session("x.session.gz")` | returns the object: assign it; same environment and own files only |
+| `sapply(objs, function(o) o@misc$soupx_rho)` (per-sample values by hand) | `filtered.tidy_records("ambient_rna", keys=["rho"])` | one step record of every sample, `sample_id` column |
 | `sessionInfo()` + Methods by hand | `st.methods_text(session=True)` | every recorded call, with versions and references |
 
 The modules behind these names sit in five layers (see

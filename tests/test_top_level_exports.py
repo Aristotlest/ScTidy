@@ -41,6 +41,8 @@ MAINLINE = {
     'run_samples_integration': 'sctidy.sc_workflow',
     'run_samples_clustering': 'sctidy.sc_workflow',
     'methods_text': 'sctidy.history',
+    'tidy_records': 'sctidy.records',
+    'summarize_cell_retention': 'sctidy.sc_qc_flags',
     'read_h5ad_dict': 'sctidy.object_io',
     'remove_ambient_rna': 'sctidy.sc_ambient_workflow',
     'save_session': 'sctidy.session_io',
