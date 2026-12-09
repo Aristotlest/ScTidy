@@ -109,6 +109,40 @@ def test_interaction_order_does_not_change_scores_or_mutate_resource():
     pd.testing.assert_frame_equal(r, before)
 
 
+def test_permuted_group_averages_are_computed_once_per_permutation(monkeypatch):
+    rows = [dict(interaction_id=f"i{k}", ligand="L", receptor="R", ligand_subunits="",
+                 receptor_subunits="", agonist="", antagonist="", co_A_receptor="",
+                 co_I_receptor="", pathway_name="P") for k in range(5)]
+    rng = np.random.default_rng(3)
+    a = registered_adata(rng.random((6, 10)), groups=("g1", "g1", "g1", "g2", "g2", "g2"))
+    kwargs = dict(source="X", groupby="group", species="human", resource=resource(rows),
+                  n_boot=4, random_seed=2)
+    calls = []
+    original = cc._group_average
+    monkeypatch.setattr(cc, "_group_average", lambda *args: calls.append(1) or original(*args))
+    got = cc.infer_cellchat_communication(a, **kwargs)
+    # One observed aggregation plus one per permutation, shared by all interactions.
+    assert len(calls) == 1 + 4
+    labels = a.obs["group"].to_numpy()
+    groups = sorted(set(labels))
+    x = a.X / a.X.max()
+    stream = np.random.default_rng(2)
+    perms = np.column_stack([stream.permutation(6) for _ in range(4)])
+    avg = original(x, labels, groups, "triMean")
+    fraction = np.array([3, 3]) / 6
+    weight = np.outer(fraction, fraction)
+    genes = {g: i for i, g in enumerate(GENES)}
+    row = cc.validate_resource(resource(rows)).iloc[0]
+    obs = cc._score(avg, row, {"L": genes["L"], "R": genes["R"]}, 0.5, 1) * weight
+    hits = sum(cc._score(original(x, labels[perms[:, b]], groups, "triMean"), row,
+                         {"L": genes["L"], "R": genes["R"]}, 0.5, 1) * weight > obs
+               for b in range(4))
+    table = got["interactions"].query("interaction_id == 'i0'").set_index(["source", "target"])
+    for si, s in enumerate(groups):
+        for ti, t in enumerate(groups):
+            assert table.loc[(s, t), "p_value"] == (1.0 if obs[si, ti] == 0 else hits[si, ti] / 4)
+
+
 def test_integer_normalized_matrix_and_custom_resource_index():
     rows = [dict(interaction_id="x", ligand="L", receptor="R", pathway_name="Path")]
     a = registered_adata(np.array([[1] * 10, [2] * 10, [3] * 10, [4] * 10], dtype=int))

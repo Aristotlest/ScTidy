@@ -248,7 +248,7 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
     budget = float(memory_budget_mb) * 2**20
     nlr, npw = len(r), r.pathway_name.nunique()
     pair_count = ng * ng
-    array_bytes = (4 * nc * len(cols) * 8 + 2 * ng * len(cols) * 8
+    array_bytes = (4 * nc * len(cols) * 8 + (1 + int(n_boot)) * ng * len(cols) * 8
                    + 2 * nc * int(n_boot) * np.dtype(np.intp).itemsize
                    + 2 * pair_count * nlr * 8 + 12 * pair_count * 8)
     # Python row dictionaries, scalar objects, DataFrames, indices, masks,
@@ -267,6 +267,9 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
     sub /= full_max
     local = {g:i for i,g in enumerate(sorted(needed))}; avg = _group_average(sub, labels, groups, aggregator)
     rng = np.random.default_rng(random_seed); permutations = np.column_stack([rng.permutation(nc) for _ in range(int(n_boot))])
+    # Permuted group averages do not depend on the interaction: compute each once
+    # (as CellChat does), not once per interaction.
+    boots = [_group_average(sub, labels[permutations[:, b]], groups, aggregator) for b in range(int(n_boot))]
     prob = np.empty((ng, ng, len(r)), float); pval = np.ones_like(prob)
     for i, (_, row) in enumerate(r.iterrows()):
         obs = _score(avg, row, local, kh, hill_n)
@@ -274,8 +277,7 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
             obs = obs * np.outer(population_fraction, population_fraction)
         prob[:, :, i] = obs
         hits = np.zeros((ng, ng), dtype=np.int64)
-        for b in range(int(n_boot)):
-            boot = _group_average(sub, labels[permutations[:, b]], groups, aggregator)
+        for boot in boots:
             permutation_score = _score(boot, row, local, kh, hill_n)
             if population_size:
                 permutation_score = permutation_score * np.outer(population_fraction, population_fraction)
