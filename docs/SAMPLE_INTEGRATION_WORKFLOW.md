@@ -66,8 +66,9 @@ and fewer than two remaining raise, as in R. The resolution grid is built from
 `resolutions=` gives an explicit list instead.
 
 `cluster_method` selects the Seurat `FindClusters` algorithm: `'louvain'` (default, algorithm 1, as in
-the R script), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4, Seurat `RunLeiden` with
-leidenbase; needs leidenalg). Label columns use the `find_clusters(method='seurat')` names
+the R script), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4, Seurat `RunLeiden`;
+`leiden_method='igraph'` by default, weighted SNN, columns `seurat_leiden_igraph_res_<r>`, or
+`'leidenbase'`, Seurat's own default, which needs leidenalg). Label columns use the `find_clusters(method='seurat')` names
 `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>` (e.g. `seurat_louvain_res_0_5`) rather than R
 `RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
 identity is stored as the scTidy default (`uns['sctidy']['defaults']['idents']`, see

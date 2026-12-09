@@ -565,6 +565,9 @@ LOUVAIN_VTRAAG = ('Cells were clustered with the Scanpy default Louvain flavour,
 SNN_CLUSTERS_LEIDEN = ('Cells were clustered on the shared-nearest-neighbour graph with a port of '
                        'Seurat FindClusters Leiden, run with leidenalg on the unweighted graph',
                        ('leidenalg',), SEURAT)
+SNN_CLUSTERS_LEIDEN_IGRAPH = ('Cells were clustered on the weighted shared-nearest-neighbour graph '
+                              'with a port of Seurat FindClusters Leiden (leiden_method igraph), '
+                              'igraph Leiden optimising modularity', ('igraph',), SEURAT)
 # run_samples_clustering(method='scanpy'): sc_clustering._run_clustering route.
 _SCANPY_ROUTE = {'leiden': ('the Leiden algorithm', ('scanpy', 'igraph', 'umap-learn')),
                  'leiden_leidenalg': ('the Leiden algorithm (leidenalg, the Scanpy default flavour)',
@@ -574,7 +577,8 @@ _SCANPY_ROUTE = {'leiden': ('the Leiden algorithm', ('scanpy', 'igraph', 'umap-l
                  'louvain_vtraag': ('the Louvain algorithm of the louvain package (the Scanpy '
                                     'default vtraag flavour)', ('scanpy', 'louvain', 'umap-learn'))}
 _SEURAT_ROUTE = {'louvain_mlr': 'Louvain with multilevel refinement', 'slm': 'SLM',
-                 'leiden': 'Leiden, with leidenalg'}
+                 'leiden': 'Leiden, with leidenalg on the unweighted graph',
+                 'leiden_igraph': 'Leiden, with igraph on the weighted graph'}
 
 
 def _samples_clustering(params):
@@ -583,11 +587,14 @@ def _samples_clustering(params):
         what, packages = _SCANPY_ROUTE.get(method, _SCANPY_ROUTE['leiden'])
         return (f'Cells were clustered on a Scanpy k-nearest-neighbour graph with {what} over a '
                 'grid of resolutions, and a UMAP embedding was computed with Scanpy', packages, ())
+    if method == 'leiden' and params.get('leiden_method') in (None, 'igraph'):
+        method = 'leiden_igraph'
     if method in _SEURAT_ROUTE:
         return ('Cells were clustered with ports of Seurat FindNeighbors (shared-nearest-neighbour '
                 f'graph) and FindClusters ({_SEURAT_ROUTE[method]}, over a grid of resolutions), and '
                 'a UMAP embedding was computed following Seurat RunUMAP',
-                ('umap-learn', 'leidenalg') if method == 'leiden' else ('umap-learn',), SEURAT)
+                ('umap-learn', 'leidenalg') if method == 'leiden'
+                else ('umap-learn', 'igraph') if method == 'leiden_igraph' else ('umap-learn',), SEURAT)
     return None
 
 
@@ -613,6 +620,8 @@ def _flavour_template(category, params):
     if category == 'leiden' and params.get('cluster_method') == 'leiden_leidenalg':
         return LEIDEN_LEIDENALG
     if category == 'snn_clusters' and params.get('cluster_method') == 'leiden':
+        if params.get('leiden_method') in (None, 'igraph'):
+            return SNN_CLUSTERS_LEIDEN_IGRAPH
         return SNN_CLUSTERS_LEIDEN
     if category == 'samples_clustering':
         return _samples_clustering(params)

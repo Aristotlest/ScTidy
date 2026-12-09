@@ -2132,7 +2132,7 @@ fig = obj.plot_qc_overview()
 ##### `sctidy_object.run_samples_clustering`
 
 ```python
-sctidy_object.run_samples_clustering(*, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)
+sctidy_object.run_samples_clustering(*, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
 Neighbour graph, clustering at a grid of resolutions and UMAP of this object, as the Seurat workflow (`FindNeighbors`, `FindClusters`, `RunUMAP`).
@@ -3776,10 +3776,10 @@ obj = obj.build_neighbors(method='seurat', reduction='pca', dims=30)
 ##### `sctidy_object.find_clusters`
 
 ```python
-sctidy_object.find_clusters(*, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)
+sctidy_object.find_clusters(*, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
-`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden` with its default `leidenbase`: leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. The last column becomes the active identity (Seurat `FindClusters`). Single-cell data only.
+`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` (default here) igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. The last column becomes the active identity (Seurat `FindClusters`). Single-cell data only.
 
 Delegates to `sctidy.dimensionality.find_clusters`.
 
@@ -3795,6 +3795,7 @@ Delegates to `sctidy.dimensionality.find_clusters`.
 | `n_start` | `None` | `method='seurat'` only: random starts (Seurat `n.start`); `None` uses 10. |
 | `n_iter` | `None` | `method='seurat'` only: iterations per start (Seurat `n.iter`); `None` uses 10. |
 | `group_singletons` | `None` | `method='seurat'` only: merge single-cell clusters into the most connected cluster (`None`, Seurat default) or, if False, label them `'singleton'`. |
+| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (`None`; weighted SNN, needs igraph) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg). |
 | `overwrite` | `False` | Allow replacing existing columns with the same name. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -7321,10 +7322,10 @@ adata = run_scanpy_umap(adata, neighbors_key='neighbors', min_dist=0.3)
 #### `find_clusters`
 
 ```python
-find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, overwrite=False, inplace=False)
+find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
-`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden` with its default `leidenbase`: leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. Single-cell data only.
+`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` (default here) igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. Single-cell data only.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -7339,6 +7340,7 @@ find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, res
 | `n_start` | `None` | `method='seurat'` only: random starts (Seurat `n.start`); `None` uses 10. |
 | `n_iter` | `None` | `method='seurat'` only: iterations per start (Seurat `n.iter`); `None` uses 10. |
 | `group_singletons` | `None` | `method='seurat'` only: merge single-cell clusters into the most connected cluster (`None`, Seurat default) or, if False, label them `'singleton'`. |
+| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (`None`; weighted SNN, needs igraph) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg). |
 | `overwrite` | `False` | Allow replacing existing columns with the same name. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -7604,7 +7606,7 @@ integrated = run_samples_integration(cleaned, source='layer:counts')
 #### `run_samples_clustering`
 
 ```python
-run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, overwrite=False, inplace=False)
+run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
 Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_neighbors(method='seurat')`, `n_neighbors=min(20, n_cells - 1)`), `FindClusters` (`find_clusters(method='seurat')`; `cluster_method` `'louvain'` by default, or `'louvain_mlr'`, `'slm'`, `'leiden'`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>`. `method='scanpy'`: the one-step scanpy route on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; `cluster_method` `'leiden'` (igraph) by default, or `'leiden_leidenalg'`, `'louvain'` (igraph multilevel), `'louvain_vtraag'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. Both routes use `random_seed=42`; for other graph or UMAP keys call `build_neighbors`, `find_clusters` and `run_scanpy_umap` directly. Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `sctidy_object.set_idents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
@@ -7625,7 +7627,8 @@ Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of
 | `umap_min_dist` | `None` | Positive UMAP `min_dist`; `None` uses 0.3 (`'seurat'`) or 0.5 (`'scanpy'`). |
 | `n_neighbors` | `None` | `method='scanpy'` only: integer in [2, n_cells-1]; `None` uses `min(15, n_cells - 1)`. |
 | `spread` | `None` | `method='scanpy'` only: positive UMAP spread (>= `umap_min_dist`); `None` uses 1.0. |
-| `cluster_method` | `None` | Clustering algorithm; `None` uses the route default. `method='seurat'`: `'louvain'` (default), `'louvain_mlr'`, `'slm'` or `'leiden'` (Seurat algorithms 1-4; Leiden needs leidenalg). `method='scanpy'`: `'leiden'` (default), `'leiden_leidenalg'`, `'louvain'` or `'louvain_vtraag'` (the last needs the `louvain` package). |
+| `cluster_method` | `None` | Clustering algorithm; `None` uses the route default. `method='seurat'`: `'louvain'` (default), `'louvain_mlr'`, `'slm'` or `'leiden'` (Seurat algorithms 1-4). `method='scanpy'`: `'leiden'` (default), `'leiden_leidenalg'`, `'louvain'` or `'louvain_vtraag'` (the last needs the `louvain` package). |
+| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (`None`; weighted SNN, columns `seurat_leiden_igraph_res_<r>`) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg). |
 | `overwrite` | `False` | Bool; allow replacing existing graphs, label columns and UMAP of an earlier run. |
 | `inplace` | `False` | Bool; modify and return `data`. |
 

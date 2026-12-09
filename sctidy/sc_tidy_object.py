@@ -4302,7 +4302,8 @@ class sctidy_object:
     @single_threaded
     def find_clusters(self, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None,
                       random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
-                      n_iter=None, group_singletons=None, overwrite=False, inplace=False):
+                      n_iter=None, group_singletons=None, leiden_method=None, overwrite=False,
+                      inplace=False):
         """Graph clustering at one or more resolutions: Scanpy Leiden/Louvain
         (``method='scanpy'``) or the port of Seurat ``FindClusters`` (``method='seurat'``; labels
         equal Seurat's for the same SNN graph and seed). Columns are
@@ -4344,6 +4345,10 @@ class sctidy_object:
         group_singletons : default None
             ``method='seurat'`` only: merge single-cell clusters into the most connected cluster
             (``None``, Seurat default) or, if False, label them ``'singleton'``.
+        leiden_method : default None
+            ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
+            ``'igraph'`` (``None``; weighted SNN, needs igraph) or ``'leidenbase'`` (Seurat's
+            default; unweighted, needs leidenalg).
         overwrite : default False
             Allow replacing existing columns with the same name.
         inplace : default False
@@ -4363,7 +4368,7 @@ class sctidy_object:
             graph_key=graph_key, resolutions=resolutions, random_seed=random_seed,
             cluster_prefix=cluster_prefix, modularity_function=modularity_function,
             n_start=n_start, n_iter=n_iter, group_singletons=group_singletons,
-            overwrite=overwrite, inplace=inplace)
+            leiden_method=leiden_method, overwrite=overwrite, inplace=inplace)
         target = self if inplace else result
         root = target.adata.uns['sctidy']
         if method == 'seurat':
@@ -4794,7 +4799,8 @@ class sctidy_object:
                                resolutions=None, resolution_start=0.1, resolution_end=0.9,
                                resolution_step=0.1, random_seed=42, cluster_prefix=None,
                                default_resolution=None, umap_min_dist=None, n_neighbors=None,
-                               spread=None, cluster_method=None, overwrite=False, inplace=False):
+                               spread=None, cluster_method=None, leiden_method=None, overwrite=False,
+                               inplace=False):
         """Neighbour graph, clustering at a grid of resolutions and UMAP, as the Seurat workflow
         (``FindNeighbors``, ``FindClusters``, ``RunUMAP``); one label column per resolution.
 
@@ -4836,9 +4842,12 @@ class sctidy_object:
         cluster_method : default None
             Clustering algorithm; ``None`` uses the route default. ``method='seurat'``:
             ``'louvain'`` (default), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'`` (Seurat
-            algorithms 1-4; Leiden needs leidenalg). ``method='scanpy'``: ``'leiden'`` (default),
-            ``'leiden_leidenalg'``, ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the
-            ``louvain`` package).
+            algorithms 1-4). ``method='scanpy'``: ``'leiden'`` (default), ``'leiden_leidenalg'``,
+            ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the ``louvain`` package).
+        leiden_method : default None
+            ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
+            ``'igraph'`` (``None``; weighted SNN, columns ``seurat_leiden_igraph_res_<r>``) or
+            ``'leidenbase'`` (Seurat's default; unweighted, needs leidenalg).
         overwrite : default False
             Bool; allow replacing existing graphs, label columns and UMAP of an earlier run.
         inplace : default False
@@ -4860,7 +4869,8 @@ class sctidy_object:
             resolution_step=resolution_step, random_seed=random_seed,
             cluster_prefix=cluster_prefix, default_resolution=default_resolution,
             umap_min_dist=umap_min_dist, n_neighbors=n_neighbors, spread=spread,
-            cluster_method=cluster_method, overwrite=overwrite, inplace=inplace)
+            cluster_method=cluster_method, leiden_method=leiden_method, overwrite=overwrite,
+            inplace=inplace)
         return self if inplace else result
 
     @single_threaded

@@ -1099,7 +1099,8 @@ def build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=
 @single_threaded
 def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None,
                   random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
-                  n_iter=None, group_singletons=None, overwrite=False, inplace=False):
+                  n_iter=None, group_singletons=None, leiden_method=None, overwrite=False,
+                  inplace=False):
     """Graph clustering at one or more resolutions, Scanpy or Seurat route; no annotation.
 
     ``method='scanpy'`` runs the Scanpy partition on a ``build_neighbors(method='scanpy')``
@@ -1112,12 +1113,17 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     ``build_neighbors(method='seurat')`` SNN graph: ``cluster_method`` ``'louvain'``
     (default, algorithm 1), ``'louvain_mlr'`` (2), ``'slm'`` (3) — an exact port of
     Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and
-    seed — or ``'leiden'`` (4, Seurat ``RunLeiden`` default ``leidenbase``: leidenalg
-    on the directed, unweighted graph), followed by ``GroupSingletons``.
+    seed — or ``'leiden'`` (4, Seurat ``RunLeiden``), followed by ``GroupSingletons``.
+    Seurat Leiden runs with ``leiden_method='igraph'`` (default here): igraph
+    ``cluster_leiden`` on the weighted undirected SNN graph, replaying R's random
+    stream, so labels equal Seurat ``FindClusters(algorithm = 4, leiden_method =
+    "igraph")`` for the same graph and seed; ``'leidenbase'`` (Seurat's own default)
+    runs leidenalg on the directed, unweighted graph.
 
     One categorical obs column per resolution, named
     ``[<cluster_prefix>_]<method>_<cluster_method>_res_<r>`` (``r`` from
-    ``_api_utils.format_resolution``: 0.8 -> ``seurat_louvain_res_0_8``). An
+    ``_api_utils.format_resolution``: 0.8 -> ``seurat_louvain_res_0_8``); Seurat
+    Leiden with ``leiden_method='igraph'`` gives ``seurat_leiden_igraph_res_<r>``. An
     existing column of the same name raises unless ``overwrite=True``. A Seurat
     graph not recorded as SNN by ``build_neighbors`` (for example its ``_nn`` kNN
     graph) is clustered as given with a warning. Arguments of one route only
@@ -1158,6 +1164,10 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     group_singletons : default None
         ``method='seurat'`` only: merge single-cell clusters into the most connected cluster
         (``None``, Seurat default) or, if False, label them ``'singleton'``.
+    leiden_method : default None
+        ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
+        ``'igraph'`` (``None``; weighted SNN, needs igraph) or ``'leidenbase'`` (Seurat's default;
+        unweighted, needs leidenalg).
     overwrite : default False
         Allow replacing existing columns with the same name.
     inplace : default False
@@ -1182,7 +1192,8 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     resolutions = default_resolution if resolutions is None else resolutions
     if method == 'scanpy':
         _route_only('find_clusters', 'seurat', modularity_function=modularity_function,
-                    n_start=n_start, n_iter=n_iter, group_singletons=group_singletons)
+                    n_start=n_start, n_iter=n_iter, group_singletons=group_singletons,
+                    leiden_method=leiden_method)
         if isinstance(resolutions, numbers.Real) and not isinstance(resolutions, (bool, np.bool_)):
             resolutions = [resolutions]
         return _cluster_scanpy_resolutions(data, neighbors_key=graph_key, resolutions=resolutions,
@@ -1195,6 +1206,8 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     if not isinstance(cluster_method, str) or cluster_method not in algorithms:
         raise ValueError(f"find_clusters: method='seurat' cluster_method must be one of "
                          f"{list(algorithms)}, not {cluster_method!r}")
+    if leiden_method is not None and cluster_method != 'leiden':
+        raise ValueError("find_clusters: leiden_method applies to cluster_method='leiden' only")
     return _find_snn_clusters(
         data, graph_key=graph_key, resolutions=resolutions,
         algorithm=algorithms[cluster_method],
@@ -1202,6 +1215,7 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
         n_start=10 if n_start is None else n_start, n_iter=10 if n_iter is None else n_iter,
         random_seed=random_seed,
         group_singletons=True if group_singletons is None else group_singletons,
+        leiden_method='igraph' if leiden_method is None else leiden_method,
         cluster_prefix=cluster_prefix, overwrite=overwrite, inplace=inplace)
 
 

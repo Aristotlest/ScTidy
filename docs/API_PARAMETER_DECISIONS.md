@@ -786,6 +786,24 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   imports it under a minimal stand-in that is removed afterwards instead of pinning an older
   setuptools.
 
+### `leiden_method` for Seurat-route Leiden (2026-12-10, user request)
+
+- `find_clusters`, `sctidy_object.find_clusters`, `run_samples_clustering` and its object method take
+  `leiden_method` (Seurat's own argument name), valid only with `method='seurat'` and
+  `cluster_method='leiden'`; any other use raises. `'igraph'` (default for `None`) ports Seurat's
+  `RunLeiden(leiden_method = "igraph")`: igraph `cluster_leiden` on the weighted undirected SNN graph,
+  modularity objective. `'leidenbase'` keeps the previous unweighted leidenalg port (Seurat's
+  default). Columns: `seurat_leiden_igraph_res_<r>` for igraph, `seurat_leiden_res_<r>` unchanged for
+  leidenbase, so results of the two never share a name.
+- Labels equal Seurat's for the same graph and seed: python-igraph is given a generator replaying R's
+  `set.seed` stream as R igraph consumes it (R igraph: 30-bit `get()` = `unif_rand() * 2^30`, two
+  draws per 32-bit integer; python-igraph: 32-bit `getrandbits`). The igraph C sources of the two
+  bindings (R igraph 2.3.4 / C core 0.10.17, python-igraph 0.11.9 / 0.10.16) have identical
+  `random.c` and shuffle code, and Leiden differs only for `n_iterations < 0`, which Seurat does not
+  use. Checked on the oracle fixture (6 cases x 2 datasets) and on PBMC3k (4 seeds x 3 resolutions).
+- `cluster_method=None` still means Louvain on the Seurat route in this step; the route default is
+  revisited together with the workflow profiles.
+
 ### `remove_ambient_rna` on a `sctidy_dict` (2026-12-08, user request)
 
 - Rule: `remove_ambient_rna(data, raw, ...)` (new module `sctidy.sc_ambient_workflow`, top-level `st.remove_ambient_rna`) replaces the helper defined in README quick start 3. It accepts one object or a `{sample_id: object}` mapping and processes every sample separately (one profile and one `rho` per sample), returning a `sctidy_dict` in input order. It only composes `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` and the quick clustering of the README (Seurat LogNormalize, 2000 Seurat HVGs, `max_value=10` scaling, 30 PCs, SNN, Louvain 0.5); the clean-room module is unchanged.
@@ -1484,7 +1502,7 @@ No top-level public (non-underscore) functions.
 | `dimensionality.run_pca` | `data` [R], `*`, `source` [B], `n_comps` [U], `mask_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.build_neighbors` | `data` [R], `*`, `method` [K], `reduction` [R], `dims` [K], `n_neighbors` [K], `key_added` [K], `prune_snn` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_scanpy_umap` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `min_dist` [K], `spread` [K], `n_components` [U], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.find_clusters` | `data` [R], `*`, `method` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `overwrite` [B], `inplace` [B] |
+| `dimensionality.find_clusters` | `data` [R], `*`, `method` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `leiden_method` [K] (added 2026-12-10), `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_diffusion_map` | `data` [R], `*`, `source` [B], `mask_var` [K], `n_comps` [U], `metric` [K], `distance_matrix` [K], `weight_by_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 
 ### `emt_scoring.py`

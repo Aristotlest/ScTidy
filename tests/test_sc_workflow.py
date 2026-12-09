@@ -463,28 +463,35 @@ def test_scanpy_route_dims_warning_and_methods_text():
     assert 'ports of Seurat FindNeighbors' in methods_text(seurat)
 
 
-@pytest.mark.parametrize('cluster_method, algorithm', [('louvain_mlr', 2), ('slm', 3), ('leiden', 4)])
-def test_seurat_route_cluster_methods_equal_find_clusters(cluster_method, algorithm):
-    if algorithm == 4:
+@pytest.mark.parametrize('cluster_method, algorithm, leiden_method',
+                         [('louvain_mlr', 2, None), ('slm', 3, None), ('leiden', 4, None),
+                          ('leiden', 4, 'leidenbase')])
+def test_seurat_route_cluster_methods_equal_find_clusters(cluster_method, algorithm, leiden_method):
+    if leiden_method == 'leidenbase':
         pytest.importorskip('leidenalg')
     from sctidy.history import methods_text
     from sctidy.dimensionality import build_neighbors, find_clusters
     a = _scanpy_input(per=40)
     got = _quiet_clustering(a, dims=10, resolutions=[0.5, 1.0], random_seed=7,
-                            cluster_method=cluster_method)
+                            cluster_method=cluster_method, leiden_method=leiden_method)
     b = build_neighbors(a, method='seurat', reduction='pca_harmony', dims=10, n_neighbors=min(20, a.n_obs - 1))
     b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.5, 1.0],
-                      cluster_method=cluster_method, random_seed=7)
-    columns = [f'seurat_{cluster_method}_res_0_5', f'seurat_{cluster_method}_res_1_0']
+                      cluster_method=cluster_method, leiden_method=leiden_method, random_seed=7)
+    token = 'leiden_igraph' if cluster_method == 'leiden' and leiden_method is None else cluster_method
+    columns = [f'seurat_{token}_res_0_5', f'seurat_{token}_res_1_0']
     for column in columns:
         pd.testing.assert_series_equal(got.obs[column], b.obs[column])
     assert 'seurat_louvain_res_0_5' not in got.obs
     record = got.uns['sctidy']['workflows']['run_samples_clustering']
     assert record['algorithm'] == cluster_method and record['cluster_columns'] == columns
+    assert record['leiden_method'] == ('not_applicable' if cluster_method != 'leiden'
+                                       else leiden_method or 'igraph')
     assert got.uns['sctidy']['defaults']['idents'] == columns[-1]
-    assert got.uns['sctidy']['cluster_columns'][columns[0]]['algorithm'] == cluster_method
-    if cluster_method == 'leiden':
-        assert 'FindClusters (Leiden, with leidenalg' in methods_text(got)
+    assert got.uns['sctidy']['cluster_columns'][columns[0]]['algorithm'] == token
+    if leiden_method == 'leidenbase':
+        assert 'FindClusters (Leiden, with leidenalg on the unweighted graph' in methods_text(got)
+    elif cluster_method == 'leiden':
+        assert 'FindClusters (Leiden, with igraph on the weighted graph' in methods_text(got)
 
 
 @pytest.mark.parametrize('cluster_method, backend', [('leiden_leidenalg', 'leidenalg'),
@@ -515,3 +522,15 @@ def test_old_name_is_gone():
     assert not hasattr(workflow, 'run_seurat_clustering')
     with pytest.raises(AttributeError):
         sctidy.run_seurat_clustering
+
+
+def test_leiden_method_argument_checks():
+    a = _scanpy_input(per=10)
+    with pytest.raises(ValueError, match="cluster_method='leiden' only"):
+        run_samples_clustering(a, dims=10, resolutions=[0.5], leiden_method='igraph')
+    with pytest.raises(ValueError, match='leiden_method must be'):
+        run_samples_clustering(a, dims=10, resolutions=[0.5], cluster_method='leiden',
+                               leiden_method='walktrap')
+    with pytest.raises(ValueError, match="method='seurat' only"):
+        run_samples_clustering(a, method='scanpy', dims=10, resolutions=[0.5],
+                               leiden_method='igraph')

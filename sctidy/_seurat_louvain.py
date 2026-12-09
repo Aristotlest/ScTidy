@@ -442,6 +442,86 @@ def run_leiden(snn, *, resolution=0.8, n_iter=10, random_seed=0):
     return np.asarray(partition.membership, dtype=np.int64) + 1, float(partition.quality())
 
 
+class _RIgraphRandom:
+    """python-igraph random generator that replays R igraph's draws after ``set.seed(seed)``.
+
+    R igraph (``rrandom.c``) declares a 30-bit generator whose ``get()`` is
+    ``unif_rand() * 2^30`` and whose ``get_real()`` is ``unif_rand()``;
+    python-igraph declares a 32-bit one calling ``getrandbits(32)`` and
+    ``random()``. The igraph C core assembles a 32-bit draw from two 30-bit
+    ``get()`` calls (``igraph_i_rng_get_random_bits``), so ``getrandbits(32)``
+    returns that assembly and both bindings consume the same R stream. The
+    Leiden code only draws bounded integers (shuffles) and unit reals.
+    """
+
+    def __init__(self, seed):
+        from sctidy._r_random import _RUnif
+        self._unif = _RUnif(seed)
+
+    def _get30(self):
+        return int(self._unif() * 0x40000000)
+
+    def getrandbits(self, k):
+        if k != 32:
+            raise RuntimeError(f'R igraph stream: unexpected getrandbits({k})')
+        return ((self._get30() << 2) + (self._get30() >> 28)) & 0xFFFFFFFF
+
+    def random(self):
+        return float(self._unif())
+
+    def randint(self, a, b):
+        raise RuntimeError('R igraph stream: randint is not used by Leiden')
+
+    def gauss(self, mu, sigma):
+        raise RuntimeError('R igraph stream: gauss is not used by Leiden')
+
+
+def leiden_igraph_graph(snn):
+    """Seurat ``BuildLeidenGraph(leiden_method='igraph')``: (igraph.Graph, edge weights).
+
+    ``graph_from_adjacency_matrix(snn, weighted=TRUE, diag=FALSE, mode='lower')``:
+    undirected, one edge per stored strict-lower-triangle entry in column-major
+    order (the edge order fixes igraph's adjacency order and hence the labels).
+    """
+    import igraph as ig
+    low = sparse.tril(sparse.csc_matrix(snn, dtype=np.float64), k=-1).tocsc()
+    low.sort_indices()
+    cols = np.repeat(np.arange(low.shape[1]), np.diff(low.indptr))
+    graph = ig.Graph(n=low.shape[0], edges=np.column_stack([low.indices, cols]).tolist(),
+                     directed=False)
+    return graph, np.asarray(low.data, dtype=np.float64)
+
+
+def run_leiden_igraph(graph, weights, *, resolution=0.8, n_iter=10, random_seed=0):
+    """Seurat ``RunLeiden(leiden_method='igraph')``: 1-based labels ordered by size, quality.
+
+    igraph ``cluster_leiden`` on the weighted undirected SNN graph from
+    :func:`leiden_igraph_graph` (modularity objective: node weights are the
+    strengths and the resolution is divided by their sum; ``beta=0.01``;
+    ``n_iter`` iterations), drawing from R's stream after ``set.seed(seed)``
+    (``random_seed`` <= 0 becomes 1, as in Seurat). Clusters are renumbered by
+    decreasing size, ties in ``table()`` order of the character labels, as
+    ``RunLeiden`` does. Labels equal Seurat 6.0.1 / igraph 2.3.4 for the same graph
+    and seed. igraph's process-wide generator is restored afterwards.
+    """
+    import random
+    import igraph as ig
+    seed = 1 if random_seed <= 0 else int(random_seed)
+    ig.set_random_number_generator(_RIgraphRandom(seed))
+    try:
+        result = graph.community_leiden(objective_function='modularity', weights=weights,
+                                        resolution=float(resolution), beta=0.01,
+                                        n_iterations=int(n_iter))
+    finally:
+        ig.set_random_number_generator(random)
+    keys = np.array([str(m + 1) for m in result.membership])
+    names, counts = np.unique(keys, return_counts=True)                # table(): sorted names
+    order = sorted(range(len(names)), key=lambda i: -counts[i])        # order(decreasing), stable
+    mapping = {names[i]: rank + 1 for rank, i in enumerate(order)}
+    labels = np.array([mapping[k] for k in keys], dtype=np.int64)
+    return labels, float(result.quality)
+
+
 def group_singletons(ids, snn, *, group_singletons=True):
     """Seurat ``GroupSingletons``; ``ids`` are labels (strings) per cell, returned as strings."""
     from sctidy._r_random import _RRandom

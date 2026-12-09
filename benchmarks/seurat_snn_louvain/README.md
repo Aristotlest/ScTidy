@@ -13,7 +13,7 @@ cd benchmarks/seurat_snn_louvain   # from the repository root
 "$SCTIDY_RSCRIPT" --vanilla exporter.R fixture   # reference R 4.6.2
 ```
 
-`leiden_exporter.R` adds `FindClusters(algorithm = 4)` labels on the same SNN graphs (resolutions 0.3/0.8/1.5, seeds 0/7): `<ds>_leiden_clusters.tsv` with the default `leiden_method = "leidenbase"` (what `find_clusters(method='seurat', cluster_method='leiden')` reproduces) and `<ds>_leiden_igraph_clusters.tsv` with `leiden_method = "igraph"`, kept for reference only. Versions are in `fixture/leiden_versions.json` (R 4.6.2, Seurat 6.0.1, leidenbase 0.1.37, igraph 2.3.4).
+`leiden_exporter.R` adds `FindClusters(algorithm = 4)` labels on the same SNN graphs (resolutions 0.3/0.8/1.5, seeds 0/7): `<ds>_leiden_clusters.tsv` with the default `leiden_method = "leidenbase"` (what `find_clusters(method='seurat', cluster_method='leiden', leiden_method='leidenbase')` reproduces) and `<ds>_leiden_igraph_clusters.tsv` with `leiden_method = "igraph"` (what `find_clusters(method='seurat', cluster_method='leiden')` reproduces with its default `leiden_method='igraph'`). Versions are in `fixture/leiden_versions.json` (R 4.6.2, Seurat 6.0.1, leidenbase 0.1.37, igraph 2.3.4).
 
 ```bash
 "$SCTIDY_RSCRIPT" --vanilla leiden_exporter.R fixture

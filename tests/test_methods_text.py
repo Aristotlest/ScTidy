@@ -355,7 +355,10 @@ def test_harmony_backend_and_cluster_method_select_the_opening():
                         {'cluster_method': 'louvain'})
     assert seurat.startswith(registry.TEMPLATES['snn_clusters'][0]) and _cites_seurat(refs)
     seurat_leiden, _ = _one('find_clusters', {'method': 'seurat', 'cluster_method': 'leiden'})
-    assert seurat_leiden.startswith(registry.SNN_CLUSTERS_LEIDEN[0])
+    assert seurat_leiden.startswith(registry.SNN_CLUSTERS_LEIDEN_IGRAPH[0])
+    leidenbase, _ = _one('find_clusters', {'method': 'seurat', 'cluster_method': 'leiden',
+                                           'leiden_method': 'leidenbase'})
+    assert leidenbase.startswith(registry.SNN_CLUSTERS_LEIDEN[0])
     snn, refs = _one('build_neighbors', {'method': 'seurat', 'reduction': 'pca'})
     assert snn.startswith(registry.TEMPLATES['snn'][0]) and _cites_seurat(refs)
 

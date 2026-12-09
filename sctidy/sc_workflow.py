@@ -560,7 +560,8 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
                            resolutions=None, resolution_start=0.1, resolution_end=0.9,
                            resolution_step=0.1, random_seed=42, cluster_prefix=None,
                            default_resolution=None, umap_min_dist=None, n_neighbors=None,
-                           spread=None, cluster_method=None, overwrite=False, inplace=False):
+                           spread=None, cluster_method=None, leiden_method=None, overwrite=False,
+                           inplace=False):
     """Neighbour graph, clusters over a resolution grid and UMAP in one call (Seurat or Scanpy route).
 
     ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing scTidy
@@ -632,9 +633,13 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
         ``method='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses 1.0.
     cluster_method : default None
         Clustering algorithm; ``None`` uses the route default. ``method='seurat'``: ``'louvain'``
-        (default), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'`` (Seurat algorithms 1-4; Leiden
-        needs leidenalg). ``method='scanpy'``: ``'leiden'`` (default), ``'leiden_leidenalg'``,
-        ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the ``louvain`` package).
+        (default), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'`` (Seurat algorithms 1-4).
+        ``method='scanpy'``: ``'leiden'`` (default), ``'leiden_leidenalg'``, ``'louvain'`` or
+        ``'louvain_vtraag'`` (the last needs the ``louvain`` package).
+    leiden_method : default None
+        ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
+        ``'igraph'`` (``None``; weighted SNN, columns ``seurat_leiden_igraph_res_<r>``) or
+        ``'leidenbase'`` (Seurat's default; unweighted, needs leidenalg).
     overwrite : default False
         Bool; allow replacing existing graphs, label columns and UMAP of an earlier run.
     inplace : default False
@@ -661,6 +666,14 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
         if not isinstance(cluster_method, str) or cluster_method not in _SEURAT_CLUSTER_METHODS:
             raise ValueError(f"method='seurat' cluster_method must be one of "
                              f"{list(_SEURAT_CLUSTER_METHODS)}, not {cluster_method!r}")
+        if leiden_method is not None and cluster_method != 'leiden':
+            raise ValueError("leiden_method applies to cluster_method='leiden' only")
+        if cluster_method == 'leiden':
+            leiden_method = 'igraph' if leiden_method is None else leiden_method
+            if leiden_method not in ('igraph', 'leidenbase'):
+                raise ValueError(f"leiden_method must be 'igraph' or 'leidenbase', not {leiden_method!r}")
+    elif leiden_method is not None:
+        raise ValueError("leiden_method applies to method='seurat' only")
     min_dist = (0.3 if method == 'seurat' else 0.5) if umap_min_dist is None else umap_min_dist
     if method == 'scanpy':
         return _scanpy_clustering(
@@ -699,11 +712,13 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
                     overwrite=overwrite, inplace=True)
     _find_snn_clusters(candidate, graph_key='snn', resolutions=values,
                       algorithm=_SEURAT_CLUSTER_METHODS[cluster_method],
-                      random_seed=seed, cluster_prefix=cluster_prefix, overwrite=overwrite,
+                      random_seed=seed, cluster_prefix=cluster_prefix,
+                      leiden_method=leiden_method or 'leidenbase', overwrite=overwrite,
                       inplace=True)
     run_seurat_umap(candidate, reduction=reduction, dims=n_dims, n_neighbors=min(30, n - 1),
                     min_dist=min_dist, random_seed=seed, overwrite=overwrite, inplace=True)
-    columns = [cluster_column('seurat', cluster_method, v, prefix=cluster_prefix) for v in values]
+    token = 'leiden_igraph' if leiden_method == 'igraph' else cluster_method
+    columns = [cluster_column('seurat', token, v, prefix=cluster_prefix) for v in values]
     identity = columns[-1]
     selected = 'unset'
     if default is not None:
@@ -717,6 +732,7 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     config = dict(config_version='1.0', use_rep=use_rep, dims_requested=requested, n_dims=int(n_dims),
                   k_param=int(min(20, n - 1)), resolutions=values, cluster_columns=columns,
                   algorithm=cluster_method, random_seed=seed,
+                  leiden_method='not_applicable' if leiden_method is None else leiden_method,
                   cluster_prefix='unset' if cluster_prefix is None else cluster_prefix,
                   umap_n_neighbors=int(min(30, n - 1)), umap_min_dist=min_dist,
                   default_resolution='unset' if default is None else default,

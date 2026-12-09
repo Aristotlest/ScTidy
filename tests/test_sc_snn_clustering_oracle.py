@@ -4,8 +4,10 @@ R 4.6.2, RANN 2.6.3).
 The fixture uses exact neighbours (nn.method='rann') so graph and labels are
 compared for identity: SNN weights bitwise, labels for algorithms 1-3,
 resolutions 0.3/0.8/1.5, seeds 0/7, plus the alternative modularity function.
-Algorithm 4 (Leiden, Seurat default leiden_method='leidenbase'; leiden_exporter.R,
-leidenbase 0.1.37) is compared for the same resolutions and seeds.
+Algorithm 4 (Leiden; leiden_exporter.R) is compared for the same resolutions and
+seeds with both Seurat leiden_method values: 'leidenbase' (leidenbase 0.1.37) and
+'igraph' (igraph 2.3.4 cluster_leiden on the weighted graph; R's random stream is
+replayed, so labels are compared for identity).
 """
 from pathlib import Path
 
@@ -80,13 +82,48 @@ def test_leiden_matches_seurat(dataset):
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsp={'g': snn_r})
     for _, c in cases.iterrows():
         out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution, cluster_method='leiden',
-                                random_seed=int(c.seed))
+                            leiden_method='leidenbase', random_seed=int(c.seed))
         col = f'seurat_leiden_res_{format_resolution(c.resolution)}'
         np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
                                       final[c['name']].to_numpy(), err_msg=f"{ds} {c['name']}")
     record = out.uns['sctidy']['cluster_columns'][col]
     assert (record['algorithm'], record['implementation']) == (
         'leiden', 'leidenalg_rbconfiguration_unweighted')
+
+
+def test_leiden_igraph_matches_seurat(dataset):
+    pytest.importorskip('igraph')
+    if not (FIX / 'leiden_cases.tsv').exists():
+        pytest.skip('Seurat Leiden fixture not generated (needs the reference R)')
+    ds, emb, nn, snn_r = dataset
+    cases = pd.read_csv(FIX / 'leiden_cases.tsv', sep='\t')
+    final = pd.read_csv(FIX / f'{ds}_leiden_igraph_clusters.tsv', sep='\t', dtype=str)
+    a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsp={'g': snn_r})
+    for _, c in cases.iterrows():
+        out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution,
+                            cluster_method='leiden', random_seed=int(c.seed))
+        col = f'seurat_leiden_igraph_res_{format_resolution(c.resolution)}'
+        np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
+                                      final[c['name']].to_numpy(), err_msg=f"{ds} {c['name']}")
+    record = out.uns['sctidy']['cluster_columns'][col]
+    assert (record['algorithm'], record['implementation'], record['leiden_method']) == (
+        'leiden_igraph', 'igraph_leiden_modularity_weighted', 'igraph')
+
+
+def test_leiden_igraph_restores_the_igraph_generator():
+    import random
+    ig = pytest.importorskip('igraph')
+    graph, weights = core.leiden_igraph_graph(sparse.csr_matrix(np.ones((6, 6))))
+    core.run_leiden_igraph(graph, weights, resolution=0.8, random_seed=3)
+    ig.set_random_number_generator(random)
+    random.seed(5)
+    expected = ig.Graph.Erdos_Renyi(30, 0.2).get_edgelist()
+    random.seed(5)
+    assert ig.Graph.Erdos_Renyi(30, 0.2).get_edgelist() == expected
+    random.seed(5)
+    core.run_leiden_igraph(graph, weights, resolution=0.8, random_seed=3)
+    random.seed(5)
+    assert ig.Graph.Erdos_Renyi(30, 0.2).get_edgelist() == expected
 
 
 def test_leiden_ignores_snn_weights_as_seurat():
@@ -114,6 +151,12 @@ def test_leiden_argument_checks():
         find_clusters(a, method='seurat', graph_key='g', cluster_method='leiden', modularity_function=2)
     with pytest.raises(ValueError, match='cluster_method'):
         find_clusters(a, method='seurat', graph_key='g', cluster_method='walktrap')
+    with pytest.raises(ValueError, match="cluster_method='leiden' only"):
+        find_clusters(a, method='seurat', graph_key='g', cluster_method='louvain', leiden_method='igraph')
+    with pytest.raises(ValueError, match='leiden_method must be'):
+        find_clusters(a, method='seurat', graph_key='g', cluster_method='leiden', leiden_method='walktrap')
+    with pytest.raises(ValueError, match="method='seurat' only"):
+        find_clusters(a, method='scanpy', cluster_method='leiden', leiden_method='igraph')
 
 
 def test_group_singletons_matches_seurat():
