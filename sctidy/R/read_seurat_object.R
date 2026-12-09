@@ -106,7 +106,7 @@ for (role in c('data', 'scale')) {
 }
 # X and counts layer are independent copies on the Python side, per object construction contract.
 for (role in names(matrices)) {
-  filename <- paste0(role, '.mtx')
+  filename <- paste0(role, '.csc')
   ids <- matout(matrices[[role]], file.path(out, filename))
   manifest$layers[[role]] <- list(file=filename, rows=ids$rows, cols=ids$cols,
                                   source=if(role=='counts') counts_sources else opts[[role]], kind=if(role=='counts') 'counts' else 'unknown')
@@ -133,7 +133,7 @@ if (isTRUE(opts$reductions)) {
         anyDuplicated(rownames(v)) || !all(cells %in% rownames(v)))
       f(paste('Reduction barcodes do not align:', r))
     v <- v[match(cells, rownames(v)), , drop=FALSE]
-    filename <- paste0('red_', length(manifest$reductions)+1L, '.mtx')
+    filename <- paste0('red_', length(manifest$reductions)+1L, '.csc')
     z <- matout(Matrix::Matrix(t(v), sparse=TRUE), file.path(out, filename))
     manifest$reductions[[r]] <- list(file=filename, rows=z$rows, cols=z$cols)
   }

@@ -28,8 +28,13 @@ def _genes(value, field):
     elif isinstance(value, (list, tuple)):
         out = list(value)
     else: raise ValueError(f"{field} must be a pipe-delimited string or sequence")
-    if any(not isinstance(x, str) or not x.strip() for x in out) or len(set(out)) != len(out):
-        raise ValueError(f"{field} contains invalid or duplicate entries")
+    if any(not isinstance(x, str) or not x.strip() for x in out):
+        raise ValueError(f"{field} contains invalid entries")
+    # Complex subunits keep multiplicity: CellChat 2.2.0 computeExpr_complex takes the geometric
+    # mean over every listed subunit row, so a repeated subunit (RA-ALDH1A1 = ALDH1A1, ALDH1A1)
+    # is weighted by its count. Cofactor gene sets are sets and stay duplicate-free.
+    if not field.endswith("_subunits") and len(set(out)) != len(out):
+        raise ValueError(f"{field} contains duplicate entries")
     return out
 
 @single_threaded
@@ -44,7 +49,9 @@ def validate_resource(resource):
         ``pandas.DataFrame`` with unique columns. Optional columns are ``ligand_subunits``,
         ``receptor_subunits``, ``agonist``, ``antagonist``, ``co_A_receptor`` and
         ``co_I_receptor``; each holds pipe-delimited strings or sequences of actual gene IDs, and
-        an empty value means none.
+        an empty value means none. A subunit listed twice in
+        ``ligand_subunits``/``receptor_subunits`` counts twice in the complex geometric mean, as in
+        CellChat; cofactor columns must not repeat genes.
 
     Returns
     -------
@@ -366,8 +373,6 @@ def infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_S
                'pathway_name': row.pathway_name}
         for side in ('ligand', 'receptor'):
             members = complexes.get(row[side], (row[side],))
-            if len(set(members)) != len(members):
-                raise ValueError('native repeated-subunit complex computation is unsupported; table import preserves multiplicity')
             if set(members) - available:
                 raise ValueError('absent complex subunits in selected interaction')
             out[side + '_subunits'] = list(members) if row[side] in complexes else []

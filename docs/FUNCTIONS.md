@@ -14210,7 +14210,7 @@ Validates a CellChat-style ligand-receptor resource table and returns a normaliz
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `resource` | — | `pandas.DataFrame` with unique columns. Optional columns are `ligand_subunits`, `receptor_subunits`, `agonist`, `antagonist`, `co_A_receptor` and `co_I_receptor`; each holds pipe-delimited strings or sequences of actual gene IDs, and an empty value means none. |
+| `resource` | — | `pandas.DataFrame` with unique columns. Optional columns are `ligand_subunits`, `receptor_subunits`, `agonist`, `antagonist`, `co_A_receptor` and `co_I_receptor`; each holds pipe-delimited strings or sequences of actual gene IDs, and an empty value means none. A subunit listed twice in `ligand_subunits`/`receptor_subunits` counts twice in the complex geometric mean, as in CellChat; cofactor columns must not repeat genes. |
 
 **Returns:** `pandas.DataFrame`, a normalized copy of `resource` in which the optional component columns are lists of gene IDs.
 

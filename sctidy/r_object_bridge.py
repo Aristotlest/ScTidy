@@ -11,11 +11,38 @@ from pathlib import Path
 import anndata as ad
 import numpy as np
 import pandas as pd
-from scipy.io import mmread
+from scipy import sparse
 
 
 def _one(v):
     return v[0] if isinstance(v, list) and len(v) == 1 else v
+
+
+def _read_csc(path):
+    """Read the binary dgCMatrix written by csc_out() in read_r_object.R as a cells x features CSR.
+
+    Layout (little-endian): int32 nrow, ncol, nnz; int32 p[ncol+1]; int32 i[nnz]; float64 x[nnz].
+    The R CSC (features x cells) transposes to CSR without copying; every structural invariant
+    is checked so a truncated or inconsistent file is rejected instead of silently misread.
+    """
+    with open(path, 'rb') as f:
+        head = np.fromfile(f, dtype='<i4', count=3)
+        if head.size != 3 or (head < 0).any():
+            raise ValueError(f'Corrupt R matrix transfer file: {path.name}')
+        nrow, ncol, nnz = (int(v) for v in head)
+        p = np.fromfile(f, dtype='<i4', count=ncol + 1)
+        i = np.fromfile(f, dtype='<i4', count=nnz)
+        x = np.fromfile(f, dtype='<f8', count=nnz)
+        extra = f.read(1)
+    if p.size != ncol + 1 or i.size != nnz or x.size != nnz or extra:
+        raise ValueError(f'Truncated or oversized R matrix transfer file: {path.name}')
+    if p[0] != 0 or p[-1] != nnz or (np.diff(p) < 0).any() or (nnz and (i.min() < 0 or i.max() >= nrow)):
+        raise ValueError(f'Inconsistent sparse structure in R matrix transfer file: {path.name}')
+    m = sparse.csr_matrix((x.astype(np.float64, copy=False), i.astype(np.int32, copy=False),
+                           p.astype(np.int32, copy=False)), shape=(ncol, nrow))
+    if not m.has_canonical_format:
+        raise ValueError(f'R matrix transfer file is not in canonical dgCMatrix order: {path.name}')
+    return m
 
 
 def _metadata(specs, index):
@@ -247,7 +274,7 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
         if batch_catalog:
             return m
         def matrix(spec):
-            return mmread(Path(tmp) / _one(spec['file'])).tocsr().T.tocsr()
+            return _read_csc(Path(tmp) / _one(spec['file']))
         def kind(spec, override=None):
             original = _one(spec['kind'])
             if override is not None and original != 'unknown' and override != original: raise ValueError('source_kind conflicts with registered X kind')

@@ -400,6 +400,23 @@ class ScanpyWorkflowTests(unittest.TestCase):
         np.testing.assert_array_equal(a.obsm['rep'], before.obsm['rep'])
         matrix_equal(self, a.obsp['graph'], before.obsp['graph'])
 
+    def test_normalize_registers_log1p_normalized_source(self):
+        for flavor in ('scanpy', 'seurat'):
+            a = fixture()
+            before = copy.deepcopy(a.uns['sctidy'])
+            out = normalize_log1p(a, source='layer:counts', flavor=flavor)
+            entry = out.uns['sctidy']['sources']['layer:lognorm']
+            self.assertEqual(entry['kind'], 'log1p_normalized')
+            self.assertEqual((entry['source'], entry['flavor'], entry['key']), ('layer:counts', flavor, 'lognorm'))
+            self.assertNotIn('X', out.uns['sctidy']['sources'])
+            self.assertEqual(out.uns['sctidy']['pseudobulk'], {'keep': [1]})
+            self.assertEqual(a.uns['sctidy'], before)    # copy mode leaves the input registry alone
+        a = fixture()
+        with self.assertWarnsRegex(UserWarning, 'not recomputed'):
+            self.normalize_log1p_inplace(a, source='layer:counts', layer='ln', set_x=True)
+        sources = a.uns['sctidy']['sources']
+        self.assertEqual((sources['X']['kind'], sources['layer:ln']['kind']), ('log1p_normalized',) * 2)
+
     def test_raw_same_axis_normalize_hvg(self):
         a = fixture(large=True)
         self.normalize_log1p_inplace(a, source='raw')

@@ -209,4 +209,62 @@ def test_r_package_precheck_and_class_dispatch(tmp_path, monkeypatch):
     assert calls[-1]['seurat_options'] == {'counts': 'counts'}
 
 
+@pytest.mark.skipif(not R, reason='Rscript required')
+def test_binary_matrix_transfer_is_bit_exact_for_every_sparse_class(tmp_path):
+    """Symmetric/triangular/diagonal/triplet/integer inputs, explicit zeros, extremes, NA/NaN/Inf."""
+    code = r'''
+    suppressPackageStartupMessages(library(Matrix)); d <- commandArgs(TRUE)[1]; set.seed(7)
+    dn <- function(n, m) list(paste0('g', 1:n), paste0('c', 1:m))
+    g <- rsparsematrix(9, 6, 0.4); g@x[1:7] <- c(1e-300, -1e300, pi, 5e-324, 0, NaN, -Inf); g@x[8] <- NA
+    dimnames(g) <- dn(9, 6)
+    s <- forceSymmetric(rsparsematrix(6, 6, 0.4)); dimnames(s) <- dn(6, 6)
+    tr <- as(triu(rsparsematrix(5, 5, 0.5)), 'triangularMatrix'); dimnames(tr) <- dn(5, 5)
+    dg <- as(Diagonal(4, x=c(0.5, 2, 3.25, 7)), 'CsparseMatrix'); dimnames(dg) <- dn(4, 4)
+    tt <- as(rsparsematrix(7, 3, 0.5), 'TsparseMatrix'); dimnames(tt) <- dn(7, 3)
+    iv <- matrix(as.integer(c(0, 3, 0, 1, 2, 0)), 3, 2, dimnames=dn(3, 2))
+    mats <- list(general=g, symmetric=s, triangular=tr, diagonal=dg, triplet=tt, integer=iv)
+    for (n in names(mats)) {
+      saveRDS(mats[[n]], file.path(d, paste0(n, '.rds')))
+      m <- as.matrix(mats[[n]]); storage.mode(m) <- 'double'
+      writeBin(as.vector(m), file.path(d, paste0(n, '.dense')), size=8L, endian='little')  # column-major = cells x features row-major
+    }
+    '''
+    script = tmp_path / 'make.R'; script.write_text(code)
+    result = subprocess.run([R, '--vanilla', str(script), str(tmp_path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    for name, shape in [('general', (6, 9)), ('symmetric', (6, 6)), ('triangular', (5, 5)),
+                        ('diagonal', (4, 4)), ('triplet', (3, 7)), ('integer', (2, 3))]:
+        a = read_sc_object(tmp_path / f'{name}.rds', orientation='features_by_cells', rscript=R).adata
+        expected = np.fromfile(tmp_path / f'{name}.dense', dtype='<f8').reshape(shape)
+        # Scatter by assignment: toarray() adds into zeros, which quiets R's signalling-NaN NA.
+        coo = a.X.tocoo(); got = np.zeros(a.X.shape); got[coo.row, coo.col] = coo.data
+        assert got.shape == shape and got.dtype == np.float64
+        # Bit-level equality keeps NaN vs NA payloads and signed infinities distinguishable.
+        np.testing.assert_array_equal(got.view(np.uint64), expected.view(np.uint64), err_msg=name)
+    explicit = read_sc_object(tmp_path / 'general.rds', orientation='features_by_cells', rscript=R).adata.X
+    assert (explicit.data == 0).any()          # the stored explicit zero is transferred as stored
+
+
+def test_binary_matrix_reader_rejects_corrupt_files(tmp_path):
+    def write(name, head, p, i, x, tail=b''):
+        path = tmp_path / name
+        with open(path, 'wb') as f:
+            for arr, dt in ((head, '<i4'), (p, '<i4'), (i, '<i4'), (x, '<f8')):
+                np.asarray(arr, dtype=dt).tofile(f)
+            f.write(tail)
+        return path
+    good = write('good.csc', [3, 2, 3], [0, 2, 3], [0, 2, 1], [1.5, -2.0, 7.0])
+    m = bridge._read_csc(good)
+    np.testing.assert_array_equal(m.toarray(), [[1.5, 0, -2.0], [0, 7.0, 0]])
+    bad = {'truncated': ([3, 2, 3], [0, 2, 3], [0, 2, 1], [1.5, -2.0], b''),
+           'oversized': ([3, 2, 3], [0, 2, 3], [0, 2, 1], [1.5, -2.0, 7.0], b'\0'),
+           'pointer_end': ([3, 2, 3], [0, 2, 2], [0, 2, 1], [1.5, -2.0, 7.0], b''),
+           'row_range': ([3, 2, 3], [0, 2, 3], [0, 3, 1], [1.5, -2.0, 7.0], b''),
+           'unsorted': ([3, 2, 3], [0, 2, 3], [2, 0, 1], [1.5, -2.0, 7.0], b''),
+           'negative': ([3, -2, 3], [0, 2, 3], [0, 2, 1], [1.5, -2.0, 7.0], b'')}
+    for name, args in bad.items():
+        with pytest.raises(ValueError, match='R matrix transfer file'):
+            bridge._read_csc(write(name + '.csc', *args))
+
+
 if __name__ == '__main__': unittest.main()

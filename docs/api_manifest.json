@@ -4392,6 +4392,7 @@
     "public": {},
     "private": [
       "_one",
+      "_read_csc",
       "_metadata",
       "_executable",
       "_find_rscript",

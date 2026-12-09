@@ -393,6 +393,17 @@ def normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
         raise ValueError('normalization produced nonfinite values')
     uns = _audit(data, 'normalize_log1p', dict(source=source, target_sum=target_sum,
                  layer=layer, set_X=bool(set_x), flavor=flavor, zero_library_cells=zero))
+    # Register the output so consumers that require kind='log1p_normalized' (CellChat,
+    # CellPhoneDB, NicheNet) accept source='layer:<layer>' (and 'X' when set_x=True).
+    root = uns['sctidy']
+    sources = dict(root.get('sources', {}))
+    entry = {'kind': 'log1p_normalized', 'operation': 'normalize_log1p', 'source': source,
+             'flavor': flavor, 'target_sum': target_sum}
+    sources['layer:' + layer] = {**entry, 'location': 'layer', 'key': layer, 'id': 'layer:' + layer}
+    if set_x:
+        sources['X'] = {**entry, 'location': 'X', 'id': 'X'}
+    root['sources'] = sources
+    root.setdefault('schema_version', '1.0')
     working = output.copy() if set_x else None
     if set_x:
         uns['log1p'] = {'base': None}
