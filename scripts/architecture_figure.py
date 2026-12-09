@@ -2,10 +2,10 @@
 
 usage: python -I -B scripts/architecture_figure.py docs/images
 
-architecture.png: the module layers of docs/MODULE_LAYERS.md stacked top to bottom in layer order
-(core 0; analysis and plotting 1; sc 2; spatial 3; the external AnnData/Scanpy base last) between
-the inputs and outputs; the core shows a method chain, with the ``>>>`` pipe as the optional form.
-180 mm wide.
+architecture.png: the module layers of docs/MODULE_LAYERS.md. Layers 3, 2 and 1 (spatial, single
+cell, analysis and plotting) side by side on top; below them the core (layer 0) on the external
+AnnData/Scanpy base, between the inputs and outputs. The core shows a method chain, with the ``>>>``
+pipe as the optional form. 180 mm wide.
 workflow_chain.png: the single-cell workflow as one method chain (code as written, its step numbers,
 what the Seurat route (default) and the scanpy route run for each call; 'shared' = one code path for
 both routes) and the downstream analyses. About 8.0 in wide.
@@ -57,19 +57,19 @@ OUTPUTS = {
     ]
 }
 
-# Layers stacked under the core in layer order (docs/MODULE_LAYERS.md); a module imports only its
-# own or lower-numbered layers. Items fill two columns (first column takes ceil(n / 2) lines).
+# Layers above the core, left to right: spatial (3), single cell (2), analysis and plotting (1)
+# (docs/MODULE_LAYERS.md); a module imports only its own or lower-numbered layers.
 DOMAINS = [
-    ('Analysis + plotting', 'layer 1, platform-independent', 'downstream',
-     ['bulk / pseudobulk DE:', '  limma, edgeR, DESeq2', 'GSEA, ORA, GSVA',
-      'glmGamPoi, SCTransform models', 'figures: embeddings,', '  violins, GSEA, time course']),
+    ('Spatial', 'layer 3', 'spatial',
+     ['Visium, Visium HD, Stereo-seq', 'readers keep coordinates', 'spatial SCTransform',
+      'BANKSY, niches', 'RCTD per slice', 'spatially variable features']),
     ('Single cell', 'layer 2', 'single-cell',
      ['load_samples, QC report', 'cell calling, SoupX', 'scDblFinder, Scrublet',
       'Harmony, CCA/RPCA, fastMNN', 'SNN clustering, UMAP, markers', 'SingleR, Monocle, velocity',
       'CellChat, NicheNet, pySCENIC']),
-    ('Spatial', 'layer 3', 'spatial',
-     ['Visium, Visium HD, Stereo-seq', 'readers keep coordinates', 'spatial SCTransform',
-      'BANKSY, niches', 'RCTD per slice', 'spatially variable features']),
+    ('Analysis + plotting', 'layer 1, platform-independent', 'downstream',
+     ['bulk / pseudobulk DE:', '  limma, edgeR, DESeq2', 'GSEA, ORA, GSVA',
+      'glmGamPoi, SCTransform models', 'figures: embeddings,', '  violins, GSEA, time course']),
 ]
 
 CORE_ITEMS = [
@@ -278,7 +278,7 @@ def badge(ax, x, y, w, h, label, kind, c_sc, c_down):
 
 
 def draw_architecture(path):
-    """Core (layer 0) on top of the middle stack, then layers 1-3 and the external base."""
+    """Layers 3, 2, 1 side by side on top; the core (layer 0) on the external base below them."""
     W = 7.09
     m = 0.04
     fig = new_figure(W, 6.0)
@@ -289,33 +289,37 @@ def draw_architecture(path):
     bar_w, b_g = 0.30, 0.06
     vx, rx = m, W - m - bar_w                     # side bars span the whole figure height
     ix0, ix1 = vx + bar_w + b_g, rx - b_g         # inner area between the bars
-    # inputs / outputs as narrow as their text allows, so the layer boxes get two item columns
-    io_w = 0.10 + max(max(tw(d['title'], FS_IO, fontweight='bold') + 0.08,
-                          *(tw(g, fontweight='bold') + 0.08 for g, _ in d['groups']),
-                          *(tw(it, linespacing=1.15) + 0.17 for _, its in d['groups'] for it in its))
-                      for d in (INPUTS, OUTPUTS))
-    a_g = 0.12
-    sx = ix0 + io_w + a_g                          # middle stack: core, layers 1-3, base
+    io_w, a_g = 1.20, 0.12
+    sx = ix0 + io_w + a_g                          # core / base stack
     sw = ix1 - io_w - a_g - sx
+    d_gap = 0.08
+    dw = (ix1 - ix0 - (len(DOMAINS) - 1) * d_gap) / len(DOMAINS)
 
     # ---------------- vertical sizes
-    dom_items0 = 0.30
-    dom_rows = [(len(d[3]) + 1) // 2 for d in DOMAINS]
-    dom_h = [dom_items0 + r * LH + 0.07 for r in dom_rows]
+    dom_top_pad, dom_items0 = 0.07, 0.37
+    dom_h = dom_items0 + max(len(d[3]) for d in DOMAINS) * LH + 0.07
     n_core_lines = sum(s.count('\n') + 1 for s in CORE_ITEMS)
     code_lh = 0.135
     kh = 0.06 + (len(CODE_LINES) + 2) * code_lh + 0.10
     core_h = 0.30 + n_core_lines * LH + 0.04 + kh + 0.07
     base_h = 0.40
     gap = 0.07
-    stack_h = core_h + sum(dom_h) + base_h + (len(DOMAINS) + 1) * gap
-    arch_h = max(stack_h, io_height(INPUTS), io_height(OUTPUTS))
+    low_h = max(core_h + gap + base_h, io_height(INPUTS), io_height(OUTPUTS))
+    arch_h = dom_h + gap + low_h
     H = round(2 * m + arch_h, 3)
     ax = set_axes(fig, W, H)
 
     top = H - m
     y_arch0 = top - arch_h
-    yc = top - core_h                       # core box on top
+    yd = top - dom_h                       # layer row
+    lower_top = yd - gap
+    extra = (lower_top - y_arch0) - (core_h + gap + base_h)
+    y0 = y_arch0 + extra / 2               # base
+    yc = y0 + base_h + gap                 # core
+
+    ext = box(ax, sx, y0, sw, base_h, '#ffffff', EDGE, lw=0.8, ls=(0, (3, 2)))
+    text(ax, ext, sx + 0.1, y0 + base_h - 0.07, BASE[0], fontsize=FS_H, fontweight='bold', color=INK2, va='top')
+    text(ax, ext, sx + 0.1, y0 + 0.07, BASE[1], fontsize=FS, color=INK2, va='bottom')
 
     ext = box(ax, sx, yc, sw, core_h, SCTIDY_PALE, SCTIDY, lw=1.3)
     text(ax, ext, sx + 0.09, yc + core_h - 0.07, 'scTidy core (layer 0)',
@@ -339,26 +343,16 @@ def draw_architecture(path):
     text(ax, kext, kx + 0.05, yl, CODE_NOTE, fontsize=FS, color=INK2, va='bottom', style='italic')
     text(ax, kext, kx + 0.05, ky + 0.06, PIPE_LINE, fontsize=FS, family=MONO, color=INK2, va='bottom')
 
-    # layers 1-3 under the core: title and layer on one line, icon top right, items in two columns
-    yd = yc
-    for (t, sub, kind, items), h, nrow in zip(DOMAINS, dom_h, dom_rows):
-        yd -= gap + h
+    for k, (t, sub, kind, items) in enumerate(DOMAINS):
         c, light = DOMAIN[kind]
-        ext = box(ax, sx, yd, sw, h, light, c, lw=1.0)
-        text(ax, ext, sx + 0.09, yd + h - 0.07, t, fontsize=FS_H + 0.5, fontweight='bold',
-                  color=INK, va='top')
-        text(ax, ext, sx + 0.09 + tw(t, FS_H + 0.5, fontweight='bold') + 0.12, yd + h - 0.085, sub,
-             fontsize=FS, color=INK2, va='top', style='italic')
-        icon(ax, kind, sx + sw - 0.40, yd + h - 0.27, 0.32, 0.21, c)
-        col2 = sx + 0.09 + max(tw(s) for s in items[:nrow]) + 0.22
+        x = ix0 + k * (dw + d_gap)
+        ext = box(ax, x, yd, dw, dom_h, light, c, lw=1.0)
+        text(ax, ext, x + 0.08, yd + dom_h - dom_top_pad, t, fontsize=FS_H + 0.5, fontweight='bold',
+             color=INK, va='top')
+        text(ax, ext, x + 0.08, yd + dom_h - 0.235, sub, fontsize=FS, color=INK2, va='top', style='italic')
+        icon(ax, kind, x + dw - 0.52, yd + dom_h - 0.30, 0.44, 0.23, c)
         for i, s in enumerate(items):
-            xx = sx + 0.09 if i < nrow else col2
-            text(ax, ext, xx, yd + h - dom_items0 - (i % nrow) * LH, s, fontsize=FS, color=INK2, va='top')
-
-    yb = yd - gap - base_h                  # external base at the bottom
-    ext = box(ax, sx, yb, sw, base_h, '#ffffff', EDGE, lw=0.8, ls=(0, (3, 2)))
-    text(ax, ext, sx + 0.1, yb + base_h - 0.07, BASE[0], fontsize=FS_H, fontweight='bold', color=INK2, va='top')
-    text(ax, ext, sx + 0.1, yb + 0.07, BASE[1], fontsize=FS, color=INK2, va='bottom')
+            text(ax, ext, x + 0.08, yd + dom_h - dom_items0 - i * LH, s, fontsize=FS, color=INK2, va='top')
 
     for bx, (t, body) in zip((vx, rx), BARS):
         ext = box(ax, bx, y_arch0, bar_w, arch_h, BAR_FILL, BAR_EDGE, lw=0.8)
@@ -368,11 +362,12 @@ def draw_architecture(path):
         text(ax, ext, cxm + 0.065, y_arch0 + arch_h / 2, body, fontsize=FS, color=INK2, rotation=90,
              ha='center', va='center')
 
-    # inputs / outputs level with the core, the entry point of every object and chain
+    # inputs / outputs beside the core and base, arrows level with the core
     ymid = yc + core_h / 2
     ih, oh = io_height(INPUTS), io_height(OUTPUTS)
-    io_box(ax, ix0, top - ih, io_w, ih, INPUTS, c_sc, '#f3faf7')
-    io_box(ax, ix1 - io_w, top - oh, io_w, oh, OUTPUTS, c_down, '#fcf5f9')
+    lo_mid = (y_arch0 + lower_top) / 2
+    io_box(ax, ix0, lo_mid - ih / 2, io_w, ih, INPUTS, c_sc, '#f3faf7')
+    io_box(ax, ix1 - io_w, lo_mid - oh / 2, io_w, oh, OUTPUTS, c_down, '#fcf5f9')
     arrow(ax, (ix0 + io_w, ymid), (sx, ymid))
     arrow(ax, (sx + sw, ymid), (ix1 - io_w, ymid))
     finish(fig, ax, 'architecture', W, H, path)

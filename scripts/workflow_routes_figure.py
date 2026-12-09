@@ -1,20 +1,20 @@
-"""README figure: the scTidy workflow from fq.gz to downstream analyses, with the Seurat and scanpy routes.
+"""README figure: the scTidy workflow from fq.gz to clusters and markers, with the Seurat and scanpy routes.
 
 usage: python -I -B scripts/workflow_routes_figure.py docs/images/workflow_routes
 
 Rows, top to bottom: upstream (fq.gz + platform to AnnData); the 13 steps one call at a time, in two
 lanes (Seurat route, the default, and the scanpy route; a step both routes run the same way is one
 green box across both lanes); the same 13 steps as 7 integrated calls; the spatial layer, which reuses
-the single-cell steps with the same route choice and adds spatial-only calls; downstream analyses.
+the single-cell steps with the same route choice and adds spatial-only calls. Downstream analyses
+are drawn once, in workflow_chain.png (scripts/architecture_figure.py).
 Palette, fonts and drawing helpers come from scripts/architecture_figure.py. Every function name is a
 public scTidy call; no text below 8 pt. Each run prints a text overflow check. About 8.0 in wide.
 """
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import architecture_figure as af  # noqa: E402
 from architecture_figure import (INK, INK2, SHARED_GREY, DOMAIN, ROUTE, MONO, FS, FS_H, LH,  # noqa: E402
-                                 box, text, arrow, tw, new_figure, set_axes, finish, down_cards)
+                                 box, text, arrow, tw, new_figure, set_axes, finish)
 
 UP_TITLE = 'Upstream\nfq.gz →\nAnnData'
 # (label, monospace); a list is a stack of alternatives
@@ -57,7 +57,6 @@ SP_CALLS = [['build_spatial_neighbors', 'spatial_autocorrelation', 'find_spatial
              '  variable_features'],
             ['build_banksy_matrix', 'build_niche_assay', 'run_rctd', 'plot_spatial']]
 
-DOWN_TITLE = 'Downstream'
 
 
 def centred_lines(ax, ext, xc, yc, lines, colour=INK):
@@ -74,10 +73,9 @@ def main(out):
     fig = new_figure(W, 6.0)
     c_sc, l_sc = DOMAIN['single-cell']
     c_sp, l_sp = DOMAIN['spatial']
-    c_down, l_down = DOMAIN['downstream']
 
     tx = m + 0.10                                  # row titles
-    titles = (UP_TITLE, STEP_TITLE, INT_TITLE, SP_TITLE, DOWN_TITLE)
+    titles = (UP_TITLE, STEP_TITLE, INT_TITLE, SP_TITLE)
     x0 = tx + max(tw(t, FS_H, fontweight='bold', linespacing=1.1) for t in titles) + 0.12
     x1 = W - m - 0.08
 
@@ -94,13 +92,7 @@ def main(out):
     int_h = int_lines * LH + LH + chip_g + 2 * chip_h + 0.04 + 0.14
     sp_h = (1 + max(len(c) for c in SP_CALLS)) * LH + 0.16
     sp_h = max(sp_h, max(len(b) for b in SP_BOXES) * LH + 0.16)
-    hd_h, it_h, it_g, hd_g, cat_g = 0.20, 0.295, 0.025, 0.035, 0.10
-    col_h = {}
-    for (c, _), (_, meths) in zip(af.DOWN_SLOT, af.DOWNSTREAM):
-        col_h[c] = col_h.get(c, -cat_g) + cat_g + hd_h + hd_g + len(meths) * it_h + (len(meths) - 1) * it_g
-    down_h = max(col_h.values())
-    panel_h = (top_pad + up_h + up_g + step_h + note_h + row_g + int_h + note_h + row_g + sp_h + row_g
-               + down_h + bot_pad)
+    panel_h = top_pad + up_h + up_g + step_h + note_h + row_g + int_h + note_h + row_g + sp_h + bot_pad
     H = round(2 * m + panel_h, 3)
     ax = set_axes(fig, W, H)
     ext_all = box(ax, m, m, W - 2 * m, panel_h, '#ffffff', c_sc, lw=0.8)
@@ -257,11 +249,6 @@ def main(out):
         xx += cw + cgap
     for a, b in zip(sp_exts, sp_exts[1:]):
         arrow(ax, (a[2] + 0.01, (a[1] + a[3]) / 2), (b[0] - 0.01, (b[1] + b[3]) / 2), lw=0.7)
-
-    # ---------------- e. downstream
-    y_dn = y_sb - row_g
-    row_title(y_dn, 0, DOWN_TITLE, va='top')
-    down_cards(ax, x0, x1, y_dn, cat_g, hd_h, hd_g, it_h, it_g, c_down, l_down)
 
     # ---------------- connectors: AnnData -> step 1, -> integrated row, -> spatial row
     a = up_exts[-1][0]
