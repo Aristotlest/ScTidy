@@ -4054,6 +4054,28 @@ Writes a dict whose values are all `sctidy_object` or AnnData (e.g. the output o
 samples.write_h5ad('samples_h5ad')
 ```
 
+##### `sctidy_dict.load_samples`
+
+```python
+sctidy_dict.load_samples(*, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')
+```
+
+Method form for a `{sample_id: path}` dict such as the output of `find_sample_paths` or `run_omics_workflow_batch(...)['sample_paths']`: reads every sample, as `load_samples(paths, ...)`, so the two calls chain. The dict itself is not modified.
+
+Delegates to `sctidy.object_io.load_samples`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `platform` | — | Required: `'10x_chromium'`, `'visium'`, `'visium_hd'` or `'stereoseq'`; never inferred from the files (give the same platform as to `find_sample_paths`). |
+
+**Returns:** `sctidy_dict` mapping sample ID -> `sctidy_object` (default) or `AnnData`, in the order of this dict.
+
+**Example:**
+
+```python
+samples = st.find_sample_paths('data', platform='10x_chromium').load_samples(platform='10x_chromium')
+```
+
 ##### `sctidy_dict.remove_doublets_scdblfinder`
 
 ```python
@@ -4099,7 +4121,7 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), or `'auto'`. `'auto'` uses the raw matrix of the run each sample's cells were read from (recorded by `load_samples(platform='10x_chromium')`, `fastq_to_object` or `run_omics_workflow`: Cell Ranger `raw_feature_bc_matrix[.h5]`, STARsolo `Gene/raw`). A path is a 10x raw matrix directory or `.h5`, or a Cell Ranger or STARsolo run directory, read as `load_samples(platform='10x_chromium', matrix='raw')`; an object must hold the counts in `source`, e.g. the `sctidy_dict` of `load_samples(..., platform='10x_chromium', matrix='raw')` (a filtered or cell-filtered one raises). Must contain every cell barcode and every gene of the cells. |
+| `raw` | — | Raw (unfiltered) droplets of each sample, usually the `sctidy_dict` of `find_sample_paths(..., matrix='raw').load_samples(platform='10x_chromium', matrix='raw')` with the same sample IDs as this dict. Also accepted: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), or for one sample one path or object. A path is a 10x raw matrix directory or `.h5`, or a Cell Ranger or STARsolo run directory, read as `load_samples(platform='10x_chromium', matrix='raw')`; an object must hold the counts in `source` (a filtered or cell-filtered one raises). Must contain every cell barcode and every gene of the cells. |
 | `source` | `'layer:counts'` | Raw UMI counts of the cells: `'X'` or `'layer:<key>'`; it is replaced by the corrected counts (`X` too when it holds the same matrix as the layer). |
 | `counts_source` | `False` | Python bool. Declares `source` as raw UMI counts when it is not registered as counts. |
 | `cluster_column` | `None` | Obs column of cluster labels used for marker selection and the per-cluster subtraction. `None` clusters each sample quickly (log-normalize, `n_variable_features` Seurat HVGs, scale with `max_value=10`, `cluster_dims` PCs, SNN graph, Louvain at `cluster_resolution`). |
@@ -4120,7 +4142,8 @@ Delegates to `sctidy.sc_ambient_workflow.remove_ambient_rna`.
 **Example:**
 
 ```python
-corrected = samples.remove_ambient_rna('auto')
+raw = st.find_sample_paths('data', platform='10x_chromium', matrix='raw').load_samples(platform='10x_chromium', matrix='raw')
+corrected = filtered.remove_ambient_rna(raw)
 ```
 
 ##### `sctidy_dict.run_qc_report`
@@ -6287,14 +6310,14 @@ adata = filter_flagged_cells(adata, exclude_review=False, sample_column='sample'
 summarize_cell_retention(data, *, sample_column=None)
 ```
 
-Counts each cell once across the current object and the recorded `qc_filter`, `qc_flag_filter` and `scrublet` audits, and reports why absent cells were removed. Missing stage history is reported as `unknown`, never inferred. Read-only.
+Counts each cell once across the current object and the recorded `qc_filter` (`run_qc_report`, `filter_qc`), `qc_flag_filter` (`filter_flagged_cells`) and doublet audits (`scdblfinder` from `remove_doublets_scdblfinder`, or `scrublet`), in whichever order the stages ran, and reports why absent cells were removed. A merged object from `run_samples_integration` is read per sample from `uns['sctidy']['samples']`, its cells matched as `<sample_id>_<barcode>`. Missing stage history is reported as `unknown`, never inferred or back-filled.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `data` | — | `AnnData` or `sctidy_object` (in memory). |
-| `sample_column` | `None` | Existing obs column providing sample labels (also read from recorded audits when present; conflicting labels are reported). `None` assigns all cells to `all_cells`; removed cells without a recorded label get `unknown`. |
+| `data` | — | `AnnData` or `sctidy_object` (in memory): one sample, or a merged object. |
+| `sample_column` | `None` | Existing obs column providing sample labels (also read from recorded audits when present; conflicting labels are reported). `None` assigns all cells to `all_cells`; removed cells without a recorded label get `unknown`. For a merged object the sample of each cell is its record key, read from `obs[sample_column]` (`None`: `obs['sample_id']`). |
 
-**Returns:** `dict` with keys `cells` (per-cell DataFrame: `sample_id`, `current`, `qc_status`, `doublet_status`, `removed_by`), `summary` (counts by sample and status), `stages` (counted universe, retained and removal-reason counts), `chain_verified` (bool), `reconciles` (bool) and `conflicts` (DataFrame of `cell_id`, `issue`, `detail`).
+**Returns:** `dict` with keys `cells` (per-cell DataFrame: `sample_id`, `current`, `qc_status`, `doublet_status`, `removed_by`), `summary` (counts by sample and status), `stages` (counted universe, retained and removal-reason counts), `chain_verified` (bool), `reconciles` (bool) and `conflicts` (DataFrame of `cell_id`, `issue`, `detail`). `qc_status` is `pass`/`review`/`missing`/`fail` from the obs flag columns, else `pass` when a QC audit records the cell as kept, `removed` for a recorded removal, and `unknown` without a record.
 
 **Example:**
 
@@ -6619,7 +6642,7 @@ Removes ambient RNA sample by sample: a `sctidy_dict` (or any `{sample_id: objec
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | `sctidy_object`/`AnnData` of the called cells of one sample (one 10x run), or a non-empty mapping `{sample_id: object}` such as a `sctidy_dict`; each sample is processed separately and the key is its sample ID. Barcodes must be the raw-matrix barcodes and the counts in `source` the uncorrected raw counts. |
-| `raw` | — | Raw droplets of each sample: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), `'auto'`, or for one sample one path or object. `'auto'` uses the raw matrix of the run each sample's cells were read from (recorded by `load_samples(platform='10x_chromium')`, `fastq_to_object` or `run_omics_workflow`: Cell Ranger `raw_feature_bc_matrix[.h5]`, STARsolo `Gene/raw`). A path is a 10x raw matrix directory or `.h5`, or a Cell Ranger or STARsolo run directory, read as `load_samples(platform='10x_chromium', matrix='raw')`; an object must hold the counts in `source`, e.g. the `sctidy_dict` of `load_samples(..., platform='10x_chromium', matrix='raw')` (a filtered or cell-filtered one raises). Must contain every cell barcode and every gene of the cells. |
+| `raw` | — | Raw (unfiltered) droplets of each sample, usually the `sctidy_dict` of `find_sample_paths(..., matrix='raw').load_samples(platform='10x_chromium', matrix='raw')` with the same sample IDs as `data`. Also accepted: a mapping `{sample_id: path or object}`, a path template containing `{sample}` (e.g. `'data/{sample}/outs/raw_feature_bc_matrix'`), or for one sample one path or object. A path is a 10x raw matrix directory or `.h5`, or a Cell Ranger or STARsolo run directory, read as `load_samples(platform='10x_chromium', matrix='raw')`; an object must hold the counts in `source` (a filtered or cell-filtered one raises). Must contain every cell barcode and every gene of the cells. |
 | `source` | `'layer:counts'` | Raw UMI counts of the cells: `'X'` or `'layer:<key>'`; it is replaced by the corrected counts (`X` too when it holds the same matrix as the layer). |
 | `counts_source` | `False` | Python bool. Declares `source` as raw UMI counts when it is not registered as counts. |
 | `cluster_column` | `None` | Obs column of cluster labels used for marker selection and the per-cluster subtraction. `None` clusters each sample quickly (log-normalize, `n_variable_features` Seurat HVGs, scale with `max_value=10`, `cluster_dims` PCs, SNN graph, Louvain at `cluster_resolution`). |
@@ -6642,8 +6665,9 @@ Removes ambient RNA sample by sample: a `sctidy_dict` (or any `{sample_id: objec
 ```python
 from sctidy.object_io import find_sample_paths, load_samples
 from sctidy.sc_ambient_workflow import remove_ambient_rna
-raw = load_samples(find_sample_paths('data', platform='10x_chromium', matrix='raw'), platform='10x_chromium', matrix='raw')
-corrected = remove_ambient_rna(samples, raw)
+raw_paths = find_sample_paths('data', platform='10x_chromium', matrix='raw')
+raw = load_samples(raw_paths, platform='10x_chromium', matrix='raw')
+corrected = remove_ambient_rna(filtered, raw)
 ```
 
 ### `sctidy.sc_doublets`

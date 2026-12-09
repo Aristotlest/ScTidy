@@ -148,15 +148,15 @@ def test_raw_dict_from_find_and_load_samples(runs, corrected):
         record = got[name].uns['sctidy']['ambient_rna']
         assert record['rho'] == out[name].uns['sctidy']['ambient_rna']['rho']
         assert record['raw'].endswith('raw_feature_bc_matrix')
-    # raw='auto' finds the sibling raw matrix of each sample's run; a run directory works as a path
+    # a run directory works as a path
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
-        auto = samples.remove_ambient_rna('auto')
         by_run = st.remove_ambient_rna(samples, {k: runs_dir / k for k in samples})
     for name in out:
-        for other in (auto, by_run):
-            assert (other[name].layers['counts'] != out[name].layers['counts']).nnz == 0
-            assert other[name].uns['sctidy']['ambient_rna']['raw'].endswith('raw_feature_bc_matrix')
+        assert (by_run[name].layers['counts'] != out[name].layers['counts']).nnz == 0
+        assert by_run[name].uns['sctidy']['ambient_rna']['raw'].endswith('raw_feature_bc_matrix')
+    with pytest.raises(ValueError, match='load_samples'):              # no hidden raw lookup
+        samples.remove_ambient_rna('auto')
     with pytest.raises(ValueError, match='filtered .called-cell. matrix'):
         samples.remove_ambient_rna(samples, contamination=0.1)
     cut = st.load_samples(st.find_sample_paths(runs_dir, platform='10x_chromium', matrix='raw'),
@@ -248,7 +248,7 @@ def test_second_call_and_bad_inputs_raise(runs, corrected):
     from sctidy.object_io import create_sc_object
     bare = create_sc_object(samples['S1'].layers['counts'], obs_ids=samples['S1'].obs_names,
                                feature_ids=samples['S1'].var_names)
-    with pytest.raises(ValueError, match="raw='auto' needs"):          # no import record
+    with pytest.raises(FileNotFoundError):                             # 'auto' is just a path
         st.remove_ambient_rna(bare, 'auto', contamination=0.1)
 
 

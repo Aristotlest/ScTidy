@@ -2,7 +2,8 @@
 
 A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``isinstance(x, dict)`` keep working. It adds :meth:`sctidy_dict.pick_sub_dict` and, for a
-``{sample_id: object}`` dict, :meth:`sctidy_dict.write_h5ad` and
+``{sample_id: path}`` dict, :meth:`sctidy_dict.load_samples`, and for a ``{sample_id: object}``
+dict, :meth:`sctidy_dict.write_h5ad` and
 :meth:`sctidy_dict.remove_doublets_scdblfinder`, :meth:`sctidy_dict.remove_ambient_rna` and
 :meth:`sctidy_dict.tidy_records`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
@@ -119,6 +120,66 @@ class sctidy_dict(dict):
         from sctidy._h5ad_io import write_dict
         write_dict(self, directory, overwrite=overwrite, **kwargs)
 
+    def load_samples(self, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None,
+                     min_features=None, gene_expression_name='Gene Expression',
+                     sample_column='sample_id', add_qc_metrics=True, reader_options=None,
+                     return_type='object'):
+        """load_samples on this ``{sample_id: path}`` dict, e.g. the result of ``find_sample_paths``.
+
+        Parameters
+        ----------
+        platform : required
+            Required: ``'10x_chromium'``, ``'visium'``, ``'visium_hd'`` or ``'stereoseq'``; never
+            inferred from the files (give the same platform as to ``find_sample_paths``).
+        matrix : default 'filtered'
+            ``'10x_chromium'`` only: ``'filtered'`` (called cells) or ``'raw'`` (all droplets,
+            every gene kept). ``'raw'`` on a matrix named as filtered raises ``ValueError``, and so
+            does cell or gene filtering of a matrix named as raw. Spatial platforms accept only
+            ``'filtered'``; select another matrix with ``reader_options={'matrix_file': ...}``.
+        species : default DEFAULT_SPECIES
+            ``'human'`` or ``'mouse'``; gene patterns of ``add_qc_metrics``. When omitted, human is
+            used and mouse-like gene names emit a ``UserWarning``.
+        min_cells : default None
+            ``'10x_chromium'`` only. Non-negative number; genes detected in fewer cells are removed
+            (``min.cells``). ``None`` uses 3 for ``matrix='filtered'`` and 0 for ``'raw'``, which
+            only accepts 0.
+        min_features : default None
+            ``'10x_chromium'`` only. Non-negative number; cells with fewer detected genes are
+            removed (``min.features``). ``None`` uses 200 for ``matrix='filtered'`` and 0 for
+            ``'raw'``, which only accepts 0.
+        gene_expression_name : default 'Gene Expression'
+            ``'10x_chromium'``: feature type kept when the matrix lists several types.
+        sample_column : default 'sample_id'
+            Obs column receiving the sample ID (spatial objects always also have ``sample_id``).
+        add_qc_metrics : default True
+            Python bool. ``True`` adds ``pct_mt``, ``pct_hb`` and ``pct_rb`` with
+            ``add_qc_metrics``.
+        reader_options : default None
+            Spatial platforms only: dict of keyword arguments for the reader shared by all samples
+            (``read_visium``/``read_visium_hd``: e.g. ``bin_size``, ``tissue_only``,
+            ``matrix_file``, ``load_images``; ``read_stereoseq``: ``bin_size`` (required),
+            ``lattice_pitch``, ...). ``tissue_only`` defaults to ``True`` here (R ``filter.matrix =
+            TRUE``); ``sample_id`` cannot be set.
+        return_type : default 'object'
+            ``'object'`` wraps each sample in a ``sctidy_object``; ``'anndata'`` returns the
+            ``AnnData`` objects themselves.
+
+        Returns
+        -------
+        ``sctidy_dict`` mapping sample ID -> ``sctidy_object`` (default) or ``AnnData``, in the
+        order of this dict.
+
+        Examples
+        --------
+        >>> samples = st.find_sample_paths('data', platform='10x_chromium').load_samples(platform='10x_chromium')
+        """
+        from sctidy.object_io import load_samples
+        return load_samples(
+            self, platform=platform, matrix=matrix, species=species, min_cells=min_cells,
+            min_features=min_features, gene_expression_name=gene_expression_name,
+            sample_column=sample_column, add_qc_metrics=add_qc_metrics,
+            reader_options=reader_options, return_type=return_type)
+
     def remove_doublets_scdblfinder(self, *, source='layer:counts', library_column='sample_id',
                                     unassessed='keep', expected_doublet_rate=None,
                                     cluster_column=None, n_features=1352, n_components=20,
@@ -185,16 +246,15 @@ class sctidy_dict(dict):
         Parameters
         ----------
         raw : required
-            Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
-            containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), or
-            ``'auto'``. ``'auto'`` uses the raw matrix of the run each sample's cells were read
-            from (recorded by ``load_samples(platform='10x_chromium')``, ``fastq_to_object`` or
-            ``run_omics_workflow``: Cell Ranger ``raw_feature_bc_matrix[.h5]``, STARsolo
-            ``Gene/raw``). A path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger or
-            STARsolo run directory, read as ``load_samples(platform='10x_chromium',
-            matrix='raw')``; an object must hold the counts in ``source``, e.g. the ``sctidy_dict``
-            of ``load_samples(..., platform='10x_chromium', matrix='raw')`` (a filtered or
-            cell-filtered one raises). Must contain every cell barcode and every gene of the cells.
+            Raw (unfiltered) droplets of each sample, usually the ``sctidy_dict`` of
+            ``find_sample_paths(..., matrix='raw').load_samples(platform='10x_chromium',
+            matrix='raw')`` with the same sample IDs as this dict. Also accepted: a mapping
+            ``{sample_id: path or object}``, a path template containing ``{sample}`` (e.g.
+            ``'data/{sample}/outs/raw_feature_bc_matrix'``), or for one sample one path or object.
+            A path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger or STARsolo run
+            directory, read as ``load_samples(platform='10x_chromium', matrix='raw')``; an object
+            must hold the counts in ``source`` (a filtered or cell-filtered one raises). Must
+            contain every cell barcode and every gene of the cells.
         source : default 'layer:counts'
             Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the
             corrected counts (``X`` too when it holds the same matrix as the layer).
@@ -241,7 +301,8 @@ class sctidy_dict(dict):
 
         Examples
         --------
-        >>> corrected = samples.remove_ambient_rna('auto')
+        >>> raw = st.find_sample_paths('data', platform='10x_chromium', matrix='raw').load_samples(platform='10x_chromium', matrix='raw')
+        >>> corrected = filtered.remove_ambient_rna(raw)
         """
         from sctidy._boundary import to_sctidy
         from sctidy.sc_ambient_workflow import remove_ambient_rna

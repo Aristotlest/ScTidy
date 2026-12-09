@@ -67,6 +67,27 @@ def test_paths_feed_read_sc_object(subdirectory_root):
     assert obj.adata.shape == (12, 30)
 
 
+def test_paths_chain_into_load_samples(subdirectory_root):
+    import warnings
+    from sctidy.object_io import load_samples
+    from sctidy.sc_tidy_dict import sctidy_dict
+    paths = find_sample_paths(subdirectory_root, platform='10x_chromium', pattern='^S[12]$')
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        chained = paths.load_samples(platform='10x_chromium', min_cells=0, min_features=0)
+        nested = load_samples(paths, platform='10x_chromium', min_cells=0, min_features=0)
+        raw = find_sample_paths(subdirectory_root, platform='10x_chromium', matrix='raw',
+                                pattern='S3').load_samples(platform='10x_chromium', matrix='raw',
+                                                           return_type='anndata')
+    assert type(chained) is sctidy_dict and list(chained) == ['S1', 'S2']
+    for name in chained:
+        assert chained[name].adata.shape == nested[name].adata.shape
+        assert (chained[name].adata.X != nested[name].adata.X).nnz == 0
+    assert raw['S3'].uns['sctidy']['import']['matrix'] == 'raw'
+    with pytest.raises(TypeError):
+        paths.load_samples()                                       # platform is required
+
+
 def test_prefixed_layout_links_without_touching_originals(tmp_path):
     root = tmp_path / 'geo'
     _write_matrix(root, prefix='GSM1_S1_')

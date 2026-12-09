@@ -4600,7 +4600,6 @@
     },
     "private": [
       "_rho",
-      "_auto_raw",
       "_raw_spec",
       "_raw_counts",
       "_check_unfiltered",
@@ -6147,7 +6146,12 @@
       "_review_set",
       "_audit",
       "_cells",
-      "_labels"
+      "_labels",
+      "_doublet_audit",
+      "_recorded_labels",
+      "_renamed",
+      "_retention_unit",
+      "_retention_result"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -7317,6 +7321,7 @@
           "pick_sub_dict": "self, keys, *, missing='error'",
           "tidy_records": "self, path=None, *, keys=None",
           "write_h5ad": "self, directory, *, overwrite=False, **kwargs",
+          "load_samples": "self, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object'",
           "remove_doublets_scdblfinder": "self, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False",
           "remove_ambient_rna": "self, raw, *, source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False",
           "run_qc_report": "self, *, sample_name='sample', qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id', n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False",
@@ -7337,6 +7342,9 @@
       ],
       "_species": [
         "DEFAULT_SPECIES"
+      ],
+      "object_io": [
+        "load_samples"
       ],
       "records": [
         "tidy_records"

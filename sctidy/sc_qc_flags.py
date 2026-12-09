@@ -402,8 +402,8 @@ def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_revie
     return sctidy_object(target, validate=False) if wrapper else target
 
 
-def _audit(a, key):
-    record = a.uns.get('sctidy', {}).get(key)
+def _audit(root, key):
+    record = root.get(key) if isinstance(root, dict) else None
     return record if isinstance(record, dict) else None
 
 
@@ -429,23 +429,76 @@ def _labels(frame, column):
     return result
 
 
+# Doublet audits read by summarize_cell_retention: record key and its obs class column.
+_DOUBLET_AUDITS = (('scdblfinder', 'scDblFinder_class'), ('scrublet', 'scrublet_class'))
+_RETENTION_KEYS = ('qc_filter', 'qc_flag_filter') + tuple(k for k, _ in _DOUBLET_AUDITS)
+
+
+def _doublet_audit(root, conflicts):
+    """(method, record) of the doublet audit: the one with a recorded removal when both exist."""
+    present = [(key, _audit(root, key)) for key, _ in _DOUBLET_AUDITS if _audit(root, key) is not None]
+    if len(present) > 1:
+        removed = [(k, r) for k, r in present if isinstance(r.get('removal'), dict)]
+        if len(removed) == 1:
+            return removed[0]
+        conflicts.append(dict(cell_id='', issue='multiple_doublet_audits',
+                              detail='; '.join(k for k, _ in present)))
+    return present[0] if present else (None, None)
+
+
+def _recorded_labels(record, frame, sample_column, config_key, column):
+    """Sample labels of an audit frame: its own sample column, or the column the step declared
+    it grouped by (``config[config_key] == sample_column``); otherwise None."""
+    if frame is None or sample_column is None:
+        return None
+    if sample_column in frame:
+        return _labels(frame, sample_column)
+    config = record.get('config') if isinstance(record, dict) else None
+    if (config_key is not None and isinstance(config, dict) and
+            config.get(config_key) == sample_column and column in frame):
+        return _labels(frame, column)
+    return None
+
+
+def _renamed(record, sample):
+    """Audits of one merged sample with cell IDs as named after the merge (``<sample>_<barcode>``)."""
+    out = {}
+    for key in _RETENTION_KEYS:
+        audit = _audit(record, key)
+        if audit is None:
+            continue
+        audit = dict(audit)
+        if isinstance(audit.get('cells'), pd.DataFrame):
+            cells = audit['cells'].copy()
+            cells.index = pd.Index([f'{sample}_{c}' for c in cells.index], name=cells.index.name)
+            audit['cells'] = cells
+        out[key] = audit
+    return out
+
+
 @sctidy_io
 @single_threaded
 def summarize_cell_retention(data, *, sample_column=None):
     """Count each available cell once across recorded QC and doublet stages.
 
     Returns a dict with per-cell rows, a reconciled summary, recorded stage
-    provenance, chain verification and conflict rows. Missing stage history is
-    reported as unknown; it is never inferred or back-filled.
+    provenance, chain verification and conflict rows. The stages are read from the step records:
+    ``qc_filter`` (``run_qc_report``, ``filter_qc``), ``qc_flag_filter``
+    (``filter_flagged_cells``) and the doublet audit of ``scdblfinder``
+    (``remove_doublets_scdblfinder``) or ``scrublet``, in whichever order they ran. A merged object
+    from ``run_samples_integration`` is read per sample from ``uns['sctidy']['samples']``, its
+    cells matched as ``<sample_id>_<barcode>``. Missing stage history is reported as unknown; it is
+    never inferred or back-filled.
 
     Parameters
     ----------
     data : required
-        ``AnnData`` or ``sctidy_object`` (in memory).
+        ``AnnData`` or ``sctidy_object`` (in memory): one sample, or a merged object.
     sample_column : default None
         Existing obs column providing sample labels (also read from recorded audits when present;
         conflicting labels are reported). ``None`` assigns all cells to ``all_cells``; removed
-        cells without a recorded label get ``unknown``.
+        cells without a recorded label get ``unknown``. For a merged object the sample of each cell
+        is its record key, read from ``obs[sample_column]`` (``None``: ``obs['sample_id']``).
 
     Returns
     -------
@@ -453,6 +506,9 @@ def summarize_cell_retention(data, *, sample_column=None):
     ``doublet_status``, ``removed_by``), ``summary`` (counts by sample and status), ``stages``
     (counted universe, retained and removal-reason counts), ``chain_verified`` (bool),
     ``reconciles`` (bool) and ``conflicts`` (DataFrame of ``cell_id``, ``issue``, ``detail``).
+    ``qc_status`` is ``pass``/``review``/``missing``/``fail`` from the obs flag columns, else
+    ``pass`` when a QC audit records the cell as kept, ``removed`` for a recorded removal, and
+    ``unknown`` without a record.
 
     Examples
     --------
@@ -466,36 +522,89 @@ def summarize_cell_retention(data, *, sample_column=None):
         raise TypeError('data must be AnnData or sctidy_object')
     _memory_only(a)
     _validate(a)
-    qc = _audit(a, 'qc_filter')
-    flagged = _audit(a, 'qc_flag_filter')
-    doublet = _audit(a, 'scrublet')
+    if sample_column is not None:
+        _labels(a.obs, sample_column)
+    root = a.uns.get('sctidy', {})
+    root = root if isinstance(root, dict) else {}
+    samples = root.get('samples')
+    conflicts = []
+    if not (isinstance(samples, dict) and samples and
+            all(isinstance(r, dict) for r in samples.values())):
+        rows, verified = _retention_unit(root, a.obs, list(a.obs_names), sample_column, None,
+                                         conflicts)
+        return _retention_result(rows, verified, conflicts, a.n_obs)
+    # Merged object (run_samples_integration): each sample's records sit under
+    # uns['sctidy']['samples'][sample_id] with the barcodes the sample had before the merge;
+    # the merge renamed its cells <sample_id>_<barcode> and wrote the key to obs[split].
+    split = 'sample_id' if sample_column is None else sample_column
+    if split not in a.obs:
+        raise ValueError(f'merged object: obs[{split!r}] naming the sample of each cell is '
+                         'missing; pass the merge batch column as sample_column')
+    labels = a.obs[split].astype(object).to_numpy()
+    unmatched = sorted({str(v) for v in pd.unique(labels) if v not in samples})
+    if unmatched:
+        conflicts.append(dict(cell_id='', issue='sample_without_record',
+                              detail=f'obs[{split!r}] values without a sample record: {unmatched}'))
+    if any(_audit(root, key) is not None for key in _RETENTION_KEYS):
+        conflicts.append(dict(cell_id='', issue='post_merge_audit_not_combined',
+                              detail='QC/doublet audits of the merged object itself are not '
+                                     'combined with the per-sample audits'))
+    rows, verified = [], bool(not unmatched)
+    for sample, record in samples.items():
+        current = list(a.obs_names[labels == sample])
+        unit_rows, unit_verified = _retention_unit(_renamed(record, sample), a.obs, current,
+                                                   sample_column, sample, conflicts)
+        rows += unit_rows
+        verified = verified and unit_verified
+    for cell in a.obs_names[~pd.Series(labels).isin(list(samples)).to_numpy()]:
+        rows.append(dict(cell_id=cell, sample_id=labels[a.obs_names.get_loc(cell)], current=True,
+                         qc_status='unknown', doublet_status='not_scored', removed_by=None))
+    return _retention_result(rows, verified, conflicts, a.n_obs)
+
+
+def _retention_unit(root, obs, current_ids, sample_column, sample, conflicts):
+    """Per-cell rows of one recorded chain (one object, or one sample of a merged object).
+
+    ``current_ids`` are the present cells of the unit in object order; ``sample`` labels every
+    cell of a merged sample (its record key), else labels come from ``sample_column``.
+    """
+    qc = _audit(root, 'qc_filter')
+    flagged = _audit(root, 'qc_flag_filter')
+    method, doublet = _doublet_audit(root, conflicts)
+    class_column = dict(_DOUBLET_AUDITS).get(method)
+    if class_column is None:
+        class_column = next((c for _, c in _DOUBLET_AUDITS if c in obs), None)
     qc_cells = _cells(qc)
     flag_cells = _cells(flagged)
     doublet_cells = _cells(doublet)
-    if sample_column is not None:
-        _labels(a.obs, sample_column)
-    ids = list(a.obs_names)
+    ids = list(current_ids)
     seen = set(ids)
-    sources = [(qc_cells, 'qc_filter'), (flag_cells, 'qc_flag_filter'),
-               (doublet_cells, 'scrublet')]
-    for frame, _ in sources:
+    sources = [(qc_cells, qc, 'batch_column', 'batch'),
+               (flag_cells, flagged, None, None),
+               (doublet_cells, doublet, 'library_column', 'library')]
+    for frame, *_ in sources:
         if frame is not None:
             for cell in frame.index:
                 if cell not in seen:
                     seen.add(cell)
                     ids.append(cell)
-    current = set(a.obs_names)
-    sample_map = _labels(a.obs, sample_column) if sample_column is not None else {}
-    rows, conflicts = [], []
-    if sample_column is not None:
-        for frame, _ in sources:
-            if frame is not None and sample_column in frame:
-                for cell, label in _labels(frame, sample_column).items():
-                    if cell in sample_map and sample_map[cell] != label:
+    current = set(current_ids)
+    if sample is not None:
+        sample_map = dict.fromkeys(ids, sample)
+    elif sample_column is not None:
+        sample_map = _labels(obs.loc[current_ids], sample_column)
+        for frame, record, config_key, column in sources:
+            recorded = _recorded_labels(record, frame, sample_column, config_key, column)
+            for cell, label in (recorded or {}).items():
+                if cell in sample_map and sample_map[cell] != label:
+                    if cell in current:
                         conflicts.append(dict(cell_id=cell, issue='sample_label_conflict',
                                               detail='current and recorded sample labels differ'))
-                    else:
-                        sample_map[cell] = label
+                else:
+                    sample_map[cell] = label
+    else:
+        sample_map = {}
+    rows = []
     removal = doublet.get('removal') if isinstance(doublet, dict) else None
     removal_recorded = isinstance(removal, dict)
     for cell in ids:
@@ -508,6 +617,9 @@ def summarize_cell_retention(data, *, sample_column=None):
             row = flag_cells.loc[cell]
             if not bool(row.get('keep', True)):
                 qc_removed.append('qc_flag_filter')
+        qc_kept = any(frame is not None and cell in frame.index and 'keep' in frame and
+                      frame.at[cell, 'keep'] is not None and bool(frame.at[cell, 'keep'])
+                      for frame in (qc_cells, flag_cells))
         doublet_status = 'not_scored'
         doublet_removed = False
         unassessed_removed = False
@@ -525,8 +637,8 @@ def summarize_cell_retention(data, *, sample_column=None):
             if doublet_status == 'unassessed':
                 removal = doublet.get('removal', {}) if isinstance(doublet, dict) else {}
                 unassessed_removed = isinstance(removal, dict) and removal.get('unassessed') == 'drop'
-        elif cell in current and 'scrublet_class' in a.obs:
-            value = a.obs.at[cell, 'scrublet_class']
+        elif cell in current and class_column is not None and class_column in obs:
+            value = obs.at[cell, class_column]
             doublet_status = ('unassessed' if pd.isna(value) else
                               'doublet' if value == 'doublet' else
                               'singlet' if value == 'singlet' else 'invalid')
@@ -538,15 +650,17 @@ def summarize_cell_retention(data, *, sample_column=None):
                 conflicts.append(dict(cell_id=cell, issue='recorded_removed_but_present',
                                       detail=';'.join(qc_removed) or doublet_status))
             qc_status = 'unknown'
-            if _FLAG in a.obs or _REVIEW in a.obs or _MISSING in a.obs:
-                if _FLAG in a.obs and bool(a.obs.at[cell, _FLAG]):
+            if _FLAG in obs or _REVIEW in obs or _MISSING in obs:
+                if _FLAG in obs and bool(obs.at[cell, _FLAG]):
                     qc_status = 'fail'
-                elif _REVIEW in a.obs and bool(a.obs.at[cell, _REVIEW]):
+                elif _REVIEW in obs and bool(obs.at[cell, _REVIEW]):
                     qc_status = 'review'
-                elif _MISSING in a.obs and bool(a.obs.at[cell, _MISSING]):
+                elif _MISSING in obs and bool(obs.at[cell, _MISSING]):
                     qc_status = 'missing'
                 else:
                     qc_status = 'pass'
+            elif qc_kept and not qc_removed:
+                qc_status = 'pass'          # recorded keep=True in a QC audit
             removed_by = None
         elif qc_removed:
             qc_status = 'removed'
@@ -565,16 +679,11 @@ def summarize_cell_retention(data, *, sample_column=None):
             removed_by = 'conflict'
         # A capture library is not automatically a declared sample. Removed cells
         # without a declared sample column stay explicitly unknown.
-        sample = 'all_cells' if sample_column is None else sample_map.get(cell, 'unknown')
-        rows.append(dict(cell_id=cell, sample_id=sample, current=present,
+        label = ('all_cells' if sample_column is None and sample is None
+                 else sample_map.get(cell, 'unknown'))
+        rows.append(dict(cell_id=cell, sample_id=label, current=present,
                          qc_status=qc_status, doublet_status=doublet_status,
                          removed_by=removed_by))
-    cells = pd.DataFrame(rows, columns=['cell_id', 'sample_id', 'current', 'qc_status',
-                                        'doublet_status', 'removed_by'])
-    cells['cell_id'] = cells['cell_id'].astype(object)
-    cells = cells.set_index('cell_id')
-    summary = (cells.groupby(['sample_id', 'qc_status', 'doublet_status', 'removed_by'],
-                             dropna=False).size().rename('n_cells').reset_index())
     # Available latest-operation records can prove a chain only when every
     # recorded stage has a complete audit, every transition matches, and the
     # expected final ordered axis equals the object. Arithmetic alone is weaker.
@@ -594,31 +703,43 @@ def summarize_cell_retention(data, *, sample_column=None):
         doublet_keep = ~classes.eq('doublet').fillna(False)
         if removal['unassessed'] == 'drop':
             doublet_keep &= classes.notna()
-        expected = list(doublet_cells.index[doublet_keep])
-        for ordered in permutations(qc_frames):
-            transitions = all(
-                list(left.index[left['keep']]) == list(right.index)
-                for left, right in zip(ordered, ordered[1:]))
-            if (transitions and list(ordered[-1].index[ordered[-1]['keep']]) ==
-                    list(doublet_cells.index) and valid_classes and policy_valid and
-                    expected == list(a.obs_names)):
+        # Stages in any order (doublets before QC as in the scTidy chain, or after): each
+        # stage's retained cells, in order, must be the next stage's input.
+        stages = [(frame.index, frame['keep'].to_numpy()) for frame in qc_frames]
+        stages.append((doublet_cells.index, doublet_keep.to_numpy()))
+        final_match = False
+        for ordered in permutations(stages):
+            transitions = all(list(left[0][left[1]]) == list(right[0])
+                              for left, right in zip(ordered, ordered[1:]))
+            final = list(ordered[-1][0][ordered[-1][1]]) == list(current_ids)
+            final_match = final_match or final
+            if transitions and final and valid_classes and policy_valid:
                 chain_verified = True
-        if expected != list(a.obs_names):
+        if not final_match:
             conflicts.append(dict(cell_id='', issue='final_axis_mismatch',
-                                  detail='recorded doublet removal output differs from current axis'))
-    if (cells['removed_by'] == 'unknown').any():
-        chain_verified = False
+                                  detail='no recorded stage output equals the current axis'))
+    return rows, chain_verified
+
+
+def _retention_result(rows, verified, conflicts, n_obs):
+    cells = pd.DataFrame(rows, columns=['cell_id', 'sample_id', 'current', 'qc_status',
+                                        'doublet_status', 'removed_by'])
+    cells['cell_id'] = cells['cell_id'].astype(object)
+    cells = cells.set_index('cell_id')
+    summary = (cells.groupby(['sample_id', 'qc_status', 'doublet_status', 'removed_by'],
+                             dropna=False).size().rename('n_cells').reset_index())
+    chain_verified = verified and not (cells['removed_by'] == 'unknown').any()
     removed = cells[~cells['current']]
     stages = pd.DataFrame([
         dict(stage='counted_universe', n_cells=int(len(cells)), source='union of current axis and recorded audits'),
         dict(stage='retained', n_cells=int(cells['current'].sum()), source='current object obs_names'),
         dict(stage='removed_qc', n_cells=int((removed['removed_by'] == 'qc').sum()), source='recorded QC audits'),
-        dict(stage='removed_doublet', n_cells=int((removed['removed_by'] == 'doublet').sum()), source='recorded scrublet audit'),
+        dict(stage='removed_doublet', n_cells=int((removed['removed_by'] == 'doublet').sum()), source='recorded scDblFinder or Scrublet audit'),
         dict(stage='removed_unassessed', n_cells=int((removed['removed_by'] == 'unassessed').sum()), source='recorded removal policy'),
         dict(stage='removed_unknown', n_cells=int((removed['removed_by'] == 'unknown').sum()), source='absence without recorded reason'),
         dict(stage='removed_conflict', n_cells=int((removed['removed_by'] == 'conflict').sum()), source='conflicting recorded reasons; counted once'),
     ])
-    reconcile = int(stages.loc[stages.stage == 'retained', 'n_cells'].iloc[0]) == a.n_obs and \
+    reconcile = int(stages.loc[stages.stage == 'retained', 'n_cells'].iloc[0]) == n_obs and \
         int(stages.n_cells.iloc[1:].sum()) == int(len(cells))
     return dict(cells=cells, summary=summary, stages=stages,
                 chain_verified=bool(chain_verified and reconcile and not conflicts),

@@ -303,22 +303,22 @@ filtering stays with QC and doublet removal. `run_samples_integration` keeps
 each sample's record under `uns['sctidy']['samples'][sample_id]`. A sample whose automatic estimate is
 unavailable raises instead of falling back. A second call on corrected objects
 raises unless `overwrite=True`. On a `sctidy_dict` the same call is also
-available as the method `samples.remove_ambient_rna(raw, ...)`. `raw='auto'` takes each sample's raw
-matrix from the run its cells were read from (`load_samples`, `fastq_to_object` and
-`run_omics_workflow` record it: Cell Ranger `raw_feature_bc_matrix[.h5]`, STARsolo
-`Gene/raw`). The raw droplets can also be collected like the cells:
-`find_sample_paths('data', platform='10x_chromium', matrix='raw')` returns the
-`raw_feature_bc_matrix` folder of each sample under the same sample IDs, and
+available as the method `samples.remove_ambient_rna(raw, ...)`. The raw droplets are
+collected like the cells: `find_sample_paths('data', platform='10x_chromium', matrix='raw')`
+returns the `raw_feature_bc_matrix` folder of each sample under the same sample IDs, and
 `load_samples(..., platform='10x_chromium', matrix='raw')` reads them without cell or
-gene filtering; a raw path may also be a `.h5` file or a run directory.
-A filtered or filtered-on-read object passed as `raw` raises.
+gene filtering. A dict of paths or a path template with `{sample}` also works; a raw path
+may be a matrix directory, a `.h5` file or a run directory. A filtered or
+filtered-on-read object passed as `raw` raises.
 
 ```python
 import sctidy as st
 samples = st.load_samples(st.find_sample_paths('data', platform='10x_chromium'),
                           platform='10x_chromium', min_cells=0)
 filtered = st.run_qc_report(st.remove_doublets_scdblfinder(samples))['obj_filtered']
-corrected = filtered.remove_ambient_rna('auto')  # or a dict / path template 'data/{sample}/outs/raw_feature_bc_matrix'
+raw = st.load_samples(st.find_sample_paths('data', platform='10x_chromium', matrix='raw'),
+                      platform='10x_chromium', matrix='raw')
+corrected = filtered.remove_ambient_rna(raw)  # or a dict / path template 'data/{sample}/outs/raw_feature_bc_matrix'
 corrected.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high', 'low_support'])
 ```
 

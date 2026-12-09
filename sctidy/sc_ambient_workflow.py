@@ -34,33 +34,10 @@ def _rho(value, label):
     return rho
 
 
-def _auto_raw(adata, sample):
-    """Raw droplet matrix next to the filtered matrix the cells were read from (``raw='auto'``)."""
-    root = adata.uns.get('sctidy', {}) if adata is not None else {}
-    root = root if isinstance(root, Mapping) else {}
-    record = root.get('fastq_workflow', {})
-    if isinstance(record, Mapping) and isinstance(record.get('raw_counts_path'), str):
-        return Path(record['raw_counts_path'])
-    record = root.get('import', {})
-    path = record.get('path') if isinstance(record, Mapping) else None
-    if isinstance(path, str) and record.get('matrix') == 'filtered':
-        # Sibling raw matrix of the same run: Cell Ranger filtered_feature_bc_matrix[.h5] ->
-        # raw_feature_bc_matrix[.h5], STARsolo Gene/filtered -> Gene/raw, <x>_filtered_... -> <x>_raw_...
-        path = Path(path)
-        candidate = path.with_name(path.name.replace('filtered', 'raw'))
-        if candidate != path and candidate.exists():
-            return candidate
-    raise ValueError(f"sample {sample!r}: raw='auto' needs cells read by load_samples or "
-                     'fastq_to_object from a Cell Ranger or STARsolo run that kept its raw matrix; '
-                     'pass the raw droplets explicitly')
-
-
-def _raw_spec(raw, sample, adata=None):
+def _raw_spec(raw, sample):
     """The raw-droplet entry for one sample: a Path (matrix, H5 or run directory) or an AnnData."""
     import anndata as ad
     from sctidy.sc_tidy_object import sctidy_object
-    if isinstance(raw, str) and raw == 'auto':
-        return _auto_raw(adata, sample)
     if isinstance(raw, Mapping):
         if sample not in raw:
             raise KeyError(f'raw has no entry for sample {sample!r}')
@@ -76,7 +53,7 @@ def _raw_spec(raw, sample, adata=None):
         if not path.exists():
             raise FileNotFoundError(f'sample {sample!r}: raw droplet path {path} not found')
         return path
-    raise TypeError(f'sample {sample!r}: raw must be a path, AnnData, sctidy_object or \'auto\'')
+    raise TypeError(f'sample {sample!r}: raw must be a path, AnnData or sctidy_object')
 
 
 def _raw_counts(spec, sample, genes, source, counts_source):
@@ -198,7 +175,7 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
         raise ValueError(f'sample {sample!r}: obs[{present[0]!r}] exists; pass overwrite=True')
     csr, genes = _source_matrix(adata, source, counts_source)
     barcodes = adata.obs_names
-    spec = _raw_spec(raw, sample, adata)
+    spec = _raw_spec(raw, sample)
     raw_csr, raw_barcodes = _raw_counts(spec, sample, genes, source, counts_source)
 
     if cluster_column is None:
@@ -328,16 +305,15 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         processed separately and the key is its sample ID. Barcodes must be the raw-matrix barcodes
         and the counts in ``source`` the uncorrected raw counts.
     raw : required
-        Raw droplets of each sample: a mapping ``{sample_id: path or object}``, a path template
-        containing ``{sample}`` (e.g. ``'data/{sample}/outs/raw_feature_bc_matrix'``), ``'auto'``,
-        or for one sample one path or object. ``'auto'`` uses the raw matrix of the run each
-        sample's cells were read from (recorded by ``load_samples(platform='10x_chromium')``,
-        ``fastq_to_object`` or ``run_omics_workflow``: Cell Ranger ``raw_feature_bc_matrix[.h5]``,
-        STARsolo ``Gene/raw``). A path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger
-        or STARsolo run directory, read as ``load_samples(platform='10x_chromium', matrix='raw')``;
-        an object must hold the counts in ``source``, e.g. the ``sctidy_dict`` of
-        ``load_samples(..., platform='10x_chromium', matrix='raw')`` (a filtered or cell-filtered
-        one raises). Must contain every cell barcode and every gene of the cells.
+        Raw (unfiltered) droplets of each sample, usually the ``sctidy_dict`` of
+        ``find_sample_paths(..., matrix='raw').load_samples(platform='10x_chromium',
+        matrix='raw')`` with the same sample IDs as ``data``. Also accepted: a mapping
+        ``{sample_id: path or object}``, a path template containing ``{sample}`` (e.g.
+        ``'data/{sample}/outs/raw_feature_bc_matrix'``), or for one sample one path or object. A
+        path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger or STARsolo run directory,
+        read as ``load_samples(platform='10x_chromium', matrix='raw')``; an object must hold the
+        counts in ``source`` (a filtered or cell-filtered one raises). Must contain every cell
+        barcode and every gene of the cells.
     source : default 'layer:counts'
         Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the corrected
         counts (``X`` too when it holds the same matrix as the layer).
@@ -389,8 +365,9 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
     --------
     >>> from sctidy.object_io import find_sample_paths, load_samples
     >>> from sctidy.sc_ambient_workflow import remove_ambient_rna
-    >>> raw = load_samples(find_sample_paths('data', platform='10x_chromium', matrix='raw'), platform='10x_chromium', matrix='raw')
-    >>> corrected = remove_ambient_rna(samples, raw)
+    >>> raw_paths = find_sample_paths('data', platform='10x_chromium', matrix='raw')
+    >>> raw = load_samples(raw_paths, platform='10x_chromium', matrix='raw')
+    >>> corrected = remove_ambient_rna(filtered, raw)
     """
     import anndata as ad
     from sctidy.sc_tidy_object import sctidy_object
@@ -430,9 +407,9 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         if any(not isinstance(s, str) or not s.strip() for s in samples):
             raise ValueError('sample IDs (mapping keys) must be nonblank strings')
         objects = dict(data)
-        if isinstance(raw, (str, Path)) and not (isinstance(raw, str) and ('{sample}' in raw or raw == 'auto')):
-            raise ValueError("for several samples raw must be a mapping, a path template with '{sample}' "
-                             "or 'auto'")
+        if isinstance(raw, (str, Path)) and not (isinstance(raw, str) and '{sample}' in raw):
+            raise ValueError("for several samples raw must be a mapping (e.g. the sctidy_dict of "
+                             "load_samples(..., matrix='raw')) or a path template with '{sample}'")
     else:
         if isinstance(data, Mapping):
             raise TypeError('data must be AnnData, sctidy_object or a mapping of them')

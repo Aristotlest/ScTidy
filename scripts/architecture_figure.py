@@ -92,12 +92,14 @@ UP = ['find_fastq_paths\n(fq.gz)', 'run_omics_workflow_batch', 'Cell Ranger / ST
 UP_MONO = {'find_fastq_paths\n(fq.gz)', 'run_omics_workflow_batch', 'load_samples'}
 CHAIN = [
     ('p = "10x_chromium"', None, None, 'code'),
-    ('paths = st.find_sample_paths("data", platform=p)', None, None, 'code'),
-    ('obj = (st.load_samples(paths, platform=p)', '1',
+    ('raw = (st.find_sample_paths("data", platform=p, matrix="raw")', None, None, 'code'),
+    ('       .load_samples(platform=p, matrix="raw"))', None, None, 'code'),
+    ('obj = (st.find_sample_paths("data", platform=p)', None, None, 'code'),
+    ('       .load_samples(platform=p)', '1',
      ['Read10X, CreateSeuratObject', 'per sample: {sample_id: object}'], 'step'),
     ('       .remove_doublets_scdblfinder()', '2', ['scDblFinder, per sample'], 'step'),
     ('       .run_qc_report()["obj_filtered"]', '3', ['MAD outlier QC, per sample'], 'step'),
-    ('       .remove_ambient_rna("auto")', 'opt', ['SoupX (optional line)'], 'optional'),
+    ('       .remove_ambient_rna(raw)', 'opt', ['SoupX (optional line)'], 'optional'),
     ('       .run_samples_integration(source="layer:counts")', '4–8',
      ['merge, NormalizeData,', 'FindVariableFeatures, ScaleData,', 'RunPCA, RunHarmony'], 'step'),
     ('       .run_samples_clustering())', '9–11', ['FindNeighbors, FindClusters,', 'RunUMAP'], 'step'),
@@ -399,9 +401,9 @@ def main(out):
                      color=INK2, style='italic' if kind == 'optional' else 'normal')
             ax.plot([cx0 + 0.10 + tw(code, family=MONO) + 0.05, bx0 - 0.03], [top_line] * 2,
                     color='#c8c8c8', lw=0.5, ls=(0, (1, 1.5)), zorder=3)
-        if code.lstrip().startswith(('obj = (', '.')) and first is None:
+        if code.startswith('obj = ('):          # the spine marks the obj chain only
             first = top_line
-        if code.lstrip().startswith(('obj = (', '.')):
+        if first is not None and code.lstrip().startswith(('obj = (', '.')):
             last = top_line
         yr -= rh
     # chain spine: one call per line on the same object

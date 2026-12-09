@@ -730,7 +730,7 @@ def _read_cellranger_counts(cellranger_dir, *, sample_id, matrix='filtered'):
         sizes = {
             'filtered_cells': a.n_obs,
             'filtered_genes': a.n_vars,
-            # Unfiltered droplets for ambient RNA estimation (remove_ambient_rna(raw='auto')).
+            # Unfiltered droplets of the run (load_samples(..., matrix='raw') reads them for SoupX).
             'raw_counts_path': str(raw.resolve()) if raw.exists() else None,
         }
     else:

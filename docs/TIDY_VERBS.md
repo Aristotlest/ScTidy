@@ -84,12 +84,12 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 
 | R (Seurat and friends) | scTidy | Note |
 | --- | --- | --- |
-| `Read10X()` + `CreateSeuratObject(min.cells = 3, min.features = 200)`, per sample | `st.load_samples(st.find_sample_paths("data", platform="10x_chromium"), platform="10x_chromium")` | sample dict; same feature names, filters and QC columns |
+| `Read10X()` + `CreateSeuratObject(min.cells = 3, min.features = 200)`, per sample | `st.find_sample_paths("data", platform="10x_chromium").load_samples(platform="10x_chromium")` | sample dict; same feature names, filters and QC columns |
 | `readRDS("obj.rds")` | `st.read_sc_object("obj.rds")` | also h5ad and 10x matrices |
 | `obj.list[c("A", "B")]` | `samples.pick_sub_dict(["A", "B"])` | still a sample dict |
 | `scDblFinder(sce, samples = "sample")` + `subset(singlets)` | `samples.remove_doublets_scdblfinder()` | per sample; or `run_scdblfinder` + `remove_doublets` |
 | `PercentageFeatureSet` + MAD thresholds + `subset` | `samples.run_qc_report()["obj_filtered"]` | thresholds per sample, with tables and plots |
-| SoupX `load10X` + `autoEstCont` + `adjustCounts` | `filtered.remove_ambient_rna("auto")` | raw droplets found next to each filtered matrix |
+| SoupX `load10X` + `autoEstCont` + `adjustCounts` | `filtered.remove_ambient_rna(raw)` | `raw = st.find_sample_paths("data", platform="10x_chromium", matrix="raw").load_samples(platform="10x_chromium", matrix="raw")` |
 | `merge(x, y = list(...), add.cell.ids = names)` + `JoinLayers` | inside `st.run_samples_integration(samples, ...)` | union of genes; cells `<sample>_<barcode>` |
 | `NormalizeData()` | `st.normalize_log1p(obj, source="layer:counts", flavor="seurat")` | `layers["lognorm"]` |
 | `FindVariableFeatures(nfeatures = 2000)` | `st.select_highly_variable(obj, source="layer:counts", flavor="seurat_v3", n_top_genes=2000)` | `var["highly_variable"]` |

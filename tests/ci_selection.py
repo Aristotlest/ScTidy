@@ -148,6 +148,7 @@ CI_TEST_FILES = [
     'tests/test_r_sync_recent.py',
     'tests/test_r_wilcox_test.py',
     'tests/test_records.py',
+    'tests/test_cell_retention_samples.py',
     'tests/test_reference_mapping_validation.py',
     'tests/test_regulon_elastic_net_glmnet_oracle.py',
     'tests/test_remaining_summary_plots.py',

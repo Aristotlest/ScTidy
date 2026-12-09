@@ -82,7 +82,7 @@ Two **optional** steps fit into this order:
 
 | After step | Optional step | Function | Input | Output |
 | --- | --- | --- | --- | --- |
-| 3 (QC) | Ambient RNA correction (SoupX) | `remove_ambient_rna` | QC-filtered cells with raw counts; the unfiltered droplets of the same run (`raw_feature_bc_matrix`, found automatically with `"auto"`) | corrected integer counts in `layers["counts"]`; the contamination fraction per sample in `uns["sctidy"]["ambient_rna"]` (table: `tidy_records("ambient_rna")`) |
+| 3 (QC) | Ambient RNA correction (SoupX) | `remove_ambient_rna` | QC-filtered cells with raw counts; the unfiltered droplets of the same run (`raw_feature_bc_matrix`, read with `load_samples(..., matrix="raw")`) | corrected integer counts in `layers["counts"]`; the contamination fraction per sample in `uns["sctidy"]["ambient_rna"]` (table: `tidy_records("ambient_rna")`) |
 | 5 (variable genes) | Cell-cycle correction | `score_cell_cycle`, then `scale_data(vars_to_regress=["S_Score", "G2M_Score"])` (both in `run_samples_integration(run_cell_cycle=True)`) | log-normalised counts; human gene symbols (for mouse, pass `s_genes` and `g2m_genes`) | `obs["S_Score"]`, `obs["G2M_Score"]`, `obs["Phase"]`; the two scores are regressed out of `layers["scaled"]` |
 
 ### Run it
@@ -99,11 +99,17 @@ import sctidy as st
 paths = st.find_sample_paths("data", platform="10x_chromium")
 # paths = paths.pick_sub_dict(["donorA"])     # one sample: the same calls below
 
+# OPTIONAL - all droplets of each run (raw_feature_bc_matrix/) for SoupX
+raw = (
+    st.find_sample_paths("data", platform="10x_chromium", matrix="raw")
+    .load_samples(platform="10x_chromium", matrix="raw")
+)
+
 filtered = (
-    st.load_samples(paths, platform="10x_chromium", species="human")
+    paths.load_samples(platform="10x_chromium", species="human")
     .remove_doublets_scdblfinder()             # 2 - scDblFinder on each sample
     .run_qc_report()["obj_filtered"]           # 3 - per-sample MAD thresholds
-    .remove_ambient_rna("auto")                # OPTIONAL - SoupX per sample; delete to skip
+    .remove_ambient_rna(raw)                   # OPTIONAL - SoupX per sample; delete to skip
 )
 
 clustered = (
@@ -210,12 +216,14 @@ runs = st.run_omics_workflow_batch(
     run=True,
 )
 
-# 3 - Load: runs["sample_paths"] is {sample_id: Cell Ranger run}, read like data/
+# 3 - Load: runs["sample_paths"] is {sample_id: Cell Ranger run}, read like data/;
+#     matrix="raw" reads all droplets of the same runs for SoupX
+raw = runs["sample_paths"].load_samples(platform="10x_chromium", matrix="raw")
 filtered = (
-    st.load_samples(runs["sample_paths"], platform="10x_chromium", species="human")
+    runs["sample_paths"].load_samples(platform="10x_chromium", species="human")
     .remove_doublets_scdblfinder()
     .run_qc_report()["obj_filtered"]
-    .remove_ambient_rna("auto")                # raw matrix of each Cell Ranger run
+    .remove_ambient_rna(raw)                   # OPTIONAL - SoupX per sample
 )
 # ... then .run_samples_integration(...).run_samples_clustering(...) as above
 ```
