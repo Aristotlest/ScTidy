@@ -4,27 +4,27 @@
 
 `from sctidy.object_io import read_sc_object` provides one entry returning one
 `sctidy_object` for single-cell, spatial and bulk inputs. Its default is
-`data_type='single_cell'`; spatial inputs need `data_type='auto'` or an explicit platform. It delegates to the
+`platform='auto'`, which recognizes the spatial platforms below by directory signature
+or extension and reads everything else as `'10x_chromium'`. It delegates to the
 existing readers; no counting or spatial algorithm is duplicated.
 
-- `obj = read_sc_object(visium_outs, data_type='auto', sample_id='sample1')` detects Visium
+- `obj = read_sc_object(visium_outs, sample_id='sample1')` detects Visium
   from the coordinate-table directory signature.
-- `obj = read_sc_object(hd_outs, data_type='auto', sample_id='sample1', bin_size=8)` detects
+- `obj = read_sc_object(hd_outs, sample_id='sample1', bin_size=8)` detects
   HD from `binned_outputs`. A selected `square_008um` directory already declares
   its resolution. CSV position fallback still requires `positions_file`.
-- `obj = read_sc_object('sample.gem.gz', data_type='auto', sample_id='sample1',
+- `obj = read_sc_object('sample.gem.gz', sample_id='sample1',
   bin_size=20)` (or a SAW `.gef`)
   dispatches to Stereo-seq; bin size is lattice steps, not micrometers.
-- `obj = read_sc_object(matrix_dir)` explicitly
-  reads an isolated single-cell matrix. Ordinary H5/MTX files are shared by
-  single-cell and spatial technologies: their biological origin cannot be
-  established from that matrix alone. Auto refuses instead of silently dropping
-  spatial metadata or claiming that every bare matrix is single-cell.
+- `obj = read_sc_object(matrix_dir)` reads an isolated 10x H5/MTX matrix as
+  `'10x_chromium'`. Spatial 10x output is recognized by its directory (coordinate
+  tables, `binned_outputs`); pass that directory, not the matrix inside it, to keep
+  the spatial metadata.
 - `obj = read_sc_object('saved.h5ad')` restores the existing object with all
   spatial metadata intact, without inventing a platform classification.
 
-`data_type` also accepts `visium`, `visium_hd`, and `stereoseq` as explicit
-overrides. Multiple conflicting platform signatures require an override.
+`platform` also accepts `visium`, `visium_hd`, and `stereoseq` (and `10x_chromium`)
+as explicit overrides. Multiple conflicting platform signatures require an override.
 Reader options pass through unchanged; unsupported options raise rather than
 being ignored. Counts, expression source, bin resolution and physical pitch are
 never inferred from expression values. This entry reads processed results, not

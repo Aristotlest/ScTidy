@@ -1188,7 +1188,8 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
     raise ValueError(f'unsupported format {format!r}')
 
 
-DATA_TYPES = ('single_cell', 'auto', 'visium', 'visium_hd', 'stereoseq', 'bulk')
+# read_sc_object platforms: the load_samples/run_omics_workflow platforms plus 'auto' and 'bulk'.
+READ_PLATFORMS = ('auto',) + PLATFORMS + ('bulk',)
 VALUE_TYPES = ('counts', 'tpm', 'fpkm', 'protein', 'log_expression')
 BULK_ORIENTATIONS = ('genes_by_samples', 'samples_by_genes')
 
@@ -1218,7 +1219,7 @@ def read_h5ad_dict(directory):
 
 
 @single_threaded
-def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=None, assay=None,
+def read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None,
                    source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None,
                    barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id',
                    counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None,
@@ -1226,15 +1227,17 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
                    rename_columns=True, cache_h5ad=True, **platform_options):
     """Read one single-cell, spatial or bulk input into one sctidy_object.
 
-    data_type
-        'single_cell' (default): h5ad, 10x H5/MTX, MTX, CSV/TSV matrices and
-        trusted R objects (RDS/RData). 'visium', 'visium_hd', 'stereoseq':
-        the spatial readers; their options (``sample_id``, ``bin_size``,
-        ``library_id``, ...) are passed through ``platform_options``.
-        'bulk': a samples-by-genes table, see below. 'auto' uses platform
-        directory signatures, never expression values: Visium/Visium HD
-        directories, SAW ``.gef``/``.gem[.gz]`` (Stereo-seq) and ``.h5ad``; a bare 10x
-        matrix cannot establish single-cell versus spatial origin.
+    platform
+        Same values as ``load_samples``/``run_omics_workflow`` plus 'auto'
+        (default) and 'bulk'. '10x_chromium': the single-cell reader for h5ad,
+        10x H5/MTX, MTX, CSV/TSV matrices and trusted R objects (RDS/RData).
+        'visium', 'visium_hd', 'stereoseq': the spatial readers; their options
+        (``sample_id``, ``bin_size``, ``library_id``, ...) are passed through
+        ``platform_options``. 'bulk': a samples-by-genes table, see below.
+        'auto' uses directory signatures and file extensions, never expression
+        values: Visium/Visium HD directories and SAW ``.gef``/``.gem[.gz]``
+        go to the spatial readers, every other input is read by format as
+        '10x_chromium'.
 
     R inputs
         R first reports the object class. Seurat objects always use the Seurat
@@ -1250,7 +1253,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         running Python, and PATH. R deserialization is not a sandbox: read
         trusted files only. See docs/OBJECT_IMPORT.md.
 
-    Bulk (data_type='bulk')
+    Bulk (platform='bulk')
         A CSV/TSV[.gz] table. ``value_type`` is required: 'counts' (finite
         non-negative integers), 'tpm', 'fpkm' (finite, non-negative),
         'protein' (non-negative, missing allowed) or 'log_expression'
@@ -1261,7 +1264,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         text columns become ``var`` annotations. ``samples`` (DataFrame indexed
         by sample ID, or a CSV/TSV whose first column is the sample ID) must
         list exactly the matrix samples. Duplicate IDs raise. The object is
-        samples x genes and ``uns['sctidy']`` records data_type and value_type.
+        samples x genes and ``uns['sctidy']`` records data_type='bulk' and value_type.
 
     Column names
         ``rename_columns=True`` (default) renames obs/var metadata columns to
@@ -1286,14 +1289,18 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
     ----------
     path : required
         Input file or directory.
-    data_type : default 'single_cell'
-        ``'single_cell'``, ``'auto'``, ``'visium'``, ``'visium_hd'``, ``'stereoseq'`` or
-        ``'bulk'``. ``'auto'`` uses platform directory signatures and file extensions
-        (Visium/Visium HD directories, ``.gef``/``.gem[.gz]``, ``.h5ad``), never expression values.
+    platform : default 'auto'
+        ``'auto'``, ``'10x_chromium'``, ``'visium'``, ``'visium_hd'``, ``'stereoseq'`` or
+        ``'bulk'``. ``'10x_chromium'`` is the single-cell reader (h5ad, 10x H5/MTX, MTX, CSV/TSV,
+        RDS/RData). ``'auto'`` uses directory signatures and file extensions, never expression
+        values: Visium/Visium HD directories and ``.gef``/``.gem[.gz]`` (Stereo-seq) go to the
+        spatial readers; every other file or directory (h5ad, RDS/RData, 10x H5/MTX, CSV/TSV) is
+        read by format as ``'10x_chromium'``. A bulk table needs ``platform='bulk'``. The former
+        name ``data_type`` and the value ``'single_cell'`` raise with this hint.
     format : default 'auto'
         Single-cell format: ``'auto'``, ``'h5ad'``, ``'10x'``, ``'mtx'``, ``'csv'``, ``'tsv'``,
         ``'rds'``, ``'rdata'`` or ``'rda'``; for bulk ``'auto'``, ``'csv'`` or ``'tsv'``; must stay
-        ``'auto'`` for spatial data types.
+        ``'auto'`` for spatial platforms.
     object_name : default None
         Object to read from an RData/rda file (required when it holds several objects); R inputs
         only.
@@ -1358,7 +1365,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         Seurat split-count feature handling: ``'strict'`` or ``'union'``; ``None`` means
         ``'strict'``.
     value_type : default None
-        Required for ``data_type='bulk'``: ``'counts'``, ``'tpm'``, ``'fpkm'``, ``'protein'`` or
+        Required for ``platform='bulk'``: ``'counts'``, ``'tpm'``, ``'fpkm'``, ``'protein'`` or
         ``'log_expression'``.
     samples : default None
         Bulk sample metadata: ``DataFrame`` indexed by sample ID or CSV/TSV path whose first column
@@ -1384,8 +1391,8 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         line saying what happens (converting the RDS to the ``.h5ad``, or loading the ``.h5ad``).
         ``False`` always reads through R and writes nothing.
     **platform_options
-        Forwarded to ``read_visium``, ``read_visium_hd`` or ``read_stereoseq`` for spatial data
-        types (e.g. ``sample_id``, ``bin_size``, ``library_id``); rejected for other data types.
+        Forwarded to ``read_visium``, ``read_visium_hd`` or ``read_stereoseq`` for spatial
+        platforms (e.g. ``sample_id``, ``bin_size``, ``library_id``); rejected for other platforms.
 
     Returns
     -------
@@ -1396,13 +1403,19 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
     >>> from sctidy.object_io import read_sc_object
     >>> obj = read_sc_object('pbmc_filtered.h5ad', format='h5ad')
     """
-    if data_type not in DATA_TYPES:
-        raise ValueError(f'data_type must be one of {DATA_TYPES}, got {data_type!r}')
+    if 'data_type' in platform_options:
+        raise TypeError("data_type was renamed to platform: platform='auto' (default), '10x_chromium' "
+                        "(former 'single_cell'), 'visium', 'visium_hd', 'stereoseq' or 'bulk'")
+    if platform == 'single_cell':
+        raise ValueError("platform='single_cell' was renamed: use platform='10x_chromium' (or the default "
+                         "'auto', which reads h5ad/RDS/RData/CSV/10x matrices by format)")
+    if not isinstance(platform, str) or platform not in READ_PLATFORMS:
+        raise ValueError(f'platform must be one of {READ_PLATFORMS}, got {platform!r}')
     if not isinstance(rename_columns, (bool, np.bool_)):
         raise TypeError('rename_columns must be True or False')
     if not isinstance(cache_h5ad, (bool, np.bool_)):
         raise TypeError('cache_h5ad must be True or False')
-    return _rename_read(_read_object(path, data_type=data_type, format=format, object_name=object_name,
+    return _rename_read(_read_object(path, platform=platform, format=format, object_name=object_name,
         assay=assay, source_kind=source_kind, rscript=rscript, timeout=timeout, matrix_file=matrix_file,
         feature_file=feature_file, barcode_file=barcode_file, metadata_file=metadata_file,
         orientation=orientation, metadata_id_column=metadata_id_column, counts_layer=counts_layer,
@@ -1411,7 +1424,7 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         cache_h5ad=bool(cache_h5ad), **platform_options), rename_columns)
 
 
-def _read_object(path, *, data_type, format, object_name, assay, source_kind, rscript, timeout,
+def _read_object(path, *, platform, format, object_name, assay, source_kind, rscript, timeout,
                  matrix_file, feature_file, barcode_file, metadata_file, orientation,
                  metadata_id_column, counts_layer, data_layer, scale_layer, x, reductions,
                  feature_policy, value_type, samples, gene_column, cache_h5ad=False, **platform_options):
@@ -1426,17 +1439,17 @@ def _read_object(path, *, data_type, format, object_name, assay, source_kind, rs
     if metadata_id_column != 'obs_id':
         single_cell_args['metadata_id_column'] = metadata_id_column
     bulk_args = {'value_type': value_type, 'samples': samples, 'gene_column': gene_column}
-    if data_type == 'auto':
-        data_type = _platform_signature(p)
-    if data_type == 'bulk':
-        _reject(single_cell_args, 'single-cell/R inputs', data_type)
-        _reject(platform_options, 'spatial inputs', data_type)
+    if platform == 'auto':
+        platform = _platform_signature(p)
+    if platform == 'bulk':
+        _reject(single_cell_args, 'single-cell/R inputs', platform)
+        _reject(platform_options, 'spatial inputs', platform)
         if matrix_file is not None:
-            raise ValueError("matrix_file does not apply to data_type='bulk'; pass the table path")
+            raise ValueError("matrix_file does not apply to platform='bulk'; pass the table path")
         return _read_bulk(p, format=format, value_type=value_type, samples=samples,
                           orientation=orientation, gene_column=gene_column)
-    _reject(bulk_args, "data_type='bulk'", data_type)
-    if data_type == 'single_cell':
+    _reject(bulk_args, "platform='bulk'", platform)
+    if platform == '10x_chromium':
         if platform_options:
             raise TypeError(f'unexpected keyword arguments for single-cell inputs: {sorted(platform_options)}')
         if timeout is not None:
@@ -1450,23 +1463,23 @@ def _read_object(path, *, data_type, format, object_name, assay, source_kind, rs
                                  metadata_file=metadata_file, orientation=orientation,
                                  metadata_id_column=metadata_id_column, timeout=timeout, seurat=seurat,
                                  cache_h5ad=cache_h5ad)
-    _reject(single_cell_args, 'single-cell/R inputs', data_type)
+    _reject(single_cell_args, 'single-cell/R inputs', platform)
     if orientation is not None:
-        raise ValueError(f'orientation does not apply to data_type={data_type!r}')
+        raise ValueError(f'orientation does not apply to platform={platform!r}')
     if format != 'auto':
-        raise ValueError(f"format does not apply to data_type={data_type!r}; leave format='auto'")
+        raise ValueError(f"format does not apply to platform={platform!r}; leave format='auto'")
     if matrix_file is not None:
         platform_options['matrix_file'] = matrix_file
     # Lazy imports avoid the spatial_io -> object_io dependency cycle.
     from sctidy.spatial_io import read_visium, read_visium_hd, read_stereoseq
     readers = {'visium': read_visium, 'visium_hd': read_visium_hd, 'stereoseq': read_stereoseq}
-    return sctidy_object(readers[data_type](p, **platform_options))
+    return sctidy_object(readers[platform](p, **platform_options))
 
 
-def _reject(arguments, owner, data_type):
+def _reject(arguments, owner, platform):
     given = sorted(name for name, value in arguments.items() if value is not None)
     if given:
-        raise ValueError(f'{given} apply only to {owner}, not data_type={data_type!r}')
+        raise ValueError(f'{given} apply only to {owner}, not platform={platform!r}')
 
 
 def _platform_signature(p):
@@ -1477,26 +1490,25 @@ def _platform_signature(p):
         visium = any((spatial / name).is_file() for name in (
             'tissue_positions.csv', 'tissue_positions_list.csv'))
         if hd and visium and not selected_hd:
-            raise ValueError('ambiguous Visium/HD directory; specify data_type')
+            raise ValueError('ambiguous Visium/HD directory; specify platform')
         if hd:
             return 'visium_hd'
         if visium:
             return 'visium'
-        raise ValueError('cannot establish single-cell or spatial origin; '
-                         'specify data_type or provide a complete platform directory')
+        # No spatial signature: a 10x matrix directory (or one holding an h5ad) is read by format.
+        return '10x_chromium'
     name = p.name.lower()
     if name.endswith(('.gef', '.gem', '.gem.gz')):
         # SAW GEF (HDF5) and GEM are Stereo-seq-specific matrix formats.
         return 'stereoseq'
-    if name.endswith('.h5ad'):
-        # Serialized objects already carry coordinates/metadata; no platform label is assigned.
-        return 'single_cell'
-    raise ValueError('file format alone cannot establish platform; specify data_type')
+    # h5ad, RDS/RData, 10x H5 and CSV/TSV are read by format on the single-cell path;
+    # serialized objects already carry their coordinates/metadata.
+    return '10x_chromium'
 
 
 def _check_value_type(value_type):
     if value_type is None:
-        raise ValueError(f"data_type='bulk' requires value_type, one of {VALUE_TYPES}")
+        raise ValueError(f"platform='bulk' requires value_type, one of {VALUE_TYPES}")
     if value_type not in VALUE_TYPES:
         raise ValueError(f'value_type must be one of {VALUE_TYPES}, got {value_type!r}')
 

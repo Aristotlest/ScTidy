@@ -267,11 +267,11 @@ def test_bulk_samples_table_dot_rule_only(tmp_path):
     table.to_csv(tmp_path / 'bulk.csv', index=False)
     samples = pd.DataFrame({'patient.id': ['p1', 'p2'], 'total_counts': [4, 6], 'phase': ['a', 'b']},
                            index=['s1', 's2'])
-    obj, caught = _record(read_sc_object, tmp_path / 'bulk.csv', data_type='bulk', value_type='counts',
+    obj, caught = _record(read_sc_object, tmp_path / 'bulk.csv', platform='bulk', value_type='counts',
                           samples=samples)
     assert list(obj.adata.obs.columns) == ['patient_id', 'total_counts', 'phase']
     assert len(caught) == 1
-    kept, caught = _record(read_sc_object, tmp_path / 'bulk.csv', data_type='bulk', value_type='counts',
+    kept, caught = _record(read_sc_object, tmp_path / 'bulk.csv', platform='bulk', value_type='counts',
                            samples=samples, rename_columns=False)
     assert list(kept.adata.obs.columns) == ['patient_id', 'total_counts', 'phase'] and len(caught) == 1
     assert kept.adata.uns['sctidy']['import']['renamed_columns']['obs'] == {'patient.id': 'patient_id'}

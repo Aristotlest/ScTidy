@@ -36,7 +36,7 @@ Choices made in the merge:
   the `run_bulk_limma.R` column name). Every result is one dict with `df`
   (contrast -> table) and `plot` (contrast -> volcano) plus model components.
 - **Bulk objects.** A bulk sctidy_object/AnnData (`read_sc_object(...,
-  data_type='bulk')` or `create_sc_object(..., data_type='bulk')`) can be
+  platform='bulk')` or `create_sc_object(..., data_type='bulk')`) can be
   passed directly; its `obs` is the sample table when `samples` /
   `sample_metadata` is None. `run_bulk_limma` requires `value_type='counts'`;
   the expression entry rejects raw counts and requires

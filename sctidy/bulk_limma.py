@@ -24,7 +24,7 @@ def _bulk_frames(data, samples, data_name, *, role, counts):
     record = getattr(adata, 'uns', {}).get('sctidy') if hasattr(adata, 'uns') else None
     if not hasattr(adata, 'obs_names') or not isinstance(record, dict) or record.get('data_type') != 'bulk':
         raise TypeError(f'{data_name} must be a DataFrame or a bulk sctidy_object/AnnData '
-                        "(read_sc_object(..., data_type='bulk') or aggregate_pseudobulk)")
+                        "(read_sc_object(..., platform='bulk') or aggregate_pseudobulk)")
     value_type = record.get('value_type')
     if counts and value_type != 'counts':
         raise ValueError(f"this raw-count path needs a bulk object with value_type='counts'; got {value_type!r}")

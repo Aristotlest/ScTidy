@@ -64,7 +64,7 @@ The package is not released yet, so no compatibility aliases are kept: old names
 
 | Old entry point | Current entry point |
 | --- | --- |
-| `read_seurat_object`, `read_omics_object` | `object_io.read_sc_object(path, *, data_type='single_cell', ...)`. Seurat-only parameters default to None = Seurat defaults (`counts_layer='counts'`, `x='counts'`, `reductions=True`, `feature_policy='strict'`, `timeout=120`); passing them explicitly for a non-Seurat R object raises an error. For spatial platforms use `data_type='auto'` or the platform name |
+| `read_seurat_object`, `read_omics_object` | `object_io.read_sc_object(path, *, platform='auto', ...)`. Seurat-only parameters default to None = Seurat defaults (`counts_layer='counts'`, `x='counts'`, `reductions=True`, `feature_policy='strict'`, `timeout=120`); passing them explicitly for a non-Seurat R object raises an error. For spatial platforms use `platform='auto'` (default) or the platform name |
 | `read_seurat_objects` | `object_io.read_sc_objects` (signature unchanged) |
 | `r_object_bridge.read_r_adata` | private `_read_r_adata` (not public API) |
 | `convert_bulk_gene_ids_to_symbol`, `convert_anndata_gene_ids_to_symbol` | `gene_annotation_db.convert_gene_ids_to_symbol`: DataFrame -> `{'bulk_data','mapping'}`; AnnData/sctidy_object -> object of the same type |
@@ -658,6 +658,22 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   same-name `.h5ad` without the key is neither read nor overwritten. Renaming runs after the cache.
   R-import warnings are replayed on cache hits. `cache_h5ad=False` restores the previous behaviour.
 - Scope: `.rds` in `read_sc_object` only; RData/rda and `read_sc_objects` are unchanged.
+
+### `read_sc_object(data_type=)` renamed to `platform=` (2026-12-09, user request)
+
+- Rule: the reader's platform argument uses the same name and values as `load_samples` and
+  `run_omics_workflow` (`'10x_chromium'`, `'visium'`, `'visium_hd'`, `'stereoseq'`), plus `'auto'` and
+  `'bulk'`. `'10x_chromium'` replaces `'single_cell'` and selects the single-cell reader for every
+  single-cell format (h5ad, 10x H5/MTX, MTX, CSV/TSV, RDS/RData).
+- Default changes from `'single_cell'` to `'auto'`. Auto still uses only directory signatures and
+  file extensions: Visium/Visium HD directories and `.gef`/`.gem[.gz]` go to the spatial readers; every
+  other input is read by format as `'10x_chromium'`. A bare 10x matrix, which auto used to refuse, is
+  now read as single-cell: spatial 10x output is recognized by its directory, so an isolated matrix is
+  read the same way `load_samples(platform='10x_chromium')` reads it. Bulk tables still need
+  `platform='bulk'`.
+- No alias: `data_type=` raises a TypeError and `platform='single_cell'` a ValueError, both naming the
+  new spelling. `create_sc_object(data_type='single_cell'|'bulk')` and the stored
+  `uns['sctidy']['data_type']` are a data kind, not a platform, and are unchanged.
 
 ### `run_clustering` made private; shared plotting functions lose `seurat` (2026-12-09, user request)
 
@@ -1717,7 +1733,7 @@ No top-level public (non-underscore) functions.
 | --- | --- |
 | `object_io.read_sc_objects` | `paths` [K], `*`, `object_names` [K], `assay` [B], `counts_layer` [K], `data_layer` [K], `scale_layer` [K], `x` [K], `reductions` [K], `feature_policy` [K], `rscript` [K], `timeout` [K] |
 | `object_io.create_sc_object` | `counts` [K], `*`, `obs` [K], `var` [K], `obs_ids` [K], `feature_ids` [U], `data_type` [K], `value_type` [K] |
-| `object_io.read_sc_object` | `path` [B], `*`, `data_type` [K], `format` [K], `object_name` [K], `assay` [B], `source_kind` [K], `rscript` [K], `timeout` [K], `matrix_file` [K], `feature_file` [K], `barcode_file` [K], `metadata_file` [K], `orientation` [K], `metadata_id_column` [K], `counts_layer` [K], `data_layer` [K], `scale_layer` [K], `x` [K], `reductions` [K], `feature_policy` [K], `value_type` [K], `samples` [U], `gene_column` [K], `**platform_options` [K] |
+| `object_io.read_sc_object` | `path` [B], `*`, `platform` [K], `format` [K], `object_name` [K], `assay` [B], `source_kind` [K], `rscript` [K], `timeout` [K], `matrix_file` [K], `feature_file` [K], `barcode_file` [K], `metadata_file` [K], `orientation` [K], `metadata_id_column` [K], `counts_layer` [K], `data_layer` [K], `scale_layer` [K], `x` [K], `reductions` [K], `feature_policy` [K], `value_type` [K], `samples` [U], `gene_column` [K], `**platform_options` [K] |
 
 ### `overrepresentation.py`
 

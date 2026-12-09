@@ -34,7 +34,7 @@ def write_genes_by_samples(path, frame, sep=','):
 
 def test_read_bulk_genes_by_samples_and_samples_by_genes(tmp_path):
     counts = counts_table()
-    obj = read_sc_object(write_genes_by_samples(tmp_path / 'c.csv', counts), data_type='bulk',
+    obj = read_sc_object(write_genes_by_samples(tmp_path / 'c.csv', counts), platform='bulk',
                          value_type='counts', samples=sample_table().iloc[::-1])
     a = obj.adata
     assert a.shape == (6, 120) and a.obs_names.tolist() == counts.columns.tolist()
@@ -46,7 +46,7 @@ def test_read_bulk_genes_by_samples_and_samples_by_genes(tmp_path):
     assert record['defaults']['source'] == 'layer:counts'
     transposed = tmp_path / 't.tsv'
     counts.T.rename_axis('sample').reset_index().to_csv(transposed, sep='\t', index=False)
-    other = read_sc_object(transposed, data_type='bulk', value_type='counts',
+    other = read_sc_object(transposed, platform='bulk', value_type='counts',
                            orientation='samples_by_genes')
     np.testing.assert_array_equal(other.adata.X, a.X)
     assert other.adata.var_names.tolist() == a.var_names.tolist()
@@ -59,12 +59,12 @@ def test_read_bulk_gene_column_and_annotations(tmp_path):
     path = tmp_path / 'annotated.csv'
     table.to_csv(path, index=False)
     with pytest.raises(ValueError, match=r"non-numeric value columns \['symbol'\].*gene_column"):
-        read_sc_object(path, data_type='bulk', value_type='counts')
-    obj = read_sc_object(path, data_type='bulk', value_type='counts', gene_column='gene_id')
+        read_sc_object(path, platform='bulk', value_type='counts')
+    obj = read_sc_object(path, platform='bulk', value_type='counts', gene_column='gene_id')
     assert obj.adata.var['symbol'].tolist() == [f'S{i}' for i in range(10)]
     assert obj.adata.var_names.tolist() == counts.index.tolist()
     with pytest.raises(ValueError, match='gene_column applies only'):
-        read_sc_object(path, data_type='bulk', value_type='counts', gene_column='gene_id',
+        read_sc_object(path, platform='bulk', value_type='counts', gene_column='gene_id',
                        orientation='samples_by_genes')
 
 
@@ -72,36 +72,36 @@ def test_read_bulk_validation(tmp_path):
     counts = counts_table(8)
     path = write_genes_by_samples(tmp_path / 'c.csv', counts)
     with pytest.raises(ValueError, match='requires value_type'):
-        read_sc_object(path, data_type='bulk')
+        read_sc_object(path, platform='bulk')
     with pytest.raises(ValueError, match='value_type must be one of'):
-        read_sc_object(path, data_type='bulk', value_type='cpm')
+        read_sc_object(path, platform='bulk', value_type='cpm')
     wrong = sample_table().rename(index={'s5': 'x'})
     with pytest.raises(ValueError, match=r"missing from samples: \['s5'\]; not in the matrix: \['x'\]"):
-        read_sc_object(path, data_type='bulk', value_type='counts', samples=wrong)
+        read_sc_object(path, platform='bulk', value_type='counts', samples=wrong)
     duplicated = counts.copy()
     duplicated.index = ['g0'] * 2 + list(duplicated.index[2:])
     with pytest.raises(ValueError, match=r"duplicate gene IDs: \['g0'\]"):
-        read_sc_object(write_genes_by_samples(tmp_path / 'd.csv', duplicated), data_type='bulk',
+        read_sc_object(write_genes_by_samples(tmp_path / 'd.csv', duplicated), platform='bulk',
                        value_type='counts')
     header = tmp_path / 'h.csv'
     header.write_text('gene,s0,s0\ng1,1,2\n')
     with pytest.raises(ValueError, match='duplicate column headers'):
-        read_sc_object(header, data_type='bulk', value_type='counts')
+        read_sc_object(header, platform='bulk', value_type='counts')
     fractional = counts.astype(float)
     fractional.iloc[0, 0] = 1.5
     fpath = write_genes_by_samples(tmp_path / 'f.csv', fractional)
     with pytest.raises(ValueError, match='non-negative integers'):
-        read_sc_object(fpath, data_type='bulk', value_type='counts')
-    tpm = read_sc_object(fpath, data_type='bulk', value_type='tpm')
+        read_sc_object(fpath, platform='bulk', value_type='counts')
+    tpm = read_sc_object(fpath, platform='bulk', value_type='tpm')
     assert tpm.adata.uns['sctidy']['value_type'] == 'tpm' and 'counts' not in tpm.adata.layers
     negative = counts.astype(float) - 100
     npath = write_genes_by_samples(tmp_path / 'n.csv', negative)
     with pytest.raises(ValueError, match='non-negative'):
-        read_sc_object(npath, data_type='bulk', value_type='fpkm')
-    assert read_sc_object(npath, data_type='bulk', value_type='log_expression').adata.X.min() < 0
+        read_sc_object(npath, platform='bulk', value_type='fpkm')
+    assert read_sc_object(npath, platform='bulk', value_type='log_expression').adata.X.min() < 0
     with pytest.raises(ValueError, match=r"\['assay'\] apply only to single-cell"):
-        read_sc_object(path, data_type='bulk', value_type='counts', assay='RNA')
-    with pytest.raises(ValueError, match=r"\['value_type'\] apply only to data_type='bulk'"):
+        read_sc_object(path, platform='bulk', value_type='counts', assay='RNA')
+    with pytest.raises(ValueError, match=r"\['value_type'\] apply only to platform='bulk'"):
         read_sc_object(path, value_type='counts', orientation='features_by_cells')
 
 
