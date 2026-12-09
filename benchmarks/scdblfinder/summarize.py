@@ -90,7 +90,7 @@ def generate(a):
  pd.DataFrame(inputs).to_csv(out/'results/data_checksums.csv',index=False)
  selection=[{k:r[k] for k in ['run_id','dataset','method','seed']} for r in suite]
  (out/'provenance/suite-selection.json').write_text(json.dumps({'rule':'exact ordered 39 records from suite log matched to run_suite.sh sequence; no metric-based selection','records':selection,'suite_log_sha256':sha(a.suite_log),'runs_jsonl_sha256':sha(results/'runs.jsonl'),'independent_audit_sha256':sha(a.audit),'independent_audit_summary':{k:v for k,v in audit.items() if k!='records'}},indent=2)+'\n')
- plt.rcParams.update({'svg.hashsalt':'sctidy-benchmark-v1','font.size':10})
+ plt.rcParams.update({'svg.hashsalt':'sctidy-benchmark-v1','svg.fonttype':'none','font.size':10})  # text kept as text: searchable SVG
  def save(fig,name):fig.savefig(out/'figures'/name,format='svg',metadata={'Date':None},bbox_inches='tight');plt.close(fig)
  fig,axes=plt.subplots(2,3,figsize=(15,8));
  for ax,d in zip(axes.flat,DATASETS):
