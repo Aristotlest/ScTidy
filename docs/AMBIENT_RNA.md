@@ -329,6 +329,56 @@ exceed the input counts, and the removed fraction equals `rho`. The point estima
 close at 0.05 but low at 0.15 (about 0.10 on this small fixture), the same low bias
 SoupX shows on R2 cap1 below. No real-data validation.
 
+### `method='decontx'`: vendored DecontX
+
+`remove_ambient_rna(..., method='decontx')` runs DecontX ([Yang et al., *Genome
+Biol* 2020; 21:57](https://doi.org/10.1186/s13059-020-1950-6)) per sample instead
+of SoupX. The model is vendored from
+[decontX-python](https://github.com/NiRuff/decontX-python) 0.3.0 (MIT; commit
+867e59d), a Python port of the R DecontX (celda, now the Bioconductor package
+decontX), as `sctidy/_vendor/decontx` (see its `NOTICE`). DecontX models each
+cell as a mixture of a native profile of its cluster and an ambient profile,
+fitted by EM, and estimates the contamination of every cell rather than one
+value per sample. Clusters are the same as for SoupX (`cluster_column` or the
+quick clustering). `raw` is optional: when given, every raw droplet that is not
+a cell forms the fixed ambient profile (R decontX `background`), and one cluster
+is then allowed; without it the ambient profile of a cluster is estimated from
+the other clusters. Each count is replaced by its expected native part on the
+same sparsity pattern, rounded to the nearest integer unless
+`round_to_int=False`. The per-cell estimate is written to
+`obs['ambient_contamination']`; the record holds `method='decontx'`, the fitted
+`delta`, the mean and median contamination and the background used. Settings:
+`decontx_arguments` (`max_iter`, `delta`, `estimate_delta`, `convergence`;
+decontX defaults), with `random_seed` as the seed.
+
+```python
+corrected = filtered.remove_ambient_rna(method='decontx')        # ambient profile from the cells
+corrected = filtered.remove_ambient_rna(raw, method='decontx')   # empty droplets as background
+corrected.tidy_records('ambient_rna', keys=['method', 'contamination_mean', 'removed_fraction'])
+```
+
+Validation reported by decontX-python (its README; not repeated here): against R
+decontX 1.10.0 (R 4.6.1) on the 10x Genomics 10k human/mouse mixture (hgmm 3'
+v3.1; 9,588 single-species cells, species as cluster labels, default
+parameters), the per-cell contamination differs from R by less than 0.0001 on
+average and less than 0.001 at most, and correlates with the observed
+cross-species read fraction (r = 0.998 human, r = 1.000 mouse), with the same
+slight underestimation in R and Python. Its README compares the methods as
+follows (from the author's benchmarking study, as stated there):
+
+| Method | Ambient RNA removed | Precision | Conservativeness |
+| --- | --- | --- | --- |
+| SoupX | ~65% | High | Very conservative |
+| DecontX | ~90% | Medium-High | Balanced |
+| CellBender | ~90% | Medium | More aggressive |
+
+scTidy checks (`tests/test_decontx_vendor.py`, synthetic data from the upstream
+simulator): the vendored model reproduces the upstream golden per-cell result
+(max difference 4e-16 single-threaded; asserted at the upstream tolerance, max
+2e-3, mean 2e-4), including through `remove_ambient_rna` with the upstream seed,
+and recovers the simulated truth at the upstream thresholds (correlation > 0.95,
+mean within 0.03, > 80% of ambient counts removed, > 90% of native counts kept).
+
 ## Validation
 
 Local tests (approved Python, no R):

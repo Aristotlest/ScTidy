@@ -82,7 +82,7 @@ Two **optional** steps fit into this order:
 
 | After step | Optional step | Function | Input | Output |
 | --- | --- | --- | --- | --- |
-| 3 (QC) | Ambient RNA correction (SoupX) | `remove_ambient_rna` | QC-filtered cells with raw counts; the unfiltered droplets of the same run (`raw_feature_bc_matrix`, read with `load_samples(..., matrix="raw")`) | corrected integer counts in `layers["counts"]`; the contamination fraction per sample in `uns["sctidy"]["ambient_rna"]` (table: `tidy_records("ambient_rna")`) |
+| 3 (QC) | Ambient RNA correction (SoupX; `method="decontx"` for DecontX) | `remove_ambient_rna` | QC-filtered cells with raw counts; the unfiltered droplets of the same run (`raw_feature_bc_matrix`, read with `load_samples(..., matrix="raw")`; optional for DecontX) | corrected integer counts in `layers["counts"]`; the contamination fraction per sample in `uns["sctidy"]["ambient_rna"]` (table: `tidy_records("ambient_rna")`); DecontX also gives it per cell in `obs["ambient_contamination"]` |
 | 5 (variable genes) | Cell-cycle correction | `score_cell_cycle`, then `scale_data(vars_to_regress=["S_Score", "G2M_Score"])` (both in `run_samples_integration(run_cell_cycle=True)`) | log-normalised counts; human gene symbols (for mouse, pass `s_genes` and `g2m_genes`) | `obs["S_Score"]`, `obs["G2M_Score"]`, `obs["Phase"]`; the two scores are regressed out of `layers["scaled"]` |
 
 ### Run it
@@ -265,7 +265,7 @@ Each row links to the scTidy guide and to the paper describing the original meth
 | --- | --- | --- |
 | QC metrics and filtering | [CALCULATE_QC](docs/CALCULATE_QC.md), [FILTER_QC](docs/FILTER_QC.md) | Seurat ([Hao et al. 2024](https://doi.org/10.1038/s41587-023-01767-y)) |
 | Empty-droplet calling | [DROPLET_CELL_CALLING](docs/DROPLET_CELL_CALLING.md) | EmptyDrops ([Lun et al. 2019](https://doi.org/10.1186/s13059-019-1662-y)) |
-| Ambient RNA removal | [AMBIENT_RNA](docs/AMBIENT_RNA.md) | SoupX ([Young & Behjati 2020](https://doi.org/10.1093/gigascience/giaa151)) |
+| Ambient RNA removal | [AMBIENT_RNA](docs/AMBIENT_RNA.md) | SoupX ([Young & Behjati 2020](https://doi.org/10.1093/gigascience/giaa151)); DecontX ([Yang et al. 2020](https://doi.org/10.1186/s13059-020-1950-6); vendored decontX-python) |
 | Doublet detection | [SCRUBLET](docs/SCRUBLET.md), [SCDBLFINDER](docs/SCDBLFINDER.md) | Scrublet ([Wolock et al. 2019](https://doi.org/10.1016/j.cels.2018.11.005)); scDblFinder ([Germain et al. 2022](https://doi.org/10.12688/f1000research.73600.2)) |
 | Normalisation (SCTransform) | [SPATIAL_SCT](docs/SPATIAL_SCT.md) | sctransform ([Hafemeister & Satija 2019](https://doi.org/10.1186/s13059-019-1874-1); [Choudhary & Satija 2022](https://doi.org/10.1186/s13059-021-02584-9)) |
 | Batch integration | [HARMONY_INTEGRATION](docs/HARMONY_INTEGRATION.md), [SEURAT_INTEGRATION](docs/SEURAT_INTEGRATION.md), [FASTMNN](docs/FASTMNN.md) | Harmony ([Korsunsky et al. 2019](https://doi.org/10.1038/s41592-019-0619-0)); Seurat CCA ([Stuart et al. 2019](https://doi.org/10.1016/j.cell.2019.05.031)); MNN ([Haghverdi et al. 2018](https://doi.org/10.1038/nbt.4091)) |

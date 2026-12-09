@@ -118,6 +118,9 @@ def test_no_doi_without_registered_reference():
                              for name in sorted(registry.CATEGORY)]
                             # backend-dependent template (edgeR QL references)
                             + [{'function': 'run_pseudobulk_de', 'params': {'method': 'edger_qlf'},
+                                'versions': {}},
+                               # vendored DecontX template (Yang et al. 2020)
+                               {'function': 'remove_ambient_rna', 'params': {'method': 'decontx'},
                                 'versions': {}}])
     body, refs = text.split('\nReferences\n')
     assert 'doi' not in body.lower()
@@ -479,6 +482,16 @@ def test_remove_ambient_rna_cites_soupx_and_omits_raw_and_sample_dicts():
     assert text.endswith(' [1].') and refs.strip() == f"[1] {registry.REFERENCES['soupx'][0]}."
     fixed, _ = _one('remove_ambient_rna', {**params, 'contamination': 0.1})
     assert 'for the given contamination fraction' in fixed and 'contamination=0.1' in fixed
+
+
+def test_remove_ambient_rna_decontx_cites_decontx_without_soupx_settings():
+    defaults = {'method': 'soupx', 'soup_range': (0, 100), 'contamination': None,
+                'round_to_int': True, 'random_seed': 42}
+    text, refs = _one('remove_ambient_rna', {'method': 'decontx'}, defaults)
+    assert text.startswith('Ambient RNA was removed per sample with DecontX (vendored '
+                           'decontX-python 0.3.0')
+    assert "method='decontx'" in text and 'soup_range' not in text and 'SoupX' not in text
+    assert refs.strip() == f"[1] {registry.REFERENCES['decontx_yang2020'][0]}."
 
 
 def test_load_samples_states_the_effective_seurat_filters():

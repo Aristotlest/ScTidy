@@ -236,16 +236,17 @@ class sctidy_dict(dict):
             n_features=n_features, n_components=n_components, n_artificial=n_artificial,
             n_iter=n_iter, min_cells=min_cells, random_seed=random_seed, overwrite=overwrite))
 
-    def remove_ambient_rna(self, raw, *, source='layer:counts', counts_source=False,
-                           cluster_column=None, contamination=None, cluster_resolution=0.5,
-                           cluster_dims=30, n_variable_features=2000, round_to_int=True,
-                           random_seed=42, soup_range=(0, 100), recompute_qc=True,
-                           species=DEFAULT_SPECIES, estimate_arguments=None, overwrite=False):
+    def remove_ambient_rna(self, raw=None, *, method='soupx', source='layer:counts',
+                           counts_source=False, cluster_column=None, contamination=None,
+                           cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000,
+                           round_to_int=True, random_seed=42, soup_range=(0, 100),
+                           recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None,
+                           decontx_arguments=None, overwrite=False):
         """remove_ambient_rna on this ``{sample_id: object}`` dict.
 
         Parameters
         ----------
-        raw : required
+        raw : default None
             Raw (unfiltered) droplets of each sample, usually the ``sctidy_dict`` of
             ``find_sample_paths(..., matrix='raw').load_samples(platform='10x_chromium',
             matrix='raw')`` with the same sample IDs as this dict. Also accepted: a mapping
@@ -254,21 +255,32 @@ class sctidy_dict(dict):
             A path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger or STARsolo run
             directory, read as ``load_samples(platform='10x_chromium', matrix='raw')``; an object
             must hold the counts in ``source`` (a filtered or cell-filtered one raises). Must
-            contain every cell barcode and every gene of the cells.
+            contain every cell barcode and every gene of the cells. Required for
+            ``method='soupx'``; optional for ``'decontx'``, which then uses the raw droplets that
+            are not cells as the ambient background (celda ``decontX(background=)``) and otherwise
+            estimates it from the other clusters.
+        method : default 'soupx'
+            ``'soupx'``: clean-room SoupX (ambient profile from the empty droplets, one
+            contamination fraction ``rho`` per sample from cluster marker genes, per-cluster
+            subtraction). ``'decontx'``: the vendored DecontX model (decontX-python 0.3.0, port of
+            the R DecontX of celda, now the Bioconductor package decontX; Yang et al. 2020), a
+            Bayesian mixture fitted per sample on the same clusters that estimates the
+            contamination of every cell and removes the expected ambient counts of each entry.
         source : default 'layer:counts'
             Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the
             corrected counts (``X`` too when it holds the same matrix as the layer).
         counts_source : default False
             Python bool. Declares ``source`` as raw UMI counts when it is not registered as counts.
         cluster_column : default None
-            Obs column of cluster labels used for marker selection and the per-cluster subtraction.
-            ``None`` clusters each sample quickly (log-normalize, ``n_variable_features`` Seurat
-            HVGs, scale with ``max_value=10``, ``cluster_dims`` PCs, SNN graph, Louvain at
-            ``cluster_resolution``).
+            Obs column of cluster labels used for marker selection and the per-cluster subtraction
+            (SoupX) or as the cell populations of the mixture model (DecontX; at least two unless
+            ``raw`` is given, as R decontX). ``None`` clusters each sample quickly (log-normalize,
+            ``n_variable_features`` Seurat HVGs, scale with ``max_value=10``, ``cluster_dims`` PCs,
+            SNN graph, Louvain at ``cluster_resolution``).
         contamination : default None
             ``None`` estimates ``rho`` per sample (``auto_estimate_ambient_contamination``); a
             sample whose estimate is unavailable raises. A number in [0, 1) sets ``rho`` for every
-            sample; a mapping ``{sample_id: rho}`` sets it per sample (all samples).
+            sample; a mapping ``{sample_id: rho}`` sets it per sample (all samples). SoupX only.
         cluster_resolution : default 0.5
             Positive resolution of the quick clustering.
         cluster_dims : default 30
@@ -276,13 +288,16 @@ class sctidy_dict(dict):
         n_variable_features : default 2000
             Integer >= 2: highly variable genes of the quick clustering.
         round_to_int : default True
-            Python bool. ``True`` rounds the corrected counts stochastically to integers (needed by
-            count-based steps such as doublet detection or SCTransform).
+            Python bool. ``True`` rounds the corrected counts to integers (needed by count-based
+            steps such as doublet detection or SCTransform): stochastically for SoupX, to the
+            nearest integer for DecontX (as decontX-python and celda). ``False`` keeps the
+            fractional values.
         random_seed : default 42
-            Non-negative integer seeding the quick clustering and the stochastic rounding.
+            Non-negative integer seeding the quick clustering and the stochastic rounding (SoupX)
+            or the DecontX initialisation.
         soup_range : default (0, 100)
             ``(lower, upper)``: droplets with ``lower < total counts < upper`` form the ambient
-            pool.
+            pool. SoupX only.
         recompute_qc : default True
             Python bool. Recomputes existing ``nCount_RNA``, ``nFeature_RNA``, ``pct_mt``,
             ``pct_hb`` and ``pct_rb`` columns from the corrected counts.
@@ -290,10 +305,16 @@ class sctidy_dict(dict):
             ``'human'`` or ``'mouse'``: gene patterns of the recomputed percentage columns.
         estimate_arguments : default None
             Optional dict of extra arguments for ``auto_estimate_ambient_contamination`` (e.g.
-            ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``).
+            ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``). SoupX only.
+        decontx_arguments : default None
+            Optional dict of DecontX settings (``method='decontx'`` only): ``max_iter`` (500),
+            ``delta`` (``(10.0, 10.0)``, Beta prior of the native and contaminated shares),
+            ``estimate_delta`` (``True``) and ``convergence`` (0.001), the decontX-python and celda
+            defaults.
         overwrite : default False
             Python bool. ``False`` raises when a sample already carries an ambient RNA record or an
-            ``ambient_removed_fraction`` (or older ``ambient_rho``) column; ``True`` replaces them.
+            ``ambient_removed_fraction``, ``ambient_contamination`` (or older ``ambient_rho``)
+            column; ``True`` replaces them.
 
         Returns
         -------
@@ -303,16 +324,18 @@ class sctidy_dict(dict):
         --------
         >>> raw = st.find_sample_paths('data', platform='10x_chromium', matrix='raw').load_samples(platform='10x_chromium', matrix='raw')
         >>> corrected = filtered.remove_ambient_rna(raw)
+        >>> decontaminated = filtered.remove_ambient_rna(method='decontx')
         """
         from sctidy._boundary import to_sctidy
         from sctidy.sc_ambient_workflow import remove_ambient_rna
         return to_sctidy(remove_ambient_rna(
-            self, raw, source=source, counts_source=counts_source, cluster_column=cluster_column,
+            self, raw, method=method, source=source, counts_source=counts_source,
+            cluster_column=cluster_column,
             contamination=contamination, cluster_resolution=cluster_resolution,
             cluster_dims=cluster_dims, n_variable_features=n_variable_features,
             round_to_int=round_to_int, random_seed=random_seed, soup_range=soup_range,
             recompute_qc=recompute_qc, species=species, estimate_arguments=estimate_arguments,
-            overwrite=overwrite))
+            decontx_arguments=decontx_arguments, overwrite=overwrite))
 
     def run_qc_report(self, *, sample_name='sample',
                       qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column='sample_id',

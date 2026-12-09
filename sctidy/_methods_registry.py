@@ -22,6 +22,9 @@ REFERENCES = {
     'soupx': ('Young MD, Behjati S. SoupX removes ambient RNA contamination from droplet-based '
               'single-cell RNA sequencing data. GigaScience 2020; 9(12):giaa151. '
               'doi:10.1093/gigascience/giaa151', 'sctidy/sc_ambient_rna.py'),
+    'decontx_yang2020': ('Yang S, Corbett SE, Koga Y, et al. Decontamination of ambient RNA in '
+                         'single-cell RNA-seq with DecontX. Genome Biol 21, 57 (2020). '
+                         'doi:10.1186/s13059-020-1950-6', 'sctidy/_vendor/decontx/NOTICE'),
     'nichenet': ('Browaeys R, Saelens W, Saeys Y. NicheNet: modeling intercellular communication by '
                  'linking ligands to target genes. Nat Methods 17:159-162 (2020). '
                  'doi:10.1038/s41592-019-0667-5', 'docs/NICHENET.md'),
@@ -385,8 +388,9 @@ KEY_PARAMETERS = {
     'sample_import': ('platform', 'matrix', 'min_cells', 'min_features', 'species'),
     'cell_calling': ('lower', 'n_iter', 'fdr_cutoff'),
     'ambient': ('max_markers', 'maximum_contamination', 'round_to_int'),
-    'ambient_removal': ('contamination', 'cluster_column', 'cluster_resolution', 'cluster_dims',
-                        'n_variable_features', 'soup_range', 'round_to_int', 'random_seed'),
+    'ambient_removal': ('method', 'contamination', 'cluster_column', 'cluster_resolution',
+                        'cluster_dims', 'n_variable_features', 'soup_range', 'round_to_int',
+                        'random_seed'),
     'qc_flag': ('method', 'thresholds', 'n_mads', 'batch_column'),
     'qc_filter': ('method', 'thresholds', 'n_mads', 'batch_column'),
     'scrublet': ('expected_doublet_rate', 'n_prin_comps', 'sim_doublet_ratio', 'threshold',
@@ -524,6 +528,14 @@ AMBIENT_REMOVAL_FIXED = ('Ambient RNA was removed per sample with an independent
                          'the SoupX method: the ambient profile was estimated from the empty '
                          'droplets of the raw matrix and the expected ambient counts for the given '
                          'contamination fraction were subtracted from every cell', (), ('soupx',))
+# method='decontx': SoupX-only settings (soup_range, contamination) are not stated.
+AMBIENT_DECONTX_KEYS = ('method', 'cluster_column', 'cluster_resolution', 'cluster_dims',
+                        'n_variable_features', 'decontx_arguments', 'round_to_int', 'random_seed')
+AMBIENT_REMOVAL_DECONTX = ('Ambient RNA was removed per sample with DecontX (vendored '
+                           'decontX-python 0.3.0, a Python port of the R DecontX): a Bayesian '
+                           'mixture model on the cell clusters estimated the contamination of every '
+                           'cell, and every count was replaced by its expected native part', (),
+                           ('decontx_yang2020',))
 SAMPLE_IMPORT_SPATIAL = ('Each sample was read with the scTidy reader of its platform, keeping its '
                          'spatial coordinates and images', (), ())
 HARMONY_R = ('The embedding was integrated across batches with a native port of R harmony 2.1.0 '
@@ -591,6 +603,8 @@ def _flavour_template(category, params):
         return SNN_CLUSTERS_LEIDEN
     if category == 'samples_clustering':
         return _samples_clustering(params)
+    if category == 'ambient_removal' and params.get('method') == 'decontx':
+        return AMBIENT_REMOVAL_DECONTX
     if category == 'ambient_removal' and params.get('contamination') is not None:
         return AMBIENT_REMOVAL_FIXED
     if category == 'sample_import' and params.get('platform') != '10x_chromium':
@@ -781,6 +795,10 @@ def compose(entries):
         if category == 'pseudobulk_de' and effective.get('method') == 'edger_qlf':
             keys = PSEUDOBULK_DE_EDGER_KEYS
             defaults = {k: v for k, v in defaults.items() if k not in ('min_samples', 'alpha')}
+        elif category == 'ambient_removal' and effective.get('method') == 'decontx':
+            keys = AMBIENT_DECONTX_KEYS
+            defaults = {k: v for k, v in defaults.items()
+                        if k not in ('soup_range', 'contamination', 'estimate_arguments')}
         elif category == 'milo_da' and _milo_edger(effective):
             keys = MILO_DA_EDGER_KEYS
             defaults = {k: v for k, v in defaults.items() if k not in ('reml', 'max_iter', 'tol')}

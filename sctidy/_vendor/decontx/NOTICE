@@ -1,0 +1,31 @@
+scTidy vendors the DecontX model of decontX-python 0.3.0.
+Upstream: https://github.com/NiRuff/decontX-python
+Commit: 867e59d12ea79015481369d8d35448537a30679e (2026-10-29)
+Copyright (c) 2025 Nicolas Ruffini. A Python port of DecontX from the R/Bioconductor
+package celda, Copyright (c) 2018 Joshua D. Campbell. Both are distributed under the
+MIT License; the unmodified upstream license (with both notices) is in LICENSE.
+
+Method: Yang S, Corbett SE, Koga Y, et al. Decontamination of ambient RNA in
+single-cell RNA-seq with DecontX. Genome Biol 21, 57 (2020).
+doi:10.1186/s13059-020-1950-6
+
+Included: decontx/model.py (DecontXModel) and decontx/fast_ops.py (numba kernels).
+Omitted: decontx/core.py (AnnData wrapper: label processing, batches, storage) and
+decontx/__init__.py; sctidy.sc_ambient_workflow calls DecontXModel per sample instead,
+mapping cluster labels to 1..K as the upstream _process_cluster_labels does.
+
+Changes (all marked "scTidy:" or noted in the module docstring):
+- fast_ops.py: cache=False in every numba decorator (no cache written next to the
+  installed package); the kernels are otherwise unchanged.
+- model.py: the global np.random.seed(seed) call is removed (theta is drawn with
+  scipy beta.rvs(random_state=seed), as upstream, so results are unchanged); the result
+  dict also returns 'native_data', the unrounded native counts on the CSR nonzeros,
+  used when round_to_int=False.
+
+Validation reported by upstream (README, not repeated by scTidy): against R decontX
+1.10.0 (R 4.6.1) on the 10x Genomics hgmm 10k 3' v3.1 mixture (9,588 single-species
+cells, species as cluster labels, default parameters), per-cell contamination differs
+from R by < 0.0001 on average and < 0.001 at most; estimates correlate with the
+cross-species read fraction (r = 0.998 human, 1.000 mouse). scTidy checks that the
+vendored copy reproduces the upstream golden simulation result
+(tests/fixtures/decontx/sim_contamination.npy) and recovers the simulated truth.

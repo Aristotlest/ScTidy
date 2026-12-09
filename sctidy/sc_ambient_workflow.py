@@ -1,10 +1,12 @@
 """Per-sample ambient RNA correction in one call (``remove_ambient_rna``).
 
-Composes the clean-room SoupX steps of :mod:`sctidy.sc_ambient_rna`
-(``estimate_ambient_profile``, ``auto_estimate_ambient_contamination``,
-``correct_ambient_counts``) with a quick per-sample Seurat-style clustering, as
-the R helper ``remove_ambient_rna_soupx.R`` and the SoupX vignette do. Nothing is
-reimplemented here; see docs/AMBIENT_RNA.md.
+``method='soupx'`` (default) composes the clean-room SoupX steps of
+:mod:`sctidy.sc_ambient_rna` (``estimate_ambient_profile``,
+``auto_estimate_ambient_contamination``, ``correct_ambient_counts``) with a quick
+per-sample Seurat-style clustering, as the R helper ``remove_ambient_rna_soupx.R``
+and the SoupX vignette do. ``method='decontx'`` runs the vendored DecontX model
+(:mod:`sctidy._vendor.decontx`, decontX-python 0.3.0) on each sample with the
+same clusters. Nothing is reimplemented here; see docs/AMBIENT_RNA.md.
 """
 from collections.abc import Mapping
 from pathlib import Path
@@ -23,6 +25,11 @@ __all__ = ['remove_ambient_rna']
 _RECORD = 'ambient_rna'
 _REMOVED_COLUMN = 'ambient_removed_fraction'
 _OLD_RHO_COLUMN = 'ambient_rho'          # written by earlier versions; dropped on overwrite
+_CONTAMINATION_COLUMN = 'ambient_contamination'   # per-cell DecontX estimate
+_METHODS = ('soupx', 'decontx')
+# DecontX settings (decontX-python / celda defaults); the seed is random_seed.
+_DECONTX_DEFAULTS = {'max_iter': 500, 'delta': (10.0, 10.0), 'estimate_delta': True,
+                     'convergence': 0.001}
 _QC_PERCENT = ('pct_mt', 'pct_hb', 'pct_rb')
 
 
@@ -136,6 +143,27 @@ def _quick_clusters(csr, obs_names, var_names, resolution, dims, n_features, see
     return a.obs[column].astype(str).to_numpy(dtype=object), n_comps
 
 
+def _percentages(matrix, genes, species):
+    """pct_mt / pct_hb / pct_rb of ``matrix`` with the add_qc_metrics gene patterns.
+
+    Computed here so that fractional corrected counts (``round_to_int=False``) work too;
+    on integer counts the values equal ``add_qc_metrics``.
+    """
+    import re
+    from sctidy._species import resolve_species
+    species = resolve_species(species, lambda: genes, caller='remove_ambient_rna')
+    patterns = ('^MT-', '^HB[^P]', '^RP[SL]') if species == 'human' else ('^mt-', '^Hb[^p]', '^Rp[sl]')
+    totals = np.asarray(matrix.sum(axis=1), dtype=float).ravel()
+    out = {}
+    for column, pattern in zip(_QC_PERCENT, patterns):
+        mask = np.array([bool(re.search(pattern, gene)) for gene in genes], dtype=bool)
+        numerator = np.asarray(matrix[:, mask].sum(axis=1), dtype=float).ravel()
+        value = np.full(matrix.shape[0], np.nan)
+        np.divide(100. * numerator, totals, out=value, where=totals != 0)
+        out[column] = value
+    return out
+
+
 def _same_matrix(x, y):
     if x is y:
         return True
@@ -155,12 +183,25 @@ def _as_input_type(corrected, original, round_to_int):
     return out if sparse.issparse(original) else out.toarray()
 
 
-def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamination,
+def _clusters(adata, sample, csr, barcodes, genes, cluster_column, cluster_resolution,
+              cluster_dims, n_variable_features, random_seed):
+    """(labels as str array, n_comps or None, origin) of one sample."""
+    if cluster_column is None:
+        clusters, n_comps = _quick_clusters(csr, barcodes, genes, cluster_resolution, cluster_dims,
+                                            n_variable_features, random_seed)
+        return clusters, n_comps, 'quick_clustering'
+    if cluster_column not in adata.obs:
+        raise KeyError(f'sample {sample!r}: obs column {cluster_column!r} not found')
+    labels = adata.obs[cluster_column]
+    if labels.isna().any():
+        raise ValueError(f'sample {sample!r}: obs[{cluster_column!r}] has missing labels')
+    return labels.astype(str).to_numpy(dtype=object), None, cluster_column
+
+
+def _one(adata, sample, raw, *, method, source, counts_source, cluster_column, contamination,
          cluster_resolution, cluster_dims, n_variable_features, round_to_int, random_seed,
-         soup_range, recompute_qc, species, estimate_arguments, overwrite):
-    from sctidy.sc_ambient_rna import (_source_matrix, auto_estimate_ambient_contamination,
-                                       correct_ambient_counts, estimate_ambient_profile)
-    from sctidy.sc_tidy_object import sctidy_object
+         soup_range, recompute_qc, species, estimate_arguments, decontx_arguments, overwrite):
+    from sctidy.sc_ambient_rna import _source_matrix
     if adata.isbacked:
         raise ValueError(f'sample {sample!r}: backed input unsupported; call .to_memory() first')
     if adata.n_obs < 2:
@@ -170,41 +211,50 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
         raise ValueError(f'sample {sample!r} already carries an ambient RNA correction record '
                          f"(uns['sctidy'][{_RECORD!r}]); pass overwrite=True only if {source} "
                          'holds uncorrected counts again')
-    present = [c for c in (_REMOVED_COLUMN, _OLD_RHO_COLUMN) if c in adata.obs]
+    present = [c for c in (_REMOVED_COLUMN, _OLD_RHO_COLUMN, _CONTAMINATION_COLUMN)
+               if c in adata.obs]
     if not overwrite and present:
         raise ValueError(f'sample {sample!r}: obs[{present[0]!r}] exists; pass overwrite=True')
     csr, genes = _source_matrix(adata, source, counts_source)
     barcodes = adata.obs_names
-    spec = _raw_spec(raw, sample)
-    raw_csr, raw_barcodes = _raw_counts(spec, sample, genes, source, counts_source)
-
+    spec = None if raw is None else _raw_spec(raw, sample)
+    raw_csr, raw_barcodes = (None, None) if spec is None else \
+        _raw_counts(spec, sample, genes, source, counts_source)
+    clusters, n_comps, cluster_origin = _clusters(adata, sample, csr, barcodes, genes,
+                                                  cluster_column, cluster_resolution, cluster_dims,
+                                                  n_variable_features, random_seed)
+    run = _soupx if method == 'soupx' else _decontx
+    matrix, record, per_cell = run(sample, csr, barcodes, genes, clusters, spec, raw_csr,
+                                   raw_barcodes, contamination=contamination,
+                                   round_to_int=round_to_int, random_seed=random_seed,
+                                   soup_range=soup_range, estimate_arguments=estimate_arguments,
+                                   decontx_arguments=decontx_arguments)
+    record = dict(method=method, source=source, raw=None if spec is None else _raw_source(spec),
+                  clusters=cluster_origin, n_clusters=int(len(set(clusters))),
+                  round_to_int=round_to_int, random_seed=int(random_seed), **record)
     if cluster_column is None:
-        clusters, n_comps = _quick_clusters(csr, barcodes, genes, cluster_resolution, cluster_dims,
-                                            n_variable_features, random_seed)
-        cluster_origin = 'quick_clustering'
-    else:
-        if cluster_column not in adata.obs:
-            raise KeyError(f'sample {sample!r}: obs column {cluster_column!r} not found')
-        labels = adata.obs[cluster_column]
-        if labels.isna().any():
-            raise ValueError(f'sample {sample!r}: obs[{cluster_column!r}] has missing labels')
-        clusters, n_comps = labels.astype(str).to_numpy(dtype=object), None
-        cluster_origin = cluster_column
+        record.update(cluster_resolution=float(cluster_resolution), n_pcs=int(n_comps),
+                      n_variable_features=int(n_variable_features))
+    total = float(csr.sum())
+    record['removed_fraction'] = float((total - matrix.sum()) / total) if total > 0 else 0.0
+    return _finish(adata, csr, matrix, record, per_cell, source=source, round_to_int=round_to_int,
+                   recompute_qc=recompute_qc, species=species)
 
+
+def _soupx(sample, csr, barcodes, genes, clusters, spec, raw_csr, raw_barcodes, *, contamination,
+           round_to_int, random_seed, soup_range, estimate_arguments, decontx_arguments):
+    """SoupX: (corrected csr, record fields, per-cell obs columns)."""
+    from sctidy.sc_ambient_rna import (auto_estimate_ambient_contamination, correct_ambient_counts,
+                                       estimate_ambient_profile)
     capture = {'capture': [sample] * len(raw_barcodes)}
     raw_a = _bare(raw_csr, raw_barcodes, genes, capture)
     cells = _bare(csr, barcodes, genes, {'capture': [sample] * len(barcodes), 'cluster': clusters})
     common = dict(source='X', capture_column='capture')
     profile = estimate_ambient_profile(raw_a, raw_unfiltered=True, called_cells=list(barcodes),
                                        soup_range=soup_range, **common)
-    record = dict(method='subtraction', source=source, raw=_raw_source(spec),
-                  clusters=cluster_origin, n_clusters=int(len(set(clusters))),
-                  round_to_int=round_to_int, random_seed=int(random_seed),
+    record = dict(correction='subtraction',
                   soup_range=[float(v) for v in profile['params']['soup_range']],
                   n_ambient_droplets=int(profile['counters']['n_droplets'].iloc[0]))
-    if cluster_column is None:
-        record.update(cluster_resolution=float(cluster_resolution), n_pcs=int(n_comps),
-                      n_variable_features=int(n_variable_features))
     if contamination is None:
         estimate = auto_estimate_ambient_contamination(cells, profile=profile, cluster_column='cluster',
                                                        **common, **estimate_arguments)
@@ -227,11 +277,57 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
     corrected = correct_ambient_counts(cells, profile=profile, contamination=used,
                                        cluster_column='cluster', round_to_int=round_to_int,
                                        random_seed=random_seed, **common)
-    matrix = corrected['corrected_counts']
-    total = float(csr.sum())
-    record.update(removed_fraction=float((total - matrix.sum()) / total) if total > 0 else 0.0,
-                  unallocated=float(corrected['capture_diagnostics']['unallocated'].iloc[0]))
+    record['unallocated'] = float(corrected['capture_diagnostics']['unallocated'].iloc[0])
+    return corrected['corrected_counts'], record, {}
 
+
+def _decontx(sample, csr, barcodes, genes, clusters, spec, raw_csr, raw_barcodes, *, contamination,
+             round_to_int, random_seed, soup_range, estimate_arguments, decontx_arguments):
+    """DecontX (vendored decontX-python 0.3.0): (corrected csr, record fields, per-cell columns)."""
+    from sctidy._vendor.decontx import DecontXModel, __version__
+    levels = pd.unique(pd.Series(clusters, dtype=object))
+    if len(levels) < 2 and raw_csr is None:
+        # As R decontX: one cluster only with a background (then the ambient profile is given).
+        raise ValueError(f'sample {sample!r}: DecontX needs at least two clusters without raw '
+                         'droplets; pass a cluster_column, a higher cluster_resolution or raw')
+    # Labels 1..K in sorted order, as decontX-python _process_cluster_labels (np.unique).
+    z = np.unique(np.asarray(clusters, dtype=str), return_inverse=True)[1].ravel() + 1
+    background = None
+    record = {}
+    if raw_csr is not None:
+        # As celda decontX(background=): the raw droplets that are not called cells.
+        empty = ~pd.Index(raw_barcodes).isin(barcodes)
+        background = raw_csr[np.flatnonzero(empty)]
+        if background.sum() <= 0:
+            raise ValueError(f'sample {sample!r}: the raw droplets other than the cells hold no '
+                             'counts; pass raw=None to estimate the ambient profile from the cells')
+        record['n_background_droplets'] = int(empty.sum())
+    model = DecontXModel(max_iter=decontx_arguments['max_iter'],
+                         delta=list(decontx_arguments['delta']),
+                         estimate_delta=decontx_arguments['estimate_delta'],
+                         convergence=decontx_arguments['convergence'], seed=int(random_seed),
+                         verbose=False)
+    result = model.fit_transform(csr, z.astype(np.int32), X_background=background)
+    values = result['native_data'] if not round_to_int else np.round(result['native_data'])
+    matrix = sparse.csr_matrix((np.asarray(values, dtype=np.float64), csr.indices.copy(),
+                                csr.indptr.copy()), shape=csr.shape)
+    matrix.eliminate_zeros()
+    contamination_per_cell = np.asarray(result['contamination'], dtype=float)
+    record.update(background='raw droplets' if background is not None else 'cells',
+                  max_iter=int(decontx_arguments['max_iter']),
+                  convergence=float(decontx_arguments['convergence']),
+                  delta_prior=[float(v) for v in decontx_arguments['delta']],
+                  estimate_delta=bool(decontx_arguments['estimate_delta']),
+                  delta=[float(v) for v in result['delta']],
+                  contamination_mean=float(contamination_per_cell.mean()),
+                  contamination_median=float(np.median(contamination_per_cell)),
+                  backend=f'decontX-python {__version__} (vendored)')
+    return matrix, record, {_CONTAMINATION_COLUMN: contamination_per_cell}
+
+
+def _finish(adata, csr, matrix, record, per_cell, *, source, round_to_int, recompute_qc, species):
+    """Copy of ``adata`` with the corrected counts, per-cell columns, QC and the record."""
+    from sctidy.sc_tidy_object import sctidy_object
     out = adata.copy()
     key = source[6:] if source.startswith('layer:') else None
     original = out.layers[key] if key is not None else out.X
@@ -259,6 +355,10 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
         out.obs[_REMOVED_COLUMN] = np.where(before > 0, (before - after) / before, 0.0)
     if _OLD_RHO_COLUMN in out.obs:
         del out.obs[_OLD_RHO_COLUMN]
+    if _CONTAMINATION_COLUMN in out.obs and _CONTAMINATION_COLUMN not in per_cell:
+        del out.obs[_CONTAMINATION_COLUMN]          # an earlier DecontX run, replaced by overwrite
+    for column, values in per_cell.items():
+        out.obs[column] = values
     if recompute_qc:
         updated = []
         if 'nCount_RNA' in out.obs:
@@ -269,11 +369,9 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
             updated.append('nFeature_RNA')
         present = [c for c in _QC_PERCENT if c in out.obs]
         if present:
-            from sctidy.sc_qc import add_qc_metrics
-            fresh = add_qc_metrics(_bare(sparse.csr_matrix(matrix), out.obs_names, out.var_names),
-                                   source='layer:counts', species=species)
+            fresh = _percentages(sparse.csr_matrix(matrix), out.var_names, species)
             for column in present:
-                out.obs[column] = fresh.obs[column].to_numpy()
+                out.obs[column] = fresh[column]
             updated += present
         record['qc_recomputed'] = updated
     reg = dict(out.uns.get('sctidy', {}))
@@ -282,13 +380,43 @@ def _one(adata, sample, raw, *, source, counts_source, cluster_column, contamina
     return sctidy_object(out, validate=False)
 
 
+def _decontx_arguments(value, method):
+    """Validated DecontX settings: the defaults updated with ``value``."""
+    if value is None:
+        return dict(_DECONTX_DEFAULTS)
+    if not isinstance(value, Mapping):
+        raise TypeError('decontx_arguments must be None or a dict')
+    if method != 'decontx':
+        raise ValueError("decontx_arguments applies to method='decontx'")
+    unknown = sorted(set(value) - set(_DECONTX_DEFAULTS))
+    if unknown:
+        raise ValueError(f'decontx_arguments: unknown keys {unknown}; allowed: '
+                         f'{sorted(_DECONTX_DEFAULTS)} (the seed is random_seed)')
+    from sctidy.sc_ambient_rna import _finite_real, _positive_int
+    out = {**_DECONTX_DEFAULTS, **value}
+    out['max_iter'] = _positive_int(out['max_iter'], "decontx_arguments['max_iter']")
+    out['convergence'] = _finite_real(out['convergence'], "decontx_arguments['convergence']")
+    if out['convergence'] <= 0:
+        raise ValueError("decontx_arguments['convergence'] must be > 0")
+    delta = out['delta']
+    if isinstance(delta, (str, bytes)) or not hasattr(delta, '__len__') or len(delta) != 2:
+        raise ValueError("decontx_arguments['delta'] must be two positive numbers")
+    delta = tuple(_finite_real(v, "decontx_arguments['delta']") for v in delta)
+    if min(delta) <= 0:
+        raise ValueError("decontx_arguments['delta'] must be two positive numbers")
+    out['delta'] = delta
+    _bool(out['estimate_delta'], "decontx_arguments['estimate_delta']")
+    return out
+
+
 @sctidy_io
 @single_threaded
-def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False, cluster_column=None,
-                       contamination=None, cluster_resolution=0.5, cluster_dims=30,
-                       n_variable_features=2000, round_to_int=True, random_seed=42,
-                       soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES,
-                       estimate_arguments=None, overwrite=False):
+def remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts', counts_source=False,
+                       cluster_column=None, contamination=None, cluster_resolution=0.5,
+                       cluster_dims=30, n_variable_features=2000, round_to_int=True,
+                       random_seed=42, soup_range=(0, 100), recompute_qc=True,
+                       species=DEFAULT_SPECIES, estimate_arguments=None, decontx_arguments=None,
+                       overwrite=False):
     """Remove ambient RNA from the counts of one sample or of every sample in a dict (SoupX).
 
     For each sample: the ambient profile is estimated from the low-count droplets of its raw
@@ -304,7 +432,7 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         non-empty mapping ``{sample_id: object}`` such as a ``sctidy_dict``; each sample is
         processed separately and the key is its sample ID. Barcodes must be the raw-matrix barcodes
         and the counts in ``source`` the uncorrected raw counts.
-    raw : required
+    raw : default None
         Raw (unfiltered) droplets of each sample, usually the ``sctidy_dict`` of
         ``find_sample_paths(..., matrix='raw').load_samples(platform='10x_chromium',
         matrix='raw')`` with the same sample IDs as ``data``. Also accepted: a mapping
@@ -313,21 +441,32 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         path is a 10x raw matrix directory or ``.h5``, or a Cell Ranger or STARsolo run directory,
         read as ``load_samples(platform='10x_chromium', matrix='raw')``; an object must hold the
         counts in ``source`` (a filtered or cell-filtered one raises). Must contain every cell
-        barcode and every gene of the cells.
+        barcode and every gene of the cells. Required for ``method='soupx'``; optional for
+        ``'decontx'``, which then uses the raw droplets that are not cells as the ambient
+        background (celda ``decontX(background=)``) and otherwise estimates it from the other
+        clusters.
+    method : default 'soupx'
+        ``'soupx'``: clean-room SoupX (ambient profile from the empty droplets, one contamination
+        fraction ``rho`` per sample from cluster marker genes, per-cluster subtraction).
+        ``'decontx'``: the vendored DecontX model (decontX-python 0.3.0, port of the R DecontX of
+        celda, now the Bioconductor package decontX; Yang et al. 2020), a Bayesian mixture fitted
+        per sample on the same clusters that estimates the contamination of every cell and removes
+        the expected ambient counts of each entry.
     source : default 'layer:counts'
         Raw UMI counts of the cells: ``'X'`` or ``'layer:<key>'``; it is replaced by the corrected
         counts (``X`` too when it holds the same matrix as the layer).
     counts_source : default False
         Python bool. Declares ``source`` as raw UMI counts when it is not registered as counts.
     cluster_column : default None
-        Obs column of cluster labels used for marker selection and the per-cluster subtraction.
-        ``None`` clusters each sample quickly (log-normalize, ``n_variable_features`` Seurat HVGs,
-        scale with ``max_value=10``, ``cluster_dims`` PCs, SNN graph, Louvain at
-        ``cluster_resolution``).
+        Obs column of cluster labels used for marker selection and the per-cluster subtraction
+        (SoupX) or as the cell populations of the mixture model (DecontX; at least two unless
+        ``raw`` is given, as R decontX). ``None`` clusters each sample quickly (log-normalize,
+        ``n_variable_features`` Seurat HVGs, scale with ``max_value=10``, ``cluster_dims`` PCs, SNN
+        graph, Louvain at ``cluster_resolution``).
     contamination : default None
         ``None`` estimates ``rho`` per sample (``auto_estimate_ambient_contamination``); a sample
         whose estimate is unavailable raises. A number in [0, 1) sets ``rho`` for every sample; a
-        mapping ``{sample_id: rho}`` sets it per sample (all samples).
+        mapping ``{sample_id: rho}`` sets it per sample (all samples). SoupX only.
     cluster_resolution : default 0.5
         Positive resolution of the quick clustering.
     cluster_dims : default 30
@@ -335,12 +474,15 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
     n_variable_features : default 2000
         Integer >= 2: highly variable genes of the quick clustering.
     round_to_int : default True
-        Python bool. ``True`` rounds the corrected counts stochastically to integers (needed by
-        count-based steps such as doublet detection or SCTransform).
+        Python bool. ``True`` rounds the corrected counts to integers (needed by count-based steps
+        such as doublet detection or SCTransform): stochastically for SoupX, to the nearest integer
+        for DecontX (as decontX-python and celda). ``False`` keeps the fractional values.
     random_seed : default 42
-        Non-negative integer seeding the quick clustering and the stochastic rounding.
+        Non-negative integer seeding the quick clustering and the stochastic rounding (SoupX) or
+        the DecontX initialisation.
     soup_range : default (0, 100)
         ``(lower, upper)``: droplets with ``lower < total counts < upper`` form the ambient pool.
+        SoupX only.
     recompute_qc : default True
         Python bool. Recomputes existing ``nCount_RNA``, ``nFeature_RNA``, ``pct_mt``, ``pct_hb``
         and ``pct_rb`` columns from the corrected counts.
@@ -348,18 +490,26 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         ``'human'`` or ``'mouse'``: gene patterns of the recomputed percentage columns.
     estimate_arguments : default None
         Optional dict of extra arguments for ``auto_estimate_ambient_contamination`` (e.g.
-        ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``).
+        ``{'tfidf_min': 1.0, 'soup_quantile': 0.9}``). SoupX only.
+    decontx_arguments : default None
+        Optional dict of DecontX settings (``method='decontx'`` only): ``max_iter`` (500),
+        ``delta`` (``(10.0, 10.0)``, Beta prior of the native and contaminated shares),
+        ``estimate_delta`` (``True``) and ``convergence`` (0.001), the decontX-python and celda
+        defaults.
     overwrite : default False
         Python bool. ``False`` raises when a sample already carries an ambient RNA record or an
-        ``ambient_removed_fraction`` (or older ``ambient_rho``) column; ``True`` replaces them.
+        ``ambient_removed_fraction``, ``ambient_contamination`` (or older ``ambient_rho``) column;
+        ``True`` replaces them.
 
     Returns
     -------
     ``sctidy_object`` for one sample, or ``sctidy_dict`` ``{sample_id: sctidy_object}`` in input
     order, with corrected counts, ``obs['ambient_removed_fraction']`` (per cell, the share of its
-    counts removed) and the record ``uns['sctidy']['ambient_rna']`` (the sample's ``rho``, its
-    interval and support when estimated, clusters used, removed fraction). ``rho`` is one value per
-    sample, so it is not repeated in ``obs``.
+    counts removed) and the record ``uns['sctidy']['ambient_rna']`` (``method``, clusters used,
+    removed fraction; for SoupX the sample's ``rho`` with its interval and support when estimated,
+    which is one value per sample and so not repeated in ``obs``; for DecontX the fitted ``delta``,
+    the mean and median contamination and the background used, with the per-cell estimate in
+    ``obs['ambient_contamination']``).
 
     Examples
     --------
@@ -390,6 +540,21 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
     if isinstance(random_seed, (bool, np.bool_)) or not isinstance(random_seed, (int, np.integer)) \
             or not 0 <= random_seed <= 2 ** 31 - 1:
         raise ValueError('random_seed must be an integer in [0, 2**31 - 1]')
+    if method not in _METHODS:
+        raise ValueError(f"method must be one of {list(_METHODS)}, not {method!r}")
+    decontx_arguments = _decontx_arguments(decontx_arguments, method)
+    if method == 'soupx' and raw is None:
+        raise ValueError("method='soupx' needs the raw droplets of each sample (raw=, e.g. "
+                         "load_samples(..., matrix='raw')); method='decontx' can run without them")
+    if method == 'decontx':
+        if contamination is not None:
+            raise ValueError("contamination applies to method='soupx'; DecontX estimates the "
+                             'contamination of every cell')
+        if estimate_arguments:
+            raise ValueError("estimate_arguments applies to method='soupx'; use decontx_arguments")
+        if tuple(soup_range) != (0, 100):
+            raise ValueError("soup_range applies to method='soupx'; with raw, DecontX uses every "
+                             'raw droplet that is not a cell as the background')
     if estimate_arguments is None:
         estimate_arguments = {}
     if not isinstance(estimate_arguments, Mapping):
@@ -407,7 +572,8 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         if any(not isinstance(s, str) or not s.strip() for s in samples):
             raise ValueError('sample IDs (mapping keys) must be nonblank strings')
         objects = dict(data)
-        if isinstance(raw, (str, Path)) and not (isinstance(raw, str) and '{sample}' in raw):
+        if isinstance(raw, (str, Path, ad.AnnData, sctidy_object)) and \
+                not (isinstance(raw, str) and '{sample}' in raw):
             raise ValueError("for several samples raw must be a mapping (e.g. the sctidy_dict of "
                              "load_samples(..., matrix='raw')) or a path template with '{sample}'")
     else:
@@ -441,13 +607,15 @@ def remove_ambient_rna(data, raw, *, source='layer:counts', counts_source=False,
         adata = value.adata if isinstance(value, sctidy_object) else value
         if not isinstance(adata, ad.AnnData):
             raise TypeError(f'sample {sample!r} must be AnnData or sctidy_object')
-        out[sample] = _one(adata, sample, raw, source=source, counts_source=counts_source,
+        out[sample] = _one(adata, sample, raw, method=method, source=source,
+                           counts_source=counts_source,
                            cluster_column=cluster_column, contamination=rhos[sample],
                            cluster_resolution=resolution, cluster_dims=dims,
                            n_variable_features=n_features, round_to_int=round_to_int,
                            random_seed=int(random_seed), soup_range=soup_range,
                            recompute_qc=recompute_qc, species=species,
-                           estimate_arguments=dict(estimate_arguments), overwrite=overwrite)
+                           estimate_arguments=dict(estimate_arguments),
+                           decontx_arguments=decontx_arguments, overwrite=overwrite)
     if mapping:
         return sctidy_dict(out)
     return out[samples[0]]

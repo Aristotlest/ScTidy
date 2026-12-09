@@ -52,6 +52,7 @@ CI_TEST_FILES = [
     'tests/test_create_sc_object.py',
     'tests/test_ddrtree.py',
     'tests/test_ddrtree_reference.py',
+    'tests/test_decontx_vendor.py',
     'tests/test_differential_expression.py',
     'tests/test_emt_scoring.py',
     'tests/test_end_to_end.py',

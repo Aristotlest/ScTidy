@@ -1,0 +1,31 @@
+{
+  "upstream": "decontX-python",
+  "version": "0.3.0",
+  "repository": "https://github.com/NiRuff/decontX-python",
+  "commit": "867e59d12ea79015481369d8d35448537a30679e",
+  "commit_date": "2026-10-29",
+  "license": "MIT",
+  "license_sha256": "1dc8b9df74b9b43787f71c732dfc50ad804c8178835697a549853b7e44b4fb83",
+  "source_sha256": {
+    "decontx/__init__.py": "42f9455f8fa26deb186bcc0cbca7643d022b9c0b13da89d964cc6a73cec7d9b7",
+    "decontx/core.py": "7139b916476cce02bdc6924384bdb205ed6f59f411b8d6fe870f65eec7fc6233",
+    "decontx/model.py": "40f0cf19ece22446d2c76820a9877a514892bfd733ceccebc6c956cdf2457ee7",
+    "decontx/fast_ops.py": "b67475e401bb24ee7c0c869e039462bcad2e4df1a6fa22a2862dd87a237f4dbd"
+  },
+  "golden_sha256": {
+    "tests/golden/sim_contamination.npy": "3f803e48b6764779a2ac353e9f69d3805b0de480c9df2052caa7014513006b89"
+  },
+  "changes": {
+    "fast_ops.py": "cache=True -> cache=False in the four numba decorators; module docstring note.",
+    "model.py": "Remove the global np.random.seed(seed) (theta is still drawn with beta.rvs(random_state=seed)); also return 'native_data' (unrounded native counts on the CSR nonzeros); module docstring note.",
+    "__init__.py": "New: exports DecontXModel and the literal version.",
+    "omitted": "core.py (AnnData wrapper) and the upstream __init__.py; replaced by sctidy.sc_ambient_workflow."
+  },
+  "embedded_sha256": {
+    "LICENSE": "1dc8b9df74b9b43787f71c732dfc50ad804c8178835697a549853b7e44b4fb83",
+    "NOTICE": "69aaa0ea67f2326b72125d5f42aceafbdbd1e76ffb3e78ae45d74933e6b75e40",
+    "__init__.py": "73ebf896c4dde4a4842caee288fd1f3f83d6b894a0f9d0c1e24b1ac1b5d6be87",
+    "model.py": "10d2247e719cd76851647403af57f530f78e3b621a1f4b6c51ce51742cbe3994",
+    "fast_ops.py": "4ebe6ff7a251a8ecbe0e4c4ba9e4e86c6670e40500918ea76c0fec57f3a3b2ea"
+  }
+}
