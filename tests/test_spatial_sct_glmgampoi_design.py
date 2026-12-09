@@ -156,13 +156,13 @@ def test_ineligible_allzero_and_poisson():
 
 
 def test_failure_no_partial_result(monkeypatch):
-    from sctidy import _sct_glmgampoi_model as model
-    original = model.fit_glmgampoi
+    from sctidy import _sct_glmgampoi_design as design
+    original = design._fit_glmgampoi
     def failing(*args, **kwargs):
         fit = original(*args, **kwargs)
         fit['diagnostics'][0].update(usable=False, status='injected_mean_failure')
         return fit
-    monkeypatch.setattr(model, 'fit_glmgampoi', failing)
+    monkeypatch.setattr(design, '_fit_glmgampoi', failing)
     a = fixture()
     with pytest.raises(ValueError, match='injected_mean_failure'):
         run(a)
@@ -189,3 +189,22 @@ def test_actual_upstream_equivalent(name, predictors):
     np.testing.assert_allclose(out.layers['sct_residuals'], clipped, rtol=5e-4, atol=2e-5)
     np.testing.assert_array_equal(out.layers['sct_corrected'].toarray(), np.loadtxt(p/f'{name}_orthogonal_tight_corrected.csv', delimiter=',').T)
     assert np.isfinite(out.layers['sct_residuals']).sum() == y.size
+
+
+def test_near_poisson_gene_is_fitted_at_the_poisson_boundary_not_aborted():
+    # A Poisson gene whose objective at alpha=1e-16 beats alpha=0 only by float roundoff used to
+    # abort the non-batch fit with 'lower_search_boundary'; the batch path already treated it as
+    # the Poisson boundary (alpha = 0).
+    from sctidy._sct_glmgampoi_pipeline import _fit_library_design
+    rng = np.random.default_rng(0)
+    n = 2000
+    depth = rng.lognormal(8, .5, n)
+    design = np.column_stack([np.ones(n), np.log10(depth)])
+    columns = [np.random.default_rng(7).poisson(1.4*depth/depth.mean())]
+    for _ in range(30):
+        mu = rng.uniform(.5, 5)*depth/depth.mean()
+        columns.append(rng.negative_binomial(2., 2./(2.+mu)))
+    counts = sparse.csr_matrix(np.column_stack(columns).astype(float))
+    _, _, pars, diagnostics = _fit_library_design(counts, 5, design)
+    assert diagnostics['gene']['raw_alpha'][0] == 0
+    assert np.isfinite(pars[:, :3]).all()

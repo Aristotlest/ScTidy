@@ -522,8 +522,12 @@ def _fit_library_design(counts, min_cells, design, selection=None,
             numerical_policy='glmGamPoi 1.26.0 conventional_overdispersion_mle (exact port: '
                              'R 4.6.2 nlminb/PORT, fallback chain, far-left Poisson boundary)')
     else:
-        model = fit_glmgampoi(c[cells][:, step].T, np.asarray(design)[cells], size_factors=False,
-                             overdispersion_shrinkage=True)
+        # Same Poisson tie rule as the batch path: a near-Poisson gene whose alpha=1e-16 objective
+        # beats alpha=0 only by float roundoff is fitted as Poisson instead of aborting the run.
+        from sctidy._sct_glmgampoi_design import _fit_glmgampoi
+        model = _fit_glmgampoi(c[cells][:, step].T, np.asarray(design)[cells], size_factors=False,
+                               overdispersion=True, overdispersion_shrinkage=True,
+                               poisson_objective_ties=True)
     for k, d in enumerate(model['diagnostics']):
         if not d['usable']:
             raise ValueError(f"glmGamPoi raw gene {indices[step[k]]} failed: {d['status']}; no fallback")
