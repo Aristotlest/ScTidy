@@ -10,7 +10,7 @@
   "license": "LGPL (>= 3) (DESeq2); GPL (>= 2) (R 4.6.2 optim/L-BFGS-B, nmath, LINPACK parts; locfit 1.5-9.12 part)",
   "origin": "Translated by hand from the DESeq2 1.54.0 R/C++ sources and the R 4.6.2 C/Fortran sources (read only; nothing in either source tree was built or executed). BLAS/LAPACK/Armadillo operation order measured against the R 4.6.2 oracle build; no code copied from OpenBLAS, LAPACK or Armadillo.",
   "reference_only": {
-    "PyDESeq2": "previous ScTidy backend; not used as a code source",
+    "PyDESeq2": "previous scTidy backend; not used as a code source",
     "OpenBLAS 0.3.34 / LAPACK 3.12 / Armadillo 15.8": "operation order measured (BSD-3 / modified BSD / Apache-2.0); no code copied",
     "R-4.6.2 tarball": {
       "url": "https://cran.r-project.org/src/base/R-4/R-4.6.2.tar.gz",
@@ -131,10 +131,10 @@
   ],
   "vendored_sha256": {
     "LICENSE": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
-    "NOTICE": "beac8b07567fc6d2e8111388df7c544ee682fe6b504c39cd97c4a3af1573342e",
+    "NOTICE": "90f7798c91b8152bb0519e2a9ba816d288d66f75cfd2d42d88b94ee8531a8b9d",
     "__init__.py": "917c4cef23ced56ab3bde3787204782b49158e66abc0d947eefab7d724ddce29",
     "_blas.py": "b610fd40c78a934d39515c318905106e3b33027fb407bcf8a93fd1fcf43b1ee4",
-    "_core.py": "e20af03c0daf8fe30f559b60452042127e979488cb6021d154e2b41fc3798043",
+    "_core.py": "ac66d862abbb3bea4a2a69f04446e69aa0b6e9c35f8e1f4167e964a614da808b",
     "_kernels.py": "53acb902621cd737187af202e7dabf753af9970946f04b5bb8818e487c0ad2e0",
     "_lbfgsb.py": "8c2bd98f248ffe13ca428cad3c21c58ad73ceddb7c4a71e3df85cf9b9bb51bfc",
     "_linpack.py": "1a0d4220e99adda44cea5567fec3c48a0f848a1a8963d0f9929fa3ce680b19c1",

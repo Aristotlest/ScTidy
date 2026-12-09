@@ -1,4 +1,4 @@
-ScTidy ships a native Python port of the edgeR 5.0.0 quasi-likelihood pipeline
+scTidy ships a native Python port of the edgeR 5.0.0 quasi-likelihood pipeline
 (glmQLFit.DGEList/glmQLFit.default with legacy=FALSE or legacy=TRUE,
 glmQLFTest, estimateDisp with a design).
 Upstream: edgeR 5.0.0, Bioconductor, https://bioconductor.org/packages/edgeR/
@@ -42,7 +42,7 @@ compute_adjust_vec (ql_glm.c); compute_weight_negbin and its Chebyshev tables
 (ql_weights.c, literal table values copied); glm_ftest_mat including the
 TREAT/upshot branch (ftest.c); pred_fc_mat (pred_fc.c); compute_offsets and
 add_prior_count (add_prior_count.c); average_log_cpm (compute_cpm.c).
-Fortran: lowess (lowess.f) via the existing ScTidy limma clowess port;
+Fortran: lowess (lowess.f) via the existing scTidy limma clowess port;
 spline (spline.f, Forsythe-Malcolm-Moler cubic spline).
 limma 4.0.0 contrastAsCoef is reimplemented (LINPACK dqrdc2/dqrsl; qr.qy for
 glmLRT contrasts); variance squeezing reuses sctidy._vendor.limma.squeeze_var

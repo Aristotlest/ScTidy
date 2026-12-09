@@ -1,7 +1,7 @@
-# Modified 2026-11-08: function-level closure extraction for ScTidy isolated prototype.
+# Modified 2026-11-08: function-level closure extraction for scTidy isolated prototype.
 # Original algorithm bodies preserved; scope adapters are documented in MANIFEST.json.
 # Note 2026-11-26: the upstream decide_tests() docstring removed here (see
-# diffs/decide_tests.diff) cites limma 3.66.0, the release pylimma 0.3.0 ports. ScTidy pins
+# diffs/decide_tests.diff) cites limma 3.66.0, the release pylimma 0.3.0 ports. scTidy pins
 # and validates against limma 3.62.2, where decideTests.default fails identically
 # ("object 'ngenes' not found" for method="hierarchical" with genewise.p.value and an
 # adjust.method other than "none").

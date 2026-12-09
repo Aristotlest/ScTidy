@@ -28,7 +28,7 @@ MONO = 'DejaVu Sans Mono'
 FS = 8.0          # body text, box labels, code, function names
 FS_H = 8.5        # row titles, domain titles, group headings in bars
 FS_IO = 9.0       # Inputs / Outputs titles
-FS_CORE = 9.5     # 'ScTidy tidy core'
+FS_CORE = 9.5     # 'scTidy tidy core'
 LH = 0.142        # line pitch (in) for 8 pt text
 BAR_FILL, BAR_EDGE = '#ececec', '#8a8a8a'
 

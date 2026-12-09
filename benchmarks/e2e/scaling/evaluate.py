@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Growth item 3b evaluation: per-size resources and R-vs-ScTidy agreement, log-log slopes, table and figure.
+"""Growth item 3b evaluation: per-size resources and R-vs-scTidy agreement, log-log slopes, table and figure.
 
 usage: python -I -B evaluate.py SCALING_DIR
 Reads runs/n<size>/{r,py,ext_r.json,ext_py.json}; writes results/scaling_summary.json, results/scaling_table.csv,
@@ -145,12 +145,12 @@ def main(B):
                            sctidy_modules_unchanged_during_run=ps['sctidy_modules_unchanged_during_run'],
                            sctidy_module_sha256_16=ps['sctidy_module_sha256_16'], dbr=ps['dbr'],
                            scdblfinder_rate=ps['scdblfinder_rate'])
-            rows.append(dict(cells_subset=n, route='ScTidy', dbr=ps['dbr'], input_cells=ps['input_cells'],
+            rows.append(dict(cells_subset=n, route='scTidy', dbr=ps['dbr'], input_cells=ps['input_cells'],
                              cells_after_doublets=ps['cells_retained'], total_compute_s=ps['seconds']['total_compute'],
                              startup_s=ps['startup_s'], peak_rss_gib_internal=ps['peak_rss_gib'],
                              peak_rss_gib_external=ext['py']['child_maxrss_gib'], external_wall_s=ext['py']['wall_s']))
             for k in STAGES:
-                stage_rows.append(dict(cells_subset=n, route='ScTidy', stage=k, seconds=ps['seconds'].get(k)))
+                stage_rows.append(dict(cells_subset=n, route='scTidy', stage=k, seconds=ps['seconds'].get(k)))
         if not ok_r:
             s['R_failure'] = failure(R, 'r', B / 'logs' / f'n{n}_r.log')
         if not ok_p:
@@ -191,7 +191,7 @@ def main(B):
     tab.to_csv(out / 'scaling_table.csv', index=False)
     pd.DataFrame(stage_rows).to_csv(out / 'stage_seconds.csv', index=False)
     slopes = {}
-    for route in ('R', 'ScTidy'):
+    for route in ('R', 'scTidy'):
         t = tab[tab.route == route]
         if len(t) >= 2:
             slopes[route] = dict(n_points=len(t),
@@ -212,7 +212,7 @@ def main(B):
     import matplotlib.pyplot as plt
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.2), constrained_layout=True)
     style = {'R': dict(color='#4C72B0', marker='o', label='R (Seurat 6)'),
-             'ScTidy': dict(color='#DD8452', marker='s', label='ScTidy')}
+             'scTidy': dict(color='#DD8452', marker='s', label='scTidy')}
     for ax, col, lab in ((axes[0], 'total_compute_s', 'Wall time (s)'),
                          (axes[1], 'peak_rss_gib_internal', 'Peak RSS (GiB)')):
         for route, st in style.items():

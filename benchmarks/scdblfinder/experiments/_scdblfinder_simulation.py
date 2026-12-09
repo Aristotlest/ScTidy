@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 ScTidy contributors
+# Copyright (C) 2026 scTidy contributors
 # Stable scDblFinder 1.20.2 rules, Germain et al. See licenses/scdblfinder/NOTICE.md.
 """Auditable sparse simulation mechanisms; internal v3 experiments, no public knobs."""
 import itertools

@@ -1,6 +1,6 @@
 """Run synthetic expression against explicit user-supplied official TSV tables.
 
-Source checkout: python -B /path/to/ScTidy/examples/cellchat_db_selection.py --source-checkout --db-dir /path/to/export
+Source checkout: python -B /path/to/scTidy/examples/cellchat_db_selection.py --source-checkout --db-dir /path/to/export
 Installed module: python -B /path/to/example.py --db-dir /path/to/export
 The latter deliberately does not bootstrap the checkout or install anything.
 """

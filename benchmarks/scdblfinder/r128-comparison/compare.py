@@ -1,4 +1,4 @@
-"""Compare scDblFinder 1.28.0 (R) and ScTidy runs; criteria fixed before any run.
+"""Compare scDblFinder 1.28.0 (R) and scTidy runs; criteria fixed before any run.
 
 Args: data_dir runs_dir out_json out_md. For each scenario x mode with seeds
 1..5 on both sides (all on real cells; truth is used only for AUROC/AP):

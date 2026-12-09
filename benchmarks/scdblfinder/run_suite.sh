@@ -3,7 +3,7 @@ set -euo pipefail
 : "${BENCH_DATA:?set extracted-data directory}"
 : "${BENCH_RESULTS:?set private results directory}"
 : "${BENCH_SNAPSHOT:?set pre-score snapshot directory}"
-: "${BENCH_PROJECT:?set ScTidy checkout directory}"
+: "${BENCH_PROJECT:?set scTidy checkout directory}"
 : "${BENCH_PYTHON:?set existing squidpy_an Python executable}"
 : "${BENCH_RSCRIPT:?set existing env1119 Rscript executable}"
 : "${BENCH_PYTHONPATH:=}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript --vanilla
-# Synthetic scenarios for the scDblFinder 1.28.0 vs ScTidy full-pipeline
+# Synthetic scenarios for the scDblFinder 1.28.0 vs scTidy full-pipeline
 # comparison. Singlets are negative-binomial draws from per-type profiles;
 # planted doublets are heterotypic: one draw from the summed means of two
 # different types with summed library sizes. Each cell gets the true type as

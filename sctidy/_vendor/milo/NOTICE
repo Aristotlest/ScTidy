@@ -1,4 +1,4 @@
-ScTidy vendors a pinned upstream pertpy 1.4.0 Milo neighbourhood
+scTidy vendors a pinned upstream pertpy 1.4.0 Milo neighbourhood
 differential-abundance closure.
 Upstream: https://github.com/scverse/pertpy
 Release: https://pypi.org/project/pertpy/1.4.0/
@@ -40,7 +40,7 @@ replaced by the dict-backed shim _mudata.MuData; the deprecation decorator on
 da_nhoods (subset_samples, deprecated in pertpy 1.1.0) removed; make_nhoods
 samples index vertices with random.Random(seed).sample instead of seeding the
 global random module (identical draws); the edgeR solver branch calls the
-ScTidy pure-Python port of edgeR 5.0.0 (sctidy._vendor.edger: estimate_disp,
+scTidy pure-Python port of edgeR 5.0.0 (sctidy._vendor.edger: estimate_disp,
 glm_ql_fit_legacy with robust=True, glm_ql_ftest, i.e. estimateDisp,
 glmQLFit(legacy=TRUE) and glmQLFTest) instead of R edgeR/limma through rpy2,
 builds the model matrix with formulaic's PandasMaterializer instead of R

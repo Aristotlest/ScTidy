@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: run_all.sh WORK_DIR [JOBS]. Extracts the 16 benchmark RDS files, runs R and ScTidy (seeds 1-5), compares.
+# Usage: run_all.sh WORK_DIR [JOBS]. Extracts the 16 benchmark RDS files, runs R and scTidy (seeds 1-5), compares.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../.." && pwd)
 work=${1:?work dir}; jobs=${2:-20}

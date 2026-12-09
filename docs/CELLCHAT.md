@@ -227,7 +227,7 @@ The bridge budgets its signaling slice; base inference separately budgets tensor
 It returns the existing one-result dict with native DB/selection provenance.
 
 Runnable synthetic example (requires explicit user-supplied export; not bundled):
-`python -B /path/to/ScTidy/examples/cellchat_db_selection.py --source-checkout --db-dir /explicit/export`.
+`python -B /path/to/scTidy/examples/cellchat_db_selection.py --source-checkout --db-dir /explicit/export`.
 `--source-checkout` explicitly bootstraps the source module. Without that flag,
 imports must resolve from an installed package/import path; the example does not
 install the project to conceal this boundary. No full CellChat, full-repository,

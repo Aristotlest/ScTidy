@@ -6,14 +6,14 @@ that the consensus rule applied to R's own per-layer ranks reproduces R's HVG or
 v1 description: D2 Stage A (deterministic stages) and conditional analyses on the R run's own cells.
 
 usage: python -I -B d2_stageA_v2.py DATA_DIR R_RUN_DIR OUT_DIR
-Given the cells R retained (after its scDblFinder), recompute with ScTidy and compare to R:
+Given the cells R retained (after its scDblFinder), recompute with scTidy and compare to R:
   A1 pct_mt; A2 LogNormalize values (300 fixed cells, all features); A3 per-sample vst standardized
   variance (rtol 1e-9) and the consensus HVG list (set and order); A4 ScaleData (regress pct_mt,
   scale.max 10) on R's HVGs for the 300 cells (atol 1e-10).
 Conditional analyses (inputs fixed to R's):
   C1 FindAllMarkers port on R's resolution-0.5 labels vs R FindAllMarkers (rtol 1e-12);
   C2 SNN/Louvain port on R's harmony embedding vs R nn.method='rann' clusters (exact);
-  C3 PCA (ARPACK) on ScTidy scale.data vs R irlba / prcomp PCA: mean canonical correlation, 30 PCs.
+  C3 PCA (ARPACK) on scTidy scale.data vs R irlba / prcomp PCA: mean canonical correlation, 30 PCs.
 """
 import sys
 from pathlib import Path
@@ -116,7 +116,7 @@ def main(D, R, OUT):
     a.obs['r_res05'] = pd.Categorical(lab.astype(str), categories=[str(x) for x in sorted(lab.unique())])
     mk = find_all_markers(a, source='layer:lognorm', groupby='r_res05', logfc_threshold=0.1, min_pct=0.1,
                           only_pos=True, max_cells_per_ident=2000, random_seed=42)
-    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
     # column names used by the R side and by the frozen evidence files (values unchanged).
     mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_py_on_R_labels.csv', index=False)

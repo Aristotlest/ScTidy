@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Batch 19 (adapted from batch 18): ScTidy route with the native DESeq2 1.54.0 port on Kang 2018.
+"""Batch 19 (adapted from batch 18): scTidy route with the native DESeq2 1.54.0 port on Kang 2018.
 
 Same call as paper/kang2018_repro/scripts/04_sctidy.py route S_stim (design_mode='independent',
 biological_unit='sample_id', method='pydeseq2' (now the native port), min_count=1, min_samples=1, alpha=0.1).

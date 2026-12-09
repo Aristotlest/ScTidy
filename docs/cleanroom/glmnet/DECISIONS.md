@@ -12,7 +12,7 @@
 
 ## D7 (maintainer, 2026-11-23, after stage-2 report)
 The black-box evidence supports a caller tolerance of 0.5 * thresh * nulldev: CD pass counts are identical to glmnet in S1, S4 and S6, and the 3E/4E rule passes in every scenario.
-At integration, the integrator runs the existing ScTidy oracle test (gate a) twice:
+At integration, the integrator runs the existing scTidy oracle test (gate a) twice:
 1. the caller unchanged (thresh * nulldev);
 2. the caller changed to 0.5 * thresh * nulldev.
 
@@ -31,6 +31,6 @@ The maintainer answered the open questions of the specification as follows.
 - **D8 (replaces D5).** `max_passes` is a path total, as glmnet's help pages define `maxit`. The k-th solver call receives `max(1, max_passes - passes used by the earlier calls)`.
   - Under D5, each lambda received `max_passes // nlam`. That split truncated paths that glmnet completes, for example 77 against 100 lambdas on a p > n probe.
   - Under D8, the path lengths equal glmnet's, or are one lambda shorter when glmnet overshoots its budget.
-- **Q2.** With `intr=False`, the path may be one lambda longer or shorter than glmnet's at the default threshold. This is accepted as a known difference; the paths agree at a tight threshold. ScTidy's callers always fit an intercept.
+- **Q2.** With `intr=False`, the path may be one lambda longer or shorter than glmnet's at the default threshold. This is accepted as a known difference; the paths agree at a tight threshold. scTidy's callers always fit an intercept.
 - **Q7.** Negative weights and `nlam < 1` raise `ValueError`, where glmnet accepts them.
 - **Integration change.** `thresh = 0` is accepted: the solver then runs until the pass budget is spent and reports non-convergence. Stage 2 had required `thresh > 0`. This is an input check only. It was changed by the integrator, who had read the earlier driver and wrote no other code in the module.

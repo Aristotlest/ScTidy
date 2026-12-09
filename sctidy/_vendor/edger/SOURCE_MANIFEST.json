@@ -70,7 +70,7 @@
   ],
   "vendored_sha256": {
     "LICENSE": "e6b547ee087e7cef3fe0bd2e754744249631f1fab48efdebe884579191f5033c",
-    "NOTICE": "d6134ecf582f37170d8597a23d5177ba66f3b03052b76869aebae6366da9406f",
+    "NOTICE": "624a4f0ef00c7bf69dfeacd0561e9e57274d6eb4019ae6dcae84153586478dc5",
     "__init__.py": "0bb04b3d67dd828f6ffc5deb47efbd9aef627ed35f3f8892fc5b6943e3e123a5",
     "_kernels.py": "ce3ed373a807bf6a068ebd8c94d27132df15fee8e5427582e915c332fa8f3806",
     "_ql_weights.py": "aa2f3b875c32407f3c29b03b13e9f832188575fe91f771687de264d905ca7f18",

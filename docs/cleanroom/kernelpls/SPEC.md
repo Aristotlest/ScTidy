@@ -1,14 +1,14 @@
 # SPEC A — Kernel PLS regression (Dayal & MacGregor 1997, algorithm 1)
 
 Status: implementation-ready method specification for a clean-room Python
-reimplementation inside ScTidy (GPL-3). Written 2026-11-23 by the stage-1
+reimplementation inside scTidy (GPL-3). Written 2026-11-23 by the stage-1
 specification author. The implementer must work from this document only.
 
 ## 0. Isolation statement (stage 1 compliance)
 
 - No source code of R package `pls` was read, printed or deparsed (no
   `body()`, `getAnywhere`, printing `kernelpls.fit`, no R/ directory or tarball).
-- No ScTidy implementation was read (`_scslide_core.py` and any copy, in any
+- No scTidy implementation was read (`_scslide_core.py` and any copy, in any
   location). A file-name-only grep showed that the interface names
   `kernel_pls`/`pls_r2_rmsep` are not referenced anywhere else in the repo;
   no file contents were opened.

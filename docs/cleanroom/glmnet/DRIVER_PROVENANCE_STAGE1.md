@@ -23,13 +23,13 @@ The author did **not** open, print, grep, diff, list the contents of, or summari
   - `trace.it` was never used.
   - Only these exported functions were called: `glmnet`, `cv.glmnet`, `coef`, `predict`, `deviance`, `glmnet.control` and `assess.glmnet`. In addition, `tools::Rd_db`, `tools::Rd2txt`, `packageVersion` and `jsonlite::toJSON` were used.
   - Only returned objects were inspected: list components such as `lambda`, `a0`, `beta`, `dev.ratio`, `nulldev`, `npasses`, `df`, `jerr`, `cvm`, `cvsd`, `index` and `fit.preval`, plus warning and error messages.
-- Anything under `<ScTidy>` except the read-first files listed in §2. In particular:
+- Anything under `<scTidy>` except the read-first files listed in §2. In particular:
   - no file named `_glmnet_binomial.py` (anywhere);
-  - no ScTidy tests;
+  - no scTidy tests;
   - nothing in `benchmarks/glmnet_binomial/` or `tests/fixtures/glmnet_binomial/`;
   - neither `docs/REGULON_RESPONSE_AND_ENET.md` nor `sc_regulon_elastic_net.py`;
   - nothing in `<project>/{backups,validation,evidence,staging}`.
-  - The allowed file `ScTidy/docs/cleanroom/glmnet/PROVENANCE.md` *mentions* some of these names (for example `_glmnet_binomial.py` and test file names). Reading it did not open those files.
+  - The allowed file `scTidy/docs/cleanroom/glmnet/PROVENANCE.md` *mentions* some of these names (for example `_glmnet_binomial.py` and test file names). Reading it did not open those files.
 
 Every file this stage created is inside `spec/`. Nothing outside `spec/` was modified. No package was installed. BLAS and OpenMP were limited to 1 thread for every R and Python run (`run_r.sh` exports `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1`; Python runs set the same, plus `NUMBA_NUM_THREADS=1` for the solver).
 
@@ -38,11 +38,11 @@ Every file this stage created is inside `spec/`. Nothing outside `spec/` was mod
 | file | how |
 |---|---|
 | `<cleanroom>/glmnet_driver/INTERFACE.md` | full read (twice) |
-| `<ScTidy>/sctidy/_glmnet_irls.py` | full read; later `sed -n 40,145p` and `145,270p` re-reads |
-| `<ScTidy>/docs/cleanroom/glmnet/SPEC.md` | full read; later a `grep` for max_irls/pmin |
-| `<ScTidy>/docs/cleanroom/glmnet/DECISIONS.md` | full read; later a `grep` and `sed -n 1,40p` |
-| `<ScTidy>/docs/cleanroom/glmnet/PROVENANCE.md` | full read |
-| directory listings | `cleanroom/glmnet_driver/`, `cleanroom/glmnet_driver/spec/`, `ScTidy/docs/cleanroom/glmnet/` |
+| `<scTidy>/sctidy/_glmnet_irls.py` | full read; later `sed -n 40,145p` and `145,270p` re-reads |
+| `<scTidy>/docs/cleanroom/glmnet/SPEC.md` | full read; later a `grep` for max_irls/pmin |
+| `<scTidy>/docs/cleanroom/glmnet/DECISIONS.md` | full read; later a `grep` and `sed -n 1,40p` |
+| `<scTidy>/docs/cleanroom/glmnet/PROVENANCE.md` | full read |
+| directory listings | `cleanroom/glmnet_driver/`, `cleanroom/glmnet_driver/spec/`, `scTidy/docs/cleanroom/glmnet/` |
 
 ## 3. glmnet documentation sources (allowed sources 1 and 2)
 
@@ -96,7 +96,7 @@ Analysis scripts were run with `<sctidy-env>/bin/python -B` and their output sav
 
 - There are no probes numbered P01 or P07. Those numbers were never used.
 - `probes/proto_driver.py` is a **spec-validation prototype** written by this author from the rules in SPEC_DRIVER.md, to measure them against R. It is not the stage-2 deliverable.
-  - It loads the existing clean-room solver `ScTidy/sctidy/_glmnet_irls.py` by file path with `importlib`, so no other ScTidy module is imported.
+  - It loads the existing clean-room solver `scTidy/sctidy/_glmnet_irls.py` by file path with `importlib`, so no other scTidy module is imported.
   - It was edited during the work. The changes were: the zero-limit fdev rule, scalar user lambda, the experimental `budget=` switch for P16, and the pf = Inf rule.
   - Its final state is the one used for the `_final` comparison outputs and for P18.
 
@@ -106,7 +106,7 @@ Analysis scripts were run with `<sctidy-env>/bin/python -B` and their output sav
 
 The session transcript records a call only after it completes, so the last three `Bash` calls are not in the log. They touched only `spec/PROVENANCE.md` and `spec/probes/command_log.md`:
 
-1. A Python edit of this section, followed by a regeneration of `command_log.md` and `git status --short | wc -l` in ScTidy (output `0`).
+1. A Python edit of this section, followed by a regeneration of `command_log.md` and `git status --short | wc -l` in scTidy (output `0`).
 2. `grep -n "^### \[11[5-8]\]" command_log.md; tail -c 300 command_log.md`, a read-only check of the log.
 3. A Python edit of this paragraph.
 

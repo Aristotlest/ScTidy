@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""D3 full route, ScTidy side (Visium anterior1: SCT + PCA + SNN/Louvain + RCTD doublet). One seed per call.
+"""D3 full route, scTidy side (Visium anterior1: SCT + PCA + SNN/Louvain + RCTD doublet). One seed per call.
 
 usage: python -I -B d3_full_py.py VIS_DIR REF_DIR OUT_DIR SEED [--full-diag]
-Mirrors d3_full_r.R with public ScTidy functions:
+Mirrors d3_full_r.R with public scTidy functions:
   spatial_io.read_visium (all filtered-matrix spots; barcodes = original 10x barcodes; feature names = Seurat
     Read10X_h5(use.names = TRUE) names: make.unique(features/name), '_' -> '-');
   sc_sctransform.run_sctransform(source = 'layer:counts', library_column = 'library_id') with all defaults
@@ -14,7 +14,7 @@ Mirrors d3_full_r.R with public ScTidy functions:
 --full-diag additionally runs run_rctd(mode = 'full') (report-only diagnostic for R's doublet-mode 'weights', which hold
 the initial full fit); its time is recorded separately and the route's peak RSS is taken before it.
 A ValueError raised by run_rctd is recorded (rctd_status in py_session.json) without any workaround.
-sha256 of every imported ScTidy module is recorded before and after the run.
+sha256 of every imported scTidy module is recorded before and after the run.
 """
 import sys
 from pathlib import Path
@@ -140,7 +140,7 @@ def main(V, REF, OUT, SEED, full_diag):
     rctd_status = {}
     n_rctd = 0
     for mode in (('doublet', 'full') if full_diag else ('doublet',)):
-        # A ScTidy refusal is recorded as is (no data, gene or setting change); see RESULTS.md.
+        # A scTidy refusal is recorded as is (no data, gene or setting change); see RESULTS.md.
         t = time.time()
         try:
             res = run_rctd(ref, s, mode=mode, **kw)
@@ -168,7 +168,7 @@ def main(V, REF, OUT, SEED, full_diag):
         peak_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
     import scanpy, sklearn, scipy
     fp_end = sctidy_fingerprint()
-    json.dump(dict(route='D3 ScTidy (read_visium -> run_sctransform -> run_pca -> SNN/Louvain -> run_rctd doublet)',
+    json.dump(dict(route='D3 scTidy (read_visium -> run_sctransform -> run_pca -> SNN/Louvain -> run_rctd doublet)',
                    seed=SEED, rctd_status=rctd_status, spots=int(a.n_obs), features=int(a.n_vars), reference_cells=int(ref.n_obs),
                    seconds={k: round(v, 2) for k, v in tm.items()}, peak_rss_gb=round(peak_gb, 3),
                    peak_rss_gb_before_rctd=round(rss_before_rctd, 3),

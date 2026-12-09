@@ -9,11 +9,11 @@
   files (*.R in glmnet/doc) were not opened.
 
 ## Isolation statement
-- Not opened/printed/grepped/diffed: any `_glmnet_binomial.py` (ScTidy tree,
-  the temporary ScTidy snapshot, backups, tarballs), anything in the separate glmnet source-audit directory,
+- Not opened/printed/grepped/diffed: any `_glmnet_binomial.py` (scTidy tree,
+  the temporary scTidy snapshot, backups, tarballs), anything in the separate glmnet source-audit directory,
   docs/REGULON_RESPONSE_AND_ENET.md, or glmnet R/Fortran/C++ source (no
   print/body/deparse/getAnywhere, no tarballs, no R or src directories).
-- The ScTidy checkout was not modified; work confined to this directory.
+- The scTidy checkout was not modified; work confined to this directory.
 - glmnet 4.1.10 used only as a black box via `glmnet_oracle.R` (glmnet(),
   coef(), $lambda, $dev.ratio, $nulldev, $npasses) through
   `Rscript --vanilla`, LC_ALL=C.
@@ -89,11 +89,11 @@ this is purely a caller-side choice; the inner solver is unchanged.
    SPEC section 5's internal `thresh * binomial_null_deviance(...)` is the
    caller's job (done in the test driver).
 2. Gate (a) of DECISIONS D1 (tests/test_regulon_elastic_net_glmnet_oracle.py
-   unchanged) was NOT run: it requires installing this module into ScTidy
+   unchanged) was NOT run: it requires installing this module into scTidy
    and the caller `fit_glmnet_binomial`, which lives in a file this
    implementer may not open or modify. Left to the maintainer.
 
-## Integration into ScTidy (2026-11-24, integrator)
+## Integration into scTidy (2026-11-24, integrator)
 
 - Module copied unchanged to `sctidy/_glmnet_irls.py`; `_glmnet_binomial.py`
   imports `binomial_null_deviance` and `irls_wls_binomial` from it.
@@ -117,7 +117,7 @@ The integration of 2026-11-24 replaced only the solver. The lambda-path driver, 
   - this directory's solver documents;
   - black-box runs of glmnet 5.2 under R 4.6.2.
 
-  Its record is `DRIVER_PROVENANCE_STAGE1.md`. No glmnet source, no function body and no ScTidy glmnet file other than `_glmnet_irls.py` was opened.
+  Its record is `DRIVER_PROVENANCE_STAGE1.md`. No glmnet source, no function body and no scTidy glmnet file other than `_glmnet_irls.py` was opened.
 - **Stage 2 (implementation).** Another separate agent implemented the module from the specification alone. It did not read the stage-1 prototype. It passed the specification's acceptance tests against the R outputs, 142 tests in all. Its record is `DRIVER_PROVENANCE_STAGE2.md`.
 - **Maintainer decisions.** They are D8, Q2 and Q7 in `DECISIONS.md`.
 - **Integration (2026-12-05).** The integrator had read the earlier driver, and wrote no algorithm code. The integration steps were:

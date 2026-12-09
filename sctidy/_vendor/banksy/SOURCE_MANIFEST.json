@@ -25,12 +25,12 @@
   },
   "vendored_sha256": {
     "LICENSE": "585e25ef8f5946a52bf2aed68d5becfc38be94a8663aa01c1b31d88aa57f1de3",
-    "NOTICE": "3bb37b5b4750d4324d594a7bf69ca77dd08345c821c8c1270ae10e6e153a3e3f",
+    "NOTICE": "301adf839c93275787530ad1f4cbec0ff75aaaf9c008873be2c6bc3a060af4be",
     "__init__.py": "6c6bbac13916c3fbf1ea159c569b28a72543a3294461b6f690deaca05abaef30",
     "_time_utils.py": "2bdb236a00430ac2f23703ff707b62ba345c867994ac5ac2e2a59ce1376e9b95",
     "csr_operations.py": "68bf9d49fc879d1ee3f94bd57972ba4587c7af9a7ad3691176d78164a79916cb",
-    "embed_banksy.py": "a51ba34496e0b64985f0817073170fabe01a3b849af8072e7fd9f8ff4bf00a18",
-    "initialize_banksy.py": "242ab27ff14f485d7031dc9b49467cfd243b1e434920924bd63c39a71c9a7b74",
+    "embed_banksy.py": "4f40801f1d4c0c4e022bb9a272df4d584224e696fad2195d719b790d05b86154",
+    "initialize_banksy.py": "ee27923e8e4a9feb9d6506eb2f5a4652e70543579b6336577b88f774f50a42f6",
     "main.py": "cfa79f78cb21562c92edbd48271aa72af4df2b415f4eaf5007d2ab3e97bd56b7"
   },
   "changes": {
@@ -41,6 +41,6 @@
     "embed_banksy.py": "From banksy/embed_banksy.py. Relative import of .main.concatenate_all; removed matplotlib.pyplot import, plot_std_per_gene and the plot_std branch; plot_std=True raises NotImplementedError. create_nbr_matrix, create_mat_list, convert2dense, save_matrix code and the positional variance_balance -> center call unchanged.",
     "_time_utils.py": "Byte-identical copy of banksy_utils/time_utils.py (timer decorator).",
     "LICENSE": "Byte-identical copy of pybanksy-1.3.5.dist-info/licenses/LICENSE.md (GPL-3.0 text).",
-    "omitted": "banksy/cluster_methods.py (Leiden/mclust partitioning), labels.py, plot_banksy.py, run_banksy.py (multi-parameter clustering and figure workflow) and banksy_utils cluster_utils, color_lists, filter_utils, load_data, pca, plot_utils, plotting, preprocessing, refine_clusters, slideseq_ref_data, umap_pca, umap_pca_2 are outside the feature-construction closure; downstream PCA/neighbours/clustering use existing ScTidy functions."
+    "omitted": "banksy/cluster_methods.py (Leiden/mclust partitioning), labels.py, plot_banksy.py, run_banksy.py (multi-parameter clustering and figure workflow) and banksy_utils cluster_utils, color_lists, filter_utils, load_data, pca, plot_utils, plotting, preprocessing, refine_clusters, slideseq_ref_data, umap_pca, umap_pca_2 are outside the feature-construction closure; downstream PCA/neighbours/clustering use existing scTidy functions."
   }
 }

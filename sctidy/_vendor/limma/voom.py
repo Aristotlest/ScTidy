@@ -1,4 +1,4 @@
-# Modified 2026-11-08: function-level closure extraction for ScTidy isolated prototype.
+# Modified 2026-11-08: function-level closure extraction for scTidy isolated prototype.
 # Original algorithm bodies preserved; scope adapters are documented in MANIFEST.json.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #

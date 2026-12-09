@@ -12,7 +12,7 @@ Criterion B (res 0.5 primary): R reference set = 15 labelings (R_main = user wor
   All spots are kept by both routes, so every pair uses the same spot set (intersection asserted to be complete).
 Criterion D (RCTD, mode = 'doublet' as run_rctd.R default): the compared weights are the doublet-mode decomposition both
   routes return -- R weights_doublet (first_type/second_type weights) mapped onto all cell-type columns (zeros elsewhere)
-  and ScTidy run_rctd(mode='doublet')['weights'] (documented as upstream weights_doublet mapped onto type columns).
+  and scTidy run_rctd(mode='doublet')['weights'] (documented as upstream weights_doublet mapped onto type columns).
   For a pair of runs, stat = median over common fitted spots of the per-spot Pearson correlation across cell types.
   R reference = the 5 R seeds (RCTD input does not depend on the kNN/PCA variants). Pass if median stat over the
   25 (Py_i, R_j) pairs >= min stat over the 10 R pairs. If the R reference has no spread (all R runs' doublet weights
@@ -20,8 +20,8 @@ Criterion D (RCTD, mode = 'doublet' as run_rctd.R default): the compared weights
 Report-only: NMI, ARI vs all 15 R labelings, Py-within ARI, PCA subspace (mean canonical correlation, 30 PCs) and
   kNN overlap; RCTD dominant-type agreement (first_type and argmax of doublet weights), spot_class agreement,
   per-type mean weight differences, sigma per run; the full-fit weights (R doublet-mode `weights` = initial full fit
-  vs ScTidy run_rctd(mode='full')) with the same statistic; resources.
-If ScTidy run_rctd raised (recorded in py_session.json rctd_status), criterion D is reported as failed at the RCTD
+  vs scTidy run_rctd(mode='full')) with the same statistic; resources.
+If scTidy run_rctd raised (recorded in py_session.json rctd_status), criterion D is reported as failed at the RCTD
   stage; the R reference spread is still reported.
 """
 import sys
@@ -191,7 +191,7 @@ def main(D, prefix):
         PR = {f'{a}~{b}': rctd_pair(rctd, a, b, kind) for a in pr_ for b in rr_}
         PP = {f'{a}~{b}': rctd_pair(rctd, a, b, kind) for a, b in itertools.combinations(pr_, 2)}
         if any(v is None for v in PR.values()):
-            # ScTidy run_rctd produced no weights (refusal recorded in py_session.json): D fails at the RCTD stage.
+            # scTidy run_rctd produced no weights (refusal recorded in py_session.json): D fails at the RCTD stage.
             keys = ('median_pearson', 'max_abs', 'argmax_agree', 'frac_pearson_lt_0p9') + (('first_type_agree', 'spot_class_agree') if kind == 'doublet' else ())
             rmin = min(v['median_pearson'] for v in RR.values())
             rk[kind] = dict(R_within={k: summ([v[k] for v in RR.values()]) for k in keys},
@@ -200,7 +200,7 @@ def main(D, prefix):
                                 rule='median Pearson(Py,R) >= R-reference min (or atol 8e-4 if R has no spread)',
                                 R_reference_min_median_pearson=rmin,
                                 R_reference_has_no_spread=all(v['max_abs'] == 0 for v in RR.values()),
-                                passed=False, failing_stage='ScTidy run_rctd produced no weights (raised)'),
+                                passed=False, failing_stage='scTidy run_rctd produced no weights (raised)'),
                             pairs=dict(R_within=RR))
             continue
         agg = lambda d, k: summ([v[k] for v in d.values()])

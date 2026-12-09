@@ -8,7 +8,7 @@ The guarded worker retains counts-only `SingleCellExperiment`, exact IDs/order, 
 
 ## Seed 42
 
-| library | historical R AP (unverified training) | repaired R AP | Scrublet AP | ScTidy AP | repaired R AUROC | precision | recall |
+| library | historical R AP (unverified training) | repaired R AP | Scrublet AP | scTidy AP | repaired R AUROC | precision | recall |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | pbmc-1A-dm | 0.450428 | 0.512065 | 0.251788 | 0.491738 | 0.826931 | 0.409326 | 0.658333 |
 | pbmc-1B-dm | 0.367060 | 0.399313 | 0.225999 | 0.381025 | 0.772104 | 0.334694 | 0.630769 |

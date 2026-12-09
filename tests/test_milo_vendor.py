@@ -411,7 +411,7 @@ def test_runtime_closure_imports_no_upstream_and_vendor_provenance(tmp_path):
 
 
 _SUM_IMPORT = (b'\nfrom ..._numba_sum import sequential_sum as _sequential_sum'
-               b'  # ScTidy: np.sum in njit -> fastmath-independent sum\n')
+               b'  # scTidy: np.sum in njit -> fastmath-independent sum\n')
 
 
 def _undo_sum_substitution(source):

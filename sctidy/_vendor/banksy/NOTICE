@@ -1,4 +1,4 @@
-ScTidy vendors a pinned upstream pybanksy 1.3.5 BANKSY feature-construction closure.
+scTidy vendors a pinned upstream pybanksy 1.3.5 BANKSY feature-construction closure.
 Upstream: https://github.com/prabhakarlab/Banksy_py
 Release: https://pypi.org/project/pybanksy/1.3.5/
 Authors (distribution metadata): Nigel Chou, Yifei Yue, Vipul Singhal.
@@ -36,4 +36,4 @@ Upstream behaviour kept as is: generate_banksy_matrix passes its
 variance_balance argument positionally into the `center` parameter of
 create_nbr_matrix, so with the default variance_balance=False the AGF is
 computed without neighbourhood mean-centring and PCA variance balancing is
-never run through this path. ScTidy calls it with the upstream default.
+never run through this path. scTidy calls it with the upstream default.

@@ -1,13 +1,13 @@
 # Clean-room method specification: ambient RNA estimation and correction (SoupX method)
 
-Stage 1 deliverable ("specification author"). Target: a GPL-3 Python module for ScTidy,
+Stage 1 deliverable ("specification author"). Target: a GPL-3 Python module for scTidy,
 importable as `sc_ambient_rna`, implementing the method of Young & Behjati (GigaScience
-2020;9(12):giaa151). This document contains no SoupX source code and no ScTidy-port code.
+2020;9(12):giaa151). This document contains no SoupX source code and no scTidy-port code.
 Every rule is tagged with its origin:
 
 - `[P:x]` paper main text, section/equation x; `[S:x]` paper Supplementary Methods, eq./section x
 - `[H:fn]` CRAN SoupX 1.6.2 reference manual, prose/Usage of help page `fn`; `[V]` CRAN vignette prose
-- `[T:test_name]` ScTidy black-box test (file given in §1.0); `[D]` ScTidy docs page AMBIENT_RNA.md
+- `[T:test_name]` scTidy black-box test (file given in §1.0); `[D]` scTidy docs page AMBIENT_RNA.md
 - **DESIGN DECISION** = not fixed by any allowed source; chosen here; listed again in §5.
 
 Scope: profile estimation, known-negative (manual) contamination estimation, automatic
@@ -51,7 +51,7 @@ T:test_profiles_separate_axes_nonmutation, T:test_capture_isolation_and_axis_reo
 
 ---
 
-## 1. Public API contract (black-box, from ScTidy docs/tests)
+## 1. Public API contract (black-box, from scTidy docs/tests)
 
 ### 1.0 Contract sources
 Tests: `<snapshot>/tests/test_sc_ambient_rna.py` (abbrev. **A**) and
@@ -201,7 +201,7 @@ Returns one dict (no count matrix) [D Automatic]:
 ### 2.1 Ambient profile [P:Eq.1; S:S1; H:estimateSoup]
 For capture k, pool `D_k = {droplets d in capture k : lower < N[d] < upper} \ called_cells`
 (strict inequalities as in [H:estimateSoup] "excluding endpoints"; the paper uses an inclusive
-window `α_l ≤ N ≤ α_u` with 2 and 10 in its analyses [S] and `< N_emp` in [P]; ScTidy follows the
+window `α_l ≤ N ≤ α_u` with 2 and 10 in its analyses [S] and `< N_emp` in [P]; scTidy follows the
 help/ docs strict window with default (0,100) [D; A:test_unattainable_and_strict_bounds]).
 
     b_k[g] = Σ_{d∈D_k} n[g,d] / Σ_{d∈D_k} N[d]
@@ -219,7 +219,7 @@ the intercept-only Poisson GLM with offset described in [H:calculateContaminatio
 
     O_k = Σ_{Ω_k} n[g,c],   E_k = Σ_{Ω_k} N[c]·b_k[g],   ρ_k = O_k / E_k     [S:S4]
 
-Errors as §1.3. No interval (the R function reports one; ScTidy deliberately does not).
+Errors as §1.3. No interval (the R function reports one; scTidy deliberately does not).
 Worked example (fixture A): capture A, cell c1 `[1,19,0]`, `b(g1)=.5`: `ρ = 1/(20·.5) = .1`;
 capture B, cell c4 `[2,18,0]`: `ρ = 2/10 = .2`.
 
@@ -248,7 +248,7 @@ threshold 2, since markers require ≥2 groups) [B:test_unsupported_zero_and_tru
   consequently `soup_quantile=1` selects nothing [B:test_endogenous_poisson_exclusion_and_strict_quantile]),
   then the first `max_markers` such genes by rank. None → `no_markers`.
 - Note: [H:autoEstCont] says "at or above" the quantile and the paper's text says the 99th
-  quantile; the strict rule and 0.9 default are the ScTidy contract (difference only at ties).
+  quantile; the strict rule and 0.9 default are the scTidy contract (difference only at ties).
 
 **2.3.3 Exclusion of endogenously expressing clusters** [S:S3; H:estimateNonExpressingCells; V; P:Fig.S1]
 For each selected gene g and each cell c in the capture: `λ = N[c]·b_k[g]·maximum_contamination`,
@@ -267,7 +267,7 @@ ties by cluster label; diagnostic only. Zero eligible pairs → `no_valid_eviden
 `min_evidence` → `insufficient_evidence`; `low_support = n_evidence < 10` (fixed constant).
 
 **2.3.4 Prior** [S "γ distribution prior with mean (SD) of 0.05 (0.1)"; H:autoEstCont "Mode of gamma distribution prior"; V "parametrised by its mean"]
-The sources disagree (mean vs mode). ScTidy contract (B:test_analytical_gamma_poisson):
+The sources disagree (mean vs mode). scTidy contract (B:test_analytical_gamma_poisson):
 `prior_rho` is the **mode** m and `prior_sd` the SD s of Gamma(shape α, rate β). Solving
 `(α−1)/β = m`, `α/β² = s²`:
 
@@ -312,7 +312,7 @@ Active set `A = {i : w_i > 0 and L_i > 0}`. If `A` empty → `x = 0`, remainder 
 `λ > 0` with `Σ_{i∈A} min(L_i, λ·w_i) = T` (sort A by `L_i/w_i` ascending, saturate buckets
 while the proportional share exceeds capacity, recompute λ on the rest), `x_i = min(L_i, λ w_i)`,
 remainder 0. Zero-weight buckets never receive counts (the help notes R's version can yield
-NaN in such edge cases; ScTidy returns finite values and an explicit remainder). Required
+NaN in such edge cases; scTidy returns finite values and an explicit remainder). Required
 results (A:test_alloc_independent): `_alloc(6,[1,10,10],[.8,.1,.1]) → ([1,2.5,2.5], 0)`;
 `_alloc(5,[1,100],[1,0]) → ([1,0], 4)`; `(0,[2],[1])`, `(4,[0],[1])`, `(3,[2],[0])` → finite with
 `sum + remainder == target`.
@@ -354,7 +354,7 @@ cannot and need not reproduce R's random stream. Diagnostics: `actual_removed` a
 
 ## 3. Acceptance criteria
 
-### 3.1 Existing ScTidy tests (blocking)
+### 3.1 Existing scTidy tests (blocking)
 Both test files must pass unmodified with
 `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B -m pytest
 tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py -q`, and both example scripts must
@@ -423,7 +423,7 @@ Consulted (2026-11-23), all as text/prose; downloaded copies kept outside the cl
    [21ec850c7edbad55]; prose only — all code chunks were stripped before reading. Used: sections
    "Estimating the contamination fraction", "The automated method", "Estimating non-expressing
    cells", "Correcting expression profile" (rounding example).
-5. ScTidy black-box contract: the five allowed files listed in §1.0 (temporary snapshot).
+5. scTidy black-box contract: the five allowed files listed in §1.0 (temporary snapshot).
    Note: `AMBIENT_RNA.md` contains upstream file/line citations and one paraphrase of an upstream
    expression; these were **not** transferred. The spec's formulas are derived from sources 1–4,
    standard statistics (Poisson MLE, Gamma–Poisson conjugacy, Gamma mode/variance algebra, BH,
@@ -433,7 +433,7 @@ Consulted (2026-11-23), all as text/prose; downloaded copies kept outside the cl
 
 Isolation statement: during this stage no SoupX source code was read, printed, deparsed or
 summarised (no GitHub code files, no `licenses/soupx/*`, no R function bodies,
-no installed package R directory — the package is not installed), and no ScTidy port code
+no installed package R directory — the package is not installed), and no scTidy port code
 (`sc_ambient_rna.py` in any location, build/validation copies) or `licenses/soupx/NOTICE.md` was
 opened. No R code was executed against SoupX. The local validation directory was not read.
 
@@ -448,7 +448,7 @@ opened. No R code was executed against SoupX. The local validation directory was
 5. Status label for success (`'estimated'`); `insufficient_clusters` threshold (< 2 clusters).
 6. `min_expected` comparison (`≥` passes); `low_support` constant 10; reason precedence.
 7. Canonical table sorting and summation order for permutation-exact results.
-8. Prior parametrised by mode (ScTidy contract) although the paper/vignette say mean.
+8. Prior parametrised by mode (scTidy contract) although the paper/vignette say mean.
 9. Mode search range `[0, ρmax]` (no 0.01 lower bound), 1001-probe grid + bounded refinement,
    boundary-exact rule; equal-tailed truncated-mixture interval instead of R's summary.
 10. Strict `>` soup-quantile filter and strict `> tfidf_min` (help says "at or above").

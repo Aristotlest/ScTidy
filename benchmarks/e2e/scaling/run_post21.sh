@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Batch 21 rerun (2026-11-30): ScTidy after scDblFinder doNorm + Brent threshold; R seed 1 unchanged.
+# Batch 21 rerun (2026-11-30): scTidy after scDblFinder doNorm + Brent threshold; R seed 1 unchanged.
 # Three chains, each single-threaded (<= 3 concurrent processes): A = Py seed 1 all sizes (timing table),
 # B = R seed 2 n100000 then Py seed 2 n100000, C = Py seed 2 n200000 then n10000.
 # usage: run_post21.sh PYTHON RSCRIPT R_SCRIPTS_DIR SCALING_DIR   (absolute paths; SCALING_DIR as for run_sizes.sh)

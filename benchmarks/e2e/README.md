@@ -1,6 +1,6 @@
-# End-to-end benchmarks (ScTidy vs the R workflow)
+# End-to-end benchmarks (scTidy vs the R workflow)
 
-These scripts produced the end-to-end comparisons of ScTidy with the R reference workflow (Seurat /
+These scripts produced the end-to-end comparisons of scTidy with the R reference workflow (Seurat /
 scDblFinder / harmony / spacexr / DESeq2) on public data. They are kept for reproducibility. They are not part
 of the package (not in the wheel or sdist) and are not CI tests. Input files are not included; see
 [DATASETS.md](DATASETS.md) for their sources, sha256 values and sizes.
@@ -21,18 +21,18 @@ come from. The only changes made when the scripts were copied here are:
 | `d2_ifnb/` | D2: Kang 2018 ifnb (ctrl + stim), harmony integration | `d2_full_r.R`, `d2_full_py.py` (v1), `d2_full_py_v2.py`, `d2_stageA.py` (v1), `d2_stageA_v2.py`, `d2_evaluate.py`, `run_d2_v2.sh`, diagnostics `d2_diag_hvg_ties.R`, `d2_diag_ties.R` |
 | `d3_visium/` | D3: Visium mouse brain anterior, SCTransform + RCTD | `d3_build_reference.py`, `d3_full_r.R`, `d3_full_py.py`, `d3_stageA.py`, `d3_evaluate.py`, `run_d3.sh`, `run_d3_py_post20.sh` |
 | `doublet_truth/` | scDblFinder vs demuxlet ground truth (Kang batch 2) | `dbl_truth_r.R`, `dbl_truth_py.py`, `dbl_truth_eval.py` |
-| `kang2018_deseq2/` | Kang 2018 pseudobulk DE: ScTidy vs R DESeq2 / edgeR and the published table | `01_build_pseudobulk.py` ... `07_results_json.py` |
+| `kang2018_deseq2/` | Kang 2018 pseudobulk DE: scTidy vs R DESeq2 / edgeR and the published table | `01_build_pseudobulk.py` ... `07_results_json.py` |
 | `scaling/` | 10k-200k cells from the 10x 1.3M mouse brain matrix | `build_subsets.py`, `run_one.py`, `scaling_r.R`, `scaling_py.py`, `evaluate.py`, `seed_baseline_n200000.py`, `run_sizes.sh`, `run_post21.sh` |
-| `invariance/` | Bitwise reproducibility of the D1 ScTidy route under seven run conditions | `run_route.py`, `run_all.sh` |
+| `invariance/` | Bitwise reproducibility of the D1 scTidy route under seven run conditions | `run_route.py`, `run_all.sh` |
 
 ## What each study checks
 
-### D1 PBMC3k and D2 ifnb (free runs, 5 R seeds and 5 ScTidy seeds)
+### D1 PBMC3k and D2 ifnb (free runs, 5 R seeds and 5 scTidy seeds)
 
 The R side runs the user's R workflow scripts without changes (`run_seurat_integration()`:
 scDblFinder, LogNormalize, vst, ScaleData, RunPCA, plus HarmonyIntegration for D2; `run_seurat_clustering()`:
 FindNeighbors with Annoy, Louvain at resolutions 0.1-0.9). It then runs FindAllMarkers at resolution 0.5. The
-ScTidy side runs the same steps with ScTidy, one seed per call.
+scTidy side runs the same steps with scTidy, one seed per call.
 
 - **R reference set** (15 labelings): the user workflow `R_main` (irlba PCA, Annoy kNN), the exact-kNN variant
   `R_rann` (`nn.method = 'rann'`) and the exact-PCA variant `R_exactpca` (`RunPCA(approx = FALSE)`), each with
@@ -48,7 +48,7 @@ ScTidy side runs the same steps with ScTidy, one seed per call.
   relative difference of `p_val` and `avg_log2FC` <= 1e-12 (per R seed; computed in `*_stageA.py`).
 - Report only: NMI, Py vs all 15 R labelings, doublet-call agreement, PCA subspace, kNN overlap, free-run marker
   overlap and resources. D2 also reports ARI against the published Kang cell types.
-- D2 has two ScTidy versions. v1 (`d2_full_py.py`, `d2_stageA.py`) is the first run, which did not meet
+- D2 has two scTidy versions. v1 (`d2_full_py.py`, `d2_stageA.py`) is the first run, which did not meet
   criterion B. v2 (`d2_full_py_v2.py`, `d2_stageA_v2.py`) adds the opt-in Seurat-exact options
   `normalize_log1p(flavor='seurat')` and `select_highly_variable(batch_combine='seurat')`, which were introduced
   after the v1 Stage A diagnosis. Both R sides use the same v1 R runs. `d2_diag_hvg_ties.R` and
@@ -67,14 +67,14 @@ ScTidy side runs the same steps with ScTidy, one seed per call.
   give identical doublet weights, the port tolerance is used instead: max abs weight difference <= 8e-4 over
   all pairs.
 - The RCTD reference is built once by `d3_build_reference.py` from GSE115746, and both routes read it.
-  `run_d3_py_post20.sh` re-runs the ScTidy side after the RCTD fix of batch 20, and the evaluation uses
+  `run_d3_py_post20.sh` re-runs the scTidy side after the RCTD fix of batch 20, and the evaluation uses
   those runs.
 
 ### Doublet ground truth
 
 The input is Kang batch 2 with demuxlet doublets and ambiguous droplets kept as input cells. Truth is demuxlet
 `doublet` = 1 and `singlet` = 0, with `ambs` excluded from the accuracy metrics. Each library is run with
-seeds 1-5. The pre-specified criterion, per library: the median AUROC and the median AUPRC of the ScTidy port
+seeds 1-5. The pre-specified criterion, per library: the median AUROC and the median AUPRC of the scTidy port
 lie within 0.01 of R scDblFinder's medians. Demuxlet sees only inter-donor doublets, so recall is bounded for
 both tools.
 
@@ -86,7 +86,7 @@ The steps are:
    (every labelled droplet) is a secondary, forensic input.
 2. `02`: reads the published Supplementary Table 1 with `readxl`.
 3. `03`: runs R DESeq2 and edgeR configurations, including like-for-like settings.
-4. `04`: runs ScTidy `run_pseudobulk_de` with `method='pydeseq2'` (since batch 19 a deprecated alias of the
+4. `04`: runs scTidy `run_pseudobulk_de` with `method='pydeseq2'` (since batch 19 a deprecated alias of the
    native DESeq2 1.54.0 port) and `method='edger_qlf'`, with the `~stim` and `~ind + stim` designs.
 5. `05`: computes the metrics.
 6. `06`/`07`: assemble `results.json`.
@@ -123,7 +123,7 @@ There are no pass/fail thresholds. `run_post21.sh` is the rerun after the scDblF
 
 ### Invariance
 
-`run_route.py` runs the D1 ScTidy route plus UMAP under one condition and writes the sha256 of every output.
+`run_route.py` runs the D1 scTidy route plus UMAP under one condition and writes the sha256 of every output.
 `run_all.sh` runs 9 runs under 7 conditions:
 
 - 3 in-process repeats;
@@ -139,13 +139,13 @@ The outputs must be sha256-identical across all runs.
 All paths are absolute and passed as arguments. Every entry point prints its usage with `--help`. Without the
 right number of arguments it exits with status 2 before doing anything else.
 
-- Python: the ScTidy environment, run as `python -I -B <script> ...`. `-I` drops `PYTHONPATH`, so `sctidy` is
+- Python: the scTidy environment, run as `python -I -B <script> ...`. `-I` drops `PYTHONPATH`, so `sctidy` is
   imported from the checkout that contains this directory. `invariance/run_all.sh` uses `-B` only, as in the
   original runs.
 - R: `Rscript --vanilla <script> ...` from the reference environment below.
 - `R_SCRIPTS_DIR`: the directory with the user's R workflow scripts that the R sides source unchanged
   (`run_seurat_integration.R`, `run_seurat_clustering.R`, `run_rctd.R`; the same directory as
-  `SCTIDY_R_SCRIPTS_DIR` in `docs/VALIDATION.md`). These scripts are not distributed with ScTidy.
+  `SCTIDY_R_SCRIPTS_DIR` in `docs/VALIDATION.md`). These scripts are not distributed with scTidy.
 - Threads: the original runs used `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1` (plus
   `RCPP_PARALLEL_NUM_THREADS=1` for R and `MPLBACKEND=Agg`). The `run_*.sh` drivers set these themselves.
   The per-seed D1/D2/D3/scaling scripts refuse to write into an existing output directory.
@@ -159,7 +159,7 @@ python -I -B d1_pbmc3k/d1_full_py.py DATA_DIR WORK/d1_full/py_s1 1 WORK/d1_full/
 # then the remaining seeds, Stage A and evaluation
 d1_pbmc3k/run_d1.sh PYTHON RSCRIPT R_SCRIPTS_DIR DATA_DIR WORK
 
-# D2: R seeds 1-5 with d2_full_r.R, ScTidy v1 with d2_full_py.py / d2_stageA.py, then v2:
+# D2: R seeds 1-5 with d2_full_r.R, scTidy v1 with d2_full_py.py / d2_stageA.py, then v2:
 d2_ifnb/run_d2_v2.sh PYTHON DATA_DIR WORK
 
 # D3
@@ -203,7 +203,7 @@ use `01 ... all`, a separate `REPRO`-style data directory, and the optional `out
 | D2 ifnb | Py ~5 min, R ~6 min | Py ~2.9 GiB, R ~5.1 GiB |
 | D3 Visium | ~65 min per route, dominated by RCTD (Py `--full-diag` adds ~40 min) | Py ~9 GiB, R ~22 GB |
 | Doublet truth | ~1.5-2 min per library and seed (both routes) | not recorded |
-| Kang 2018 | pseudobulk 8 s; R 8 configurations ~8 min; ScTidy 4 routes ~3-10 min | ~0.5-1.3 GB |
+| Kang 2018 | pseudobulk 8 s; R 8 configurations ~8 min; scTidy 4 routes ~3-10 min | ~0.5-1.3 GB |
 | Scaling | 200k cells: Py ~53 min, R ~72 min | Py ~35 GiB, R ~41 GiB at 200k |
 | Invariance | ~D1 Py per run (9 runs, two phases in parallel) | ~D1 Py |
 
@@ -232,7 +232,7 @@ data.table. The others are used through them, for example harmony by `HarmonyInt
 `SCTransform` and presto by `FindAllMarkers`. Each R run writes its own `sessionInfo()` (`r_session.txt` or
 equivalent).
 
-Python (ScTidy environment of the recorded runs): Python 3.12.16, scanpy 1.11.3, anndata 0.12.0, numpy 2.2.6,
-scipy 1.15.2, scikit-learn 1.7.1, pandas 2.3.1. Each ScTidy run records its package versions and the sha256 of
-the `sctidy` modules it uses in `py_session.json`. Results depend on the ScTidy version: outputs of a later
+Python (scTidy environment of the recorded runs): Python 3.12.16, scanpy 1.11.3, anndata 0.12.0, numpy 2.2.6,
+scipy 1.15.2, scikit-learn 1.7.1, pandas 2.3.1. Each scTidy run records its package versions and the sha256 of
+the `sctidy` modules it uses in `py_session.json`. Results depend on the scTidy version: outputs of a later
 checkout can differ where a module has changed since the recorded run.

@@ -18,7 +18,7 @@
   },
   "vendored_sha256": {
     "LICENSE": "42323311713a92c14aa261f9ea9a205ed66fe5381e8ade1243dac05c26dee5bc",
-    "NOTICE": "7a0c1d4d9f1742153a1fbd616f78f093ae420c2d2f5940eb2906373c1185a48d",
+    "NOTICE": "48f2efb62cb7876ea32bb3cdb5ed0e30968c79ca03ba3f6efd8c9f637c0b947c",
     "UPSTREAM-METADATA": "1c750a31a1843f52cb0a2c0a64a7560c89c1b1bf14a0ce920460d0ace6a8c1f7",
     "__init__.py": "18c3fa468f056a0840a20f898a78cdeec1682d10f6c2260f4f35345c5a7d66c7",
     "pcurve.py": "df426cf362227641e161315a94b8d92ffb1bf80aff3c9b7784d7df80edc64644"

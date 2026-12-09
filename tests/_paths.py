@@ -8,7 +8,7 @@ Each resource is looked up in this order:
        rscript = "/opt/conda/envs/sctidy-r/bin/Rscript"
        r_libs = "/opt/conda/envs/sctidy-r/lib/R/library"
        r_scripts_dir = "/data/r_scripts"
-       validation_dir = "/data/ScTidy-validation"
+       validation_dir = "/data/scTidy-validation"
 
 There is no fallback for the Rscript: R oracles must run on the designated
 reference environment, never on whatever Rscript happens to be on ``PATH`` or

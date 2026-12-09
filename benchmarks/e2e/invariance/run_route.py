@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Reproducibility-guarantee experiment (paper growth item 5): run the D1 PBMC3k ScTidy route (+ UMAP) under one
+"""Reproducibility-guarantee experiment (paper growth item 5): run the D1 PBMC3k scTidy route (+ UMAP) under one
 condition and write sha256 digests of every output. usage: run_route.py DATA OUT_JSON CONDITION [REPEATS]
 Conditions are applied before the route: 'plain', 'trigger' (fastmath np.sum compiled for common signatures and the
 CellRank velocity kernel run first), others are set by the caller's environment (threads, cache dir, hash seed)."""

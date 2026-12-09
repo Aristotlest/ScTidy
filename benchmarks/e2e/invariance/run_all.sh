@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Item 5: invariance of ScTidy outputs across execution conditions (PBMC3k D1 route + UMAP). ≤24 cores total.
+# Item 5: invariance of scTidy outputs across execution conditions (PBMC3k D1 route + UMAP). ≤24 cores total.
 # usage: run_all.sh PYTHON DATA_DIR WORK_DIR   (absolute paths; DATA_DIR = PBMC3k filtered_gene_bc_matrices/hg19;
 #   WORK_DIR receives out/, logs/ and cache/)
 USAGE="usage: run_all.sh PYTHON DATA_DIR WORK_DIR"

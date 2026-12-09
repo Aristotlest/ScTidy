@@ -1,22 +1,22 @@
 """Scanpy baseline for the Section 3.4 comparison: the same input, read with the same reader,
-restricted to the cells the ScTidy run analysed, through the steps Scanpy itself provides,
+restricted to the cells the scTidy run analysed, through the steps Scanpy itself provides,
 single-threaded, one seed per process.
 
 usage: python -I -B scanpy_route.py d1|d2 DATA_DIR OUT_DIR SEED CELLS_CSV
 (repository copy; the measurements in Section 3.4 were taken with this script)
 
 d1 = PBMC3k (single sample), d2 = ifnb (two conditions, Harmony).
-CELLS_CSV is the `cells.csv` written by a ScTidy benchmark run (d1_full_py.py /
+CELLS_CSV is the `cells.csv` written by a scTidy benchmark run (d1_full_py.py /
 d2_full_py_v2.py); only its `cell` column is used, so the Scanpy route runs on exactly the cells
-that remain after ScTidy's doublet removal. The Section 3.4 measurements passed the file of the
-ScTidy run at seed 1 to all five Scanpy seeds, so every Scanpy seed analyses the same cells.
+that remain after scTidy's doublet removal. The Section 3.4 measurements passed the file of the
+scTidy run at seed 1 to all five Scanpy seeds, so every Scanpy seed analyses the same cells.
 
-Stage boundaries follow the ScTidy benchmark: normalize_hvg_scale (normalisation, variable genes,
+Stage boundaries follow the scTidy benchmark: normalize_hvg_scale (normalisation, variable genes,
 mitochondrial regression and scaling), pca (on the scaled matrix, ARPACK, 50 components),
 harmony (d2 only), clustering (Gaussian-kernel kNN on 30 components followed by Leiden at nine
 resolutions) and markers (Wilcoxon rank-sum at resolution 0.5). Doublet detection has no Scanpy
 counterpart and is not timed. The variable genes use Scanpy's own flavour and, for ifnb, Scanpy's
-batch consensus rule, which differs from the Seurat rule ScTidy uses (Section 3.3).
+batch consensus rule, which differs from the Seurat rule scTidy uses (Section 3.3).
 """
 import sys, json, time, resource, importlib.util
 from pathlib import Path
@@ -47,14 +47,14 @@ def main(dataset, D, OUT, SEED, CELLS):
     a = a[keep.to_numpy()].copy()
     tm['read'] = time.time() - t
 
-    # QC metrics: mitochondrial percentage from counts (the ScTidy route computes them in step 3).
+    # QC metrics: mitochondrial percentage from counts (the scTidy route computes them in step 3).
     t = time.time()
     mt = a.var_names.str.startswith('MT-')
     a.obs['pct_mt'] = np.asarray(a.layers['counts'][:, mt].sum(1)).ravel() / \
         np.maximum(np.asarray(a.layers['counts'].sum(1)).ravel(), 1) * 100
     tm['qc_metrics'] = time.time() - t
 
-    # Normalisation, variable genes and scaling (one stage, as in the ScTidy benchmark).
+    # Normalisation, variable genes and scaling (one stage, as in the scTidy benchmark).
     t = time.time()
     a.X = a.layers['counts'].copy()
     sc.pp.normalize_total(a, target_sum=1e4)
@@ -69,7 +69,7 @@ def main(dataset, D, OUT, SEED, CELLS):
     sc.pp.scale(sub, max_value=10)
     tm['normalize_hvg_scale'] = time.time() - t
 
-    # PCA on the scaled matrix, as the ScTidy route does (run_pca(source='layer:scaled')).
+    # PCA on the scaled matrix, as the scTidy route does (run_pca(source='layer:scaled')).
     t = time.time()
     sc.pp.pca(sub, n_comps=50, svd_solver='arpack', random_state=SEED)
     a.obsm['X_pca'] = sub.obsm['X_pca']
@@ -84,10 +84,10 @@ def main(dataset, D, OUT, SEED, CELLS):
         tm['harmony'] = time.time() - t
         basis = 'X_harmony'
 
-    # Gaussian-kernel kNN on 30 components (exact search, as in ScTidy) and Leiden at the nine
-    # resolutions of the ScTidy route. Exact kNN also avoids scanpy 1.11.3's sparse-kNN path,
+    # Gaussian-kernel kNN on 30 components (exact search, as in scTidy) and Leiden at the nine
+    # resolutions of the scTidy route. Exact kNN also avoids scanpy 1.11.3's sparse-kNN path,
     # which fails on scipy 1.18 for large inputs. The modularity algorithm differs (Leiden here,
-    # Louvain in ScTidy), so the clustering stage is a route-level comparison.
+    # Louvain in scTidy), so the clustering stage is a route-level comparison.
     t = time.time()
     sc.pp.neighbors(a, n_neighbors=20, n_pcs=30, use_rep=basis, random_state=SEED,
                     transformer='sklearn', method='gauss')

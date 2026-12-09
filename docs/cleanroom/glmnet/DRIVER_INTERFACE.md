@@ -1,11 +1,11 @@
 # Interface of the module to be specified and implemented: `glmnet_binomial.py`
 
-This file was written by the maintainer. It is the only description of ScTidy's existing interface that the clean-room stages receive.
+This file was written by the maintainer. It is the only description of scTidy's existing interface that the clean-room stages receive.
 
 - It fixes names, signatures, argument meanings and returned fields.
 - It does not say how glmnet computes anything. Behaviour must come from glmnet's documentation and black-box runs, as described in the stage contracts.
 
-## Module-level names other ScTidy code uses
+## Module-level names other scTidy code uses
 
 - **`_NULLDEV_TOL_FACTOR = 0.5`**
   - The absolute tolerance passed to the solver is `_NULLDEV_TOL_FACTOR * thresh * nulldev_normalized`.

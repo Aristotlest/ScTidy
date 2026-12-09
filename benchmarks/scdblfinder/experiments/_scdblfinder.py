@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 ScTidy contributors
+# Copyright (C) 2026 scTidy contributors
 # Derived algorithm rules: scDblFinder (Germain et al.), scDblFinderPy
 # (ETHZ-INS), py-scDblFinder (omicverse). See licenses/scdblfinder/NOTICE.md.
 """Private, bounded CPU scDblFinder-style stages; not an R parity port."""

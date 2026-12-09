@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""D1 full route, ScTidy side (PBMC3k, single sample, no integration). One seed per call.
+"""D1 full route, scTidy side (PBMC3k, single sample, no integration). One seed per call.
 
 usage: python -I -B d1_full_py.py DATA_DIR OUT_DIR SEED R_RUN_DIR
 Template: d2_full_py_v3.py minus Harmony (single sample), with the same v2 Seurat-exact options
@@ -119,7 +119,7 @@ def main(D, OUT, SEED, RDIR):
         cells[k] = a.obs[c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
-    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
     # column names used by the R side and by the frozen evidence files (values unchanged).
     mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_res0.5.csv', index=False)

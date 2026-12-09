@@ -1,7 +1,7 @@
-# Modified 2026-11-08: function-level closure extraction for ScTidy isolated prototype.
+# Modified 2026-11-08: function-level closure extraction for scTidy isolated prototype.
 # Original algorithm bodies preserved; scope adapters are documented in MANIFEST.json.
 # Note 2026-11-26: limma versions named in pylimma's docstrings refer to limma 3.66.0,
-# the release pylimma 0.3.0 ports. ScTidy pins and validates against limma 3.62.2. The
+# the release pylimma 0.3.0 ports. scTidy pins and validates against limma 3.62.2. The
 # fit_f_dist_unequal_df1 divergence (scale = NaN in R for two informative values plus a
 # zero prior weight) was checked to occur identically in limma 3.62.2.
 # SPDX-License-Identifier: GPL-3.0-or-later

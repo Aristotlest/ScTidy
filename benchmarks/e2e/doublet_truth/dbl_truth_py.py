@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Doublet ground-truth benchmark, Python side (ScTidy scDblFinder port), demuxlet doublets/ambiguous KEPT.
+"""Doublet ground-truth benchmark, Python side (scTidy scDblFinder port), demuxlet doublets/ambiguous KEPT.
 usage: python -I -B dbl_truth_py.py DATA_DIR OUT_DIR LIBRARY"""
 import gzip, json, sys, time
 from pathlib import Path

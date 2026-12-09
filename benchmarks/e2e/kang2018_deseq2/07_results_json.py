@@ -24,7 +24,7 @@ summary = {
                        'size factors differ (repro/poscounts_repro.*)',
                        'PyDESeq2 parametric dispersion trend did not converge in 4/8 cell types (singlet input) and fell back '
                        'to a mean trend; R DESeq2 1.54.0 fitted the parametric trend in all 8',
-                       'ScTidy output is identical (rtol 1e-10) to direct PyDESeq2 with the same settings: wrapper faithful'],
+                       'scTidy output is identical (rtol 1e-10) to direct PyDESeq2 with the same settings: wrapper faithful'],
     'edger_qlf_like_for_like': 'identical to R edgeR 5.0.0 (Jaccard 1.0 every cell type, max |dlog10 p| <= 2e-4)',
     'versions': {'R': '4.6.2', 'DESeq2': '1.54.0', 'edgeR': '5.0.0', 'qvalue': '2.46.0', 'readxl': '1.6.0',
                  'python': '3.12.16', 'sctidy': '0.1.0', 'pydeseq2': '0.5.4', 'anndata': '0.12.0', 'numpy': '2.2.6',

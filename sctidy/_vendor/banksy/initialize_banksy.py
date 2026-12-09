@@ -48,7 +48,7 @@ def initialize_banksy(adata: anndata.AnnData,
     '''
 
     if plt_edge_hist or plt_nbr_weights or plt_agf_angles or plt_theta:
-        raise NotImplementedError('BANKSY plotting is not vendored in ScTidy')
+        raise NotImplementedError('BANKSY plotting is not vendored in scTidy')
 
     banksy_dict = {}  # Dictionary containing all the information across different parameter settings during runtime
 

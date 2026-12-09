@@ -90,7 +90,7 @@
   ],
   "license_sha256": "542d94ae09d6d98b9aec48152a2189069b9b03ee4c7ef6206b82bccacb287417",
   "embedded_files": {
-    "_vendor/scrublet/NOTICE": "72e0b0200dfc65144b2486c9a9b63765d23fa71a86b9f4f95c405e941df6546f",
+    "_vendor/scrublet/NOTICE": "0fac48406b171b77191747ec661a82a63a1b8c0d2bd2fc5b1b6c18b36ec5f01b",
     "_vendor/scrublet/__init__.py": "5c84e6d7920e8778e263618f157fe7cedcbcb14cd433c3c340dc97ec4b52b967",
     "_vendor/scrublet/LICENSE": "542d94ae09d6d98b9aec48152a2189069b9b03ee4c7ef6206b82bccacb287417",
     "_vendor/scrublet/scrublet.py": "77e64720f33ef3e682779b1ee7d23e675572259c50acb1e94a3ce60d506dda8c",
@@ -98,7 +98,7 @@
     "_vendor/scrublet/upstream/scrublet.py.txt": "c2065e0acac00c405da36c2cc3fd9fc9453b907d5f66987a9efdee906181b1dc",
     "_vendor/scrublet/upstream/__init__.py.txt": "15100472108f815995dbb571b1779ccd8da8d05e2245557fc27eff71bdb34673",
     "_vendor/scrublet/upstream/helper_functions.py.txt": "bfd54fc68d3dde827615e9ea2ccbd0927fc52811fbdb34700acb34cbdcd5c70e",
-    "_vendor/scrublet/_annoy/NOTICE": "823961659cbb4127d57e8def992a4d20914d760445f04116555e9030d7b2199d",
+    "_vendor/scrublet/_annoy/NOTICE": "4a8b4be29728dee102e098fba873bff10a671c2baeca274886ed2f26e111ac3a",
     "_vendor/scrublet/_annoy/__init__.py": "d9b7711158d66ef6d82f62fdb2d0522bf48fa79da2e223f9960f7ef948eecb43",
     "_vendor/scrublet/_annoy/annoymodule.cc": "cb8a19a0acc9a267d2dd462990bd20e0636b2aa81d6053a80c8ab64cd7749e63",
     "_vendor/scrublet/_annoy/LICENSE": "57d48dc5d1db768bf5606301138a9d5d6216afff57c51f9e672b4750106804b2",

@@ -11,7 +11,7 @@ Template: d2_stageA_v2.py, single sample (no consensus step). Given the cells R 
 Conditional analyses (inputs fixed to R's):
   C1 FindAllMarkers port on R's resolution-0.5 labels vs R FindAllMarkers (criterion C, rtol 1e-12);
   C2 SNN/Louvain port on R's PCA embedding vs R nn.method = 'rann' clusters (exact; diagnostic);
-  C3 PCA (ARPACK) on ScTidy scale.data vs R irlba / prcomp PCA: mean canonical correlation, 30 PCs (diagnostic).
+  C3 PCA (ARPACK) on scTidy scale.data vs R irlba / prcomp PCA: mean canonical correlation, 30 PCs (diagnostic).
 """
 import sys
 from pathlib import Path
@@ -110,7 +110,7 @@ def main(D, R, OUT):
     a.obs['r_res05'] = pd.Categorical(lab.astype(str), categories=[str(x) for x in sorted(lab.unique())])
     mk = find_all_markers(a, source='layer:lognorm', groupby='r_res05', logfc_threshold=0.1, min_pct=0.1,
                           only_pos=True, max_cells_per_ident=2000, random_seed=42)
-    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
     # column names used by the R side and by the frozen evidence files (values unchanged).
     mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_py_on_R_labels.csv', index=False)

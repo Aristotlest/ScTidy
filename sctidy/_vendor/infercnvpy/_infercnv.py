@@ -67,7 +67,7 @@ def infercnv(
         Process dataset in chunks of cells. This allows to run infercnv on
         datasets with many cells, where the dense matrix would not fit into memory.
     n_jobs
-        ScTidy vendored copy: chunks are processed serially in the calling
+        scTidy vendored copy: chunks are processed serially in the calling
         process; only ``n_jobs=1`` is accepted.
     inplace
         If True, save the results in adata.obsm, otherwise return the CNV matrix.
@@ -91,7 +91,7 @@ def infercnv(
     matrix sorted by genomic position, or add it to adata.
     """
     if n_jobs != 1:
-        raise ValueError("ScTidy vendored infercnv supports only n_jobs=1 (serial chunk loop).")
+        raise ValueError("scTidy vendored infercnv supports only n_jobs=1 (serial chunk loop).")
     if not adata.var_names.is_unique:
         raise ValueError("Ensure your var_names are unique!")
     if {"chromosome", "start", "end"} - set(adata.var.columns) != set():

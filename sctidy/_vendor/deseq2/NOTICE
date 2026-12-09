@@ -1,4 +1,4 @@
-ScTidy ships a native Python port of the DESeq2 1.54.0 Wald pipeline used by
+scTidy ships a native Python port of the DESeq2 1.54.0 Wald pipeline used by
 its pseudobulk DESeq2 route:
 
   DESeq(dds, test = "Wald", fitType = "parametric", sfType = "poscounts",
@@ -17,7 +17,7 @@ Authors (DESCRIPTION): Michael Love (aut, cre), Constantin Ahlmann-Eltze,
 Anqi Zhu, Nikolaos Ignatiadis, Raphael Rossellini, Kwame Forbes (ctb), Simon
 Anders and Wolfgang Huber (aut, ctb).
 License: LGPL (>= 3); the DESeq2 parts of this port are distributed under
-LGPL-3 (LICENSE in this directory), as part of ScTidy (GPL-3).
+LGPL-3 (LICENSE in this directory), as part of scTidy (GPL-3).
 
 Method:
 Love MI, Huber W, Anders S. Moderated estimation of fold change and dispersion
@@ -68,7 +68,7 @@ _core.py: R matprod dispatch (src/main/array.c), R_pow (src/main/arithmetic.c),
   p.adjust "BH" (through sctidy._r_stats), glm.fit IRLS for the Gamma
   (identity) trend (src/library/stats/R/glm.R) on Cdqrls
   (src/library/stats/src/lm.c) / dqrls.f with dqrdc2.f and dqrsl.f job 1110.
-These files are distributed under GPL-3 as part of ScTidy (compatible with
+These files are distributed under GPL-3 as part of scTidy (compatible with
 GPL (>= 2)).
 
 locfit 1.5-9.12 part (GPL (>= 2); Copyright (c) 1996-2001 Lucent Technologies;
@@ -82,7 +82,7 @@ _locfit.py: the locfit() fit and predict() path DESeq2 localDispersionFit uses
   weight,lf_fitfun,family,m_max,m_jacob,m_eigen,m_vector}.c; functions and lines
   in the module docstring and SOURCE_MANIFEST.json. Method: Loader C. Local
   Regression and Likelihood. Springer (1999). Distributed under GPL-3 as part of
-  ScTidy; notice in licenses/locfit/NOTICE.md.
+  scTidy; notice in licenses/locfit/NOTICE.md.
 
 Floating-point operation-order models (no code copied): _blas.py and
 _kernels.py reproduce the order of the floating-point operations of the

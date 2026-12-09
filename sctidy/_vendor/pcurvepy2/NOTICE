@@ -1,4 +1,4 @@
-ScTidy vendors a pinned upstream pcurvepy2 0.2.1 (principal curves; used by the
+scTidy vendors a pinned upstream pcurvepy2 0.2.1 (principal curves; used by the
 vendored Slingshot in ../slingshot).
 Upstream: https://github.com/mossjacob/pcurvepy (fork of zsteve/pcurvepy)
 Release: https://pypi.org/project/pcurvepy2/0.2.1/
@@ -6,8 +6,8 @@ Author (distribution metadata): Jacob Moss.
 Licence: the distribution metadata declares "License-Expression: MIT", but the
 licence file shipped with the distribution (licenses/LICENSE) and the upstream
 repository (GitHub licence detection: GPL-3.0, checked 2026-11-29) are the GNU
-General Public License version 3. ScTidy treats this code as GPL-3.0, the more
-restrictive reading, which is compatible with ScTidy's GPL-3.0-or-later
+General Public License version 3. scTidy treats this code as GPL-3.0, the more
+restrictive reading, which is compatible with scTidy's GPL-3.0-or-later
 licence. LICENSE is the unmodified distribution licence file; the unmodified
 distribution metadata is kept as UPSTREAM-METADATA.
 Method: principal curves ("Hastie '89", as cited by the upstream README); projection indices

@@ -1,7 +1,7 @@
 # SPEC B — Weighted binomial elastic-net inner solver (IRLS + coordinate descent)
 
 Status: implementation-ready method specification for a clean-room Python/
-numba reimplementation inside ScTidy (GPL-3). Written 2026-11-23 by the
+numba reimplementation inside scTidy (GPL-3). Written 2026-11-23 by the
 stage-1 specification author. The implementer must work from this document
 only. Every rule is tagged FROM PAPER, FROM HELP TEXT (R help pages or
 package vignette prose), FROM CALLER CONTRACT, or DESIGN DECISION.
@@ -10,7 +10,7 @@ package vignette prose), FROM CALLER CONTRACT, or DESIGN DECISION.
 
 - No glmnet R code, Fortran or C++ (glmnetpp) was read; nothing under
   `the separate glmnet source-audit directory` was opened.
-- No ScTidy implementation was read (`_glmnet_binomial.py` and any copy;
+- No scTidy implementation was read (`_glmnet_binomial.py` and any copy;
   `docs/REGULON_RESPONSE_AND_ENET.md` was not opened). A file-NAME-only grep
   showed that the interface names occur only in `sctidy/_glmnet_binomial.py`;
   its contents were not opened, so no caller code was seen.

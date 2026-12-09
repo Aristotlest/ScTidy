@@ -1,4 +1,4 @@
-"""One ScTidy run_scdblfinder() run, package defaults, random mode. Args: data_dir seed out_csv."""
+"""One scTidy run_scdblfinder() run, package defaults, random mode. Args: data_dir seed out_csv."""
 import json, sys, time, warnings
 from pathlib import Path
 import anndata as ad

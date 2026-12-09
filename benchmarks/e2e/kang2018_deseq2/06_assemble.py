@@ -42,7 +42,7 @@ for inp, od in [('singlet', 'out'), ('alldroplets', 'out_alldroplets')]:
     md.append(t.pivot(index='cell_type', columns='route', values='v').to_markdown())
     md.append(f'\n\n#### [{inp}] log2FC vs published rows (pooled)\n')
     md.append(lfc[lfc.cell_type == 'ALL'].drop(columns='cell_type').round(4).to_markdown(index=False))
-    md.append(f'\n\n#### [{inp}] ScTidy vs R like-for-like\n')
+    md.append(f'\n\n#### [{inp}] scTidy vs R like-for-like\n')
     md.append(lfl.drop(columns=['n_tested_sctidy', 'n_tested_r']).round(4).to_markdown(index=False))
     md.append('\n')
 outs = sorted(glob.glob(f'{rd}/out*/**/*.tsv*', recursive=True) + glob.glob(f'{rd}/data*/**/*', recursive=True))

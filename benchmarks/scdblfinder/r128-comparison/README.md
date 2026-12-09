@@ -1,6 +1,6 @@
-# scDblFinder 1.28.0 vs ScTidy: full-pipeline comparison (synthetic)
+# scDblFinder 1.28.0 vs scTidy: full-pipeline comparison (synthetic)
 
-Native R `scDblFinder()` 1.28.0 (R 4.6.2, xgboost 3.4.2.1) and ScTidy
+Native R `scDblFinder()` 1.28.0 (R 4.6.2, xgboost 3.4.2.1) and scTidy
 `run_scdblfinder()` (`scDblFinder-1.28.0-port`, xgboost 3.4.1, scikit-learn
 1.7.1) on the same synthetic counts. Both sides use the planted doublet rate as
 `dbr` / `expected_doublet_rate` and package defaults otherwise (1352 features,

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Step 3: ScTidy route on the shared pseudobulk table.
+"""Step 3: scTidy route on the shared pseudobulk table.
 
 run_pseudobulk_de(method='pydeseq2', min_count=1, min_samples=1, alpha=0.1) and method='edger_qlf'
 (min_count=1), for design_mode 'independent' (~stim; biological_unit = pseudobulk sample id, i.e. the

@@ -2,7 +2,7 @@ Scrublet scoring closure, from official Scrublet 0.2.3 (Samuel Wolock).
 MIT License: see LICENSE. Original source hashes and URLs: SOURCE_MANIFEST.json.
 Original three Python files are preserved verbatim in upstream/*.py.txt.
 
-ScTidy modifications: retain core Scrublet class through call_doublets; omit
+scTidy modifications: retain core Scrublet class through call_doublets; omit
 visualization methods. Extract only the transitive helper closure, retaining
 function text and all formulas, defaults, preprocessing branches and thresholds.
 Replace wildcard imports with explicit closure imports. Relocate Annoy import

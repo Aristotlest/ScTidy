@@ -1,7 +1,7 @@
-"""One ScTidy run_scdblfinder() run on a comparison scenario.
+"""One scTidy run_scdblfinder() run on a comparison scenario.
 
 Args: scenario_dir mode(random|cluster) seed out_csv. Mirrors run_r.R: the
-expected rate is the planted rate, everything else is the ScTidy default.
+expected rate is the planted rate, everything else is the scTidy default.
 """
 import json
 import sys

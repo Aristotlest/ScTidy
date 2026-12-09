@@ -3,7 +3,7 @@
 bounded for both tools). usage: python -I -B dbl_truth_eval.py TRUTH_DIR
 Truth: demuxlet 'doublet' = 1, 'singlet' = 0, 'ambs' excluded from accuracy metrics (kept as input cells).
 Pre-specified equivalence criterion (fixed 2026-11-28 before results were inspected): per library, the median
-AUROC and median AUPRC of the ScTidy port over seeds 1-5 each lie within 0.01 of R scDblFinder's medians.
+AUROC and median AUPRC of the scTidy port over seeds 1-5 each lie within 0.01 of R scDblFinder's medians.
 Writes TRUTH_DIR/evaluation.json."""
 import sys, json, itertools
 from pathlib import Path

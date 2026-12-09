@@ -128,10 +128,10 @@ licences compatible with GPL-3.0-or-later in the ``data/`` directory.
 See ``data/DATA_PROVENANCE.md`` for the full dataset table with upstream
 papers, sources, and licences.
 
-ScTidy vendoring note (added 2026-11-26)
+scTidy vendoring note (added 2026-11-26)
 ----------------------------------------
 
-ScTidy vendors a subset of pylimma 0.3.0, which is ported from R limma
-3.66.0. ScTidy pins and validates the vendored code against limma 3.62.2
+scTidy vendors a subset of pylimma 0.3.0, which is ported from R limma
+3.66.0. scTidy pins and validates the vendored code against limma 3.62.2
 (Bioconductor 3.20). Everything above this section is the unmodified
 upstream pylimma NOTICE.

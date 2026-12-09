@@ -6,11 +6,11 @@
   `tools::Rd2txt`), to confirm the `center=` argument and output names.
 
 ## Isolation statement
-- Not opened/printed/grepped/diffed: any `_scslide_core.py` (ScTidy tree,
-  the temporary ScTidy snapshot, backups, tarballs), anything in the separate glmnet source-audit directory,
+- Not opened/printed/grepped/diffed: any `_scslide_core.py` (scTidy tree,
+  the temporary scTidy snapshot, backups, tarballs), anything in the separate glmnet source-audit directory,
   docs/REGULON_RESPONSE_AND_ENET.md, or any source of the R package pls
   (no print/body/deparse/getAnywhere, no tarballs or R/ directories).
-- The ScTidy checkout was not modified; work confined to this directory.
+- The scTidy checkout was not modified; work confined to this directory.
 - R pls 2.9.0 used only as a black box via `pls_oracle.R`
   (`kernelpls.fit`, `plsr(method="kernelpls")`, `R2`, `RMSEP`, public list
   elements), with data passed as little-endian float64 files.
@@ -66,7 +66,7 @@ for q=1,2; near-collinear design). 561 fits, 284 with q = 1.
 No other deviations; the algorithm is SPEC section 3 verbatim (q x q
 eigenproblem when q < p, else p x p; r-recursion; modified Gram-Schmidt for U).
 
-## Integration into ScTidy (2026-11-24, integrator)
+## Integration into scTidy (2026-11-24, integrator)
 
 - Module copied to `sctidy/_kernel_pls.py` (one docstring line added);
   `sc_sample_density.run_pls` now calls `kernel_pls` / `pls_r2_rmsep`.

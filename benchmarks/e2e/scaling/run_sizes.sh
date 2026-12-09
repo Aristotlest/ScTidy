@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Growth item 3b: run R and ScTidy concurrently (2 single-threaded processes) for the given sizes, in order.
+# Growth item 3b: run R and scTidy concurrently (2 single-threaded processes) for the given sizes, in order.
 # usage: run_sizes.sh PYTHON RSCRIPT R_SCRIPTS_DIR SCALING_DIR SIZE [SIZE ...]
 #   (e.g. ... 10000; ... 25000 50000 100000 200000); absolute paths; SCALING_DIR holds subsets/ (build_subsets.py),
 #   runs/ and logs/.

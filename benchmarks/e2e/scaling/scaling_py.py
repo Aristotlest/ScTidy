@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Growth item 3b scaling route, ScTidy side (single sample, no integration). One seed per call.
+"""Growth item 3b scaling route, scTidy side (single sample, no integration). One seed per call.
 
 usage: python -I -B scaling_py.py DATA_DIR OUT_DIR SEED LAUNCH_EPOCH
 DATA_DIR = subsets/n<size>/ (matrix.mtx.gz, genes.tsv.gz, barcodes.tsv.gz). LAUNCH_EPOCH = wall time (s) at which the
 runner started this process (start-up time is reported separately).
 Template d1_full_py.py (v2 Seurat-exact options) with: gz MTX input, mouse QC patterns (species='mouse', ^mt-),
-ScTidy UMAP as in invariance/run_route.py, per-stage peak RSS. The input cell/feature sets and the mito gene list
+scTidy UMAP as in invariance/run_route.py, per-stage peak RSS. The input cell/feature sets and the mito gene list
 are compared with the R run afterwards by evaluate.py (the two routes run concurrently).
 """
 import sys
@@ -157,14 +157,14 @@ def main(D, OUT, SEED):
         cells[k] = a.obs[c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
-    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
     # column names used by the R side and by the frozen evidence files (values unchanged).
     mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_res0.5.csv', index=False)
     tm['write_outputs'] = time.time() - t
     import threadpoolctl
     fp_end = sctidy_fingerprint()
-    json.dump(dict(route='scaling 3b (d1_full_py v2 options, mouse ^mt-, ScTidy UMAP)', seed=SEED, data_dir=str(D),
+    json.dump(dict(route='scaling 3b (d1_full_py v2 options, mouse ^mt-, scTidy UMAP)', seed=SEED, data_dir=str(D),
                    dbr=DBR, scdblfinder_rate=dbr_record,
                    input_cells=len(input_cells), input_features=len(input_features), n_mito_genes=len(mito_genes),
                    cells_retained=int(a.n_obs), doublets_called=int((dbl['scDblFinder_class'] == 'doublet').sum()),

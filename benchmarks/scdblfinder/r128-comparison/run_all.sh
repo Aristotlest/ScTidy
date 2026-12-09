@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Full-pipeline scDblFinder 1.28.0 (R) vs ScTidy comparison on synthetic data.
+# Full-pipeline scDblFinder 1.28.0 (R) vs scTidy comparison on synthetic data.
 # Usage: run_all.sh WORK_DIR [JOBS]. WORK_DIR receives data/, runs/, logs/.
 # RSCRIPT / PYTHON select the interpreters (defaults: $SCTIDY_RSCRIPT, the R 4.6.2
-# reference Rscript, and `python` of the ScTidy environment). Single-threaded BLAS/OpenMP; JOBS parallel runs (default 12).
+# reference Rscript, and `python` of the scTidy environment). Single-threaded BLAS/OpenMP; JOBS parallel runs (default 12).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(cd "$here/../../.." && pwd)
 work=${1:?work dir}; jobs=${2:-12}

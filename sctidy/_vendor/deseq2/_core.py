@@ -13,7 +13,7 @@ for an explicit full-rank model matrix (R/core.R ``DESeq``, ``estimateDispersion
 ``fitNbinomGLMs``, ``fitNbinomGLMsOptim``; R/results.R ``results``, ``cleanContrast``, ``getContrast``,
 ``contrastAllZeroNumeric``, ``pvalueAdjustment``, ``filtered_p``; see ``SOURCE_MANIFEST.json``).
 
-Reused ScTidy ports: ``poscounts`` size factors (:mod:`sctidy._deseq2_size_factors`), ``varLogDispEsts``,
+Reused scTidy ports: ``poscounts`` size factors (:mod:`sctidy._deseq2_size_factors`), ``varLogDispEsts``,
 the prior variance and the Gamma deviance/validity helpers (:mod:`sctidy._deseq2_dispersion`),
 R ``sum``/``mean``/
 ``quantile``/``p.adjust`` (:mod:`sctidy._r_stats`), matrixStats ``rowVars`` and base ``rowMeans``

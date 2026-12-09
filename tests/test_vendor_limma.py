@@ -166,9 +166,9 @@ class VendorLimmaTests(unittest.TestCase):
             if (SRC.parent / name).is_file():
                 upstream, vendored = (SRC.parent / name).read_bytes(), (vendors / name).read_bytes()
                 if name == 'NOTICE':
-                    # Upstream NOTICE kept byte-for-byte, followed by one ScTidy section.
+                    # Upstream NOTICE kept byte-for-byte, followed by one scTidy section.
                     self.assertTrue(vendored.startswith(upstream))
-                    self.assertTrue(vendored[len(upstream):].startswith(b'\nScTidy vendoring note'))
+                    self.assertTrue(vendored[len(upstream):].startswith(b'\nscTidy vendoring note'))
                 else:
                     self.assertEqual(vendored, upstream)
         REPORT['closure'] = {'modules': len(manifest['files']),

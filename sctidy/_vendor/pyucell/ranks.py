@@ -69,7 +69,7 @@ def _rankings_cpu(X, max_rank: int, ties_method: str):
         nz_idx = np.nonzero(col)[0]
         nz_vals = col[nz_idx]
         if (nz_vals < 0).any():
-            # ScTidy patch: zeros do not rank last with negative values; rank densely.
+            # scTidy patch: zeros do not rank last with negative values; rank densely.
             nz_idx = np.arange(n_genes)
             ranks = rankdata(-col, method=ties_method).astype(np.float32)
         else:
@@ -110,7 +110,7 @@ def _rankings_cpu(X, max_rank: int, ties_method: str):
 
 
 def _zero_block_ranks(col, nz_vals, ties_method: str):
-    """ScTidy patch (R UCell parity): ranks of the zero tie block for a column
+    """scTidy patch (R UCell parity): ranks of the zero tie block for a column
     without negative values, as R UCell's dense data.table::frankv(order=-1)
     assigns them. Upstream pyUCell drops zeros unconditionally, which differs from
     R whenever the zero block ranks <= max_rank (small panels, bulk data, or

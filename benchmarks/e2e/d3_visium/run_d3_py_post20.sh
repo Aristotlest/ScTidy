@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Main controller: rerun the D3 ScTidy route (5 seeds) after batch 20 (exact QP + L1 + R RNG replay); R runs unchanged.
+# Main controller: rerun the D3 scTidy route (5 seeds) after batch 20 (exact QP + L1 + R RNG replay); R runs unchanged.
 # usage: run_d3_py_post20.sh PYTHON VIS_DIR WORK_DIR   (absolute paths; WORK_DIR as for run_d3.sh)
 set -u
 USAGE="usage: run_d3_py_post20.sh PYTHON VIS_DIR WORK_DIR"

@@ -1,4 +1,4 @@
-"""Compare scDblFinder 1.28.0 (R) and ScTidy on real benchmarks; criteria A1-A4 fixed before runs
+"""Compare scDblFinder 1.28.0 (R) and scTidy on real benchmarks; criteria A1-A4 fixed before runs
 (same as ../r128-comparison). Args: data_dir runs_dir out_json out_md."""
 import itertools, json, sys
 from pathlib import Path

@@ -1,6 +1,6 @@
-# scDblFinder 1.28.0 vs ScTidy: ranking check on public real-doublet benchmarks
+# scDblFinder 1.28.0 vs scTidy: ranking check on public real-doublet benchmarks
 
-Native R `scDblFinder()` 1.28.0 (R 4.6.2) and ScTidy `run_scdblfinder()`
+Native R `scDblFinder()` 1.28.0 (R 4.6.2) and scTidy `run_scdblfinder()`
 (`scDblFinder-1.28.0-port`) on the 16 datasets of the Xi & Li (2021) doublet
 benchmark (Zenodo 4562782; experimentally annotated doublets). Random mode
 (`clusters=NULL`), one library per dataset, package defaults on both sides

@@ -28,7 +28,7 @@ from scipy.linalg import null_space, solve
 from scipy.sparse import coo_matrix, csr_matrix, issparse, spmatrix
 from scipy.stats import chi2, false_discovery_control, rankdata
 
-# ScTidy: pertpy 1.4.0 requires scipy>=1.16, whose scipy.linalg.solve accepts
+# scTidy: pertpy 1.4.0 requires scipy>=1.16, whose scipy.linalg.solve accepts
 # stacks of matrices (used by _nb_irls). With an older scipy every matrix of the
 # stack is solved separately with the same call; with scipy>=1.16 the upstream
 # batched call is used unchanged.
@@ -333,7 +333,7 @@ class Milo:
         X_dimred = cast_dense(adata.obsm[use_rep])
         n_ixs = int(np.round(adata.n_obs * prop))
         knn_graph[knn_graph != 0] = 1
-        # ScTidy: a local generator replaces random.seed(seed) on the global
+        # scTidy: a local generator replaces random.seed(seed) on the global
         # one; random.Random(seed).sample draws the identical vertices.
         random_vertices = random.Random(seed).sample(range(adata.n_obs), k=n_ixs)
         random_vertices.sort()
@@ -468,7 +468,7 @@ class Milo:
             tol: Convergence tolerance of a mixed model fit.
             solver: The solver to fit the model to, ignored for a mixed model.
                 The "edger" solver reproduces the R implementation (edgeR quasi-likelihood F-test, legacy=TRUE)
-                with the pure-Python port of edgeR 5.0.0 vendored by ScTidy; it needs formulaic but not R.
+                with the pure-Python port of edgeR 5.0.0 vendored by scTidy; it needs formulaic but not R.
                 The "pydeseq2" solver requires pydeseq2 but not R.
                 It normalises like R Milo, estimates the dispersions with pydeseq2 and tests with a likelihood ratio test, which comes close to the quasi-likelihood F-test of edgeR without reproducing it exactly.
 
@@ -562,7 +562,7 @@ class Milo:
             for column in design_df.select_dtypes(exclude="number").columns
         }
         if random_effects:
-            # ScTidy: formulaic_contrasts.FormulaicContrasts(design_df, fixed).design_matrix
+            # scTidy: formulaic_contrasts.FormulaicContrasts(design_df, fixed).design_matrix
             # materialises the formula with a PandasMaterializer subclass that only
             # records factor metadata; the plain formulaic PandasMaterializer builds
             # the identical matrix without the formulaic-contrasts dependency.
@@ -601,7 +601,7 @@ class Milo:
                     "consider increasing `max_iter`."
                 )
         elif solver == "edger":
-            # ScTidy: upstream drives R edgeR/limma through rpy2. Here the same calls run on the
+            # scTidy: upstream drives R edgeR/limma through rpy2. Here the same calls run on the
             # pure-Python port of edgeR 5.0.0 in sctidy._vendor.edger (estimateDisp,
             # glmQLFit(legacy=TRUE), glmQLFTest), the R model.matrix is built by formulaic,
             # calcNormFactors(method="TMM") is _tmm_factors and limma makeContrasts is
@@ -670,7 +670,7 @@ class Milo:
                 counts=pd.DataFrame(counts_filtered.T, index=design_df_filtered.index),
                 metadata=design_df_filtered,
                 design=fixed if fixed.startswith("~") else f"~{fixed}",
-                # ScTidy: one worker (upstream default n_cpus=None uses every core) and no progress
+                # scTidy: one worker (upstream default n_cpus=None uses every core) and no progress
                 # printing; dispersions are fitted per neighbourhood, so the values do not change.
                 n_cpus=1,
                 quiet=True,
@@ -711,7 +711,7 @@ class Milo:
                 }
             )
         else:
-            # ScTidy: upstream fails later with an UnboundLocalError on `res`.
+            # scTidy: upstream fails later with an UnboundLocalError on `res`.
             raise ValueError(f"solver must be 'edger' or 'pydeseq2', got {solver!r}")
 
         res.index = sample_adata.var_names[keep_nhoods]

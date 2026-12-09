@@ -1,4 +1,4 @@
-ScTidy vendors a pinned upstream pyUCell 0.8.0 CPU-derived implementation.
+scTidy vendors a pinned upstream pyUCell 0.8.0 CPU-derived implementation.
 Upstream: https://github.com/carmonalab/pyUCell
 Release: https://pypi.org/project/pyucell/0.8.0/
 Copyright (c) 2025, Massimo Andreatta. Distributed under the MIT License;

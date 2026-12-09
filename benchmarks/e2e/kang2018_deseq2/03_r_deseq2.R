@@ -4,10 +4,10 @@
 # Configs:
 #   F_stim_bpF / F_stim_bpT / F_indstim_bpF / F_indstim_bpT : design x betaPrior, default (ratio) size factors,
 #       no prefilter, results() defaults (Cook cutoff, independent filtering, alpha 0.1).
-#   L_<design> : like-for-like with ScTidy run_pseudobulk_de(method='pydeseq2', min_count=1, min_samples=1,
+#   L_<design> : like-for-like with scTidy run_pseudobulk_de(method='pydeseq2', min_count=1, min_samples=1,
 #       alpha=0.1): sfType='poscounts', genes with >=1 count in >=1 sample, betaPrior=FALSE, Cook + independent
 #       filtering, alpha 0.1.
-#   E_<design> : like-for-like with ScTidy method='edger_qlf', min_count=1: filterByExpr(design, min.count=1),
+#   E_<design> : like-for-like with scTidy method='edger_qlf', min_count=1: filterByExpr(design, min.count=1),
 #       keep.lib.sizes=FALSE, TMM, glmQLFit(legacy=FALSE, robust=FALSE), glmQLFTest on the stim coefficient.
 local({  # usage guard (repository copy); defines no global variables
   a <- commandArgs(TRUE)

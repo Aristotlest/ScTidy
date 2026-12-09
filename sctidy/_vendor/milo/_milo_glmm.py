@@ -10,7 +10,7 @@ import pandas as pd
 from numba import get_num_threads, njit
 from scipy import stats
 
-from ..._numba_sum import sequential_sum as _sequential_sum  # ScTidy: np.sum in njit -> fastmath-independent sum
+from ..._numba_sum import sequential_sum as _sequential_sum  # scTidy: np.sum in njit -> fastmath-independent sum
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

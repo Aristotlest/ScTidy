@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Batch 19 (copied from batch 18): ScTidy native DESeq2 port (S_stim) vs R DESeq2 1.54.0 like-for-like (L_stim), same selection rule as
+# Batch 19 (copied from batch 18): scTidy native DESeq2 port (S_stim) vs R DESeq2 1.54.0 like-for-like (L_stim), same selection rule as
 # paper/kang2018_repro/scripts/05_metrics.R (baseMean >= 1, finite p, qvalue < 0.05, |log2FC| > 1).
 # Usage: Rscript --vanilla metrics_lfl.R <sctidy S_stim.tsv.gz> <R R_L_stim.tsv.gz> <out.tsv>
 local({  # usage guard (repository copy); defines no global variables

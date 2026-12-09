@@ -32,7 +32,7 @@ def generate_banksy_matrix(adata: anndata.AnnData,
     Returns the *last* banksy matrix that was computed.'''
 
     if plot_std:
-        raise NotImplementedError('BANKSY plotting is not vendored in ScTidy')
+        raise NotImplementedError('BANKSY plotting is not vendored in scTidy')
 
     # Print time of ran
     time_str = datetime.now().strftime("%b-%d-%Y-%H-%M")

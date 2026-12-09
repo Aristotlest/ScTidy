@@ -19,14 +19,14 @@ written from scratch from `../SPEC.md` and `../DECISIONS.md` (decisions override
 Isolation statement. No SoupX source was opened, printed, deparsed or grepped (no GitHub/CRAN
 code, no `body()`/`deparse()`/`getAnywhere()`, no file under the installed package directory
 `<cleanroom>/rlib/SoupX`; help was read only through the Rd database renderer).
-No `sc_ambient_rna.py` other than my own (in `sctidy/`, the temporary ScTidy snapshot,
+No `sc_ambient_rna.py` other than my own (in `sctidy/`, the temporary scTidy snapshot,
 validation backups or build dirs), no `licenses/soupx/*` and no
 `docs/AMBIENT_RNA.md` was opened or diffed. One early command (`grep -rln ScTidyObject
 sctidy/*.py`, which would have scanned all package files including the forbidden one) was
 **blocked by the permission system before execution** and produced no output; it was replaced by
 the targeted read of `sc_tidy_object.py` above. The test harness registers a stub `sctidy`
-package so the real ScTidy package and its ambient module are never imported. Nothing under
-the ScTidy checkout was modified; no packages were installed; the local validation directory was not
+package so the real scTidy package and its ambient module are never imported. Nothing under
+the scTidy checkout was modified; no packages were installed; the local validation directory was not
 read (the optional PBMC 10k data were not used).
 
 ## 2. What was run
@@ -37,7 +37,7 @@ R: `Rscript --vanilla`, `LC_ALL=C`, library path
 `<cleanroom>/rlib` first; R 4.5.3, SoupX 1.6.2 (pre-U1 run; the SoupX oracle now runs
 on the baseline legacy env, R 4.4.3 with SoupX 1.6.2). Exported functions only.
 
-1. Contract tests (verbatim copies, sha256 identical to the ScTidy originals; only
+1. Contract tests (verbatim copies, sha256 identical to the scTidy originals; only
    `tests/conftest.py` redirects `sctidy.sc_ambient_rna` to this module):
    `python -B -m pytest -p no:cacheprovider tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py -q`
 2. Examples (unmodified, executed from `examples/` via `tests/run_examples.py`).
@@ -70,16 +70,16 @@ equality requirement (DECISIONS 14), only `correct_ambient_counts` warns for rho
 ## 4. Results (final module sha256 d5f08c25...b956)
 
 Local:
-- ScTidy contract tests (verbatim copies): **70 passed**, 1 warning (scipy
+- scTidy contract tests (verbatim copies): **70 passed**, 1 warning (scipy
   `SparseEfficiencyWarning` raised by the test's own `a.X[4,0]=0` assignment).
 - `tests/test_deviations_properties.py`: **39 passed** (DECISIONS 6/8/9/10/11/13 asserted;
   SPEC 3.3 properties for 6 random cases x cell/cluster mode; `_alloc` properties x 20; BH).
-- Both ScTidy examples run unmodified (auto example rho = 0.0864, truth 0.1, |diff| < 0.04).
+- Both scTidy examples run unmodified (auto example rho = 0.0864, truth 0.1, |diff| < 0.04).
 - No contract test was found to contradict the SPEC.
 
 Black-box oracle (`test_r_blackbox.py`; full run with 200 seeds: 14 passed, 2 skipped = O5/O6 on
 single-cluster R1; asserted-deviation test passed separately; final re-run without rounding:
-13 passed, 5 skipped). R1 = ScTidy fixture A; R2 = seeded synthetic (2 captures x 5000 empties
+13 passed, 5 skipped). R1 = scTidy fixture A; R2 = seeded synthetic (2 captures x 5000 empties
 with 1-50 UMI + 600 cells, 6 clusters x 20 private markers, 2000 genes, true rho 0.05/0.15).
 
 | ID | Criterion | R1 | R2 |
@@ -119,12 +119,12 @@ D. Optional PBMC 10k v3 real-data oracle was not run (project rule: real data ne
 E. Auto estimates on R2 are biased low for both implementations (cap1: py 0.120, R 0.123,
    truth 0.15), consistent with marker/soup-quantile selection effects; within the SPEC 0.035.
 
-## Integration into ScTidy (2026-11-24, integrator)
+## Integration into scTidy (2026-11-24, integrator)
 
 - Module copied to `sctidy/sc_ambient_rna.py`; changes: docstring paths, the
   deviation list, and the tf-idf filter switched from `>=` to strict `>`
   (revised DECISIONS #10; black-box R drops a tf-idf tie).
-- Soup-quantile tie re-probed directly with the ScTidy contract fixture (soup
+- Soup-quantile tie re-probed directly with the scTidy contract fixture (soup
   fractions `.001`x4, `.996`, `0`): SoupX 1.6.2 returns "no plausible marker
   genes" for `soupQuantile` .2/.5/.8 (quantile exactly `.001`) and fits at .19.
   R therefore drops a gene whose soup fraction equals the quantile; the strict

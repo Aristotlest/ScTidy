@@ -8,7 +8,7 @@
     {
       "path": "_vendor/limma/classes.py",
       "original_sha256": "d6657b4069b0b0d4e706fba40e773c21ba88fb31a5d74a7c6d957b7769ce63d4",
-      "current_sha256": "6be58db2bdcc46bd4ad4653e6f668903c381b659726eaa354da7e52b116bb1f4",
+      "current_sha256": "4125b183ce5d841f347b3f4b3dcb5509eb146bb6838e5cd77c8a8a2a37e50853",
       "symbols": [
         "_shape_error",
         "as_matrix_weights",
@@ -52,7 +52,7 @@
     {
       "path": "_vendor/limma/contrasts.py",
       "original_sha256": "5b9c9033794d0d9bc5e5c5e32b9ddb8f518a7599ecb6f21826e1bf53f683d69c",
-      "current_sha256": "babeaa151620fe7cc2d4f917c1e1d0aa2154fb27a628c3ccfa44baef5ad25445",
+      "current_sha256": "c86e8b0011acdb9cbc9d414ceca680ae8254e62e3f288e8a89fc6282ddb6c16f",
       "symbols": [
         "contrasts_fit",
         "_cov2cor",
@@ -66,7 +66,7 @@
     {
       "path": "_vendor/limma/decide_tests.py",
       "original_sha256": "298e69ab76efd626fddea2853a7c7f5155316a2235f6e4f41b6de94bdde261a9",
-      "current_sha256": "5efa2aa012ba29e468ee4142df2345f72e7cc9a222a1dd40d4dddcbd57439d58",
+      "current_sha256": "b0873f37311ad1c8fe7e1ad3bd7b7abec4fef534df02456e0d54048dcc910fa3",
       "symbols": [
         "classify_tests_f",
         "_as_results"
@@ -79,7 +79,7 @@
     {
       "path": "_vendor/limma/dups.py",
       "original_sha256": "db9c26072acd7c3eb9ac4cbe22b46dfc09ff2c7fed6edc7235025f80637994aa",
-      "current_sha256": "61c29fb304441359afcf2d5e789cd6a28119042fe8dc92acb6f6e3d016eae811",
+      "current_sha256": "390d4147145cd10e61599057bf5d55720ad39311acb4d874a9d608b2e5bbde64",
       "symbols": [
         "_mixed_model_2_fit",
         "_deviance_gamma",
@@ -97,7 +97,7 @@
     {
       "path": "_vendor/limma/ebayes.py",
       "original_sha256": "55c5af1f9827ecac286c0cf8a504b3eb3104423d20e01bb7245193566dc1b42f",
-      "current_sha256": "5e3f9902e29f839edf848ba4729f6048f9f3f13c1387ea4dd031f571c46c6315",
+      "current_sha256": "6b9fad9419b37dd50a19b5c45026e905d91a37b178058d996307c282a88b2d40",
       "symbols": [
         "_classify_tests_f",
         "_tmixture_vector",
@@ -113,7 +113,7 @@
     {
       "path": "_vendor/limma/lmfit.py",
       "original_sha256": "e732fd0763b38700baaa0ec5253dcc7addb7b8caaed81f9f12cfdb77e36ca06b",
-      "current_sha256": "14ac5dadf0ed93b32809662c6f4534bf1495ec88fe8db4a044ad04462191452c",
+      "current_sha256": "3f2cf852ae6432bebee49bbec507cca6a0c3a54c1db9c1833fd3ae6552debc74",
       "symbols": [
         "_Missing",
         "line:63",
@@ -145,7 +145,7 @@
     {
       "path": "_vendor/limma/squeeze_var.py",
       "original_sha256": "10ffc146a70c71cf0bfdf6bf605e8fa96983d2127a9fe3eca35e4a6a2ac00399",
-      "current_sha256": "8f41310580311d93e08dbb62f07f344f5d14148c5fe63e4e7fab822094cf5599",
+      "current_sha256": "78f36ac5a11379e3ebcfce3f40a7487b95df3dd09697818bfb9550b3a4da950d",
       "symbols": [
         "line:48",
         "line:50",
@@ -167,7 +167,7 @@
     {
       "path": "_vendor/limma/utils.py",
       "original_sha256": "b9a47cfcc7b459e3887428be5e5519c2f13fbea63d040b6e3189de4838339a33",
-      "current_sha256": "b16786a3d5b650fca08ef63738f35b1f0a9d2f99aa78d7c795db787a38856e49",
+      "current_sha256": "1f04382329e4f70c34996cc76da110adfb3d6ba0c252f07eec8cac3cedcaa18b",
       "symbols": [
         "trigamma_inverse",
         "logmdigamma",
@@ -207,7 +207,7 @@
     {
       "path": "_vendor/limma/voom.py",
       "original_sha256": "ac1ce6bf4029f27d52d58f4b380f8a91280839a51b8aa4ac0e14e617739ede88",
-      "current_sha256": "764351464cddd91f32938a6232aa00179f4c3603fc176a88f564b72510873d56",
+      "current_sha256": "636fc01df589f23d72834a8d0fc7c416ec412f4a18e6a6e19628cf4876fd0738",
       "symbols": [
         "_voom_design",
         "_named_design",
@@ -246,7 +246,7 @@
   "production_task": "sctidy-limma-vendor-production-20261108a",
   "prototype_root": "external temporary prototype directory (build-time artefact, not shipped)",
   "production_additional_files": {
-    "NOTICE": "453354da099685d3cec24acf62e4750a101887c8c4a461aa7c0dced07bfca1d8",
+    "NOTICE": "876f7682f4a32ef5a798093b30dc28e26c3096b17aed28052f6e9bf870ffef06",
     "__init__.py": "85b2aadeea2b323e43f06711a255d84675339d978493b03a5deefbfb3d9cd6fe",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
   }

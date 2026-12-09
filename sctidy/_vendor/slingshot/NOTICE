@@ -1,4 +1,4 @@
-ScTidy vendors the Slingshot fitting closure of a pinned upstream pyslingshot
+scTidy vendors the Slingshot fitting closure of a pinned upstream pyslingshot
 0.2.0.
 Upstream: https://github.com/mossjacob/pyslingshot
 Release: https://pypi.org/project/pyslingshot/0.2.0/
@@ -43,7 +43,7 @@ installed pyslingshot remains a test-only independent oracle.
 Upstream behaviour kept as is (see docs/SLINGSHOT.md): an end cluster is
 attached to the cluster whose index in the end-removed cluster list is nearest,
 used directly as a full cluster index, and the end-node index mapping assumes
-sorted end nodes (the ScTidy adapter numbers end clusters last, where both are
+sorted end nodes (the scTidy adapter numbers end clusters last, where both are
 exact); final cell weights are those computed at the start of the last epoch;
 pseudotimes are not re-zeroed after the last shrinkage; every cell gets a
 pseudotime on every lineage; unified_pseudotime takes the last lineage

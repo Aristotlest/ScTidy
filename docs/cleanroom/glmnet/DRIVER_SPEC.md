@@ -10,7 +10,7 @@ This document contains no glmnet source code and was derived from none. Every ru
 - `V:<section>`: prose of the glmnet vignette `glmnet.pdf`. The text is in `probes/vignettes/glmnet.clean.txt`.
 - `N:` is `NEWS.md` of the installed package.
 - `P<nn>`: a black-box probe. The script is `probes/P<nn>_*.R` or `.py`, and its raw output is in `probes/out/`.
-- `I:` is `../INTERFACE.md`. `D2`, `D5` and `D7` are the maintainer decisions in `ScTidy/docs/cleanroom/glmnet/DECISIONS.md`.
+- `I:` is `../INTERFACE.md`. `D2`, `D5` and `D7` are the maintainer decisions in `scTidy/docs/cleanroom/glmnet/DECISIONS.md`.
 
 "Observed" means a probe measured it. "Inferred" means it is the simplest rule consistent with all observations, and the probe that tested the rule is named.
 

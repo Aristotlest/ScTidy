@@ -473,7 +473,7 @@ class Slingshot:
             # Starting at leaves, find lineages involved in branch
             k = branch_clusters.pop()
             branch_lineages = self.cluster_lineages[k]
-            # ScTidy: insertion-ordered dict instead of set(); upstream set iteration follows
+            # scTidy: insertion-ordered dict instead of set(); upstream set iteration follows
             # memory addresses, so multifurcation averages varied between runs.
             cluster_children[k] = {}
             for l_idx in branch_lineages:  # loop all lineages through branch

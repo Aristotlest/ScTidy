@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""D2 full route, ScTidy side: the Python counterpart of d2_full_r.R, one seed per call.
+"""D2 full route, scTidy side: the Python counterpart of d2_full_r.R, one seed per call.
 
 usage: python -I -B d2_full_py.py DATA_DIR OUT_DIR SEED R_RUN_DIR
 Input construction matches d2_full_r.R (demuxlet singlets; Seurat CreateSeuratObject filter
@@ -130,7 +130,7 @@ def main(D, OUT, SEED, RDIR):
         cells[k] = a.obs[c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
-    # ScTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
+    # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
     # column names used by the R side and by the frozen evidence files (values unchanged).
     mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_res0.5.csv', index=False)

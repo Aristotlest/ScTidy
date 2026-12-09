@@ -3,7 +3,7 @@
 The vendored functions only need a container of named AnnData modalities:
 ``MuData({name: adata, ...})``, ``mdata[name]``, ``mdata.mod`` and
 ``isinstance(data, MuData)``. No MuData file I/O, axis handling or global
-obs/var are provided. Added by ScTidy (not part of pertpy).
+obs/var are provided. Added by scTidy (not part of pertpy).
 """
 
 

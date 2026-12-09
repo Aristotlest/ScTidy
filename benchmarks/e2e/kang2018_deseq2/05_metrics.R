@@ -93,7 +93,7 @@ recov <- do.call(rbind, recov); lfc <- do.call(rbind, lfc)
 write.table(recov, file.path(rd, osd, "recovery_vs_published.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
 write.table(lfc, file.path(rd, osd, "log2fc_vs_published.tsv"), sep = "\t", quote = FALSE, row.names = FALSE)
 
-## ---- step 4c: ScTidy vs R like-for-like
+## ---- step 4c: scTidy vs R like-for-like
 pairs <- list(c("S_stim", "L_stim"), c("S_indstim", "L_indstim"), c("SE_stim", "E_stim"), c("SE_indstim", "E_indstim"))
 lfl <- list()
 for (pp in pairs) {
