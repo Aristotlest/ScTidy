@@ -368,7 +368,11 @@ def run_pyscenic_cistarget(expression, adjacency, *, ranking_paths,
                     matched = len(set(module.genes) & universe)
                     fraction = matched / len(module.genes)
                     if fraction < .8:
-                        raise ValueError('native module ranking coverage below 80%; no modules silently skipped')
+                        raise ValueError(
+                            f'native module ranking coverage below 80%: module {module.name!r} has '
+                            f'{matched}/{len(module.genes)} genes in ranking database {db.name!r}; '
+                            'no modules silently skipped. Restrict expression/adjacency genes to the '
+                            'genes of the ranking database')
                     if fraction < 1:
                         warnings.warn(f'module ranking coverage {matched}/{len(module.genes)}; '
                                       'native recovery uses matched genes only', UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)

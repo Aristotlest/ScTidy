@@ -14044,7 +14044,7 @@ Computes CellChat communication probabilities for every source-target group pair
 | `population_size` | `True` | Strict bool. `True` (the R default) multiplies scores by the source and target cell fractions; `False` leaves them unweighted. |
 | `min_cells_per_group` | `None` | `None` or a positive integer. Groups whose `n_cells` is less than or equal to this value get probability 0. |
 
-**Returns:** `dict` with the following keys: For a user call it is a `sctidy_plot_dict` or `sctidy_plot_table` (see `sctidy.plot_data`) drawn with `.plot_cellchat_communication_dotplot()`.
+**Returns:** `sctidy_plot_dict` (see `sctidy.plot_data`; draw with `.plot_cellchat_communication_dotplot()`) with keys `interactions` (one row per source, target and interaction: `interaction_id`, `source`, `target`, `pathway_name`, `prob`, `p_value`, `significant`), `pathways` (summed `prob` of interactions with `p_value <= threshold` per source, target and pathway, full grid with zeros), `network` (`count` and summed `prob` `weight` of significant interactions per source-target pair, full grid), `group_sizes` (`group`, `n_cells`) and `provenance` (CellChat source commit and the call parameters).
 
 - `interactions`: `interaction_id`, `source`, `target`, `pathway_name`, `prob`, `p_value` and `significant`, where `significant` means `prob > 0` and `p_value < threshold`.
 - `pathways`: the full grid of `source`, `target`, `pathway_name` and `prob`.

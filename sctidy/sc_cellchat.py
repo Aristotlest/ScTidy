@@ -205,9 +205,14 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
 
     Returns
     -------
-    ``dict`` with the following keys: For a user call it is a ``sctidy_plot_dict`` or
-    ``sctidy_plot_table`` (see ``sctidy.plot_data``) drawn with
-    ``.plot_cellchat_communication_dotplot()``.
+    ``sctidy_plot_dict`` (see ``sctidy.plot_data``; draw with
+    ``.plot_cellchat_communication_dotplot()``) with keys ``interactions`` (one row per source,
+    target and interaction: ``interaction_id``, ``source``, ``target``, ``pathway_name``, ``prob``,
+    ``p_value``, ``significant``), ``pathways`` (summed ``prob`` of interactions with ``p_value <=
+    threshold`` per source, target and pathway, full grid with zeros), ``network`` (``count`` and
+    summed ``prob`` ``weight`` of significant interactions per source-target pair, full grid),
+    ``group_sizes`` (``group``, ``n_cells``) and ``provenance`` (CellChat source commit and the
+    call parameters).
 
     Examples
     --------

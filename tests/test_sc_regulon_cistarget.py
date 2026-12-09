@@ -339,7 +339,7 @@ class Native(unittest.TestCase):
                 if allowed:
                     with self.assertWarnsRegex(UserWarning, '4/5'): self.call()
                 else:
-                    with self.assertRaisesRegex(ValueError, 'below 80%'): self.call()
+                    with self.assertRaisesRegex(ValueError, r"below 80%: module '.+' has 2/5 genes in ranking database '.+'; .*Restrict"): self.call()
         self.x.loc[:, 'TF_A'] = 0.
         with self.assertWarnsRegex(UserWarning, 'unassessable'):
             self.call()

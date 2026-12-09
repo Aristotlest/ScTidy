@@ -85,13 +85,13 @@ result['auc'] = run_pyscenic_aucell(
 result['auc']
 ```
 
-These are independent calls, not a completed GRN-to-regulon workflow. Adjacency is not final membership. No cisTarget stage is implemented here; do not create a placeholder `motif_enrichment` key or imply motif pruning occurred. The GRN notebook contains only `adjacency`; the AUCell notebook contains the supplied `regulons` and computed `auc`. Keys describe only supplied meaningful tables and successfully executed stages. No automatic file output parameters or intermediate/final CSV, loom, pickle, or other result saves are introduced. Users explicitly save selected results themselves if desired.
+These are independent calls, not a completed GRN-to-regulon workflow. Adjacency is not final membership. These two calls run no cisTarget stage (motif pruning is `run_pyscenic_cistarget`, below); do not create a placeholder `motif_enrichment` key or imply motif pruning occurred. The GRN notebook contains only `adjacency`; the AUCell notebook contains the supplied `regulons` and computed `auc`. Keys describe only supplied meaningful tables and successfully executed stages. No automatic file output parameters or intermediate/final CSV, loom, pickle, or other result saves are introduced. Users explicitly save selected results themselves if desired.
 
 Reference resources already on disk (for example, TF lists or reference ranking databases) are inputs, not saved intermediates or evidence that a stage ran. GRN and AUCell create no temporary files. Dense in-memory workspaces remain a separate resource consideration. The examples retain synthetic inputs and do not load real data.
 
 ## Native cisTarget (Module6 batch6)
 
-`sc_regulon_cistarget.run_pyscenic_cistarget` returns one native typed motif-enrichment DataFrame; `finalize_pyscenic_regulons` returns one detached `regulon, tf, target, weight` DataFrame, directly compatible with the existing AUCell function. Full signatures are in API_REFERENCE.md and the AST manifest. The historical statement above that no cisTarget is implemented describes the previous batch, not these new functions.
+`sc_regulon_cistarget.run_pyscenic_cistarget` returns one native typed motif-enrichment DataFrame; `finalize_pyscenic_regulons` returns one detached `regulon, tf, target, weight` DataFrame, directly compatible with the existing AUCell function. Full signatures are in API_REFERENCE.md and the AST manifest.
 
 Expression requires dense cells×genes NumPy real dtypes, exact unique nonblank string axes, finite nonnegative values and at least two cells. Boolean/object/complex/extension/sparse representations are rejected. `expression_scale` explicitly declares counts (integer-valued) or normalized (including nonnegative log1p); no transformation occurs, and Pearson signs depend on scale. Adjacency requires exactly TF/target/importance, matching expression genes, finite nonnegative numeric importance, no self-loops or duplicate pairs, and no extra metadata. Boolean/numeric/sequence parameters are strictly checked even for empty adjacency.
 
