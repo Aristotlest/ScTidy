@@ -1,10 +1,13 @@
 """Read trusted R objects only: R deserialization is not a security sandbox."""
 import json
 import os
+import queue
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import warnings
 from pathlib import Path
 
@@ -93,15 +96,114 @@ def _on_full_features(part, cols, n_vars):
 
 
 def _is_lognormalized(data, counts, scale_factor):
-    """True when data == log1p(counts / cell total * scale_factor), Seurat LogNormalize."""
+    """True when data == log1p(counts / cell total * scale_factor), Seurat LogNormalize.
+
+    NormalizeData keeps the sparsity pattern of counts, so the stored values are compared
+    position by position in row blocks (no full expected matrix); other patterns fall back
+    to a sparse difference.
+    """
     counts = sparse.csr_matrix(counts, dtype=np.float64)
+    data = sparse.csr_matrix(data, dtype=np.float64)
     total = np.asarray(counts.sum(axis=1)).ravel()
     factor = np.zeros_like(total)
     factor[total > 0] = scale_factor / total[total > 0]
+    counts.sort_indices(); data.sort_indices()
+    if np.array_equal(counts.indptr, data.indptr) and np.array_equal(counts.indices, data.indices):
+        indptr, step = counts.indptr, 4096
+        for start in range(0, counts.shape[0], step):
+            stop = min(start + step, counts.shape[0])
+            lo, hi = indptr[start], indptr[stop]
+            expected = np.log1p(np.repeat(factor[start:stop], np.diff(indptr[start:stop + 1]))
+                                * counts.data[lo:hi])
+            diff = expected - data.data[lo:hi]
+            if not (np.isfinite(diff).all() and (diff.size == 0 or np.abs(diff).max() <= 1e-9)):
+                return False
+        return True
     expected = sparse.csr_matrix(sparse.diags(factor) @ counts)
     expected.data = np.log1p(expected.data)
-    diff = expected - sparse.csr_matrix(data, dtype=np.float64)
+    diff = expected - data
     return bool(np.isfinite(diff.data).all() and (diff.nnz == 0 or np.abs(diff.data).max() <= 1e-9))
+
+
+def _attribute_frame(spec, folder):
+    """SCTModel feature/cell attributes (exact float64 transfer) -> DataFrame; logical
+    columns become bool (nullable boolean when R had NA)."""
+    values = _read_dense(folder / _one(spec['file']))
+    rows, columns = _strings(spec['rows']), [str(_one(c)) for c in spec['columns']]
+    if values.shape != (len(rows), len(columns)):
+        raise ValueError('SCTransform model attribute axes do not match')
+    logical = {str(_one(c)) for c in spec.get('logical') or []}
+    frame = pd.DataFrame(index=pd.Index(rows))
+    for j, name in enumerate(columns):
+        col = values[:, j]
+        if name in logical:
+            frame[name] = (col == 1) if not np.isnan(col).any() else pd.array(
+                [None if np.isnan(v) else bool(v == 1) for v in col], dtype='boolean')
+        else:
+            frame[name] = col
+    return frame
+
+
+# Seurat SCTModel feature.attributes column -> run_sctransform var column suffix.
+_SCT_ATTRIBUTE_NAMES = {'(Intercept)': 'intercept', 'genes_log_gmean_step1': 'step1',
+                        'step1_(Intercept)': 'step1_intercept'}
+
+
+def _sct_models(obj, sct, folder):
+    """SCTModel.list -> per-model record; a single model's feature attributes become
+    var['sct_<attribute>'] (NaN / False for features without a model), as run_sctransform
+    writes them, together with sct_variable/sct_variable_rank. Several models (SCTransform
+    per sample) keep their feature attributes as DataFrames in the record instead."""
+    specs = sct.get('models') or []
+    records = {}
+    single = len(specs) == 1
+    for spec in specs:
+        name = str(_one(spec['name']))
+        median = spec.get('median_umi') or []
+        clips = spec.get('clips') or {}
+        record = {'model': str(_one(spec['model'])), 'umi_assay': str(_one(spec['umi_assay'])),
+                  'median_umi': float(_one(median)) if len(median) else np.nan,
+                  'clips': {k: np.asarray(v, dtype=np.float64) for k, v in
+                            (clips.items() if isinstance(clips, dict) else [])},
+                  'arguments_json': str(_one(spec['arguments_json']))}
+        if spec.get('cell_attributes'):
+            cells = _attribute_frame(spec['cell_attributes'], folder)
+            record['n_cells'] = int(len(cells))
+            record['cell_attributes'] = cells
+        if spec.get('feature_attributes'):
+            features = _attribute_frame(spec['feature_attributes'], folder)
+            if single:
+                rows = obj.var_names.get_indexer(features.index)
+                columns = {}
+                for column in features:
+                    key = 'sct_' + _SCT_ATTRIBUTE_NAMES.get(column, column)
+                    values = features[column]
+                    if values.dtype == bool:
+                        full = np.zeros(obj.n_vars, dtype=bool)
+                    elif str(values.dtype) == 'boolean':
+                        full = pd.array([False] * obj.n_vars, dtype='boolean')
+                    else:
+                        full = np.full(obj.n_vars, np.nan)
+                    full[rows] = values.to_numpy()
+                    columns[key] = full
+                variable = list(_strings(sct.get('variable_features')))
+                rank = np.zeros(obj.n_vars, dtype=np.int64)
+                positions = obj.var_names.get_indexer(variable)
+                if len(variable) and positions.min() >= 0:
+                    rank[positions] = np.arange(1, len(variable) + 1)
+                    columns['sct_variable'] = rank > 0
+                    columns['sct_variable_rank'] = rank
+                clash = [k for k in columns if k in obj.var]
+                if clash:
+                    raise ValueError(f'feature metadata already has SCTransform columns {clash}')
+                for key, values in columns.items():
+                    obj.var[key] = values
+                record['feature_attribute_columns'] = {
+                    c: 'sct_' + _SCT_ATTRIBUTE_NAMES.get(c, c) for c in features}
+            else:
+                record['feature_attributes'] = features
+        records[name] = record
+    return records
 
 
 def _metadata(specs, index):
@@ -113,7 +215,12 @@ def _metadata(specs, index):
         if typ == 'factor':
             frame[name] = pd.Categorical(np.asarray([np.nan if v is None else str(v) for v in vals], dtype=object), categories=pd.Index(np.asarray(col['levels'],dtype=object),dtype=object), ordered=bool(_one(col['ordered'])))
         elif typ == 'integer': frame[name] = pd.array(vals, dtype='Int64')
-        elif typ == 'double': frame[name] = np.asarray([np.nan if v is None else v for v in vals], dtype=float)
+        elif typ == 'double':
+            values = np.asarray([np.nan if v is None else v for v in vals], dtype=float)
+            # JSON has no infinities: R sends their 0-based positions separately.
+            values[np.asarray(col.get('posinf') or [], dtype=np.int64)] = np.inf
+            values[np.asarray(col.get('neginf') or [], dtype=np.int64)] = -np.inf
+            frame[name] = values
         elif typ == 'logical': frame[name] = pd.array(vals, dtype='boolean')
         else:
             # R character has no level semantics. Use an unordered categorical
@@ -193,19 +300,110 @@ def _r_format(path, format):
     return fmt
 
 
+class _RSession:
+    """One Rscript process that deserialises the input once (probe_r_object.R session mode).
+
+    It reports the object classes and R package availability (``packages``, ``objects``),
+    then serves export requests (``run``) on the objects already in memory, so a file is
+    not loaded a second time for the conversion. Each phase has its own ``timeout``.
+    """
+
+    def __init__(self, path, fmt, exe, timeout):
+        script = Path(__file__).parent / 'R' / 'probe_r_object.R'
+        self.timeout = timeout
+        try:
+            self.proc = subprocess.Popen([exe, '--vanilla', str(script), str(Path(path).resolve()), fmt, 'session'],
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         text=True, encoding='utf-8')
+        except OSError as e:
+            raise RuntimeError(f'Cannot execute Rscript: {exe}') from e
+        self._lines, self._stderr = queue.Queue(), []
+        self._readers = [threading.Thread(target=self._pump, daemon=True),
+                         threading.Thread(target=self._drain, daemon=True)]
+        for reader in self._readers:
+            reader.start()
+        self.packages, self.objects = {}, {}
+        try:
+            for line in self._until('R object class probe'):
+                parts = line.split('\t')
+                if len(parts) == 3 and parts[0] == 'package':
+                    self.packages[parts[1]] = parts[2] == 'TRUE'
+                elif len(parts) == 3 and parts[0] == 'object':
+                    self.objects[parts[1]] = parts[2].split('/')
+        except BaseException:
+            self.close()
+            raise
+
+    def _pump(self):
+        for line in self.proc.stdout:
+            self._lines.put(line.rstrip('\n'))
+        self._lines.put(None)
+
+    def _drain(self):
+        for line in self.proc.stderr:
+            self._stderr.append(line)
+
+    def _errors(self):
+        self._readers[1].join(5)
+        return ''.join(self._stderr).strip()
+
+    def _until(self, what):
+        """Output lines up to the next 'ready'/'done'; an 'error' line, exit or timeout raises."""
+        deadline, lines = time.monotonic() + self.timeout, []
+        while True:
+            try:
+                line = self._lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                self.kill()
+                raise RuntimeError(f'{what} timed out after {self.timeout} seconds; '
+                                   f'stderr: {self._errors()!r}') from None
+            if line is None:
+                self.proc.wait()
+                raise RuntimeError(f"{what} failed: {self._errors() or chr(10).join(lines)}")
+            if line in ('ready', 'done'):
+                return lines
+            if line.startswith('error\t'):
+                raise RuntimeError(f'{what} failed: {json.loads(line[6:])}')
+            lines.append(line)
+
+    def run(self, args, what):
+        """Run read_r_object.R with ``args`` (its command-line arguments) on the loaded input."""
+        try:
+            self.proc.stdin.write(json.dumps([str(v) for v in args]) + '\n')
+            self.proc.stdin.flush()
+        except (OSError, ValueError):
+            self.proc.wait()
+            raise RuntimeError(f'{what} failed: {self._errors()}') from None
+        self._until(what)
+
+    def kill(self):
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.proc.wait()
+
+    def close(self):
+        if self.proc.poll() is None:
+            try:
+                self.proc.stdin.write('quit\n')
+                self.proc.stdin.close()
+            except (OSError, ValueError):
+                pass
+            try:
+                self.proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                self.kill()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
 def _probe(path, fmt, exe, timeout):
-    """Classes of the serialized objects and availability of R packages."""
-    script = Path(__file__).parent / 'R' / 'probe_r_object.R'
-    out = _run_r([exe, '--vanilla', str(script), str(Path(path).resolve()), fmt], exe, timeout,
-                 'R object class probe')
-    packages, objects = {}, {}
-    for line in out.splitlines():
-        parts = line.rstrip('\n').split('\t')
-        if len(parts) == 3 and parts[0] == 'package':
-            packages[parts[1]] = parts[2] == 'TRUE'
-        elif len(parts) == 3 and parts[0] == 'object':
-            objects[parts[1]] = parts[2].split('/')
-    return packages, objects
+    """Start an R session on ``path``: classes of the serialized objects and R package
+    availability (``.objects``, ``.packages``); the loaded input is reused by the import."""
+    return _RSession(path, fmt, exe, timeout)
 
 
 def _require_packages(packages, needed, kind):
@@ -231,7 +429,8 @@ def _describe(objects):
 
 def _read_r_object(path, *, format='auto', object_name=None, assay=None, orientation=None,
                    source_kind=None, rscript=None, timeout=120, seurat=None):
-    """Probe the R object class, then convert it on the matching path.
+    """Probe the R object class, then convert it on the matching path in the same R process
+    (the input is deserialised once).
 
     Seurat objects always use the Seurat path (``seurat`` options, defaults
     when None). SingleCellExperiment objects and matrices use the generic
@@ -249,7 +448,15 @@ def _read_r_object(path, *, format='auto', object_name=None, assay=None, orienta
     if not path.is_file():
         raise FileNotFoundError(path)
     exe = _find_rscript(rscript)
-    packages, objects = _probe(path, fmt, exe, timeout)
+    with _probe(path, fmt, exe, timeout) as session:
+        return _dispatch_r_object(session, path, fmt, exe, object_name=object_name, assay=assay,
+                                  orientation=orientation, source_kind=source_kind, timeout=timeout,
+                                  seurat=seurat)
+
+
+def _dispatch_r_object(session, path, fmt, exe, *, object_name, assay, orientation, source_kind,
+                       timeout, seurat):
+    packages, objects = session.packages, session.objects
     if not objects:
         raise ValueError('RData file is empty (no objects found)')
     if fmt == 'rds':
@@ -283,7 +490,7 @@ def _read_r_object(path, *, format='auto', object_name=None, assay=None, orienta
                              'Seurat counts are read from counts_layer')
         options = {k: v for k, v in (seurat or {}).items() if k != 'explicit'}
         return _read_r_adata(path, format=fmt, object_name=name or None, assay=assay, rscript=exe,
-                             timeout=timeout, seurat_options=options)
+                             timeout=timeout, seurat_options=options, session=session)
     if explicit:
         raise ValueError(f'{explicit} apply only to Seurat objects; this R object is {label!r}')
     if kind == 'SingleCellExperiment':
@@ -299,7 +506,7 @@ def _read_r_object(path, *, format='auto', object_name=None, assay=None, orienta
             raise ValueError('assay does not apply to an R matrix')
     return _read_r_adata(path, format=fmt, object_name=name or None, assay=assay,
                          orientation=orientation, source_kind=source_kind, rscript=exe,
-                         timeout=timeout)
+                         timeout=timeout, session=session)
 
 
 def _seurat_batch_catalog(path, *, rscript=None, timeout=120):
@@ -309,7 +516,8 @@ def _seurat_batch_catalog(path, *, rscript=None, timeout=120):
 
 def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
                   orientation=None, source_kind=None, rscript=None,
-                  seurat_options=None, timeout=120, batch_object=None, batch_catalog=False):
+                  seurat_options=None, timeout=120, batch_object=None, batch_catalog=False,
+                  session=None):
     if object_name is not None and (not isinstance(object_name, str) or not object_name.strip()):
         raise TypeError('object_name must be a nonempty string or None')
     path = Path(path)
@@ -328,20 +536,35 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
         if batch_catalog or batch_object is not None:
             cmd.append(json.dumps({'catalog': batch_catalog, 'object': batch_object,
                                    'single_name': path.stem}))
-        _run_r(cmd, exe, timeout, 'R object import')
+        if session is None:
+            _run_r(cmd, exe, timeout, 'R object import')
+        else:
+            session.run(cmd[3:], 'R object import')
         with open(Path(tmp) / 'manifest.json', encoding='utf-8') as f: m = json.load(f)
         if batch_catalog:
             return m
+        # Each transfer file is read once; X and a layer from the same file (counts, or data with
+        # x='data') get independent copies in memory instead of a second read, and counts are
+        # validated once.
+        loaded, handed, valid_counts = {}, set(), set()
         def matrix(spec):
-            return _read_csc(Path(tmp) / _one(spec['file']))
+            name = _one(spec['file'])
+            if name not in loaded:
+                loaded[name] = _read_csc(Path(tmp) / name)
+            if name in handed:
+                return loaded[name].copy()
+            handed.add(name)
+            return loaded[name]
         def kind(spec, override=None):
             original = _one(spec['kind'])
             if override is not None and original != 'unknown' and override != original: raise ValueError('source_kind conflicts with registered X kind')
             k = override or original
-            if k == 'counts':
-                v = matrix(spec).data
+            name = _one(spec['file'])
+            if k == 'counts' and name not in valid_counts:
+                v = (loaded[name] if name in loaded else matrix(spec)).data
                 if not (np.isfinite(v).all() and (v >= 0).all() and (v == np.floor(v)).all()):
                     raise ValueError('Counts must be finite, nonnegative integer values')
+                valid_counts.add(name)
             return k
         xs = m['X']
         mat = matrix(xs)
@@ -426,6 +649,7 @@ def _read_r_adata(path, *, format='auto', object_name=None, assay=None,
                 obj.obsm['sct_scale_data'] = block
                 extra['sct'].update(scale_data_key='sct_scale_data', scale_data_features=sfeats,
                                     scale_data_missing_cells=missing, missing_value='NaN')
+            extra['sct']['models'] = _sct_models(obj, sct, Path(tmp))
         variable = _strings(m.get('variable_features'))
         if len(variable):
             if 'highly_variable' in obj.var:

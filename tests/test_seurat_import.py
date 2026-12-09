@@ -3,6 +3,7 @@ import _paths
 import hashlib
 import json
 import subprocess
+import sys
 import tempfile
 import warnings
 from pathlib import Path
@@ -377,47 +378,60 @@ def test_python_errors(fixtures):
 
 
 def test_cleanup_success_failure_timeout(fixtures):
+    from sctidy import r_object_bridge as bridge
     original = tempfile.TemporaryDirectory
-    paths = []
+    paths, sessions = [], []
     def tracked(*args, **kwargs):
         tmp = original(*args, **kwargs)
         paths.append(Path(tmp.name))
         return tmp
+    def short(path, fmt, exe, timeout):
+        # Real session: the probe (file load) finishes, then the conversion gets the short timeout.
+        session = bridge._RSession(path, fmt, exe, 120)
+        session.timeout = timeout
+        sessions.append(session)
+        return session
     with patch('sctidy.r_object_bridge.tempfile.TemporaryDirectory', side_effect=tracked):
         read(fixtures, 'v5.rds')
         with pytest.raises(RuntimeError): read_sc_object(fixtures / 'missing-counts.rds', rscript=R)
-        # Skip the (fast) class probe so the timeout hits the conversion step.
-        probed = ({pkg: True for pkg in ('Matrix', 'jsonlite', 'SeuratObject')}, {'': ['Seurat']})
-        with patch('sctidy.r_object_bridge._probe', return_value=probed), \
-             pytest.raises(RuntimeError, match='timed out'):
+        with patch('sctidy.r_object_bridge._probe', side_effect=short), \
+             pytest.raises(RuntimeError, match='R object import timed out'):
             read_sc_object(fixtures / 'v5.rds', rscript=R, timeout=0.001)
     assert len(paths) == 3 and all(not p.exists() for p in paths)
+    assert sessions and sessions[0].proc.poll() is not None      # the R process was stopped
 
 
 PROBE_OK = ''.join(f'package\t{pkg}\tTRUE\n' for pkg in (
     'Matrix', 'jsonlite', 'SeuratObject', 'SingleCellExperiment', 'SummarizedExperiment')) + 'object\t\tSeurat\n'
 
 
-def test_missing_dependency(fixtures):
-    def failed(cmd, **kwargs):
-        assert cmd[1] == '--vanilla'
-        if cmd[2].endswith('probe_r_object.R'):
-            return subprocess.CompletedProcess(cmd, 0, PROBE_OK, '')
-        assert json.loads(cmd[-1])['counts'] == 'counts'
-        return subprocess.CompletedProcess(cmd, 1, '', 'Missing R dependency: SeuratObject')
-    with patch('sctidy.r_object_bridge.subprocess.run', side_effect=failed):
-        with pytest.raises(RuntimeError, match='Missing R dependency: SeuratObject'):
-            read_sc_object(fixtures / 'v5.rds', rscript=R)
+def fake_rscript(directory, probe, reply):
+    """Executable speaking the probe_r_object.R session protocol; requests are logged."""
+    log, exe = directory / 'requests.log', directory / 'Rscript'
+    exe.write_text(f'''#!{sys.executable}
+import sys
+assert sys.argv[1] == '--vanilla' and sys.argv[2].endswith('probe_r_object.R') and sys.argv[-1] == 'session'
+sys.stdout.write({probe!r} + 'ready\\n'); sys.stdout.flush()
+for line in sys.stdin:
+    with open({str(log)!r}, 'a') as f: f.write(line)
+    if line.strip() == 'quit': break
+    sys.stdout.write({reply!r}); sys.stdout.flush()
+''')
+    exe.chmod(0o755)
+    return str(exe), log
+
+
+def test_missing_dependency(fixtures, tmp_path):
+    exe, log = fake_rscript(tmp_path, PROBE_OK, 'error\t"Missing R dependency: SeuratObject"\n')
+    with pytest.raises(RuntimeError, match='R object import failed: Missing R dependency: SeuratObject'):
+        read_sc_object(fixtures / 'v5.rds', rscript=exe)
+    request = json.loads(log.read_text().splitlines()[0])
+    assert request[0] == str((fixtures / 'v5.rds').resolve()) and json.loads(request[-1])['counts'] == 'counts'
 
 
 @pytest.mark.no_r_guard
-def test_missing_seuratobject_is_reported_before_conversion(fixtures):
-    calls = []
-    def probe(cmd, **kwargs):
-        calls.append(cmd[2])
-        return subprocess.CompletedProcess(cmd, 0, PROBE_OK.replace('SeuratObject\tTRUE', 'SeuratObject\tFALSE'), '')
-    with patch('sctidy.r_object_bridge.subprocess.run', side_effect=probe), \
-         patch('sctidy.r_object_bridge._find_rscript', return_value='Rscript'):
-        with pytest.raises(RuntimeError, match=r"needs the R package\(s\) \['SeuratObject'\]"):
-            read_sc_object(fixtures / 'v5.rds')
-    assert len(calls) == 1 and calls[0].endswith('probe_r_object.R')
+def test_missing_seuratobject_is_reported_before_conversion(fixtures, tmp_path):
+    exe, log = fake_rscript(tmp_path, PROBE_OK.replace('SeuratObject\tTRUE', 'SeuratObject\tFALSE'), 'done\n')
+    with pytest.raises(RuntimeError, match=r"needs the R package\(s\) \['SeuratObject'\]"):
+        read_sc_object(fixtures / 'v5.rds', rscript=exe)
+    assert log.read_text().splitlines() == ['quit']        # no conversion was requested

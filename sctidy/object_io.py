@@ -1256,7 +1256,10 @@ def read_sc_object(path, *, data_type='single_cell', format='auto', object_name=
         raw counts come from its RNA (umi) assay, ``assay=<SCT assay>`` raises, and the SCT assay
         is imported as ``layers['sct_counts']``/``layers['sct_data']`` (genes outside it 0,
         ``var['sct_modeled']``) and ``obsm['sct_scale_data']`` (missing cells NaN), as written by
-        ``run_sctransform``. Seurat variable features set ``var['highly_variable']``.
+        ``run_sctransform``; a single SCT model's feature attributes become ``var['sct_*']``
+        (``sct_theta``, ``sct_intercept``, ...), and every model's settings and cell attributes are
+        kept in ``uns['sctidy']['import']['sct']['models']``. Seurat variable features set
+        ``var['highly_variable']``.
     reductions : default None
         Bool; import Seurat reductions; ``None`` means ``True``. Each reduction keeps its
         embeddings in ``obsm['X_<name>']`` and its Seurat key, assay, stdev and ``total.variance``

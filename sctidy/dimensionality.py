@@ -157,7 +157,11 @@ def _pca_prepare(value, label):
     if columns is not None or (sparse.issparse(value) and value.format == 'csr'
                                and value.dtype == np.float64 and value.has_canonical_format):
         if not np.isfinite(value.data).all():
-            raise ValueError(f'{label} must be finite')
+            hint = ('' if columns is None else
+                    "; NaN rows in a scaled layer imported from Seurat are cells missing from its "
+                    "scale.data (uns['sctidy']['import']['scale_data']['missing_cells']): rescale "
+                    "with scale_data or subset those cells")
+            raise ValueError(f'{label} must be finite{hint}')
         return ('selected_csr' if columns is not None else 'sparse'), value, columns, False
     if sparse.issparse(value):
         return 'sparse', _numeric(value, label), None, True

@@ -2,7 +2,13 @@ for (pkg in c('Matrix', 'jsonlite')) {
   if (!requireNamespace(pkg, quietly=TRUE)) stop(paste('Missing R dependency:', pkg), call.=FALSE)
 }
 suppressPackageStartupMessages({library(Matrix);library(jsonlite)})
-a<-commandArgs(TRUE); inp<-a[1]; out<-a[2]; fmt<-a[3]; objname<-a[4]; assayarg<-a[5]; orient<-a[6]
+# In a probe_r_object.R session the arguments and the already loaded input are supplied by the
+# caller (a, preloaded); otherwise they come from the command line and the file is read here.
+if(!exists('a',inherits=FALSE))a<-commandArgs(TRUE)
+pre<-if(exists('preloaded',inherits=FALSE))preloaded else NULL
+read_rds<-function()if(!is.null(pre))pre$x else readRDS(inp)
+load_rdata<-function(env){if(is.null(pre))return(load(inp,envir=env));for(k in pre$names)assign(k,get(k,pre$e,inherits=FALSE),envir=env);pre$names}
+inp<-a[1]; out<-a[2]; fmt<-a[3]; objname<-a[4]; assayarg<-a[5]; orient<-a[6]
 seurat_mode <- length(a) >= 7L
 if (seurat_mode && !requireNamespace('SeuratObject', quietly=TRUE)) stop('Missing R dependency: SeuratObject', call.=FALSE)
 f<-function(s)stop(s,call.=FALSE); cls<-function(x)paste(class(x),collapse='/'); ok<-function(x)if(seurat_mode) inherits(x,'Seurat') else inherits(x,'SingleCellExperiment')||is.matrix(x)||inherits(x,'Matrix')
@@ -11,7 +17,7 @@ if (seurat_mode && length(a) >= 8L) {
   single <- FALSE
   ignored <- character()
   if (fmt == 'rds') {
-    container <- readRDS(inp)
+    container <- read_rds()
     if (inherits(container, 'Seurat')) {
       single <- TRUE
       ns <- batch$single_name
@@ -27,7 +33,7 @@ if (seurat_mode && length(a) >= 8L) {
     }
   } else {
     e <- new.env(parent=baseenv())
-    loaded <- load(inp, envir=e)
+    loaded <- load_rdata(e)
     ns <- loaded[vapply(loaded, function(k) inherits(get(k, e, inherits=FALSE), 'Seurat'), logical(1))]
     ignored <- setdiff(loaded, ns)
     get_object <- function(k) get(k, e, inherits=FALSE)
@@ -47,7 +53,7 @@ if (seurat_mode && length(a) >= 8L) {
   if (exists('container', inherits=FALSE)) rm(container)
   if (exists('e', inherits=FALSE)) rm(e)
 } else {
-if(fmt=='rds'){if(nzchar(objname))f('object_name applies only to RData/rda inputs');x<-readRDS(inp); if(!ok(x))f(paste('Unsupported RDS class',cls(x))); nm<-''}else{e<-new.env(parent=baseenv());ns<-load(inp,envir=e);if(!length(ns))f('RData file is empty (no objects found)');desc<-paste(paste0(ns,' [',vapply(ns,function(k)cls(get(k,e)),''),']'),collapse='; ');if(nzchar(objname)){if(!objname%in%ns)f(paste0('Object ',sQuote(objname),' not found. Available objects: ',desc));nm<-objname;if(!ok(get(nm,e)))f(paste('Unsupported RData class',cls(get(nm,e)),'for object',sQuote(nm)))}else{candidates<-if(seurat_mode)ns[vapply(ns,function(k)inherits(get(k,e),'Seurat'),logical(1))]else ns;if(!length(candidates))f(paste('No Seurat object; Unsupported RData class. Available objects:',desc));if(length(candidates)>1)f(paste0('RData contains multiple objects; supply object_name. Available objects: ',desc));nm<-candidates[[1]];if(!ok(get(nm,e)))f(paste('Unsupported RData class',cls(get(nm,e)),'for object',sQuote(nm)))};x<-get(nm,e)}
+if(fmt=='rds'){if(nzchar(objname))f('object_name applies only to RData/rda inputs');x<-read_rds(); if(!ok(x))f(paste('Unsupported RDS class',cls(x))); nm<-''}else{e<-new.env(parent=baseenv());ns<-load_rdata(e);if(!length(ns))f('RData file is empty (no objects found)');desc<-paste(paste0(ns,' [',vapply(ns,function(k)cls(get(k,e)),''),']'),collapse='; ');if(nzchar(objname)){if(!objname%in%ns)f(paste0('Object ',sQuote(objname),' not found. Available objects: ',desc));nm<-objname;if(!ok(get(nm,e)))f(paste('Unsupported RData class',cls(get(nm,e)),'for object',sQuote(nm)))}else{candidates<-if(seurat_mode)ns[vapply(ns,function(k)inherits(get(k,e),'Seurat'),logical(1))]else ns;if(!length(candidates))f(paste('No Seurat object; Unsupported RData class. Available objects:',desc));if(length(candidates)>1)f(paste0('RData contains multiple objects; supply object_name. Available objects: ',desc));nm<-candidates[[1]];if(!ok(get(nm,e)))f(paste('Unsupported RData class',cls(get(nm,e)),'for object',sQuote(nm)))};x<-get(nm,e)}
 }
 manifest<-list(format=fmt,object_name=nm,class=cls(x),assay='',orientation='',obs=list(),var=list(),layers=list(),reductions=list(),warnings=character(),dropped=character())
 matout<-function(m,file){if(is.null(rownames(m))||is.null(colnames(m))||anyNA(rownames(m))||anyNA(colnames(m))||any(!nzchar(rownames(m)))||any(!nzchar(colnames(m)))||anyDuplicated(rownames(m))||anyDuplicated(colnames(m)))f('Matrix axis IDs must be unique, nonempty and nonmissing');if(!(is.numeric(m)||inherits(m,'dMatrix')||inherits(m,'iMatrix')))f('Expression matrix must be numeric');if(!inherits(m,'sparseMatrix'))m<-Matrix(m,sparse=T);csc_out(m,file);list(rows=rownames(m),cols=colnames(m))}
@@ -59,9 +65,11 @@ csc_out<-function(m,file){m<-as(as(as(m,'dMatrix'),'generalMatrix'),'CsparseMatr
 # Dense float64 transfer (read by _read_dense in r_object_bridge.py): little-endian int32 header
 # (nrow, ncol), then the column-major values. Keeps every value including -0 and NA/NaN payloads.
 dense_out<-function(m,file){m<-as.matrix(m);if(!is.numeric(m))f('Dense matrix must be numeric');storage.mode(m)<-'double';con<-file(file,'wb');on.exit(close(con));writeBin(c(nrow(m),ncol(m)),con,size=4L,endian='little');writeBin(as.vector(m),con,size=8L,endian='little');invisible(NULL)}
+# Double columns also carry the 0-based positions of +Inf/-Inf (posinf/neginf): jsonlite writes
+# infinities as null, which would otherwise read back as NaN.
 # Atomic vectors, not as.list(): jsonlite serialises a list of length-1 elements ~100x slower,
 # and the JSON differs only in the per-value [ ] wrapper that _one() in r_object_bridge.py removes.
-metaout<-function(d,ids,prefix){if(is.null(d))return(list()); d<-as.data.frame(d,check.names=F); rn<-rownames(d);if(is.null(rn)||anyNA(rn)||any(!nzchar(rn))||anyDuplicated(rn)||!all(ids%in%rn))f(paste(prefix,'metadata IDs do not align'));d<-d[match(ids,rn),,drop=F];res<-list();for(i in seq_along(d)){v<-d[[i]];n<-names(d)[i];if(is.list(v)&&!is.factor(v))f(paste('Unsupported list metadata column',n));ty<-if(is.factor(v))'factor'else if(is.logical(v))'logical'else if(is.integer(v))'integer'else if(inherits(v,'Date')||inherits(v,'POSIXt'))'string'else if(is.numeric(v))'double'else if(is.character(v))'character'else f(paste('Unsupported metadata type',n));if(ty=='string'){manifest$warnings<<-c(manifest$warnings,paste('Converted temporal metadata to string:',prefix,n));manifest$dropped<<-c(manifest$dropped,paste('Temporal class/timezone:',prefix,n))};vals<-if(is.factor(v)||ty=='string')ifelse(is.na(v),NA_character_,as.character(v))else v;z<-list(name=n,type=ty,values=unname(vals));if(is.factor(v)){z$levels<-levels(v);z$ordered<-is.ordered(v)};res[[n]]<-z};res}
+metaout<-function(d,ids,prefix){if(is.null(d))return(list()); d<-as.data.frame(d,check.names=F); rn<-rownames(d);if(is.null(rn)||anyNA(rn)||any(!nzchar(rn))||anyDuplicated(rn)||!all(ids%in%rn))f(paste(prefix,'metadata IDs do not align'));d<-d[match(ids,rn),,drop=F];res<-list();for(i in seq_along(d)){v<-d[[i]];n<-names(d)[i];if(is.list(v)&&!is.factor(v))f(paste('Unsupported list metadata column',n));ty<-if(is.factor(v))'factor'else if(is.logical(v))'logical'else if(is.integer(v))'integer'else if(inherits(v,'Date')||inherits(v,'POSIXt'))'string'else if(is.numeric(v))'double'else if(is.character(v))'character'else f(paste('Unsupported metadata type',n));if(ty=='string'){manifest$warnings<<-c(manifest$warnings,paste('Converted temporal metadata to string:',prefix,n));manifest$dropped<<-c(manifest$dropped,paste('Temporal class/timezone:',prefix,n))};vals<-if(is.factor(v)||ty=='string')ifelse(is.na(v),NA_character_,as.character(v))else v;z<-list(name=n,type=ty,values=unname(vals));if(is.factor(v)){z$levels<-levels(v);z$ordered<-is.ordered(v)};if(ty=='double'){z$posinf<-which(v==Inf)-1L;z$neginf<-which(v==-Inf)-1L};res[[n]]<-z};res}
 # Seurat objects always use the Seurat branch; generic mode is SCE or matrix only.
 if (seurat_mode) {
   bridge_file <- sub('^--file=', '', grep('^--file=', commandArgs(), value=TRUE)[1])

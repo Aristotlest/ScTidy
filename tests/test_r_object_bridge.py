@@ -191,8 +191,15 @@ def test_r_package_precheck_and_class_dispatch(tmp_path, monkeypatch):
     monkeypatch.setattr(bridge, '_read_r_adata', lambda *a, **k: calls.append(k) or 'converted')
     packages = {'Matrix': True, 'jsonlite': True, 'SeuratObject': False,
                 'SingleCellExperiment': False, 'SummarizedExperiment': True}
+    class Session:
+        def __init__(self, pk, objects):
+            self.packages, self.objects = pk, objects
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            pass
     def probe(classes, pk=packages):
-        monkeypatch.setattr(bridge, '_probe', lambda *a: (pk, {'': classes}))
+        monkeypatch.setattr(bridge, '_probe', lambda *a: Session(pk, {'': classes}))
     probe(['Seurat'])
     with pytest.raises(RuntimeError, match=r"Seurat object needs the R package\(s\) \['SeuratObject'\]"):
         bridge._read_r_object(source)
@@ -321,6 +328,7 @@ def test_seurat_full_import_with_sct_and_partial_scale_data(tmp_path):
     sd <- LayerData(s, 'scale.data'); LayerData(s[['RNA']], layer='scale.data') <- sd[, -c(2, 50, 90)]
     s <- suppressWarnings(SCTransform(s, verbose=FALSE, variable.features.n=30))
     s@assays$SCT@scale.data <- s@assays$SCT@scale.data[, -7]   # one cell missing from SCT scale.data
+    s$inf_score <- c(Inf, -Inf, NaN, NA, seq_len(86) / 7)      # JSON has no infinities
     saveRDS(s, file.path(d, 'sct.rds'))
     t <- s; DefaultAssay(t) <- 'RNA'; LayerData(t[['RNA']], layer='data')[3, 4] <- 9
     saveRDS(t, file.path(d, 'tampered.rds'))
@@ -334,6 +342,11 @@ def test_seurat_full_import_with_sct_and_partial_scale_data(tmp_path):
     writeLines(rownames(s@assays$SCT@scale.data), file.path(d, 'sct.scale.features'))
     writeLines(colnames(s@assays$SCT@scale.data), file.path(d, 'sct.scale.cells'))
     writeLines(VariableFeatures(s[['RNA']]), file.path(d, 'rna.vf')); writeLines(DefaultAssay(s), file.path(d, 'default'))
+    writeLines(VariableFeatures(s[['SCT']]), file.path(d, 'sct.vf'))
+    z <- s@assays$SCT@SCTModel.list[[1]]; writeLines(names(s@assays$SCT@SCTModel.list), file.path(d, 'sct.models'))
+    for (k in c('feature', 'cell')) { at <- methods::slot(z, paste0(k, '.attributes'))
+      w(sapply(at, as.double), paste0('sct.', k)); writeLines(rownames(at), file.path(d, paste0('sct.', k, '.rows')))
+      writeLines(names(at), file.path(d, paste0('sct.', k, '.cols'))) }
     '''
     script = tmp_path / 'make.R'; script.write_text(code)
     result = subprocess.run([R, '--vanilla', str(script), str(tmp_path)], capture_output=True, text=True)
@@ -379,8 +392,40 @@ def test_seurat_full_import_with_sct_and_partial_scale_data(tmp_path):
     same_bits(block[a.obs_names.get_indexer(xcells)], dump('sct.scale', (len(xfeats), len(xcells))).T)
     assert np.isnan(block[a.obs_names.get_loc('c7')]).all() and len(xcells) == n - 1
     assert list(report['sct']['scale_data_features']) == xfeats and list(report['sct']['scale_data_missing_cells']) == ['c7']
+    # SCTModel: feature attributes -> var['sct_*'] as run_sctransform names them (NaN for genes
+    # without a model, Inf kept); cell attributes and model settings in the import record.
+    rename = {'(Intercept)': 'intercept', 'genes_log_gmean_step1': 'step1', 'step1_(Intercept)': 'step1_intercept'}
+    frows, fcols = words('sct.feature.rows'), words('sct.feature.cols')
+    fvals, rows = dump('sct.feature', (len(frows), len(fcols))), a.var_names.get_indexer(frows)
+    for j, c in enumerate(fcols):
+        col = a.var['sct_' + rename.get(c, c)].to_numpy()
+        if c == 'genes_log_gmean_step1':
+            np.testing.assert_array_equal(col[rows], fvals[:, j] == 1)
+            assert not col[a.var_names.get_indexer(['g119', 'g120'])].any()
+        else:
+            same_bits(col[rows].astype(np.float64), fvals[:, j])
+            assert np.isnan(col[a.var_names.get_indexer(['g119', 'g120'])]).all()
+    vf, rank = words('sct.vf'), a.var['sct_variable_rank'].to_numpy()
+    assert [a.var_names[i] for i in np.argsort(np.where(rank > 0, rank, 10**9))[:len(vf)]] == vf
+    assert int(a.var['sct_variable'].sum()) == len(vf) == 30
+    (model_name,) = words('sct.models')
+    model = report['sct']['models'][model_name]
+    assert model['model'] == 'y ~ log_umi' and model['umi_assay'] == 'RNA' and np.isfinite(model['median_umi'])
+    crows, ccols = words('sct.cell.rows'), words('sct.cell.cols')
+    cvals, cells_frame = dump('sct.cell', (len(crows), len(ccols))), model['cell_attributes']
+    assert list(cells_frame.index) == crows and list(cells_frame.columns) == ccols
+    for j, c in enumerate(ccols):
+        col = cells_frame[c].to_numpy()
+        if col.dtype == bool:
+            np.testing.assert_array_equal(col, cvals[:, j] == 1)
+        else:
+            same_bits(col, cvals[:, j])
+    assert '"vst.flavor":["v2"]' in model['arguments_json']
+    inf = a.obs['inf_score'].to_numpy()
+    assert inf[0] == np.inf and inf[1] == -np.inf and np.isnan(inf[2:4]).all() and inf[4] == 1 / 7
     sctidy_object(a).validate(strict=True)
     a.write_h5ad(tmp_path / 'rt.h5ad'); b = ad.read_h5ad(tmp_path / 'rt.h5ad')
+    pd.testing.assert_frame_equal(b.uns['sctidy']['import']['sct']['models'][model_name]['cell_attributes'], cells_frame)
     same_bits(b.layers['scaled'].toarray(), scaled); same_bits(b.obsm['sct_scale_data'], block)
     same_bits(b.layers['sct_counts'].toarray(), a.layers['sct_counts'].toarray())
     # Tampered data keeps kind unknown; the SCT assay itself cannot be the raw-count assay.

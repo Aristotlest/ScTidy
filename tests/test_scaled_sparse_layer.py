@@ -241,6 +241,16 @@ def test_run_pca_source_errors_precede_mask_errors():
         run_pca(a, source='layer:lognorm', mask_var='missing', n_comps=5)
 
 
+def test_run_pca_names_missing_scale_data_cells_of_a_scaled_layer():
+    # A Seurat scale.data lacking some cells is imported with NaN rows in this layout.
+    a = _adata()
+    block = np.random.default_rng(0).normal(size=(a.n_obs, 20))
+    block[3] = np.nan
+    a.layers['scaled'] = _csr_selected(block, np.arange(20), a.n_vars)
+    with pytest.raises(ValueError, match=r"PCA source must be finite; NaN rows .*\['missing_cells'\]"):
+        run_pca(a, source='layer:scaled', n_comps=5)
+
+
 def test_run_pca_peak_allocation_avoids_full_copy():
     rng = np.random.default_rng(0)
     n, p, s = 5000, 3000, 500

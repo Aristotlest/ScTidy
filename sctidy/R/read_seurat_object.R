@@ -318,9 +318,45 @@ if (nzchar(sct_name)) {
         entry$scale <- list(file='sct_scale.bin', features=unname(rownames(sc_scale)), cells=unname(covered))
       }
     }
+    # SCTModel.list: per model the feature and cell attributes (numeric/logical columns as exact
+    # float64 transfers; Python maps them to var['sct_*'] for a single model as run_sctransform
+    # writes them) plus model string, clips, median UMI and the sctransform arguments.
+    attr_out <- function(d, file, what) {
+      if (is.null(d) || !nrow(d) || !ncol(d)) return(NULL)
+      keep <- vapply(d, function(v) is.numeric(v) || is.logical(v), logical(1))
+      if (any(!keep)) manifest$dropped <<- c(manifest$dropped, paste0('SCTransform ', what, ' columns ',
+        paste(names(d)[!keep], collapse=', '), ' (not numeric/logical)'))
+      d <- d[keep]
+      ids <- rownames(d)
+      if (!ncol(d) || is.null(ids) || anyNA(ids) || anyDuplicated(ids)) return(NULL)
+      dense_out(matrix(unlist(lapply(d, as.double), use.names=FALSE), nrow=nrow(d)), file.path(out, file))
+      list(file=file, rows=unname(ids), columns=names(d), logical=names(d)[vapply(d, is.logical, logical(1))])
+    }
+    models <- list()
+    for (mn in names(S@SCTModel.list)) {
+      z <- S@SCTModel.list[[mn]]
+      i <- length(models) + 1L
+      fa <- attr_out(z@feature.attributes, paste0('sct_model_', i, '_features.bin'), 'feature.attributes')
+      if (!is.null(fa) && !all(fa$rows %in% features)) {
+        manifest$warnings <- c(manifest$warnings, paste0('SCTransform model ', mn,
+          ' feature.attributes features are not all in assay ', an, '; not converted'))
+        fa <- NULL
+      }
+      ca <- attr_out(z@cell.attributes, paste0('sct_model_', i, '_cells.bin'), 'cell.attributes')
+      if (!is.null(ca) && !all(ca$rows %in% cells)) {
+        manifest$warnings <- c(manifest$warnings, paste0('SCTransform model ', mn,
+          ' cell.attributes cells are not all object cells; not converted'))
+        ca <- NULL
+      }
+      args <- rapply(z@arguments, function(v) paste(deparse(v), collapse='\n'), classes='function', how='replace')
+      models[[mn]] <- list(name=mn, model=as.character(z@model), umi_assay=as.character(z@umi.assay),
+        median_umi=as.double(z@median_umi), clips=lapply(z@clips, as.double),
+        arguments_json=tryCatch(as.character(jsonlite::toJSON(args, digits=I(17), null='null', na='null', force=TRUE)),
+                                error=function(e) paste(deparse(args), collapse='\n')),
+        feature_attributes=fa, cell_attributes=ca)
+    }
+    entry$models <- unname(models)
     manifest$sct <- entry
-    manifest$dropped <- c(manifest$dropped, paste0('SCTransform models of ', sct_name,
-      ' (SCTModel.list: feature/cell attributes, clips, model parameters) are not converted'))
   }
 }
 selected <- c(counts_sources, data_sel$name, scale_sel$name)
