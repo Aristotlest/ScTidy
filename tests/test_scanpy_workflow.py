@@ -435,7 +435,9 @@ class ScanpyWorkflowTests(unittest.TestCase):
         before = copy.deepcopy(a)
         result = normalize_log1p(a, source='X', inplace=False)
         unchanged(self, a, before)
-        result.layers['counts'].data[:] = 0
+        # Matrices are shared read-only (slot-level sharing): writing through the result raises.
+        with self.assertRaisesRegex(ValueError, 'read-only'):
+            result.layers['counts'].data[:] = 0
         matrix_equal(self, a.layers['counts'], before.layers['counts'])
         result.obs.iloc[0]['nested']['v'].append('x')
         self.assertEqual(a.obs.iloc[0]['nested']['v'], [0])

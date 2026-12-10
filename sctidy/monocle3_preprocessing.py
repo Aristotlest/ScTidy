@@ -9,7 +9,7 @@ from scipy import sparse
 from scipy.sparse.linalg import LinearOperator, svds
 from sctidy.monocle2_preprocessing import _integer, _flag
 from sctidy.monocle3_trajectory import _adata
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _ids
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _ids, _shared_copy
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
@@ -37,7 +37,7 @@ def _collision(a, *, obs=(), obsm=(), uns=()):
 def _target(a, inplace):
     if inplace:
         return a
-    b = a.copy()
+    b = _shared_copy(a)                 # matrices shared read-only
     b.obs = _copy_metadata(a.obs)
     _detach_target_metadata(b)
     return b

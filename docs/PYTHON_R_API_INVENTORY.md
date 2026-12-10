@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **213** modules and **714** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **214** modules and **715** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -1184,6 +1184,14 @@ Source: [fgsea_gsea.py](../sctidy/fgsea_gsea.py); package module.
 ```python
 fgsea_multilevel(stats, gene_sets, *, sample_size=101, min_gene_set_size=1, max_gene_set_size=None, eps=1e-50, score_type='std', gsea_param=1.0, n_perm_simple=1000, random_seed=1)
 run_fgsea_gsea(ranking, *, gene_sets, term_names=None, exponent=1.0, min_gene_set_size=10, max_gene_set_size=500, eps=1e-10, p_value_cutoff=0.05, p_adjust_method='BH', random_seed=1, enrichit_seed=False, sample_size=101, n_perm_simple=1000, score_type='std', report_na=False)
+```
+
+### `function_params.py`
+
+Source: [function_params.py](../sctidy/function_params.py); package module.
+
+```python
+params(function, parameter=None)
 ```
 
 ### `gene_annotation_db.py`

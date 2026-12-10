@@ -1,0 +1,146 @@
+"""Slot-level sharing: a non-inplace result shares the input's unchanged matrices read-only.
+
+Covers the helpers (single_cell._readonly_alias / _shared_copy), the three ``_target`` helpers
+that build non-inplace results, and the main line normalize -> HVG -> scale -> PCA ->
+neighbors -> clusters -> UMAP on an object. Synthetic data only.
+"""
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+from scipy import sparse
+
+from sctidy import monocle3_preprocessing, sc_snn_clustering, scanpy_workflow
+from sctidy.sc_tidy_object import sctidy_object
+from sctidy.single_cell import _readonly_alias, _shared_copy
+
+
+def _adata():
+    rng = np.random.default_rng(3)
+    counts = sparse.random(60, 30, density=0.3, format='csr', random_state=3, dtype=np.float32)
+    counts.data = rng.poisson(3, counts.data.size).astype(np.float32) + 1
+    a = ad.AnnData(counts.copy(), obs=pd.DataFrame({'s': rng.choice(['a', 'b'], 60)},
+                                                   index=[f'c{i}' for i in range(60)]),
+                   var=pd.DataFrame({'g': [f'x{i}' for i in range(30)]},
+                                    index=[f'G{i}' for i in range(30)]))
+    a.layers['counts'] = counts
+    a.layers['dense'] = rng.normal(size=(60, 30))
+    a.obsm['X_pca'] = rng.normal(size=(60, 5))
+    a.obsm['table'] = pd.DataFrame({'u': np.arange(60)}, index=a.obs_names)
+    a.varm['loadings'] = rng.normal(size=(30, 5))
+    a.obsp['graph'] = sparse.csr_matrix(np.eye(60))
+    a.uns['nested'] = {'values': [1, 2]}
+    a.raw = a.copy()
+    return a
+
+
+def _matrices(a):
+    """(name, array buffer) for every shared matrix slot of ``a``."""
+    def buffer(m):
+        return m.data if sparse.issparse(m) else m
+    out = [('X', buffer(a.X)), ('raw.X', buffer(a.raw.X))]
+    for slot in ('layers', 'obsm', 'varm', 'obsp'):
+        out += [(f'{slot}[{k}]', buffer(v)) for k, v in getattr(a, slot).items()
+                if not isinstance(v, pd.DataFrame)]
+    return out
+
+
+def test_readonly_alias_shares_memory_and_blocks_writes():
+    dense = np.arange(6.0).reshape(2, 3)
+    alias = _readonly_alias(dense)
+    assert np.shares_memory(alias, dense) and not alias.flags.writeable and dense.flags.writeable
+    with pytest.raises(ValueError, match='read-only'):
+        alias[0, 0] = 1
+    for fmt in ('csr', 'csc'):
+        m = sparse.random(5, 4, density=0.5, format=fmt, random_state=0)
+        alias = _readonly_alias(m)
+        assert alias.format == fmt and (alias != m).nnz == 0
+        assert all(np.shares_memory(getattr(alias, n), getattr(m, n)) for n in ('data', 'indices', 'indptr'))
+        with pytest.raises(ValueError, match='read-only'):
+            alias.data[0] = 1
+    # A non-canonical matrix is not aliased (scipy may sort it in place), and no format flag is
+    # cached on the input by the check.
+    unsorted = sparse.csr_matrix((np.array([1.0, 2.0]), np.array([2, 0]), np.array([0, 2, 2])), shape=(2, 3))
+    before = dict(vars(unsorted))
+    assert _readonly_alias(unsorted) is None
+    m = sparse.random(5, 4, density=0.5, format='csr', random_state=1)
+    m.__dict__.pop('_has_sorted_indices', None), m.__dict__.pop('_has_canonical_format', None)
+    before_m = set(vars(m))
+    assert _readonly_alias(m) is not None and set(vars(m)) == before_m
+    assert vars(unsorted).keys() == before.keys()
+    assert _readonly_alias(pd.DataFrame({'a': [1]})) is None
+    assert _readonly_alias(sparse.coo_matrix(np.eye(2))) is None
+
+
+def test_shared_copy_shares_matrices_and_copies_metadata():
+    a = _adata()
+    before = a.copy()
+    b = _shared_copy(a)
+    for (name, mine), (_, theirs) in zip(_matrices(b), _matrices(a)):
+        assert np.shares_memory(mine, theirs), name
+        assert not mine.flags.writeable and theirs.flags.writeable, name
+    assert b.obs is not a.obs and b.var is not a.var and b.raw.var is not a.raw.var
+    assert b.obsm['table'] is not a.obsm['table']
+    assert b.uns['nested']['values'] is not a.uns['nested']['values']
+    b.obs['new'] = 1
+    b.uns['nested']['values'].append(3)
+    b.layers['added'] = b.layers['dense'] * 2               # replacing a slot is allowed
+    with pytest.raises(ValueError, match='read-only'):
+        b.layers['dense'][0, 0] = 0.0
+    assert 'new' not in a.obs and a.uns['nested']['values'] == [1, 2] and 'added' not in a.layers
+    np.testing.assert_array_equal(a.layers['dense'], before.layers['dense'])
+    writable = b.copy()                                      # AnnData.copy gives writable arrays
+    writable.layers['dense'][0, 0] = 0.0
+    assert a.layers['dense'][0, 0] == before.layers['dense'][0, 0]
+
+
+def test_shared_copy_of_a_view_is_a_full_copy():
+    a = _adata()
+    view = a[:10]
+    b = _shared_copy(view)
+    assert not b.is_view and b.layers['dense'].flags.writeable
+    assert not np.shares_memory(b.layers['dense'], a.layers['dense'])
+
+
+@pytest.mark.parametrize('target', [
+    lambda a: scanpy_workflow._target(a, True),
+    lambda a: sc_snn_clustering._target(a, False),
+    lambda a: monocle3_preprocessing._target(a, False),
+])
+def test_targets_share_matrices_read_only(target):
+    a = _adata()
+    b = target(a)
+    assert b is not a
+    for (name, mine), (_, theirs) in zip(_matrices(b), _matrices(a)):
+        assert np.shares_memory(mine, theirs) and not mine.flags.writeable, name
+    assert b.obs is not a.obs and b.var is not a.var
+
+
+def test_main_line_chain_shares_unchanged_slots_and_keeps_the_input():
+    a = _adata()
+    before = a.copy()
+    o0 = sctidy_object(a)
+    o1 = o0.normalize_log1p(source='layer:counts')
+    o2 = o1.select_highly_variable(source='layer:counts', n_top_genes=10)
+    o3 = o2.scale_data(source='layer:lognorm', allow_dense=True)
+    o4 = o3.run_pca(source='layer:scaled', n_comps=5, key_added='pca2')
+    o5 = o4.build_neighbors(reduction='pca2', dims=5)
+    o6 = o5.find_clusters(resolutions=[0.5])
+    o7 = o6.run_seurat_umap(reduction='pca2', dims=5)
+    for step in (o1, o2, o3, o4, o5, o6, o7):
+        assert np.shares_memory(step.adata.layers['counts'].data, a.layers['counts'].data)
+        assert not step.adata.layers['counts'].data.flags.writeable
+    assert np.shares_memory(o7.adata.layers['scaled'], o3.adata.layers['scaled'])
+    assert np.shares_memory(o7.adata.obsm['X_pca2'], o4.adata.obsm['X_pca2'])
+    with pytest.raises(ValueError, match='read-only'):
+        o7.adata.layers['scaled'][0, 0] = 0.0
+    # The input object is unchanged and still writable.
+    assert set(a.layers) == {'counts', 'dense'} and list(a.obsm) == ['X_pca', 'table']
+    assert (a.layers['counts'] != before.layers['counts']).nnz == 0
+    assert a.layers['counts'].data.flags.writeable
+    pd.testing.assert_frame_equal(a.obs, before.obs)
+    # obj.copy() is independent and writable.
+    value = o3.adata.layers['scaled'][0, 0]
+    free = o7.copy()
+    free.adata.layers['scaled'][0, 0] = value + 1.0
+    assert o3.adata.layers['scaled'][0, 0] == value == o7.adata.layers['scaled'][0, 0]

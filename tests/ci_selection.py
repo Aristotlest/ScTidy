@@ -44,8 +44,10 @@ CI_TEST_FILES = [
     'tests/test_bulk_limma_expression.py',
     'tests/test_bulk_objects.py',
     'tests/test_bulk_plotting.py',
+    'tests/test_cell_retention_samples.py',
     'tests/test_cellchat_dotplot.py',
     'tests/test_cellrank_analysis.py',
+    'tests/test_check_helper_contract.py',
     'tests/test_ci_selection.py',
     'tests/test_column_renaming.py',
     'tests/test_composition_visualization.py',
@@ -56,6 +58,7 @@ CI_TEST_FILES = [
     'tests/test_differential_expression.py',
     'tests/test_emt_scoring.py',
     'tests/test_end_to_end.py',
+    'tests/test_exact_kernels.py',
     'tests/test_expression_filter.py',
     'tests/test_facet_column_plotting.py',
     'tests/test_fastmnn_contract.py',
@@ -65,6 +68,8 @@ CI_TEST_FILES = [
     'tests/test_feature_label_integration.py',
     'tests/test_feature_statistics.py',
     'tests/test_find_10x_sample_paths.py',
+    'tests/test_find_all_cluster_markers_r_oracle.py',
+    'tests/test_function_params.py',
     'tests/test_gam_contract.py',
     'tests/test_gam_cs.py',
     'tests/test_gam_cs_weights.py',
@@ -84,6 +89,7 @@ CI_TEST_FILES = [
     'tests/test_gsva_score_comparison.py',
     'tests/test_h5ad_session_io.py',
     'tests/test_harmony_r_port.py',
+    'tests/test_hvg_loess_warnings.py',
     'tests/test_infercnv_vendor.py',
     'tests/test_kernel_pls.py',
     'tests/test_knncolle_kmknn.py',
@@ -117,6 +123,7 @@ CI_TEST_FILES = [
     'tests/test_monocle_trajectory_plotting.py',
     'tests/test_notebook_layout.py',
     'tests/test_numba_sum_isolation.py',
+    'tests/test_object_chaining.py',
     'tests/test_object_display.py',
     'tests/test_object_io.py',
     'tests/test_object_repr.py',
@@ -149,7 +156,6 @@ CI_TEST_FILES = [
     'tests/test_r_sync_recent.py',
     'tests/test_r_wilcox_test.py',
     'tests/test_records.py',
-    'tests/test_cell_retention_samples.py',
     'tests/test_reference_mapping_validation.py',
     'tests/test_regulon_elastic_net_glmnet_oracle.py',
     'tests/test_remaining_summary_plots.py',
@@ -232,7 +238,7 @@ CI_TEST_FILES = [
     'tests/test_seurat_marker_tests_niche_contract.py',
     'tests/test_seurat_vst_oracle.py',
     'tests/test_shared_checks.py',
-    'tests/test_check_helper_contract.py',
+    'tests/test_shared_copy.py',
     'tests/test_single_cell.py',
     'tests/test_singler_contract.py',
     'tests/test_spatial_analysis.py',
@@ -286,6 +292,7 @@ CI_TEST_FILES = [
     'tests/test_visualization.py',
     'tests/test_visualization_invalid_color.py',
     'tests/test_wheel_packaging.py',
+    'tests/test_workflow_profiles.py',
     'tests/test_zero_distance_graph.py',
 ]
 
@@ -421,6 +428,7 @@ CI_EXCLUDED = {
     'tests/test_task8_sample_inference.py': SLOW,
     'tests/test_validation_tools.py': SLOW,
     'tests/test_velocity_plotting_batch.py': SLOW,
+    'tests/test_rerun_umap.py': SLOW,  # ~13 s: several UMAP layouts
     # Every test skips without the optional backend (absent from the CI dependency closure).
     'tests/test_internal_harmony.py': OPTIONAL_BACKEND,  # pinned harmonypy 0.0.10 oracle
     'tests/test_preranked_gsea.py': OPTIONAL_BACKEND,  # gseapy (extra 'gsea')

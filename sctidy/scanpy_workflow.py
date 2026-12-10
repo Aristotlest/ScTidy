@@ -14,7 +14,7 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy import _workflow
-from sctidy.single_cell import (_writable, _copy_metadata,
+from sctidy.single_cell import (_writable, _copy_metadata, _shared_copy,
                          _detach_target_metadata)
 from sctidy.single_cell import _source  # noqa: F401  (moved; re-exported)
 from sctidy.single_cell import _csr_index_dtype, _csr_selected  # moved to core for the R bridge
@@ -64,9 +64,13 @@ def _audit(adata, operation, config):
 
 
 def _target(adata, copy):
+    """``adata`` itself (``copy=False``) or a new AnnData sharing its matrices read-only.
+
+    Callers write whole slots (``target.layers[name] = value``), never into shared arrays.
+    """
     if not copy:
         return adata
-    result = adata.copy()
+    result = _shared_copy(adata)
     _detach_target_metadata(result)
     result.obs = _copy_metadata(adata.obs)
     return result

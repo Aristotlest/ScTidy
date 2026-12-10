@@ -41,8 +41,12 @@ class HarmonyTests(unittest.TestCase):
         b.obs.iloc[0]['nested']['x'].append(2)
         b.var.iloc[0]['nested']['x'].append(2)
         b.uns['nested']['x'][0] = 4
-        b.obsm['X_pca'][0,0] = -1
-        b.X[0,0] = -1; b.layers['spliced'][0,0] = -1
+        # Matrices are shared read-only (slot-level sharing): writing through the result raises.
+        for write in (lambda: b.obsm['X_pca'].__setitem__((0, 0), -1),
+                      lambda: b.X.__setitem__((0, 0), -1),
+                      lambda: b.layers['spliced'].__setitem__((0, 0), -1)):
+            with self.assertRaisesRegex(ValueError, 'read-only'):
+                write()
         self.assertEqual(a.obs.iloc[0]['nested'], {'x':[1]})
         self.assertEqual(a.var.iloc[0]['nested'], {'x':[1]})
         self.assertEqual(a.uns['nested']['x'][0], 1)

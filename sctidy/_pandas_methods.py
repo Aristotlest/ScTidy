@@ -102,6 +102,9 @@ def register():
         if not _attach(cls, 'peek', _peek):
             warnings.warn(f'pandas.{cls.__name__} already has a peek attribute; sctidy did not replace it '
                           '(use sctidy.object_display.peek(df) instead)', UserWarning, stacklevel=2)
+    from sctidy.function_params import _attach_function
+    for method in (_peek, *VERB_METHODS.values()):
+        _attach_function(method)                                        # df.f_filter.params()
     from sctidy._boundary import PASSTHROUGH_CODES
     PASSTHROUGH_CODES.add(next(iter(VERB_METHODS.values())).__code__)   # skipped by _caller_env
     taken = [name for name, method in {**VERB_METHODS, **PROPERTIES}.items()

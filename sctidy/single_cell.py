@@ -112,6 +112,62 @@ def _detach_target_metadata(target):
             target.obsm[key] = _copy_metadata(value)
 
 
+def _readonly_alias(value):
+    """A read-only alias of a NumPy array or SciPy CSR/CSC matrix (same memory), else None.
+
+    The alias shares the buffers of ``value`` and cannot be written through, so an in-place
+    write raises instead of changing ``value``; ``value`` itself stays writable and untouched
+    (format checks run on the alias, so no cached flag is added to ``value``). A matrix that
+    is not in canonical format (sorted indices, no duplicates) gives None: scipy may sort
+    such a matrix in place, so it has to be copied.
+    """
+    def frozen(array):
+        out = array.view()
+        out.flags.writeable = False
+        return out
+
+    if type(value) is np.ndarray:
+        return frozen(value)
+    if sparse.issparse(value) and value.format in ('csr', 'csc'):
+        from copy import copy
+        out = copy(value)                      # new matrix object, same buffers and shape
+        out.data, out.indices, out.indptr = (frozen(value.data), frozen(value.indices),
+                                             frozen(value.indptr))
+        return out if out.has_canonical_format else None
+    return None
+
+
+def _shared_copy(adata):
+    """New AnnData that shares the matrices of ``adata`` read-only (slot-level sharing).
+
+    X, layers, obsm, varm, obsp, varp and raw.X arrays (NumPy, CSR, CSC) are read-only
+    aliases of the input's; a function then replaces whole slots instead of copying every
+    matrix. Everything else is copied as ``AnnData.copy`` copies it: obs, var, raw.var and
+    other slot values (e.g. DataFrame obsm entries) with ``.copy()``, uns with
+    ``deepcopy``. A view (whose arrays are subsets) is copied in full.
+    """
+    if adata.is_view:
+        return adata.copy()
+    from copy import deepcopy
+
+    def share(value):
+        alias = _readonly_alias(value)
+        return value.copy() if alias is None else alias
+
+    def slots(mapping):
+        return {key: share(value) for key, value in mapping.items()}
+
+    result = ad.AnnData(
+        X=None if adata.X is None else share(adata.X), obs=adata.obs.copy(), var=adata.var.copy(),
+        uns=deepcopy(adata.uns), obsm=slots(adata.obsm), varm=slots(adata.varm),
+        obsp=slots(adata.obsp), varp=slots(adata.varp), layers=slots(adata.layers))
+    if adata.raw is not None:
+        raw = adata.raw
+        result.raw = ad.AnnData(X=share(raw.X), var=raw.var.copy(), varm=slots(raw.varm),
+                                obs=pd.DataFrame(index=adata.obs_names))
+    return result
+
+
 def _table(frame):
     """Return detached native pandas metadata."""
     _columns(frame)

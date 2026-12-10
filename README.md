@@ -389,7 +389,9 @@ share = clustered.summarize_composition(
 Arguments of every plotting function: [docs/FUNCTIONS.md](docs/FUNCTIONS.md).
 
 Every public function, its parameters and its return value:
-[docs/FUNCTIONS.md](docs/FUNCTIONS.md).
+[docs/FUNCTIONS.md](docs/FUNCTIONS.md). In a session, `.params()` on any function or method
+lists its parameters, defaults, the values each workflow fills in and the descriptions:
+`st.find_clusters.params()`, `obj.run_pca.params("route")`.
 How each port was checked against the original, with versions and tolerances:
 [docs/VALIDATION.md](docs/VALIDATION.md).
 Packages used by each feature: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).

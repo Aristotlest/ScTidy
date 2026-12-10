@@ -6384,6 +6384,32 @@ from sctidy.records import tidy_records
 rho = tidy_records(filtered, 'ambient_rna', keys=['rho', 'rho_low', 'rho_high', 'low_support'])
 ```
 
+### `sctidy.function_params`
+
+Parameters of any scTidy function or method as a table. Every public function and every public method of a scTidy class (`sctidy_object`, `sctidy_dict`, ...) carries the same query as an attribute, `function.params()`, and so do the DataFrame methods `df.peek` and `df.f_<verb>`: `st.find_clusters.params()`, `obj.run_pca.params('route')`, `df.f_filter.params()`. The attribute is added when a `sctidy` submodule is imported. Nothing is computed, no object is modified and the call is not added to the analysis history.
+
+#### `params`
+
+```python
+params(function, parameter=None)
+```
+
+Parameters of a scTidy function or method as a table, with defaults and descriptions. The `self` of a method is left out. For the functions whose route follows the workflow profile (`set_workflow`: `normalize_log1p`, `select_highly_variable`, `scale_data`, `run_pca`, `build_neighbors`, `find_clusters`, `find_all_markers`, `run_samples_integration`, `run_samples_clustering`, `find_subclusters`), one column per profile gives the value a parameter left `None` takes under that profile. Descriptions come from the docstring (`Parameters` section; the type of a hand-written entry is kept in front). Printing shows the signature, the table and every description in full; in Jupyter the HTML table shows the descriptions uncut. `function.params(parameter=None)` is the same call.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `function` | — | The function or method (`st.find_clusters`, `sctidy_object.run_pca`, `obj.run_pca`, `df.f_filter`) or its name: a top-level name (`'find_clusters'`), `'module.function'` (`'dimensionality.run_pca'`, optionally with `sctidy.` in front) or `'sctidy_object.method'`. A class or a non-callable raises `TypeError`; an unknown name raises `KeyError`. |
+| `parameter` | `None` | A parameter name or a list of names to keep, in that order (`'**kwargs'` or `'kwargs'` for starred parameters); `None` keeps all. An unknown name raises `KeyError` listing the parameters. |
+
+**Returns:** `pandas.DataFrame` (subclass `params_table`; filtering it gives a plain DataFrame) with one row per parameter in signature order and a `RangeIndex`: `parameter` (`*args`/`**kwargs` written with stars), `default` (the default object; `None` when required or starred), `required` (bool), then `sctidy`, `seurat_default` and `scanpy_default` for the routed functions (the value the profile fills in for the parameter left `None`; `None` where the profile sets nothing; `batch_combine` as filled when `batch_column` is given), and `description`. `attrs['function']` and `attrs['signature']` hold the name and signature.
+
+**Example:**
+
+```python
+from sctidy.function_params import params
+table = params('find_clusters', ['route', 'cluster_method'])   # same as st.find_clusters.params([...])
+```
+
 ### `sctidy.pipeline`
 
 Token-aware, standard-library-only compiler for the `>>>` pipeline syntax: `x >>> f(a)` becomes `f(x, a)`, or, when one argument is the bare placeholder `_`, `f(a, _)` receives `x` in that position. The right-hand side must be a call with parentheses; pipelines inside class bodies, nested `_` placeholders and scope-sensitive calls (`locals`, `vars`, `eval`, `exec`, `super`) are rejected with `SyntaxError`. Source code is trusted Python.

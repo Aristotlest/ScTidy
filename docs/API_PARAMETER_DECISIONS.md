@@ -844,6 +844,19 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   `find_all_markers(route='seurat')`; the SoupX quick clustering and `rerun_subclustering` already
   pass their flavor and call the Louvain port directly.
 
+### Slot-level sharing for non-inplace results (2026-12-10, user request)
+
+- Rule: the `_target` helpers of `scanpy_workflow`, `sc_snn_clustering` and `monocle3_preprocessing` (normalization, HVG, scaling, PCA, neighbours, clustering, UMAP, integration, trajectory and Monocle3 entry points) no longer deep-copy the input. With `inplace=False` the result shares the input's matrices (X, layers, obsm, varm, obsp, varp, raw.X; NumPy arrays and canonical CSR/CSC) as read-only aliases and copies obs, var, raw.var and uns. A step adds or replaces whole slots, so the input is unchanged and stays writable; an in-place write into a shared matrix of the result raises `ValueError: assignment destination is read-only`. `obj.copy()` / `AnnData.copy()` give writable matrices. Views, other matrix types and non-canonical sparse matrices are copied as before.
+- Why: deep copies dominated the memory and time of the main line. Measured on synthetic 50,000 cells x 1,000 genes (CSR, density 0.1), extra memory kept by a step vs the former deep copy: HVG 1.6 vs 135.7 MiB, scaling 382.6 vs 516.7 MiB, PCA 20.4 vs 536.2 MiB; peak extra memory of the PCA step 429 vs 924 MiB and of normalization 145 vs 221 MiB.
+- A copy-on-write AnnData (an AnnData subclass or view tracking writes) was considered and not taken: AnnData exposes the arrays directly, so a write through `result.X[...] = v` cannot be intercepted without wrapping every array type; read-only aliases make such writes fail loudly instead of silently changing the input.
+- Rule: do not write into the input's matrices in place while results that share them are in use; such a write is visible through those results.
+
+### `params`: parameter tables of every function and method (2026-12-10, user request)
+
+- Rule: new public `sctidy.function_params.params(function, parameter=None)`, exported as `st.params`. It returns one row per parameter (`parameter`, `default`, `required`, the value each workflow profile fills in for routed functions, `description` from the docstring). Every public function and public class method carries the same query as `function.params(parameter=None)`, so `st.find_clusters.params()`, `obj.run_pca.params('route')` and `df.f_filter.params()` work.
+- Name: `params` was chosen over `options`, `help` (shadows the builtin `help`) and `details` (vague). The workflow-dependent values that a former `options()` idea was meant to show are the profile columns of this table.
+- How: `import sctidy` puts a finder on `sys.meta_path` for `sctidy.*` source modules; after a module runs, its public functions and the public methods of its classes get a `params` attribute (a small callable bound to the function; bound methods forward function attributes). Modules keep their `SourceFileLoader`; a function with its own `params` attribute is left alone. Classes do not get the attribute (an instance would see it).
+
 ### `remove_ambient_rna` on a `sctidy_dict` (2026-12-08, user request)
 
 - Rule: `remove_ambient_rna(data, raw, ...)` (new module `sctidy.sc_ambient_workflow`, top-level `st.remove_ambient_rna`) replaces the helper defined in README quick start 3. It accepts one object or a `{sample_id: object}` mapping and processes every sample separately (one profile and one `rho` per sample), returning a `sctidy_dict` in input order. It only composes `estimate_ambient_profile`, `auto_estimate_ambient_contamination`, `correct_ambient_counts` and the quick clustering of the README (Seurat LogNormalize, 2000 Seurat HVGs, `max_value=10` scaling, 30 PCs, SNN, Louvain 0.5); the clean-room module is unchanged.

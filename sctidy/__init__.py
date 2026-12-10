@@ -58,6 +58,8 @@ _LAZY_EXPORTS = {
     'methods_text': 'sctidy.history',
     'tidy_records': 'sctidy.records',
     'summarize_cell_retention': 'sctidy.sc_qc_flags',
+    # Help
+    'params': 'sctidy.function_params',
 }
 
 __all__ = ['__version__', *_LAZY_EXPORTS]
@@ -85,5 +87,10 @@ def _register_pandas_methods():
     from sctidy._pandas_methods import register
     register()
 
+
+# ``function.params()`` on every public function and method of the sctidy submodules.
+from sctidy.function_params import _install as _install_params
+_install_params()
+del _install_params
 
 _register_pandas_methods()

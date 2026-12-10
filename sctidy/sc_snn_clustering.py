@@ -37,7 +37,7 @@ from scipy import sparse
 
 from sctidy import _seurat_louvain as _core
 from sctidy.sc_cell_cycle import _int, _object
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._api_utils import single_cell_only, cluster_column, cluster_collision_error
 from sctidy._api_utils import resolve_reduction, record_cluster_columns, SEURAT_CLUSTER_ALGORITHMS
 from sctidy._api_utils import graph_reduction, snn_graph_type
@@ -69,7 +69,7 @@ def _record(adata, operation, config):
 
 
 def _target(adata, inplace):
-    target = adata if inplace else adata.copy()
+    target = adata if inplace else _shared_copy(adata)   # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         target.obs = _copy_metadata(adata.obs)
