@@ -5,7 +5,8 @@ A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``{sample_id: path}`` dict, :meth:`sctidy_dict.load_samples`, and for a ``{sample_id: object}``
 dict, :meth:`sctidy_dict.write_h5ad` and
 :meth:`sctidy_dict.remove_doublets_scdblfinder`, :meth:`sctidy_dict.remove_ambient_rna`,
-:meth:`sctidy_dict.run_seurat_umap` and :meth:`sctidy_dict.tidy_records`.
+:meth:`sctidy_dict.run_seurat_umap`, :meth:`sctidy_dict.rerun_umap` and
+:meth:`sctidy_dict.tidy_records`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
@@ -495,27 +496,68 @@ class sctidy_dict(dict):
         --------
         >>> samples = samples.run_seurat_umap(reduction='pca', dims=30, random_seed=7)
         """
-        from sctidy._boundary import to_sctidy
         from sctidy.sc_snn_clustering import run_seurat_umap
-        from sctidy.sc_tidy_object import sctidy_object
-        import anndata
-        if not self:
-            raise ValueError('run_seurat_umap needs at least one sample')
-        wrong = [k for k, v in self.items() if not isinstance(v, (anndata.AnnData, sctidy_object))]
-        if wrong:
-            raise TypeError(f'run_seurat_umap needs AnnData or sctidy_object values; not for {wrong}')
-        options = dict(
+        return self._each_sample(run_seurat_umap, inplace, dict(
             reduction=reduction, dims=dims, n_neighbors=n_neighbors, n_components=n_components,
             metric=metric, n_epochs=n_epochs, learning_rate=learning_rate, min_dist=min_dist,
             spread=spread, set_op_mix_ratio=set_op_mix_ratio,
             local_connectivity=local_connectivity, repulsion_strength=repulsion_strength,
             negative_sample_rate=negative_sample_rate, a=a, b=b, random_seed=random_seed,
-            reduction_name=reduction_name, overwrite=overwrite)
+            reduction_name=reduction_name, overwrite=overwrite))
+
+    def rerun_umap(self, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None,
+                   spread=None, overwrite=False, inplace=False):
+        """rerun_umap on every sample of this ``{sample_id: object}`` dict.
+
+        Parameters
+        ----------
+        random_seed : default None
+            New integer seed; ``None`` keeps the recorded seed.
+        umap_key : default 'umap'
+            UMAP to recompute (``obsm['X_<umap_key>']``), without the ``X_`` prefix.
+        key_added : default None
+            Output name; ``None`` replaces ``umap_key``, another name keeps both layouts.
+        min_dist : default None
+            New UMAP ``min_dist``; ``None`` keeps the recorded value.
+        spread : default None
+            New UMAP ``spread``; ``None`` keeps the recorded value.
+        overwrite : default False
+            Bool; allow replacing an existing ``key_added`` output (replacing ``umap_key`` itself
+            needs no flag).
+        inplace : default False
+            Bool; write into the samples of this dict and return it.
+
+        Returns
+        -------
+        ``sctidy_dict`` ``{sample_id: sctidy_object}`` in the same order (this dict when
+        ``inplace=True``).
+
+        Examples
+        --------
+        >>> samples = samples.rerun_umap(random_seed=7)
+        """
+        from sctidy.sc_workflow import rerun_umap
+        return self._each_sample(rerun_umap, inplace, dict(
+            random_seed=random_seed, umap_key=umap_key, key_added=key_added, min_dist=min_dist,
+            spread=spread, overwrite=overwrite))
+
+    def _each_sample(self, function, inplace, options):
+        """``function`` on every AnnData/sctidy_object value; a sctidy_dict in the same order, or
+        this dict when ``inplace``."""
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_tidy_object import sctidy_object
+        import anndata
+        name = function.__name__
+        if not self:
+            raise ValueError(f'{name} needs at least one sample')
+        wrong = [k for k, v in self.items() if not isinstance(v, (anndata.AnnData, sctidy_object))]
+        if wrong:
+            raise TypeError(f'{name} needs AnnData or sctidy_object values; not for {wrong}')
         if inplace:
             for value in self.values():
-                run_seurat_umap(value, inplace=True, **options)
+                function(value, inplace=True, **options)
             return self
-        return to_sctidy({k: run_seurat_umap(v, **options) for k, v in self.items()})
+        return to_sctidy({k: function(v, **options) for k, v in self.items()})
 
     def run_samples_integration(self, *, source, batch_column='sample_id',
                                 mitochondrial_pattern='^MT-', variable_feature_count=2000,

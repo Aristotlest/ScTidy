@@ -13,6 +13,7 @@ not part of the workflow: remove doublets first with ``remove_doublets_scdblfind
 See docs/SAMPLE_INTEGRATION_WORKFLOW.md.
 """
 from collections.abc import Mapping, Sequence
+import inspect
 import numbers
 import re
 
@@ -27,7 +28,7 @@ from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writabl
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 from sctidy._boundary import sctidy_io
 
-__all__ = ['set_workflow', 'get_workflow', 'run_samples_integration', 'run_samples_clustering']
+__all__ = ['set_workflow', 'get_workflow', 'run_samples_integration', 'run_samples_clustering', 'rerun_umap']
 
 _SEED_MAX = 2 ** 31 - 1           # harmony_r and find_clusters(method='seurat') accept signed 32-bit seeds
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
@@ -875,3 +876,155 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
     if inplace:
         return _commit(data, adata, candidate, wrapped)
     return sctidy_object(candidate, validate=False) if wrapped else candidate
+
+
+# --- rerun_umap -------------------------------------------------------------------------------------
+
+#: Functions that write a UMAP and whose recorded arguments let rerun_umap repeat it.
+_UMAP_RERUNNABLE = ('run_seurat_umap', 'run_scanpy_umap', 'run_samples_clustering', 'rerun_umap')
+#: Functions that write a UMAP rerun_umap cannot repeat.
+_UMAP_OTHER_WRITERS = ('map_umap_to_monocle3', 'reduce_monocle3_dimension', 'run_subcluster_workflow',
+                       'run_scanpy_label_transfer')
+#: Functions that replace the embedding a Seurat-route UMAP is computed from.
+_REDUCTION_WRITERS = ('run_pca', 'run_harmony', 'run_seurat_integration', 'run_fastmnn',
+                      'run_samples_integration', 'run_sctransform')
+
+
+def _umap_writes(name, args, key):
+    """True when a recorded call of ``name`` with arguments ``args`` wrote ``obsm['X_<key>']``."""
+    if name == 'run_seurat_umap':
+        return args.get('reduction_name', 'umap') == key
+    if name == 'run_scanpy_umap':
+        return args.get('key_added', 'umap') == key
+    if name == 'run_samples_clustering':
+        return key == 'umap'
+    if name == 'rerun_umap':
+        return (args.get('key_added') or args.get('umap_key', 'umap')) == key
+    return key == 'umap' or key in {v for v in args.values() if isinstance(v, str)}
+
+
+def _umap_spec(adata, rows, key, before):
+    """(route, keyword arguments, index of the producing call) for the UMAP ``key``.
+
+    ``rows`` are (function, arguments) pairs of the history; only rows before ``before`` count.
+    """
+    for i in range(before - 1, -1, -1):
+        name, args = rows[i]
+        if name in _UMAP_OTHER_WRITERS and _umap_writes(name, args, key):
+            raise ValueError(f"obsm['X_{key}'] was last written by {name}, which rerun_umap cannot "
+                             'repeat; call run_seurat_umap or run_scanpy_umap with explicit arguments')
+        if name not in _UMAP_RERUNNABLE or not _umap_writes(name, args, key):
+            continue
+        if name == 'rerun_umap':
+            route, kwargs, origin = _umap_spec(adata, rows, args.get('umap_key', 'umap'), i)
+            kwargs = {**kwargs, **{k: args[k] for k in ('random_seed', 'min_dist', 'spread')
+                                   if args.get(k) is not None}}
+            return route, kwargs, origin
+        if name == 'run_samples_clustering':
+            config = adata.uns.get('sctidy', {}).get('workflows', {}).get('run_samples_clustering')
+            if not isinstance(config, Mapping) or 'umap_min_dist' not in config:
+                raise ValueError("the run_samples_clustering record (uns['sctidy']['workflows']) is "
+                                 'missing; call run_seurat_umap or run_scanpy_umap with explicit arguments')
+            if config.get('method') == 'scanpy':
+                return 'scanpy', dict(neighbors_key='neighbors', min_dist=config['umap_min_dist'],
+                                      spread=config['umap_spread'], n_components=2,
+                                      random_seed=config['random_seed']), i
+            return 'seurat', dict(reduction=args.get('reduction', 'pca_harmony'), dims=config['n_dims'],
+                                  n_neighbors=config['umap_n_neighbors'],
+                                  min_dist=config['umap_min_dist'], random_seed=config['random_seed']), i
+        if name == 'run_seurat_umap':
+            skip = ('reduction_name', 'overwrite', 'inplace')
+            return 'seurat', {k: v for k, v in args.items() if k not in skip}, i
+        skip = ('key_added', 'overwrite', 'inplace')
+        return 'scanpy', {k: v for k, v in args.items() if k not in skip}, i
+    raise ValueError(f"no recorded scTidy call wrote obsm['X_{key}'] (e.g. a UMAP imported with the "
+                     'object); call run_seurat_umap or run_scanpy_umap with explicit arguments')
+
+
+@sctidy_io(wrap='input')
+@single_threaded
+def rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None,
+               spread=None, overwrite=False, inplace=False):
+    """Recompute an existing UMAP from its recorded input and arguments, changing only the seed
+    (and optionally ``min_dist``/``spread``); graphs and cluster labels are not touched.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or sctidy_object with the UMAP and its analysis history.
+    random_seed : default None
+        New integer seed; ``None`` keeps the recorded seed.
+    umap_key : default 'umap'
+        UMAP to recompute (``obsm['X_<umap_key>']``), without the ``X_`` prefix.
+    key_added : default None
+        Output name; ``None`` replaces ``umap_key``, another name keeps both layouts.
+    min_dist : default None
+        New UMAP ``min_dist``; ``None`` keeps the recorded value.
+    spread : default None
+        New UMAP ``spread``; ``None`` keeps the recorded value.
+    overwrite : default False
+        Bool; allow replacing an existing ``key_added`` output (replacing ``umap_key`` itself needs
+        no flag).
+    inplace : default False
+        Bool; modify and return ``data``.
+
+    Returns
+    -------
+    Object of the input type with the recomputed UMAP and a record in
+    ``uns['sctidy']['workflows']['rerun_umap']`` (route, source call and the arguments used).
+
+    Examples
+    --------
+    >>> from sctidy.sc_workflow import rerun_umap
+    >>> adata = rerun_umap(adata, random_seed=7, key_added='umap_seed7')
+    """
+    from sctidy.history import get_history
+    for value, name in ((umap_key, 'umap_key'), (key_added, 'key_added')):
+        if value is None and name == 'key_added':
+            continue
+        if not isinstance(value, str) or not value or value.startswith('X_'):
+            raise ValueError(f"{name} must be a UMAP name without the 'X_' prefix "
+                             f"(e.g. 'umap'), not {value!r}")
+    if 'X_' + umap_key not in data.obsm:
+        raise ValueError(f"obsm['X_{umap_key}'] not found")
+    for value, name in ((overwrite, 'overwrite'), (inplace, 'inplace')):
+        if not isinstance(value, bool):
+            raise TypeError(f'{name} must be a bool')
+    history = get_history(data)
+    rows = [(str(r['function']).split('.')[-1],
+             {**(r['defaults'] if isinstance(r['defaults'], dict) else {}),
+              **(r['params'] if isinstance(r['params'], dict) else {})})
+            for _, r in history.iterrows()]
+    route, kwargs, origin = _umap_spec(data, rows, umap_key, len(rows))
+    later = [(name, args) for name, args in rows[origin + 1:]]
+    if route == 'seurat':
+        changed = [name for name, _ in later if name in _REDUCTION_WRITERS]
+        what = f"reduction '{kwargs.get('reduction')}'"
+    else:
+        changed = [name for name, args in later if name == 'build_neighbors' or (
+            name == 'run_samples_clustering' and args.get('method') == 'scanpy')]
+        what = f"graph '{kwargs.get('neighbors_key')}'"
+    if changed:
+        raise ValueError(f'the {what} may have changed since the UMAP was computed ({changed[0]} ran '
+                         'after it); call run_seurat_umap or run_scanpy_umap with explicit arguments')
+    kwargs.update({k: v for k, v in (('random_seed', random_seed), ('min_dist', min_dist),
+                                     ('spread', spread)) if v is not None})
+    output = umap_key if key_added is None else key_added
+    replace = overwrite or output == umap_key
+    if route == 'seurat':
+        from sctidy.sc_snn_clustering import run_seurat_umap as function
+        name = 'reduction_name'
+    else:
+        from sctidy.dimensionality import run_scanpy_umap as function
+        name = 'key_added'
+    # Recorded rows also carry the data summary; keep the keyword arguments of the UMAP call.
+    allowed = [p.name for p in inspect.signature(function).parameters.values()
+               if p.kind is inspect.Parameter.KEYWORD_ONLY
+               and p.name not in (name, 'overwrite', 'inplace')]
+    kwargs = {k: kwargs[k] for k in allowed if k in kwargs}
+    result = function(data, **kwargs, **{name: output}, overwrite=replace, inplace=inplace)
+    target = data if inplace else result
+    _record(target, 'rerun_umap', dict(route=route, umap_key=umap_key, key_added=output,
+                                       source=rows[origin][0],
+                                       arguments={k: v for k, v in kwargs.items() if v is not None}))
+    return target

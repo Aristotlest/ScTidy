@@ -53,6 +53,7 @@ _LAZY_EXPORTS = {
     'get_workflow': 'sctidy.sc_workflow',
     'run_samples_integration': 'sctidy.sc_workflow',
     'run_samples_clustering': 'sctidy.sc_workflow',
+    'rerun_umap': 'sctidy.sc_workflow',
     # Provenance
     'methods_text': 'sctidy.history',
     'tidy_records': 'sctidy.records',

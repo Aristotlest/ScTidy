@@ -1064,7 +1064,7 @@ Core methods:
 
 Analysis methods: each has the name of the function it delegates to, with the object as `data` (`obj.filter_qc(...)` is `filter_qc(obj, ...)`). The Seurat name of the corresponding R function is given in parentheses where it differs:
 - Input and QC: `check_sc_input`, `annotate_sc_features`, `calculate_qc`, `calculate_gene_qc`, `calculate_qc_metrics`, `preview_qc`, `filter_qc`, `flag_sc_qc`, `filter_flagged_cells`, `summarize_cell_retention`, `call_droplet_cells`, `run_scrublet`, `run_scdblfinder`, `remove_doublets`.
-- Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP), `run_seurat_umap` (RunUMAP).
+- Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP), `run_seurat_umap` (RunUMAP), `rerun_umap`.
 - Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_samples_clustering`, `build_neighbors(method='seurat')` (FindNeighbors SNN), `find_clusters(method='seurat')` (FindClusters), `run_subcluster_workflow`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
 - Markers and annotation: `find_all_markers` (FindAllMarkers), `annotate_cells_manual`, `summarize_celltype_qc`, `transfer_cell_labels`, `predict_cell_labels`, `find_transfer_anchors` (FindTransferAnchors), `apply_cell_label_prediction`, `calculate_gene_score_correlation`, `summarize_celltype_state_expression`, `summarize_state_expression`.
 - Sample handling: `split_by_sample`, `split_by_ident`, `rename_cells_to_barcode`, `remove_cell_prefix`.
@@ -3919,6 +3919,34 @@ Delegates to `sctidy.sc_snn_clustering.run_seurat_umap`.
 obj = obj.run_seurat_umap(reduction='pca_harmony', dims=30, random_seed=7, reduction_name='umap_seed7')
 ```
 
+##### `sctidy_object.rerun_umap`
+
+```python
+sctidy_object.rerun_umap(*, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
+```
+
+Recomputes an existing UMAP of this object from its recorded input and arguments with a new seed (or `min_dist`/`spread`); graphs and cluster labels are not touched. Works for UMAPs from either route of `run_samples_clustering`, from `run_seurat_umap` and from `run_scanpy_umap`.
+
+Delegates to `sctidy.sc_workflow.rerun_umap`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `random_seed` | `None` | New integer seed; `None` keeps the recorded seed. |
+| `umap_key` | `'umap'` | UMAP to recompute (`obsm['X_<umap_key>']`), without the `X_` prefix. |
+| `key_added` | `None` | Output name; `None` replaces `umap_key`, another name keeps both layouts. |
+| `min_dist` | `None` | New UMAP `min_dist`; `None` keeps the recorded value. |
+| `spread` | `None` | New UMAP `spread`; `None` keeps the recorded value. |
+| `overwrite` | `False` | Bool; allow replacing an existing `key_added` output (replacing `umap_key` itself needs no flag). |
+| `inplace` | `False` | Modify this object instead of returning a copy. |
+
+**Returns:** Object of the input type with the recomputed UMAP and a record in `uns['sctidy']['workflows']['rerun_umap']`.
+
+**Example:**
+
+```python
+obj = obj.rerun_umap(random_seed=7, key_added='umap_seed7')
+```
+
 ##### `sctidy_object.find_all_markers`
 
 ```python
@@ -4013,7 +4041,7 @@ Dict type for functions that return several named results; imports only the stan
 sctidy_dict(*args, **kwargs)
 ```
 
-A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `write_h5ad`, `remove_doublets_scdblfinder`, `remove_ambient_rna` and `run_seurat_umap`. scTidy functions that return several results return a `sctidy_dict`; inside it, AnnData values are `sctidy_object` and nested dicts are `sctidy_dict` as well. `results.type` is the class name `'sctidy_dict'` (read only). Also available as `sctidy.sctidy_dict`.
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `write_h5ad`, `remove_doublets_scdblfinder`, `remove_ambient_rna`, `run_seurat_umap` and `rerun_umap`. scTidy functions that return several results return a `sctidy_dict`; inside it, AnnData values are `sctidy_object` and nested dicts are `sctidy_dict` as well. `results.type` is the class name `'sctidy_dict'` (read only). Also available as `sctidy.sctidy_dict`.
 
 **Example:**
 
@@ -4270,6 +4298,34 @@ Delegates to `sctidy.sc_snn_clustering.run_seurat_umap`.
 
 ```python
 samples = samples.run_seurat_umap(reduction='pca', dims=30, random_seed=7)
+```
+
+##### `sctidy_dict.rerun_umap`
+
+```python
+sctidy_dict.rerun_umap(*, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
+```
+
+`rerun_umap` on every sample of a `{sample_id: object}` dict, each from its own history; cluster labels stay as they are. Values that are not AnnData or `sctidy_object` raise.
+
+Delegates to `sctidy.sc_workflow.rerun_umap`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `random_seed` | `None` | New integer seed; `None` keeps the recorded seed. |
+| `umap_key` | `'umap'` | UMAP to recompute (`obsm['X_<umap_key>']`), without the `X_` prefix. |
+| `key_added` | `None` | Output name; `None` replaces `umap_key`, another name keeps both layouts. |
+| `min_dist` | `None` | New UMAP `min_dist`; `None` keeps the recorded value. |
+| `spread` | `None` | New UMAP `spread`; `None` keeps the recorded value. |
+| `overwrite` | `False` | Bool; allow replacing an existing `key_added` output (replacing `umap_key` itself needs no flag). |
+| `inplace` | `False` | Bool; write into the samples of this dict and return it. |
+
+**Returns:** `sctidy_dict` `{sample_id: sctidy_object}` in the same order (this dict when `inplace=True`).
+
+**Example:**
+
+```python
+samples = samples.rerun_umap(random_seed=7)
 ```
 
 ##### `sctidy_dict.run_samples_integration`
@@ -7855,6 +7911,34 @@ Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of
 ```python
 from sctidy.sc_workflow import run_samples_clustering
 adata = run_samples_clustering(adata, method='seurat', reduction='pca_harmony', dims=30, default_resolution=0.5)
+```
+
+#### `rerun_umap`
+
+```python
+rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
+```
+
+Recomputes an existing UMAP without reclustering, for another layout of the same result. The call that wrote `obsm['X_<umap_key>']` is found in the analysis history (`run_samples_clustering` of either route, `run_seurat_umap`, `run_scanpy_umap` or an earlier `rerun_umap`) and repeated with its recorded arguments on the same input: the reduction for a Seurat-route UMAP (`run_seurat_umap`), the neighbour graph for a Scanpy-route UMAP (`run_scanpy_umap`). Only `random_seed` and, when given, `min_dist` and `spread` change; graphs and cluster labels are not touched. With the recorded values it reproduces the UMAP, and a new seed gives the UMAP `run_samples_clustering` would give with that seed. Raises when no recorded call wrote the UMAP (e.g. one imported with the object), when another function (`map_umap_to_monocle3`, `reduce_monocle3_dimension`, `run_subcluster_workflow`, `run_scanpy_label_transfer`) wrote it last, or when the reduction (Seurat route) or graph (Scanpy route) was rebuilt after it; call `run_seurat_umap` or `run_scanpy_umap` with explicit arguments then. Also available as `sctidy.rerun_umap`.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `data` | — | AnnData or sctidy_object with the UMAP and its analysis history. |
+| `random_seed` | `None` | New integer seed; `None` keeps the recorded seed. |
+| `umap_key` | `'umap'` | UMAP to recompute (`obsm['X_<umap_key>']`), without the `X_` prefix. |
+| `key_added` | `None` | Output name; `None` replaces `umap_key`, another name keeps both layouts. |
+| `min_dist` | `None` | New UMAP `min_dist`; `None` keeps the recorded value. |
+| `spread` | `None` | New UMAP `spread`; `None` keeps the recorded value. |
+| `overwrite` | `False` | Bool; allow replacing an existing `key_added` output (replacing `umap_key` itself needs no flag). |
+| `inplace` | `False` | Bool; modify and return `data`. |
+
+**Returns:** Object of the input type with the recomputed UMAP and a record in `uns['sctidy']['workflows']['rerun_umap']` (route, source call and the arguments used).
+
+**Example:**
+
+```python
+from sctidy.sc_workflow import rerun_umap
+adata = rerun_umap(adata, random_seed=7, key_added='umap_seed7')
 ```
 
 ### `sctidy.sc_subcluster`

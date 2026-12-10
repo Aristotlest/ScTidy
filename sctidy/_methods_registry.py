@@ -156,6 +156,8 @@ TEMPLATES = {
     'monocle3_clusters': ('Cells were clustered with a native port of Monocle3 cluster_cells', (), ()),
     'subcluster': ('Selected clusters were subclustered', ('scanpy',), ()),
     'umap': ('A UMAP embedding was computed', ('scanpy', 'umap-learn'), ()),
+    'umap_rerun': ('The UMAP embedding was recomputed from its recorded input and parameters, '
+                   'changing only the values listed', ('scanpy', 'umap-learn'), ()),
     'diffmap': ('A diffusion map was computed with a native port of Seurat RunDiffusionMap '
                 '(destiny DiffusionMap)', (), ('destiny',)),
     'harmony': ('The embedding was integrated across batches with Harmony (vendored harmonypy '
@@ -322,7 +324,8 @@ _MEMBERS = {
     'subcluster': ('find_subclusters', 'rerun_subclustering', 'run_subcluster_workflow',
                    'sctidy_object.run_subcluster_workflow'),
     'umap': ('run_scanpy_umap', 'run_seurat_umap', 'reduce_monocle3_dimension', 'sctidy_object.run_scanpy_umap',
-             'sctidy_object.reduce_monocle3_dimension'),
+             'sctidy_object.run_seurat_umap', 'sctidy_object.reduce_monocle3_dimension'),
+    'umap_rerun': ('rerun_umap', 'sctidy_object.rerun_umap'),
     'diffmap': ('run_diffusion_map',),
     'harmony': ('run_harmony', 'sctidy_object.run_harmony'),
     'seurat_integration': ('run_seurat_integration', 'sctidy_object.run_seurat_integration'),
@@ -428,6 +431,7 @@ KEY_PARAMETERS = {
     'monocle3_clusters': ('k', 'cluster_method', 'resolution', 'random_seed'),
     'subcluster': ('groups', 'resolutions', 'random_seed'),
     'umap': ('n_neighbors', 'min_dist', 'spread', 'n_components', 'metric', 'random_seed'),
+    'umap_rerun': ('random_seed', 'min_dist', 'spread'),
     'diffmap': ('n_comps', 'metric', 'random_seed'),
     'harmony': ('batch_column', 'reduction', 'theta', 'sigma', 'n_clusters', 'random_seed'),
     'seurat_integration': ('method', 'batch_column', 'reduction', 'dims', 'k_anchor', 'k_score',

@@ -99,6 +99,23 @@ result equals a direct `_run_clustering` call with the same arguments (tested). 
 route only and raise with `method='seurat'`; `cluster_method` names valid for one route only raise
 on the other route.
 
+## Another UMAP layout without reclustering
+
+`random_seed` of `run_samples_clustering` seeds the graph, the clustering and the UMAP together, so
+rerunning the workflow with another seed for a different UMAP layout can also change the cluster
+labels. `rerun_umap(data, random_seed=7)` (also `obj.rerun_umap(...)` and, per sample,
+`samples.rerun_umap(...)`) recomputes only the UMAP: it finds the call that wrote
+`obsm['X_<umap_key>']` in the analysis history (`run_samples_clustering` of either route,
+`run_seurat_umap`, `run_scanpy_umap` or an earlier `rerun_umap`) and repeats it on the same input
+(the reduction for the Seurat route, the scanpy neighbour graph for the Scanpy route) with the
+recorded arguments, changing only `random_seed` and, when given, `min_dist`/`spread`. Graphs and
+labels are not touched. With the recorded seed it reproduces the UMAP; with seed 7 it gives the
+UMAP that `run_samples_clustering(..., random_seed=7)` would give (tested for both routes).
+`key_added='umap_seed7'` keeps both layouts. It raises when no recorded call wrote the UMAP (for
+example one imported with a Seurat object), when another function wrote it last, or when the
+reduction or graph was rebuilt after it; `run_seurat_umap` or `run_scanpy_umap` with explicit
+arguments then apply.
+
 ## Records
 
 Both functions are non-mutating by default (`inplace=False`), return the input type, and record their

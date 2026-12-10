@@ -129,7 +129,7 @@ class sctidy_object:
     ``mark_low_expression``, ``select_highly_variable`` (FindVariableFeatures), ``scale_data``
     (ScaleData), ``run_sctransform`` (SCTransform), ``add_module_score`` (AddModuleScore),
     ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``run_scanpy_umap`` (RunUMAP),
-    ``run_seurat_umap`` (RunUMAP).
+    ``run_seurat_umap`` (RunUMAP), ``rerun_umap``.
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
     (IntegrateLayers), ``run_samples_clustering``, ``build_neighbors`` (FindNeighbors; Scanpy or
@@ -4542,6 +4542,45 @@ class sctidy_object:
             repulsion_strength=repulsion_strength, negative_sample_rate=negative_sample_rate,
             a=a, b=b, random_seed=random_seed, reduction_name=reduction_name,
             overwrite=overwrite, inplace=inplace)
+        return self if inplace else result
+
+    @single_threaded
+    def rerun_umap(self, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None,
+                   spread=None, overwrite=False, inplace=False):
+        """Recompute an existing UMAP from its recorded input and arguments with a new seed.
+
+        Method form of ``sctidy.sc_workflow.rerun_umap`` applied to this object.
+
+        Parameters
+        ----------
+        random_seed : default None
+            New integer seed; ``None`` keeps the recorded seed.
+        umap_key : default 'umap'
+            UMAP to recompute (``obsm['X_<umap_key>']``), without the ``X_`` prefix.
+        key_added : default None
+            Output name; ``None`` replaces ``umap_key``, another name keeps both layouts.
+        min_dist : default None
+            New UMAP ``min_dist``; ``None`` keeps the recorded value.
+        spread : default None
+            New UMAP ``spread``; ``None`` keeps the recorded value.
+        overwrite : default False
+            Bool; allow replacing an existing ``key_added`` output (replacing ``umap_key`` itself
+            needs no flag).
+        inplace : default False
+            Modify this object instead of returning a copy.
+
+        Returns
+        -------
+        Object of the input type with the recomputed UMAP and a record in
+        ``uns['sctidy']['workflows']['rerun_umap']``.
+
+        Examples
+        --------
+        >>> obj = obj.rerun_umap(random_seed=7, key_added='umap_seed7')
+        """
+        from sctidy.sc_workflow import rerun_umap
+        result = rerun_umap(self, random_seed=random_seed, umap_key=umap_key, key_added=key_added,
+                            min_dist=min_dist, spread=spread, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
