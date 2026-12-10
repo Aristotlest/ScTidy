@@ -12,7 +12,9 @@ Fixed before results were read. Criterion A items (VALIDATION.md rows; D3_CONTRA
      corrected counts max abs <= 1 (only when both runs exported them: seed 1).
   Observed maxima are reported alongside each pass/fail.
 Diagnostics (not criterion A):
-  C2 SNN/Louvain port on R's PCA embedding vs R nn.method = 'rann' labels (all resolutions; exact expected);
+  C2 SNN/Louvain port (workflow 'seurat_default') on R's PCA embedding: exact kNN vs R nn.method = 'rann' labels
+     ('C2_snn_on_R_pca_vs_R_rann') and Annoy kNN (default) vs R's default labels ('C2_annoy_snn_on_R_pca_vs_R_main');
+     all resolutions, identical labels expected;
   R1 RCTD deterministic intermediates: cell-type order, regression / bulk gene lists (exact), platform-corrected
      profiles (max abs / rel).
 """
@@ -120,14 +122,18 @@ def main(R, P, OUT):
     rsp = pd.read_csv(R / 'spots.csv', index_col='spot')
     g = ad.AnnData(np.zeros((len(pca), 1)), obs=pd.DataFrame(index=pca.index))
     g.obsm['X_pca'] = pca.to_numpy()
-    g = build_neighbors(g, method='seurat', reduction='pca', dims=30, n_neighbors=20)
-    g = find_clusters(g, method='seurat', resolutions=RES, random_seed=seed)
-    c2 = {}
-    for r in RES:
-        x = g.obs[f'seurat_louvain_res_{str(r).replace(".", "_")}'].astype(str).to_numpy()
-        y = rsp.loc[pca.index, f'rann_snn_res.{r}'].astype(str).to_numpy()
-        c2[str(r)] = dict(labels_identical=bool((x == y).all()), n_diff=int((x != y).sum()))
-    out['C2_snn_on_R_pca_vs_R_rann'] = c2
+    from sctidy.sc_workflow import set_workflow
+    g = set_workflow(g, 'seurat_default')
+    for key, nn, rpre in (('C2_snn_on_R_pca_vs_R_rann', 'rann', 'rann_snn_res.'),
+                          ('C2_annoy_snn_on_R_pca_vs_R_main', 'annoy', 'SCT_snn_res.')):
+        k = build_neighbors(g, reduction='pca', dims=30, n_neighbors=20, nn_method=nn)
+        k = find_clusters(k, resolutions=RES, random_seed=seed)
+        c2 = {}
+        for r in RES:
+            x = k.obs[f'seurat_louvain_res_{str(r).replace(".", "_")}'].astype(str).to_numpy()
+            y = rsp.loc[pca.index, f'{rpre}{r}'].astype(str).to_numpy()
+            c2[str(r)] = dict(labels_identical=bool((x == y).all()), n_diff=int((x != y).sum()))
+        out[key] = c2
 
     # R1: RCTD deterministic intermediates
     rtypes = lines(R / 'rctd_cell_types.txt')

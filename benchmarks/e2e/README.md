@@ -32,7 +32,9 @@ come from. The only changes made when the scripts were copied here are:
 The R side runs the user's R workflow scripts without changes (`run_seurat_integration()`:
 scDblFinder, LogNormalize, vst, ScaleData, RunPCA, plus HarmonyIntegration for D2; `run_seurat_clustering()`:
 FindNeighbors with Annoy, Louvain at resolutions 0.1-0.9). It then runs FindAllMarkers at resolution 0.5. The
-scTidy side runs the same steps with scTidy, one seed per call.
+scTidy side runs the same steps with scTidy, one seed per call, under `set_workflow('seurat_default')` (Annoy
+neighbours and Louvain, as the R default); since 0.5.0 it also clusters an exact-kNN graph
+(`build_neighbors(nn_method='rann')`, columns `rann_res_*` in `cells.csv`) for comparison with `R_rann`.
 
 - **R reference set** (15 labelings): the user workflow `R_main` (irlba PCA, Annoy kNN), the exact-kNN variant
   `R_rann` (`nn.method = 'rann'`) and the exact-PCA variant `R_exactpca` (`RunPCA(approx = FALSE)`), each with
@@ -49,9 +51,10 @@ scTidy side runs the same steps with scTidy, one seed per call.
 - Report only: NMI, Py vs all 15 R labelings, doublet-call agreement, PCA subspace, kNN overlap, free-run marker
   overlap and resources. D2 also reports ARI against the published Kang cell types.
 - D2 has two scTidy versions. v1 (`d2_full_py.py`, `d2_stageA.py`) is the first run, which did not meet
-  criterion B. v2 (`d2_full_py_v2.py`, `d2_stageA_v2.py`) adds the opt-in Seurat-exact options
-  `normalize_log1p(flavor='seurat')` and `select_highly_variable(batch_combine='seurat')`, which were introduced
-  after the v1 Stage A diagnosis. Both R sides use the same v1 R runs. `d2_diag_hvg_ties.R` and
+  criterion B. v2 (`d2_full_py_v2.py`, `d2_stageA_v2.py`) uses the Seurat LogNormalize port and the Seurat
+  per-sample feature consensus (`select_highly_variable(batch_combine='seurat')`), which were introduced after the
+  v1 Stage A diagnosis; since 0.5.0 both follow `set_workflow('seurat_default')` (Seurat route) and Harmony runs
+  with `backend='harmony_r'`. Both R sides use the same v1 R runs. `d2_diag_hvg_ties.R` and
   `d2_diag_ties.R` are the tie diagnostics behind that diagnosis.
 
 ### D3 Visium (SCTransform, clustering, RCTD)

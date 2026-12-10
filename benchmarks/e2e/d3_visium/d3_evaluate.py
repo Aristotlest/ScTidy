@@ -147,6 +147,7 @@ def main(D, prefix):
                                           for kk, vv in j['A1_sctransform'].items()},
                                      scale_sha256=j['scale_sha256'],
                                      C2_identical_all_res=all(v['labels_identical'] for v in j['C2_snn_on_R_pca_vs_R_rann'].values()),
+                                     C2_annoy_identical_all_res=all(v['labels_identical'] for v in j['C2_annoy_snn_on_R_pca_vs_R_main'].values()) if 'C2_annoy_snn_on_R_pca_vs_R_main' in j else None,
                                      R1=j['R1_rctd_intermediates']) for k, j in sa.items()}
 
     per_res = {}

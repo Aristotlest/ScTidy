@@ -118,6 +118,7 @@ def stage_a_verdicts(D):
                          C_max_rel_p_val=c1['max_rel_p_val'], C_max_rel_p_val_adj=c1['max_rel_p_val_adj'],
                          C_max_rel_avg_log2FC=c1['max_rel_avg_log2FC'], C_n_R=c1['n_R'], C_n_py=c1['n_py'],
                          C2_snn_on_R_pca_identical_all_res=all(v['labels_identical'] for v in j['C2_snn_on_R_pca'].values()),
+                         C2_annoy_snn_on_R_pca_identical_all_res=all(v['labels_identical'] for v in j['C2_annoy_snn_on_R_pca'].values()) if 'C2_annoy_snn_on_R_pca' in j else None,
                          C3_pca_cancor30=j['C3_pca_cancor30']))
     crit_a = all(v[k] for v in out.values() for k in ('A0_input_sets', 'A2_lognormalize_bitwise', 'A3_vst_rtol1e9',
                                                        'A3_hvg_set_exact', 'A4_scaledata_atol1e10'))

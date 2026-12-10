@@ -84,10 +84,10 @@ def main(dataset, D, OUT, SEED, CELLS):
         tm['harmony'] = time.time() - t
         basis = 'X_harmony'
 
-    # Gaussian-kernel kNN on 30 components (exact search, as in scTidy) and Leiden at the nine
-    # resolutions of the scTidy route. Exact kNN also avoids scanpy 1.11.3's sparse-kNN path,
-    # which fails on scipy 1.18 for large inputs. The modularity algorithm differs (Leiden here,
-    # Louvain in scTidy), so the clustering stage is a route-level comparison.
+    # Gaussian-kernel kNN on 30 components (exact search) and Leiden at the nine resolutions of the
+    # scTidy route. Exact kNN avoids scanpy 1.11.3's sparse-kNN path, which fails on scipy 1.18 for
+    # large inputs. The neighbour search (Annoy in scTidy's Seurat route) and the modularity algorithm
+    # (Louvain in the 'seurat_default' workflow) differ, so the clustering stage is a route-level comparison.
     t = time.time()
     sc.pp.neighbors(a, n_neighbors=20, n_pcs=30, use_rep=basis, random_state=SEED,
                     transformer='sklearn', method='gauss')

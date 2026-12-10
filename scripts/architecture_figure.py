@@ -105,23 +105,26 @@ CHAIN = [
     ('obj = (st.find_sample_paths("data", platform=p)', None, None, None, 'code'),
     ('       .load_samples(platform=p)', '1',
      ['Read10X,', 'CreateSeuratObject', 'per sample:', '{sample_id: object}'], SHARED, 'step'),
+    ('       .set_workflow("sctidy")', 'route',
+     ['"sctidy" (default):', 'Leiden clustering;', '"seurat_default":', 'Louvain, as Seurat'],
+     ['"scanpy_default"'], 'route'),
     ('       .remove_doublets_scdblfinder()', '2', ['scDblFinder,', 'per sample'], SHARED, 'step'),
     ('       .run_qc_report()["obj_filtered"]', '3', ['MAD outlier QC,', 'per sample'], SHARED, 'step'),
     ('       .remove_ambient_rna(raw)', 'opt', ['SoupX (optional line)'], SHARED, 'optional'),
     ('       .run_samples_integration(source="layer:counts")', '4–8',
      ['merge,', 'NormalizeData,', 'FindVariableFeatures,', 'ScaleData, RunPCA,', 'RunHarmony'],
-     ['shared (one call,', 'Seurat-style', 'preprocessing + Harmony)'], 'step'),
-    ('       .run_samples_clustering(route="seurat"))', '9–11',
-     ['FindNeighbors,', 'FindClusters,', 'RunUMAP'],
-     ['method="scanpy": scanpy', 'neighbors, Leiden, UMAP'], 'step'),
-    ('cl = "seurat_louvain_res_0_5"', None, None, ['cl = "scanpy_leiden_res_0_5"'], 'code'),
+     ['merge, normalize_total,', 'log1p, dispersion HVG,', 'scale; PCA, Harmony'], 'step'),
+    ('       .run_samples_clustering())', '9–11',
+     ['FindNeighbors,', 'FindClusters (Leiden),', 'RunUMAP'],
+     ['scanpy neighbors,', 'Leiden, UMAP'], 'step'),
+    ('cl = obj.idents.name   # labels at resolution 0.5', None, None, None, 'code'),
     ('obj.find_all_markers(source="layer:lognorm", groupby=cl)', '12', ['FindAllMarkers'],
-     ['method="scanpy":', 'rank_genes_groups'], 'step'),
+     ['rank_genes_groups'], 'step'),
     ('obj.prepare_umap(cell_type_column=cl).plot_umap()', 'plot', ['DimPlot'], SHARED, 'plot'),
     ('obj.methods_text()', '13', ['Methods paragraph', 'of all calls'], SHARED, 'step'),
 ]
 # route cells drawn in monospace (code strings)
-ROUTE_MONO = {'cl = "scanpy_leiden_res_0_5"'}
+ROUTE_MONO = {'"sctidy" (default):', '"seurat_default":', '"scanpy_default"'}
 
 DOWN_TITLE = 'Downstream analyses of obj (methods or functions)'
 DOWNSTREAM = [
@@ -434,7 +437,7 @@ def draw_chain(path):
     cx0 = wx0
     bx0 = cx0 + code_w + 0.05
     sx0 = bx0 + badge_w + 0.07
-    seu_need = max(tw(s) for r in CHAIN if r[2] for s in r[2])
+    seu_need = max(tw(s, family=MONO if s in ROUTE_MONO else None) for r in CHAIN if r[2] for s in r[2])
     seu_need = max(seu_need, tw('Seurat route (default)', fontweight='bold'))
     px0 = sx0 + seu_need + 0.10
     pan_need = max(tw(s, family=MONO if s in ROUTE_MONO else None) for r in CHAIN if r[3] for s in r[3])

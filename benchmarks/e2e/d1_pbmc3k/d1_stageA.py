@@ -10,8 +10,10 @@ Template: d2_stageA_v2.py, single sample (no consensus step). Given the cells R 
   A4 ScaleData (regress pct_mt, scale.max 10) on R's HVGs, all retained cells (atol 1e-10).
 Conditional analyses (inputs fixed to R's):
   C1 FindAllMarkers port on R's resolution-0.5 labels vs R FindAllMarkers (criterion C, rtol 1e-12);
-  C2 SNN/Louvain port on R's PCA embedding vs R nn.method = 'rann' clusters (exact; diagnostic);
-  C3 PCA (ARPACK) on scTidy scale.data vs R irlba / prcomp PCA: mean canonical correlation, 30 PCs (diagnostic).
+  C2 SNN/Louvain port on R's PCA embedding: exact kNN (nn_method='rann') vs R nn.method = 'rann' clusters
+     ('C2_snn_on_R_pca') and Annoy kNN (default) vs R's default clusters ('C2_annoy_snn_on_R_pca'); diagnostic;
+scTidy 0.5.0 API: every object is set to the workflow 'seurat_default' (Seurat route, Seurat defaults).
+  C3 PCA (Seurat route) on scTidy scale.data vs R irlba / prcomp PCA: mean canonical correlation, 30 PCs (diagnostic).
 """
 import sys
 from pathlib import Path
@@ -40,6 +42,7 @@ def cancor_mean(x, y, k=30):
 
 def main(D, R, OUT):
     from d1_full_py import read_input
+    from sctidy.sc_workflow import set_workflow
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
@@ -49,7 +52,7 @@ def main(D, R, OUT):
     out = {}
     seed = int([l for l in (R / 'r_session.txt').read_text().splitlines() if l.startswith('seed ')][0].split()[1])
     rc = pd.read_csv(R / 'cells.csv', index_col='cell', float_precision='round_trip')
-    a = read_input(D)
+    a = set_workflow(read_input(D), 'seurat_default')
     r_cells = (R / 'input_cells.txt').read_text().split(); r_feat = (R / 'input_features.txt').read_text().split()
     out['A0_input_sets'] = dict(cells_equal=list(a.obs_names) == r_cells, features_equal=list(a.var_names) == r_feat,
                                 n_cells=int(a.n_obs), n_features=int(a.n_vars))
@@ -62,7 +65,7 @@ def main(D, R, OUT):
                             bitwise_equal=bool((a.obs['pct_mt'].to_numpy(float) == rc['pct_mt'].to_numpy(float)).all()),
                             all_zero_in_R=bool((rc['pct_mt'] == 0).all()))
 
-    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm', flavor='seurat')
+    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm')
     sc_cells = (R / 'stageA_cells.txt').read_text().split()
     rd = pd.read_csv(R / 'stageA_data.csv', dtype={'value': float}, float_precision='round_trip')
     sub = a[sc_cells].layers['lognorm'].tocoo()
@@ -79,7 +82,7 @@ def main(D, R, OUT):
     hvf = pd.read_csv(R / 'hvf.csv', index_col=0, float_precision='round_trip')
     col = [c for c in hvf.columns if c.endswith('variance.standardized')]
     assert len(col) == 1, list(hvf.columns)
-    b = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000)
+    b = select_highly_variable(a, source='layer:counts', n_top_genes=2000)
     rv = hvf.loc[b.var_names, col[0]].to_numpy(); pv = b.var['variances_norm'].to_numpy()
     ok = np.isfinite(rv) & np.isfinite(pv)
     r_hvg = (R / 'hvg.txt').read_text().split()
@@ -95,7 +98,7 @@ def main(D, R, OUT):
                          R_var_std_at_2000_2001=[float(rs_sorted[1999]), float(rs_sorted[2000])])
 
     a.var['r_hvg'] = a.var_names.isin(r_hvg)
-    a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
+    a = scale_data(a, source='layer:lognorm', layer='scaled', vars_to_regress=['pct_mt'],
                    max_value=10, mask_var='r_hvg', allow_dense=True, max_dense_bytes=8_000_000_000)
     rs = pd.read_csv(R / 'stageA_scale.csv', index_col=0)
     rs.columns = [c.strip() for c in rs.columns]
@@ -130,15 +133,17 @@ def main(D, R, OUT):
     h = pd.read_csv(R / 'pca.csv', index_col=0, float_precision='round_trip').loc[rc.index]
     c = ad.AnnData(np.zeros((h.shape[0], 1), np.float32), obs=pd.DataFrame(index=h.index))
     c.obsm['X_pca'] = h.to_numpy()
-    c = build_neighbors(c, method='seurat', reduction='pca', dims=30, n_neighbors=20)
-    c = find_clusters(c, method='seurat', resolutions=RES, random_seed=seed)
+    c = set_workflow(c, 'seurat_default')
     from sklearn.metrics import adjusted_rand_score as ari
-    c2 = {}
-    for r in RES:
-        p = c.obs[f'seurat_louvain_res_{str(r).replace(".", "_")}'].astype(int).to_numpy()
-        q = rc[f'rann_snn_res.{r}'].astype(int).to_numpy()
-        c2[str(r)] = dict(labels_identical=bool((p == q).all()), ari=float(ari(p, q)))
-    out['C2_snn_on_R_pca'] = c2
+    for key, nn, rpre in (('C2_snn_on_R_pca', 'rann', 'rann_snn_res.'), ('C2_annoy_snn_on_R_pca', 'annoy', 'RNA_snn_res.')):
+        g = build_neighbors(c, reduction='pca', dims=30, n_neighbors=20, nn_method=nn)
+        g = find_clusters(g, resolutions=RES, random_seed=seed)
+        c2 = {}
+        for r in RES:
+            p = g.obs[f'seurat_louvain_res_{str(r).replace(".", "_")}'].astype(int).to_numpy()
+            q = rc[f'{rpre}{r}'].astype(int).to_numpy()
+            c2[str(r)] = dict(labels_identical=bool((p == q).all()), ari=float(ari(p, q)))
+        out[key] = c2
 
     # C3: PCA subspace.
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='r_hvg', key_added='pca', random_seed=seed)

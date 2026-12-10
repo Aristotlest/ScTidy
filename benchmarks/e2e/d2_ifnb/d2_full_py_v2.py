@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""D2 full route v2 (post-fix), scTidy side. Identical to d2_full_py.py (v1) except two opt-in Seurat-exact
-options added after the v1 Stage A diagnosis: normalize_log1p(flavor='seurat') and
-select_highly_variable(batch_combine='seurat'); presto p-values below 1e-308 are no longer flushed to 0.
-v1 results are kept unchanged in d2_full/.
+"""D2 full route v2, scTidy side: the Python counterpart of d2_full_r.R, one seed per call.
 
-Original v1 description: the Python counterpart of d2_full_r.R, one seed per call.
+v2 differs from d2_full_py.py (v1, results kept in d2_full/) by the Seurat feature consensus
+(select_highly_variable(batch_combine='seurat')). scTidy 0.5.0 API: set_workflow('seurat_default') once, so
+every routed call takes the Seurat route with Seurat's defaults (Annoy SNN graph, Louvain), and Harmony runs
+with backend='harmony_r', as run_samples_integration does.
 
 usage: python -I -B d2_full_py_v2.py DATA_DIR OUT_DIR SEED R_RUN_DIR
 Input construction matches d2_full_r.R (demuxlet singlets; Seurat CreateSeuratObject filter
@@ -12,15 +12,18 @@ min.features=200 then min.cells=3); the resulting cell/feature sets are asserted
 run's input_*.txt (R_RUN_DIR, any seed). Then, per the user's workflow:
 scDblFinder port per sample (n_components=50, min_cells=100) -> remove doublets -> pct_mt (^MT-)
 -> LogNormalize (1e4) -> vst HVG 2000 per sample + consensus (seurat_v3, batch_column=sample)
--> Seurat ScaleData regressing pct_mt (scale.max 10) -> PCA 50 -> harmonypy with the Seurat
+-> Seurat ScaleData regressing pct_mt (scale.max 10) -> PCA 50 -> R harmony port with the Seurat
 HarmonyIntegration settings (lambda 1, max.iter.cluster 20, epsilon.cluster 1e-5, epsilon.harmony 0.01)
--> Seurat SNN (harmony dims 1:30, k=20, exact kNN) -> Louvain 0.1-0.9 -> FindAllMarkers port at 0.5
-with find_all_cluster_markers.R defaults.
+-> Seurat SNN (harmony dims 1:30, k=20, Annoy kNN) -> Louvain 0.1-0.9 -> FindAllMarkers port at 0.5
+with find_all_cluster_markers.R defaults. Variant, as R's nn.method = 'rann' run: exact-kNN SNN graph
+(nn_method='rann') and Louvain on the same Harmony embedding (columns rann_res_*; timed as
+'clustering_rann', which total_after_imports excludes).
+sha256 of every sctidy/*.py file and the git state are recorded before and after the run.
 """
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # repository checkout (sctidy is not installed); -I drops PYTHONPATH
-import gzip, json, resource, time
+import gzip, hashlib, json, resource, time
 from pathlib import Path
 import anndata as ad
 import numpy as np
@@ -74,7 +77,22 @@ def read_input(D):
     return a
 
 
+REPO = Path(__file__).resolve().parents[3]
+
+
+def sctidy_fingerprint():
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in sorted((REPO / 'sctidy').glob('*.py'))}
+
+
+def git_state():
+    import subprocess
+    run = lambda *a: subprocess.run(['git', '-C', str(REPO), *a], capture_output=True, text=True).stdout.strip()
+    return dict(commit=run('rev-parse', 'HEAD'), dirty_sctidy=bool(run('status', '--porcelain', '--', 'sctidy')))
+
+
 def main(D, OUT, SEED, RDIR):
+    fp_start, git = sctidy_fingerprint(), git_state()
+    from sctidy.sc_workflow import set_workflow
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
@@ -83,8 +101,9 @@ def main(D, OUT, SEED, RDIR):
     from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.sc_markers import find_all_markers
     OUT.mkdir(parents=True, exist_ok=False)
-    tm = {}; t = time.time()
+    tm = {}; t0 = t = time.time()
     a = read_input(D)
+    a = set_workflow(a, 'seurat_default')
     r_cells = (RDIR / 'input_cells.txt').read_text().split(); r_feat = (RDIR / 'input_features.txt').read_text().split()
     input_check = dict(cells_equal=list(a.obs_names) == r_cells, features_equal=list(a.var_names) == r_feat,
                        n_cells=a.n_obs, n_features=a.n_vars)
@@ -99,13 +118,13 @@ def main(D, OUT, SEED, RDIR):
 
     t = time.time()
     a = add_qc_metrics(a, source='layer:counts', species='human')
-    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm', flavor='seurat')
-    a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample',
+    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm')
+    a = select_highly_variable(a, source='layer:counts', n_top_genes=2000, batch_column='sample',
                                batch_combine='seurat')
     hvg_mask = a.var['highly_variable'].to_numpy()
     order = a.var.loc[hvg_mask].sort_values(['highly_variable_nbatches', 'highly_variable_rank'],
                                             ascending=[False, True]).index
-    a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
+    a = scale_data(a, source='layer:lognorm', layer='scaled', vars_to_regress=['pct_mt'],
                    max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_bytes=8_000_000_000)
     tm['normalize_hvg_scale'] = time.time() - t
     t = time.time()
@@ -113,17 +132,22 @@ def main(D, OUT, SEED, RDIR):
     tm['pca'] = time.time() - t
     t = time.time()
     a = run_harmony(a, batch_column='sample', reduction='pca', key_added='X_harmony', random_seed=SEED,
-                    lamb=1.0, max_iter_kmeans=20, epsilon_cluster=1e-5, epsilon_harmony=0.01)
+                    lamb=1.0, max_iter_kmeans=20, epsilon_cluster=1e-5, epsilon_harmony=0.01, backend='harmony_r')
     tm['harmony'] = time.time() - t
     t = time.time()
-    a = build_neighbors(a, method='seurat', reduction='harmony', dims=30, n_neighbors=20)
-    a = find_clusters(a, method='seurat', resolutions=RES, random_seed=SEED)
+    a = build_neighbors(a, reduction='harmony', dims=30, n_neighbors=20)
+    a = find_clusters(a, resolutions=RES, random_seed=SEED)
     tm['clustering'] = time.time() - t
+    t = time.time()
+    a = build_neighbors(a, reduction='harmony', dims=30, n_neighbors=20, nn_method='rann', key_added='rann_snn')
+    a = find_clusters(a, graph_key='rann_snn', cluster_prefix='rann', resolutions=RES, random_seed=SEED)
+    tm['clustering_rann'] = time.time() - t
     cl_cols = {f'res_{r}': f'seurat_louvain_res_{str(r).replace(".", "_")}' for r in RES}
     t = time.time()
     mk = find_all_markers(a, source='layer:lognorm', groupby=cl_cols['res_0.5'], logfc_threshold=0.1, min_pct=0.1,
                           only_pos=True, max_cells_per_ident=2000, random_seed=42)
     tm['markers'] = time.time() - t
+    tm['total_after_imports'] = time.time() - t0 - tm['clustering_rann']  # the route without the rann variant
 
     hvg = [g for g in order]
     (OUT / 'hvg.txt').write_text('\n'.join(hvg) + '\n')
@@ -134,6 +158,8 @@ def main(D, OUT, SEED, RDIR):
     cells = a.obs[['sample', 'stim', 'cell_type', 'pct_mt', 'scDblFinder_score']].copy()
     for k, c in cl_cols.items():
         cells[k] = a.obs[c].astype(str)
+    for k, c in cl_cols.items():
+        cells['rann_' + k] = a.obs['rann_' + c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
     # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
@@ -141,11 +167,15 @@ def main(D, OUT, SEED, RDIR):
     mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
     mk.to_csv(OUT / 'markers_res0.5.csv', index=False)
     peak_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
-    import sctidy, harmonypy, scanpy
-    json.dump(dict(route='v2 (flavor=seurat, batch_combine=seurat)', seed=SEED, input_check=input_check, cells_retained=int(a.n_obs),
+    import sctidy, scanpy
+    fp_end = sctidy_fingerprint()
+    json.dump(dict(route="v2, scTidy 0.5.0, workflow 'seurat_default', batch_combine='seurat', Harmony backend harmony_r",
+                   seed=SEED, sctidy_version=sctidy.__version__, git=git, git_end=git_state(),
+                   workflow=a.uns['sctidy']['defaults']['workflow'], input_check=input_check, cells_retained=int(a.n_obs),
                    doublets_called=int((dbl['scDblFinder_class'] == 'doublet').sum()),
-                   seconds={k: round(v, 1) for k, v in tm.items()}, peak_rss_gb=round(peak_gb, 2),
-                   versions=dict(harmonypy=getattr(harmonypy, '__version__', 'unknown'), scanpy=scanpy.__version__,
+                   seconds={k: round(v, 2) for k, v in tm.items()}, peak_rss_gb=round(peak_gb, 3),
+                   sctidy_module_sha256_16=fp_start, sctidy_modules_unchanged_during_run=fp_start == fp_end,
+                   versions=dict(python=sys.version.split()[0], scanpy=scanpy.__version__,
                                  anndata=ad.__version__, numpy=np.__version__)),
               open(OUT / 'py_session.json', 'x'), indent=1)
     print('Py done seed', SEED, a.n_obs, 'cells')

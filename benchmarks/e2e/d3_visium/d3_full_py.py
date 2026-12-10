@@ -7,8 +7,12 @@ Mirrors d3_full_r.R with public scTidy functions:
     Read10X_h5(use.names = TRUE) names: make.unique(features/name), '_' -> '-');
   sc_sctransform.run_sctransform(source = 'layer:counts', library_column = 'library_id') with all defaults
     (Seurat 6.0.1 SCTransform(vst.flavor = 'v2'));
+  scTidy 0.5.0 API: set_workflow('seurat_default') on the object holding the SCT scale.data, so the routed calls
+  take the Seurat route with Seurat's defaults;
   dimensionality.run_pca(n_comps = 50, random_seed = SEED) on the SCT scale.data (variable features), as RunPCA(assay='SCT');
-  sc_snn_clustering.build_neighbors(reduction = 'pca', method='seurat', n_dims = 30, k_param = 20) + find_clusters(0.1-0.9, method='seurat', SEED);
+  dimensionality.build_neighbors(reduction = 'pca', dims = 30, n_neighbors = 20; Annoy kNN) + find_clusters(0.1-0.9, SEED;
+    Louvain); variant, as R's nn.method = 'rann' run: exact-kNN SNN graph (nn_method='rann') and Louvain on the same
+    PCA (columns rann_res_*; timed as 'clustering_rann', which total_after_imports excludes);
   spatial_deconvolution.run_rctd(mode = 'doublet', random_seed = SEED; other values = run_rctd.R / create.RCTD defaults)
     with the d3_build_reference.py reference (cell_subclass).
 --full-diag additionally runs run_rctd(mode = 'full') (report-only diagnostic for R's doublet-mode 'weights', which hold
@@ -58,6 +62,13 @@ def imported_sctidy_modules():
                   if k.startswith('sctidy') and getattr(m, '__file__', None))
 
 
+def git_state():
+    import subprocess
+    repo = Path(__file__).resolve().parents[3]
+    run = lambda *a: subprocess.run(['git', '-C', str(repo), *a], capture_output=True, text=True).stdout.strip()
+    return dict(commit=run('rev-parse', 'HEAD'), dirty_sctidy=bool(run('status', '--porcelain', '--', 'sctidy')))
+
+
 def read_spatial(V):
     from sctidy.spatial_io import read_visium
     a = read_visium(V / 'extracted', sample_id='anterior1', matrix_file=V / H5,
@@ -66,9 +77,10 @@ def read_spatial(V):
         ids = [v.decode() for v in f['matrix/features/id'][()]]
         names = [v.decode() for v in f['matrix/features/name'][()]]
         bc = [v.decode() for v in f['matrix/barcodes'][()]]
-    assert list(a.var_names) == ids and list(a.var['gene_name'].astype(str)) == names
+    seurat_names = [g.replace('_', '-') for g in r_make_unique(names)]
+    # scTidy >= 0.5.0 names features as Seurat Read10X_h5(use.names = TRUE) does and keeps the IDs in gene_ids
+    assert list(a.var['gene_ids'].astype(str)) == ids and list(a.var_names) == seurat_names
     assert list(a.obs['original_barcode']) == bc
-    a.var_names = pd.Index([g.replace('_', '-') for g in r_make_unique(names)])
     a.obs_names = pd.Index(bc)
     return a
 
@@ -84,7 +96,9 @@ def read_reference(R):
 
 
 def main(V, REF, OUT, SEED, full_diag):
-    fp_start = sctidy_fingerprint()
+    fp_start, git = sctidy_fingerprint(), git_state()
+    import sctidy
+    from sctidy.sc_workflow import set_workflow
     from sctidy.sc_sctransform import run_sctransform
     from sctidy.dimensionality import run_pca
     from sctidy.dimensionality import build_neighbors, find_clusters
@@ -117,16 +131,24 @@ def main(V, REF, OUT, SEED, full_diag):
 
     t = time.time()
     p = ad.AnnData(scale, obs=pd.DataFrame(index=s.obs_names), var=pd.DataFrame(index=rec['scale_data_features']))
+    p = set_workflow(p, 'seurat_default')
     p = run_pca(p, source='X', n_comps=50, key_added='pca', random_seed=SEED)
     tm['pca'] = time.time() - t
     t = time.time()
-    p = build_neighbors(p, method='seurat', reduction='pca', dims=30, n_neighbors=20)
-    p = find_clusters(p, method='seurat', resolutions=RES, random_seed=SEED)
+    p = build_neighbors(p, reduction='pca', dims=30, n_neighbors=20)
+    p = find_clusters(p, resolutions=RES, random_seed=SEED)
     tm['clustering'] = time.time() - t
+    t = time.time()
+    p = build_neighbors(p, reduction='pca', dims=30, n_neighbors=20, nn_method='rann', key_added='rann_snn')
+    p = find_clusters(p, graph_key='rann_snn', cluster_prefix='rann', resolutions=RES, random_seed=SEED)
+    tm['clustering_rann'] = time.time() - t
+    workflow = p.uns['sctidy']['defaults']['workflow']
     pd.DataFrame(p.obsm['X_pca'], index=p.obs_names, columns=[f'PC_{i}' for i in range(1, 51)]).to_csv(OUT / 'pca.csv')
     spots = pd.DataFrame({'nCount_Spatial': np.asarray(a.layers['counts'].sum(axis=1)).ravel()}, index=a.obs_names)
     for r in RES:
         spots[f'res_{r}'] = p.obs[f'seurat_louvain_res_{str(r).replace(".", "_")}'].astype(str).to_numpy()
+    for r in RES:
+        spots[f'rann_res_{r}'] = p.obs[f'rann_seurat_louvain_res_{str(r).replace(".", "_")}'].astype(str).to_numpy()
     spots.index.name = 'spot'; spots.to_csv(OUT / 'spots.csv')
     rss_before_rctd = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
     del scale, p
@@ -163,13 +185,14 @@ def main(V, REF, OUT, SEED, full_diag):
         else:
             res['weights'].rename_axis('spot').to_csv(OUT / 'rctd_weights_full.csv', float_format='%.17g')
             json.dump(res['fit'], open(OUT / 'rctd_full_fit.json', 'x'), indent=1, default=str)
-    tm['total_after_imports'] = time.time() - t0
+    tm['total_after_imports'] = time.time() - t0 - tm['clustering_rann']  # the route without the rann variant
     if rctd_status['doublet']['status'] != 'ok':
         peak_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2
     import scanpy, sklearn, scipy
     fp_end = sctidy_fingerprint()
-    json.dump(dict(route='D3 scTidy (read_visium -> run_sctransform -> run_pca -> SNN/Louvain -> run_rctd doublet)',
-                   seed=SEED, rctd_status=rctd_status, spots=int(a.n_obs), features=int(a.n_vars), reference_cells=int(ref.n_obs),
+    json.dump(dict(route="D3 scTidy 0.5.0 (read_visium -> run_sctransform -> workflow 'seurat_default': run_pca -> "
+                         "SNN/Louvain -> run_rctd doublet)",
+                   seed=SEED, sctidy_version=sctidy.__version__, git=git, git_end=git_state(), workflow=workflow, rctd_status=rctd_status, spots=int(a.n_obs), features=int(a.n_vars), reference_cells=int(ref.n_obs),
                    seconds={k: round(v, 2) for k, v in tm.items()}, peak_rss_gb=round(peak_gb, 3),
                    peak_rss_gb_before_rctd=round(rss_before_rctd, 3),
                    peak_rss_gb_end=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2, 3),
