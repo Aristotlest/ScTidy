@@ -901,7 +901,7 @@ def run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30
 #: Functions that write a UMAP and whose recorded arguments let rerun_umap repeat it.
 _UMAP_RERUNNABLE = ('run_seurat_umap', 'run_scanpy_umap', 'run_samples_clustering', 'rerun_umap')
 #: Functions that write a UMAP rerun_umap cannot repeat.
-_UMAP_OTHER_WRITERS = ('map_umap_to_monocle3', 'reduce_monocle3_dimension', 'run_subcluster_workflow',
+_UMAP_OTHER_WRITERS = ('map_umap_to_monocle3', 'reduce_monocle3_dimension', 'rerun_subclustering',
                        'run_scanpy_label_transfer')
 #: Functions that replace the embedding a Seurat-route UMAP is computed from.
 _REDUCTION_WRITERS = ('run_pca', 'run_harmony', 'run_seurat_integration', 'run_fastmnn',

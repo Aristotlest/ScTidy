@@ -1065,7 +1065,7 @@ Core methods:
 Analysis methods: each has the name of the function it delegates to, with the object as `data` (`obj.filter_qc(...)` is `filter_qc(obj, ...)`). The Seurat name of the corresponding R function is given in parentheses where it differs:
 - Input and QC: `check_sc_input`, `annotate_sc_features`, `calculate_qc`, `calculate_gene_qc`, `calculate_qc_metrics`, `preview_qc`, `filter_qc`, `flag_sc_qc`, `filter_flagged_cells`, `summarize_cell_retention`, `call_droplet_cells`, `run_scrublet`, `run_scdblfinder`, `remove_doublets`.
 - Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP), `run_seurat_umap` (RunUMAP), `rerun_umap`.
-- Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_samples_clustering`, `build_neighbors(route='seurat')` (FindNeighbors SNN), `find_clusters(route='seurat')` (FindClusters), `run_subcluster_workflow`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
+- Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_samples_clustering`, `build_neighbors(route='seurat')` (FindNeighbors SNN), `find_clusters(route='seurat')` (FindClusters), `find_subclusters` (FindSubCluster), `rerun_subclustering`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
 - Markers and annotation: `find_all_markers` (FindAllMarkers), `annotate_cells_manual`, `summarize_celltype_qc`, `transfer_cell_labels`, `predict_cell_labels`, `find_transfer_anchors` (FindTransferAnchors), `apply_cell_label_prediction`, `calculate_gene_score_correlation`, `summarize_celltype_state_expression`, `summarize_state_expression`.
 - Sample handling: `split_by_sample`, `split_by_ident`, `rename_cells_to_barcode`, `remove_cell_prefix`.
 - Trajectories: `preprocess_monocle3_cds`, `align_monocle3_cds`, `reduce_monocle3_dimension`, `cluster_monocle3_cells`, `learn_monocle3_graph`, `order_monocle3_cells` (Monocle 3), `downsample_cells`, `build_trajectory_input`, `prepare_trajectory_input`, `run_paga`, `run_dpt`, `select_pseudotime_composition_bins`, `compare_pseudotime_composition_bin_sensitivity`, `apply_pseudotime_composition_bins`.
@@ -2448,31 +2448,54 @@ Delegates to `sctidy.sc_sample_split.remove_cell_prefix`.
 obj = obj.remove_cell_prefix(identity_column='sample')
 ```
 
-##### `sctidy_object.run_subcluster_workflow`
+##### `sctidy_object.find_subclusters`
 
 ```python
-sctidy_object.run_subcluster_workflow(*, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
+sctidy_object.find_subclusters(*, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
 ```
 
-Return an independent child via the explicit direct/rerun engine.
+Subcluster selected groups on the existing graph; labels cover all cells.
 
-Delegates to `sctidy.sc_subcluster.run_subcluster_workflow`.
+Delegates to `sctidy.sc_subcluster.find_subclusters`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `mode` | — | `'direct'` (`find_subclusters`) or `'rerun'` (`rerun_subclustering`). |
 | `groupby` | — | Existing obs column holding group labels. |
-| `groups` | — | Labels selecting the target cells. |
-| `resolutions` | — | Nonempty sequence of positive resolutions. |
-| `random_seed` | `42` | Integer seed in [0, 2**32-1]. |
-| `**route_parameters` | — | Forwarded to `find_subclusters` (`mode='direct'`) or `rerun_subclustering` (`mode='rerun'`). |
+| `groups` | — | Nonempty sequence of unique labels that all occur in `groupby`. |
+| `resolutions` | — | Positive number or nonempty sequence of unique positive numbers. |
+| `route` | `None` | `'seurat'` or `'scanpy'`; `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
+| `cluster_method` | `None` | Algorithm of the route, as in `find_clusters`; `None` follows the workflow. |
+| `leiden_method` | `None` | `route='seurat'`, `cluster_method='leiden'` only; `None` follows the workflow. |
+| `graph_key` | `None` | `obsp` SNN graph (`'seurat'`) or neighbours key (`'scanpy'`); `None` uses `'snn'` or `'neighbors'`. |
+| `cluster_prefix` | `'subcluster'` | Prefix of the label columns. |
+| `random_seed` | `0` | Integer seed shared by all resolutions. |
+| `overwrite` | `False` | Allow replacing existing columns with the same name. |
+| `inplace` | `False` | Modify this object instead of returning a new one. |
 
-**Returns:** The child object returned by the selected route.
+**Returns:** sctidy_object with all cells and the subcluster label columns.
 
 **Example:**
 
 ```python
-sub = obj.run_subcluster_workflow(mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
+obj = obj.find_subclusters(groupby='seurat_leiden_igraph_res_0_5', groups=['3'], resolutions=[0.3, 0.5])
+```
+
+##### `sctidy_object.rerun_subclustering`
+
+```python
+sctidy_object.rerun_subclustering(*, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')
+```
+
+Reprocess the selected cells; returns the selected cells only.
+
+Delegates to `sctidy.sc_subcluster.rerun_subclustering`; parameters as there.
+
+**Returns:** sctidy_object with the selected cells only.
+
+**Example:**
+
+```python
+sub = obj.rerun_subclustering(groupby='celltype', groups=['T cell'], counts_source='layer:counts', resolutions=[0.3, 0.5], n_top_genes=2000, n_comps=30, n_neighbors=15)
 ```
 
 ##### `sctidy_object.run_harmony`
@@ -7927,7 +7950,7 @@ adata = run_samples_clustering(adata, route='seurat', reduction='pca_harmony', d
 rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
 ```
 
-Recomputes an existing UMAP without reclustering, for another layout of the same result. The call that wrote `obsm['X_<umap_key>']` is found in the analysis history (`run_samples_clustering` of either route, `run_seurat_umap`, `run_scanpy_umap` or an earlier `rerun_umap`) and repeated with its recorded arguments on the same input: the reduction for a Seurat-route UMAP (`run_seurat_umap`), the neighbour graph for a Scanpy-route UMAP (`run_scanpy_umap`). Only `random_seed` and, when given, `min_dist` and `spread` change; graphs and cluster labels are not touched. With the recorded values it reproduces the UMAP, and a new seed gives the UMAP `run_samples_clustering` would give with that seed. Raises when no recorded call wrote the UMAP (e.g. one imported with the object), when another function (`map_umap_to_monocle3`, `reduce_monocle3_dimension`, `run_subcluster_workflow`, `run_scanpy_label_transfer`) wrote it last, or when the reduction (Seurat route) or graph (Scanpy route) was rebuilt after it; call `run_seurat_umap` or `run_scanpy_umap` with explicit arguments then. Also available as `sctidy.rerun_umap`.
+Recomputes an existing UMAP without reclustering, for another layout of the same result. The call that wrote `obsm['X_<umap_key>']` is found in the analysis history (`run_samples_clustering` of either route, `run_seurat_umap`, `run_scanpy_umap` or an earlier `rerun_umap`) and repeated with its recorded arguments on the same input: the reduction for a Seurat-route UMAP (`run_seurat_umap`), the neighbour graph for a Scanpy-route UMAP (`run_scanpy_umap`). Only `random_seed` and, when given, `min_dist` and `spread` change; graphs and cluster labels are not touched. With the recorded values it reproduces the UMAP, and a new seed gives the UMAP `run_samples_clustering` would give with that seed. Raises when no recorded call wrote the UMAP (e.g. one imported with the object), when another function (`map_umap_to_monocle3`, `reduce_monocle3_dimension`, `rerun_subclustering`, `run_scanpy_label_transfer`) wrote it last, or when the reduction (Seurat route) or graph (Scanpy route) was rebuilt after it; call `run_seurat_umap` or `run_scanpy_umap` with explicit arguments then. Also available as `sctidy.rerun_umap`.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -7951,39 +7974,44 @@ adata = rerun_umap(adata, random_seed=7, key_added='umap_seed7')
 
 ### `sctidy.sc_subcluster`
 
-Subclustering of selected groups. Both routes return an independent object containing only the selected cells; the parent is never modified. The run is recorded in `uns['sctidy']['subcluster']` of the child.
+Subclustering of selected groups, two functions with fixed result shapes. `find_subclusters` clusters the selected cells on the existing graph and returns the whole object with new label columns (Seurat `FindSubCluster`). `rerun_subclustering` reprocesses the selected cells and returns them only; `transfer_cell_labels(parent, sub, columns=[...], output_column=..., fallback_column=...)` maps its labels back onto the parent.
 
 #### `find_subclusters`
 
 ```python
-find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)
+find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
 ```
 
-Direct route: runs Leiden at each resolution on the exact induced subgraph of an existing neighbours graph, without recomputing the graph or UMAP. The selected groups form one joint population, and the induced graph must have positive connectivity.
+Port of Seurat `FindSubCluster`. The selected groups (one joint target population) are clustered with `find_clusters` on the exact induced subgraph of an existing graph; no graph, reduction or UMAP is recomputed. Each label column covers all cells: selected cells get `<target>_<k>`, where `<target>` is the group label (several groups: the labels joined by `'+'`) and `<k>` the subcluster label, and all other cells keep their `groupby` label. Categories follow the `groupby` order with the subclusters in place of the target groups. With `route='seurat'` the subcluster labels equal `find_clusters(route='seurat')` on the induced SNN subgraph, as `FindSubCluster` runs `FindClusters` on `graph[cells, cells]` (tested).
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or sctidy_object (same type returned). |
 | `groupby` | — | Existing obs column holding group labels. |
 | `groups` | — | Nonempty sequence of unique labels (nonblank strings or finite numbers) that all occur in `groupby`; at least two cells must be selected. |
-| `neighbors_key` | — | Existing neighbours graph key in the parent. |
-| `resolutions` | — | Nonempty sequence of positive resolutions with unique formatted names. |
-| `cluster_prefix` | `'subcluster'` | Prefix of label columns `<cluster_prefix>_scanpy_leiden_res_<r>`; names must not collide with existing slots. |
-| `random_seed` | `42` | Integer seed in [0, 2**32-1]. |
+| `resolutions` | — | Positive number or nonempty sequence of unique positive numbers. |
+| `route` | `None` | `'seurat'` (Seurat `FindClusters` port on an SNN graph in `obsp`) or `'scanpy'` (Scanpy partition on a neighbours graph); `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
+| `cluster_method` | `None` | Algorithm of the route, as in `find_clusters`; `None` follows the workflow (`'leiden'` under `'sctidy'`, `'louvain'` under `'seurat_default'`, Scanpy `'leiden'` under `'scanpy_default'`). |
+| `leiden_method` | `None` | `route='seurat'`, `cluster_method='leiden'` only: `'igraph'` or `'leidenbase'`; `None` follows the workflow. |
+| `graph_key` | `None` | Graph to cluster: an `obsp` SNN graph (`'seurat'`) or a Scanpy neighbours key (`'scanpy'`, validated over all cells); `None` uses `'snn'` or `'neighbors'`. |
+| `cluster_prefix` | `'subcluster'` | Prefix of the label columns `<cluster_prefix>_<route>_<cluster_method>_res_<r>`. |
+| `random_seed` | `0` | Integer seed shared by all resolutions (Seurat `FindClusters` `random.seed`, which `FindSubCluster` leaves at 0). |
+| `overwrite` | `False` | Allow replacing existing columns with the same name. |
+| `inplace` | `False` | Modify `data` instead of returning a copy. |
 
-**Returns:** Child object of the input type with one categorical label column per resolution and the subcluster record.
+**Returns:** Object of the input type with all cells, one categorical label column per resolution, per-column records in `uns['sctidy']['cluster_columns']` (with `subcluster_of`) and the call record in `uns['sctidy']['subcluster']`. A subcluster label that already names another `groupby` group raises.
 
 **Example:**
 
 ```python
 from sctidy.sc_subcluster import find_subclusters
-adata = find_subclusters(adata, groupby='celltype', groups=['T cell'], neighbors_key='neighbors', resolutions=[0.3, 0.5])
+adata = find_subclusters(adata, groupby='seurat_leiden_igraph_res_0_5', groups=['3'], resolutions=[0.3, 0.5])
 ```
 
 #### `rerun_subclustering`
 
 ```python
-rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy')
+rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')
 ```
 
 Rerun route: reprocesses the selected cells' counts through log-normalisation, HVG selection, optional scaling (no regression), PCA, optional Harmony, a new neighbours graph, multi-resolution Leiden and UMAP. All outputs use `<output_prefix>_<slot>` names (`_lognorm`, `_pca`, `_neighbors`, `_umap`, HVG columns, ...) and the whole namespace must be unused; inherited HVG flags are preserved.
@@ -8009,7 +8037,7 @@ Rerun route: reprocesses the selected cells' counts through log-normalisation, H
 | `min_dist` | `0.5` | UMAP `min_dist`. |
 | `spread` | `1.0` | UMAP `spread`. |
 | `random_seed` | `42` | Integer seed in [0, 2**32-1] shared by PCA, Harmony, graph, clustering and UMAP. |
-| `hvg_flavor` | `'scanpy'` | `'scanpy'` (log-normalised dispersion) or `'seurat'` (Seurat `vst` on subset raw counts; requires scikit-misc, no fallback). |
+| `hvg_route` | `'scanpy'` | `'scanpy'` (log-normalised dispersion) or `'seurat'` (Seurat `vst` on subset raw counts; requires scikit-misc, no fallback). |
 
 **Returns:** Child object of the input type with fresh local layers, HVG columns, PCA (and Harmony), graph, label columns, UMAP and the subcluster record.
 
@@ -8018,33 +8046,6 @@ Rerun route: reprocesses the selected cells' counts through log-normalisation, H
 ```python
 from sctidy.sc_subcluster import rerun_subclustering
 adata = rerun_subclustering(adata, groupby='celltype', groups=['T cell'], counts_source='layer:counts', resolutions=[0.3, 0.5], n_top_genes=2000, n_comps=30, n_neighbors=15)
-```
-
-#### `run_subcluster_workflow`
-
-```python
-run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
-```
-
-Dispatcher for the two routes. Invalid or irrelevant route keywords raise `TypeError` instead of being ignored.
-
-| Parameter | Default | Description |
-|---|---|---|
-| `data` | — | AnnData or sctidy_object. |
-| `mode` | — | `'direct'` (`find_subclusters`) or `'rerun'` (`rerun_subclustering`). |
-| `groupby` | — | Existing obs column holding group labels. |
-| `groups` | — | Labels selecting the target cells. |
-| `resolutions` | — | Nonempty sequence of positive resolutions. |
-| `random_seed` | `42` | Integer seed in [0, 2**32-1]. |
-| `**route_parameters` | — | Forwarded to `find_subclusters` (`mode='direct'`) or `rerun_subclustering` (`mode='rerun'`). |
-
-**Returns:** The child object returned by the selected route.
-
-**Example:**
-
-```python
-from sctidy.sc_subcluster import run_subcluster_workflow
-adata = run_subcluster_workflow(adata, mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
 ```
 
 ### `sctidy.single_cell`

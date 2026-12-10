@@ -1242,17 +1242,16 @@ For either method, `sample_column` appends `n_samples_group`/`n_samples_out_grou
 Dot plots use the single entry `sc_dotplot.prepare_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)` followed by `plot_dotplot(table, ...)` (or `table.plot_dotplot(...)`, see `sctidy.plot_data`), which returns a native plotnine ggplot (the earlier `plot_marker_dotplot` and `plot_expression_dotplot` were removed). `feature_label='gene_label'` explicitly selects existing source-var display text without changing the table's exact feature IDs. The same optional keyword is available on `visualization.plot_feature`; raw labels come exclusively from raw.var. Missing/blank text falls back to IDs, duplicate text receives ` [ID]`, absent columns/non-string values raise. No automatic annotation, symbol aggregation or user-column overwrite. Existing matplotlib APIs remain separate. See [SC_FEATURE_ANNOTATION.md](SC_FEATURE_ANNOTATION.md) and [linear synthetic example](../examples/feature_labels_linear.py).
 `annotate_cells_manual` retains its existing contract and now rejects output to active identities or an occupied annotation registry without explicit overwrite. Existing composition and expression summaries are reused.
 
-## Two subclustering routes (7.1)
+## Subclustering (7.1)
 
-Independent child objects. direct reuses the exactly induced subgraph of the existing graph; rerun preprocesses again from explicit counts, with optional Harmony. See [SUBCLUSTER_WORKFLOW.md](SUBCLUSTER_WORKFLOW.md). For 7.2 see [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md); 7.3 is not implemented yet. The signatures below are generated from the actual AST.
+`find_subclusters` clusters the selected groups again on the existing graph and returns the whole object with new label columns (Seurat `FindSubCluster`); route and clustering method follow the workflow profile. `rerun_subclustering` reprocesses the selected cells from explicit counts, with optional Harmony, and returns the subset; `transfer_cell_labels` maps its labels back. See [SUBCLUSTER_WORKFLOW.md](SUBCLUSTER_WORKFLOW.md). For 7.2 see [SPLIT_BY_SAMPLE.md](SPLIT_BY_SAMPLE.md). The signatures below are generated from the actual AST.
 
 ```python
-find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)
-rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy')
-run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)
+find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
+rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20_000_000_000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')
 ```
 
-`sctidy_object.run_subcluster_workflow` is a thin forward.
+`sctidy_object.find_subclusters` and `sctidy_object.rerun_subclustering` delegate.
 
 ### 7.2 Split into a list by sample
 

@@ -153,7 +153,7 @@ The methods of `sctidy_object` kept their R-style CamelCase names until 0.4.0 (`
 
 **Return forms.** `summarize_marker_consistency` changed from a `(detail, summary)` tuple to `{'detail': ..., 'summary': ...}`. An AST scan of public functions found no other function that returns a bare tuple. `summarize_cluster_transitions` returns the named tuple `ClusterTransitions(nodes, edges)` (field access, not a bare tuple), which is kept.
 
-**sctidy_object facade.** Delegating methods now pass `self` (unwrapped/rewrapped by `accepts_sctidy_object`) instead of `self._adata` plus manual rewrapping; results are unchanged. `preprocess_monocle3_cds`, `align_monocle3_cds`, `reduce_monocle3_dimension`, `cluster_monocle3_cells`, `AddModuleScore`, `build_snn_graph`, `find_snn_clusters`, `CellCycleScoring`, `FindAllMarkers` and `FindTransferAnchors` now have explicit signatures (`**kwargs` removed); `calculate_gene_score_correlation` exposes `facet_column`. `set_idents`/`set_default_source` are the object's own methods, not delegations. `plot_clustree_overlay(**plot_options)` and `run_subcluster_workflow(**route_parameters)` keep keyword pass-through: they forward downstream plot options and routing parameters that branch by mode.
+**sctidy_object facade.** Delegating methods now pass `self` (unwrapped/rewrapped by `accepts_sctidy_object`) instead of `self._adata` plus manual rewrapping; results are unchanged. `preprocess_monocle3_cds`, `align_monocle3_cds`, `reduce_monocle3_dimension`, `cluster_monocle3_cells`, `AddModuleScore`, `build_snn_graph`, `find_snn_clusters`, `CellCycleScoring`, `FindAllMarkers` and `FindTransferAnchors` now have explicit signatures (`**kwargs` removed); `calculate_gene_score_correlation` exposes `facet_column`. `set_idents`/`set_default_source` are the object's own methods, not delegations. `plot_clustree_overlay(**plot_options)` keeps keyword pass-through: it forwards downstream plot options.
 
 **Record keys unchanged.** Metadata keys already written to uns/attrs (such as `random_state`, `seed`, `use_rep`, `sample_key`, `group_key`, `seed_use`, `set_X`) are kept as they are, so that existing result structures do not change. Exception: `parameters['groupby']` for gene scoring and `attrs['groupby']` in violin results follow the parameter rename.
 
@@ -664,13 +664,13 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 - Rule: `select_highly_variable(route=)` names the route, like every other route parameter:
   `'seurat'` (default) is Seurat `FindVariableFeatures` vst on counts, run as Scanpy's
   `flavor='seurat_v3'`; `'scanpy'` is Scanpy's default dispersion rule on log-normalised values,
-  run as Scanpy's `flavor='seurat'`. `rerun_subclustering(hvg_flavor=)` takes the same two values.
+  run as Scanpy's `flavor='seurat'`. `rerun_subclustering(hvg_route=)` takes the same two values.
 - The old values were Scanpy's internal names: `'seurat_v3'` (vst) and `'seurat'` (dispersion).
   Keeping them made `'seurat'` mean the scanpy route. `'seurat_v3'` now raises `ValueError` naming
   `'seurat'`; there is no alias.
 - Old `flavor='seurat'` calls now run vst instead of dispersion; pass `flavor='scanpy'` for the old
   result. `rerun_subclustering` keeps its dispersion default under the new name
-  (`hvg_flavor='scanpy'`): the function is a scanpy-route chain (Scanpy normalisation and Leiden).
+  (`hvg_route='scanpy'`): the function is a scanpy-route chain (Scanpy normalisation and Leiden).
 - `uns['hvg']` records the user value as `flavor` and the Scanpy value as `scanpy_flavor`.
   `methods_text` reads `'seurat'` and the former `'seurat_v3'` as vst. History records written
   before the rename with `flavor='seurat'` (dispersion) are now described as vst; only the
@@ -1118,7 +1118,14 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - Rule: the functions that run on both routes and follow the workflow profile take one argument, `route='seurat'|'scanpy'|None`, in place of `flavor=` (`normalize_log1p`, `select_highly_variable`, `scale_data`, `run_samples_integration`) and `method=` (`build_neighbors`, `find_clusters`, `find_all_markers`, `run_samples_clustering`), on the module functions and the `sctidy_object`/`sctidy_dict` methods. `None` follows the workflow, as before.
 - Reason: `method=` names an algorithm choice elsewhere (`remove_ambient_rna(method='soupx')`, `preview_qc(method='mad')`) and `flavor=` collides with Scanpy's own `flavor` (Scanpy `flavor='seurat'` is the dispersion rule, scTidy's Seurat route is vst); the profile already calls the choice its route.
 - Rule: no aliases: `flavor=`/`method=` on these functions raise `TypeError`. History rows, step records (`uns['sctidy'][...]`, the `sources` registry, `uns['sctidy']['workflows'][...]`) and the marker table `attrs` record `route`; history written before the rename is not translated.
-- Unchanged: `batch_combine`, `cluster_method`, `leiden_method`, `run_subcluster_workflow(hvg_flavor=)`, and every `method=` that selects an algorithm.
+- Unchanged: `batch_combine`, `cluster_method`, `leiden_method`, and every `method=` that selects an algorithm.
+
+## Subclustering: whole object or subset, no `mode=` (2026-12-10, user approved)
+
+- Rule: `find_subclusters` clusters the selected groups on the existing graph and returns the whole object (a copy by default, `inplace=True` writes in place). Selected cells get `<target>_<k>`; other cells keep their `groupby` label, as Seurat `FindSubCluster`. `route`, `cluster_method` and `leiden_method` follow the workflow profile like `find_clusters`; `graph_key` replaces `neighbors_key`; the seed default is 0 (FindSubCluster).
+- Rule: `rerun_subclustering` reprocesses the subset and returns the subset only; labels go back with `transfer_cell_labels`. `hvg_flavor=` is renamed `hvg_route=`.
+- Removed without alias: `run_subcluster_workflow(mode=...)` and its `sctidy_object` method. Two functions whose return shapes differ replace one entry whose return shape depended on `mode`.
+- Reason: the R scripts return the whole object from the direct route and the subset from the rerun route; a direct subclustering that returns only the subset needs an extra step to bring the labels back.
 
 ## Current parameters per module (AST)
 
@@ -2281,9 +2288,8 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_subcluster.find_subclusters` | `data` [K], `*`, `groupby` [U], `groups` [K], `neighbors_key` [K], `resolutions` [K], `cluster_prefix` [K], `random_seed` [R] |
-| `sc_subcluster.rerun_subclustering` | `data` [K], `*`, `groupby` [U], `groups` [K], `counts_source` [B], `resolutions` [K], `n_top_genes` [K], `n_comps` [U], `n_neighbors` [K], `output_prefix` [K], `target_sum` [K], `scale` [K], `allow_dense` [K], `max_dense_bytes` [R], `integration_method` [K], `batch_column` [K], `harmony_n_clusters` [R], `min_dist` [K], `spread` [K], `random_seed` [R], `hvg_flavor` [K] |
-| `sc_subcluster.run_subcluster_workflow` | `data` [K], `*`, `mode` [K], `groupby` [U], `groups` [K], `resolutions` [K], `random_seed` [R], `**route_parameters` [K] |
+| `sc_subcluster.find_subclusters` | `data` [K], `*`, `groupby` [U], `groups` [K], `resolutions` [K], `route` [K], `cluster_method` [K], `leiden_method` [K], `graph_key` [K], `cluster_prefix` [K], `random_seed` [R], `overwrite` [K], `inplace` [K] |
+| `sc_subcluster.rerun_subclustering` | `data` [K], `*`, `groupby` [U], `groups` [K], `counts_source` [B], `resolutions` [K], `n_top_genes` [K], `n_comps` [U], `n_neighbors` [K], `output_prefix` [K], `target_sum` [K], `scale` [K], `allow_dense` [K], `max_dense_bytes` [R], `integration_method` [K], `batch_column` [K], `harmony_n_clusters` [R], `min_dist` [K], `spread` [K], `random_seed` [R], `hvg_route` [K] |
 
 ### `sc_tidy_object.py`
 

@@ -7405,9 +7405,8 @@
   },
   "sc_subcluster": {
     "public": {
-      "find_subclusters": "data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42",
-      "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy'",
-      "run_subcluster_workflow": "data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters"
+      "find_subclusters": "data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False",
+      "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy'"
     },
     "private": [
       "_detach",
@@ -7419,7 +7418,8 @@
     ],
     "internal_from_imports": {
       "_api_utils": [
-        "cluster_column"
+        "cluster_column",
+        "record_cluster_columns"
       ],
       "_threads": [
         "single_threaded"
@@ -7445,9 +7445,8 @@
       ]
     },
     "top_level_functions": {
-      "find_subclusters": "find_subclusters(data, *, groupby, groups, neighbors_key, resolutions, cluster_prefix='subcluster', random_seed=42)",
-      "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_flavor='scanpy')",
-      "run_subcluster_workflow": "run_subcluster_workflow(data, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters)"
+      "find_subclusters": "find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)",
+      "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')"
     }
   },
   "sc_tidy_dict": {
@@ -7572,7 +7571,8 @@
           "split_by_ident": "self, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False",
           "rename_cells_to_barcode": "self",
           "remove_cell_prefix": "self, *, prefix=None, identity_column='sample_id'",
-          "run_subcluster_workflow": "self, *, mode, groupby, groups, resolutions, random_seed=42, **route_parameters",
+          "find_subclusters": "self, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False",
+          "rerun_subclustering": "self, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy'",
           "run_harmony": "self, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False",
           "run_seurat_integration": "self, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None",
           "run_sctransform": "self, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False",
@@ -7818,7 +7818,8 @@
         "prepare_spatial"
       ],
       "sc_subcluster": [
-        "run_subcluster_workflow"
+        "find_subclusters",
+        "rerun_subclustering"
       ],
       "sc_trajectory": [
         "run_dpt",

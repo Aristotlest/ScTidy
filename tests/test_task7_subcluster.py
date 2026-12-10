@@ -1,4 +1,4 @@
-"""7.1 only: induced graph oracle and real synthetic reprocessing."""
+"""Subclustering: find_subclusters (whole object, FindSubCluster) and rerun_subclustering."""
 import importlib.util
 import pickle
 import unittest
@@ -46,16 +46,17 @@ def api():
 
 
 def direct(a, **kw):
-    return api().run_subcluster_workflow(a, **dict(mode='direct', groupby='main', groups=['A'],
-        resolutions=(.3,.8), neighbors_key='given', **kw))
+    args = dict(groupby='main', groups=['A'], resolutions=(.3,.8), route='scanpy', graph_key='given')
+    args.update(kw)
+    return api().find_subclusters(a, **args)
 
 
 def rerun(a, **kw):
-    args = dict(mode='rerun', groupby='main', groups=['A'], resolutions=(.3,.8),
+    args = dict(groupby='main', groups=['A'], resolutions=(.3,.8),
         counts_source='layer:counts', n_top_genes=25, n_comps=5, n_neighbors=6,
         output_prefix='local', integration_method='none')
     args.update(kw)
-    return api().run_subcluster_workflow(a, **args)
+    return api().rerun_subclustering(a, **args)
 
 
 class RouteTests(unittest.TestCase):
@@ -63,22 +64,61 @@ class RouteTests(unittest.TestCase):
         self.assertIsNotNone(importlib.util.find_spec('sctidy.sc_subcluster'), '7.1 routes missing')
 
     def test_direct_exact_induced_no_neighbors_no_umap(self):
+        from sctidy.single_cell import subset
         a=fixture(); before=pickle.dumps(a)
         with patch.object(dim,'build_neighbors',side_effect=AssertionError('rebuilt')), \
              patch.object(dim,'run_scanpy_umap',side_effect=AssertionError('new UMAP')):
             b=direct(a)
-        ids=np.arange(0,96,2)
-        np.testing.assert_array_equal(b.obsp['given_c'].toarray(), a.obsp['given_c'][ids][:,ids].toarray())
-        np.testing.assert_array_equal(b.obsm['X_history'],a.obsm['X_history'][ids])
-        self.assertEqual(b.obs_names.tolist(),[f'c{i}' for i in ids])
-        self.assertEqual(b.obs['subcluster_scanpy_leiden_res_0_3'].nunique(),b.obs['subcluster_scanpy_leiden_res_0_8'].nunique())
+        ids=np.arange(0,96,2); sel=a.obs_names[ids]
+        # whole object returned; graph and embedding untouched
+        self.assertEqual(b.obs_names.tolist(),a.obs_names.tolist())
+        self.assertEqual((b.obsp['given_c']!=a.obsp['given_c']).nnz,0)
+        np.testing.assert_array_equal(b.obsm['X_history'],a.obsm['X_history'])
+        for key in ('subcluster_scanpy_leiden_res_0_3','subcluster_scanpy_leiden_res_0_8'):
+            col=b.obs[key]
+            others=a.obs_names.difference(sel)
+            self.assertEqual(col[others].astype(str).tolist(),a.obs.loc[others,'main'].tolist())
+            self.assertTrue(col[sel].astype(str).str.startswith('A_').all())
+            self.assertEqual(col.cat.categories[-2:].tolist(),['B','C'])  # subclusters replace 'A' in place
+        # oracle: the selected labels are find_clusters on the induced subgraph
+        with self.assertWarns(UserWarning):
+            child=subset(a,obs_ids=sel)
+        ref=dim.find_clusters(child,route='scanpy',graph_key='given',resolutions=[.3],cluster_prefix='x')
+        self.assertEqual(b.obs.loc[sel,'subcluster_scanpy_leiden_res_0_3'].astype(str).tolist(),
+                         ['A_'+v for v in ref.obs['x_scanpy_leiden_res_0_3'].astype(str)])
         # The isolated c6 must not acquire a fabricated edge or join connected c0.
-        self.assertEqual(b.obsp['given_c'][3].nnz,0)
         self.assertNotEqual(b.obs.loc['c0','subcluster_scanpy_leiden_res_0_3'],b.obs.loc['c6','subcluster_scanpy_leiden_res_0_3'])
         self.assertEqual(pickle.dumps(a),before)
-        self.assertEqual(b.uns['sctidy']['subcluster']['embedding_semantics'],'inherited_full_context')
+        record=b.uns['sctidy']['subcluster']
+        self.assertEqual((record['mode'],record['route'],record['n_selected'],record['graph_semantics']),
+                         ('direct','scanpy',48,'exact_induced_parent_graph'))
+        self.assertEqual(b.uns['sctidy']['cluster_columns']['subcluster_scanpy_leiden_res_0_3']['subcluster_of'],
+                         {'groupby':'main','groups':['A']})
         self.assertEqual(b.uns['sctidy']['defaults']['idents'],'main')
-        self.assert_isolated(a,b,ids,before)
+        self.assert_isolated(a,b,np.arange(96),before)
+
+    def test_direct_seurat_route_is_findsubcluster(self):
+        from sctidy.single_cell import subset
+        a=fixture()
+        a=dim.build_neighbors(a,route='seurat',reduction='history',dims=4,n_neighbors=10)
+        b=direct(a,route='seurat',graph_key=None,cluster_method='louvain',resolutions=[.5])
+        sel=a.obs_names[a.obs['main']=='A']
+        with self.assertWarns(UserWarning):
+            child=subset(a,obs_ids=sel)
+        ref=dim.find_clusters(child,route='seurat',cluster_method='louvain',resolutions=[.5],cluster_prefix='x')
+        col=b.obs['subcluster_seurat_louvain_res_0_5']
+        self.assertEqual(col[sel].astype(str).tolist(),['A_'+v for v in ref.obs['x_seurat_louvain_res_0_5'].astype(str)])
+        self.assertTrue((col[a.obs['main']!='A'].astype(str)==a.obs.loc[a.obs['main']!='A','main']).all())
+        self.assertEqual(b.uns['sctidy']['subcluster']['graph_key'],'snn')
+        # workflow defaults: 'sctidy' runs Seurat Leiden (igraph); explicit arguments win
+        c=api().find_subclusters(a,groupby='main',groups=['A'],resolutions=[.5])
+        self.assertIn('subcluster_seurat_leiden_igraph_res_0_5',c.obs)
+        # a subcluster label that already names another group raises
+        clash=a.copy(); clash.obs['main']=clash.obs['main'].astype(object); clash.obs.loc['c1','main']='A_0'
+        with self.assertRaisesRegex(ValueError,'already name'):
+            direct(clash,route='seurat',graph_key=None,cluster_method='louvain',resolutions=[.5])
+        with self.assertRaisesRegex(ValueError,"route='seurat' only"):
+            direct(a,leiden_method='igraph')
 
     def assert_isolated(self,a,b,ids,before):
         for layer in a.layers:
@@ -111,30 +151,30 @@ class RouteTests(unittest.TestCase):
         a=fixture()
         for groups in ([],['missing'],['A','A'],'A',[None],[True]):
             with self.subTest(groups=groups), self.assertRaises((TypeError,ValueError)):
-                api().run_subcluster_workflow(a,mode='direct',groupby='main',groups=groups,resolutions=[.3],neighbors_key='given')
+                direct(a,groups=groups,resolutions=[.3])
         a.obs['main']=['one']+['rest']*95
-        with self.assertRaises(ValueError):api().find_subclusters(a,groupby='main',groups=['one'],neighbors_key='given',resolutions=[.3])
+        with self.assertRaises(ValueError):direct(a,groups=['one'],resolutions=[.3])
         a=fixture();a.obs.loc[['c0','c2','c4','c8','c10'],'main']='B'
         with self.assertRaises(ValueError):direct(a)
 
     def test_typed_groups_do_not_conflate_int_and_string(self):
         a=fixture(); a.obs['main']=pd.Series([1,'1',2,'2']*24,index=a.obs_names,dtype=object)
-        b=api().find_subclusters(a,groupby='main',groups=[1,2],neighbors_key='given',resolutions=[.4])
-        self.assertEqual(b.obs_names.tolist(),[f'c{i}' for i in range(0,96,2)])
+        b=direct(a,groups=[1,2],resolutions=[.4])
+        col=b.obs['subcluster_scanpy_leiden_res_0_4'].astype(str)
+        picked=[n for n,v in zip(a.obs_names,a.obs['main']) if not isinstance(v,str)]
+        self.assertEqual(picked,[f'c{i}' for i in range(0,96,2)])
+        self.assertTrue(col[picked].str.startswith('1+2_').all())
+        self.assertEqual(sorted(set(col.drop(picked))),['1','2'])
 
-    def test_collisions_and_malformed_registry(self):
-        for where in ('obs','var','uns','obsm','varm','obsp','layers','idents','registry'):
-            a=fixture(); key='subcluster_scanpy_leiden_res_0_3'
-            if where=='idents': a.uns['sctidy']['defaults']['idents']=key
-            elif where=='registry':a.uns['sctidy']['reductions']={'future':{'key':key}}
-            elif where in ('obs','var'):getattr(a,where)[key]='old'
-            elif where=='uns':a.uns[key]={'old':1}
-            elif where in ('obsm','varm'):getattr(a,where)[key]=np.ones((a.n_obs if where=='obsm' else a.n_vars,2))
-            elif where=='obsp':a.obsp[key]=sparse.eye(a.n_obs,format='csr')
-            else:a.layers[key]=a.X.copy()
-            before=pickle.dumps(a)
-            with self.subTest(where=where),self.assertRaises(ValueError):direct(a)
-            self.assertEqual(pickle.dumps(a),before)
+    def test_collisions_overwrite_inplace_and_malformed_registry(self):
+        a=fixture(); key='subcluster_scanpy_leiden_res_0_3'; a.obs[key]='old'; before=pickle.dumps(a)
+        with self.assertRaisesRegex(ValueError,'already exist'):direct(a)
+        self.assertEqual(pickle.dumps(a),before)
+        b=direct(a,overwrite=True)
+        self.assertTrue(b.obs[key].astype(str).str.startswith('A_').any())
+        self.assertEqual(pickle.dumps(a),before)
+        a=fixture(); same=direct(a,inplace=True)
+        self.assertIs(same,a); self.assertIn(key,a.obs)
         a=fixture();a.uns['sctidy']['defaults']=[]
         with self.assertRaises(ValueError):direct(a)
 
@@ -206,8 +246,22 @@ class RouteTests(unittest.TestCase):
             with self.subTest(name=name),self.assertRaises(ValueError):rerun(a)
             self.assertEqual(pickle.dumps(a),before)
         a=fixture();w=sctidy_object(a)
-        b=w.run_subcluster_workflow(mode='direct',groupby='main',groups=['A','C'],resolutions=[.4],neighbors_key='given')
+        b=w.find_subclusters(groupby='main',groups=['A','C'],resolutions=[.4],route='scanpy',graph_key='given')
         self.assertIsInstance(b,sctidy_object)
-        self.assertEqual(b.adata.n_obs,72)
-        self.assertEqual(b.adata.uns['sctidy']['dimensionality']['cluster_leiden']['random_state'],42)
-        with self.assertRaises(ValueError):api().run_subcluster_workflow(a,mode='leiden',groupby='main',groups=['A'],resolutions=[.3])
+        self.assertEqual(b.adata.n_obs,96)
+        self.assertTrue(b.adata.obs['subcluster_scanpy_leiden_res_0_4'][a.obs['main']!='B'].astype(str).str.startswith('A+C_').all())
+        self.assertEqual(b.adata.uns['sctidy']['subcluster']['random_seed'],0)
+        self.assertIs(w.find_subclusters(groupby='main',groups=['A'],resolutions=[.4],route='scanpy',graph_key='given',inplace=True),w)
+        sub=w.rerun_subclustering(groupby='main',groups=['A'],counts_source='layer:counts',resolutions=[.3],
+                                  n_top_genes=25,n_comps=5,n_neighbors=6,output_prefix='local')
+        self.assertIsInstance(sub,sctidy_object); self.assertEqual(sub.adata.n_obs,48)
+
+    def test_rerun_labels_map_back_with_transfer_cell_labels(self):
+        from sctidy.sc_annotation_transfer import transfer_cell_labels
+        a=fixture(); sub=rerun(a,resolutions=[.3])
+        out=transfer_cell_labels(a,sub,columns=['local_scanpy_leiden_res_0_3'],
+                                 output_column='A_sub',fallback_column='main')
+        sel=a.obs['main']=='A'
+        self.assertEqual(out.obs.loc[sel,'A_sub'].astype(str).tolist(),
+                         sub.obs['local_scanpy_leiden_res_0_3'].astype(str).tolist())
+        self.assertEqual(out.obs.loc[~sel,'A_sub'].astype(str).tolist(),a.obs.loc[~sel,'main'].tolist())

@@ -133,8 +133,9 @@ class sctidy_object:
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
     (IntegrateLayers), ``run_samples_clustering``, ``build_neighbors`` (FindNeighbors; Scanpy or
-    Seurat SNN), ``find_clusters`` (FindClusters; Scanpy or Seurat), ``run_subcluster_workflow``,
-    ``summarize_cluster_transitions``, ``plot_clustree_overlay``.
+    Seurat SNN), ``find_clusters`` (FindClusters; Scanpy or Seurat), ``find_subclusters``
+    (FindSubCluster), ``rerun_subclustering``, ``summarize_cluster_transitions``,
+    ``plot_clustree_overlay``.
 
     - Markers and annotation: ``find_all_markers`` (FindAllMarkers), ``annotate_cells_manual``,
     ``summarize_celltype_qc``, ``transfer_cell_labels``, ``predict_cell_labels``,
@@ -2068,38 +2069,124 @@ class sctidy_object:
         return remove_cell_prefix(self, prefix=prefix, identity_column=identity_column)
 
     @single_threaded
-    def run_subcluster_workflow(self, *, mode, groupby, groups, resolutions,
-                              random_seed=42, **route_parameters):
-        """Return an independent child via the explicit direct/rerun engine.
+    def find_subclusters(self, *, groupby, groups, resolutions, route=None, cluster_method=None,
+                         leiden_method=None, graph_key=None, cluster_prefix='subcluster',
+                         random_seed=0, overwrite=False, inplace=False):
+        """Subcluster selected groups on the existing graph; labels cover all cells.
 
         Parameters
         ----------
-        mode : required
-            ``'direct'`` (``find_subclusters``) or ``'rerun'`` (``rerun_subclustering``).
         groupby : required
             Existing obs column holding group labels.
         groups : required
-            Labels selecting the target cells.
+            Nonempty sequence of unique labels that all occur in ``groupby``.
         resolutions : required
-            Nonempty sequence of positive resolutions.
-        random_seed : default 42
-            Integer seed in [0, 2**32-1].
-        **route_parameters
-            Forwarded to ``find_subclusters`` (``mode='direct'``) or ``rerun_subclustering``
-            (``mode='rerun'``).
+            Positive number or nonempty sequence of unique positive numbers.
+        route : default None
+            ``'seurat'`` or ``'scanpy'``; ``None`` follows the object's workflow
+            (``set_workflow``): ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
+        cluster_method : default None
+            Algorithm of the route, as in ``find_clusters``; ``None`` follows the workflow.
+        leiden_method : default None
+            ``route='seurat'``, ``cluster_method='leiden'`` only; ``None`` follows the workflow.
+        graph_key : default None
+            ``obsp`` SNN graph (``'seurat'``) or neighbours key (``'scanpy'``); ``None`` uses
+            ``'snn'`` or ``'neighbors'``.
+        cluster_prefix : default 'subcluster'
+            Prefix of the label columns.
+        random_seed : default 0
+            Integer seed shared by all resolutions.
+        overwrite : default False
+            Allow replacing existing columns with the same name.
+        inplace : default False
+            Modify this object instead of returning a new one.
 
         Returns
         -------
-        The child object returned by the selected route.
+        sctidy_object with all cells and the subcluster label columns.
 
         Examples
         --------
-        >>> sub = obj.run_subcluster_workflow(mode='direct', groupby='celltype', groups=['T cell'], resolutions=[0.3, 0.5], neighbors_key='neighbors')
+        >>> obj = obj.find_subclusters(groupby='seurat_leiden_igraph_res_0_5', groups=['3'], resolutions=[0.3, 0.5])
         """
-        from sctidy.sc_subcluster import run_subcluster_workflow
-        return run_subcluster_workflow(self, mode=mode, groupby=groupby,
-            groups=groups, resolutions=resolutions, random_seed=random_seed,
-            **route_parameters)
+        from sctidy.sc_subcluster import find_subclusters
+        return find_subclusters(self, groupby=groupby, groups=groups, resolutions=resolutions,
+                                route=route, cluster_method=cluster_method,
+                                leiden_method=leiden_method, graph_key=graph_key,
+                                cluster_prefix=cluster_prefix, random_seed=random_seed,
+                                overwrite=overwrite, inplace=inplace)
+
+    @single_threaded
+    def rerun_subclustering(self, *, groupby, groups, counts_source, resolutions, n_top_genes,
+                            n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0,
+                            scale=False, allow_dense=False, max_dense_bytes=20_000_000_000,
+                            integration_method='none', batch_column=None, harmony_n_clusters=None,
+                            min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy'):
+        """Reprocess the selected cells; returns the selected cells only.
+
+        Parameters
+        ----------
+        groupby : required
+            Existing obs column holding group labels.
+        groups : required
+            Nonempty sequence of unique labels that all occur in ``groupby``; at least four cells
+            must be selected.
+        counts_source : required
+            Integer count source (``'X'``, ``'layer:<key>'`` or ``'raw'`` with the main var axis);
+            sources registered as non-counts are rejected.
+        resolutions : required
+            Nonempty sequence of positive resolutions with unique formatted names.
+        n_top_genes : required
+            Integer number of HVGs in [2, n_vars].
+        n_comps : required
+            Positive integer PCs, below ``min(n_selected_cells, n_top_genes)``.
+        n_neighbors : required
+            Integer in [2, n_selected_cells-1].
+        output_prefix : default 'subcluster'
+            Prefix for every output slot and label column.
+        target_sum : default 10000.0
+            Library-size target for ``normalize_log1p``.
+        scale : default False
+            Bool; scale the HVGs (``scale_data``) before PCA.
+        allow_dense : default False
+            Bool forwarded to ``scale_data`` (used only when ``scale=True``).
+        max_dense_bytes : default 20_000_000_000
+            Dense-memory limit in bytes forwarded to ``scale_data`` (used only when
+            ``scale=True``).
+        integration_method : default 'none'
+            ``'none'`` or ``'harmony'`` (run ``run_harmony`` on the subset PCA).
+        batch_column : default None
+            Obs column with at least two batches among selected cells; required for, and only
+            allowed with, ``'harmony'``.
+        harmony_n_clusters : default None
+            ``n_clusters`` forwarded to ``run_harmony``; only allowed with ``'harmony'``.
+        min_dist : default 0.5
+            UMAP ``min_dist``.
+        spread : default 1.0
+            UMAP ``spread``.
+        random_seed : default 42
+            Integer seed in [0, 2**32-1] shared by PCA, Harmony, graph, clustering and UMAP.
+        hvg_route : default 'scanpy'
+            ``'scanpy'`` (log-normalised dispersion) or ``'seurat'`` (Seurat ``vst`` on subset raw
+            counts; requires scikit-misc, no fallback).
+
+        Returns
+        -------
+        sctidy_object with the selected cells only.
+
+        Examples
+        --------
+        >>> sub = obj.rerun_subclustering(groupby='celltype', groups=['T cell'], counts_source='layer:counts', resolutions=[0.3, 0.5], n_top_genes=2000, n_comps=30, n_neighbors=15)
+        """
+        from sctidy.sc_subcluster import rerun_subclustering
+        return rerun_subclustering(
+            self, groupby=groupby, groups=groups, counts_source=counts_source,
+            resolutions=resolutions, n_top_genes=n_top_genes, n_comps=n_comps,
+            n_neighbors=n_neighbors, output_prefix=output_prefix, target_sum=target_sum,
+            scale=scale, allow_dense=allow_dense, max_dense_bytes=max_dense_bytes,
+            integration_method=integration_method, batch_column=batch_column,
+            harmony_n_clusters=harmony_n_clusters, min_dist=min_dist, spread=spread,
+            random_seed=random_seed, hvg_route=hvg_route)
 
     @single_threaded
     def run_harmony(self, *, batch_column, reduction='pca', key_added='X_pca_harmony',

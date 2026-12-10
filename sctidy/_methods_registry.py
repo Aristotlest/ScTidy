@@ -321,8 +321,8 @@ _MEMBERS = {
     'leiden': ('find_clusters', 'sctidy_object.find_clusters'),
     'snn_clusters': ('find_clusters', 'sctidy_object.find_clusters'),
     'monocle3_clusters': ('cluster_monocle3_cells', 'sctidy_object.cluster_monocle3_cells'),
-    'subcluster': ('find_subclusters', 'rerun_subclustering', 'run_subcluster_workflow',
-                   'sctidy_object.run_subcluster_workflow'),
+    'subcluster': ('find_subclusters', 'rerun_subclustering', 'sctidy_object.find_subclusters',
+                   'sctidy_object.rerun_subclustering'),
     'umap': ('run_scanpy_umap', 'run_seurat_umap', 'reduce_monocle3_dimension', 'sctidy_object.run_scanpy_umap',
              'sctidy_object.run_seurat_umap', 'sctidy_object.reduce_monocle3_dimension'),
     'umap_rerun': ('rerun_umap', 'sctidy_object.rerun_umap'),
@@ -429,7 +429,7 @@ KEY_PARAMETERS = {
     'leiden': ('cluster_method', 'resolutions', 'random_seed'),
     'snn_clusters': ('cluster_method', 'resolutions', 'random_seed'),
     'monocle3_clusters': ('k', 'cluster_method', 'resolution', 'random_seed'),
-    'subcluster': ('groups', 'resolutions', 'random_seed'),
+    'subcluster': ('groups', 'route', 'cluster_method', 'resolutions', 'random_seed'),
     'umap': ('n_neighbors', 'min_dist', 'spread', 'n_components', 'metric', 'random_seed'),
     'umap_rerun': ('random_seed', 'min_dist', 'spread'),
     'diffmap': ('n_comps', 'metric', 'random_seed'),
@@ -579,6 +579,9 @@ SNN_CLUSTERS_LEIDEN = ('Cells were clustered on the shared-nearest-neighbour gra
 SNN_CLUSTERS_LEIDEN_IGRAPH = ('Cells were clustered on the weighted shared-nearest-neighbour graph '
                               'with a port of Seurat FindClusters Leiden (leiden_method igraph), '
                               'igraph Leiden optimising modularity', ('igraph',), SEURAT)
+# find_subclusters(route='seurat'): Seurat FindSubCluster on the induced SNN graph.
+SUBCLUSTER_SEURAT = ('Selected clusters were subclustered on their induced shared-nearest-neighbour '
+                     'graph with a port of Seurat FindSubCluster', (), SEURAT)
 # run_samples_clustering(route='scanpy'): sc_clustering._run_clustering route.
 _SCANPY_ROUTE = {'leiden': ('the Leiden algorithm', ('scanpy', 'igraph', 'umap-learn')),
                  'leiden_leidenalg': ('the Leiden algorithm (leidenalg, the Scanpy default flavour)',
@@ -633,6 +636,8 @@ def _flavour_template(category, params):
         if params.get('leiden_method') in (None, 'igraph'):
             return SNN_CLUSTERS_LEIDEN_IGRAPH
         return SNN_CLUSTERS_LEIDEN
+    if category == 'subcluster' and params.get('route') == 'seurat':
+        return SUBCLUSTER_SEURAT
     if category == 'sample_integration' and params.get('route') == 'scanpy':
         return SAMPLE_INTEGRATION_SCANPY
     if category == 'samples_clustering':
