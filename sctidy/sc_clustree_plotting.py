@@ -106,7 +106,7 @@ def _cluster_matrix(obs, columns):
 @plot_data
 @sctidy_io
 @single_threaded
-def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='umap',
+def prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduction='umap',
                              components=(0, 1), library_column=None):
     """Return cells/nodes/edges/resolutions without modifying the input.
 
@@ -125,17 +125,19 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     Cluster columns are ``<prefix><r>`` with the scTidy resolution token ``r``
     (``seurat_louvain_res_0_8`` -> 0.8; ``_api_utils.format_resolution``); other
     suffixes are ignored. The default prefix matches ``find_clusters(method='seurat')``
-    algorithm 1 (Seurat default); pass e.g. ``'scanpy_leiden_res_'`` for the
-    scanpy route.
+    under the ``'sctidy'`` workflow (Leiden, ``leiden_method='igraph'``); pass
+    ``'seurat_louvain_res_'`` for Louvain or imported Seurat clusters and
+    ``'scanpy_leiden_res_'`` for the scanpy route.
 
     Parameters
     ----------
     data : required
         In-memory AnnData or ``sctidy_object``.
-    prefix : default 'seurat_louvain_res_'
+    prefix : default 'seurat_leiden_igraph_res_'
         Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
-        matches ``find_clusters(method='seurat')``; e.g. ``'scanpy_leiden_res_'`` for the Scanpy
-        route). At least two are required.
+        matches ``find_clusters(method='seurat')`` under the ``'sctidy'`` workflow;
+        ``'seurat_louvain_res_'`` for Louvain or imported Seurat clusters, ``'scanpy_leiden_res_'``
+        for the Scanpy route). At least two are required.
     reduction : default 'umap'
         Embedding name (``'umap'`` reads ``obsm['X_umap']``).
     components : default (0, 1)
@@ -153,7 +155,7 @@ def prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='u
     Examples
     --------
     >>> from sctidy.sc_clustree_plotting import prepare_clustree_overlay
-    >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_', reduction='umap')
+    >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_leiden_igraph_res_', reduction='umap')
     """
     a = _native(data)
     if not isinstance(prefix, str) or not prefix:
@@ -277,7 +279,7 @@ def plot_clustree_overlay(prepared, *, point_alpha=.5, point_size=1,
     Examples
     --------
     >>> from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
-    >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_')
+    >>> prepared = prepare_clustree_overlay(adata, prefix='seurat_leiden_igraph_res_')
     >>> fig = plot_clustree_overlay(prepared, prop_filter=0.1)
     """
     for name, value in [('label_nodes', label_nodes), ('stretch', stretch)]:

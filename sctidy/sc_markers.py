@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
+from sctidy import _workflow
 from sctidy.sc_features import _memory_only
 from sctidy.single_cell import _validate, _ids
 from sctidy.scanpy_workflow import _log_matrix, _same_axis
@@ -775,7 +776,7 @@ _SCANPY_ONLY = ('groups', 'adjusted_p_value_cutoff', 'final_min_log2_fc', 'final
 
 
 @single_threaded
-def find_all_markers(data, *, source, groupby, method='seurat', features=None, groups=None,
+def find_all_markers(data, *, source, groupby, method=None, features=None, groups=None,
                      logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None,
                      max_cells_per_ident=None, random_seed=None, min_cells_group=3,
                      return_thresh=None, pseudocount=None, base=None, test=None,
@@ -783,7 +784,7 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
                      final_min_pct_in_group=None, final_min_pct_difference=None,
                      exclude_qc_genes=None, exclude_ensembl=None, top_n=None,
                      sample_column=None, gene_symbol_column=None):
-    """One-vs-rest cluster markers by the Seurat (default) or the Scanpy method.
+    """One-vs-rest cluster markers by the Seurat or the Scanpy method (workflow default).
 
     ``method='seurat'`` ports Seurat 6.0.1 ``FindAllMarkers``. ``test='wilcox'``
     (default) is the presto Wilcoxon rank-sum (normal approximation with
@@ -881,9 +882,10 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
         equal the main ``var_names``.
     groupby : required
         ``obs`` column with the identities to test.
-    method : default 'seurat'
+    method : default None
         ``'seurat'`` or ``'scanpy'``; the two are different algorithms with non-interchangeable
-        statistics.
+        statistics. ``None`` follows the object's workflow (``set_workflow``): ``'scanpy'`` under
+        ``'scanpy_default'``, else ``'seurat'``.
     features : default None
         Seurat only: restrict testing to these source feature IDs (default all).
     groups : default None
@@ -951,6 +953,7 @@ def find_all_markers(data, *, source, groupby, method='seurat', features=None, g
     >>> markers = find_all_markers(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', only_pos=True)
     """
     from sctidy.sc_tidy_object import sctidy_object
+    method = _workflow.route(data, method)
     if not isinstance(method, str) or method not in _METHOD_DEFAULTS:
         raise ValueError("method must be 'seurat' or 'scanpy'")
     given = dict(features=features, groups=groups, min_diff_pct=min_diff_pct, only_pos=only_pos,

@@ -1808,6 +1808,47 @@ velocity_record = obj.results('velocity')
 obj = obj.set_idents('celltype')
 ```
 
+##### `sctidy_object.set_workflow`
+
+```python
+sctidy_object.set_workflow(workflow, *, inplace=False)
+```
+
+Choose the workflow that routed methods follow when their route arguments are None (see `set_workflow`).
+
+Delegates to `sctidy.sc_workflow.set_workflow`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `workflow` | — | `'sctidy'`, `'seurat_default'` or `'scanpy_default'`. |
+| `inplace` | `False` | Modify this object instead of returning a copy. |
+
+**Returns:** `sctidy_object` with the workflow recorded (`self` when `inplace=True`).
+
+**Example:**
+
+```python
+obj = obj.set_workflow('seurat_default')
+```
+
+##### `sctidy_object.get_workflow`
+
+```python
+sctidy_object.get_workflow()
+```
+
+Active workflow: the one set with `set_workflow`, else `'sctidy'`.
+
+Delegates to `sctidy.sc_workflow.get_workflow`.
+
+**Returns:** `str`: `'sctidy'`, `'seurat_default'` or `'scanpy_default'`.
+
+**Example:**
+
+```python
+obj.get_workflow()
+```
+
 ##### `sctidy_object.set_default_source`
 
 Registers the default expression source used by `expression()` and by methods called without `source`.
@@ -1901,7 +1942,7 @@ Delegates to `sctidy.sc_cluster_visualization.summarize_cluster_transitions`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `prefix` | `'scanpy_leiden_res_'` | Prefix of the clustering columns; e.g. `'seurat_louvain_res_'` for `find_clusters(method='seurat')` output. Columns without a resolution token are ignored. |
+| `prefix` | `'scanpy_leiden_res_'` | Prefix of the clustering columns; e.g. `'seurat_leiden_igraph_res_'` for `find_clusters(method='seurat')` output under the `'sctidy'` workflow. Columns without a resolution token are ignored. |
 | `reduction` | `'umap'` | Embedding in `obsm` (resolved like other scTidy reductions) used for node positions. |
 | `dims` | `(0, 1)` | Two distinct zero-based embedding dimensions; values must be finite. |
 
@@ -1910,7 +1951,7 @@ Delegates to `sctidy.sc_cluster_visualization.summarize_cluster_transitions`.
 **Example:**
 
 ```python
-transitions = obj.summarize_cluster_transitions(prefix='seurat_louvain_res_', reduction='umap')
+transitions = obj.summarize_cluster_transitions(prefix='seurat_leiden_igraph_res_', reduction='umap')
 ```
 
 ##### `sctidy_object.plot_clustree_overlay`
@@ -1928,7 +1969,7 @@ Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
 **Example:**
 
 ```python
-plot = obj.plot_clustree_overlay(prefix='seurat_louvain_res_', reduction='umap', label_nodes=False)
+plot = obj.plot_clustree_overlay(prefix='seurat_leiden_igraph_res_', reduction='umap', label_nodes=False)
 ```
 
 ##### `sctidy_object.prepare_umap`
@@ -2006,7 +2047,7 @@ fig = obj.prepare_spatial(cell_type_column='seurat_louvain_res_0_5').plot_spatia
 ##### `sctidy_object.prepare_clustree_overlay`
 
 ```python
-sctidy_object.prepare_clustree_overlay(*, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None)
+sctidy_object.prepare_clustree_overlay(*, prefix='seurat_leiden_igraph_res_', reduction='umap', components=(0, 1), library_column=None)
 ```
 
 Clustree overlay data for this object, drawn with `.plot_clustree_overlay()`.
@@ -2018,7 +2059,7 @@ Delegates to `sctidy.sc_clustree_plotting.prepare_clustree_overlay`.
 **Example:**
 
 ```python
-fig = obj.prepare_clustree_overlay(prefix='seurat_louvain_res_').plot_clustree_overlay()
+fig = obj.prepare_clustree_overlay(prefix='seurat_leiden_igraph_res_').plot_clustree_overlay()
 ```
 
 ##### `sctidy_object.prepare_cell_type_percentage`
@@ -2132,7 +2173,7 @@ fig = obj.plot_qc_overview()
 ##### `sctidy_object.run_samples_clustering`
 
 ```python
-sctidy_object.run_samples_clustering(*, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
+sctidy_object.run_samples_clustering(*, method=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
 Neighbour graph, clustering at a grid of resolutions and UMAP of this object, as the Seurat workflow (`FindNeighbors`, `FindClusters`, `RunUMAP`).
@@ -3539,7 +3580,7 @@ methods = obj.methods_text()
 ##### `sctidy_object.normalize_log1p`
 
 ```python
-sctidy_object.normalize_log1p(*, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False)
+sctidy_object.normalize_log1p(*, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor=None, overwrite=False, inplace=False)
 ```
 
 Library-size normalisation followed by natural `log1p`, written as a float CSR layer; counts are never replaced. Zero-library cells stay zero with a warning.
@@ -3552,7 +3593,7 @@ Delegates to `sctidy.scanpy_workflow.normalize_log1p`.
 | `target_sum` | `10000.0` | Finite positive total per cell after scaling. Must be a whole number for `flavor='seurat'`. |
 | `layer` | `'lognorm'` | Nonblank name of the output layer; cannot be the source layer. |
 | `set_x` | `False` | Bool. `True` also replaces `X` with the normalised values and sets `uns['log1p']`; not allowed with `source='X'`. |
-| `flavor` | `'seurat'` | `'seurat'` (Seurat route, default: reproduces Seurat 6.0.1 `NormalizeData(normalization.method='LogNormalize')`) or `'scanpy'` (scanpy route: `scanpy.pp.normalize_total` + `scanpy.pp.log1p`). The two differ only in floating-point rounding. |
+| `flavor` | `None` | `'seurat'` (Seurat route: reproduces Seurat 6.0.1 `NormalizeData(normalization.method='LogNormalize')`) or `'scanpy'` (scanpy route: `scanpy.pp.normalize_total` + `scanpy.pp.log1p`). The two differ only in floating-point rounding. `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `overwrite` | `False` | Bool. Required if the target layer already exists. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
 
@@ -3594,7 +3635,7 @@ obj = obj.mark_low_expression(source='layer:counts', min_cells=3)
 ##### `sctidy_object.select_highly_variable`
 
 ```python
-sctidy_object.select_highly_variable(*, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False)
+sctidy_object.select_highly_variable(*, source, flavor=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)
 ```
 
 Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_genes`, writing the Scanpy HVG columns (`highly_variable`, `means`, ...) to `var` and settings to `uns['hvg']`. Existing HVG columns are reserved and cleared only with `overwrite=True`; downstream graphs and representations are not recomputed.
@@ -3604,12 +3645,12 @@ Delegates to `sctidy.scanpy_workflow.select_highly_variable`.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `source` | — | Source with the same feature axis as main `var`: integer counts for `'seurat'` (vst), natural-log1p normalised values for `'scanpy'`. |
-| `flavor` | `'seurat'` | `'seurat'` (Seurat route, default: Seurat `vst` on counts, run as Scanpy `flavor='seurat_v3'`; requires `scikit-misc`) or `'scanpy'` (scanpy route: Scanpy's default dispersion rule, Scanpy `flavor='seurat'`; the caller declares the source is natural-log1p normalised). `'seurat_v3'` raises with the new name. No automatic fallback. |
+| `flavor` | `None` | `'seurat'` (Seurat route: Seurat `vst` on counts, run as Scanpy `flavor='seurat_v3'`; requires `scikit-misc`) or `'scanpy'` (scanpy route: Scanpy's default dispersion rule, Scanpy `flavor='seurat'`; the caller declares the source is natural-log1p normalised). `'seurat_v3'` raises with the new name. No automatic fallback. `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `n_top_genes` | — | Integer in [1, n_vars]: number of genes to mark (ties may change the exact number). |
 | `batch_column` | `None` | Optional obs column of string batch labels for batch-aware selection. |
 | `n_bins` | `20` | Integer >= 2, forwarded to Scanpy (number of mean-expression bins). |
 | `span` | `0.3` | Real in (0, 1], forwarded to Scanpy (loess span for `flavor='seurat'`). |
-| `batch_combine` | `'seurat'` | How per-batch selections are merged when `batch_column` is given: `'seurat'` (Seurat route, default: Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat'`) or `'scanpy'` (Scanpy's rule; pass it with `flavor='scanpy'`). Ignored without `batch_column`. |
+| `batch_combine` | `None` | How per-batch selections are merged when `batch_column` is given: `'seurat'` (Seurat route: Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat'`) or `'scanpy'` (Scanpy's rule); `None` uses the value of `flavor`. Ignored without `batch_column`. |
 | `exclude_genes` | `None` | Optional gene ID or list of gene IDs (`var_names`) masked before the computation, e.g. chrY genes and `XIST`/`TSIX` in a mixed-sex integration. The `n_top_genes` are chosen among the remaining genes (bins, ranks and batch counts are computed without the masked genes); masked genes are not variable and have NaN statistics. Absent IDs are ignored with a warning; `n_top_genes` must not exceed the remaining genes. |
 | `overwrite` | `False` | Bool. Required when HVG columns or `uns['hvg']` already exist. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
@@ -3625,7 +3666,7 @@ obj = obj.select_highly_variable(source='layer:counts', n_top_genes=2000)
 ##### `sctidy_object.scale_data`
 
 ```python
-sctidy_object.scale_data(*, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False)
+sctidy_object.scale_data(*, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor=None, vars_to_regress=None, overwrite=False, inplace=False)
 ```
 
 Per-feature scaling into a separate layer; the source is unchanged. Without `mask_var` the layer is dense float64 over all features; with `mask_var` only the selected features are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled values raise an error.
@@ -3641,7 +3682,7 @@ Delegates to `sctidy.scanpy_workflow.scale_data`.
 | `mask_var` | `None` | Name of a nonmissing boolean `var` column selecting the features to scale; `None` scales all features. |
 | `allow_dense` | `False` | Bool. Must be `True` to densify a sparse source. |
 | `max_dense_bytes` | `20000000000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
-| `flavor` | `'seurat'` | `'seurat'` (Seurat route, default: mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping; pass `max_value=10` for the ScaleData clip) or `'scanpy'` (scanpy route: `scanpy.pp.scale`). |
+| `flavor` | `None` | `'seurat'` (Seurat route: mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping; pass `max_value=10` for the ScaleData clip) or `'scanpy'` (scanpy route: `scanpy.pp.scale`). `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `vars_to_regress` | `None` | Obs column name or list of unique names regressed out by OLS with intercept before scaling (numeric columns as is, string/categorical treatment-coded). Requires `flavor='seurat'`. |
 | `overwrite` | `False` | Bool. Required if the target layer already exists. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
@@ -3746,16 +3787,16 @@ obj = obj.run_pca(source='layer:scaled', n_comps=50, mask_var='highly_variable')
 ##### `sctidy_object.build_neighbors`
 
 ```python
-sctidy_object.build_neighbors(*, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
+sctidy_object.build_neighbors(*, method=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
 ```
 
-`method='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `method='seurat'` mirrors Seurat `FindNeighbors`: exact Euclidean kNN, shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. Single-cell data only.
+`method='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `method='seurat'` mirrors Seurat `FindNeighbors`: exact Euclidean kNN, shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `method=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
 
 Delegates to `sctidy.dimensionality.build_neighbors`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `method` | `'seurat'` | `'seurat'` (Seurat route, default) or `'scanpy'`. |
+| `method` | `None` | `'seurat'` or `'scanpy'`; `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `reduction` | — | Lowercase reduction name resolved to an obsm key (`'pca'` reads `obsm['X_pca']`); storage keys such as `'X_pca'` are rejected. |
 | `dims` | `None` | Use the leading `dims` columns (Seurat `dims = 1:dims`, Scanpy `n_pcs`); `None` uses all. |
 | `n_neighbors` | `None` | Neighbours including the cell itself; `None` uses 15 (`'scanpy'`, integer in [2, n_obs-1]) or 20 (`'seurat'` `k.param`; above the cell count it becomes `n_cells - 1` with a warning, as Seurat). |
@@ -3776,17 +3817,17 @@ obj = obj.build_neighbors(method='seurat', reduction='pca', dims=30)
 ##### `sctidy_object.find_clusters`
 
 ```python
-sctidy_object.find_clusters(*, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
+sctidy_object.find_clusters(*, method=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
-`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` (default here) igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. The last column becomes the active identity (Seurat `FindClusters`). Single-cell data only.
+`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. Arguments left `None` follow the object's workflow (`set_workflow`): `'sctidy'` (default) runs the Seurat route with `cluster_method='leiden'`, `leiden_method='igraph'`; `'seurat_default'` the Seurat route with Seurat's defaults (`'louvain'`; `'leiden'` with `'leidenbase'`); `'scanpy_default'` the Scanpy route. The last column becomes the active identity (Seurat `FindClusters`). Single-cell data only.
 
 Delegates to `sctidy.dimensionality.find_clusters`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `method` | `'seurat'` | `'seurat'` (Seurat route, default) or `'scanpy'`. |
-| `cluster_method` | `None` | Algorithm of the route: `'scanpy'` takes `'leiden'` (`None`; igraph), `'leiden_leidenalg'`, `'louvain'` (igraph multilevel) or `'louvain_vtraag'`; `'seurat'` takes `'louvain'` (`None`; algorithm 1), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4). Leidenalg-based methods need leidenalg and `'louvain_vtraag'` needs louvain (both in the `scanpy` extra). |
+| `method` | `None` | `'seurat'` or `'scanpy'`; `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
+| `cluster_method` | `None` | Algorithm of the route: `'scanpy'` takes `'leiden'` (`None`; igraph), `'leiden_leidenalg'`, `'louvain'` (igraph multilevel) or `'louvain_vtraag'`; `'seurat'` takes `'louvain'` (algorithm 1; `None` under the `'seurat_default'` workflow), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4; `None` under the other workflows). Leidenalg-based methods need leidenalg and `'louvain_vtraag'` needs louvain (both in the `scanpy` extra). |
 | `graph_key` | `None` | Graph to cluster: a Scanpy neighbors key (`'scanpy'`) or an `obsp` graph (`'seurat'`; only the strict lower triangle is read, as Seurat); `None` uses `'neighbors'` or `'snn'`. |
 | `resolutions` | `None` | Positive number or nonempty sequence of unique positive numbers; `None` uses 1.0 (`'scanpy'`, `tl.leiden`) or 0.8 (`'seurat'`, `FindClusters`). |
 | `random_seed` | `0` | Integer seed shared by all resolutions: [0, 2**32-1] for `'scanpy'` ([0, 2**31-1] for `'leiden_leidenalg'`/`'louvain_vtraag'`), a signed 32-bit integer for `'seurat'` (Seurat `random.seed`). |
@@ -3795,7 +3836,7 @@ Delegates to `sctidy.dimensionality.find_clusters`.
 | `n_start` | `None` | `method='seurat'` only: random starts (Seurat `n.start`); `None` uses 10. |
 | `n_iter` | `None` | `method='seurat'` only: iterations per start (Seurat `n.iter`); `None` uses 10. |
 | `group_singletons` | `None` | `method='seurat'` only: merge single-cell clusters into the most connected cluster (`None`, Seurat default) or, if False, label them `'singleton'`. |
-| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (`None`; weighted SNN, needs igraph) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg). |
+| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (weighted SNN, needs igraph) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg); `None` uses `'leidenbase'` under the `'seurat_default'` workflow and `'igraph'` otherwise. |
 | `overwrite` | `False` | Allow replacing existing columns with the same name. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -3839,7 +3880,7 @@ obj = obj.run_scanpy_umap(neighbors_key='neighbors', min_dist=0.3)
 ##### `sctidy_object.find_all_markers`
 
 ```python
-sctidy_object.find_all_markers(*, source, groupby, method='seurat', features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
+sctidy_object.find_all_markers(*, source, groupby, method=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
 ```
 
 method='seurat': Seurat FindAllMarkers port (test 'wilcox' via presto, 't' or 'LR'); 'scanpy': Scanpy Wilcoxon, post-ranking filters.
@@ -3850,7 +3891,7 @@ Delegates to `sctidy.sc_markers.find_all_markers`.
 | --- | --- | --- |
 | `source` | — | Expression matrix: `'X'`, `'layer:<key>'` or `'raw'`; its feature IDs and order must equal the main `var_names`. |
 | `groupby` | — | `obs` column with the identities to test. |
-| `method` | `'seurat'` | `'seurat'` or `'scanpy'`; the two are different algorithms with non-interchangeable statistics. |
+| `method` | `None` | `'seurat'` or `'scanpy'`; the two are different algorithms with non-interchangeable statistics. `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `features` | `None` | Seurat only: restrict testing to these source feature IDs (default all). |
 | `groups` | `None` | Scanpy only: groups to test (default all observed labels); unknown labels are rejected. |
 | `logfc_threshold` | `0.1` | Minimum `avg_log2_fc`; Seurat: pre-test filter (signed when `only_pos`), Scanpy: post-ranking filter. |
@@ -4106,6 +4147,47 @@ Delegates to `sctidy.sc_qc_filter.run_qc_report`.
 
 ```python
 filtered = samples.remove_doublets_scdblfinder().run_qc_report()['obj_filtered']
+```
+
+##### `sctidy_dict.set_workflow`
+
+```python
+sctidy_dict.set_workflow(workflow, *, inplace=False)
+```
+
+`set_workflow` on every sample of a `{sample_id: object}` dict, e.g. right after `load_samples`; `run_samples_integration` carries the workflow to the merged object.
+
+Delegates to `sctidy.sc_workflow.set_workflow`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `workflow` | — | `'sctidy'`, `'seurat_default'` or `'scanpy_default'`. |
+| `inplace` | `False` | Bool; write into the samples of this dict and return it. |
+
+**Returns:** `sctidy_dict` of the samples with the workflow recorded (this dict when `inplace=True`).
+
+**Example:**
+
+```python
+samples = samples.set_workflow('seurat_default')
+```
+
+##### `sctidy_dict.get_workflow`
+
+```python
+sctidy_dict.get_workflow()
+```
+
+Workflow shared by the samples of this dict (`'sctidy'` when none is set); samples with different workflows raise.
+
+Delegates to `sctidy.sc_workflow.get_workflow`.
+
+**Returns:** `str`: `'sctidy'`, `'seurat_default'` or `'scanpy_default'`.
+
+**Example:**
+
+```python
+samples.get_workflow()
 ```
 
 ##### `sctidy_dict.run_samples_integration`
@@ -6814,7 +6896,7 @@ Explicit adapters around Scanpy normalisation, low-expression marking, scaling a
 #### `normalize_log1p`
 
 ```python
-normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor='seurat', overwrite=False, inplace=False)
+normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor=None, overwrite=False, inplace=False)
 ```
 
 Library-size normalisation followed by natural `log1p`, written as a float CSR layer; counts are never replaced. Zero-library cells stay zero with a warning.
@@ -6826,7 +6908,7 @@ Library-size normalisation followed by natural `log1p`, written as a float CSR l
 | `target_sum` | `10000.0` | Finite positive total per cell after scaling. Must be a whole number for `flavor='seurat'`. |
 | `layer` | `'lognorm'` | Nonblank name of the output layer; cannot be the source layer. |
 | `set_x` | `False` | Bool. `True` also replaces `X` with the normalised values and sets `uns['log1p']`; not allowed with `source='X'`. |
-| `flavor` | `'seurat'` | `'seurat'` (Seurat route, default: reproduces Seurat 6.0.1 `NormalizeData(normalization.method='LogNormalize')`) or `'scanpy'` (scanpy route: `scanpy.pp.normalize_total` + `scanpy.pp.log1p`). The two differ only in floating-point rounding. |
+| `flavor` | `None` | `'seurat'` (Seurat route: reproduces Seurat 6.0.1 `NormalizeData(normalization.method='LogNormalize')`) or `'scanpy'` (scanpy route: `scanpy.pp.normalize_total` + `scanpy.pp.log1p`). The two differ only in floating-point rounding. `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `overwrite` | `False` | Bool. Required if the target layer already exists. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
 
@@ -6869,7 +6951,7 @@ adata = mark_low_expression(adata, source='layer:counts', min_cells=3)
 #### `scale_data`
 
 ```python
-scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, flavor='seurat', vars_to_regress=None, overwrite=False, inplace=False)
+scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, flavor=None, vars_to_regress=None, overwrite=False, inplace=False)
 ```
 
 Per-feature scaling into a separate layer; the source is unchanged. Without `mask_var` the layer is dense float64 over all features; with `mask_var` only the selected features are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled values raise an error.
@@ -6884,7 +6966,7 @@ Per-feature scaling into a separate layer; the source is unchanged. Without `mas
 | `mask_var` | `None` | Name of a nonmissing boolean `var` column selecting the features to scale; `None` scales all features. |
 | `allow_dense` | `False` | Bool. Must be `True` to densify a sparse source. |
 | `max_dense_bytes` | `20_000_000_000` | Positive limit in bytes on the dense work array plus the output layer; exceeding it raises an error. |
-| `flavor` | `'seurat'` | `'seurat'` (Seurat route, default: mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping; pass `max_value=10` for the ScaleData clip) or `'scanpy'` (scanpy route: `scanpy.pp.scale`). |
+| `flavor` | `None` | `'seurat'` (Seurat route: mirrors Seurat `ScaleData`: optional regression, centring, sd with n-1, constant features set to 0, upper-tail clipping; pass `max_value=10` for the ScaleData clip) or `'scanpy'` (scanpy route: `scanpy.pp.scale`). `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `vars_to_regress` | `None` | Obs column name or list of unique names regressed out by OLS with intercept before scaling (numeric columns as is, string/categorical treatment-coded). Requires `flavor='seurat'`. |
 | `overwrite` | `False` | Bool. Required if the target layer already exists. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
@@ -6901,7 +6983,7 @@ adata = scale_data(adata, source='layer:lognorm', mask_var='highly_variable', ma
 #### `select_highly_variable`
 
 ```python
-select_highly_variable(data, *, source, flavor='seurat', n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine='seurat', exclude_genes=None, overwrite=False, inplace=False)
+select_highly_variable(data, *, source, flavor=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)
 ```
 
 Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_genes`, writing the Scanpy HVG columns (`highly_variable`, `means`, ...) to `var` and settings to `uns['hvg']`. Existing HVG columns are reserved and cleared only with `overwrite=True`; downstream graphs and representations are not recomputed.
@@ -6910,12 +6992,12 @@ Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_gene
 | --- | --- | --- |
 | `data` | — | `AnnData` or `sctidy_object`. |
 | `source` | — | Source with the same feature axis as main `var`: integer counts for `'seurat'` (vst), natural-log1p normalised values for `'scanpy'`. |
-| `flavor` | `'seurat'` | `'seurat'` (Seurat route, default: Seurat `vst` on counts, run as Scanpy `flavor='seurat_v3'`; requires `scikit-misc`) or `'scanpy'` (scanpy route: Scanpy's default dispersion rule, Scanpy `flavor='seurat'`; the caller declares the source is natural-log1p normalised). `'seurat_v3'` raises with the new name. No automatic fallback. |
+| `flavor` | `None` | `'seurat'` (Seurat route: Seurat `vst` on counts, run as Scanpy `flavor='seurat_v3'`; requires `scikit-misc`) or `'scanpy'` (scanpy route: Scanpy's default dispersion rule, Scanpy `flavor='seurat'`; the caller declares the source is natural-log1p normalised). `'seurat_v3'` raises with the new name. No automatic fallback. `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `n_top_genes` | — | Integer in [1, n_vars]: number of genes to mark (ties may change the exact number). |
 | `batch_column` | `None` | Optional obs column of string batch labels for batch-aware selection. |
 | `n_bins` | `20` | Integer >= 2, forwarded to Scanpy (number of mean-expression bins). |
 | `span` | `0.3` | Real in (0, 1], forwarded to Scanpy (loess span for `flavor='seurat'`). |
-| `batch_combine` | `'seurat'` | How per-batch selections are merged when `batch_column` is given: `'seurat'` (Seurat route, default: Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat'`) or `'scanpy'` (Scanpy's rule; pass it with `flavor='scanpy'`). Ignored without `batch_column`. |
+| `batch_combine` | `None` | How per-batch selections are merged when `batch_column` is given: `'seurat'` (Seurat route: Seurat 5+/6 `FindVariableFeatures` on split layers with `.GetConsensusFeatures`; requires `flavor='seurat'`) or `'scanpy'` (Scanpy's rule); `None` uses the value of `flavor`. Ignored without `batch_column`. |
 | `exclude_genes` | `None` | Optional gene ID or list of gene IDs (`var_names`) masked before the computation, e.g. chrY genes and `XIST`/`TSIX` in a mixed-sex integration. The `n_top_genes` are chosen among the remaining genes (bins, ranks and batch counts are computed without the masked genes); masked genes are not variable and have NaN statistics. Absent IDs are ignored with a warning; `n_top_genes` must not exceed the remaining genes. |
 | `overwrite` | `False` | Bool. Required when HVG columns or `uns['hvg']` already exist. |
 | `inplace` | `False` | Bool. `True` writes into the input. |
@@ -7263,15 +7345,15 @@ adata = run_pca(adata, source='layer:scaled', n_comps=30, mask_var='highly_varia
 #### `build_neighbors`
 
 ```python
-build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
+build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
 ```
 
-`method='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `method='seurat'` mirrors Seurat `FindNeighbors`: exact Euclidean kNN, shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. Single-cell data only.
+`method='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `method='seurat'` mirrors Seurat `FindNeighbors`: exact Euclidean kNN, shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `method=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or sctidy_object. |
-| `method` | `'seurat'` | `'seurat'` (Seurat route, default) or `'scanpy'`. |
+| `method` | `None` | `'seurat'` or `'scanpy'`; `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `reduction` | — | Lowercase reduction name resolved to an obsm key (`'pca'` reads `obsm['X_pca']`); storage keys such as `'X_pca'` are rejected. |
 | `dims` | `None` | Use the leading `dims` columns (Seurat `dims = 1:dims`, Scanpy `n_pcs`); `None` uses all. |
 | `n_neighbors` | `None` | Neighbours including the cell itself; `None` uses 15 (`'scanpy'`, integer in [2, n_obs-1]) or 20 (`'seurat'` `k.param`; above the cell count it becomes `n_cells - 1` with a warning, as Seurat). |
@@ -7322,16 +7404,16 @@ adata = run_scanpy_umap(adata, neighbors_key='neighbors', min_dist=0.3)
 #### `find_clusters`
 
 ```python
-find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
+find_clusters(data, *, method=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
-`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` (default here) igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. `method` defaults to the Seurat route. Single-cell data only.
+`method='scanpy'` runs the Scanpy partition on a `build_neighbors(method='scanpy')` graph; `method='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(method='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. Arguments left `None` follow the object's workflow (`set_workflow`): `'sctidy'` (default) runs the Seurat route with `cluster_method='leiden'`, `leiden_method='igraph'`; `'seurat_default'` the Seurat route with Seurat's defaults (`'louvain'`; `'leiden'` with `'leidenbase'`); `'scanpy_default'` the Scanpy route. Single-cell data only.
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or sctidy_object. |
-| `method` | `'seurat'` | `'seurat'` (Seurat route, default) or `'scanpy'`. |
-| `cluster_method` | `None` | Algorithm of the route: `'scanpy'` takes `'leiden'` (`None`; igraph), `'leiden_leidenalg'`, `'louvain'` (igraph multilevel) or `'louvain_vtraag'`; `'seurat'` takes `'louvain'` (`None`; algorithm 1), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4). Leidenalg-based methods need leidenalg and `'louvain_vtraag'` needs louvain (both in the `scanpy` extra). |
+| `method` | `None` | `'seurat'` or `'scanpy'`; `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
+| `cluster_method` | `None` | Algorithm of the route: `'scanpy'` takes `'leiden'` (`None`; igraph), `'leiden_leidenalg'`, `'louvain'` (igraph multilevel) or `'louvain_vtraag'`; `'seurat'` takes `'louvain'` (algorithm 1; `None` under the `'seurat_default'` workflow), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4; `None` under the other workflows). Leidenalg-based methods need leidenalg and `'louvain_vtraag'` needs louvain (both in the `scanpy` extra). |
 | `graph_key` | `None` | Graph to cluster: a Scanpy neighbors key (`'scanpy'`) or an `obsp` graph (`'seurat'`; only the strict lower triangle is read, as Seurat); `None` uses `'neighbors'` or `'snn'`. |
 | `resolutions` | `None` | Positive number or nonempty sequence of unique positive numbers; `None` uses 1.0 (`'scanpy'`, `tl.leiden`) or 0.8 (`'seurat'`, `FindClusters`). |
 | `random_seed` | `0` | Integer seed shared by all resolutions: [0, 2**32-1] for `'scanpy'` ([0, 2**31-1] for `'leiden_leidenalg'`/`'louvain_vtraag'`), a signed 32-bit integer for `'seurat'` (Seurat `random.seed`). |
@@ -7340,7 +7422,7 @@ find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, res
 | `n_start` | `None` | `method='seurat'` only: random starts (Seurat `n.start`); `None` uses 10. |
 | `n_iter` | `None` | `method='seurat'` only: iterations per start (Seurat `n.iter`); `None` uses 10. |
 | `group_singletons` | `None` | `method='seurat'` only: merge single-cell clusters into the most connected cluster (`None`, Seurat default) or, if False, label them `'singleton'`. |
-| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (`None`; weighted SNN, needs igraph) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg). |
+| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (weighted SNN, needs igraph) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg); `None` uses `'leidenbase'` under the `'seurat_default'` workflow and `'igraph'` otherwise. |
 | `overwrite` | `False` | Allow replacing existing columns with the same name. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -7567,6 +7649,58 @@ adata = run_seurat_umap(adata, reduction='pca', dims=30)
 
 Seurat v5 style sample integration (mirroring the R script `run_seurat_integration.R`) and clustering with a Seurat route (mirroring `run_seurat_clustering.R`) or a Scanpy route; every step is an existing scTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
 
+#### `set_workflow`
+
+```python
+set_workflow(data, workflow, *, inplace=False)
+```
+
+Choose the analysis workflow that routed functions follow when their route arguments are None. The workflow is stored in `uns['sctidy']['defaults']['workflow']`; `normalize_log1p`, `select_highly_variable`, `scale_data`, `build_neighbors`, `find_clusters`, `find_all_markers` and `run_samples_clustering` read it for every route argument left `None`. An argument passed explicitly always wins, and an object without a workflow uses `'sctidy'`.
+
+| Workflow | Route | Clustering (`find_clusters`, `run_samples_clustering`) |
+| --- | --- | --- |
+| `'sctidy'` (default) | Seurat | Seurat Leiden on the weighted SNN graph (`cluster_method='leiden'`, `leiden_method='igraph'`) |
+| `'seurat_default'` | Seurat | Seurat's `FindClusters` defaults: Louvain (algorithm 1); `'leiden'` runs with `'leidenbase'` |
+| `'scanpy_default'` | Scanpy | Scanpy route, igraph Leiden |
+
+Leiden guarantees connected clusters (Traag et al. 2019), and the igraph Leiden keeps the SNN edge weights. A mapping of samples gets the workflow on every sample; `run_samples_integration` carries it to the merged object. History records the workflow and the values it filled in, and `methods_text` reports them.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | AnnData, sctidy_object, or a mapping of sample IDs to AnnData/sctidy_object. |
+| `workflow` | — | `'sctidy'`, `'seurat_default'` or `'scanpy_default'`. |
+| `inplace` | `False` | Bool; write into `data` (every sample of a mapping) and return it. |
+
+**Returns:** Object of the input type with the workflow recorded (a mapping of copies unless `inplace=True`).
+
+**Example:**
+
+```python
+from sctidy.sc_workflow import set_workflow
+adata = set_workflow(adata, 'seurat_default')
+```
+
+#### `get_workflow`
+
+```python
+get_workflow(data)
+```
+
+Active workflow of `data`: the one set with `set_workflow`, else `'sctidy'`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `data` | — | AnnData, sctidy_object, or a mapping of sample IDs to them (all samples must share one workflow). |
+
+**Returns:** `str`: `'sctidy'`, `'seurat_default'` or `'scanpy_default'`.
+
+**Example:**
+
+```python
+from sctidy.sc_workflow import get_workflow
+get_workflow(adata)
+```
+
 #### `run_samples_integration`
 
 ```python
@@ -7606,7 +7740,7 @@ integrated = run_samples_integration(cleaned, source='layer:counts')
 #### `run_samples_clustering`
 
 ```python
-run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
+run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
 Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of two routes. `method='seurat'`: Seurat `FindNeighbors` (`build_neighbors(method='seurat')`, `n_neighbors=min(20, n_cells - 1)`), `FindClusters` (`find_clusters(method='seurat')`; `cluster_method` `'louvain'` by default, or `'louvain_mlr'`, `'slm'`, `'leiden'`) and `RunUMAP` (`run_seurat_umap`, `n_neighbors=min(30, n_cells - 1)`, `min_dist` 0.3); label columns `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>`. `method='scanpy'`: the one-step scanpy route on the same leading `dims` columns (scanpy neighbours, `n_neighbors` default 15; `cluster_method` `'leiden'` (igraph) by default, or `'leiden_leidenalg'`, `'louvain'` (igraph multilevel), `'louvain_vtraag'`; scanpy UMAP, `min_dist` 0.5); label columns `[<cluster_prefix>_]scanpy_<cluster_method>_res_<r>`. Both routes use `random_seed=42`; for other graph or UMAP keys call `build_neighbors`, `find_clusters` and `run_scanpy_umap` directly. Dimensions beyond the reduction width are dropped with a warning; fewer than two remaining raise. The active identity (`uns['sctidy']['defaults']['idents']`, `sctidy_object.set_idents`) is the last resolution column, or the `default_resolution` column. Arguments of the scanpy route raise with `method='seurat'`.
@@ -7614,7 +7748,7 @@ Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or sctidy_object (same type returned) with at least three cells (four for `method='scanpy'`). |
-| `method` | `'seurat'` | `'seurat'` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or `'scanpy'` (scanpy neighbours, scanpy Leiden/Louvain, scanpy UMAP). |
+| `method` | `None` | `'seurat'` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or `'scanpy'` (scanpy neighbours, scanpy Leiden/Louvain, scanpy UMAP); `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `reduction` | `'pca_harmony'` | Lowercase reduction name (`'pca_harmony'` reads `obsm['X_pca_harmony']`). |
 | `dims` | `30` | Positive integer; the leading `dims` columns are used (Seurat `dims = 1:dims`). |
 | `resolutions` | `None` | Optional explicit sequence of unique positive resolutions; `None` builds the R grid from `resolution_start`, `resolution_end` and `resolution_step`. |
@@ -7627,8 +7761,8 @@ Neighbour graph, clusters over a resolution grid and UMAP in one call, by one of
 | `umap_min_dist` | `None` | Positive UMAP `min_dist`; `None` uses 0.3 (`'seurat'`) or 0.5 (`'scanpy'`). |
 | `n_neighbors` | `None` | `method='scanpy'` only: integer in [2, n_cells-1]; `None` uses `min(15, n_cells - 1)`. |
 | `spread` | `None` | `method='scanpy'` only: positive UMAP spread (>= `umap_min_dist`); `None` uses 1.0. |
-| `cluster_method` | `None` | Clustering algorithm; `None` uses the route default. `method='seurat'`: `'louvain'` (default), `'louvain_mlr'`, `'slm'` or `'leiden'` (Seurat algorithms 1-4). `method='scanpy'`: `'leiden'` (default), `'leiden_leidenalg'`, `'louvain'` or `'louvain_vtraag'` (the last needs the `louvain` package). |
-| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (`None`; weighted SNN, columns `seurat_leiden_igraph_res_<r>`) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg). |
+| `cluster_method` | `None` | Clustering algorithm; `None` uses the workflow's choice. `method='seurat'`: `'louvain'` (`'seurat_default'` workflow), `'louvain_mlr'`, `'slm'` or `'leiden'` (Seurat algorithms 1-4; the other workflows). `method='scanpy'`: `'leiden'` (default), `'leiden_leidenalg'`, `'louvain'` or `'louvain_vtraag'` (the last needs the `louvain` package). |
+| `leiden_method` | `None` | `method='seurat'`, `cluster_method='leiden'` only (Seurat `leiden_method`): `'igraph'` (weighted SNN, columns `seurat_leiden_igraph_res_<r>`) or `'leidenbase'` (Seurat's default; unweighted, needs leidenalg); `None` uses `'leidenbase'` under the `'seurat_default'` workflow and `'igraph'` otherwise. |
 | `overwrite` | `False` | Bool; allow replacing existing graphs, label columns and UMAP of an earlier run. |
 | `inplace` | `False` | Bool; modify and return `data`. |
 
@@ -8055,7 +8189,7 @@ Cluster marker tables: one-vs-rest markers by a Seurat port or the Scanpy method
 #### `find_all_markers`
 
 ```python
-find_all_markers(data, *, source, groupby, method='seurat', features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
+find_all_markers(data, *, source, groupby, method=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
 ```
 
 One-vs-rest markers for every identity of `groupby`. `method='seurat'` ports Seurat `FindAllMarkers` (Seurat 6.0.1) with thresholds applied before the test; `method='scanpy'` uses Scanpy `rank_genes_groups` (Wilcoxon, BH) with all thresholds applied after ranking and returns positive markers only. The source must be finite, non-negative, natural-log1p normalised values on the main feature axis; the input is never modified. Parameters marked as belonging to the other method raise `ValueError` when passed; `None` resolves to the per-method default.
@@ -8065,7 +8199,7 @@ One-vs-rest markers for every identity of `groupby`. `method='seurat'` ports Seu
 | `data` | — | AnnData or `sctidy_object` (in memory). |
 | `source` | — | Expression matrix: `'X'`, `'layer:<key>'` or `'raw'`; its feature IDs and order must equal the main `var_names`. |
 | `groupby` | — | `obs` column with the identities to test. |
-| `method` | `'seurat'` | `'seurat'` or `'scanpy'`; the two are different algorithms with non-interchangeable statistics. |
+| `method` | `None` | `'seurat'` or `'scanpy'`; the two are different algorithms with non-interchangeable statistics. `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `features` | `None` | Seurat only: restrict testing to these source feature IDs (default all). |
 | `groups` | `None` | Scanpy only: groups to test (default all observed labels); unknown labels are rejected. |
 | `logfc_threshold` | `0.1` | Minimum `avg_log2_fc`; Seurat: pre-test filter (signed when `only_pos`), Scanpy: post-ranking filter. |
@@ -9514,7 +9648,7 @@ Finds `obs` columns `<prefix><r>` whose suffix is a scTidy resolution token (e.g
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | In-memory AnnData or `sctidy_object` with at least one cell. |
-| `prefix` | `'scanpy_leiden_res_'` | Prefix of the clustering columns; e.g. `'seurat_louvain_res_'` for `find_clusters(method='seurat')` output. Columns without a resolution token are ignored. |
+| `prefix` | `'scanpy_leiden_res_'` | Prefix of the clustering columns; e.g. `'seurat_leiden_igraph_res_'` for `find_clusters(method='seurat')` output under the `'sctidy'` workflow. Columns without a resolution token are ignored. |
 | `reduction` | `'umap'` | Embedding in `obsm` (resolved like other scTidy reductions) used for node positions. |
 | `dims` | `(0, 1)` | Two distinct zero-based embedding dimensions; values must be finite. |
 
@@ -9524,7 +9658,7 @@ Finds `obs` columns `<prefix><r>` whose suffix is a scTidy resolution token (e.g
 
 ```python
 from sctidy.sc_cluster_visualization import summarize_cluster_transitions
-transitions = summarize_cluster_transitions(adata, prefix='seurat_louvain_res_', reduction='umap')
+transitions = summarize_cluster_transitions(adata, prefix='seurat_leiden_igraph_res_', reduction='umap')
 ```
 
 ### `sctidy.sc_clustree_plotting`
@@ -9534,7 +9668,7 @@ Clustering-resolution overlay on an existing single-library embedding, with plot
 #### `prepare_clustree_overlay`
 
 ```python
-prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_', reduction='umap', components=(0, 1), library_column=None)
+prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduction='umap', components=(0, 1), library_column=None)
 ```
 
 Builds the clustree node and edge tables: one node per cluster and resolution (mean embedding position and cell count), and edges between adjacent resolutions with overlap > 0 and `incoming_proportion = overlap / destination size`. Resolutions ascend numerically; clusters follow R `sort(unique())`. Missing assignments are rejected. Read-only.
@@ -9542,7 +9676,7 @@ Builds the clustree node and edge tables: one node per cluster and resolution (m
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `data` | — | In-memory AnnData or `sctidy_object`. |
-| `prefix` | `'seurat_louvain_res_'` | Prefix of clustering columns `<prefix><r>` with a scTidy resolution token (default matches `find_clusters(method='seurat')`; e.g. `'scanpy_leiden_res_'` for the Scanpy route). At least two are required. |
+| `prefix` | `'seurat_leiden_igraph_res_'` | Prefix of clustering columns `<prefix><r>` with a scTidy resolution token (default matches `find_clusters(method='seurat')` under the `'sctidy'` workflow; `'seurat_louvain_res_'` for Louvain or imported Seurat clusters, `'scanpy_leiden_res_'` for the Scanpy route). At least two are required. |
 | `reduction` | `'umap'` | Embedding name (`'umap'` reads `obsm['X_umap']`). |
 | `components` | `(0, 1)` | Two zero-based embedding components used as x and y. |
 | `library_column` | `None` | Optional `obs` column checked to contain exactly one non-missing library; `None` means the caller asserts a single library. |
@@ -9553,7 +9687,7 @@ Builds the clustree node and edge tables: one node per cluster and resolution (m
 
 ```python
 from sctidy.sc_clustree_plotting import prepare_clustree_overlay
-prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_', reduction='umap')
+prepared = prepare_clustree_overlay(adata, prefix='seurat_leiden_igraph_res_', reduction='umap')
 ```
 
 #### `plot_clustree_overlay`
@@ -9584,7 +9718,7 @@ Draws grey background cells, then per resolution (highest first) the nodes (fill
 
 ```python
 from sctidy.sc_clustree_plotting import prepare_clustree_overlay, plot_clustree_overlay
-prepared = prepare_clustree_overlay(adata, prefix='seurat_louvain_res_')
+prepared = prepare_clustree_overlay(adata, prefix='seurat_leiden_igraph_res_')
 fig = plot_clustree_overlay(prepared, prop_filter=0.1)
 ```
 

@@ -31,6 +31,7 @@ from sctidy._api_utils import record_cluster_columns, cluster_collision_error, g
 from sctidy._api_utils import neighbors_graph_type
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy import _workflow
 
 _OPERATIONS = {'run_pca': 'pca', 'build_neighbors': 'neighbors',
                'run_umap': 'umap', 'cluster_leiden': 'leiden',
@@ -832,7 +833,8 @@ def _cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     algorithm 'leiden', implementation, neighbors key, graph type, ``use_rep``
     (obsm key the graph was built on, None if unknown), resolution and seed.
     Leiden is the default of the scTidy scanpy route; Seurat ``FindClusters``
-    defaults to Louvain (``find_clusters(method='seurat')``).
+    defaults to Louvain (``find_clusters(method='seurat', cluster_method='louvain')``,
+    the ``'seurat_default'`` workflow).
 
     Parameters
     ----------
@@ -1007,8 +1009,9 @@ def _cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
 _ROUTES = ('scanpy', 'seurat')
 #: method -> (default n_neighbors, default key_added) of build_neighbors.
 _NEIGHBOR_DEFAULTS = {'scanpy': (15, 'neighbors'), 'seurat': (20, 'snn')}
-#: method -> (default cluster_method, default graph_key, default resolution) of find_clusters.
-_CLUSTER_DEFAULTS = {'scanpy': ('leiden', 'neighbors', 1.0), 'seurat': ('louvain', 'snn', 0.8)}
+#: method -> (default cluster_method, default graph_key, default resolution) of find_clusters;
+#: the Seurat cluster_method comes from the workflow profile (_workflow.seurat_clustering).
+_CLUSTER_DEFAULTS = {'scanpy': ('leiden', 'neighbors', 1.0), 'seurat': (None, 'snn', 0.8)}
 
 
 def _route(method, function):
@@ -1025,7 +1028,7 @@ def _route_only(function, route, **given):
 
 
 @single_threaded
-def build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=None, key_added=None,
+def build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None, key_added=None,
                     prune_snn=None, random_seed=None, overwrite=False, inplace=False):
     """Neighbour graph from an explicit reduction, Scanpy or Seurat route (never from X).
 
@@ -1038,14 +1041,16 @@ def build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=
     kNN graph to ``obsp[key_added + '_nn']``. Graphs match Seurat
     ``nn.method='rann'`` and only approximately the default Annoy search. In both
     routes ``n_neighbors`` counts the cell itself. Arguments of one route only
-    raise for the other route. ``method`` defaults to the Seurat route.
+    raise for the other route. ``method=None`` follows the object's workflow
+    (``set_workflow``; Seurat route unless ``'scanpy_default'``).
 
     Parameters
     ----------
     data : required
         AnnData or sctidy_object.
-    method : default 'seurat'
-        ``'seurat'`` (Seurat route, default) or ``'scanpy'``.
+    method : default None
+        ``'seurat'`` or ``'scanpy'``; ``None`` follows the object's workflow (``set_workflow``):
+        ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
     reduction : required
         Lowercase reduction name resolved to an obsm key (``'pca'`` reads ``obsm['X_pca']``);
         storage keys such as ``'X_pca'`` are rejected.
@@ -1079,7 +1084,7 @@ def build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=
     >>> from sctidy.dimensionality import build_neighbors
     >>> adata = build_neighbors(adata, method='seurat', reduction='pca', dims=30)
     """
-    method = _route(method, 'build_neighbors')
+    method = _route(_workflow.route(data, method), 'build_neighbors')
     default_k, default_key = _NEIGHBOR_DEFAULTS[method]
     n_neighbors = default_k if n_neighbors is None else n_neighbors
     key_added = default_key if key_added is None else key_added
@@ -1097,7 +1102,7 @@ def build_neighbors(data, *, method='seurat', reduction, dims=None, n_neighbors=
 
 
 @single_threaded
-def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None, resolutions=None,
+def find_clusters(data, *, method=None, cluster_method=None, graph_key=None, resolutions=None,
                   random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
                   n_iter=None, group_singletons=None, leiden_method=None, overwrite=False,
                   inplace=False):
@@ -1111,10 +1116,10 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     ``'louvain_vtraag'`` (Scanpy's default ``tl.louvain`` flavor, louvain package).
     ``method='seurat'`` is a port of Seurat ``FindClusters`` on a
     ``build_neighbors(method='seurat')`` SNN graph: ``cluster_method`` ``'louvain'``
-    (default, algorithm 1), ``'louvain_mlr'`` (2), ``'slm'`` (3) — an exact port of
+    (algorithm 1), ``'louvain_mlr'`` (2), ``'slm'`` (3) — an exact port of
     Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and
     seed — or ``'leiden'`` (4, Seurat ``RunLeiden``), followed by ``GroupSingletons``.
-    Seurat Leiden runs with ``leiden_method='igraph'`` (default here): igraph
+    Seurat Leiden with ``leiden_method='igraph'`` runs igraph
     ``cluster_leiden`` on the weighted undirected SNN graph, replaying R's random
     stream, so labels equal Seurat ``FindClusters(algorithm = 4, leiden_method =
     "igraph")`` for the same graph and seed; ``'leidenbase'`` (Seurat's own default)
@@ -1127,20 +1132,28 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     existing column of the same name raises unless ``overwrite=True``. A Seurat
     graph not recorded as SNN by ``build_neighbors`` (for example its ``_nn`` kNN
     graph) is clustered as given with a warning. Arguments of one route only
-    raise for the other route. ``method`` defaults to the Seurat route.
+    raise for the other route.
+
+    Arguments left ``None`` follow the object's workflow (``set_workflow``):
+    ``'sctidy'`` (default) uses the Seurat route with ``cluster_method='leiden'``,
+    ``leiden_method='igraph'``; ``'seurat_default'`` the Seurat route with
+    ``'louvain'`` (Seurat's ``FindClusters`` defaults; ``'leiden'`` then uses
+    ``'leidenbase'``); ``'scanpy_default'`` the Scanpy route.
 
     Parameters
     ----------
     data : required
         AnnData or sctidy_object.
-    method : default 'seurat'
-        ``'seurat'`` (Seurat route, default) or ``'scanpy'``.
+    method : default None
+        ``'seurat'`` or ``'scanpy'``; ``None`` follows the object's workflow (``set_workflow``):
+        ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
     cluster_method : default None
         Algorithm of the route: ``'scanpy'`` takes ``'leiden'`` (``None``; igraph),
         ``'leiden_leidenalg'``, ``'louvain'`` (igraph multilevel) or ``'louvain_vtraag'``;
-        ``'seurat'`` takes ``'louvain'`` (``None``; algorithm 1), ``'louvain_mlr'`` (2), ``'slm'``
-        (3) or ``'leiden'`` (4). Leidenalg-based methods need leidenalg and ``'louvain_vtraag'``
-        needs louvain (both in the ``scanpy`` extra).
+        ``'seurat'`` takes ``'louvain'`` (algorithm 1; ``None`` under the ``'seurat_default'``
+        workflow), ``'louvain_mlr'`` (2), ``'slm'`` (3) or ``'leiden'`` (4; ``None`` under the
+        other workflows). Leidenalg-based methods need leidenalg and ``'louvain_vtraag'`` needs
+        louvain (both in the ``scanpy`` extra).
     graph_key : default None
         Graph to cluster: a Scanpy neighbors key (``'scanpy'``) or an ``obsp`` graph (``'seurat'``;
         only the strict lower triangle is read, as Seurat); ``None`` uses ``'neighbors'`` or
@@ -1166,8 +1179,9 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
         (``None``, Seurat default) or, if False, label them ``'singleton'``.
     leiden_method : default None
         ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
-        ``'igraph'`` (``None``; weighted SNN, needs igraph) or ``'leidenbase'`` (Seurat's default;
-        unweighted, needs leidenalg).
+        ``'igraph'`` (weighted SNN, needs igraph) or ``'leidenbase'`` (Seurat's default;
+        unweighted, needs leidenalg); ``None`` uses ``'leidenbase'`` under the ``'seurat_default'``
+        workflow and ``'igraph'`` otherwise.
     overwrite : default False
         Allow replacing existing columns with the same name.
     inplace : default False
@@ -1185,9 +1199,14 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
     >>> from sctidy.dimensionality import find_clusters
     >>> adata = find_clusters(adata, method='seurat', resolutions=[0.5, 0.8])
     """
-    method = _route(method, 'find_clusters')
+    method = _route(_workflow.route(data, method), 'find_clusters')
     default_method, default_graph, default_resolution = _CLUSTER_DEFAULTS[method]
-    cluster_method = default_method if cluster_method is None else cluster_method
+    if method == 'scanpy':
+        cluster_method = default_method if cluster_method is None else cluster_method
+    else:
+        if leiden_method is not None and cluster_method is not None and cluster_method != 'leiden':
+            raise ValueError("find_clusters: leiden_method applies to cluster_method='leiden' only")
+        cluster_method, leiden_method = _workflow.seurat_clustering(data, cluster_method, leiden_method)
     graph_key = default_graph if graph_key is None else graph_key
     resolutions = default_resolution if resolutions is None else resolutions
     if method == 'scanpy':
@@ -1215,7 +1234,7 @@ def find_clusters(data, *, method='seurat', cluster_method=None, graph_key=None,
         n_start=10 if n_start is None else n_start, n_iter=10 if n_iter is None else n_iter,
         random_seed=random_seed,
         group_singletons=True if group_singletons is None else group_singletons,
-        leiden_method='igraph' if leiden_method is None else leiden_method,
+        leiden_method='leidenbase' if leiden_method is None else leiden_method,
         cluster_prefix=cluster_prefix, overwrite=overwrite, inplace=inplace)
 
 

@@ -286,7 +286,7 @@ Only names changed; cluster labels, QC values and table contents are unchanged. 
 | scanpy Leiden | `leiden_res_{r}`, `{cluster_prefix}_res_{r}` | `scanpy_leiden_res_{r}` (`cluster_prefix='harmony'` -> `harmony_scanpy_leiden_res_{r}`) | `dimensionality.cluster_leiden`, `cluster_leiden_multiresolution` (`prefix=` -> `cluster_prefix=None`, new `cluster_method`), `sc_clustering.run_clustering` (`cluster_prefix` defaults to None) |
 | scanpy Louvain (new) | — | `scanpy_louvain_res_{r}`; selected with `cluster_method='louvain'` | `dimensionality.cluster_louvain`, `run_clustering`, `cluster_leiden_multiresolution`, `sctidy_object.run_clustering` |
 | Subclustering | `{cluster_prefix}_res_{r}`, `{output_prefix}_res_{r}` | `{cluster_prefix}_scanpy_leiden_res_{r}` (default `subcluster_scanpy_leiden_res_{r}`), `{output_prefix}_scanpy_leiden_res_{r}` | `sc_subcluster` |
-| clustree prefix | `snn_res_`, `leiden_res_` | `seurat_louvain_res_` (`prepare_clustree_overlay`/`plot_clustree_overlay`), `scanpy_leiden_res_` (`summarize_cluster_transitions`) | `sc_clustree_plotting`, `sc_cluster_visualization`, `sc_tidy_object` |
+| clustree prefix | `snn_res_`, `leiden_res_` | `seurat_louvain_res_` (`prepare_clustree_overlay`/`plot_clustree_overlay`; `seurat_leiden_igraph_res_` since 2026-12-10), `scanpy_leiden_res_` (`summarize_cluster_transitions`) | `sc_clustree_plotting`, `sc_cluster_visualization`, `sc_tidy_object` |
 | Monocle | — | unchanged | — |
 
 **Column name standardization on read (`rename_columns=True`).** `read_sc_object` (all formats and the bulk `samples=` table) and `read_sc_objects` gain the keyword-only parameter `rename_columns=True`. New public `column_names.standardize_column_names(data, *, default_assay=None)` (AnnData/sctidy_object/DataFrame; returns a copy) and `column_names.ColumnsRenamedWarning(UserWarning)` (also importable from `object_io`). The former unconditional renaming on Seurat import is now controlled by this parameter.
@@ -694,6 +694,8 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   `flavor='scanpy'`. `batch_combine` is ignored without `batch_column`; with one, `'seurat'` requires
   `flavor='seurat'`. `scale_data` keeps `max_value=None` (no clipping) for both flavors; pass
   `max_value=10` for the ScaleData clip, as `run_samples_integration` does.
+- Since the workflow-profile entry (2026-12-10) these route parameters default to `None` and the
+  Seurat route comes from the `'sctidy'` profile.
 
 ### `read_sc_object(data_type=)` renamed to `platform=` (2026-12-09, user request)
 
@@ -802,7 +804,37 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   `random.c` and shuffle code, and Leiden differs only for `n_iterations < 0`, which Seurat does not
   use. Checked on the oracle fixture (6 cases x 2 datasets) and on PBMC3k (4 seeds x 3 resolutions).
 - `cluster_method=None` still means Louvain on the Seurat route in this step; the route default is
-  revisited together with the workflow profiles.
+  revisited together with the workflow profiles (next entry).
+
+### Workflow profiles: `set_workflow` chooses the route defaults per object (2026-12-10, user request)
+
+- `sc_workflow.set_workflow(data, workflow, *, inplace=False)` and `get_workflow(data)` (also on
+  `sctidy_object`, `sctidy_dict` and top-level `sctidy`) store/read
+  `uns['sctidy']['defaults']['workflow']`. Three profiles: `'sctidy'` (default; Seurat route,
+  `find_clusters`/`run_samples_clustering` on the Seurat route use `cluster_method='leiden'`,
+  `leiden_method='igraph'`), `'seurat_default'` (Seurat route with Seurat's `FindClusters` defaults:
+  Louvain, algorithm 1; Leiden with `leiden_method='leidenbase'`) and `'scanpy_default'` (scanpy
+  route). Precedence: explicit argument > object profile > `'sctidy'`.
+- Route parameters default to `None`: `normalize_log1p`, `scale_data`, `select_highly_variable`
+  (`flavor`; `batch_combine=None` follows `flavor`), `build_neighbors`, `find_clusters`,
+  `find_all_markers`, `run_samples_clustering` (`method`), with the `sctidy_object` methods.
+  `cluster_method`/`leiden_method` already defaulted to `None`; on the Seurat route they now come
+  from the profile. A Seurat route passed explicitly under `'scanpy_default'` uses the `'sctidy'`
+  clustering choice.
+- Behaviour change: default Seurat-route clustering is Leiden on the weighted SNN graph (columns
+  `seurat_leiden_igraph_res_<r>`), not Louvain. Reason: Leiden guarantees connected communities,
+  which Louvain does not (Traag et al. 2019), and igraph Leiden keeps the SNN edge weights that
+  Seurat's default leidenbase backend drops. Seurat's own defaults remain one call away
+  (`set_workflow(obj, 'seurat_default')` or `cluster_method='louvain'`); the Seurat reproduction of
+  every algorithm is unchanged. The clustree overlay default prefix follows:
+  `prepare_clustree_overlay`/`plot_clustree_overlay(prefix='seurat_leiden_igraph_res_')`.
+- Provenance: history `defaults` record the values the profile filled in plus `workflow`; a call that
+  passed every route argument records no `workflow`. `methods_text` adds one sentence naming the
+  profile and does not describe `set_workflow` as a step. `run_samples_integration` carries a profile
+  shared by all samples to the merged object; samples with different profiles raise.
+- Internal callers that must not move with the profile pin the route: `sc_nichenet` calls
+  `find_all_markers(method='seurat')`; the SoupX quick clustering and `rerun_subclustering` already
+  pass their flavor and call the Louvain port directly.
 
 ### `remove_ambient_rna` on a `sctidy_dict` (2026-12-08, user request)
 

@@ -4,7 +4,7 @@ scTidy modules are grouped in five layers. A module may import from its own laye
 
 | Rank | Layer | Contents |
 | --- | --- | --- |
-| 0 | core | `sctidy_object` / `sctidy_dict`, prepared plot data (`plot_data`), tidy tables and verbs, `single_cell` accessors and checks, object and session IO, history, step records as tables (`records`) and pipelines, gene annotation, shared R numerics (`_r_stats`, `_r_random`, ...) |
+| 0 | core | `sctidy_object` / `sctidy_dict`, prepared plot data (`plot_data`), tidy tables and verbs, `single_cell` accessors and checks, object and session IO, history, workflow profiles (`_workflow`), step records as tables (`records`) and pipelines, gene annotation, shared R numerics (`_r_stats`, `_r_random`, ...) |
 | 1 | analysis | platform-independent statistics: bulk / pseudobulk DE, GSEA, ORA, GSVA, glmGamPoi and SCTransform models, sample-level analysis |
 | 1 | plotting | platform-independent figures (`visualization`, GSEA and time-course plots, expression violins); may use analysis, not the reverse |
 | 2 | sc | single-cell workflows (every module not listed in another layer) |

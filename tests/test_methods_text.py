@@ -374,10 +374,11 @@ def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     text = methods_text(scaled)
     body, refs = text.split('\nReferences\n')
     assert 'Scanpy' not in body
+    # An explicit route argument is stated; only route arguments left None follow the workflow.
     assert ('log1p-transformed with a native port of Seurat 6.0.1 LogNormalize '
-            "(scTidy normalize_log1p) with target_sum=10000 [1].") in body
+            "(scTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1].") in body
     assert ('scaled per gene with a native port of Seurat 6.0.1 ScaleData (scTidy scale_data) '
-            "with zero_center=True, max_value=10 and vars_to_regress=['pct'] [1].") in body
+            "with zero_center=True, max_value=10, vars_to_regress=['pct'] and flavor='seurat' [1].") in body
     assert _cites_seurat(refs)
 
 
@@ -427,9 +428,13 @@ def test_route_defaults_match_the_functions():
     defaults = registry.ROUTE_DEFAULTS
     for category, route in (('neighbours', 'scanpy'), ('snn', 'seurat')):
         assert defaults[category]['n_neighbors'] == dimensionality._NEIGHBOR_DEFAULTS[route][0]
-    for category, route in (('leiden', 'scanpy'), ('snn_clusters', 'seurat')):
-        method, _, resolution = dimensionality._CLUSTER_DEFAULTS[route]
-        assert (defaults[category]['cluster_method'], defaults[category]['resolutions']) == (method, resolution)
+    method, _, resolution = dimensionality._CLUSTER_DEFAULTS['scanpy']
+    assert (defaults['leiden']['cluster_method'], defaults['leiden']['resolutions']) == (method, resolution)
+    # Seurat route: the resolution is fixed; cluster_method comes from the workflow and is recorded
+    # since 0.5.0, so a recorded None is from an older release, where it meant Louvain.
+    assert dimensionality._CLUSTER_DEFAULTS['seurat'][2] == defaults['snn_clusters']['resolutions']
+    assert dimensionality._CLUSTER_DEFAULTS['seurat'][0] is None
+    assert defaults['snn_clusters']['cluster_method'] == 'louvain'
 
 
 def test_scdblfinder_and_seurat_reference_strings():

@@ -83,7 +83,7 @@ above with fixed arguments and records them in the history:
 
 `run_samples_integration` uses Seurat v3 variable
 genes and Harmony with the Seurat `HarmonyIntegration` settings;
-`run_samples_clustering` (default `method='seurat'`) computes resolutions 0.1 to 0.9. The code is
+`run_samples_clustering` (Seurat route under the default `'sctidy'` workflow) computes resolutions 0.1 to 0.9. The code is
 the [README quick start](../README.md#run-it).
 Use the step-by-step calls when a step needs other settings.
 

@@ -397,6 +397,44 @@ class sctidy_dict(dict):
             scatter_y=scatter_y, facet_column=facet_column, fixed_thresholds=fixed_thresholds,
             overwrite=overwrite))
 
+    def set_workflow(self, workflow, *, inplace=False):
+        """set_workflow on every sample of this ``{sample_id: object}`` dict.
+
+        Parameters
+        ----------
+        workflow : required
+            ``'sctidy'``, ``'seurat_default'`` or ``'scanpy_default'``.
+        inplace : default False
+            Bool; write into the samples of this dict and return it.
+
+        Returns
+        -------
+        ``sctidy_dict`` of the samples with the workflow recorded (this dict when
+        ``inplace=True``).
+
+        Examples
+        --------
+        >>> samples = samples.set_workflow('seurat_default')
+        """
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_workflow import set_workflow
+        result = set_workflow(self, workflow, inplace=inplace)
+        return result if inplace else to_sctidy(result)
+
+    def get_workflow(self):
+        """Workflow shared by the samples of this dict (``'sctidy'`` when none is set).
+
+        Returns
+        -------
+        ``str``: ``'sctidy'``, ``'seurat_default'`` or ``'scanpy_default'``.
+
+        Examples
+        --------
+        >>> samples.get_workflow()
+        """
+        from sctidy.sc_workflow import get_workflow
+        return get_workflow(self)
+
     def run_samples_integration(self, *, source, batch_column='sample_id',
                                 mitochondrial_pattern='^MT-', variable_feature_count=2000,
                                 exclude_genes=None, run_cell_cycle=False, s_genes=None,

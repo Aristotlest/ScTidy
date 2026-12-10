@@ -1,17 +1,29 @@
 # Analysis routes
 
-scTidy runs single-cell data along two parallel routes, **Seurat** (the default) and **scanpy**. They share every step where the two ecosystems do the same thing. Spatial data are not a third route: they take the same steps and the same route choice, skip the steps that assume cells, and add spatial-only calls. The figure `docs/images/workflow_routes.png` (drawn by `scripts/workflow_routes_figure.py`) shows this map.
+scTidy runs single-cell data along two parallel routes, **Seurat** (the default, through the `'sctidy'` workflow profile) and **scanpy**. They share every step where the two ecosystems do the same thing. Spatial data are not a third route: they take the same steps and the same route choice, skip the steps that assume cells, and add spatial-only calls. The figure `docs/images/workflow_routes.png` (drawn by `scripts/workflow_routes_figure.py`) shows this map.
 
 ## Naming rule
 
 - A shared step has one generic name (`run_pca`, `find_all_markers`).
-- A step that both routes run differently keeps one name and takes a route parameter: `flavor=` for preprocessing, `method=` for graphs, clusters and markers. Its values are `'seurat'` (default) and `'scanpy'`.
+- A step that both routes run differently keeps one name and takes a route parameter: `flavor=` for preprocessing, `method=` for graphs, clusters and markers. Its values are `'seurat'` and `'scanpy'`; left `None`, it follows the object's workflow profile (below).
 - A call that exists on one route only carries the route name: `run_seurat_*` or `run_scanpy_*`.
 - Old names are removed without aliases; the decisions are logged in [API_PARAMETER_DECISIONS.md](API_PARAMETER_DECISIONS.md).
 
+## Workflow profiles
+
+The route is chosen once per object with `set_workflow` (AnnData, `sctidy_object` or a sample mapping such as a `sctidy_dict`); `get_workflow` reads it back. The profile is stored in `uns['sctidy']['defaults']['workflow']`; an object without one uses `'sctidy'`. A route argument passed explicitly always wins over the profile.
+
+| Workflow | Route | Seurat-route clustering (`find_clusters`, `run_samples_clustering`) |
+| --- | --- | --- |
+| `'sctidy'` (default) | Seurat | Leiden on the weighted SNN graph (`cluster_method='leiden'`, `leiden_method='igraph'`) |
+| `'seurat_default'` | Seurat | Seurat `FindClusters` defaults: Louvain (algorithm 1); Leiden, if requested, with `leiden_method='leidenbase'` |
+| `'scanpy_default'` | scanpy | (the scanpy route clusters with igraph Leiden) |
+
+`'sctidy'` prefers Leiden because it guarantees connected communities, which Louvain does not (Traag et al. 2019), and it keeps the SNN edge weights that Seurat's default Leiden backend drops. Each call records the resolved route values and the profile name in its history `defaults`, and `methods_text` names the profile. Samples merged by `run_samples_integration` keep a profile they share; samples with different profiles raise.
+
 ## Step by step (13 calls)
 
-| Step | Call | Seurat route (default) | scanpy route |
+| Step | Call | Seurat route | scanpy route |
 | --- | --- | --- | --- |
 | 1 | `load_samples` | shared | shared |
 | 2 | `remove_doublets_scdblfinder` | shared | shared |
@@ -22,7 +34,7 @@ scTidy runs single-cell data along two parallel routes, **Seurat** (the default)
 | 7 | `run_pca` | shared | shared |
 | 8 | `run_harmony` | shared | shared |
 | 9 | `build_neighbors` | `method='seurat'`: FindNeighbors SNN graph | `method='scanpy'`: `scanpy.pp.neighbors` |
-| 10 | `find_clusters` | `method='seurat'`: FindClusters (Louvain by default) | `method='scanpy'`: Leiden |
+| 10 | `find_clusters` | `method='seurat'`: FindClusters (Leiden igraph under `'sctidy'`, Louvain under `'seurat_default'`) | `method='scanpy'`: Leiden |
 | 11 | UMAP | `run_seurat_umap` (uwot) | `run_scanpy_umap` (umap-learn) |
 | 12 | `find_all_markers` | `method='seurat'`: FindAllMarkers port | `method='scanpy'`: `rank_genes_groups` |
 | 13 | `methods_text` | shared | shared |
@@ -37,8 +49,8 @@ scTidy runs single-cell data along two parallel routes, **Seurat** (the default)
 | `remove_doublets_scdblfinder` | 2 | shared |
 | `run_qc_report` | 3 | shared |
 | `run_samples_integration` | 4–8 | one call, Seurat-style preprocessing + Harmony |
-| `run_samples_clustering` | 9–11 | `method='seurat'` (default) or `'scanpy'` |
-| `find_all_markers` | 12 | `method='seurat'` (default) or `'scanpy'` |
+| `run_samples_clustering` | 9–11 | `method='seurat'` or `'scanpy'` (profile when None) |
+| `find_all_markers` | 12 | `method='seurat'` or `'scanpy'` (profile when None) |
 | `methods_text` | 13 | shared |
 
 ## Calls on one route only

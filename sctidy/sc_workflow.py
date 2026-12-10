@@ -20,13 +20,14 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
+from sctidy import _workflow
 from sctidy._threads import single_threaded
 from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 from sctidy._boundary import sctidy_io
 
-__all__ = ['run_samples_integration', 'run_samples_clustering']
+__all__ = ['set_workflow', 'get_workflow', 'run_samples_integration', 'run_samples_clustering']
 
 _SEED_MAX = 2 ** 31 - 1           # harmony_r and find_clusters(method='seurat') accept signed 32-bit seeds
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
@@ -134,10 +135,134 @@ def _merge_samples(samples, batch_column):
                    if isinstance(part.uns.get('sctidy'), Mapping) and part.uns['sctidy']}
         if records:
             merged.uns['sctidy'] = {'samples': records}
+        workflow = _shared_workflow(dict(zip(names, parts)))
+        if workflow is not None:   # the samples' workflow carries over to the merged object
+            merged.uns.setdefault('sctidy', {})['defaults'] = {'workflow': workflow}
     if not merged.obs_names.is_unique:
         raise ValueError('cell names are not unique after merging')
     merged.obs[batch_column] = pd.Categorical(merged.obs[batch_column].astype(str), categories=names)
     return merged
+
+
+def _shared_workflow(samples):
+    """Workflow stored on the samples of a mapping, None if none stores one; mixed workflows raise."""
+    stored = {name: _workflow.stored_workflow(value) for name, value in samples.items()}
+    if all(value is None for value in stored.values()):
+        return None
+    active = {name: _workflow.DEFAULT_WORKFLOW if value is None else value
+              for name, value in stored.items()}
+    if len(set(active.values())) > 1:
+        raise ValueError(f'samples use different workflows ({active}); '
+                         'call set_workflow on the sample mapping first')
+    return next(iter(active.values()))
+
+
+def _set_workflow_on(adata, workflow):
+    root = adata.uns.get('sctidy')
+    root = _copy_uns(_mapping(root, "uns['sctidy']")) if root is not None else {}
+    defaults = dict(_mapping(root.get('defaults', {}), "uns['sctidy']['defaults']"))
+    defaults['workflow'] = workflow
+    root['defaults'] = defaults
+    adata.uns['sctidy'] = root
+
+
+@single_threaded
+def set_workflow(data, workflow, *, inplace=False):
+    """Choose the analysis workflow that routed functions follow when their route arguments are None.
+
+    The workflow is stored in ``uns['sctidy']['defaults']['workflow']``. Routed
+    functions (``normalize_log1p``, ``select_highly_variable``, ``scale_data``,
+    ``build_neighbors``, ``find_clusters``, ``find_all_markers``,
+    ``run_samples_clustering``) read it for every route argument left ``None``;
+    an argument passed explicitly always wins, and an object without a workflow
+    uses ``'sctidy'``.
+
+    * ``'sctidy'``: the Seurat route; clustering with Seurat Leiden on the
+      weighted SNN graph (``cluster_method='leiden'``, ``leiden_method='igraph'``).
+      Leiden guarantees connected clusters (Traag et al. 2019), and the igraph
+      Leiden keeps the SNN edge weights.
+    * ``'seurat_default'``: the Seurat route with Seurat's own ``FindClusters``
+      defaults (Louvain, algorithm 1; ``'leiden'`` runs with ``'leidenbase'``).
+    * ``'scanpy_default'``: the Scanpy route (``flavor='scanpy'``,
+      ``method='scanpy'``; clustering with igraph Leiden).
+
+    A mapping of samples (``load_samples`` output) gets the workflow on every
+    sample; ``run_samples_integration`` carries it to the merged object. History
+    records the workflow and the values it filled in, and ``methods_text``
+    reports them.
+
+    Parameters
+    ----------
+    data : required
+        AnnData, sctidy_object, or a mapping of sample IDs to AnnData/sctidy_object.
+    workflow : required
+        ``'sctidy'``, ``'seurat_default'`` or ``'scanpy_default'``.
+    inplace : default False
+        Bool; write into ``data`` (every sample of a mapping) and return it.
+
+    Returns
+    -------
+    Object of the input type with the workflow recorded (a mapping of copies unless
+    ``inplace=True``).
+
+    Examples
+    --------
+    >>> from sctidy.sc_workflow import set_workflow
+    >>> adata = set_workflow(adata, 'seurat_default')
+    """
+    from sctidy.sc_tidy_object import sctidy_object
+    _workflow.check_workflow(workflow)
+    _flag(inplace, 'inplace')
+    if isinstance(data, Mapping):
+        if not data:
+            raise ValueError('data mapping must contain at least one sample')
+        values = {}
+        for name, value in data.items():
+            if not isinstance(getattr(value, 'adata', value), ad.AnnData):
+                raise TypeError('mapping values must be AnnData or sctidy_object')
+            values[name] = set_workflow(value, workflow, inplace=inplace)
+        if inplace:
+            return data
+        result = type(data)() if isinstance(data, dict) else {}
+        result.update(values)
+        return result
+    wrapped = isinstance(data, sctidy_object)
+    adata = data.adata if wrapped else data
+    if not isinstance(adata, ad.AnnData):
+        raise TypeError('data must be AnnData, sctidy_object or a mapping of them')
+    _writable(adata, not inplace)
+    if inplace:
+        _set_workflow_on(adata, workflow)
+        return data
+    target = adata.copy()
+    _set_workflow_on(target, workflow)
+    return sctidy_object(target, validate=False) if wrapped else target
+
+
+def get_workflow(data):
+    """Active workflow of ``data``: the one set with ``set_workflow``, else ``'sctidy'``.
+
+    Parameters
+    ----------
+    data : required
+        AnnData, sctidy_object, or a mapping of sample IDs to them (all samples must share one
+        workflow).
+
+    Returns
+    -------
+    ``str``: ``'sctidy'``, ``'seurat_default'`` or ``'scanpy_default'``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_workflow import get_workflow
+    >>> get_workflow(adata)
+    """
+    if isinstance(data, Mapping):
+        shared = _shared_workflow(data)
+        return _workflow.DEFAULT_WORKFLOW if shared is None else shared
+    if not isinstance(getattr(data, 'adata', data), ad.AnnData):
+        raise TypeError('data must be AnnData, sctidy_object or a mapping of them')
+    return _workflow.workflow_of(data)
 
 
 def _batch_levels(adata, batch_column):
@@ -556,7 +681,7 @@ _SCANPY_CLUSTER_METHODS = ('leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtr
 
 @sctidy_io(wrap='input')
 @single_threaded
-def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', dims=30,
+def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=30,
                            resolutions=None, resolution_start=0.1, resolution_end=0.9,
                            resolution_step=0.1, random_seed=42, cluster_prefix=None,
                            default_resolution=None, umap_min_dist=None, n_neighbors=None,
@@ -571,8 +696,12 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     for every resolution, and ``run_seurat_umap(reduction,
     dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist, random_seed)``
     into ``obsm['X_umap']``. ``cluster_method`` picks the Seurat ``FindClusters``
-    algorithm: ``'louvain'`` (default, 1), ``'louvain_mlr'`` (2), ``'slm'`` (3)
-    or ``'leiden'`` (4). Label columns are ``seurat_<cluster_method>_res_<r>``.
+    algorithm: ``'louvain'`` (1), ``'louvain_mlr'`` (2), ``'slm'`` (3) or ``'leiden'``
+    (4). Label columns are ``seurat_<cluster_method>_res_<r>``
+    (``seurat_leiden_igraph_res_<r>`` for ``leiden_method='igraph'``). Arguments left
+    ``None`` follow the object's workflow (``set_workflow``): ``'sctidy'`` (default)
+    runs the Seurat route with weighted igraph Leiden, ``'seurat_default'`` the Seurat
+    route with Louvain, ``'scanpy_default'`` the Scanpy route.
 
     ``method='scanpy'`` is the one-step scanpy route on the same reduction and
     dimensions: scanpy neighbours (``n_neighbors``, default 15) in
@@ -601,9 +730,10 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     data : required
         AnnData or sctidy_object (same type returned) with at least three cells (four for
         ``method='scanpy'``).
-    method : default 'seurat'
+    method : default None
         ``'seurat'`` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or ``'scanpy'`` (scanpy
-        neighbours, scanpy Leiden/Louvain, scanpy UMAP).
+        neighbours, scanpy Leiden/Louvain, scanpy UMAP); ``None`` follows the object's workflow
+        (``set_workflow``): ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
     reduction : default 'pca_harmony'
         Lowercase reduction name (``'pca_harmony'`` reads ``obsm['X_pca_harmony']``).
     dims : default 30
@@ -632,14 +762,16 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     spread : default None
         ``method='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses 1.0.
     cluster_method : default None
-        Clustering algorithm; ``None`` uses the route default. ``method='seurat'``: ``'louvain'``
-        (default), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'`` (Seurat algorithms 1-4).
-        ``method='scanpy'``: ``'leiden'`` (default), ``'leiden_leidenalg'``, ``'louvain'`` or
-        ``'louvain_vtraag'`` (the last needs the ``louvain`` package).
+        Clustering algorithm; ``None`` uses the workflow's choice. ``method='seurat'``:
+        ``'louvain'`` (``'seurat_default'`` workflow), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'``
+        (Seurat algorithms 1-4; the other workflows). ``method='scanpy'``: ``'leiden'`` (default),
+        ``'leiden_leidenalg'``, ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the
+        ``louvain`` package).
     leiden_method : default None
         ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
-        ``'igraph'`` (``None``; weighted SNN, columns ``seurat_leiden_igraph_res_<r>``) or
-        ``'leidenbase'`` (Seurat's default; unweighted, needs leidenalg).
+        ``'igraph'`` (weighted SNN, columns ``seurat_leiden_igraph_res_<r>``) or ``'leidenbase'``
+        (Seurat's default; unweighted, needs leidenalg); ``None`` uses ``'leidenbase'`` under the
+        ``'seurat_default'`` workflow and ``'igraph'`` otherwise.
     overwrite : default False
         Bool; allow replacing existing graphs, label columns and UMAP of an earlier run.
     inplace : default False
@@ -656,20 +788,22 @@ def run_samples_clustering(data, *, method='seurat', reduction='pca_harmony', di
     >>> from sctidy.sc_workflow import run_samples_clustering
     >>> adata = run_samples_clustering(adata, method='seurat', reduction='pca_harmony', dims=30, default_resolution=0.5)
     """
+    method = _workflow.route(data, method)
     if not isinstance(method, str) or method not in _METHODS:
         raise ValueError(f"method must be 'seurat' or 'scanpy', not {method!r}")
     if method == 'seurat':
         given = [k for k, v in (('n_neighbors', n_neighbors), ('spread', spread)) if v is not None]
         if given:
             raise ValueError(f"{', '.join(given)} apply to method='scanpy' only")
-        cluster_method = 'louvain' if cluster_method is None else cluster_method
+        if leiden_method is not None and cluster_method is not None and cluster_method != 'leiden':
+            raise ValueError("leiden_method applies to cluster_method='leiden' only")
+        cluster_method, leiden_method = _workflow.seurat_clustering(data, cluster_method, leiden_method)
         if not isinstance(cluster_method, str) or cluster_method not in _SEURAT_CLUSTER_METHODS:
             raise ValueError(f"method='seurat' cluster_method must be one of "
                              f"{list(_SEURAT_CLUSTER_METHODS)}, not {cluster_method!r}")
         if leiden_method is not None and cluster_method != 'leiden':
             raise ValueError("leiden_method applies to cluster_method='leiden' only")
         if cluster_method == 'leiden':
-            leiden_method = 'igraph' if leiden_method is None else leiden_method
             if leiden_method not in ('igraph', 'leidenbase'):
                 raise ValueError(f"leiden_method must be 'igraph' or 'leidenbase', not {leiden_method!r}")
     elif leiden_method is not None:

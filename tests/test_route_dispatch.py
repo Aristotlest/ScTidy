@@ -19,9 +19,9 @@ def _blobs(seed=3, n=40):
 
 
 @pytest.mark.parametrize('function', [d.build_neighbors, d.find_clusters])
-def test_method_defaults_to_seurat_and_is_validated(function):
+def test_method_is_validated(function):
     extra = {'reduction': 'pca'} if function is d.build_neighbors else {}
-    for bad in ('Scanpy', 'umap', None, 1):
+    for bad in ('Scanpy', 'umap', 1):
         with pytest.raises(ValueError, match="method must be 'scanpy' or 'seurat'"):
             function(_blobs(), method=bad, **extra)
 
@@ -40,12 +40,13 @@ def test_route_only_arguments_raise_on_the_other_route():
 
 def test_route_defaults():
     a = _blobs()
-    # Without method both steps take the Seurat route.
+    # Without method both steps take the Seurat route ('sctidy' workflow: weighted igraph Leiden).
     implicit = d.find_clusters(d.build_neighbors(a, reduction='pca'))
-    explicit = d.find_clusters(d.build_neighbors(a, method='seurat', reduction='pca'), method='seurat')
+    explicit = d.find_clusters(d.build_neighbors(a, method='seurat', reduction='pca'), method='seurat',
+                               cluster_method='leiden', leiden_method='igraph')
     assert (implicit.obsp['snn'] != explicit.obsp['snn']).nnz == 0
-    pd.testing.assert_series_equal(implicit.obs['seurat_louvain_res_0_8'],
-                                   explicit.obs['seurat_louvain_res_0_8'])
+    pd.testing.assert_series_equal(implicit.obs['seurat_leiden_igraph_res_0_8'],
+                                   explicit.obs['seurat_leiden_igraph_res_0_8'])
     scanpy_graph = d.build_neighbors(a, method='scanpy', reduction='pca')
     assert scanpy_graph.uns['neighbors']['params']['n_neighbors'] == 15
     assert {'distances', 'connectivities'} <= set(scanpy_graph.obsp)
@@ -56,7 +57,7 @@ def test_route_defaults():
     scanpy_clusters = d.find_clusters(scanpy_graph, method='scanpy')
     assert 'scanpy_leiden_res_1_0' in scanpy_clusters.obs
     seurat_clusters = d.find_clusters(seurat_graph, method='seurat')
-    assert 'seurat_louvain_res_0_8' in seurat_clusters.obs
+    assert 'seurat_leiden_igraph_res_0_8' in seurat_clusters.obs
 
 
 def test_routes_equal_the_private_implementations():
@@ -97,7 +98,7 @@ def test_object_facade_sets_idents_to_the_last_column():
     obj = obj.build_neighbors(method='seurat', reduction='pca')
     out = obj.find_clusters(method='seurat', resolutions=[0.3, 0.6])
     assert isinstance(out, sctidy_object) and out is not obj
-    assert out.adata.uns['sctidy']['defaults']['idents'] == 'seurat_louvain_res_0_6'
+    assert out.adata.uns['sctidy']['defaults']['idents'] == 'seurat_leiden_igraph_res_0_6'
     scanpy_obj = obj.build_neighbors(method='scanpy', reduction='pca', n_neighbors=10)
     assert scanpy_obj.find_clusters(method='scanpy', resolutions=[0.5], inplace=True) is scanpy_obj
     assert scanpy_obj.adata.uns['sctidy']['defaults']['idents'] == 'scanpy_leiden_res_0_5'

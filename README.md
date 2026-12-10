@@ -14,7 +14,21 @@ You do not need R to use it.
 
 ![Single-cell workflow as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text; each line carries its step number, the Seurat route (default) and the scanpy route, with the optional SoupX line dashed and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it](docs/images/workflow_chain.png)
 
-The Seurat route is the default; every step that differs takes `flavor=` or `method=` with `'seurat'` or `'scanpy'`. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
+Every step that differs between Seurat and Scanpy takes `flavor=` or `method=` with `'seurat'` or `'scanpy'`. Choose a workflow once, before the first step, and every route argument you leave out follows it; an argument you pass always wins. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
+
+| Workflow | Set with | Preprocessing and markers | Clustering |
+| --- | --- | --- | --- |
+| `sctidy` (default) | nothing, or `set_workflow("sctidy")` | Seurat route | Leiden on the weighted SNN graph (`cluster_method="leiden"`, `leiden_method="igraph"`) |
+| `seurat_default` | `set_workflow("seurat_default")` | Seurat route | Seurat's `FindClusters` default: Louvain (algorithm 1) |
+| `scanpy_default` | `set_workflow("scanpy_default")` | Scanpy route | Scanpy Leiden |
+
+The `sctidy` workflow clusters with Leiden because Leiden guarantees connected clusters, which Louvain does not ([Traag et al. 2019](https://doi.org/10.1038/s41598-019-41695-z)), and because the igraph implementation keeps the SNN edge weights. Every Seurat clustering algorithm reproduces Seurat's labels for the same graph and seed:
+
+| `cluster_method` (Seurat route) | Seurat `FindClusters` | Graph |
+| --- | --- | --- |
+| `"leiden"`, `leiden_method="igraph"` | `algorithm = 4, leiden_method = "igraph"` | weighted SNN |
+| `"leiden"`, `leiden_method="leidenbase"` | `algorithm = 4` (Seurat's default `leiden_method`) | unweighted |
+| `"louvain"`, `"louvain_mlr"`, `"slm"` | `algorithm = 1`, `2`, `3` | weighted SNN |
 
 | What you get | Why it matters |
 | --- | --- |
@@ -114,6 +128,7 @@ raw = (
 
 filtered = (
     paths.load_samples(platform="10x_chromium", species="human")
+    # .set_workflow("seurat_default")          # OPTIONAL - another workflow (table above)
     .remove_doublets_scdblfinder()             # 2 - scDblFinder on each sample
     .run_qc_report()["obj_filtered"]           # 3 - per-sample MAD thresholds
     .remove_ambient_rna(raw)                   # OPTIONAL - SoupX per sample; delete to skip
@@ -124,13 +139,13 @@ clustered = (
     # 4-8 - merge (as Seurat merge), LogNormalize, variable genes, ScaleData, PCA, Harmony
     .run_samples_integration(source="layer:counts",
                              run_cell_cycle=True)  # OPTIONAL cell-cycle regression
-    # 9-11 - SNN graph, Louvain at resolutions 0.1-0.9, UMAP
+    # 9-11 - SNN graph, Leiden at resolutions 0.1-0.9, UMAP
     .run_samples_clustering(reduction="pca_harmony", dims=30)
 )
 
 # 12 - marker genes per cluster (Seurat FindAllMarkers)
 markers = clustered.find_all_markers(source="layer:lognorm",
-                                     groupby="seurat_louvain_res_0_5")
+                                     groupby="seurat_leiden_igraph_res_0_5")
 
 # 13 - Methods paragraph of every call above, with versions and references
 print(st.methods_text(session=True))
@@ -254,7 +269,7 @@ of memory. Details: [FASTQ_WORKFLOW](docs/FASTQ_WORKFLOW.md).
 import sctidy as st
 
 obj = st.sctidy_object(result)
-obj.filter("nCount_RNA > 1000").count("sample_id", "seurat_louvain_res_0_5", prop=True)
+obj.filter("nCount_RNA > 1000").count("sample_id", "seurat_leiden_igraph_res_0_5", prop=True)
 ```
 
 See the [R → scTidy cheat sheet](docs/TIDY_VERBS.md).
@@ -330,18 +345,18 @@ method that does not fit the data raises an error naming the one that does
 filtered["donorA"].plot_qc_overview().save("qc_donorA.png", dpi=150)
 umap = clustered.prepare_umap(
     reduction="umap",
-    cell_type_column="seurat_louvain_res_0_5",
+    cell_type_column="seurat_leiden_igraph_res_0_5",
 ).plot_umap()
 umap.save("umap.png", width=6, height=6, dpi=150)
 dots = clustered.prepare_dotplot(
     source="layer:lognorm",
-    cell_type_column="seurat_louvain_res_0_5",
+    cell_type_column="seurat_leiden_igraph_res_0_5",
     features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],
 ).plot_dotplot()
 dots.save("dotplot.png", width=6, height=4, dpi=150)
 share = clustered.summarize_composition(
     sample_column="sample_id",
-    groupby="seurat_louvain_res_0_5",
+    groupby="seurat_leiden_igraph_res_0_5",
 ).plot_composition()
 ```
 

@@ -54,7 +54,7 @@ def test_blobs_recovered_and_non_mutating():
     a = _blobs()
     g = build_neighbors(a, method='seurat', reduction='pca', n_neighbors=15)
     assert 'snn' not in a.obsp and g.uns['sctidy']['snn_clustering']['build_snn_graph']['k_param'] == 15
-    out = find_clusters(g, method='seurat', resolutions=[0.3, 0.8])
+    out = find_clusters(g, method='seurat', cluster_method='louvain', resolutions=[0.3, 0.8])
     for col in ('seurat_louvain_res_0_3', 'seurat_louvain_res_0_8'):
         assert isinstance(out.obs[col].dtype, pd.CategoricalDtype)
     truth = np.repeat([0, 1, 2], 60)
@@ -86,7 +86,7 @@ def test_errors_and_inplace():
     with pytest.raises(ValueError, match='cluster_method must be one of'):
         find_clusters(a, method='seurat', cluster_method='walktrap')
     with pytest.raises(ValueError, match='resolution <= 1'):
-        find_clusters(a, method='seurat', modularity_function=2, resolutions=1.5)
+        find_clusters(a, method='seurat', cluster_method='louvain', modularity_function=2, resolutions=1.5)
     with pytest.raises(ValueError, match='graph_key'):
         find_clusters(a, method='seurat', graph_key='nope')
     find_clusters(a, method='seurat', inplace=True)

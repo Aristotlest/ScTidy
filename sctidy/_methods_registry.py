@@ -777,6 +777,34 @@ def _milo_edger(params):
     return params.get('solver') == 'edger' and '|' not in str(params.get('design', ''))
 
 
+# Workflow profile (sctidy._workflow.WORKFLOWS) -> what it chose for steps left on defaults.
+WORKFLOW_DESCRIPTIONS = {
+    'sctidy': 'the Seurat route, with Leiden clustering of the weighted shared-nearest-neighbour graph',
+    'seurat_default': "the Seurat route with Seurat's default Louvain clustering",
+    'scanpy_default': 'the Scanpy route',
+}
+
+
+# Bookkeeping calls stated by the opening sentence instead of a step sentence.
+NOT_A_STEP = frozenset({'set_workflow', 'sctidy_object.set_workflow'})
+
+
+def _workflow_sentence(entries):
+    used = []
+    for entry in entries:
+        defaults = entry.get('defaults') if isinstance(entry.get('defaults'), dict) else {}
+        name = defaults.get('workflow')
+        if isinstance(name, str) and name in WORKFLOW_DESCRIPTIONS and name not in used:
+            used.append(name)
+    if not used:
+        return None
+    if len(used) == 1:
+        return (f"Steps whose route was not set explicitly followed the scTidy workflow "
+                f"'{used[0]}' ({WORKFLOW_DESCRIPTIONS[used[0]]}).")
+    listed = _join([f"'{name}' ({WORKFLOW_DESCRIPTIONS[name]})" for name in used])
+    return f'Steps whose route was not set explicitly followed the scTidy workflows {listed}.'
+
+
 def compose(entries):
     """Return the Methods text for history entries (dicts with parsed params/defaults/versions).
 
@@ -796,11 +824,14 @@ def compose(entries):
             opening += ' ' + _join(sctidy_versions)
         if anndata_versions:
             opening += f' on AnnData {_join(anndata_versions)} objects'
-        paragraphs.append(opening + '.')
+        workflow = _workflow_sentence(entries)
+        paragraphs.append(opening + '.' + (' ' + workflow if workflow else ''))
     for entry in entries:
         called = str(entry.get('function', ''))
         # Facade calls are described by the public module function they delegate to.
         function = str(entry.get('call') or called)
+        if called in NOT_A_STEP or function in NOT_A_STEP:
+            continue
         params = entry.get('params') if isinstance(entry.get('params'), dict) else {}
         defaults = entry.get('defaults') if isinstance(entry.get('defaults'), dict) else {}
         versions = entry.get('versions') if isinstance(entry.get('versions'), dict) else {}

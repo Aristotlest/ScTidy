@@ -234,10 +234,14 @@ def test_batch_combine_validation_and_default():
     a.layers['lognorm'] = w.normalize_log1p(a, source='layer:counts').layers['lognorm']
     with pytest.raises(ValueError, match="requires flavor='seurat'"):
         w.select_highly_variable(a, source='layer:lognorm', flavor='scanpy', n_top_genes=50,
+                                 batch_column='sample', batch_combine='seurat')
+    # batch_combine=None follows flavor.
+    s = w.select_highly_variable(a, source='layer:lognorm', flavor='scanpy', n_top_genes=50,
                                  batch_column='sample')
+    assert s.uns['hvg']['batch_combine'] == 'scanpy'
     with pytest.raises(ValueError, match="flavor='seurat_v3' was renamed"):
         w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=50)
-    # Defaults: flavor='seurat' (vst) and batch_combine='seurat' (consensus, needs batch_column).
+    # 'sctidy' workflow defaults: flavor='seurat' (vst), batch_combine follows (consensus, needs batch_column).
     b = w.select_highly_variable(a, source='layer:counts', n_top_genes=50, batch_column='sample')
     assert b.uns['hvg']['batch_combine'] == 'seurat' and b.uns['hvg']['flavor'] == 'seurat'
     assert b.uns['hvg']['scanpy_flavor'] == 'seurat_v3'

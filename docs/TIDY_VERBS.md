@@ -101,7 +101,7 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `IntegrateLayers(method = CCAIntegration / RPCAIntegration)` | `st.run_seurat_integration(obj, source=..., batch_column="sample_id", method="cca")` | |
 | merge → `NormalizeData` → … → Harmony (`run_seurat_integration.R`) | `samples.run_samples_integration(source="layer:counts")` | one call; `run_cell_cycle=True` adds the cell-cycle step |
 | `FindNeighbors()` | `st.build_neighbors(obj, method="seurat", reduction="pca_harmony", dims=30)` | `obsp["snn"]` |
-| `FindClusters(resolution = 0.5)` | `st.find_clusters(obj, method="seurat", resolutions=0.5)` | column `seurat_louvain_res_0_5` |
+| `FindClusters(resolution = 0.5)` | `st.find_clusters(obj, method="seurat", cluster_method="louvain", resolutions=0.5)` | column `seurat_louvain_res_0_5` (Seurat's default Louvain; the `'sctidy'` workflow default is Leiden, `seurat_leiden_igraph_res_0_5`) |
 | `RunUMAP(dims = 1:30)` | `st.run_seurat_umap(obj, reduction="pca_harmony", dims=30)` | `obsm["X_umap"]` |
 | `FindNeighbors` + `FindClusters(resolution = seq(0.1, 0.9, 0.1))` + `RunUMAP` (`run_seurat_clustering.R`) | `obj.run_samples_clustering(reduction="pca_harmony", dims=30)` | one call |
 | `Idents(obj) <- "seurat_clusters"` | `obj.set_idents("seurat_louvain_res_0_5")` | |

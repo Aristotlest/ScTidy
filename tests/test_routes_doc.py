@@ -39,11 +39,15 @@ def test_route_only_calls_carry_the_route_name_and_are_listed():
     ('sc_markers', 'find_all_markers', 'method'),
     ('sc_workflow', 'run_samples_clustering', 'method'),
 ])
-def test_route_parameters_default_to_seurat(module, function, parameter):
+def test_route_parameters_follow_the_workflow(module, function, parameter):
+    # None resolves from the object's workflow (sctidy._workflow); 'sctidy' takes the Seurat route.
     import importlib
+    from sctidy import _workflow
     from sctidy.sc_tidy_object import sctidy_object
+    assert _workflow.ROUTE_PARAMETER[function] == parameter
+    assert _workflow.WORKFLOWS[_workflow.DEFAULT_WORKFLOW]['route'] == 'seurat'
     for target in (getattr(importlib.import_module(f'sctidy.{module}'), function),
                    getattr(sctidy_object, function, None)):
         if target is None:
             continue
-        assert inspect.signature(target).parameters[parameter].default == 'seurat', target
+        assert inspect.signature(target).parameters[parameter].default is None, target

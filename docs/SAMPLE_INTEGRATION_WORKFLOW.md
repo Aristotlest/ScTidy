@@ -65,11 +65,14 @@ and fewer than two remaining raise, as in R. The resolution grid is built from
 `resolution_start`/`resolution_end`/`resolution_step` exactly like the R script (rounded to 12 digits);
 `resolutions=` gives an explicit list instead.
 
-`cluster_method` selects the Seurat `FindClusters` algorithm: `'louvain'` (default, algorithm 1, as in
+`cluster_method` selects the Seurat `FindClusters` algorithm: `'louvain'` (algorithm 1, as in
 the R script), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4, Seurat `RunLeiden`;
-`leiden_method='igraph'` by default, weighted SNN, columns `seurat_leiden_igraph_res_<r>`, or
-`'leidenbase'`, Seurat's own default, which needs leidenalg). Label columns use the `find_clusters(method='seurat')` names
-`[<cluster_prefix>_]seurat_<cluster_method>_res_<r>` (e.g. `seurat_louvain_res_0_5`) rather than R
+`leiden_method='igraph'`: weighted SNN, columns `seurat_leiden_igraph_res_<r>`; or
+`'leidenbase'`, Seurat's own default, which needs leidenalg). `method`, `cluster_method` and
+`leiden_method` left `None` follow the workflow profile (`set_workflow`): `'sctidy'` (default) runs
+Leiden with `leiden_method='igraph'`, `'seurat_default'` runs Louvain as the R script does, and
+`'scanpy_default'` takes the scanpy route. Label columns use the `find_clusters(method='seurat')` names
+`[<cluster_prefix>_]seurat_<cluster_method>_res_<r>` (e.g. `seurat_leiden_igraph_res_0_5`) rather than R
 `RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
 identity is stored as the scTidy default (`uns['sctidy']['defaults']['idents']`, see
 `sctidy_object.set_idents`). As after `FindClusters` it is the last resolution, or the

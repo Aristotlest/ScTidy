@@ -123,11 +123,11 @@ def test_single_sample_copies_pca_with_warning_and_clusters_end_to_end():
     assert record['harmony'] == 'copy_of_pca' and record['hvg_batch_combine'] == 'none'
     clustered = _quiet(run_samples_clustering, out, dims=20, resolutions=[0.3, 0.8],
                        default_resolution=0.3)
-    for column in ('seurat_louvain_res_0_3', 'seurat_louvain_res_0_8'):
+    for column in ('seurat_leiden_igraph_res_0_3', 'seurat_leiden_igraph_res_0_8'):
         assert isinstance(clustered.obs[column].dtype, pd.CategoricalDtype)
     assert clustered.obsm['X_umap'].shape == (a.n_obs, 2)
     assert {'snn', 'snn_nn'} <= set(clustered.obsp)
-    assert clustered.uns['sctidy']['defaults']['idents'] == 'seurat_louvain_res_0_3'
+    assert clustered.uns['sctidy']['defaults']['idents'] == 'seurat_leiden_igraph_res_0_3'
     assert 'X_umap' not in out.obsm and 'snn' not in out.obsp
 
 
@@ -146,16 +146,16 @@ def test_clustering_equals_building_blocks_and_records():
         got = _quiet_clustering(integrated, dims=60, resolutions=[0.4, 0.9], random_seed=7)
     n = integrated.n_obs
     b = build_neighbors(integrated, method='seurat', reduction='pca_harmony', dims=50, n_neighbors=min(20, n - 1))
-    b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.4, 0.9], cluster_method='louvain', random_seed=7)
+    b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.4, 0.9], random_seed=7)
     b = _quiet(run_seurat_umap, b, reduction='pca_harmony', dims=50, n_neighbors=min(30, n - 1),
                min_dist=0.3, random_seed=7)
     assert (got.obsp['snn'] != b.obsp['snn']).nnz == 0
-    for column in ('seurat_louvain_res_0_4', 'seurat_louvain_res_0_9'):
+    for column in ('seurat_leiden_igraph_res_0_4', 'seurat_leiden_igraph_res_0_9'):
         pd.testing.assert_series_equal(got.obs[column], b.obs[column])
     np.testing.assert_array_equal(got.obsm['X_umap'], b.obsm['X_umap'])
     record = got.uns['sctidy']['workflows']['run_samples_clustering']
     assert record['method'] == 'seurat' and record['n_dims'] == 50 and record['dims_requested'] == 60
-    assert record['idents'] == 'seurat_louvain_res_0_9' and record['default_column'] == 'unset'
+    assert record['idents'] == 'seurat_leiden_igraph_res_0_9' and record['default_column'] == 'unset'
 
 
 def _quiet_clustering(data, **kwargs):
@@ -172,8 +172,8 @@ def test_resolution_grid_prefix_and_missing_default_resolution():
                                 resolution_step=0.2, cluster_prefix='harmony', default_resolution=0.5)
     record = got.uns['sctidy']['workflows']['run_samples_clustering']
     assert record['resolutions'] == [0.2, 0.4, 0.6]
-    assert record['cluster_columns'] == [f'harmony_seurat_louvain_res_0_{d}' for d in (2, 4, 6)]
-    assert record['default_column'] == 'not_found' and record['idents'] == 'harmony_seurat_louvain_res_0_6'
+    assert record['cluster_columns'] == [f'harmony_seurat_leiden_igraph_res_0_{d}' for d in (2, 4, 6)]
+    assert record['default_column'] == 'not_found' and record['idents'] == 'harmony_seurat_leiden_igraph_res_0_6'
 
 
 def test_mapping_input_merges_like_seurat():
@@ -527,7 +527,8 @@ def test_old_name_is_gone():
 def test_leiden_method_argument_checks():
     a = _scanpy_input(per=10)
     with pytest.raises(ValueError, match="cluster_method='leiden' only"):
-        run_samples_clustering(a, dims=10, resolutions=[0.5], leiden_method='igraph')
+        run_samples_clustering(a, dims=10, resolutions=[0.5], cluster_method='louvain',
+                               leiden_method='igraph')
     with pytest.raises(ValueError, match='leiden_method must be'):
         run_samples_clustering(a, dims=10, resolutions=[0.5], cluster_method='leiden',
                                leiden_method='walktrap')

@@ -45,6 +45,8 @@ import threading
 from collections import deque
 from datetime import datetime, timezone
 
+from sctidy import _workflow
+
 __all__ = ['get_history', 'session_history', 'clear_session_history',
            'set_history_recording', 'methods_text']
 
@@ -222,6 +224,8 @@ def _record(function, args, kwargs, result):
             summary = _summarise(value)  # explicitly passed default value
             if _plain(summary) and not (isinstance(summary, str) and summary.startswith('<')):
                 defaults[name] = summary
+    # Route arguments left None were filled from the object's workflow (sctidy._workflow).
+    defaults.update(_workflow.recorded(function.__qualname__, primary, bound.arguments))
     inplace = bound.arguments.get('inplace', signature.parameters['inplace'].default
                                   if 'inplace' in signature.parameters else False)
     entry = {

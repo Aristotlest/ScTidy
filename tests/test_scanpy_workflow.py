@@ -273,7 +273,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_hvg_parameters(self):
         defaults = dict(source='X', flavor='scanpy', n_top_genes=5)
-        for name, values in [('flavor', ['cell_ranger', None]),
+        for name, values in [('flavor', ['cell_ranger', 1]),
                              ('n_top_genes', [True, 0, 14, 1.5]),
                              ('n_bins', [True, 1, 2.5]), ('span', [True, 0, 1.1, np.nan, np.inf])]:
             for value in values:

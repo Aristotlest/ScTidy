@@ -7,7 +7,7 @@ Runnable synthetic example: `examples/native_clustree_auc.py`.
 
 ## Cluster overlay
 
-`sc_clustree_plotting.prepare_clustree_overlay(data, *, prefix='seurat_louvain_res_',
+`sc_clustree_plotting.prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_',
 reduction='umap', components=(0, 1), library_column=None)` returns `cells`,
 `nodes`, `edges`, `resolutions`, and explicit embedding/library metadata.
 `plot_clustree_overlay` accepts those scientific parameters plus display

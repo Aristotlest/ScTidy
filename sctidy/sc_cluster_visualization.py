@@ -83,7 +83,8 @@ def summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reductio
     Columns are ``<prefix><r>`` with the scTidy resolution token ``r``
     (``scanpy_leiden_res_0_8`` -> 0.8); they sort numerically and other prefixed
     annotations are ignored. The default prefix matches the scTidy scanpy
-    Leiden route; pass e.g. ``'seurat_louvain_res_'`` for ``find_clusters(method='seurat')``.
+    Leiden route; pass e.g. ``'seurat_leiden_igraph_res_'`` for ``find_clusters(method='seurat')``
+    under the ``'sctidy'`` workflow.
     Raw cluster labels retain their identity (including numeric versus string labels).
     Node IDs are local integers; source/target IDs refer to nodes.node_id.
 
@@ -92,8 +93,9 @@ def summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reductio
     data : required
         In-memory AnnData or ``sctidy_object`` with at least one cell.
     prefix : default 'scanpy_leiden_res_'
-        Prefix of the clustering columns; e.g. ``'seurat_louvain_res_'`` for
-        ``find_clusters(method='seurat')`` output. Columns without a resolution token are ignored.
+        Prefix of the clustering columns; e.g. ``'seurat_leiden_igraph_res_'`` for
+        ``find_clusters(method='seurat')`` output under the ``'sctidy'`` workflow. Columns without
+        a resolution token are ignored.
     reduction : default 'umap'
         Embedding in ``obsm`` (resolved like other scTidy reductions) used for node positions.
     dims : default (0, 1)
@@ -108,7 +110,7 @@ def summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reductio
     Examples
     --------
     >>> from sctidy.sc_cluster_visualization import summarize_cluster_transitions
-    >>> transitions = summarize_cluster_transitions(adata, prefix='seurat_louvain_res_', reduction='umap')
+    >>> transitions = summarize_cluster_transitions(adata, prefix='seurat_leiden_igraph_res_', reduction='umap')
     """
     a, xy, columns = _input(data, prefix, reduction, dims)
     nodes, partitions = [], []

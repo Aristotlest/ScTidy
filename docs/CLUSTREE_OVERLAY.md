@@ -9,7 +9,7 @@ tables are independently accessible and the plot does not return a result wrappe
 sctidy_object exposes `summarize_cluster_transitions` and `plot_clustree_overlay` thin methods.
 
 `run_samples_clustering(method='scanpy')` produces `scanpy_leiden_res_0_2`; the overlay prefix
-includes `_res_`: `scanpy_leiden_res_` (Seurat route: `seurat_louvain_res_`). Only canonical resolution tokens
+includes `_res_`: `scanpy_leiden_res_` (Seurat route: `seurat_leiden_igraph_res_` under the `'sctidy'` workflow, `seurat_louvain_res_` under `'seurat_default'`). Only canonical resolution tokens
 (`[0-9]+_[0-9]+`, parsed back by `_api_utils.parse_resolution`, `0_8` -> 0.8)
 are used and sorted numerically. Equivalent suffixes such as `0_1` and `0_10` are
 rejected. Other nonnumeric suffixes such as `selected` are
