@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """D2 Stage A (deterministic stages) and conditional analyses on the R run's own cells.
+v1: the consensus HVG list uses the Scanpy rule (batch_combine='scanpy'); d2_stageA_v2.py uses the Seurat rule.
+scTidy 0.5.0 API: every object is set to the workflow 'seurat_default' (Seurat route, Seurat defaults).
 
 usage: python -I -B d2_stageA.py DATA_DIR R_RUN_DIR OUT_DIR
 Given the cells R retained (after its scDblFinder), recompute with scTidy and compare to R:
@@ -38,6 +40,7 @@ def cancor_mean(x, y, k=30):
 
 def main(D, R, OUT):
     from d2_full_py import read_input
+    from sctidy.sc_workflow import set_workflow
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
     from sctidy.dimensionality import run_pca
@@ -46,7 +49,7 @@ def main(D, R, OUT):
     OUT.mkdir(parents=True, exist_ok=False)
     out = {}
     rc = pd.read_csv(R / 'cells.csv', index_col='cell')
-    a = read_input(D)
+    a = set_workflow(read_input(D), 'seurat_default')
     assert rc.index.isin(a.obs_names).all()
     a = a[rc.index].copy()
     a.obs['sample'] = a.obs['stim'].astype(str)
@@ -73,14 +76,15 @@ def main(D, R, OUT):
     for s in ('ctrl', 'stim'):
         col = [c for c in hvf.columns if c.endswith('variance.standardized') and s in c]
         assert len(col) == 1, (s, list(hvf.columns))
-        b = select_highly_variable(a[a.obs['sample'] == s].copy(), source='layer:counts', flavor='seurat_v3', n_top_genes=2000)
+        b = select_highly_variable(a[a.obs['sample'] == s].copy(), source='layer:counts', n_top_genes=2000)
         rv = hvf.loc[b.var_names, col[0]].to_numpy(); pv = b.var['variances_norm'].to_numpy()
         ok = np.isfinite(rv) & np.isfinite(pv)
         rr = hvf.loc[b.var_names, col[0].replace('variance.standardized', 'rank')]
         a3[s] = dict(r_column=col[0], max_rel=rel(rv[ok], pv[ok]), n_compared=int(ok.sum()),
                      top2000_set_equal=set(b.var_names[b.var['highly_variable']]) == set(rr.index[rr.notna()]))
     r_hvg = (R / 'hvg.txt').read_text().split()
-    b = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000, batch_column='sample')
+    b = select_highly_variable(a, source='layer:counts', n_top_genes=2000, batch_column='sample',
+                               batch_combine='scanpy')
     v = b.var.loc[b.var['highly_variable']]
     py_hvg = list(v.sort_values(['highly_variable_nbatches', 'highly_variable_rank'], ascending=[False, True]).index)
     a3['consensus'] = dict(set_equal=set(py_hvg) == set(r_hvg), n_only_R=len(set(r_hvg) - set(py_hvg)),
@@ -89,7 +93,7 @@ def main(D, R, OUT):
     out['A3_vst'] = a3
 
     a.var['r_hvg'] = a.var_names.isin(r_hvg)
-    a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
+    a = scale_data(a, source='layer:lognorm', layer='scaled', vars_to_regress=['pct_mt'],
                    max_value=10, mask_var='r_hvg', allow_dense=True, max_dense_bytes=8_000_000_000)
     rs = pd.read_csv(R / 'stageA_scale.csv', index_col=0)
     rs.columns = [c.strip() for c in rs.columns]
@@ -123,8 +127,9 @@ def main(D, R, OUT):
     h = pd.read_csv(R / 'harmony.csv', index_col=0).loc[rc.index]
     c = ad.AnnData(np.zeros((h.shape[0], 1), np.float32), obs=pd.DataFrame(index=h.index))
     c.obsm['X_harmony'] = h.to_numpy()
-    c = build_neighbors(c, method='seurat', reduction='harmony', dims=30, n_neighbors=20)
-    c = find_clusters(c, method='seurat', resolutions=RES, random_seed=seed)
+    c = set_workflow(c, 'seurat_default')
+    c = build_neighbors(c, reduction='harmony', dims=30, n_neighbors=20, nn_method='rann')
+    c = find_clusters(c, resolutions=RES, random_seed=seed)
     from sklearn.metrics import adjusted_rand_score as ari
     c2 = {}
     for r in RES:

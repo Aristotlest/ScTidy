@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Reproducibility-guarantee experiment (paper growth item 5): run the D1 PBMC3k scTidy route (+ UMAP) under one
-condition and write sha256 digests of every output. usage: run_route.py DATA OUT_JSON CONDITION [REPEATS]
+condition and write sha256 digests of every output.
+scTidy 0.5.0 API: workflow 'seurat_default' (Seurat route, Annoy SNN graph, Louvain) as d1_full_py.py; UMAP is
+run_seurat_umap (Seurat RunUMAP defaults; the first runs used the Scanpy UMAP).
+usage: run_route.py DATA OUT_JSON CONDITION [REPEATS]
 Conditions are applied before the route: 'plain', 'trigger' (fastmath np.sum compiled for common signatures and the
 CellRank velocity kernel run first), others are set by the caller's environment (threads, cache dir, hash seed)."""
 import sys, json, hashlib, importlib.util, os
@@ -51,33 +54,33 @@ def route(D, seed=1):
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-    from sctidy.dimensionality import run_pca, run_scanpy_umap
+    from sctidy.sc_workflow import set_workflow
+    from sctidy.dimensionality import run_pca
+    from sctidy.sc_snn_clustering import run_seurat_umap
     from sctidy.dimensionality import build_neighbors, find_clusters
     from sctidy.sc_markers import find_all_markers
     out = {}
-    a = d1.read_input(D)
+    a = set_workflow(d1.read_input(D), 'seurat_default')
     a = run_scdblfinder(a, source='layer:counts', library_column='sample', n_components=50, min_cells=100, random_seed=seed)
     out['doublet_score'] = h(a.obs['scDblFinder_score'].to_numpy())
     a = remove_doublets(a, method='scdblfinder', unassessed='keep')
     a = add_qc_metrics(a, source='layer:counts', species='human')
-    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm', flavor='seurat')
+    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm')
     out['lognorm'] = h(a.layers['lognorm'])
-    a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000)
+    a = select_highly_variable(a, source='layer:counts', n_top_genes=2000)
     out['hvg'] = h(a.var['highly_variable'].to_numpy()); out['hvg_var_norm'] = h(a.var['variances_norm'].to_numpy())
-    a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
+    a = scale_data(a, source='layer:lognorm', layer='scaled', vars_to_regress=['pct_mt'],
                    max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_bytes=8_000_000_000)
     out['scaled'] = h(scaled_dense(a.layers['scaled']))
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=seed)
     out['pca'] = h(a.obsm['X_pca']); out['loadings'] = h(a.varm['PCs'])
-    a = build_neighbors(a, method='seurat', reduction='pca', dims=30, n_neighbors=20)
-    a = find_clusters(a, method='seurat', resolutions=d1.RES, random_seed=seed)
+    a = build_neighbors(a, reduction='pca', dims=30, n_neighbors=20)
+    a = find_clusters(a, resolutions=d1.RES, random_seed=seed)
     out['clusters'] = h(a.obs[[c for c in a.obs.columns if c.startswith('seurat_louvain_res_')]].astype(str))
     mk = find_all_markers(a, source='layer:lognorm', groupby='seurat_louvain_res_0_5', logfc_threshold=0.1, min_pct=0.1,
                           only_pos=True, max_cells_per_ident=2000, random_seed=42)
     out['markers'] = h(mk.reset_index(drop=True))
-    from sctidy.dimensionality import build_neighbors
-    a = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=30, dims=30, key_added='nn_umap', random_seed=seed)
-    a = run_scanpy_umap(a, neighbors_key='nn_umap', key_added='umap', random_seed=seed)
+    a = run_seurat_umap(a, reduction='pca', dims=30, n_neighbors=30, min_dist=0.3, random_seed=seed)
     out['umap'] = h(a.obsm['X_umap'])
     return out
 

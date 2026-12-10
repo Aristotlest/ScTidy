@@ -22,7 +22,7 @@ come from. The only changes made when the scripts were copied here are:
 | `d3_visium/` | D3: Visium mouse brain anterior, SCTransform + RCTD | `d3_build_reference.py`, `d3_full_r.R`, `d3_full_py.py`, `d3_stageA.py`, `d3_evaluate.py`, `run_d3.sh`, `run_d3_py_post20.sh` |
 | `doublet_truth/` | scDblFinder vs demuxlet ground truth (Kang batch 2) | `dbl_truth_r.R`, `dbl_truth_py.py`, `dbl_truth_eval.py` |
 | `kang2018_deseq2/` | Kang 2018 pseudobulk DE: scTidy vs R DESeq2 / edgeR and the published table | `01_build_pseudobulk.py` ... `07_results_json.py` |
-| `scaling/` | 10k-200k cells from the 10x 1.3M mouse brain matrix | `build_subsets.py`, `run_one.py`, `scaling_r.R`, `scaling_py.py`, `evaluate.py`, `seed_baseline_n200000.py`, `run_sizes.sh`, `run_post21.sh` |
+| `scaling/` | 10k-200k cells from the 10x 1.3M mouse brain matrix | `build_subsets.py`, `run_one.py`, `scaling_r.R`, `scaling_py.py`, `evaluate.py`, `seed_baseline_n200000.py`, `run_sizes.sh`, `run_post21.sh`, `post_v050.py` (0.5.0 rerun post-processing, incl. the `sctidy`-workflow Leiden timing) |
 | `invariance/` | Bitwise reproducibility of the D1 scTidy route under seven run conditions | `run_route.py`, `run_all.sh` |
 
 ## What each study checks

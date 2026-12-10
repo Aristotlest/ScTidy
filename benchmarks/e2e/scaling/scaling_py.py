@@ -1,21 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Growth item 3b scaling route, scTidy side (single sample, no integration). One seed per call.
+"""Fig. 4 scaling route, scTidy side (single sample, no integration), scTidy 0.5.0 API. One seed per call.
 
 usage: python -I -B scaling_py.py DATA_DIR OUT_DIR SEED LAUNCH_EPOCH
 DATA_DIR = subsets/n<size>/ (matrix.mtx.gz, genes.tsv.gz, barcodes.tsv.gz). LAUNCH_EPOCH = wall time (s) at which the
-runner started this process (start-up time is reported separately).
-Template d1_full_py.py (v2 Seurat-exact options) with: gz MTX input, mouse QC patterns (species='mouse', ^mt-),
-scTidy UMAP as in invariance/run_route.py, per-stage peak RSS. The input cell/feature sets and the mito gene list
-are compared with the R run afterwards by evaluate.py (the two routes run concurrently).
+runner started this process (start-up time is reported separately). Template d1_full_py.py with gz MTX input, mouse
+QC patterns (species='mouse', ^mt-) and per-stage peak RSS; the input sets and the mito gene list are compared with
+the R run afterwards by evaluate.py.
+Same stages, arguments and outputs as the November 2026 run, written with the 0.5.0 names:
+set_workflow('seurat_default') so every routed call takes the Seurat route with Seurat's defaults (annoy SNN graph,
+Louvain), add_qc_metrics replaces add_seurat_qc_metrics, build_neighbors(route='seurat') + find_clusters replace
+build_snn_graph + find_snn_clusters, and UMAP is run_seurat_umap (Seurat RunUMAP defaults, as the R side) instead of the
+Scanpy UMAP of the November run. Extra stage 'leiden_sctidy': find_clusters with the default 'sctidy' workflow's
+clustering (Seurat Leiden, igraph) on the same SNN graph, timed separately and not part of total_compute.
 """
 import sys
 from pathlib import Path
 if sys.argv[1:2] in (['-h'], ['--help']) or not 3 <= len(sys.argv) - 1 <= 4:  # usage guard (repository copy)
     print(__doc__)
     sys.exit(0 if sys.argv[1:2] in (['-h'], ['--help']) else 2)
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # repository checkout (sctidy is not installed); -I drops PYTHONPATH
-import gzip, hashlib, json, re, resource, time
-from pathlib import Path
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO))  # repository checkout (sctidy is not installed); -I drops PYTHONPATH
+import gzip, hashlib, json, re, resource, subprocess, time
 
 LAUNCH = float(sys.argv[4]) if len(sys.argv) > 4 else time.time()
 import anndata as ad
@@ -28,9 +33,7 @@ from threadpoolctl import threadpool_limits
 
 fmm.PARALLELISM = 1  # single-threaded Matrix Market reader
 RES = [round(0.1 * i, 1) for i in range(1, 10)]
-DBR = 0.0788  # Amendment 2026-11-29: explicit expected doublet rate for every size (one sample)
-SCTIDY_MODULES = ['sc_doublets', '_scdblfinder', 'sc_qc', 'scanpy_workflow', 'dimensionality',
-                  'sc_snn_clustering', 'sc_markers']
+DBR = 0.0788  # explicit expected doublet rate for every size (one sample), as in November
 
 
 def r_make_unique(names, sep='.'):
@@ -66,10 +69,13 @@ def read_input(D):
     return a
 
 
-def sctidy_fingerprint():
-    root = Path(__file__).resolve().parents[3] / 'sctidy'
-    return {m: hashlib.sha256((root / f'{m}.py').read_bytes()).hexdigest()[:16] for m in SCTIDY_MODULES
-            if (root / f'{m}.py').exists()}
+def fingerprint():
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:16] for p in sorted((REPO / 'sctidy').glob('*.py'))}
+
+
+def git_state():
+    run = lambda *a: subprocess.run(['git', '-C', str(REPO), *a], capture_output=True, text=True).stdout.strip()
+    return dict(commit=run('rev-parse', 'HEAD'), dirty_sctidy=bool(run('status', '--porcelain', '--', 'sctidy')))
 
 
 def rss_gib():
@@ -77,14 +83,16 @@ def rss_gib():
 
 
 def main(D, OUT, SEED):
-    fp_start = sctidy_fingerprint()
+    fp_start, git = fingerprint(), git_state()
+    import sctidy
+    from sctidy.sc_workflow import set_workflow
     from sctidy.sc_doublets import run_scdblfinder, remove_doublets
     from sctidy.sc_qc import add_qc_metrics
     from sctidy.scanpy_workflow import normalize_log1p, select_highly_variable, scale_data
-    from sctidy.dimensionality import run_pca, build_neighbors, run_scanpy_umap
-    from sctidy.dimensionality import build_neighbors, find_clusters
+    from sctidy.dimensionality import run_pca, build_neighbors, find_clusters
+    from sctidy.sc_snn_clustering import run_seurat_umap
     from sctidy.sc_markers import find_all_markers
-    import scanpy, sklearn, scipy, xgboost, umap, pynndescent, numba  # noqa: F401  (load before the clock starts)
+    import scanpy, sklearn, scipy, xgboost, umap, pynndescent, numba, igraph  # noqa: F401  (load before the clock starts)
     OUT.mkdir(parents=True, exist_ok=False)
     tm, peak = {}, {}
     t_ready = time.time()
@@ -94,13 +102,14 @@ def main(D, OUT, SEED):
 
     t = time.time()
     a = read_input(D)
+    a = set_workflow(a, 'seurat_default')
     stage('read', t)
     input_cells, input_features = list(a.obs_names), list(a.var_names)
     mito_genes = [g for g in a.var_names if re.search('^mt-', g)]
 
     t = time.time()
-    a = run_scdblfinder(a, source='layer:counts', library_column='sample', n_components=50, min_cells=100, random_seed=SEED,
-                        expected_doublet_rate=DBR)
+    a = run_scdblfinder(a, source='layer:counts', library_column='sample', n_components=50, min_cells=100,
+                        random_seed=SEED, expected_doublet_rate=DBR)
     dbl = a.obs[['scDblFinder_score', 'scDblFinder_class']].copy()
     _rec = a.uns['sctidy']['scdblfinder']
     dbr_record = dict(dbr=DBR, rate_mode=_rec['config']['rate_mode'],
@@ -112,29 +121,28 @@ def main(D, OUT, SEED):
     stage('doublets_pctmt', t)
 
     t = time.time()
-    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm', flavor='seurat')
+    a = normalize_log1p(a, source='layer:counts', target_sum=1e4, layer='lognorm')
     stage('normalize', t)
     t = time.time()
-    a = select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=2000)
+    a = select_highly_variable(a, source='layer:counts', n_top_genes=2000)
     hvg_mask = a.var['highly_variable'].to_numpy()
     order = a.var.loc[hvg_mask].sort_values('highly_variable_rank', kind='stable').index
     stage('hvg', t)
     t = time.time()
-    a = scale_data(a, source='layer:lognorm', layer='scaled', flavor='seurat', vars_to_regress=['pct_mt'],
-                   max_value=10, mask_var='highly_variable', allow_dense=True, max_dense_bytes=8_000_000_000)
+    a = scale_data(a, source='layer:lognorm', layer='scaled', vars_to_regress=['pct_mt'], max_value=10,
+                   mask_var='highly_variable', allow_dense=True, max_dense_bytes=8 * 1024 ** 3)
     stage('scale', t)
     t = time.time()
     a = run_pca(a, source='layer:scaled', n_comps=50, mask_var='highly_variable', key_added='pca', random_seed=SEED)
     stage('pca', t)
     t = time.time()
-    a = build_neighbors(a, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    a = build_neighbors(a, reduction='pca', dims=30, n_neighbors=20)
     stage('snn', t)
     t = time.time()
-    a = find_clusters(a, method='seurat', resolutions=RES, random_seed=SEED)
+    a = find_clusters(a, resolutions=RES, random_seed=SEED)
     stage('louvain', t)
     t = time.time()
-    a = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=30, dims=30, key_added='nn_umap', random_seed=SEED)
-    a = run_scanpy_umap(a, neighbors_key='nn_umap', key_added='umap', random_seed=SEED)
+    a = run_seurat_umap(a, reduction='pca', dims=30, n_neighbors=30, min_dist=0.3, random_seed=SEED)
     stage('umap', t)
     cl_cols = {f'res_{r}': f'seurat_louvain_res_{str(r).replace(".", "_")}' for r in RES}
     t = time.time()
@@ -143,6 +151,12 @@ def main(D, OUT, SEED):
     stage('markers', t)
     tm['total_compute'] = time.time() - t_ready
     peak_compute = rss_gib()
+
+    # default 'sctidy' workflow clustering on the same SNN graph (not part of total_compute)
+    t = time.time()
+    a = find_clusters(a, cluster_method='leiden', leiden_method='igraph', resolutions=RES, random_seed=SEED)
+    stage('leiden_sctidy', t)
+    ld_cols = {f'leiden_res_{r}': f'seurat_leiden_igraph_res_{str(r).replace(".", "_")}' for r in RES}
 
     t = time.time()
     (OUT / 'input_cells.txt').write_text('\n'.join(input_cells) + '\n')
@@ -153,30 +167,31 @@ def main(D, OUT, SEED):
     pd.DataFrame(a.obsm['X_pca'], index=a.obs_names, columns=[f'PC_{i}' for i in range(1, 51)]).to_csv(OUT / 'pca.csv')
     pd.DataFrame(a.obsm['X_umap'], index=a.obs_names, columns=['umap_1', 'umap_2']).to_csv(OUT / 'umap.csv')
     cells = a.obs[['sample', 'pct_mt', 'scDblFinder_score']].copy()
-    for k, c in cl_cols.items():
+    for k, c in {**cl_cols, **ld_cols}.items():
         cells[k] = a.obs[c].astype(str)
     cells.index.name = 'cell'; cells.to_csv(OUT / 'cells.csv')
     dbl.index.name = 'cell'; dbl.to_csv(OUT / 'doublets_all.csv')
-    # scTidy >= v0.1.0 names marker columns p_value/avg_log2_fc/adjusted_p_value; export with the Seurat
-    # column names used by the R side and by the frozen evidence files (values unchanged).
-    mk = mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'})
-    mk.to_csv(OUT / 'markers_res0.5.csv', index=False)
+    # column names of the November table, which evaluate.py reads
+    mk.rename(columns={'p_value': 'p_val', 'avg_log2_fc': 'avg_log2FC', 'adjusted_p_value': 'p_val_adj'}).to_csv(
+        OUT / 'markers_res0.5.csv', index=False)
     tm['write_outputs'] = time.time() - t
     import threadpoolctl
-    fp_end = sctidy_fingerprint()
-    json.dump(dict(route='scaling 3b (d1_full_py v2 options, mouse ^mt-, scTidy UMAP)', seed=SEED, data_dir=str(D),
-                   dbr=DBR, scdblfinder_rate=dbr_record,
+    from sctidy.history import get_history
+    get_history(a).to_csv(OUT / 'history.csv', index=False)
+    fp_end = fingerprint()
+    json.dump(dict(route="Fig. 4 rerun, workflow 'seurat_default' (scTidy 0.5.0 API), mouse ^mt-, run_seurat_umap",
+                   seed=SEED, data_dir=str(D), dbr=DBR, scdblfinder_rate=dbr_record,
                    input_cells=len(input_cells), input_features=len(input_features), n_mito_genes=len(mito_genes),
                    cells_retained=int(a.n_obs), doublets_called=int((dbl['scDblFinder_class'] == 'doublet').sum()),
                    startup_s=round(t_ready - LAUNCH, 2), seconds={k: round(v, 2) for k, v in tm.items()},
                    peak_rss_gib_after_stage=peak, peak_rss_gib_after_markers=round(peak_compute, 3),
                    peak_rss_gib=round(rss_gib(), 3), threadpools=threadpoolctl.threadpool_info(),
-                   fmm_parallelism=fmm.PARALLELISM,
+                   fmm_parallelism=fmm.PARALLELISM, git=git, sctidy_version=sctidy.__version__,
                    sctidy_module_sha256_16=fp_start, sctidy_modules_unchanged_during_run=fp_start == fp_end,
                    versions=dict(python=sys.version.split()[0], scanpy=scanpy.__version__, anndata=ad.__version__,
                                  numpy=np.__version__, scipy=scipy.__version__, sklearn=sklearn.__version__,
                                  xgboost=xgboost.__version__, umap=umap.__version__, numba=numba.__version__,
-                                 pynndescent=pynndescent.__version__)),
+                                 pynndescent=pynndescent.__version__, igraph=igraph.__version__)),
               open(OUT / 'py_session.json', 'x'), indent=1, default=str)
     print('Py done seed', SEED, a.n_obs, 'cells')
 
