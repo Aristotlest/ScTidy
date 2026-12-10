@@ -16,7 +16,8 @@ options and returns those same fields plus `plot` (plotnine ggplot).
 - `components` is **zero-based**, unlike R dims. Existing coordinates must be finite.
 - Only columns with the literal prefix followed by a resolution token
   `[0-9]+_[0-9]+` participate (`seurat_louvain_res_0_8` -> 0.8, `_api_utils.parse_resolution`).
-  Imported Seurat `RNA_snn_res.0.8` becomes `seurat_louvain_res_0_8` when read
+  Imported Seurat `RNA_snn_res.0.8` becomes `seurat_louvain_res_0_8` (or e.g.
+  `seurat_leiden_igraph_res_0_8` when the Seurat command log shows that algorithm) when read
   with `rename_columns=True` (default); with `rename_columns=False` the dotted
   name is kept, is not a resolution token, and must first be renamed
   (`standardize_column_names`). Numeric resolutions must be finite and unique;

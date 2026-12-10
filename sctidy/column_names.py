@@ -12,10 +12,17 @@ Rules (obs and var columns; DataFrame columns are treated like obs):
 
 1. ``'.'`` becomes ``'_'``, with fixed QC names ``percent.mt`` -> ``pct_mt``,
    ``percent.rb``/``percent.ribo`` -> ``pct_rb`` and ``percent.hb`` -> ``pct_hb``.
-2. Seurat ``{graph}_snn_res.{r}`` -> ``seurat_louvain_res_{r}`` (status
-   ``inferred``: Seurat ``FindClusters`` defaults to algorithm 1, Louvain;
-   recorded ``graph_type`` ``'snn'``, ``use_rep`` None: the import does not
-   state the reduction).
+2. Seurat ``{graph}_snn_res.{r}`` -> ``seurat_{algorithm}_res_{r}``. Columns
+   written by the ``FindClusters`` call in the imported command log
+   (``uns['sctidy']['import']['commands']``; its ``cluster.name``, else
+   ``graph.name`` and ``resolution``) take that call's algorithm: 1
+   ``louvain``, 2 ``louvain_mlr``, 3 ``slm``, 4 ``leiden`` (``leiden_igraph``
+   with ``leiden_method='igraph'``), status ``logged``, with its
+   ``random.seed``. Seurat logs only the last ``FindClusters`` call, so other
+   columns, and all columns without a log, become ``seurat_louvain_res_{r}``
+   (status ``inferred``: Seurat's default algorithm 1); when the log shows a
+   non-default algorithm the warning flags them. Recorded ``graph_type``
+   ``'snn'``, ``use_rep`` None (the import does not state the reduction).
    With several graphs the default assay's graph keeps the standard name and
    the others are prefixed by the graph name without ``_snn``; if the default
    assay is unknown all are prefixed. ``seurat_clusters`` is kept.
@@ -58,6 +65,7 @@ from sctidy._api_utils import cluster_column, qc_assay, data_type_of, record_clu
 from sctidy._api_utils import neighbors_graph_type, graph_reduction
 from sctidy._threads import SKIP_PACKAGE_FRAMES
 from sctidy._boundary import sctidy_io
+from sctidy import _workflow
 
 __all__ = ['standardize_column_names', 'ColumnsRenamedWarning']
 
@@ -91,6 +99,7 @@ class _Plan:
     def __init__(self):
         self.mapping, self.status, self.notes, self.attention = {}, {}, {}, False
         self.merged = {}   # dropped column -> (kept column, target, kept verified)
+        self.remarks = {}  # old -> remark appended to its rename line
 
     def add(self, old, new, status):
         self.mapping[old], self.status[old] = new, status
@@ -136,21 +145,77 @@ def _dotted(name):
     return _FIXED.get(name, name.replace('.', '_'))
 
 
-def _seurat_clusters(columns, plan, default_assay):
+_SEURAT_ALGORITHMS = {1: 'louvain', 2: 'louvain_mlr', 3: 'slm', 4: 'leiden'}
+
+
+def _values(value):
+    value = value if isinstance(value, (list, tuple)) else [value]
+    return [v for v in value if v is not None]
+
+
+def _logged_findclusters(adata):
+    """The FindClusters call of the imported Seurat command log, as naming facts, or None."""
+    root = adata.uns.get('sctidy')
+    record = root.get('import') if isinstance(root, dict) else None
+    params = _workflow.seurat_findclusters_params(record.get('commands')) if isinstance(record, dict) else None
+    algorithm = None if params is None else _workflow.seurat_algorithm(params)
+    if algorithm not in _SEURAT_ALGORITHMS:
+        return None
+    leiden_method = _workflow._first(params.get('leiden_method')) if algorithm == 4 else None
+    token = 'leiden_igraph' if leiden_method == 'igraph' else _SEURAT_ALGORITHMS[algorithm]
+    implementation = f'Seurat FindClusters algorithm {algorithm}'
+    if algorithm == 4:
+        implementation += (f", leiden_method '{leiden_method}'" if leiden_method else ', leiden_method not logged')
+    seed = _workflow._first(params.get('random.seed'))
+    try:
+        seed = int(seed)
+    except (TypeError, ValueError):
+        seed = 'unknown'
+    if algorithm == 4 and isinstance(seed, int) and seed <= 0:
+        seed = 1           # RunLeiden resets random.seed <= 0 to 1
+    try:
+        resolutions = [float(r) for r in _values(params.get('resolution'))]
+    except (TypeError, ValueError):
+        resolutions = []
+    return dict(algorithm=algorithm, token=token, seed=seed,
+                implementation=implementation + ' (imported; from the command log)',
+                columns={str(c) for c in _values(params.get('cluster.name'))},
+                graph=_workflow._first(params.get('graph.name')), resolutions=resolutions)
+
+
+def _logged(log, column, base, resolution):
+    if log is None:
+        return False
+    if log['columns']:
+        return column in log['columns']
+    return log['graph'] == f'{base}_snn' and any(np.isclose(resolution, r) for r in log['resolutions'])
+
+
+def _seurat_clusters(columns, plan, default_assay, log=None):
     matches = {c: _SEURAT_RES.match(c) for c in columns if isinstance(c, str)}
     matches = {c: m for c, m in matches.items() if m is not None}
     bases = {m['base'] for m in matches.values()}
     records = {}
     for column, match in matches.items():
         base = match['base']
+        resolution = float(match['r'])
         prefix = None if len(bases) == 1 or base == default_assay else base
-        new = cluster_column('seurat', 'louvain', float(match['r']), prefix=prefix)
-        plan.add(column, new, 'inferred')
-        records[new] = dict(source='seurat', algorithm='louvain',
-                            implementation='Seurat FindClusters (imported; algorithm inferred)',
+        if _logged(log, column, base, resolution):
+            algorithm, status = log['token'], 'logged'
+            implementation, seed = log['implementation'], log['seed']
+        else:
+            algorithm, status = 'louvain', 'inferred'
+            implementation, seed = 'Seurat FindClusters (imported; algorithm inferred)', 'unknown'
+            if log is not None and log['algorithm'] != 1:
+                plan.remarks[column] = (f"not in the command log, whose FindClusters used algorithm "
+                                        f"{log['algorithm']}; Louvain is assumed")
+                plan.attention = True
+        new = cluster_column('seurat', algorithm, resolution, prefix=prefix)
+        plan.add(column, new, status)
+        records[new] = dict(source='seurat', algorithm=algorithm, implementation=implementation,
                             graph_key=base + '_snn', graph_type='snn', use_rep=None,
-                            resolution=float(match['r']),
-                            random_seed='unknown', status='inferred', imported_from=column)
+                            resolution=resolution,
+                            random_seed=seed, status=status, imported_from=column)
         if prefix is not None:
             records[new]['prefix'] = prefix
     if 'seurat_clusters' in columns:
@@ -360,7 +425,7 @@ def _standardize_adata(adata, default_assay=None, semantic=True):
     records, moves, references = {}, {}, None
     if semantic and not bulk:
         records.update(_seurat_clusters(list(adata.obs.columns), plans['obs'],
-                                        _default_assay(adata, default_assay)))
+                                        _default_assay(adata, default_assay), _logged_findclusters(adata)))
         scanpy_records, moves = _scanpy_clusters(adata, plans['obs'])
         records.update(scanpy_records)
         references = _qc(adata, plans['obs'], qc_assay(adata))
@@ -421,7 +486,8 @@ def _lines(plans, label=None):
                              f'agree; merged into {target!r} (kept {kept!r}, dropped {old!r}'
                              + ('; verified against counts)' if verified else ')'))
             else:
-                lines.append(f'  {head}{axis}: {old!r} -> {new!r} ({plan.status[old]})')
+                remark = f'; {plan.remarks[old]}' if old in plan.remarks else ''
+                lines.append(f'  {head}{axis}: {old!r} -> {new!r} ({plan.status[old]}{remark})')
         for old, reason in plan.notes.items():
             lines.append(f'  {head}{axis}: {old!r} not renamed ({reason})')
     return lines
@@ -448,13 +514,14 @@ def standardize_column_names(data, *, default_assay=None):
     ``data`` is an AnnData, sctidy_object or pandas DataFrame; the input is not
     modified. The rules are those applied by ``read_sc_object(...,
     rename_columns=True)`` (see the module docstring); for example
-    ``percent.mt`` -> ``pct_mt``, ``RNA_snn_res.0.5`` -> ``seurat_louvain_res_0_5``,
+    ``percent.mt`` -> ``pct_mt``, ``RNA_snn_res.0.5`` -> ``seurat_louvain_res_0_5`` (or the
+    algorithm of the logged ``FindClusters``, e.g. ``seurat_leiden_igraph_res_0_5``),
     ``leiden`` -> ``scanpy_leiden_res_{r}`` and ``total_counts`` ->
     ``nCount_RNA``. ``default_assay`` names the Seurat default assay when
     several ``{assay}_snn_res.*`` graphs are present (otherwise taken from
     ``uns['sctidy']['import']['default_assay']``; unknown means every graph
     keeps its prefix). The mapping and per-column status (renamed, verified,
-    unverified, inferred, merged) are recorded in
+    unverified, logged, inferred, merged) are recorded in
     ``uns['sctidy']['import']['renamed_columns']`` or, for a DataFrame, in
     ``attrs['renamed_columns']``. One :class:`ColumnsRenamedWarning` lists the
     changes; no warning is issued when nothing changes. A rename whose target
@@ -476,7 +543,7 @@ def standardize_column_names(data, *, default_assay=None):
     Returns
     -------
     renamed copy of the same type. The mapping and per-column status (``renamed``, ``verified``,
-    ``unverified``, ``inferred``, ``merged``) are recorded in
+    ``unverified``, ``logged``, ``inferred``, ``merged``) are recorded in
     ``uns['sctidy']['import']['renamed_columns']``, or in ``attrs['renamed_columns']`` for a
     DataFrame.
 

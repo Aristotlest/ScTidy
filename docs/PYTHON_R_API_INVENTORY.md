@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **212** modules and **705** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **212** modules and **707** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -1030,6 +1030,8 @@ workflow_of(data)
 route(data, value)
 seurat_clustering(data, cluster_method, leiden_method)
 recorded(function, data, arguments)
+seurat_findclusters_params(commands)
+seurat_algorithm(params)
 infer_workflow(adata)
 ```
 

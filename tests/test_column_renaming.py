@@ -117,6 +117,67 @@ def test_seurat_default_assay_from_import_record():
     np.testing.assert_array_equal(out.obs['seurat_louvain_res_0_5'], a.obs['SCT_snn_res.0.5'])
 
 
+
+def _findclusters_log(**params):
+    import json
+    return pd.DataFrame({'name': ['FindNeighbors.RNA.pca', 'FindClusters'], 'time_stamp': ['t', 't'],
+                         'assay_used': ['RNA', 'RNA'], 'call_string': ['', ''],
+                         'params_json': ['{}', json.dumps(params)]})
+
+
+def test_seurat_columns_named_from_the_command_log():
+    a = _cells()
+    for r in ('0.3', '0.5', '0.8'):
+        a.obs[f'RNA_snn_res.{r}'] = pd.Categorical(['0', '1'] * 6)
+    # Seurat 5 log of FindClusters(resolution=c(0.5, 0.8), algorithm=4, leiden_method='igraph');
+    # the earlier FindClusters call that wrote 0.3 is overwritten in the log.
+    a.uns['sctidy'] = {'import': {'commands': _findclusters_log(**{
+        'graph.name': ['RNA_snn'], 'cluster.name': ['RNA_snn_res.0.5', 'RNA_snn_res.0.8'],
+        'modularity.fxn': [1], 'resolution': [0.5, 0.80000000000000004], 'algorithm': [4],
+        'leiden_method': ['igraph'], 'n.start': [10], 'n.iter': [10], 'random.seed': [0]})}}
+    out, caught = _record(standardize_column_names, a)
+    assert {'seurat_louvain_res_0_3', 'seurat_leiden_igraph_res_0_5',
+            'seurat_leiden_igraph_res_0_8'} <= set(out.obs)
+    status = out.uns['sctidy']['import']['renamed_columns']['status']['obs']
+    assert (status['RNA_snn_res.0.3'], status['RNA_snn_res.0.5']) == ('inferred', 'logged')
+    record = out.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']
+    assert (record['algorithm'], record['status'], record['random_seed'], record['resolution']) == \
+        ('leiden_igraph', 'logged', 1, 0.8)
+    assert "leiden_method 'igraph' (imported; from the command log)" in record['implementation']
+    assert out.uns['sctidy']['cluster_columns']['seurat_louvain_res_0_3']['status'] == 'inferred'
+    text = str(caught[0].message)
+    assert "'RNA_snn_res.0.3' -> 'seurat_louvain_res_0_3' (inferred; not in the command log, " \
+        "whose FindClusters used algorithm 4; Louvain is assumed)" in text
+    assert "'RNA_snn_res.0.5' -> 'seurat_leiden_igraph_res_0_5' (logged)" in text
+
+
+@pytest.mark.parametrize('algorithm, column', [
+    (1, 'seurat_louvain_res_0_5'), (2, 'seurat_louvain_mlr_res_0_5'), (3, 'seurat_slm_res_0_5'),
+    (4, 'seurat_leiden_res_0_5')])
+def test_seurat_log_without_cluster_name_matches_graph_and_resolution(algorithm, column):
+    # Seurat 4 logs no cluster.name and no leiden_method.
+    a = _cells()
+    a.obs['RNA_snn_res.0.5'] = '0'
+    a.obs['RNA_snn_res.1'] = '1'
+    a.uns['sctidy'] = {'import': {'commands': _findclusters_log(**{
+        'graph.name': ['RNA_snn'], 'resolution': [0.5], 'algorithm': [algorithm], 'random.seed': [0]})}}
+    out, caught = _record(standardize_column_names, a)
+    assert column in out.obs
+    records = out.uns['sctidy']['cluster_columns']
+    assert records[column]['random_seed'] == (1 if algorithm == 4 else 0)
+    assert records['seurat_louvain_res_1_0']['status'] == 'inferred'
+    assert ('Louvain is assumed' in str(caught[0].message)) == (algorithm != 1)
+
+
+def test_seurat_log_of_another_graph_names_nothing():
+    a = _cells()
+    a.obs['RNA_snn_res.0.5'] = '0'
+    a.uns['sctidy'] = {'import': {'commands': _findclusters_log(**{
+        'graph.name': ['SCT_snn'], 'resolution': [0.5], 'algorithm': [4]})}}
+    out = standardize_column_names(a)
+    assert out.uns['sctidy']['cluster_columns']['seurat_louvain_res_0_5']['status'] == 'inferred'
+
+
 # ---------------------------------------------------------------- rule 3
 def test_scanpy_leiden_louvain_moved_with_uns_and_colors():
     a = _cells()
@@ -358,6 +419,36 @@ def test_seurat_batch_read_one_warning(seurat_files):
     kept, renamed = _record(read_sc_objects, paths, rscript=R, reductions=False, rename_columns=False)
     assert all('percent_mt' in obj.adata.obs for obj in kept.values())
     assert len(renamed) == 1 and '[a] obs' in str(renamed[0].message)
+
+
+
+def test_seurat_rds_leiden_columns_named_from_its_command_log(tmp_path):
+    R = _rscript()
+    script = tmp_path / 'leiden.R'
+    script.write_text(r'''
+    suppressPackageStartupMessages({library(Seurat)})
+    set.seed(1)
+    m <- matrix(rpois(200*120, 1), 200, 120, dimnames=list(paste0('g',1:200), paste0('c',1:120)))
+    s <- CreateSeuratObject(m)
+    s <- NormalizeData(s, verbose=FALSE); s <- FindVariableFeatures(s, verbose=FALSE)
+    s <- ScaleData(s, verbose=FALSE); s <- RunPCA(s, npcs=10, verbose=FALSE)
+    s <- FindNeighbors(s, dims=1:10, verbose=FALSE)
+    s <- FindClusters(s, resolution=0.3, verbose=FALSE)
+    s <- suppressWarnings(FindClusters(s, resolution=c(0.5, 0.8), algorithm=4,
+                                       leiden_method='igraph', verbose=FALSE))
+    saveRDS(s, file.path(commandArgs(TRUE)[1], 'leiden.rds'))
+    ''', encoding='utf-8')
+    proc = subprocess.run([R, '--vanilla', str(script), str(tmp_path)], capture_output=True,
+                          text=True, timeout=180)
+    assert proc.returncode == 0, proc.stderr
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        a = read_sc_object(tmp_path / 'leiden.rds', rscript=R, reductions=False).adata
+    records = a.uns['sctidy']['cluster_columns']
+    assert records['seurat_leiden_igraph_res_0_5']['status'] == 'logged'
+    assert records['seurat_leiden_igraph_res_0_8']['random_seed'] == 1
+    assert records['seurat_louvain_res_0_3']['status'] == 'inferred'
+    assert a.uns['sctidy']['import']['workflow']['workflow'] == 'sctidy'
 
 
 # ---------------------------------------------------------------- batch 3 A: rename_columns=False

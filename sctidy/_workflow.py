@@ -141,8 +141,13 @@ def _first(value):
     return None if isinstance(value, (list, tuple)) else value
 
 
-def _seurat_findclusters(commands):
-    """(algorithm, leiden_method) of the last logged ``FindClusters``, or None."""
+def seurat_findclusters_params(commands):
+    """Parameters (parsed JSON) of the logged ``FindClusters``, or None.
+
+    ``commands`` is the imported Seurat command log
+    (``uns['sctidy']['import']['commands']``). Seurat keeps one entry per command
+    name, so this is the last ``FindClusters`` call only.
+    """
     if not isinstance(commands, pd.DataFrame) or 'name' not in commands or commands.empty:
         return None
     rows = commands[commands['name'].astype(str).str.split('.').str[0] == 'FindClusters']
@@ -152,12 +157,23 @@ def _seurat_findclusters(commands):
         params = json.loads(str(rows['params_json'].iloc[-1]))
     except ValueError:
         return None
-    if not isinstance(params, Mapping):
-        return None
+    return params if isinstance(params, Mapping) else None
+
+
+def seurat_algorithm(params):
+    """``FindClusters`` algorithm number of logged ``params`` (Seurat default 1), or None if unreadable."""
     algorithm = _first(params.get('algorithm'))
     try:
-        algorithm = 1 if algorithm is None else int(algorithm)
+        return 1 if algorithm is None else int(algorithm)
     except (TypeError, ValueError):
+        return None
+
+
+def _seurat_findclusters(commands):
+    """(algorithm, leiden_method) of the last logged ``FindClusters``, or None."""
+    params = seurat_findclusters_params(commands)
+    algorithm = None if params is None else seurat_algorithm(params)
+    if algorithm is None:
         return None
     return algorithm, _first(params.get('leiden_method')) or 'leidenbase'
 
@@ -172,7 +188,7 @@ def _seurat_evidence(adata, root):
         found.append("obs['seurat_clusters']")
     records = root.get('cluster_columns') if isinstance(root.get('cluster_columns'), Mapping) else {}
     imported = [k for k, r in records.items() if isinstance(r, Mapping) and r.get('source') == 'seurat'
-                and str(r.get('implementation', '')).endswith('(imported; algorithm inferred)')]
+                and str(r.get('imported_from', '')).find('_snn_res') >= 0]
     if imported and not columns:
         found.append('imported Seurat clustering columns (' + ', '.join(imported[:3]) + ')')
     record = root.get('import') if isinstance(root.get('import'), Mapping) else {}

@@ -230,8 +230,9 @@ def _close(got, exp, label):
 def _py_kwargs(kw):
     kw = dict(kw)
     reduction = kw.pop('reduction', 'umap')
-    if 'prefix' in kw:
-        kw['prefix'] = PY_PREFIX[kw['prefix']]
+    # R's default prefix RNA_snn_res. is the Louvain columns here; scTidy's default prefix
+    # follows the 'sctidy' workflow (seurat_leiden_igraph_res_), so it is passed explicitly.
+    kw['prefix'] = PY_PREFIX[kw.get('prefix', 'RNA_snn_res.')]
     dims = kw.pop('dims', [1, 2])
     if 'node_size_range' in kw:
         kw['node_size_range'] = tuple(kw['node_size_range'])

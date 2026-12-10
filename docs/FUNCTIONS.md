@@ -5393,7 +5393,7 @@ cells = rownames(obj.metadata)
 
 ### `sctidy.column_names`
 
-Canonical scTidy names for imported metadata columns, applied by the `object_io` readers when `rename_columns=True`: `'.'` -> `'_'` with fixed QC names (`percent.mt` -> `pct_mt`, `percent.rb`/`percent.ribo` -> `pct_rb`, `percent.hb` -> `pct_hb`), Seurat `{graph}_snn_res.{r}` -> `seurat_louvain_res_{r}`, scanpy `leiden`/`louvain` -> `scanpy_{algorithm}_res_{r}`, scanpy cell QC (`total_counts` -> `nCount_{assay}`, checked against counts when available), cell-cycle and Scrublet columns. Analysis functions do not accept the old names as aliases.
+Canonical scTidy names for imported metadata columns, applied by the `object_io` readers when `rename_columns=True`: `'.'` -> `'_'` with fixed QC names (`percent.mt` -> `pct_mt`, `percent.rb`/`percent.ribo` -> `pct_rb`, `percent.hb` -> `pct_hb`), Seurat `{graph}_snn_res.{r}` -> `seurat_{algorithm}_res_{r}` (algorithm from the imported Seurat command log for the columns of its `FindClusters` call, else `louvain`, inferred), scanpy `leiden`/`louvain` -> `scanpy_{algorithm}_res_{r}`, scanpy cell QC (`total_counts` -> `nCount_{assay}`, checked against counts when available), cell-cycle and Scrublet columns. Analysis functions do not accept the old names as aliases.
 
 #### `ColumnsRenamedWarning`
 
@@ -5426,7 +5426,7 @@ Returns a copy of the input with obs/var (or DataFrame) columns renamed by the r
 | `data` | — | `AnnData`, `sctidy_object` or `pandas.DataFrame` (DataFrame columns are treated like obs). |
 | `default_assay` | `None` | Non-empty Seurat default assay name used when several `{assay}_snn_res.*` graphs are present (its graph keeps the standard name, others are prefixed); `None` uses `uns['sctidy']['import']['default_assay']`, and if unknown every graph keeps its prefix. Ignored for DataFrame input. |
 
-**Returns:** renamed copy of the same type. The mapping and per-column status (`renamed`, `verified`, `unverified`, `inferred`, `merged`) are recorded in `uns['sctidy']['import']['renamed_columns']`, or in `attrs['renamed_columns']` for a DataFrame.
+**Returns:** renamed copy of the same type. The mapping and per-column status (`renamed`, `verified`, `unverified`, `logged`, `inferred`, `merged`) are recorded in `uns['sctidy']['import']['renamed_columns']`, or in `attrs['renamed_columns']` for a DataFrame.
 
 **Example:**
 

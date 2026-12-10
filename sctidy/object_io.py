@@ -1332,7 +1332,8 @@ def read_sc_object(path, *, platform='auto', format='auto', object_name=None, as
         ``rename_columns=True`` (default) renames obs/var metadata columns to
         scTidy names (``column_names.standardize_column_names``): ``'.'`` ->
         ``'_'`` (``percent.mt`` -> ``pct_mt``), Seurat ``RNA_snn_res.0.5`` ->
-        ``seurat_louvain_res_0_5`` (algorithm inferred), scanpy ``leiden`` ->
+        ``seurat_louvain_res_0_5`` (algorithm from the Seurat command log when it
+        covers the column, else inferred as Louvain), scanpy ``leiden`` ->
         ``scanpy_leiden_res_{r}``, scanpy cell QC (``total_counts`` ->
         ``nCount_RNA``, checked against counts), cell-cycle and Scrublet
         columns. Bulk objects (including the ``samples`` table) only get the

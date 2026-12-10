@@ -2060,6 +2060,8 @@
       "route": "data, value",
       "seurat_clustering": "data, cluster_method, leiden_method",
       "recorded": "function, data, arguments",
+      "seurat_findclusters_params": "commands",
+      "seurat_algorithm": "params",
       "infer_workflow": "adata"
     },
     "private": [
@@ -2078,6 +2080,8 @@
       "route": "route(data, value)",
       "seurat_clustering": "seurat_clustering(data, cluster_method, leiden_method)",
       "recorded": "recorded(function, data, arguments)",
+      "seurat_findclusters_params": "seurat_findclusters_params(commands)",
+      "seurat_algorithm": "seurat_algorithm(params)",
       "infer_workflow": "infer_workflow(adata)"
     }
   },
@@ -2201,6 +2205,9 @@
       "_same",
       "_flag",
       "_dotted",
+      "_values",
+      "_logged_findclusters",
+      "_logged",
       "_seurat_clusters",
       "_scanpy_clusters",
       "_qc",
