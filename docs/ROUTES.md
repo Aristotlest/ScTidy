@@ -4,7 +4,7 @@ scTidy runs single-cell data along two parallel routes, **Seurat** (the default,
 
 ## Naming rule
 
-- A shared step has one generic name (`run_pca`, `find_all_markers`).
+- A shared step has one generic name (`run_harmony`, `methods_text`).
 - A step that both routes run differently keeps one name and takes `route=`. Its values are `'seurat'` and `'scanpy'`; left `None`, it follows the object's workflow profile (below).
 - A call that exists on one route only carries the route name: `run_seurat_*` or `run_scanpy_*`.
 - Old names are removed without aliases; the decisions are logged in [API_PARAMETER_DECISIONS.md](API_PARAMETER_DECISIONS.md).
@@ -31,9 +31,9 @@ The route is chosen once per object with `set_workflow` (AnnData, `sctidy_object
 | 4 | `normalize_log1p` | `route='seurat'`: LogNormalize port | `route='scanpy'`: `scanpy.pp.normalize_total` + `log1p` |
 | 5 | `select_highly_variable` | `route='seurat'`: vst on counts, split-layer consensus across batches | `route='scanpy'`: dispersion on log-normalised values |
 | 6 | `scale_data` | `route='seurat'`: ScaleData port (optional regression) | `route='scanpy'`: `scanpy.pp.scale` |
-| 7 | `run_pca` | shared | shared |
+| 7 | `run_pca` | `route='seurat'`: `svd_solver='covariance_eigh'` | `route='scanpy'`: `svd_solver='arpack'` |
 | 8 | `run_harmony` | shared | shared |
-| 9 | `build_neighbors` | `route='seurat'`: FindNeighbors SNN graph | `route='scanpy'`: `scanpy.pp.neighbors` |
+| 9 | `build_neighbors` | `route='seurat'`: FindNeighbors SNN graph (Seurat's Annoy neighbours; `nn_method='rann'` exact) | `route='scanpy'`: `scanpy.pp.neighbors` |
 | 10 | `find_clusters` | `route='seurat'`: FindClusters (Leiden igraph under `'sctidy'`, Louvain under `'seurat_default'`) | `route='scanpy'`: Leiden |
 | 11 | UMAP | `run_seurat_umap` (uwot) | `run_scanpy_umap` (umap-learn) |
 | 12 | `find_all_markers` | `route='seurat'`: FindAllMarkers port | `route='scanpy'`: `rank_genes_groups` |

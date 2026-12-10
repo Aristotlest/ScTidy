@@ -1,0 +1,5 @@
+Annoy 1.17.3, Copyright (c) 2013 Spotify AB. Apache License 2.0; full license in
+../scrublet/_annoy/LICENSE. Compiled from the unmodified sources in ../scrublet/_annoy/
+with RcppAnnoy-equivalent floating-point flags (no AVX path, no FMA contraction, no
+fast-math, single-threaded build) so that Seurat FindNeighbors(nn.method = "annoy")
+neighbours are reproduced. No algorithm edits.

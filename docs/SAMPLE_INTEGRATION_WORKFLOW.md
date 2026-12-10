@@ -110,7 +110,7 @@ identity is stored as the scTidy default (`uns['sctidy']['defaults']['idents']`,
 `sctidy_object.set_idents`). As after `FindClusters` it is the last resolution, or the
 `default_resolution` column; a `default_resolution` that matches no resolution warns, as in R.
 
-The kNN search is exact (Seurat `nn.method = 'rann'`); UMAP coordinates are computed with umap-learn
+The kNN search is Seurat's Annoy search (`nn.method = 'annoy'`, the same neighbours as Seurat); UMAP coordinates are computed with umap-learn
 and are not bitwise uwot output.
 
 ### `route='scanpy'`

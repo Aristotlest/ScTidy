@@ -2,7 +2,7 @@
 
 `exporter.R` builds two synthetic embeddings with the R RNG. It then exports:
 - the exact neighbours from Seurat 6.0.1 `FindNeighbors(nn.method = "rann", k.param = 20)` and the resulting SNN graph
-- the annoy SNN graph, for reference only
+- the SNN graph from the default `nn.method = "annoy"` search, which `build_neighbors(route='seurat')` (default `nn_method='annoy'`) reproduces bitwise
 - raw `RunModularityClusteringCpp` labels and `FindClusters` labels for algorithms 1–3, resolutions 0.3/0.8/1.5 and seeds 0/7, plus one alternative-modularity case
 - a crafted `GroupSingletons` tie case
 

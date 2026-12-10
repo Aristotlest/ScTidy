@@ -197,7 +197,8 @@ def test_run_pca_matches_former_full_copy_on_dense_and_sparse_sources(mask_var, 
     for name, matrix in sources.items():
         b = a.copy()
         b.layers['src'] = matrix
-        got = run_pca(b, source='layer:src', mask_var=mask_var, n_comps=6, random_seed=seed)
+        got = run_pca(b, source='layer:src', route='scanpy', mask_var=mask_var, n_comps=6,
+                      random_seed=seed)
         scores, loadings, native = _former_run_pca(b, 'src', mask_var, 6, seed)
         assert _same(got.obsm['X_pca'], scores), name
         assert _same(got.varm['PCs'], loadings), name

@@ -28,7 +28,7 @@ def _counts(n_obs=90, n_vars=40, seed=0):
 def embedded():
     a = normalize_log1p(_counts(), source='layer:counts', route='seurat')
     a = scale_data(a, source='layer:lognorm', allow_dense=True, route='seurat')
-    return run_pca(a, source='layer:scaled', n_comps=8)
+    return run_pca(a, source='layer:scaled', route='seurat', n_comps=8)
 
 
 def _defaults(adata, function):

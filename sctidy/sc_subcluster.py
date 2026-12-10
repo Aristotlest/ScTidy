@@ -406,7 +406,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
         child = _prep.scale_data(child, source=source, layer=scaled, mask_var=mask,
             allow_dense=allow_dense, max_dense_bytes=max_dense_bytes, route='scanpy', inplace=True)
         source = 'layer:' + scaled
-    child = _dim.run_pca(child, source=source, n_comps=n_comps,
+    child = _dim.run_pca(child, source=source, route='scanpy', n_comps=n_comps,
         mask_var=mask, key_added=pca, random_seed=seed, inplace=True)
     rep = 'X_' + pca
     if integration_method == 'harmony':

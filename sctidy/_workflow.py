@@ -36,7 +36,7 @@ DEFAULT_WORKFLOW = 'sctidy'
 ROUTED = frozenset({
     'normalize_log1p', 'select_highly_variable', 'scale_data', 'run_samples_integration',
     'build_neighbors', 'find_clusters', 'find_all_markers', 'run_samples_clustering',
-    'find_subclusters',
+    'find_subclusters', 'run_pca',
 })
 #: Route -> ``regress_variables`` of ``run_samples_integration`` left None.
 INTEGRATION_REGRESSION = {'seurat': ('pct_mt',), 'scanpy': ()}

@@ -557,8 +557,8 @@ def run_samples_integration(data, *, source, route=None, batch_column='sample_id
     scale_data(candidate, source='layer:' + _LOGNORM, layer=_SCALED, max_value=10,
                mask_var='highly_variable', allow_dense=True, max_dense_bytes=budget, route=flavor,
                vars_to_regress=used or None, overwrite=overwrite, inplace=True)
-    run_pca(candidate, source='layer:' + _SCALED, n_comps=n_comps, mask_var='highly_variable',
-            random_seed=seed, overwrite=overwrite, inplace=True)
+    run_pca(candidate, source='layer:' + _SCALED, route=flavor, n_comps=n_comps,
+            mask_var='highly_variable', random_seed=seed, overwrite=overwrite, inplace=True)
     if multi:
         run_harmony(candidate, batch_column=batch_column, reduction='pca', key_added=_HARMONY,
                     random_seed=seed, lamb=lamb, max_iter_kmeans=20, epsilon_cluster=1e-5,

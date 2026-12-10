@@ -138,7 +138,8 @@ def _quick_clusters(csr, obs_names, var_names, resolution, dims, n_features, see
         raise ValueError('too few cells or variable genes for the quick clustering; pass cluster_column')
     a = scale_data(a, source='layer:lognorm', mask_var='highly_variable', allow_dense=True, max_value=10,
                    route='scanpy')
-    a = run_pca(a, source='layer:scaled', mask_var='highly_variable', n_comps=n_comps, random_seed=seed)
+    a = run_pca(a, source='layer:scaled', route='seurat', mask_var='highly_variable', n_comps=n_comps,
+                random_seed=seed)
     a = _build_snn_graph(a, reduction='pca', n_dims=n_comps)
     a = _find_snn_clusters(a, resolutions=resolution, random_seed=seed)
     column = [c for c in a.obs.columns if c.startswith('seurat_louvain_res_')][-1]

@@ -1127,6 +1127,12 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - Removed without alias: `run_subcluster_workflow(mode=...)` and its `sctidy_object` method. Two functions whose return shapes differ replace one entry whose return shape depended on `mode`.
 - Reason: the R scripts return the whole object from the direct route and the subset from the rerun route; a direct subclustering that returns only the subset needs an extra step to bring the labels back.
 
+## Seurat-route PCA and neighbours: faster and closer to R (2026-12-10, user approved)
+
+- Rule: `run_pca` takes `route=` and follows the workflow profile. `route='seurat'` runs Scanpy `pp.pca(svd_solver='covariance_eigh')`, an exact eigendecomposition of the feature covariance matrix; `route='scanpy'` keeps `svd_solver='arpack'`. Both are exact; on 171,458 cells x 2,000 features `covariance_eigh` took 10.6 s against 97.6 s for arpack (one thread), with scores equal to a relative 3.5e-8. Seurat `RunPCA` itself uses irlba.
+- Rule: `build_neighbors(route='seurat')` takes `nn_method='annoy'|'rann'` (Seurat `nn.method`), default `'annoy'`. `'annoy'` runs Annoy 1.17.3, the version RcppAnnoy bundles, built with RcppAnnoy's floating-point behaviour (no AVX path, no FMA contraction, no fast-math, single-threaded tree building; `sctidy._vendor.annoy_seurat`), 50 trees, `search.k = -1`, querying every cell by vector as Seurat `AnnoySearch`. On 171,458 cells (30 PCs, k = 20) its neighbour matrix equals Seurat 5.4.0 `FindNeighbors(nn.method = 'annoy')` row for row, in 39.8 s against 46.6 s in R and 104 s for the former exact search. `'rann'` keeps the exact search (Seurat `nn.method = 'rann'`).
+- Consequence: under the `'sctidy'` and `'seurat_default'` profiles the SNN graph, and so the clusters, now equal Seurat's default `FindNeighbors` instead of its `'rann'` option; pass `nn_method='rann'` for the former graph. The Scrublet Annoy build is unchanged.
+
 ## Current parameters per module (AST)
 
 Each row is one function. Parameters are listed in source order. `/` is the positional-only separator and a bare `*` is the keyword-only separator; `*args` / `**kwargs` keep their prefixes. Separators are not parameters and have no status. Functions without parameters are recorded as "no parameters". This table records full parameter names without expanding defaults or annotations, and does not change the original signatures.
@@ -1553,8 +1559,8 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `dimensionality.run_pca` | `data` [R], `*`, `source` [B], `n_comps` [U], `mask_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.build_neighbors` | `data` [R], `*`, `route` [K], `reduction` [R], `dims` [K], `n_neighbors` [K], `key_added` [K], `prune_snn` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
+| `dimensionality.run_pca` | `data` [R], `*`, `source` [B], `route` [K], `n_comps` [U], `mask_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
+| `dimensionality.build_neighbors` | `data` [R], `*`, `route` [K], `reduction` [R], `dims` [K], `n_neighbors` [K], `key_added` [K], `prune_snn` [K], `nn_method` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_scanpy_umap` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `min_dist` [K], `spread` [K], `n_components` [U], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.find_clusters` | `data` [R], `*`, `route` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `leiden_method` [K] (added 2026-12-10), `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_diffusion_map` | `data` [R], `*`, `source` [B], `mask_var` [K], `n_comps` [U], `metric` [K], `distance_matrix` [K], `weight_by_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |

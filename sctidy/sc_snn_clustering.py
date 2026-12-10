@@ -3,9 +3,10 @@
 ``_build_snn_graph`` (public as ``dimensionality.build_neighbors(route='seurat')``)
 mirrors Seurat ``FindNeighbors`` on an embedding: k nearest
 neighbours (self included), shared-neighbour weights ``v / (2k - v)`` and
-pruning of weights below ``prune_snn`` (``ComputeSNN``). Neighbours are found
-exactly (Euclidean); Seurat's default ``nn.method='annoy'`` is approximate, so
-graphs agree with Seurat ``nn.method='rann'`` and only approximately with annoy.
+pruning of weights below ``prune_snn`` (``ComputeSNN``). ``nn_method='annoy'``
+(Seurat's default) runs Seurat's Annoy search (Annoy 1.17.3 built like RcppAnnoy,
+50 trees, ``search.k = -1``) and returns the same neighbours as Seurat;
+``nn_method='rann'`` finds them exactly (Euclidean), as Seurat ``nn.method='rann'``.
 
 ``_find_snn_clusters`` (public as ``dimensionality.find_clusters(route='seurat')``)
 mirrors Seurat ``FindClusters`` for algorithms 1
@@ -82,6 +83,28 @@ def _finish(data, target, wrapped, inplace):
     return target
 
 
+_NN_METHODS = ('annoy', 'rann')
+_ANNOY_TREES = 50  # Seurat FindNeighbors n.trees
+
+
+def _annoy_knn(embedding, k, n_trees=_ANNOY_TREES):
+    """Seurat ``AnnoyNN``: Euclidean Annoy index of the rows in order, ``n_trees`` trees,
+    every row queried by vector with ``search.k = -1``; self included (0-based)."""
+    from sctidy._vendor.annoy_seurat import AnnoyIndex
+    index = AnnoyIndex(embedding.shape[1], 'euclidean')
+    for i, row in enumerate(embedding):
+        index.add_item(i, row)
+    index.build(n_trees)
+    out = np.empty((embedding.shape[0], k), dtype=np.int64)
+    for i, row in enumerate(embedding):
+        found = index.get_nns_by_vector(row, k, -1)
+        if len(found) != k:
+            raise ValueError(f'Annoy returned {len(found)} of {k} neighbours for cell {i}; '
+                             "use nn_method='rann'")
+        out[i] = found
+    return out
+
+
 def _exact_knn(embedding, k):
     """Exact Euclidean k nearest neighbours of every row, self included (0-based)."""
     from sklearn.neighbors import NearestNeighbors
@@ -93,7 +116,7 @@ def _exact_knn(embedding, k):
 @single_threaded
 @single_cell_only
 def _build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 15,
-                    key_added='snn', overwrite=False, inplace=False):
+                    nn_method='annoy', key_added='snn', overwrite=False, inplace=False):
     """Seurat ``FindNeighbors``: kNN (self included) and pruned SNN graphs in ``obsp``.
 
     Parameters
@@ -108,6 +131,9 @@ def _build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 
         Larger than the cell count -> ``n_cells - 1`` with a warning, as Seurat.
     prune_snn : float
         SNN weights below this value are removed (Seurat ``prune.SNN``, 1/15).
+    nn_method : {'annoy', 'rann'}
+        Seurat ``nn.method``: ``'annoy'`` (default) gives Seurat's Annoy neighbours,
+        ``'rann'`` exact Euclidean neighbours.
     key_added : str
         Writes ``obsp[key_added]`` (SNN, Seurat ``<assay>_snn``) and
         ``obsp[key_added + '_nn']`` (binary kNN, Seurat ``<assay>_nn``).
@@ -151,16 +177,19 @@ def _build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 
     if isinstance(prune_snn, (bool, np.bool_)) or not isinstance(prune_snn, numbers.Real) \
             or not 0 <= prune_snn < 1:
         raise ValueError('prune_snn must be a real number in [0, 1)')
+    if nn_method not in _NN_METHODS:
+        raise ValueError(f"nn_method must be 'annoy' or 'rann', not {nn_method!r}")
     key = _key(key_added, 'key_added')
     nn_key = key + '_nn'
     if not overwrite and (key in adata.obsp or nn_key in adata.obsp):
         raise ValueError(f'obsp[{key!r}] or obsp[{nn_key!r}] exists; use overwrite=True')
-    index = _exact_knn(rep[:, :dims], k)
+    embedding = np.ascontiguousarray(rep[:, :dims])
+    index = _annoy_knn(embedding, k) if nn_method == 'annoy' else _exact_knn(embedding, k)
     nn = sparse.csr_matrix((np.ones(n * k), (np.repeat(np.arange(n), k), index.ravel())),
                            shape=(n, n))
     snn = _core.compute_snn(index, float(prune_snn))
     config = dict(use_rep=use_rep, n_dims=int(dims), k_param=int(k), prune_snn=float(prune_snn),
-                  nn_method='exact_euclidean', snn_key=key, nn_key=nn_key,
+                  nn_method=nn_method, snn_key=key, nn_key=nn_key,
                   n_edges=int((snn.nnz - snn.diagonal().astype(bool).sum()) // 2))
     uns = _record(adata, 'build_snn_graph', config)
     target = _target(adata, inplace)

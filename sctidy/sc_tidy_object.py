@@ -4339,10 +4339,12 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def run_pca(self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False):
-        """Centred arpack PCA (Scanpy ``pp.pca``) on an explicit source matrix. Only ``mask_var``
-        features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant
-        data raise instead of being repaired.
+    def run_pca(self, *, source, route=None, n_comps=30, mask_var=None, key_added='pca',
+                random_seed=0, overwrite=False, inplace=False):
+        """Centred PCA (Scanpy ``pp.pca``) on an explicit source matrix: ``covariance_eigh`` on the
+        Seurat route, ``arpack`` on the scanpy route (``route=None`` follows the workflow). Only
+        ``mask_var`` features enter PCA; loadings of unselected features are exact zeros.
+        Degenerate or constant data raise instead of being repaired.
 
         Method form of ``sctidy.dimensionality.run_pca`` applied to this object.
 
@@ -4351,6 +4353,10 @@ class sctidy_object:
         source : required
             Input matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'`` (raw must share the main var
             axis).
+        route : default None
+            ``'seurat'`` (``covariance_eigh``) or ``'scanpy'`` (``arpack``); ``None`` follows the
+            object's workflow (``set_workflow``): ``'scanpy'`` under ``'scanpy_default'``, else
+            ``'seurat'``.
         n_comps : default 30
             Positive integer number of components; must be ``< min(n_obs, n_selected_features)``.
         mask_var : default None
@@ -4378,15 +4384,16 @@ class sctidy_object:
         >>> obj = obj.run_pca(source='layer:scaled', n_comps=50, mask_var='highly_variable')
         """
         from sctidy.dimensionality import run_pca
-        result = run_pca(self, source=source, n_comps=n_comps, mask_var=mask_var, key_added=key_added, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
+        result = run_pca(self, source=source, route=route, n_comps=n_comps, mask_var=mask_var, key_added=key_added, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded
     def build_neighbors(self, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None,
-                        prune_snn=None, random_seed=None, overwrite=False, inplace=False):
+                        prune_snn=None, nn_method=None, random_seed=None, overwrite=False,
+                        inplace=False):
         """Neighbour graph from an explicit reduction: Scanpy ``pp.neighbors``
-        (``route='scanpy'``) or Seurat ``FindNeighbors`` SNN (``route='seurat'``; exact kNN,
-        matching ``nn.method='rann'``). ``route=None`` follows the workflow (``set_workflow``);
+        (``route='scanpy'``) or Seurat ``FindNeighbors`` SNN (``route='seurat'``; Seurat's
+        Annoy neighbours by default, exact with ``nn_method='rann'``). ``route=None`` follows the workflow (``set_workflow``);
         arguments of one route only raise for the other route. Single-cell data only.
 
         Method form of ``sctidy.dimensionality.build_neighbors`` applied to this object.
@@ -4411,9 +4418,13 @@ class sctidy_object:
         prune_snn : default None
             ``route='seurat'`` only: real in [0, 1); SNN weights below it are removed (Seurat
             ``prune.SNN``); ``None`` uses 1/15.
+        nn_method : default None
+            ``route='seurat'`` only: Seurat ``nn.method``; ``None`` uses ``'annoy'`` (Seurat's
+            Annoy search, 50 trees, the same neighbours as Seurat); ``'rann'`` is exact Euclidean
+            search.
         random_seed : default None
             ``route='scanpy'`` only: integer seed in [0, 2**32-1]; ``None`` uses 0. The Seurat
-            route uses exact neighbours and takes no seed.
+            route takes no seed (Seurat's Annoy search uses Annoy's fixed seed).
         overwrite : default False
             Allow replacing an existing graph.
         inplace : default False
@@ -4430,7 +4441,7 @@ class sctidy_object:
         from sctidy.dimensionality import build_neighbors
         result = build_neighbors(self, route=route, reduction=reduction, dims=dims,
             n_neighbors=n_neighbors, key_added=key_added, prune_snn=prune_snn,
-            random_seed=random_seed, overwrite=overwrite, inplace=inplace)
+            nn_method=nn_method, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded

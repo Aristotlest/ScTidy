@@ -40,6 +40,7 @@ def test_route_only_calls_carry_the_route_name_and_are_listed():
     ('sc_markers', 'find_all_markers'),
     ('sc_workflow', 'run_samples_clustering'),
     ('sc_subcluster', 'find_subclusters'),
+    ('dimensionality', 'run_pca'),
 ])
 def test_route_parameters_follow_the_workflow(module, function):
     # route=None resolves from the object's workflow (sctidy._workflow); 'sctidy' takes the Seurat route.

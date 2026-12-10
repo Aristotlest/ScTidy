@@ -407,7 +407,7 @@ def test_rendered_parameters_use_one_literal_style():
     # Route defaults recorded as None are stated with the value that ran.
     body, _ = _one('build_neighbors', {'route': 'seurat', 'dims': 30, 'n_neighbors': 20},
                    {'prune_snn': None, 'random_seed': None})
-    assert "dims=30, n_neighbors=20, prune_snn=0.0666667 and route='seurat'" in body
+    assert "dims=30, n_neighbors=20, prune_snn=0.0666667, nn_method='annoy' and route='seurat'" in body
     body, _ = _one('find_clusters', {'route': 'seurat', 'resolutions': [0.5], 'random_seed': 1},
                    {'cluster_method': None})
     assert "cluster_method='louvain', resolutions=[0.5], random_seed=1 and route='seurat'" in body

@@ -356,15 +356,18 @@ def _finish(adata, operation, key, config, native, outputs, copy):
 
 @single_threaded
 @accepts_sctidy_object
-def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
+def run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca',
             random_seed=0, overwrite=False, inplace=False):
-    """Centered arpack PCA on explicit source; mask_var=None means ALL features.
+    """Centered PCA (Scanpy ``pp.pca``) on explicit source; mask_var=None means ALL features.
 
-    Only the ``mask_var`` features are copied into the PCA input; loadings of
-    unselected features are exact zeros. A ``scale_data(mask_var=...)`` CSR
-    layer is densified over the selected features (scanpy's dense PCA, bitwise
-    as for the former dense scaled layer); other sparse sources use scanpy's
-    sparse PCA as before.
+    ``route='seurat'`` uses Scanpy's ``svd_solver='covariance_eigh'`` (exact
+    eigendecomposition of the feature covariance matrix; Seurat ``RunPCA`` itself
+    uses irlba); ``route='scanpy'`` uses Scanpy's ``svd_solver='arpack'``. Both are
+    exact and agree to rounding error. ``route=None`` follows the object's workflow
+    (``set_workflow``). Only the ``mask_var`` features are copied into the PCA
+    input; loadings of unselected features are exact zeros. A
+    ``scale_data(mask_var=...)`` CSR layer is densified over the selected
+    features; other sparse sources use Scanpy's sparse PCA.
 
     Parameters
     ----------
@@ -372,6 +375,10 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
         AnnData or sctidy_object.
     source : required
         Input matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'`` (raw must share the main var axis).
+    route : default None
+        ``'seurat'`` (``covariance_eigh``) or ``'scanpy'`` (``arpack``); ``None`` follows the
+        object's workflow (``set_workflow``): ``'scanpy'`` under ``'scanpy_default'``, else
+        ``'seurat'``.
     n_comps : default 30
         Positive integer number of components; must be ``< min(n_obs, n_selected_features)``.
     mask_var : default None
@@ -400,6 +407,7 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
     """
     _bool(inplace, 'inplace')
     copy = not inplace
+    solver = _PCA_SOLVERS[_route(_workflow.route(data, route), 'run_pca')]
     seed = _start(data, 'run_pca', key_added, random_seed, overwrite, copy)
     _same_axis(data, source)
     sc = _require_backend('scanpy')
@@ -420,7 +428,7 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
         raise ValueError('PCA requires at least two selected features')
     n_comps = _positive_int(n_comps, 'n_comps')
     if n_comps >= min(data.n_obs, selected):
-        raise ValueError('arpack requires n_comps < min(n_obs, n_selected_features)')
+        raise ValueError('PCA requires n_comps < min(n_obs, n_selected_features)')
     obsm, varm = 'X_' + key_added, 'PCs' if key_added == 'pca' else key_added
     _conflict(data, [('obsm', obsm), ('varm', varm), ('uns', key_added)], overwrite)
     # AnnData over the selected features only: no copy of unselected columns.
@@ -432,9 +440,9 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
     from scipy.sparse.linalg import ArpackError
     try:
         sc.pp.pca(temp, n_comps=n_comps, mask_var=None, key_added=native_key,
-                  random_state=seed, zero_center=True, svd_solver='arpack')
-    except ArpackError as exc:
-        raise ValueError('PCA arpack failed; degenerate/constant data are not repaired') from exc
+                  random_state=seed, zero_center=True, svd_solver=solver)
+    except (ArpackError, np.linalg.LinAlgError) as exc:
+        raise ValueError(f'PCA {solver} failed; degenerate/constant data are not repaired') from exc
     scores = _array(temp.obsm['X_pca' if native_key is None else key_added],
                     (data.n_obs, n_comps), 'PCA scores')
     selected_loadings = temp.varm[varm]
@@ -456,7 +464,7 @@ def run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca',
     if mask is not None and np.any(loadings[~mask] != 0):
         raise ValueError('native PCA did not preserve zero loadings for unselected features')
     config = dict(source=source, n_comps=n_comps, mask_var=mask_var, key_added=key_added,
-                  random_state=seed, zero_center=True, svd_solver='arpack')
+                  random_state=seed, zero_center=True, svd_solver=solver)
     _warn_downstream(data, change='representation', key=obsm,
                      exclude=[('obsm', obsm), ('varm', varm), ('uns', key_added)])
     return _finish(data, 'run_pca', key_added, config, native,
@@ -1009,6 +1017,8 @@ def _cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
 _ROUTES = ('scanpy', 'seurat')
 #: method -> (default n_neighbors, default key_added) of build_neighbors.
 _NEIGHBOR_DEFAULTS = {'scanpy': (15, 'neighbors'), 'seurat': (20, 'snn')}
+#: PCA solver per route (Scanpy pp.pca svd_solver).
+_PCA_SOLVERS = {'scanpy': 'arpack', 'seurat': 'covariance_eigh'}
 #: method -> (default cluster_method, default graph_key, default resolution) of find_clusters;
 #: the Seurat cluster_method comes from the workflow profile (_workflow.seurat_clustering).
 _CLUSTER_DEFAULTS = {'scanpy': ('leiden', 'neighbors', 1.0), 'seurat': (None, 'snn', 0.8)}
@@ -1029,17 +1039,18 @@ def _route_only(function, route, **given):
 
 @single_threaded
 def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None,
-                    prune_snn=None, random_seed=None, overwrite=False, inplace=False):
+                    prune_snn=None, nn_method=None, random_seed=None, overwrite=False,
+                    inplace=False):
     """Neighbour graph from an explicit reduction, Scanpy or Seurat route (never from X).
 
     ``route='scanpy'`` is Scanpy ``pp.neighbors`` (``method='umap'``, Euclidean
     kNN): ``obsp['distances']``/``obsp['connectivities']`` and ``uns[key_added]``
     (graph keys prefixed ``<key_added>_`` when ``key_added`` is not
-    ``'neighbors'``). ``route='seurat'`` mirrors Seurat ``FindNeighbors``: exact
-    Euclidean kNN, shared-neighbour weights ``v / (2k - v)`` pruned below
-    ``prune_snn``; the SNN graph is written to ``obsp[key_added]`` and the binary
-    kNN graph to ``obsp[key_added + '_nn']``. Graphs match Seurat
-    ``nn.method='rann'`` and only approximately the default Annoy search. In both
+    ``'neighbors'``). ``route='seurat'`` mirrors Seurat ``FindNeighbors``: kNN by
+    Seurat's Annoy search (``nn_method='annoy'``, the default; same neighbours as
+    Seurat) or exact Euclidean search (``'rann'``), shared-neighbour weights
+    ``v / (2k - v)`` pruned below ``prune_snn``; the SNN graph is written to
+    ``obsp[key_added]`` and the binary kNN graph to ``obsp[key_added + '_nn']``. In both
     routes ``n_neighbors`` counts the cell itself. Arguments of one route only
     raise for the other route. ``route=None`` follows the object's workflow
     (``set_workflow``; Seurat route unless ``'scanpy_default'``).
@@ -1066,9 +1077,12 @@ def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None,
     prune_snn : default None
         ``route='seurat'`` only: real in [0, 1); SNN weights below it are removed (Seurat
         ``prune.SNN``); ``None`` uses 1/15.
+    nn_method : default None
+        ``route='seurat'`` only: Seurat ``nn.method``; ``None`` uses ``'annoy'`` (Seurat's Annoy
+        search, 50 trees, the same neighbours as Seurat); ``'rann'`` is exact Euclidean search.
     random_seed : default None
         ``route='scanpy'`` only: integer seed in [0, 2**32-1]; ``None`` uses 0. The Seurat route
-        uses exact neighbours and takes no seed.
+        takes no seed (Seurat's Annoy search uses Annoy's fixed seed).
     overwrite : default False
         Allow replacing an existing graph.
     inplace : default False
@@ -1089,7 +1103,7 @@ def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None,
     n_neighbors = default_k if n_neighbors is None else n_neighbors
     key_added = default_key if key_added is None else key_added
     if method == 'scanpy':
-        _route_only('build_neighbors', 'seurat', prune_snn=prune_snn)
+        _route_only('build_neighbors', 'seurat', prune_snn=prune_snn, nn_method=nn_method)
         return _build_scanpy_neighbors(data, reduction=reduction, n_neighbors=n_neighbors,
                                        n_pcs=dims, key_added=key_added,
                                        random_seed=0 if random_seed is None else random_seed,
@@ -1098,6 +1112,7 @@ def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None,
     from sctidy.sc_snn_clustering import _build_snn_graph
     return _build_snn_graph(data, reduction=reduction, n_dims=dims, k_param=n_neighbors,
                             prune_snn=1 / 15 if prune_snn is None else prune_snn,
+                            nn_method='annoy' if nn_method is None else nn_method,
                             key_added=key_added, overwrite=overwrite, inplace=inplace)
 
 

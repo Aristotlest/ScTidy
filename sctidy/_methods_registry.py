@@ -393,7 +393,7 @@ ROUTED = {'build_neighbors': {'scanpy': 'neighbours', 'seurat': 'snn'},
 # them by route (dimensionality._NEIGHBOR_DEFAULTS/_CLUSTER_DEFAULTS); the Methods text states
 # the value that ran.
 ROUTE_DEFAULTS = {'neighbours': {'n_neighbors': 15, 'random_seed': 0},
-                  'snn': {'n_neighbors': 20, 'prune_snn': 1 / 15},
+                  'snn': {'n_neighbors': 20, 'prune_snn': 1 / 15, 'nn_method': 'annoy'},
                   'leiden': {'cluster_method': 'leiden', 'resolutions': 1.0},
                   'snn_clusters': {'cluster_method': 'louvain', 'resolutions': 0.8}}
 
@@ -421,11 +421,11 @@ KEY_PARAMETERS = {
                            'return_only_var_genes', 'random_seed'),
     'hvg': ('route', 'n_top_genes', 'batch_column'),
     'scaling': ('zero_center', 'max_value', 'vars_to_regress'),
-    'pca': ('n_comps', 'random_seed'),
+    'pca': ('route', 'n_comps', 'random_seed'),
     'monocle3_preprocess': ('method', 'n_dims', 'normalization_method', 'random_seed'),
     'mnn': ('alignment_group', 'alignment_k', 'k'),
     'neighbours': ('reduction', 'dims', 'n_neighbors', 'random_seed'),
-    'snn': ('reduction', 'dims', 'n_neighbors', 'prune_snn'),
+    'snn': ('reduction', 'dims', 'n_neighbors', 'prune_snn', 'nn_method'),
     'leiden': ('cluster_method', 'resolutions', 'random_seed'),
     'snn_clusters': ('cluster_method', 'resolutions', 'random_seed'),
     'monocle3_clusters': ('k', 'cluster_method', 'resolution', 'random_seed'),

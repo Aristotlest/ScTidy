@@ -3784,16 +3784,17 @@ obj = obj.score_cell_cycle(source='layer:lognorm', species='human')
 ##### `sctidy_object.run_pca`
 
 ```python
-sctidy_object.run_pca(*, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
+sctidy_object.run_pca(*, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
 ```
 
-Centred arpack PCA (Scanpy `pp.pca`) on an explicit source matrix. Only `mask_var` features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant data raise instead of being repaired.
+Centred PCA (Scanpy `pp.pca`) on an explicit source matrix: `route='seurat'` uses `svd_solver='covariance_eigh'` (exact eigendecomposition of the feature covariance; Seurat `RunPCA` itself uses irlba), `route='scanpy'` uses `svd_solver='arpack'`; both are exact and agree to rounding error. `route=None` follows the object's workflow (`set_workflow`). Only `mask_var` features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant data raise instead of being repaired.
 
 Delegates to `sctidy.dimensionality.run_pca`.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `source` | — | Input matrix: `'X'`, `'layer:<key>'` or `'raw'` (raw must share the main var axis). |
+| `route` | `None` | `'seurat'` (`covariance_eigh`) or `'scanpy'` (`arpack`); `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `n_comps` | `30` | Positive integer number of components; must be `< min(n_obs, n_selected_features)`. |
 | `mask_var` | `None` | Name of a nonmissing bool var column selecting features (at least 2); `None` uses all features. |
 | `key_added` | `'pca'` | Output name: scores in `obsm['X_<key_added>']`, loadings in `varm['PCs']` (or `varm[key_added]` when not `'pca'`), metadata in `uns[key_added]`. Nonblank, no whitespace, not reserved. |
@@ -3812,10 +3813,10 @@ obj = obj.run_pca(source='layer:scaled', n_comps=50, mask_var='highly_variable')
 ##### `sctidy_object.build_neighbors`
 
 ```python
-sctidy_object.build_neighbors(*, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
+sctidy_object.build_neighbors(*, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False)
 ```
 
-`route='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `route='seurat'` mirrors Seurat `FindNeighbors`: exact Euclidean kNN, shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `route=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
+`route='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `route='seurat'` mirrors Seurat `FindNeighbors`: kNN by Seurat's Annoy search (`nn_method='annoy'`, the default; the same neighbours as Seurat) or exact Euclidean search (`'rann'`), shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `route=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
 
 Delegates to `sctidy.dimensionality.build_neighbors`.
 
@@ -3827,7 +3828,8 @@ Delegates to `sctidy.dimensionality.build_neighbors`.
 | `n_neighbors` | `None` | Neighbours including the cell itself; `None` uses 15 (`'scanpy'`, integer in [2, n_obs-1]) or 20 (`'seurat'` `k.param`; above the cell count it becomes `n_cells - 1` with a warning, as Seurat). |
 | `key_added` | `None` | Graph name; `None` uses `'neighbors'` (`'scanpy'`) or `'snn'` (`'seurat'`). |
 | `prune_snn` | `None` | `route='seurat'` only: real in [0, 1); SNN weights below it are removed (Seurat `prune.SNN`); `None` uses 1/15. |
-| `random_seed` | `None` | `route='scanpy'` only: integer seed in [0, 2**32-1]; `None` uses 0. The Seurat route uses exact neighbours and takes no seed. |
+| `nn_method` | `None` | `route='seurat'` only: Seurat `nn.method`; `None` uses `'annoy'` (Seurat's Annoy search, 50 trees, the same neighbours as Seurat); `'rann'` is exact Euclidean search. |
+| `random_seed` | `None` | `route='scanpy'` only: integer seed in [0, 2**32-1]; `None` uses 0. The Seurat route takes no seed (Seurat's Annoy search uses Annoy's fixed seed). |
 | `overwrite` | `False` | Allow replacing an existing graph. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 
@@ -7478,15 +7480,16 @@ Scanpy-backed PCA, kNN graph, UMAP and graph clustering, plus a native port of S
 #### `run_pca`
 
 ```python
-run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
+run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
 ```
 
-Centred arpack PCA (Scanpy `pp.pca`) on an explicit source matrix. Only `mask_var` features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant data raise instead of being repaired.
+Centred PCA (Scanpy `pp.pca`) on an explicit source matrix: `route='seurat'` uses `svd_solver='covariance_eigh'` (exact eigendecomposition of the feature covariance; Seurat `RunPCA` itself uses irlba), `route='scanpy'` uses `svd_solver='arpack'`; both are exact and agree to rounding error. `route=None` follows the object's workflow (`set_workflow`). Only `mask_var` features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant data raise instead of being repaired.
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or sctidy_object. |
 | `source` | — | Input matrix: `'X'`, `'layer:<key>'` or `'raw'` (raw must share the main var axis). |
+| `route` | `None` | `'seurat'` (`covariance_eigh`) or `'scanpy'` (`arpack`); `None` follows the object's workflow (`set_workflow`): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `n_comps` | `30` | Positive integer number of components; must be `< min(n_obs, n_selected_features)`. |
 | `mask_var` | `None` | Name of a nonmissing bool var column selecting features (at least 2); `None` uses all features. |
 | `key_added` | `'pca'` | Output name: scores in `obsm['X_<key_added>']`, loadings in `varm['PCs']` (or `varm[key_added]` when not `'pca'`), metadata in `uns[key_added]`. Nonblank, no whitespace, not reserved. |
@@ -7506,10 +7509,10 @@ adata = run_pca(adata, source='layer:scaled', n_comps=30, mask_var='highly_varia
 #### `build_neighbors`
 
 ```python
-build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)
+build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False)
 ```
 
-`route='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `route='seurat'` mirrors Seurat `FindNeighbors`: exact Euclidean kNN, shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. Graphs match Seurat `nn.method='rann'` and only approximately the default Annoy search. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `route=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
+`route='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `route='seurat'` mirrors Seurat `FindNeighbors`: kNN by Seurat's Annoy search (`nn_method='annoy'`, the default; the same neighbours as Seurat) or exact Euclidean search (`'rann'`), shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `route=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -7520,7 +7523,8 @@ build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key
 | `n_neighbors` | `None` | Neighbours including the cell itself; `None` uses 15 (`'scanpy'`, integer in [2, n_obs-1]) or 20 (`'seurat'` `k.param`; above the cell count it becomes `n_cells - 1` with a warning, as Seurat). |
 | `key_added` | `None` | Graph name; `None` uses `'neighbors'` (`'scanpy'`) or `'snn'` (`'seurat'`). |
 | `prune_snn` | `None` | `route='seurat'` only: real in [0, 1); SNN weights below it are removed (Seurat `prune.SNN`); `None` uses 1/15. |
-| `random_seed` | `None` | `route='scanpy'` only: integer seed in [0, 2**32-1]; `None` uses 0. The Seurat route uses exact neighbours and takes no seed. |
+| `nn_method` | `None` | `route='seurat'` only: Seurat `nn.method`; `None` uses `'annoy'` (Seurat's Annoy search, 50 trees, the same neighbours as Seurat); `'rann'` is exact Euclidean search. |
+| `random_seed` | `None` | `route='scanpy'` only: integer seed in [0, 2**32-1]; `None` uses 0. The Seurat route takes no seed (Seurat's Annoy search uses Annoy's fixed seed). |
 | `overwrite` | `False` | Allow replacing an existing graph. |
 | `inplace` | `False` | Modify `data` instead of returning a copy. |
 

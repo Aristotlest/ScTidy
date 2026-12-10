@@ -1,8 +1,9 @@
 """sc_snn_clustering vs Seurat 6.0.1 FindNeighbors/FindClusters (benchmarks/seurat_snn_louvain;
 R 4.6.2, RANN 2.6.3).
 
-The fixture uses exact neighbours (nn.method='rann') so graph and labels are
-compared for identity: SNN weights bitwise, labels for algorithms 1-3,
+The fixture holds exact neighbours (nn.method='rann') and the default Annoy
+SNN graph; both graphs are compared bitwise (Annoy built like RcppAnnoy reproduces
+Seurat's neighbours). Labels are compared for identity: labels for algorithms 1-3,
 resolutions 0.3/0.8/1.5, seeds 0/7, plus the alternative modularity function.
 Algorithm 4 (Leiden; leiden_exporter.R) is compared for the same resolutions and
 seeds with both Seurat leiden_method values: 'leidenbase' (leidenbase 0.1.37) and
@@ -44,12 +45,28 @@ def dataset(request):
 def test_exact_neighbours_and_snn_match_seurat(dataset):
     ds, emb, nn, snn_r = dataset
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsm={'X_pca': emb})
-    out = build_neighbors(a, route='seurat', reduction='pca')
+    out = build_neighbors(a, route='seurat', reduction='pca', nn_method='rann')
     got = out.obsp['snn']
     assert abs(got - snn_r).max() == 0 and got.nnz == snn_r.nnz
     knn = out.obsp['snn_nn'].tolil().rows
     assert all(set(row) == set(ref) for row, ref in zip(knn, nn))
     assert 'snn' not in a.obsp
+    assert out.uns['sctidy']['snn_clustering']['build_snn_graph']['nn_method'] == 'rann'
+
+
+def test_default_annoy_snn_matches_seurat_default(dataset):
+    # Seurat FindNeighbors() default nn.method = 'annoy' (n.trees 50, search.k -1).
+    ds, emb, nn, snn_r = dataset
+    annoy_r = _snn(f'{ds}_annoy_snn.tsv', emb.shape[0])
+    a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsm={'X_pca': emb})
+    out = build_neighbors(a, route='seurat', reduction='pca')
+    got = out.obsp['snn']
+    assert abs(got - annoy_r).max() == 0 and got.nnz == annoy_r.nnz
+    assert out.uns['sctidy']['snn_clustering']['build_snn_graph']['nn_method'] == 'annoy'
+    with pytest.raises(ValueError, match="nn_method must be 'annoy' or 'rann'"):
+        build_neighbors(a, route='seurat', reduction='pca', nn_method='exact')
+    with pytest.raises(ValueError, match="route='seurat' only"):
+        build_neighbors(a, route='scanpy', reduction='pca', nn_method='rann')
 
 
 def test_clusters_match_seurat(dataset):
