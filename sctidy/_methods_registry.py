@@ -167,8 +167,8 @@ TEMPLATES = {
                            'RPCAIntegration on LogNormalize data) in exact mode, with exact singular '
                            'value decompositions and exact Euclidean nearest neighbours in place of '
                            'irlba and Annoy', (), ('seurat_stuart2019', 'seurat_hao2024')),
-    'sample_integration': ('Samples were processed with a Seurat v5 style workflow composed of scTidy '
-                           'ports (Seurat 6.0.1 '
+    'sample_integration': ('Samples were merged and processed following the Seurat 6.0.1 split-layer '
+                           'workflow with scTidy ports (Seurat 6.0.1 '
                            'LogNormalize; Seurat vst highly variable genes combined across samples by '
                            'the Seurat split-layer consensus; optional CellCycleScoring; ScaleData with '
                            'regression; principal component analysis) and integrated across samples '
@@ -555,6 +555,13 @@ AMBIENT_REMOVAL_DECONTX = ('Ambient RNA was removed per sample with DecontX (ven
                            ('decontx_yang2020',))
 SAMPLE_IMPORT_SPATIAL = ('Each sample was read with the scTidy reader of its platform, keeping its '
                          'spatial coordinates and images', (), ())
+# run_samples_integration(flavor='scanpy'): Scanpy preprocessing, same PCA and harmony port.
+SAMPLE_INTEGRATION_SCANPY = ('Samples were merged and processed with Scanpy defaults (normalize_total '
+                             'and log1p; dispersion-based highly variable genes selected per sample '
+                             'and combined by Scanpy; scaling without regression; principal component '
+                             'analysis) and integrated across samples with a native port of R harmony '
+                             '2.1.0 RunHarmony with Seurat HarmonyIntegration settings', ('scanpy',),
+                             ('scanpy_wolf2018', 'harmony_korsunsky2019'))
 HARMONY_R = ('The embedding was integrated across batches with a native port of R harmony 2.1.0 '
              'RunHarmony', (), ('harmony_korsunsky2019',))
 
@@ -627,6 +634,8 @@ def _flavour_template(category, params):
         if params.get('leiden_method') in (None, 'igraph'):
             return SNN_CLUSTERS_LEIDEN_IGRAPH
         return SNN_CLUSTERS_LEIDEN
+    if category == 'sample_integration' and params.get('flavor') == 'scanpy':
+        return SAMPLE_INTEGRATION_SCANPY
     if category == 'samples_clustering':
         return _samples_clustering(params)
     if category == 'ambient_removal' and params.get('method') == 'decontx':

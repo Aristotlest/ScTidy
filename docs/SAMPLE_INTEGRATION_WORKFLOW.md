@@ -1,7 +1,8 @@
 # Sample integration and clustering workflow
 
-`sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, which mirrors the R
-helper `run_seurat_integration()` (`run_seurat_integration.R`), and `run_samples_clustering`, whose
+`sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, whose
+`flavor='seurat'` route mirrors the R helper `run_seurat_integration()` (`run_seurat_integration.R`,
+Seurat 6.0.1) and whose `flavor='scanpy'` route uses the Scanpy preprocessing defaults, and `run_samples_clustering`, whose
 `method='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
 `method='scanpy'` route is the one-step scanpy route (private `sc_clustering._run_clustering`). Each wrapper only calls existing public scTidy functions with fixed
 arguments; no step is reimplemented, so the numerical behaviour and validation status of every step is
@@ -50,6 +51,37 @@ Differences from the R script:
   `remove_doublets_scdblfinder` on the samples first and pass its `sctidy_dict`. The former
   `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError`.
 - Nothing is saved and no plots are drawn.
+
+### `flavor='scanpy'`
+
+The table above is the Seurat route (`flavor='seurat'`, Seurat 6.0.1). `flavor='scanpy'` swaps three
+steps for the Scanpy defaults and keeps the rest (merge, `pct_mt`, exclusion, PCA, Harmony):
+
+| Step | `flavor='scanpy'` |
+|---|---|
+| normalisation | `normalize_log1p(flavor='scanpy', target_sum=1e4)`: Scanpy `normalize_total` + `log1p` |
+| variable features | `select_highly_variable(flavor='scanpy')` on `layer:lognorm` (Scanpy's dispersion rule); with several batches Scanpy's per-batch rule (`batch_combine='scanpy'`) |
+| scaling | `scale_data(flavor='scanpy', max_value=10)`: Scanpy `scale`, no regression |
+
+`regress_variables` then defaults to none, and regression variables or `run_cell_cycle=True` with
+`flavor='scanpy'` raise. `flavor=None` (default) follows the workflow (`set_workflow`; for a sample
+mapping, the workflow its samples share), so one profile choice routes the whole chain:
+
+```python
+from sctidy import load_samples
+
+WORKFLOW = 'scanpy_default'        # or 'sctidy' (default), 'seurat_default'
+integrated = (load_samples(paths, platform='10x_chromium')
+              .set_workflow(WORKFLOW)
+              .remove_doublets_scdblfinder()
+              .run_qc_report()['obj_filtered']
+              .run_samples_integration(source='layer:counts'))
+clustered = integrated.run_samples_clustering(reduction='pca_harmony', dims=30,
+                                              default_resolution=0.5)
+```
+
+Harmony is the same R harmony port on both routes (Scanpy itself has no Harmony default;
+`sc.external.pp.harmony_integrate` wraps harmonypy).
 
 ## `run_samples_clustering`
 

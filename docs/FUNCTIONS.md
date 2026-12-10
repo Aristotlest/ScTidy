@@ -4331,10 +4331,10 @@ samples = samples.rerun_umap(random_seed=7)
 ##### `sctidy_dict.run_samples_integration`
 
 ```python
-sctidy_dict.run_samples_integration(*, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False)
+sctidy_dict.run_samples_integration(*, source, flavor=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False)
 ```
 
-Method form for a `{sample_id: object}` dict such as `run_qc_report(...)["obj_filtered"]`: merges the samples (cell names `<sample>_<cell>`, union of genes) and runs the Seurat v5 integration, as `run_samples_integration(samples, ...)`. The dict itself is not modified.
+Method form for a `{sample_id: object}` dict such as `run_qc_report(...)["obj_filtered"]`: merges the samples (cell names `<sample>_<cell>`, union of genes) and runs the integration on the Seurat or Scanpy route, as `run_samples_integration(samples, ...)`. The dict itself is not modified.
 
 Delegates to `sctidy.sc_workflow.run_samples_integration`.
 
@@ -7785,7 +7785,7 @@ adata = run_seurat_umap(adata, reduction='pca', dims=30)
 
 ### `sctidy.sc_workflow`
 
-Seurat v5 style sample integration (mirroring the R script `run_seurat_integration.R`) and clustering with a Seurat route (mirroring `run_seurat_clustering.R`) or a Scanpy route; every step is an existing scTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
+Sample integration with a Seurat route (Seurat 6.0.1, mirroring the R script `run_seurat_integration.R`) or a Scanpy route, and clustering with a Seurat route (mirroring `run_seurat_clustering.R`) or a Scanpy route; every step is an existing scTidy function called with fixed arguments. See [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md).
 
 #### `set_workflow`
 
@@ -7793,7 +7793,7 @@ Seurat v5 style sample integration (mirroring the R script `run_seurat_integrati
 set_workflow(data, workflow, *, inplace=False)
 ```
 
-Choose the analysis workflow that routed functions follow when their route arguments are None. The workflow is stored in `uns['sctidy']['defaults']['workflow']`; `normalize_log1p`, `select_highly_variable`, `scale_data`, `build_neighbors`, `find_clusters`, `find_all_markers` and `run_samples_clustering` read it for every route argument left `None`. An argument passed explicitly always wins, and an object without a workflow uses `'sctidy'`.
+Choose the analysis workflow that routed functions follow when their route arguments are None. The workflow is stored in `uns['sctidy']['defaults']['workflow']`; `normalize_log1p`, `select_highly_variable`, `scale_data`, `build_neighbors`, `find_clusters`, `find_all_markers`, `run_samples_integration` and `run_samples_clustering` read it for every route argument left `None`. An argument passed explicitly always wins, and an object without a workflow uses `'sctidy'`.
 
 | Workflow | Route | Clustering (`find_clusters`, `run_samples_clustering`) |
 | --- | --- | --- |
@@ -7842,23 +7842,31 @@ get_workflow(adata)
 #### `run_samples_integration`
 
 ```python
-run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0, random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False, inplace=False, **removed)
+run_samples_integration(data, *, source, flavor=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False, inplace=False, **removed)
 ```
 
-One call for merge (mapping input such as the `sctidy_dict` from `remove_doublets_scdblfinder` or `run_qc_report`), `pct_mt`, Seurat LogNormalize (`layers['lognorm']`), Seurat vst HVGs (Seurat split-layer consensus when there are several batches), optional cell-cycle scoring, Seurat ScaleData with regression (`layers['scaled']`), PCA (`n_comps=min(50, n_cells - 1, n_hvg - 1)`) and R harmony 2.1.0 with Seurat HarmonyIntegration settings into `obsm['X_pca_harmony']`. With one batch Harmony is skipped with a warning and `X_pca_harmony` is a copy of `X_pca`, as in R. Not the Seurat IntegrateLayers CCA/RPCA port (`run_seurat_integration`). Nothing is saved. Doublets are not removed here: run `remove_doublets_scdblfinder` on the samples first (the former `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError` naming it; other unknown keywords raise `TypeError` as usual).
+One call for merge (mapping input such as the `sctidy_dict` from `remove_doublets_scdblfinder` or `run_qc_report`), `pct_mt`, normalisation (`layers['lognorm']`), HVGs, optional cell-cycle scoring, scaling (`layers['scaled']`), PCA (`n_comps=min(50, n_cells - 1, n_hvg - 1)`) and R harmony 2.1.0 with Seurat HarmonyIntegration settings into `obsm['X_pca_harmony']`. With one batch Harmony is skipped with a warning and `X_pca_harmony` is a copy of `X_pca`, as in R. Not the Seurat IntegrateLayers CCA/RPCA port (`run_seurat_integration`).
+
+| `flavor` | Normalisation | HVGs (several batches) | Scaling |
+| --- | --- | --- | --- |
+| `'seurat'` (Seurat 6.0.1, as `run_seurat_integration.R`) | LogNormalize | vst on counts (split-layer consensus) | ScaleData, regressing `regress_variables` (default `pct_mt`) |
+| `'scanpy'` | `normalize_total` + `log1p` | dispersion rule on `layers['lognorm']` (Scanpy batch rule) | `scale`, no regression |
+
+`flavor=None` follows the workflow (`set_workflow`; for a mapping, the workflow its samples share): `'scanpy'` under `'scanpy_default'`, else `'seurat'`. Both routes target 10,000 counts per cell, clip scaled values at 10 and share PCA and Harmony. Nothing is saved. Doublets are not removed here: run `remove_doublets_scdblfinder` on the samples first (the former `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError` naming it; other unknown keywords raise `TypeError` as usual).
 
 | Parameter | Default | Description |
 |---|---|---|
 | `data` | — | AnnData or sctidy_object (one or more batches in `batch_column`), or a mapping such as a `sctidy_dict` `{sample_id: AnnData or sctidy_object}`, e.g. the output of `remove_doublets_scdblfinder` or `run_qc_report` (cell names become `<sample>_<cell>` when there is more than one sample). Samples are merged as Seurat `merge` does: the genes are the union over samples (first sample's order, then genes new in each later sample) and a gene a sample lacks, e.g. after per-sample `min_cells` filtering in `load_samples`, has zero counts there. |
 | `source` | — | Integer counts source (`'X'`, `'raw'` or `'layer:<key>'`) sharing the main var axis. |
+| `flavor` | `None` | `'seurat'` (Seurat 6.0.1 LogNormalize, vst with the split-layer consensus, ScaleData with regression) or `'scanpy'` (Scanpy `normalize_total` + `log1p`, dispersion HVG on the log data with Scanpy's batch rule, `scale` without regression). `None` follows the workflow: `'scanpy'` under `'scanpy_default'`, else `'seurat'`. |
 | `batch_column` | `'sample_id'` | Obs column of nonblank string batch labels (Seurat split layers and Harmony `group.by`); written from the mapping keys for mapping input. |
 | `mitochondrial_pattern` | `'^MT-'` | Regular expression (Python `re.search`) for mitochondrial genes, used only when `obs['pct_mt']` is absent (Seurat `PercentageFeatureSet`; NaN for zero totals). |
 | `variable_feature_count` | `2000` | Integer >= 2; number of variable features (capped at `n_vars`). |
 | `exclude_genes` | `None` | Optional gene IDs removed from the variable features; at least two must remain. |
-| `run_cell_cycle` | `False` | Bool; `score_cell_cycle` on `layer:lognorm` (split by batch when there are several) and regress `S_Score` and `G2M_Score`; fewer than 5 matched S or G2M genes warn and skip it. |
+| `run_cell_cycle` | `False` | Bool; `score_cell_cycle` on `layer:lognorm` (split by batch when there are several) and regress `S_Score` and `G2M_Score`; fewer than 5 matched S or G2M genes warn and skip it. Seurat route only (`True` with `flavor='scanpy'` raises). |
 | `s_genes` | `None` | S-phase genes; `None` uses Seurat `cc.genes.updated.2019` (human symbols). Give together with `g2m_genes`. |
 | `g2m_genes` | `None` | G2/M-phase genes; `None` uses Seurat `cc.genes.updated.2019` (human symbols). |
-| `regress_variables` | `('pct_mt',)` | Obs columns regressed out in `scale_data`; missing columns warn and are dropped; an empty sequence disables regression. |
+| `regress_variables` | `None` | Obs columns regressed out in `scale_data`; missing columns warn and are dropped; an empty sequence disables regression. `None`: `('pct_mt',)` on the Seurat route, none on the Scanpy route; columns given with `flavor='scanpy'` raise (Scanpy `scale` does not regress). |
 | `harmony_lambda` | `1.0` | Positive Harmony ridge penalty, or `None` for R harmony's automatic lambda. |
 | `random_seed` | `42` | Integer in [0, 2**31-1] for PCA and Harmony. |
 | `max_dense_bytes` | `20_000_000_000` | Positive byte limit forwarded to `scale_data`. |

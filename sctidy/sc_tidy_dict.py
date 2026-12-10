@@ -559,19 +559,24 @@ class sctidy_dict(dict):
             return self
         return to_sctidy({k: function(v, **options) for k, v in self.items()})
 
-    def run_samples_integration(self, *, source, batch_column='sample_id',
+    def run_samples_integration(self, *, source, flavor=None, batch_column='sample_id',
                                 mitochondrial_pattern='^MT-', variable_feature_count=2000,
                                 exclude_genes=None, run_cell_cycle=False, s_genes=None,
-                                g2m_genes=None, regress_variables=('pct_mt',), harmony_lambda=1.0,
+                                g2m_genes=None, regress_variables=None, harmony_lambda=1.0,
                                 random_seed=42, max_dense_bytes=20_000_000_000, overwrite=False):
         """run_samples_integration on this ``{sample_id: object}`` dict: merges the samples and runs
-        the Seurat v5 integration.
+        the integration on the Seurat or Scanpy route.
 
         Parameters
         ----------
         source : required
             Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var
             axis.
+        flavor : default None
+            ``'seurat'`` (Seurat 6.0.1 LogNormalize, vst with the split-layer consensus, ScaleData
+            with regression) or ``'scanpy'`` (Scanpy ``normalize_total`` + ``log1p``, dispersion
+            HVG on the log data with Scanpy's batch rule, ``scale`` without regression). ``None``
+            follows the workflow: ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
         batch_column : default 'sample_id'
             Obs column of nonblank string batch labels (Seurat split layers and Harmony
             ``group.by``); written from the mapping keys for mapping input.
@@ -585,15 +590,17 @@ class sctidy_dict(dict):
         run_cell_cycle : default False
             Bool; ``score_cell_cycle`` on ``layer:lognorm`` (split by batch when there are several)
             and regress ``S_Score`` and ``G2M_Score``; fewer than 5 matched S or G2M genes warn and
-            skip it.
+            skip it. Seurat route only (``True`` with ``flavor='scanpy'`` raises).
         s_genes : default None
             S-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols). Give
             together with ``g2m_genes``.
         g2m_genes : default None
             G2/M-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols).
-        regress_variables : default ('pct_mt',)
+        regress_variables : default None
             Obs columns regressed out in ``scale_data``; missing columns warn and are dropped; an
-            empty sequence disables regression.
+            empty sequence disables regression. ``None``: ``('pct_mt',)`` on the Seurat route, none
+            on the Scanpy route; columns given with ``flavor='scanpy'`` raise (Scanpy ``scale``
+            does not regress).
         harmony_lambda : default 1.0
             Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
         random_seed : default 42
@@ -614,7 +621,7 @@ class sctidy_dict(dict):
         from sctidy._boundary import to_sctidy
         from sctidy.sc_workflow import run_samples_integration
         return to_sctidy(run_samples_integration(
-            self, source=source, batch_column=batch_column,
+            self, source=source, flavor=flavor, batch_column=batch_column,
             mitochondrial_pattern=mitochondrial_pattern,
             variable_feature_count=variable_feature_count, exclude_genes=exclude_genes,
             run_cell_cycle=run_cell_cycle, s_genes=s_genes, g2m_genes=g2m_genes,

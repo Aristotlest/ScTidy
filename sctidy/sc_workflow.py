@@ -1,9 +1,10 @@
-"""Seurat v5 style sample integration and clustering wrappers over existing scTidy steps.
+"""Sample integration and clustering wrappers (Seurat or Scanpy route) over existing scTidy steps.
 
-``run_samples_integration`` mirrors the R helper ``run_seurat_integration`` of the
-user's R scripts (``run_seurat_integration.R``: merge,
-LogNormalize, split-layer VST features, optional cell-cycle scoring, ScaleData
-with regression, PCA, HarmonyIntegration) and ``run_samples_clustering`` runs
+``run_samples_integration`` with ``flavor='seurat'`` mirrors the R helper
+``run_seurat_integration`` of the user's R scripts (``run_seurat_integration.R``,
+Seurat 6.0.1: merge, LogNormalize, split-layer VST features, optional cell-cycle
+scoring, ScaleData with regression, PCA, HarmonyIntegration); ``flavor='scanpy'``
+uses Scanpy normalisation, dispersion HVG and scaling instead. ``run_samples_clustering`` runs
 the clustering step: ``method='seurat'`` mirrors ``run_seurat_clustering.R``
 (FindNeighbors, FindClusters over a resolution grid, RunUMAP) and
 ``method='scanpy'`` runs ``sc_clustering._run_clustering`` (scanpy neighbours,
@@ -147,15 +148,7 @@ def _merge_samples(samples, batch_column):
 
 def _shared_workflow(samples):
     """Workflow stored on the samples of a mapping, None if none stores one; mixed workflows raise."""
-    stored = {name: _workflow.stored_workflow(value) for name, value in samples.items()}
-    if all(value is None for value in stored.values()):
-        return None
-    active = {name: _workflow.DEFAULT_WORKFLOW if value is None else value
-              for name, value in stored.items()}
-    if len(set(active.values())) > 1:
-        raise ValueError(f'samples use different workflows ({active}); '
-                         'call set_workflow on the sample mapping first')
-    return next(iter(active.values()))
+    return _workflow.stored_workflow(samples)
 
 
 def _set_workflow_on(adata, workflow):
@@ -174,7 +167,7 @@ def set_workflow(data, workflow, *, inplace=False):
     The workflow is stored in ``uns['sctidy']['defaults']['workflow']``. Routed
     functions (``normalize_log1p``, ``select_highly_variable``, ``scale_data``,
     ``build_neighbors``, ``find_clusters``, ``find_all_markers``,
-    ``run_samples_clustering``) read it for every route argument left ``None``;
+    ``run_samples_integration``, ``run_samples_clustering``) read it for every route argument left ``None``;
     an argument passed explicitly always wins, and an object without a workflow
     uses ``'sctidy'``.
 
@@ -319,16 +312,23 @@ def _record(candidate, name, config):
 
 @sctidy_io(wrap='input')
 @single_threaded
-def run_samples_integration(data, *, source, batch_column='sample_id', mitochondrial_pattern='^MT-',
-                            variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False,
-                            s_genes=None, g2m_genes=None, regress_variables=('pct_mt',),
+def run_samples_integration(data, *, source, flavor=None, batch_column='sample_id',
+                            mitochondrial_pattern='^MT-', variable_feature_count=2000,
+                            exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None,
+                            regress_variables=None,
                             harmony_lambda=1., random_seed=42, max_dense_bytes=20_000_000_000,
                             overwrite=False, inplace=False, **removed):
-    """Seurat v5 style merge, LogNormalize, HVG, ScaleData, PCA and Harmony in one call.
+    """Merge, normalisation, HVG, scaling, PCA and Harmony of samples in one call.
 
-    Mirrors ``run_seurat_integration`` of the R script ``run_seurat_integration.R``
-    by composing existing scTidy functions with fixed arguments (the Python name
-    ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port):
+    ``flavor='seurat'`` (the Seurat route, default) mirrors ``run_seurat_integration``
+    of the R script ``run_seurat_integration.R`` (Seurat 6.0.1: merge, split layers,
+    LogNormalize, vst, ScaleData, PCA, ``IntegrateLayers(HarmonyIntegration)``) by
+    composing existing scTidy functions with fixed arguments (the Python name
+    ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port).
+    ``flavor='scanpy'`` (the Scanpy route) runs the Scanpy defaults for steps 3, 4
+    and 6 (see below) and shares the other steps. ``None`` follows the workflow
+    (``set_workflow``; for a mapping, the workflow its samples share):
+    ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
 
     1. ``data`` mapping: samples are concatenated (Seurat ``merge``; cell names
        become ``<sample>_<cell>`` when there is more than one sample; the genes
@@ -343,19 +343,23 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     2. ``pct_mt`` when absent: Seurat ``PercentageFeatureSet(pattern=
        mitochondrial_pattern)`` on ``source`` (Python ``re.search``; 100 x
        matched / total counts, NaN for zero totals). An existing column is kept.
-    3. ``normalize_log1p(flavor='seurat')`` into ``layers['lognorm']``.
-    4. ``select_highly_variable(flavor='seurat', n_top_genes=
-       variable_feature_count)`` on ``source``; with more than one batch
-       ``batch_column`` and ``batch_combine='seurat'`` (Seurat v5 split-layer
-       consensus). ``exclude_genes`` present in ``var_names`` are then unmarked.
+    3. ``normalize_log1p(flavor=flavor)`` into ``layers['lognorm']`` (Seurat
+       LogNormalize, or Scanpy ``normalize_total`` + ``log1p``; 10,000 per cell).
+    4. ``select_highly_variable(flavor=flavor, n_top_genes=
+       variable_feature_count)``: Seurat vst on ``source``, or Scanpy's
+       dispersion rule on ``layer:lognorm``; with more than one batch
+       ``batch_column`` and ``batch_combine=flavor`` (Seurat split-layer
+       consensus, or Scanpy's per-batch rule). ``exclude_genes`` present in
+       ``var_names`` are then unmarked.
     5. ``run_cell_cycle=True``: ``score_cell_cycle`` on ``layer:lognorm`` (split
        by ``batch_column`` when there are several batches) with the gene lists
        intersected with ``var_names``; fewer than 5 matched S or G2M genes warn
        and skip it, as in R. ``S_Score``/``G2M_Score`` are appended to the
-       regression variables.
+       regression variables (Seurat route only).
     6. Regression variables missing from ``obs`` warn and are dropped;
-       ``scale_data(flavor='seurat', mask_var='highly_variable', max_value=10)``
-       into ``layers['scaled']``.
+       ``scale_data(flavor=flavor, mask_var='highly_variable', max_value=10)``
+       into ``layers['scaled']`` (Seurat ScaleData with regression, or Scanpy
+       ``scale`` without regression).
     7. ``run_pca`` on ``layer:scaled`` with ``n_comps=min(50, n_cells - 1, n_hvg
        - 1)``.
     8. More than one batch: ``run_harmony(backend='harmony_r')`` with Seurat
@@ -381,6 +385,11 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
         has zero counts there.
     source : required
         Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var axis.
+    flavor : default None
+        ``'seurat'`` (Seurat 6.0.1 LogNormalize, vst with the split-layer consensus, ScaleData with
+        regression) or ``'scanpy'`` (Scanpy ``normalize_total`` + ``log1p``, dispersion HVG on the
+        log data with Scanpy's batch rule, ``scale`` without regression). ``None`` follows the
+        workflow: ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
     batch_column : default 'sample_id'
         Obs column of nonblank string batch labels (Seurat split layers and Harmony ``group.by``);
         written from the mapping keys for mapping input.
@@ -394,15 +403,17 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     run_cell_cycle : default False
         Bool; ``score_cell_cycle`` on ``layer:lognorm`` (split by batch when there are several) and
         regress ``S_Score`` and ``G2M_Score``; fewer than 5 matched S or G2M genes warn and skip
-        it.
+        it. Seurat route only (``True`` with ``flavor='scanpy'`` raises).
     s_genes : default None
         S-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols). Give
         together with ``g2m_genes``.
     g2m_genes : default None
         G2/M-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols).
-    regress_variables : default ('pct_mt',)
+    regress_variables : default None
         Obs columns regressed out in ``scale_data``; missing columns warn and are dropped; an empty
-        sequence disables regression.
+        sequence disables regression. ``None``: ``('pct_mt',)`` on the Seurat route, none on the
+        Scanpy route; columns given with ``flavor='scanpy'`` raise (Scanpy ``scale`` does not
+        regress).
     harmony_lambda : default 1.0
         Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
     random_seed : default 42
@@ -446,6 +457,9 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
                         + ', '.join(removed))
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite'); _flag(run_cell_cycle, 'run_cell_cycle')
     _name(batch_column, 'batch_column')
+    if flavor is not None and flavor not in ('seurat', 'scanpy'):
+        raise ValueError("flavor must be 'seurat', 'scanpy' or None (the workflow's route)")
+    flavor = _workflow.route(data, flavor)
     seed = _int(random_seed, 'random_seed', 0, _SEED_MAX)
     n_features = _int(variable_feature_count, 'variable_feature_count', 2)
     lamb = None if harmony_lambda is None else _real(harmony_lambda, 'harmony_lambda')
@@ -457,7 +471,12 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     except re.error as exc:
         raise ValueError(f'mitochondrial_pattern is not a valid regular expression: {exc}') from None
     excluded = _strings(exclude_genes, 'exclude_genes')
+    if regress_variables is None:
+        regress_variables = _workflow.INTEGRATION_REGRESSION[flavor]
     regress = list(dict.fromkeys(_strings(regress_variables, 'regress_variables')))
+    if flavor == 'scanpy' and (regress or run_cell_cycle):
+        raise ValueError("regress_variables and run_cell_cycle need flavor='seurat' (Seurat "
+                         "ScaleData regression); Scanpy scale does not regress")
     if (s_genes is None) != (g2m_genes is None):
         raise ValueError('give s_genes and g2m_genes together, or neither')
     if s_genes is not None:
@@ -489,13 +508,13 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     if computed_mt:
         candidate.obs['pct_mt'] = _percentage_feature_set(candidate, source, mitochondrial_pattern)
 
-    normalize_log1p(candidate, source=source, target_sum=10000.0, layer=_LOGNORM, flavor='seurat',
+    normalize_log1p(candidate, source=source, target_sum=10000.0, layer=_LOGNORM, flavor=flavor,
                     overwrite=overwrite, inplace=True)
-    select_highly_variable(candidate, source=source, flavor='seurat',
-                           n_top_genes=min(n_features, candidate.n_vars),
+    # Seurat vst ranks counts; Scanpy's dispersion rule reads the log-normalised layer.
+    select_highly_variable(candidate, source=source if flavor == 'seurat' else 'layer:' + _LOGNORM,
+                           flavor=flavor, n_top_genes=min(n_features, candidate.n_vars),
                            batch_column=batch_column if multi else None,
-                           batch_combine='seurat' if multi else 'scanpy',
-                           overwrite=overwrite, inplace=True)
+                           batch_combine=flavor, overwrite=overwrite, inplace=True)
     excluded_present = []
     if excluded:
         hvg = candidate.var['highly_variable'].to_numpy(dtype=bool).copy()
@@ -536,7 +555,7 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
     if missing:
         _warn('Regression variable(s) not found in obs and ignored: ' + ', '.join(missing))
     scale_data(candidate, source='layer:' + _LOGNORM, layer=_SCALED, max_value=10,
-               mask_var='highly_variable', allow_dense=True, max_dense_bytes=budget, flavor='seurat',
+               mask_var='highly_variable', allow_dense=True, max_dense_bytes=budget, flavor=flavor,
                vars_to_regress=used or None, overwrite=overwrite, inplace=True)
     run_pca(candidate, source='layer:' + _SCALED, n_comps=n_comps, mask_var='highly_variable',
             random_seed=seed, overwrite=overwrite, inplace=True)
@@ -552,11 +571,11 @@ def run_samples_integration(data, *, source, batch_column='sample_id', mitochond
               'of X_pca.')
         candidate.obsm[_HARMONY] = np.array(candidate.obsm['X_pca'], copy=True)
         harmony = 'copy_of_pca'
-    config = dict(config_version='1.0', source=source, batch_column=batch_column,
+    config = dict(config_version='1.0', source=source, flavor=flavor, batch_column=batch_column,
                   batches=[str(b) for b in levels], n_cells=int(candidate.n_obs),
                   pct_mt='computed' if computed_mt else 'existing',
                   mitochondrial_pattern=mitochondrial_pattern, n_variable_features=n_hvg,
-                  hvg_batch_combine='seurat' if multi else 'none',
+                  hvg_batch_combine=flavor if multi else 'none',
                   excluded_genes=excluded_present, cell_cycle=cell_cycle,
                   vars_to_regress=used, missing_regress_variables=missing, n_comps=int(n_comps),
                   harmony=harmony, harmony_lambda='auto' if lamb is None else lamb,

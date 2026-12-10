@@ -253,3 +253,61 @@ def test_reader_gives_pre_profile_sctidy_objects_a_profile_from_their_history(tm
                            method='scanpy', resolutions=[0.5])
     obj, _ = _read(tmp_path, scanpy, 'old_scanpy')
     assert get_workflow(obj) == 'scanpy_default'
+
+
+# --- run_samples_integration follows the profile -------------------------------------------------
+
+def _integration_record(adata):
+    return adata.uns['sctidy']['workflows']['run_samples_integration']
+
+
+def test_scanpy_default_samples_integrate_on_the_scanpy_route():
+    samples = sctidy_dict(s1=_counts(seed=1), s2=_counts(seed=2)).set_workflow('scanpy_default')
+    merged = samples.run_samples_integration(source='layer:counts', variable_feature_count=20)
+    a = merged.adata
+    record = _integration_record(a)
+    assert record['flavor'] == 'scanpy' and record['hvg_batch_combine'] == 'scanpy'
+    assert list(record['vars_to_regress']) == []
+    assert 'dispersions_norm' in a.var and 'variances_norm' not in a.var   # Scanpy dispersion rule
+    from sctidy.sc_workflow import _merge_samples
+    expected = normalize_log1p(_merge_samples(samples, 'sample_id'), source='layer:counts',
+                               flavor='scanpy')
+    assert np.allclose(a.layers['lognorm'].toarray(), expected.layers['lognorm'].toarray())
+    defaults = _defaults(a, 'run_samples_integration')
+    assert defaults['flavor'] == 'scanpy' and defaults['regress_variables'] == []
+    assert defaults['workflow'] == 'scanpy_default'
+    assert 'Scanpy defaults' in methods_text(a)
+
+
+def test_integration_default_is_the_seurat_route_and_explicit_flavor_wins():
+    samples = sctidy_dict(s1=_counts(seed=1), s2=_counts(seed=2))
+    default = samples.run_samples_integration(source='layer:counts', variable_feature_count=20).adata
+    explicit = samples.run_samples_integration(source='layer:counts', variable_feature_count=20,
+                                               flavor='seurat', regress_variables=('pct_mt',)).adata
+    assert _integration_record(default)['flavor'] == 'seurat'
+    assert list(_integration_record(default)['vars_to_regress']) == ['pct_mt']
+    assert np.array_equal(default.obsm['X_pca_harmony'], explicit.obsm['X_pca_harmony'])
+    defaults = _defaults(default, 'run_samples_integration')
+    assert defaults['flavor'] == 'seurat' and defaults['regress_variables'] == ['pct_mt']
+    assert 'Seurat 6.0.1 split-layer workflow' in methods_text(default)
+    # flavor='seurat' on scanpy_default samples runs the Seurat route
+    scanpy_samples = samples.set_workflow('scanpy_default')
+    overridden = scanpy_samples.run_samples_integration(source='layer:counts', flavor='seurat',
+                                                        variable_feature_count=20).adata
+    assert _integration_record(overridden)['flavor'] == 'seurat'
+    assert np.array_equal(overridden.obsm['X_pca_harmony'], default.obsm['X_pca_harmony'])
+
+
+def test_scanpy_route_integration_rejects_regression_and_bad_flavor():
+    samples = sctidy_dict(s1=_counts(seed=1), s2=_counts(seed=2))
+    with pytest.raises(ValueError, match="need flavor='seurat'"):
+        samples.run_samples_integration(source='layer:counts', flavor='scanpy',
+                                        regress_variables=['pct_mt'])
+    with pytest.raises(ValueError, match="need flavor='seurat'"):
+        samples.run_samples_integration(source='layer:counts', flavor='scanpy', run_cell_cycle=True)
+    with pytest.raises(ValueError, match='flavor must be'):
+        samples.run_samples_integration(source='layer:counts', flavor='seurat_v3')
+    # an empty regression is allowed on the Scanpy route
+    a = samples.run_samples_integration(source='layer:counts', flavor='scanpy', regress_variables=(),
+                                        variable_feature_count=20).adata
+    assert _integration_record(a)['flavor'] == 'scanpy'

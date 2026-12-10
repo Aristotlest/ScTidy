@@ -48,7 +48,7 @@ The route is chosen once per object with `set_workflow` (AnnData, `sctidy_object
 | `load_samples` | 1 | shared |
 | `remove_doublets_scdblfinder` | 2 | shared |
 | `run_qc_report` | 3 | shared |
-| `run_samples_integration` | 4–8 | one call, Seurat-style preprocessing + Harmony |
+| `run_samples_integration` | 4–8 | `flavor='seurat'` or `'scanpy'` (profile when None); shared PCA + Harmony |
 | `run_samples_clustering` | 9–11 | `method='seurat'` or `'scanpy'` (profile when None) |
 | `find_all_markers` | 12 | `method='seurat'` or `'scanpy'` (profile when None) |
 | `methods_text` | 13 | shared |

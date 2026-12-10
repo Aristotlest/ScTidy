@@ -225,7 +225,9 @@ def _record(function, args, kwargs, result):
             if _plain(summary) and not (isinstance(summary, str) and summary.startswith('<')):
                 defaults[name] = summary
     # Route arguments left None were filled from the object's workflow (sctidy._workflow).
-    defaults.update(_workflow.recorded(function.__qualname__, primary, bound.arguments))
+    # A sample mapping (no AnnData argument) resolves from its samples' shared workflow.
+    routed = primary if primary is not None else bound.arguments.get('data')
+    defaults.update(_workflow.recorded(function.__qualname__, routed, bound.arguments))
     inplace = bound.arguments.get('inplace', signature.parameters['inplace'].default
                                   if 'inplace' in signature.parameters else False)
     entry = {

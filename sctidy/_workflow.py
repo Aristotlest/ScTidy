@@ -36,8 +36,10 @@ DEFAULT_WORKFLOW = 'sctidy'
 ROUTE_PARAMETER = {
     'normalize_log1p': 'flavor', 'select_highly_variable': 'flavor', 'scale_data': 'flavor',
     'build_neighbors': 'method', 'find_clusters': 'method', 'find_all_markers': 'method',
-    'run_samples_clustering': 'method',
+    'run_samples_clustering': 'method', 'run_samples_integration': 'flavor',
 }
+#: Route -> ``regress_variables`` of ``run_samples_integration`` left None.
+INTEGRATION_REGRESSION = {'seurat': ('pct_mt',), 'scanpy': ()}
 #: Functions whose Seurat-route clustering defaults come from the profile.
 CLUSTERING = ('find_clusters', 'run_samples_clustering')
 
@@ -54,7 +56,13 @@ def check_workflow(workflow):
 
 
 def stored_workflow(data):
-    """Profile stored on ``data`` (AnnData or sctidy_object), or None."""
+    """Profile stored on ``data`` (AnnData or sctidy_object), or None.
+
+    For a mapping of samples: the profile its samples share (a sample without one
+    counts as ``'sctidy'``), None when no sample stores one; mixed profiles raise.
+    """
+    if isinstance(data, Mapping) and _adata(data) is None:
+        return _shared_workflow(data)
     adata = _adata(data)
     if adata is None:
         return None
@@ -62,6 +70,17 @@ def stored_workflow(data):
     defaults = root.get('defaults') if isinstance(root, Mapping) else None
     value = defaults.get('workflow') if isinstance(defaults, Mapping) else None
     return None if value is None else check_workflow(value)
+
+
+def _shared_workflow(samples):
+    stored = {name: stored_workflow(value) for name, value in samples.items()}
+    if all(value is None for value in stored.values()):
+        return None
+    active = {name: DEFAULT_WORKFLOW if value is None else value for name, value in stored.items()}
+    if len(set(active.values())) > 1:
+        raise ValueError(f'samples use different workflows ({active}); '
+                         'call set_workflow on the sample mapping first')
+    return next(iter(active.values()))
 
 
 def workflow_of(data):
@@ -118,6 +137,8 @@ def recorded(function, data, arguments):
             filled['cluster_method'] = cluster_method
         if given_leiden is None and leiden_method is not None:
             filled['leiden_method'] = leiden_method
+    if function == 'run_samples_integration' and arguments.get('regress_variables') is None:
+        filled['regress_variables'] = list(INTEGRATION_REGRESSION.get(resolved, ()))
     if function == 'select_highly_variable' and arguments.get('batch_combine') is None \
             and arguments.get('batch_column') is not None:
         filled['batch_combine'] = resolved
@@ -231,7 +252,7 @@ def _sctidy_profile(root):
         return None
     # Only routed processing steps reveal a route; reader or plotting steps do not.
     steps = {str(r.get('function', '')).split('.')[-1] for r in history.values() if isinstance(r, Mapping)}
-    if not steps & (set(ROUTE_PARAMETER) | {'run_samples_integration'}):
+    if not steps & set(ROUTE_PARAMETER):
         return None
     records = root.get('cluster_columns') if isinstance(root.get('cluster_columns'), Mapping) else {}
     made = {r.get('source') for r in records.values() if isinstance(r, Mapping)

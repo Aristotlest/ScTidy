@@ -22,6 +22,8 @@ Every step that differs between Seurat and Scanpy takes `flavor=` or `method=` w
 | `seurat_default` | `set_workflow("seurat_default")` | Seurat route | Seurat's `FindClusters` default: Louvain (algorithm 1) |
 | `scanpy_default` | `set_workflow("scanpy_default")` | Scanpy route | Scanpy Leiden |
 
+The preprocessing column covers `run_samples_integration` too: the Seurat route runs Seurat 6.0.1 LogNormalize, vst variable genes and ScaleData with `pct_mt` regression; the Scanpy route runs Scanpy `normalize_total` + `log1p`, dispersion-based variable genes and `scale` without regression. PCA and Harmony are the same on both routes.
+
 The `sctidy` workflow clusters with Leiden because Leiden guarantees connected clusters, which Louvain does not ([Traag et al. 2019](https://doi.org/10.1038/s41598-019-41695-z)), and because the igraph implementation keeps the SNN edge weights. Every Seurat clustering algorithm reproduces Seurat's labels for the same graph and seed:
 
 | `cluster_method` (Seurat route) | Seurat `FindClusters` | Graph |
@@ -128,7 +130,7 @@ raw = (
 
 filtered = (
     paths.load_samples(platform="10x_chromium", species="human")
-    # .set_workflow("seurat_default")          # OPTIONAL - another workflow (table above)
+    # .set_workflow("scanpy_default")          # OPTIONAL - another workflow (table above)
     .remove_doublets_scdblfinder()             # 2 - scDblFinder on each sample
     .run_qc_report()["obj_filtered"]           # 3 - per-sample MAD thresholds
     .remove_ambient_rna(raw)                   # OPTIONAL - SoupX per sample; delete to skip
@@ -136,11 +138,11 @@ filtered = (
 
 clustered = (
     filtered
-    # 4-8 - merge (as Seurat merge), LogNormalize, variable genes, ScaleData, PCA, Harmony
+    # 4-8 - merge (as Seurat merge), normalisation, variable genes, scaling, PCA, Harmony
     .run_samples_integration(source="layer:counts",
-                             run_cell_cycle=True)  # OPTIONAL cell-cycle regression
-    # 9-11 - SNN graph, Leiden at resolutions 0.1-0.9, UMAP
-    .run_samples_clustering(reduction="pca_harmony", dims=30)
+                             run_cell_cycle=True)  # OPTIONAL cell-cycle regression (Seurat route)
+    # 9-11 - neighbour graph, clusters at resolutions 0.1-0.9, UMAP
+    .run_samples_clustering(reduction="pca_harmony", dims=30, default_resolution=0.5)
 )
 
 # OPTIONAL - spliced/unspliced counts for RNA velocity from velocyto looms
@@ -148,9 +150,9 @@ clustered = (
 # STARsolo in the FASTQ module, which already adds these layers
 clustered = clustered.add_velocity_layers_from_loom(st.find_loom_paths("data"))
 
-# 12 - marker genes per cluster (Seurat FindAllMarkers)
-markers = clustered.find_all_markers(source="layer:lognorm",
-                                     groupby="seurat_leiden_igraph_res_0_5")
+# 12 - marker genes per cluster (Seurat FindAllMarkers; Scanpy rank_genes_groups on the Scanpy route)
+# (groupby: the resolution-0.5 column, named after the workflow's clustering)
+markers = clustered.find_all_markers(source="layer:lognorm", groupby=clustered.idents.name)
 
 # 13 - Methods paragraph of every call above, with versions and references
 print(st.methods_text(session=True))
