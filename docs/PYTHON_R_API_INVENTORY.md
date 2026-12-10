@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **212** modules and **707** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **213** modules and **713** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -281,6 +281,19 @@ find_dm_k(n, min_k=100, small=1000, big=10000)
 n_local_columns(k)
 knn_graph(x, metric, k)
 diffusion_map(x=None, *, metric='cosine', distance=None, n_eigs=20, random_state=101)
+```
+
+### `_exact_kernels.py`
+
+Source: [_exact_kernels.py](../sctidy/_exact_kernels.py); private module (internal implementation).
+
+```python
+split_columns(indptr, indices, data, side, n1, n2)
+count_columns(indptr, indices, side)
+gather_rows(indptr, indices, data, columns, position, nnz)
+count_selected(indptr, indices, columns, position)
+gather_pairs(indptr, indices, weights, first, last, offsets)
+block_topk(gram, xx, yy, start, k, out_dist, out_idx)
 ```
 
 ### `_fastmnn_core.py`

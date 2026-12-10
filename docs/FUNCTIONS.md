@@ -7820,7 +7820,7 @@ Sample integration with a Seurat route (Seurat 6.0.1, mirroring the R script `ru
 set_workflow(data, workflow, *, inplace=False)
 ```
 
-Choose the analysis workflow that routed functions follow when their route arguments are None. The workflow is stored in `uns['sctidy']['defaults']['workflow']`; `normalize_log1p`, `select_highly_variable`, `scale_data`, `build_neighbors`, `find_clusters`, `find_all_markers`, `run_samples_integration` and `run_samples_clustering` read it for every route argument left `None`. An argument passed explicitly always wins, and an object without a workflow uses `'sctidy'`.
+Choose the analysis workflow that routed functions follow when their route arguments are None. The workflow is stored in `uns['sctidy']['defaults']['workflow']`; `normalize_log1p`, `select_highly_variable`, `scale_data`, `run_pca`, `build_neighbors`, `find_clusters`, `find_all_markers`, `find_subclusters`, `run_samples_integration` and `run_samples_clustering` read it for every route argument left `None`. An argument passed explicitly always wins, and an object without a workflow uses `'sctidy'`.
 
 | Workflow | Route | Clustering (`find_clusters`, `run_samples_clustering`) |
 | --- | --- | --- |

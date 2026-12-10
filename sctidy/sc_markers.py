@@ -285,6 +285,61 @@ def _presto_pvalues(block, n1):
     return pval
 
 
+def _sides(n, cells1, cells2):
+    """Row side codes (1, 2, 0 = neither), or ``None`` if the groups repeat or overlap."""
+    side = np.zeros(n, dtype=np.int8)
+    side[cells1] = 1
+    side[cells2] = 2
+    if np.count_nonzero(side == 1) != len(cells1) or np.count_nonzero(side == 2) != len(cells2):
+        return None
+    return side
+
+
+def _column_sums(data, ptr):
+    """Column sums as scipy's CSC ``sum(axis=0)`` computes them (``np.add.reduceat``)."""
+    out = np.zeros(len(ptr) - 1)
+    nonempty = np.flatnonzero(np.diff(ptr))
+    if nonempty.size:
+        out[nonempty] = np.add.reduceat(data, ptr[nonempty])
+    return out
+
+
+def _group_column_stats(csc, expm1, cells1, cells2):
+    """Per-feature sums of ``expm1`` and detected counts of ``csc`` in each cell group.
+
+    Equal to ``expm1[cells].sum(axis=0)`` and ``np.diff(csc[cells].tocsc().indptr)``:
+    scipy's row selection keeps stored order and its column sum is ``np.add.reduceat``,
+    so the entries are gathered in stored order and summed the same way, without
+    copying the matrix once per group.
+    """
+    from sctidy._exact_kernels import count_columns, split_columns
+    side = _sides(csc.shape[0], cells1, cells2)
+    if side is None:
+        sums = tuple(np.asarray(expm1[c].sum(axis=0)).ravel() for c in (cells1, cells2))
+        return sums, tuple(np.diff(csc[c].tocsc().indptr) for c in (cells1, cells2))
+    detected = count_columns(csc.indptr, csc.indices, side)
+    e1, e2 = count_columns(expm1.indptr, expm1.indices, side)
+    d1, p1, d2, p2 = split_columns(expm1.indptr, expm1.indices, expm1.data, side,
+                                   int(e1.sum()), int(e2.sum()))
+    return (_column_sums(d1, p1), _column_sums(d2, p2)), detected
+
+
+def _row_block(csc, rows, columns):
+    """``csc[rows][:, columns].tocsc()`` with sorted indices, without the row fancy index."""
+    position = np.full(csc.shape[0], -1, dtype=np.int64)
+    position[rows] = np.arange(len(rows))
+    if np.count_nonzero(position >= 0) != len(rows):
+        block = csc[rows][:, columns].tocsc()
+        block.sort_indices()
+        return block
+    from sctidy._exact_kernels import count_selected, gather_rows
+    columns = np.asarray(columns, dtype=np.int64)
+    nnz = count_selected(csc.indptr, csc.indices, columns, position)
+    ptr, idx, data = gather_rows(csc.indptr, csc.indices, csc.data, columns, position, nnz)
+    from scipy import sparse
+    return sparse.csc_matrix((data, idx, ptr), shape=(len(rows), len(columns)))
+
+
 def _seurat_prefilter(csc, expm1, cells1, cells2, *, min_pct, min_diff_pct, logfc_threshold,
                       only_pos, pseudocount, log):
     """Seurat ``FoldChange`` + ``FindMarkers.default`` feature prefilter for one comparison.
@@ -294,12 +349,11 @@ def _seurat_prefilter(csc, expm1, cells1, cells2, *, min_pct, min_diff_pct, logf
     tested feature positions and per-feature fold change and rounded pcts.
     """
     n1, n2 = len(cells1), len(cells2)
-    sum1 = np.asarray(expm1[cells1].sum(axis=0)).ravel()
-    sum2 = np.asarray(expm1[cells2].sum(axis=0)).ravel()
+    (sum1, sum2), (det1, det2) = _group_column_stats(csc, expm1, cells1, cells2)
     with np.errstate(divide='ignore'):
         fc = log((sum1 + pseudocount) / n1) - log((sum2 + pseudocount) / n2)
-    pct1 = _r_round3(np.diff(csc[cells1].tocsc().indptr) / n1)
-    pct2 = _r_round3(np.diff(csc[cells2].tocsc().indptr) / n2)
+    pct1 = _r_round3(det1 / n1)
+    pct2 = _r_round3(det2 / n2)
     alpha_min = np.maximum(pct1, pct2)
     alpha_diff = alpha_min - np.minimum(pct1, pct2)
     keep = (alpha_min >= min_pct) & (alpha_diff >= min_diff_pct)
@@ -310,8 +364,7 @@ def _seurat_prefilter(csc, expm1, cells1, cells2, *, min_pct, min_diff_pct, logf
 def _seurat_wilcox_table(csc, names, cells1, cells2, tested, fc, pct1, pct2, *, fc_name,
                          only_pos, n_total):
     """Presto Wilcoxon p-values and Seurat ordering/Bonferroni for prefiltered features."""
-    block = csc[np.concatenate([cells1, cells2])][:, tested].tocsc()
-    block.sort_indices()
+    block = _row_block(csc, np.concatenate([cells1, cells2]), tested)
     pval = _presto_pvalues(block, len(cells1))
     table = pd.DataFrame({'p_value': pval, fc_name: fc[tested], 'pct_1': pct1[tested],
                           'pct_2': pct2[tested]})
@@ -593,8 +646,7 @@ def _seurat_test_table(csc, names, cells1, cells2, tested, fc, pct1, pct2, *, fc
     if test == 'wilcox':
         return _seurat_wilcox_table(csc, names, cells1, cells2, tested, fc, pct1, pct2,
                                     fc_name=fc_name, only_pos=only_pos, n_total=n_total)
-    block = csc[np.concatenate([cells1, cells2])][:, tested].tocsc()
-    block.sort_indices()
+    block = _row_block(csc, np.concatenate([cells1, cells2]), tested)
     pval = (_welch_t_pvalues if test == 't' else _lr_pvalues)(block, len(cells1))
     table = pd.DataFrame({'p_value': pval, fc_name: fc[tested], 'pct_1': pct1[tested],
                           'pct_2': pct2[tested]})

@@ -357,6 +357,29 @@
       "diffusion_map": "diffusion_map(x=None, *, metric='cosine', distance=None, n_eigs=20, random_state=101)"
     }
   },
+  "_exact_kernels": {
+    "public": {
+      "split_columns": "indptr, indices, data, side, n1, n2",
+      "count_columns": "indptr, indices, side",
+      "gather_rows": "indptr, indices, data, columns, position, nnz",
+      "count_selected": "indptr, indices, columns, position",
+      "gather_pairs": "indptr, indices, weights, first, last, offsets",
+      "block_topk": "gram, xx, yy, start, k, out_dist, out_idx"
+    },
+    "private": [
+      "_greater",
+      "_sift_down"
+    ],
+    "internal_from_imports": {},
+    "top_level_functions": {
+      "split_columns": "split_columns(indptr, indices, data, side, n1, n2)",
+      "count_columns": "count_columns(indptr, indices, side)",
+      "gather_rows": "gather_rows(indptr, indices, data, columns, position, nnz)",
+      "count_selected": "count_selected(indptr, indices, columns, position)",
+      "gather_pairs": "gather_pairs(indptr, indices, weights, first, last, offsets)",
+      "block_topk": "block_topk(gram, xx, yy, start, k, out_dist, out_idx)"
+    }
+  },
   "_fastmnn_core": {
     "public": {
       "query_knn": "data, query, k, *, distances=False, nn_method='exhaustive'",
@@ -1484,6 +1507,7 @@
       "_select_features",
       "_simulate",
       "_cxds",
+      "_pair_sums",
       "_exact_neighbors",
       "_knn_features",
       "_cv_round",
@@ -1497,6 +1521,10 @@
       "_score_library"
     ],
     "internal_from_imports": {
+      "_exact_kernels": [
+        "block_topk",
+        "gather_pairs"
+      ],
       "_scdblfinder_cluster": [
         "difficulty",
         "expected_fn",
@@ -5846,6 +5874,10 @@
       "_scanpy_markers",
       "_r_round3",
       "_presto_pvalues",
+      "_sides",
+      "_column_sums",
+      "_group_column_stats",
+      "_row_block",
       "_seurat_prefilter",
       "_seurat_wilcox_table",
       "_SeuratTestError",
@@ -5878,6 +5910,12 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_exact_kernels": [
+        "count_columns",
+        "count_selected",
+        "gather_rows",
+        "split_columns"
       ],
       "_r_random": [
         "_RRandom"

@@ -118,13 +118,23 @@ def _simulate(x, n, rng, clusters=None):
         pool = np.arange(x.shape[0])
     a = rng.choice(pool, n)
     b = np.empty(n, dtype=int)
-    for i in range(n):
-        candidates = pool[pool != a[i]]
-        if clusters is not None and rng.random() >= .1:
-            cross = candidates[clusters[candidates] != clusters[a[i]]]
-            if len(cross):
-                candidates = cross
-        b[i] = rng.choice(candidates)
+    if clusters is None:
+        # rng.choice(pool[pool != a[i]]) draws one integer below len(pool) - 1 and indexes
+        # pool without a[i]; skipping a[i]'s position gives the same partner and RNG stream
+        # without building the candidate array (pool is unique and contains a[i]).
+        position = np.searchsorted(pool, a)
+        m = len(pool) - 1
+        for i in range(n):
+            j = rng.choice(m)
+            b[i] = pool[j + (j >= position[i])]
+    else:
+        for i in range(n):
+            candidates = pool[pool != a[i]]
+            if rng.random() >= .1:
+                cross = candidates[clusters[candidates] != clusters[a[i]]]
+                if len(cross):
+                    candidates = cross
+            b[i] = rng.choice(candidates)
     result = (x[a].astype(float) + x[b]).tocsr()
     subset = rng.choice(n, int(np.ceil(.25*n)), replace=False)
     scales = np.ones(n)
@@ -166,24 +176,60 @@ def _cxds(x, nreal, ntop=500):
     weights = -binom.logsf(obs-1, nreal, prob)
     finite = weights[np.isfinite(weights)]
     weights = np.nan_to_num(weights, nan=0., posinf=float(finite.max(initial=0.)), neginf=0.)
-    out = np.empty(x.shape[0])
-    for i in range(x.shape[0]):
-        genes = binary.indices[binary.indptr[i]:binary.indptr[i+1]]
-        out[i] = weights[np.ix_(genes, genes)].sum()
+    out = _pair_sums(binary, weights)
     out -= out.min(initial=0.) if not len(out) else out.min()
     return out / max(float(out.max(initial=0.)), 1e-12)
+
+
+def _pair_sums(binary, weights, chunk=1 << 24):
+    """``weights[np.ix_(genes, genes)].sum()`` for the stored genes of every row.
+
+    numba gathers each row's gene-pair block into a contiguous buffer; NumPy sums it, so
+    every sum is the one the former per-row ``np.ix_`` expression computed.
+    """
+    from sctidy._exact_kernels import gather_pairs
+    weights = np.ascontiguousarray(weights)
+    genes = np.diff(binary.indptr).astype(np.int64)
+    sizes = genes ** 2
+    out = np.empty(binary.shape[0])
+    first = 0
+    while first < binary.shape[0]:
+        last = first + 1
+        total = sizes[first]
+        while last < binary.shape[0] and total + sizes[last] <= chunk:
+            total += sizes[last]
+            last += 1
+        offsets = np.zeros(last - first + 1, dtype=np.int64)
+        np.cumsum(sizes[first:last], out=offsets[1:])
+        buffer = gather_pairs(binary.indptr, binary.indices, weights, first, last, offsets)
+        for r in range(last - first):
+            g = genes[first + r]
+            out[first + r] = buffer[offsets[r]:offsets[r + 1]].reshape(g, g).sum()
+        first = last
+    return out
 
 
 def _exact_neighbors(pcs, k, jobs):
     """Bounded exact Euclidean top-k; distance then index resolves all ties.
 
-    Partition, not all-neighbor sort. Boundary ties include all candidates
-    before stable lexicographic selection. Memory <=128 x n distances.
+    The distances are scikit-learn's ``euclidean_distances`` (same BLAS product per
+    128-row block, same elementwise order); :func:`sctidy._exact_kernels.block_topk`
+    keeps the k smallest by (distance, index), which is what partition + lexsort
+    selected. Memory <=128 x n distances.
     """
-    from sklearn.metrics import pairwise_distances
     n = len(pcs)
     indices = np.empty((n, k), dtype=int)
     distances = np.empty((n, k), dtype=float)
+    if jobs == 1 and pcs.dtype == np.float64 and 0 < k < n:
+        from sklearn.utils.extmath import row_norms, safe_sparse_dot
+        from sctidy._exact_kernels import block_topk
+        yy = row_norms(pcs, squared=True)
+        for start in range(0, n, 128):
+            x = pcs[start:start+128]
+            gram = safe_sparse_dot(x, pcs.T, dense_output=True)
+            block_topk(gram, row_norms(x, squared=True), yy, start, k, distances, indices)
+        return distances, indices
+    from sklearn.metrics import pairwise_distances
     for start in range(0, n, 128):
         block = pairwise_distances(pcs[start:start+128], pcs, n_jobs=jobs)
         for row in range(len(block)):
