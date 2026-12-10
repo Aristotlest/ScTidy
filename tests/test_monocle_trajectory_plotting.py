@@ -90,3 +90,14 @@ def test_trajectory_results_are_prepared_directly():
     with pytest.raises(ValueError):prepare_monocle_trajectory(monocle2_result(),m)
     with pytest.raises(ValueError):prepare_monocle_trajectory({'cells':xy})
     with pytest.raises(ValueError):prepare_monocle_trajectory(xy)
+
+
+def test_numeric_categoricals_and_integer_state_are_discrete():
+    xy,m,n,e=data()
+    m=m.assign(State=[1]*6+[2]*6, cl=pd.Categorical([0]*6+[1]*6), size=pd.Categorical([1.0]*6+[2.5]*6))
+    p=prepare_monocle_trajectory(xy,m,nodes=n,edges=e)
+    for column, levels in (('State',['1','2']), ('cl',['0','1']), ('size',['1','2.5'])):
+        plot=plot_monocle2_trajectory(p,column,facet_by_color_column=False)
+        colours=plot.data['_color']
+        assert list(colours.cat.categories)==levels and colours.notna().all(), column
+        plot.draw()

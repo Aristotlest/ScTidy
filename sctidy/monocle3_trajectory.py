@@ -104,7 +104,7 @@ def _labels(value, index, name, default):
 
 
 def _learn_graph(embedding, *, partitions=None, clusters=None, n_centers=None,
-                        seed=2016, max_iter=100, tolerance=1e-5, gamma=0.5, sigma=0.01,
+                        seed=2016, max_iter=10, tolerance=1e-5, gamma=0.5, sigma=0.01,
                         close_loop=True, prune_graph=True, minimal_branch_len=10,
                         euclidean_distance_ratio=1., geodesic_distance_ratio=1/3,
                         adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False):
@@ -141,16 +141,19 @@ def _learn_graph(embedding, *, partitions=None, clusters=None, n_centers=None,
     offset = 0
     for code in range(len(levels)):
         mask = codes == code; points = x[mask]; n = len(points)
-        k = min(n, int(n_centers) if n_centers is not None else
-                max(1, min(n - 1, round(clust.iloc[np.flatnonzero(mask)].nunique() * 15 * np.log10(max(n, 2))))))
+        # R multi_component_RGE: min(ncol - 1, ncenter); the default cal_ncenter value is
+        # replaced by ncol - 1 when it reaches ncol.
+        k = max(1, min(n - 1, int(n_centers) if n_centers is not None else
+                       round(clust.iloc[np.flatnonzero(mask)].nunique() * 15 * np.log10(max(n, 2)))))
         # Duplicate coordinates may produce fewer occupied kmeans groups. Only
         # occupied medoids become nodes; no artificial jitter in the fitted data.
         if k == 1:
             labels = np.zeros(n, dtype=int)
         else:
             labels, _ = _kmeans_with_init(points, k, seed=seed)
-        nn = search_nn_matrix(points, points, min(n, nn_k + 1))
-        rho = np.exp(-nn['nn.dists'][:, 1:].mean(axis=1)) if n > 1 else np.ones(1)
+        # R: k = min(nn.k, n - 1) neighbours including self, self column dropped -> k - 1 averaged.
+        nn = search_nn_matrix(points, points, min(nn_k, n - 1)) if n > 2 else None
+        rho = np.exp(-nn['nn.dists'][:, 1:].mean(axis=1)) if nn is not None else np.ones(n)
         initial = np.asarray([points[np.flatnonzero(labels == j)[np.argmax(rho[labels == j])]]
                               for j in np.unique(labels)])
         fit = fit_monocle3_simpleppt(points, initial, max_iter=max_iter,
@@ -196,6 +199,25 @@ def _learn_graph(embedding, *, partitions=None, clusters=None, n_centers=None,
             'prune_graph': prune_graph, 'max_iter': int(max_iter)}, 'schema_version': '1.0'}
 
 
+_GRAPH_SERIES = ('partitions', 'clusters', 'closest_node')
+
+
+def _graph_dict(graph):
+    """``uns['monocle3_graph']`` with its per-cell Series restored after an h5ad round-trip.
+
+    anndata writes a Series in ``uns`` as a one-column DataFrame; the graph is otherwise unchanged.
+    """
+    if not any(isinstance(graph.get(key), pd.DataFrame) for key in _GRAPH_SERIES):
+        return graph
+    graph = dict(graph)
+    for key in _GRAPH_SERIES:
+        value = graph.get(key)
+        if isinstance(value, pd.DataFrame) and value.shape[1] == 1:
+            column = value.columns[0]
+            graph[key] = value.iloc[:, 0].rename(None if column == 'value' else column)
+    return graph
+
+
 def _order_cells(graph, *, root_cells=None, root_pr_nodes=None):
     """Return indexed pseudotime and root diagnostics using multi-source paths.
 
@@ -207,6 +229,7 @@ def _order_cells(graph, *, root_cells=None, root_pr_nodes=None):
     """
     if (root_cells is None) == (root_pr_nodes is None):
         raise ValueError('provide exactly one of root_cells or root_pr_nodes')
+    graph = _graph_dict(graph)
     index = graph['embedding'].index; names = graph['nodes'].index
     roots = root_cells if root_cells is not None else root_pr_nodes
     if isinstance(roots, str) or len(roots) == 0 or len(set(roots)) != len(roots):
@@ -338,7 +361,7 @@ def _obs_labels(a, value, name):
 @sctidy_io
 @single_threaded
 def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None,
-                         random_seed=2016, max_iter=100, tolerance=1e-5, gamma=0.5, sigma=0.01,
+                         random_seed=2016, max_iter=10, tolerance=1e-5, gamma=0.5, sigma=0.01,
                          close_loop=True, prune_graph=True, minimal_branch_len=10,
                          euclidean_distance_ratio=1., geodesic_distance_ratio=1/3,
                          adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False,
@@ -382,12 +405,12 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
         Cluster label per cell, same forms as ``partitions``; used to set the default number of
         centers. ``None`` means one cluster.
     n_centers : default None
-        Positive integer number of principal nodes per partition (capped at the partition size).
+        Positive integer number of principal nodes per partition (capped at ``n - 1``, as R).
         ``None`` uses ``round(n_clusters_in_partition * 15 * log10(n))``, bounded to [1, n - 1].
     random_seed : default 2016
         Nonnegative integer seed for k-means initialization.
-    max_iter : default 100
-        Maximum SimplePPT iterations per partition.
+    max_iter : default 10
+        Maximum SimplePPT iterations per partition (R ``learn_graph_control$maxiter`` default 10).
     tolerance : default 1e-05
         SimplePPT convergence tolerance.
     gamma : default 0.5
@@ -399,7 +422,9 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
         geometric criteria. Only principal nodes with cells enter the link test; membership is the
         final principal node and neighbors are exact (documented deviations from R).
     prune_graph : default True
-        Bool; prune short branches of the principal graph.
+        Bool; prune the principal graph as R ``prune_tree``: side branches whose diameter + 1 is
+        below ``minimal_branch_len`` and loop-closure edges spanning fewer than
+        ``minimal_branch_len`` tree steps are removed.
     minimal_branch_len : default 10
         Positive integer minimal branch length kept when pruning.
     euclidean_distance_ratio : default 1.0
@@ -410,7 +435,9 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
         Threshold on the Holm-adjusted cluster-link p-values used for loop closure (R
         ``connect_tips``/``compute_partitions``, where it is fixed at 0.05); in (0, 1].
     nn_k : default 25
-        Positive integer neighbor count used for node density and loop closure.
+        Positive integer neighbor count used for node density and loop closure. As R, node density
+        averages the distances to the ``min(nn_k, n - 1) - 1`` nearest other cells of the
+        partition.
     orthogonal_proj_tip : default False
         Bool; passed to the cell projection for cells at graph tips.
     inplace : default False
@@ -677,6 +704,16 @@ def run_monocle3_trajectory(data, *, source, cell_type_column='celltype',
                 'monocle3_graph', 'monocle3_ordering', 'monocle3_trajectory']
     if not overwrite:
         _collision(a, obs=obs_keys, obsm=obsm_keys, uns=uns_keys)
+    # Root checks on the input cells before any write (inplace keeps the cell set; a UMAP
+    # coordinates file may subset it, so the root cells are checked again after mapping).
+    if wanted is not None:
+        if not set(wanted) & set(a.obs_names):
+            raise ValueError('No requested root_cell_ids are present in cds.')
+    elif root_cell_type_label is not None:
+        if not a.obs[cell_type_column].eq(root_cell_type_label).any():
+            raise ValueError(f'root_cell_type_label not found in obs: {root_cell_type_label}')
+    elif a.obs[cell_type_column].value_counts().empty:
+        raise ValueError('cell_type_column has no nonmissing labels for the default root')
     work = _target(a, inplace)
     if overwrite:
         for key in obs_keys:

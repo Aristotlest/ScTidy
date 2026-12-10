@@ -51,7 +51,8 @@ arbitrary Python functions, R syntax, mixed random effects or formula offsets.
 | binomial | Bernoulli 0/1 only | Wald z; separation detection | chi-square LRT |
 | negbinomial | integer, explicit positive `nb_size` | fixed NB2 size, scale 1, z | fixed common-size chi-square LRT |
 
-`get_monocle3_coefficient_table` applies BH across valid genes **separately per term**.
+`get_monocle3_coefficient_table` applies BH across valid genes **separately per term**
+(R `coefficient_table` and `compare_models` use the `p.adjust` default, Holm; BH is kept by decision).
 `evaluate_monocle3_fits` reports deviance, Pearson chi-square, scale and residual df;
 quasi log likelihood and AIC are NA. No quasi LRT is offered. `compare_monocle3_models`
 requires a strict nested design subspace, identical family/NB size, gene order,
@@ -134,7 +135,7 @@ no silent truncation, no automatic resolution selection or parameter grid.
 `aggregate_monocle3_gene_expression` requires unique ID-indexed gene/cell group Series;
 subsets are explicit, unknown IDs/NA/duplicate IDs fail. Sparse indicator products
 aggregate normalized expression; only the final module-by-group matrix is dense,
-under `max_dense_bytes`. Normalization: none, size_only, or log2(count/SF+pseudocount).
+under `max_dense_bytes`. Normalization: none, size_only, or log10(count/SF+pseudocount) (R `normalized_counts`).
 Arbitrary positive pseudocount includes implicit zeros analytically. Default gene
 sum and cell mean; sum/mean supported on each axis. Optional row sample z-score
 across groups with clipping; constant rows and single-group scales are NA.

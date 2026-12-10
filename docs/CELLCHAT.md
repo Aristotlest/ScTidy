@@ -70,8 +70,9 @@ source with the R caller's `data.signaling`; a different gene universe can chang
 scores. Needed genes alone are then densified for computation. Aggregation uses
 `triMean` (quartiles weighted 1:2:1) or explicitly `mean`. Complexes use geometric
 means; Hill mass action uses positive `kh` and `hill_n`, with co-receptor and
-agonist/antagonist modifiers. Population weighting is on by default, as in R;
-`population_size=False` leaves scores unweighted.
+agonist/antagonist modifiers. Population weighting is on by default, as in the
+reference script `run_cellchat.R` (CellChat's own `computeCommunProb` default is
+`population.size = FALSE`); `population_size=False` leaves scores unweighted.
 
 The null permutes cell labels while preserving group sizes. Raw `p_value` is the
 fraction of permutation scores **strictly greater than** the observed score,

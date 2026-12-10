@@ -7,7 +7,7 @@ import numbers
 import numpy as np
 import pandas as pd
 
-from sctidy.overrepresentation import _gene_sets
+from sctidy.overrepresentation import _gene_sets, _size_bounds
 from sctidy._threads import SKIP_PACKAGE_FRAMES, require_single_thread, single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy._checks import _positive_python_int as _positive_int  # noqa: F401  (shared helper)
@@ -48,7 +48,7 @@ def run_gsva(
     ----------
     expression : required
         Genes-by-samples DataFrame with nonblank string IDs, at least two genes and two samples,
-        and finite nonnegative values.
+        and finite values (nonnegative integer counts for ``kcdf='Poisson'``).
     gene_sets : required
         Mapping of term to gene IDs, or a local GMT file path. Size bounds apply after intersecting
         with the expression genes; terms covering the whole background are excluded.
@@ -63,9 +63,11 @@ def run_gsva(
     abs_rnk : default False
         Bool passed to GSEApy GSVA ``abs_rnk``.
     min_gene_set_size : default 15
-        Positive integer minimum gene-set size after intersection.
+        Positive integer minimum gene-set size after intersection (GSEApy default; R ``run_gsva.R``
+        and GSVA ``gsvaParam`` use 1).
     max_gene_set_size : default 1000
-        Integer maximum gene-set size after intersection (>= ``min_gene_set_size``).
+        Integer maximum gene-set size after intersection (>= ``min_gene_set_size``), or
+        ``math.inf`` (GSEApy default 1000; R ``run_gsva.R`` and GSVA ``gsvaParam`` use ``Inf``).
     random_seed : default 42
         Integer in [0, 2**64 - 1] passed to GSEApy as ``seed``.
     n_jobs : default 1
@@ -144,13 +146,10 @@ def run_gsva(
                     raise ValueError(
                         "Gaussian kcdf row variance/bandwidth is outside safe float64 range."
                     )
-    if np.any(values < 0):
-        raise ValueError("expression values must be nonnegative; GSEApy Poisson mode otherwise clips negatives.")
-    if kcdf == "Poisson" and not np.equal(values, np.floor(values)).all():
+    # R GSVA accepts negative values under the Gaussian kernel; GSEApy Poisson mode would clip them.
+    if kcdf == "Poisson" and (np.any(values < 0) or not np.equal(values, np.floor(values)).all()):
         raise ValueError("Poisson kcdf requires nonnegative integer counts.")
-    _positive_int(min_gene_set_size, "min_gene_set_size")
-    if isinstance(max_gene_set_size, bool) or not isinstance(max_gene_set_size, int) or max_gene_set_size < min_gene_set_size:
-        raise ValueError("max_gene_set_size must be an integer >= min_gene_set_size.")
+    min_gene_set_size, max_gene_set_size = _size_bounds(min_gene_set_size, max_gene_set_size)
     n_jobs = require_single_thread(n_jobs, "n_jobs")
     if isinstance(weight, bool) or not isinstance(weight, numbers.Real) or not math.isfinite(weight) or weight < 0:
         raise ValueError("weight must be a finite nonnegative real number.")
@@ -202,7 +201,7 @@ def run_gsva(
         mx_diff=mx_diff,
         abs_rnk=abs_rnk,
         min_size=min_gene_set_size,
-        max_size=max_gene_set_size,
+        max_size=max(map(len, eligible.values())),     # sets are filtered above; finite for the backend
         seed=random_seed,
         threads=n_jobs,
         verbose=False,

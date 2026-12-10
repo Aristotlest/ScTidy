@@ -206,7 +206,8 @@ def run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=
         Optional complete obs column; it must contain exactly one library (multi-layer SCTransform
         is not ported).
     n_cells : default 5000
-        Integer >= 1: number of cells sampled for step-1 model fitting (``min(n_cells, n_cells)``).
+        Integer >= 1: number of cells sampled for step-1 model fitting (``min(n_cells, number of
+        cells)``).
     n_genes : default 2000
         Integer >= 1: number of genes sampled for step-1 fitting, or ``None`` for no gene
         subsampling.

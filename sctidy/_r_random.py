@@ -269,13 +269,11 @@ def _revsort(a, ib):
 def _sample_prob(unif, prob, size):
     """0-based ``sample(seq_along(prob), size, prob = prob)`` (no replacement).
 
-    As in R, ``size < 2`` goes through the with-replacement sampler.
+    ``size = 1`` takes the same path (R's Walker alias sampler applies only with replacement).
     """
     n = len(prob)
     size = int(size)
     p = _fixup_prob(prob, size, False)
-    if size < 2:                                              # do_sample: `replace || k < 2`
-        return _sample_prob_replace(unif, p, size)
     p, perm = _revsort(p, np.arange(n))
     ans = np.empty(size, dtype=np.int64)
     total = 1.0
@@ -328,8 +326,6 @@ def _sample_prob_certified(unif, prob, size, tau=1e-10):
     n = len(prob)
     size = int(size)
     p = _fixup_prob(prob, size, False)
-    if size < 2:
-        raise ValueError('certified sampling requires size >= 2 (R uses the replacement path otherwise)')
     p, perm = _revsort(p, np.arange(n))
     gap_ok = np.ones(n, dtype=bool)                           # positions safe from near-tie reordering
     diff = p[:-1] - p[1:]

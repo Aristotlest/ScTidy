@@ -115,6 +115,26 @@ def test_duplicate_coordinates_and_isolated_partitions():
     np.testing.assert_array_equal(parts['partitions'], [1,1,1,2,2,2])
 
 
+def test_partition_holm_counts_isolated_cluster_entries_as_r():
+    # R compute_partitions (monocle3 1.4.27, r46): pnorm_over_mat gives p = 0 for the K x K
+    # entries of a cluster without inter-cluster links (zero variance and zero centred value);
+    # Holm then ranks them first. Constants from the R run of this graph.
+    import igraph as ig
+    rng = np.random.default_rng(4)
+    mem = np.repeat(np.arange(1, 7), 20); edges = []
+    for c in range(6):
+        ids = np.flatnonzero(mem == c + 1)
+        edges += [(int(a), int(b)) for a, b in zip(ids[:-1], ids[1:])]
+    for a, b, w in [(1, 2, 6), (2, 3, 5), (3, 4, 4), (4, 5, 3), (1, 5, 1), (1, 3, 1)]:
+        for _ in range(w):
+            edges.append((int(rng.choice(np.flatnonzero(mem == a))), int(rng.choice(np.flatnonzero(mem == b)))))
+    out = compute_monocle3_partitions(ig.Graph(n=len(mem), edges=edges), mem)
+    links = out['links'].query('source < target').set_index(['source', 'target'])['adjusted_p_value']
+    np.testing.assert_allclose([links[(0, 1)], links[(2, 3)], links[(3, 4)]],
+                               [0.096627, 0.860787, 0.0693423], rtol=1e-5)
+    np.testing.assert_array_equal([out['partitions'][mem == c][0] for c in range(1, 7)], [1, 2, 3, 4, 5, 6])
+
+
 def test_umap_learn_order_plot():
     from sctidy.monocle3_trajectory import plot_monocle3_graph
     a, _ = fixture(True)

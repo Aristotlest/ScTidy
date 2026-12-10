@@ -199,15 +199,17 @@ def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transit
         states[label] = cells
         used.update(cells)
     # Reverse reachability rejects closed transient classes before the direct solve.
-    reached = set(a.obs_names.get_indexer(list(used)))
+    from scipy.sparse.csgraph import breadth_first_order
     reverse = t.T.tocsr()
-    pending = list(reached)
-    while pending:
-        node = pending.pop()
-        for parent in reverse.indices[reverse.indptr[node]:reverse.indptr[node + 1]]:
-            if reverse[node, parent] > 0 and parent not in reached:
-                reached.add(int(parent)); pending.append(int(parent))
-    if len(reached) != a.n_obs:
+    reverse.data = (reverse.data > 0).astype(float)    # only positive transitions connect
+    reverse.eliminate_zeros()
+    # One virtual source joined to every terminal cell: multi-source reachability.
+    targets = np.unique(a.obs_names.get_indexer(list(used)))
+    source = sparse.csr_matrix((np.ones(len(targets)), (np.zeros(len(targets), dtype=int), targets + 1)),
+                               shape=(1, a.n_obs + 1))
+    graph = sparse.vstack([source, sparse.hstack([sparse.csr_matrix((a.n_obs, 1)), reverse])]).tocsr()
+    reached = breadth_first_order(graph, 0, directed=True, return_predecessors=False)
+    if len(reached) - 1 != a.n_obs:
         raise ValueError('no absorption: some transient cells cannot reach any supplied terminal state')
     reg = a.uns.get('sctidy', {})
     out_key = 'cellrank_fate_probabilities'

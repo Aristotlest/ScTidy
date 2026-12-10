@@ -109,6 +109,24 @@ def test_matches_r_script(tmp_path, groups, comparisons, p_value_column):
     assert np.isnan(res['df'][comparisons[0]].set_index('gene_id').loc['G000', 'p_value'])
 
 
+@pytest.mark.skipif(not HAVE_R, reason='reference Rscript or r_scripts/run_bulk_deseq2.R missing')
+def test_cooks_outlier_in_contrast_all_zero_gene_matches_r(tmp_path):
+    # DESeq2 cleanContrast sets LFC and stat to 0 for genes all-zero in the contrast samples,
+    # Cook outliers included; the outlier keeps p = NA (from the Cook filter), others p = 1.
+    groups = [('A', 3), ('B', 3), ('C', 3)]
+    frame, meta = _counts(groups, seed=11)
+    lab = meta['group'].to_numpy()
+    for gene, values in (('G061', [0, 0, 4000]), ('G062', [1, 0, 3000])):
+        frame.loc[gene] = 0
+        frame.loc[gene, lab == 'C'] = values
+    want = _run_r(tmp_path, frame, meta, ['B - A'])
+    res = run_bulk_deseq2(frame, meta, ['B - A'], condition='group', biological_unit='donor')
+    _compare(res['df']['B - A'], want['B - A'])
+    got = res['df']['B - A'].set_index('gene_id')
+    assert got.loc[['G061', 'G062'], ['log2_fold_change', 'stat']].to_numpy().tolist() == [[0., 0.]] * 2
+    assert got.loc[['G061', 'G062'], 'p_value'].isna().all()
+
+
 def test_outputs_and_validation():
     frame, meta = _counts([('ctrl', 3), ('treat', 3)], n_genes=60)
     before = frame.copy(deep=True), meta.copy(deep=True)

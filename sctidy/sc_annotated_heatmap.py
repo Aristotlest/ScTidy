@@ -23,6 +23,7 @@ from scipy import sparse
 from sctidy._r_hclust import r_dist, r_hclust
 from sctidy._rplot_scales import r_col2hex, r_hue_pal
 from sctidy.scanpy_workflow import _source, _selected_csr_columns, _selected_csr_dense
+from sctidy._boundary import sctidy_io
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 __all__ = ['plot_annotated_heatmap']
@@ -437,6 +438,7 @@ def _annotated_heatmap_data(adata, *, features, sort_by, source, annotation_colu
                 row_segments=row_segments, column_segments=column_segments)
 
 
+@sctidy_io(wrap='input')
 @single_threaded
 def plot_annotated_heatmap(adata, *, features, sort_by, source, annotation_columns=None,
                            annotation_colors=None, limits=(-2, 0, 2),

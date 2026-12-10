@@ -22,8 +22,11 @@ def test_r_sample_constants():
     assert list(np.arange(5, 10)[got]) == [6, 9, 8]
     # set.seed(7); sample(4, 6, replace = TRUE, prob = 1:4)
     assert list(_sample_prob_replace(_RUnif(7), np.array([1., 2, 3, 4]), 6) + 1) == [1, 4, 4, 4, 4, 2]
-    # set.seed(1); sample(20, 1, prob = rep(1, 20))  (size < 2 -> replace path)
+    # set.seed(1); sample(20, 1, prob = rep(1, 20))
     assert list(_sample_prob(_RUnif(1), np.ones(20), 1) + 1) == [7]
+    # set.seed(s); sample(500, 1, prob = (1:500) / 500) for s = 1, 7, 123 (R 4.6, r46): more than
+    # 200 large weights, where the with-replacement sampler would need Walker's alias method.
+    assert [int(_sample_prob(_RUnif(s), np.arange(1, 501) / 500, 1)[0]) + 1 for s in (1, 7, 123)] == [429, 53, 422]
     # set.seed(9); sample.int(1000, 5, replace = TRUE)
     assert list(_sample_int_replace(_RUnif(9), 1000, 5) + 1) == [187, 565, 262, 827, 408]
 

@@ -300,13 +300,28 @@ def test_positive_constant_and_unused_categories(data):
     r=trend((y,m,sf*0+1))
     assert r['statistics'].full_converged.all()
     np.testing.assert_allclose(r['predictions'].fitted_mean,7,atol=1e-10)
-    # Strict negative-LR policy may conservatively mark machine-roundoff NA.
+    # Roundoff-sized negative LR is 0 (p = 1), never NA.
     s=r['statistics'].iloc[0]
-    assert (s.LR == pytest.approx(0,abs=1e-9) and s.p_value == pytest.approx(1)) or s.reason=='invalid_likelihood_ratio'
+    assert s.LR == pytest.approx(0,abs=1e-9) and s.p_value == pytest.approx(1)
     m=m.copy(); m['group']=pd.Categorical(m.group,categories=['unused','B','A'])
     g=groups((y,m,sf*0+1))
     assert g['parameters']['group_levels']==['A','B']
     assert g['statistics'].df.eq(4).all()
+
+
+def test_identical_groups_roundoff_lr_is_zero():
+    # Group B copies group A: 2*(LL_full - LL_reduced) is ~ -1e-13 for some genes (roundoff).
+    from sctidy.monocle2_smooth import compare_monocle2_smooth_groups
+    rng=np.random.default_rng(0)
+    t=np.sort(rng.uniform(0,10,60))
+    base=rng.negative_binomial(5,.5,size=(200,60)).astype(float)
+    cells=[f'c{i}' for i in range(120)]
+    counts=pd.DataFrame(np.hstack([base,base]),index=[f'g{i}' for i in range(200)],columns=cells)
+    meta=pd.DataFrame({'Pseudotime':np.r_[t,t],'group':['A']*60+['B']*60},index=cells)
+    s=compare_monocle2_smooth_groups(counts,meta,groupby='group',size_factors=pd.Series(1.,index=cells),
+                                     dispersion_function=lambda m: .2)['statistics']
+    assert s.reason.isna().all() and s.LR.ge(0).all()
+    assert s.p_value.gt(.99).all()
 
 
 def test_bad_lr_not_clipped(data,monkeypatch):

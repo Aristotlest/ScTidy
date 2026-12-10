@@ -140,6 +140,15 @@ class Monocle3TrajectoryRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'root_cell_type_label not found'):
             run(self.data.copy(), root_cell_type_label='missing')
 
+    def test_unknown_root_with_inplace_leaves_input_untouched(self):
+        for kwargs, message in (({'root_cell_ids': ['nope']}, 'No requested root_cell_ids'),
+                                ({'root_cell_type_label': 'missing'}, 'root_cell_type_label not found')):
+            work = self.data.copy()
+            before = (list(work.obs.columns), list(work.obsm), list(work.uns))
+            with self.assertRaisesRegex(ValueError, message):
+                run(work, inplace=True, **kwargs)
+            self.assertEqual((list(work.obs.columns), list(work.obsm), list(work.uns)), before)
+
 
 if __name__ == '__main__':
     unittest.main()

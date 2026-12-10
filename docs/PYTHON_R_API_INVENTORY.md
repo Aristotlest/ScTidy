@@ -1517,7 +1517,7 @@ Source: [monocle3_trajectory.py](../sctidy/monocle3_trajectory.py); package modu
 ```python
 fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01)
 map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)
-learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
+learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
 order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)
 run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
 plot_monocle3_graph(graph, ordering=None)
@@ -2338,7 +2338,7 @@ Class (not a top-level function): `sctidy_object`
     "align_monocle3_cds": "self, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False",
     "reduce_monocle3_dimension": "self, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False",
     "cluster_monocle3_cells": "self, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1073741824, inplace=False",
-    "learn_monocle3_graph": "self, *, reduction, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False",
+    "learn_monocle3_graph": "self, *, reduction, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False",
     "order_monocle3_cells": "self, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False",
     "results": "self, kind, name=None",
     "set_idents": "self, column, *, levels=None, ordered=None, inplace=False",

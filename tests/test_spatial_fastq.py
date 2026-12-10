@@ -53,6 +53,7 @@ def test_dryrun_pairing_collision(tmp_path):
     assert sf.execute_visium_workflow(p,platform='visium',run=False)==p
     with pytest.raises(ValueError,match="platform must be 'visium' or 'visium_hd'"): sf.execute_visium_workflow(p,platform='hd',run=False)
     with pytest.raises(ValueError,match="platform='visium_hd' does not match plan assay"): sf.execute_visium_workflow(p,platform='visium_hd',run=True)
+    with pytest.raises(ValueError,match="platform='visium_hd' does not match plan assay"): sf.execute_visium_workflow(p,platform='visium_hd',run=False)
     with pytest.raises(ValueError): sf.run_visium_workflow(**kw,run=1)
     with pytest.raises(ValueError): sf.plan_visium_workflow(**kw,n_jobs=True)
     with pytest.raises(TypeError): sf.plan_visium_workflow(**kw,create_bam='true')

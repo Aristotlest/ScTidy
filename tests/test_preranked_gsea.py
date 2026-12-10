@@ -38,6 +38,15 @@ class PrerankedGseaTests(unittest.TestCase):
         self.assertLess(float(scores.loc["negative", "ES"]), 0)
         self.assertIn("positive", set(first["Term"]))
 
+    def test_numpy_and_infinite_size_bounds(self):
+        import math
+        import numpy as np
+        unbounded = run_preranked_gsea(self.ranking, gene_sets=self.sets, min_gene_set_size=np.int64(3),
+                                       max_gene_set_size=math.inf, n_permutations=100, random_seed=17, n_jobs=1)
+        pd.testing.assert_frame_equal(unbounded, self.run_gsea())
+        with self.assertRaisesRegex(ValueError, "max_gene_set_size"):
+            run_preranked_gsea(self.ranking, gene_sets=self.sets, min_gene_set_size=3, max_gene_set_size=3.5)
+
     def test_ties_warn_and_preserve_original_order(self):
         tied = pd.Series([3.0, 3.0, 2.0, 1.0, -1.0, -2.0], index=list("abcdef"))
         with warnings.catch_warnings(record=True) as caught:

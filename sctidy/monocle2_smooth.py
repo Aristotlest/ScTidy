@@ -655,11 +655,13 @@ def _run(counts, metadata, *, size_factors, dispersion_function, gene_ids, cell_
                         row['reason'] = ';'.join(k+':'+fits[k]['reason'] for k in fits if not fits[k]['converged'])
                     else:
                         lr = 2*(fits['full']['loglik']-fits['reduced']['loglik'])
-                        # A negative LR is not clipped into a valid test, even if small.
-                        if not np.isfinite(lr) or lr < 0:
+                        # Only subtraction-sized roundoff is clamped (identical groups give
+                        # LR ~ -1e-13); a materially negative LR stays invalid.
+                        roundoff = 64*np.finfo(float).eps*(1+abs(fits['full']['loglik'])+abs(fits['reduced']['loglik']))
+                        if not np.isfinite(lr) or lr < -roundoff:
                             row['reason'] = 'invalid_likelihood_ratio'
                         else:
-                            row.update(LR=lr, p_value=float(chi2.sf(lr, test_df)))
+                            row.update(LR=max(0., lr), p_value=float(chi2.sf(max(0., lr), test_df)))
                         with np.errstate(over='ignore', under='ignore'):
                             fitted_grid = [np.exp(G @ fits['full']['coefficients']) for G in grid_design]
                         if any(not np.isfinite(v).all() or np.any(v == 0) for v in fitted_grid):

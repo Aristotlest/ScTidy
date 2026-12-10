@@ -523,7 +523,7 @@ Executes a plan from `plan_visium_workflow` or `plan_visium_hd_workflow`. With `
 | --- | --- | --- |
 | `plan` | — | Plan `dict` from `plan_visium_workflow` / `plan_visium_hd_workflow`. |
 | `platform` | — | Required; `'visium'` or `'visium_hd'`, must match the plan's assay (never inferred). |
-| `run` | `False` | Bool; `False` returns the plan unchanged. |
+| `run` | `False` | Bool; `False` returns the plan unchanged (after the `platform`/assay check). |
 | `matrix_file` | `None` | Matrix file passed to the validating reader. |
 | `positions_file` | `None` | Positions file passed to the validating reader. |
 | `load_images` | `True` | Passed to the validating reader (`load_images`). |
@@ -1739,7 +1739,7 @@ obj = obj.cluster_monocle3_cells(reduction='monocle3_umap', k=20)
 ##### `sctidy_object.learn_monocle3_graph`
 
 ```python
-sctidy_object.learn_monocle3_graph(*, reduction, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
+sctidy_object.learn_monocle3_graph(*, reduction, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
 ```
 
 Learn SimplePPT on an explicitly selected reduction; see learn_monocle3_graph.
@@ -1751,19 +1751,19 @@ Delegates to `sctidy.monocle3_trajectory.learn_monocle3_graph`.
 | `reduction` | — | Required for object input: lowercase reduction name (e.g. `'umap'`, `'monocle3_umap'`; storage `obsm['X_<reduction>']`). Must be `None` for DataFrame input. |
 | `partitions` | `None` | Partition label per cell (Series aligned to the cells or a sequence), or an `obs` column name for object input; `None` means a single partition. Missing labels are rejected. |
 | `clusters` | `None` | Cluster label per cell, same forms as `partitions`; used to set the default number of centers. `None` means one cluster. |
-| `n_centers` | `None` | Positive integer number of principal nodes per partition (capped at the partition size). `None` uses `round(n_clusters_in_partition * 15 * log10(n))`, bounded to [1, n - 1]. |
+| `n_centers` | `None` | Positive integer number of principal nodes per partition (capped at `n - 1`, as R). `None` uses `round(n_clusters_in_partition * 15 * log10(n))`, bounded to [1, n - 1]. |
 | `random_seed` | `2016` | Nonnegative integer seed for k-means initialization. |
-| `max_iter` | `100` | Maximum SimplePPT iterations per partition. |
+| `max_iter` | `10` | Maximum SimplePPT iterations per partition (R `learn_graph_control$maxiter` default 10). |
 | `tolerance` | `1e-05` | SimplePPT convergence tolerance. |
 | `gamma` | `0.5` | SimplePPT regularization weight. |
 | `sigma` | `0.01` | SimplePPT bandwidth. |
 | `close_loop` | `True` | Bool; add loop edges between tips that pass both the Holm-adjusted link test and the geometric criteria. Only principal nodes with cells enter the link test; membership is the final principal node and neighbors are exact (documented deviations from R). |
-| `prune_graph` | `True` | Bool; prune short branches of the principal graph. |
+| `prune_graph` | `True` | Bool; prune the principal graph as R `prune_tree`: side branches whose diameter + 1 is below `minimal_branch_len` and loop-closure edges spanning fewer than `minimal_branch_len` tree steps are removed. |
 | `minimal_branch_len` | `10` | Positive integer minimal branch length kept when pruning. |
 | `euclidean_distance_ratio` | `1.0` | Positive geometric threshold (Euclidean) for loop closure. |
 | `geodesic_distance_ratio` | `1 / 3` | Positive geometric threshold (geodesic) for loop closure. |
 | `adjusted_p_value_cutoff` | `0.05` | Threshold on the Holm-adjusted cluster-link p-values used for loop closure (R `connect_tips`/`compute_partitions`, where it is fixed at 0.05); in (0, 1]. |
-| `nn_k` | `25` | Positive integer neighbor count used for node density and loop closure. |
+| `nn_k` | `25` | Positive integer neighbor count used for node density and loop closure. As R, node density averages the distances to the `min(nn_k, n - 1) - 1` nearest other cells of the partition. |
 | `orthogonal_proj_tip` | `False` | Bool; passed to the cell projection for cells at graph tips. |
 | `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
 | `overwrite` | `False` | Object input only: if `True`, replace an existing `uns['monocle3_graph']`; otherwise an existing key raises an error. |
@@ -2763,7 +2763,7 @@ Delegates to `sctidy.sc_sctransform.run_sctransform`.
 | --- | --- | --- |
 | `source` | — | Counts source (`'X'`, `'raw'` or `'layer:<key>'`) whose feature axis exactly matches main `var`; cannot be an output layer of the same key. |
 | `library_column` | `None` | Optional complete obs column; it must contain exactly one library (multi-layer SCTransform is not ported). |
-| `n_cells` | `5000` | Integer >= 1: number of cells sampled for step-1 model fitting (`min(n_cells, n_cells)`). |
+| `n_cells` | `5000` | Integer >= 1: number of cells sampled for step-1 model fitting (`min(n_cells, number of cells)`). |
 | `n_genes` | `2000` | Integer >= 1: number of genes sampled for step-1 fitting, or `None` for no gene subsampling. |
 | `min_cells` | `5` | Integer >= 1: genes detected in fewer cells are not modelled (NaN attributes, zero corrected counts). |
 | `variable_features_n` | `3000` | Integer >= 1: number of variable features by residual variance, or `None` to select by `variable_features_rv_th`. |
@@ -2879,7 +2879,7 @@ Delegates to `sctidy.velocity_analysis.run_velocity`.
 | `cell_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
 | `gene_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
 | `add_metrics` | `True` | Bool; compute `velocity_confidence` (with `velocity_length`, `velocity_confidence_transition`) and `velocity_pseudotime` (with `root_cells`, `end_points`) in `obs`. |
-| `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces. |
+| `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces in the returned copy (the input is never modified). A processed object that already has `X_pca`/neighbors needs `overwrite=True`; the velocity PCA and graph are computed on the retained genes and replace them in the copy. |
 | `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
 
 **Returns:** AnnData (or `sctidy_object`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, the `add_metrics` columns in `obs`, and a record in `uns['sctidy']['analyses']['velocity']`.
@@ -5024,7 +5024,7 @@ Plot data that knows its plot functions, so a figure is one chain: `prepare_umap
 | `infer_cellchat_communication` | `plot_cellchat_communication_dotplot` |
 | `tidy_cellphonedb_interactions` | `plot_cellphonedb_interactions` |
 | `run_nichenet` | `plot_nichenet_ligand_target_heatmap` |
-| `summarize_expression` | `plot_expression_summary` |
+| `summarize_expression` (without `sample_column`) | `plot_expression_summary` |
 | `summarize_composition` | `plot_composition` |
 | `summarize_pyscenic_auc` (`level='sample'` only) | `plot_pyscenic_sample_diagnostics` |
 | `learn_monocle3_graph` (DataFrame input: the graph dict) | `plot_monocle3_graph` |
@@ -7845,7 +7845,7 @@ Fits the regularised negative-binomial v2 model on a step-1 sample of cells and 
 | `data` | — | `AnnData` or `sctidy_object` with at least 3 cells. The return type matches the input. |
 | `source` | — | Counts source (`'X'`, `'raw'` or `'layer:<key>'`) whose feature axis exactly matches main `var`; cannot be an output layer of the same key. |
 | `library_column` | `None` | Optional complete obs column; it must contain exactly one library (multi-layer SCTransform is not ported). |
-| `n_cells` | `5000` | Integer >= 1: number of cells sampled for step-1 model fitting (`min(n_cells, n_cells)`). |
+| `n_cells` | `5000` | Integer >= 1: number of cells sampled for step-1 model fitting (`min(n_cells, number of cells)`). |
 | `n_genes` | `2000` | Integer >= 1: number of genes sampled for step-1 fitting, or `None` for no gene subsampling. |
 | `min_cells` | `5` | Integer >= 1: genes detected in fewer cells are not modelled (NaN attributes, zero corrected counts). |
 | `variable_features_n` | `3000` | Integer >= 1: number of variable features by residual variance, or `None` to select by `variable_features_rv_th`. |
@@ -10261,7 +10261,7 @@ Aligns a genes x samples table with sample metadata, keeps samples in the compar
 | `log_transform` | `True` | Bool; apply `log2(x+1)` (requires non-negative values; y title `log2(TPM + 1)`); `False` for already-log data (y title `Expression`). |
 | `feature_aliases` | `None` | Mapping requested symbol -> actual row ID, used when the requested symbol is absent. |
 | `point_size` | `1.0` | Non-negative jitter point size stored for plotting. |
-| `plot_n_columns` | `5` | Positive integer number of feature panels per row. |
+| `plot_n_columns` | `5` | Positive integer number of feature panels per row; `None` uses 5 (the R bulk default). |
 | `p_value_label_offset` | `0.12` | Non-negative relative offset of p-value labels above the data. |
 | `random_seed` | `42` | Non-negative 32-bit integer seed for the plot jitter. |
 | `color_values` | `None` | Mapping group -> colour covering all groups, or one colour per group in final group order; `None` uses the R default palette. |
@@ -12360,7 +12360,7 @@ prepared_plot = prepare_monocle_trajectory(coordinates_df, metadata, nodes=nodes
 plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_values=None, facet_column=None, facet_order=None, point_order=None, facet_by_color_column=True)
 ```
 
-Python counterpart of R `plot_monocle2_trajectory` on prepared DDRTree coordinates (reduced cell coordinates, principal nodes and MST edges are required). Draws MST edges, cells and numbered branch points; numeric colour columns use ggplot's default gradient, others are discrete. With `color_column='celltype'` and `facet_by_color_column`, returns a vertical stack with one highlighted panel per cell type; unlike R, stacked panels keep one colour per cell type.
+Python counterpart of R `plot_monocle2_trajectory` on prepared DDRTree coordinates (reduced cell coordinates, principal nodes and MST edges are required). Draws MST edges, cells and numbered branch points; numeric colour columns use ggplot's default gradient, others are discrete; `State` is discrete even when stored as integers (Monocle 2 keeps it as a factor). With `color_column='celltype'` and `facet_by_color_column`, returns a vertical stack with one highlighted panel per cell type; unlike R, stacked panels keep one colour per cell type.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -12554,7 +12554,7 @@ Monocle3 `cluster_cells`: exact kNN Jaccard graph, Leiden (unweighted CPM) or Lo
 compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.05)
 ```
 
-Groups clusters into partitions following Monocle3 `compute_partitions`: counts inter-cluster links in the graph, tests each observed cluster pair against a normal approximation, applies Holm correction over all K x K hypotheses, and takes connected components of the significant cluster pairs.
+Groups clusters into partitions following Monocle3 `compute_partitions`: counts inter-cluster links in the graph, tests each observed cluster pair against a normal approximation, applies Holm correction over all K x K hypotheses (entries of a cluster without inter-cluster links have p = 0, as R `pnorm_over_mat` gives), and takes connected components of the significant cluster pairs.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -12562,7 +12562,7 @@ Groups clusters into partitions following Monocle3 `compute_partitions`: counts 
 | `membership` | — | One nonmissing cluster label per vertex. |
 | `adjusted_p_value_cutoff` | `0.05` | Threshold on the Holm-adjusted link p-value (R `p.adjust` default, monocle3 `qval_thresh`); must be in [0, 0.5). |
 
-**Returns:** dict with `partitions` (1-based partition per vertex), `cluster_levels`, `links` (DataFrame: source, target, observed, p_value, adjusted_p_value (Holm), centered_weight, significant), `total_intercluster_links`, `holm_hypotheses`, `q_value_cutoff`.
+**Returns:** dict with `partitions` (1-based partition per vertex), `cluster_levels`, `links` (DataFrame: source, target, observed, p_value, adjusted_p_value (Holm), centered_weight, significant), `total_intercluster_links`, `holm_hypotheses`, `adjusted_p_value_cutoff`.
 
 **Example:**
 
@@ -12700,10 +12700,10 @@ mapped = map_umap_to_monocle3(adata, 'seurat_umap.csv')
 #### `learn_monocle3_graph`
 
 ```python
-learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
+learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
 ```
 
-Learns one SimplePPT principal graph per partition (k-means medoid initialization, optional loop closure and branch pruning), then projects every cell onto the graph. Labels are explicit, not inferred; exact Euclidean neighbors are used. Projection is not exact arc-length pseudotime, and the function is not an R CellDataSet wrapper or numerical oracle.
+Learns one SimplePPT principal graph per partition (k-means medoid initialization, optional loop closure and branch pruning), then projects every cell onto the graph. Labels are explicit, not inferred; exact Euclidean neighbors are used. Projection is not exact arc-length pseudotime, and the function is not an R CellDataSet wrapper or numerical oracle. Defaults follow R `learn_graph` 1.4.27 (`maxiter` 10, at most `n - 1` centers per partition); k-means uses scikit-learn Lloyd from the same evenly spaced starts, where R `stats::kmeans` uses Hartigan-Wong, so the initial medoids can differ.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -12711,19 +12711,19 @@ Learns one SimplePPT principal graph per partition (k-means medoid initializatio
 | `reduction` | `None` | Required for object input: lowercase reduction name (e.g. `'umap'`, `'monocle3_umap'`; storage `obsm['X_<reduction>']`). Must be `None` for DataFrame input. |
 | `partitions` | `None` | Partition label per cell (Series aligned to the cells or a sequence), or an `obs` column name for object input; `None` means a single partition. Missing labels are rejected. |
 | `clusters` | `None` | Cluster label per cell, same forms as `partitions`; used to set the default number of centers. `None` means one cluster. |
-| `n_centers` | `None` | Positive integer number of principal nodes per partition (capped at the partition size). `None` uses `round(n_clusters_in_partition * 15 * log10(n))`, bounded to [1, n - 1]. |
+| `n_centers` | `None` | Positive integer number of principal nodes per partition (capped at `n - 1`, as R). `None` uses `round(n_clusters_in_partition * 15 * log10(n))`, bounded to [1, n - 1]. |
 | `random_seed` | `2016` | Nonnegative integer seed for k-means initialization. |
-| `max_iter` | `100` | Maximum SimplePPT iterations per partition. |
+| `max_iter` | `10` | Maximum SimplePPT iterations per partition (R `learn_graph_control$maxiter` default 10). |
 | `tolerance` | `1e-05` | SimplePPT convergence tolerance. |
 | `gamma` | `0.5` | SimplePPT regularization weight. |
 | `sigma` | `0.01` | SimplePPT bandwidth. |
 | `close_loop` | `True` | Bool; add loop edges between tips that pass both the Holm-adjusted link test and the geometric criteria. Only principal nodes with cells enter the link test; membership is the final principal node and neighbors are exact (documented deviations from R). |
-| `prune_graph` | `True` | Bool; prune short branches of the principal graph. |
+| `prune_graph` | `True` | Bool; prune the principal graph as R `prune_tree`: side branches whose diameter + 1 is below `minimal_branch_len` and loop-closure edges spanning fewer than `minimal_branch_len` tree steps are removed. |
 | `minimal_branch_len` | `10` | Positive integer minimal branch length kept when pruning. |
 | `euclidean_distance_ratio` | `1.0` | Positive geometric threshold (Euclidean) for loop closure. |
 | `geodesic_distance_ratio` | `1 / 3` | Positive geometric threshold (geodesic) for loop closure. |
 | `adjusted_p_value_cutoff` | `0.05` | Threshold on the Holm-adjusted cluster-link p-values used for loop closure (R `connect_tips`/`compute_partitions`, where it is fixed at 0.05); in (0, 1]. |
-| `nn_k` | `25` | Positive integer neighbor count used for node density and loop closure. |
+| `nn_k` | `25` | Positive integer neighbor count used for node density and loop closure. As R, node density averages the distances to the `min(nn_k, n - 1) - 1` nearest other cells of the partition. |
 | `orthogonal_proj_tip` | `False` | Bool; passed to the cell projection for cells at graph tips. |
 | `inplace` | `False` | Object input only: if `True`, edit and return the input; otherwise work on a copy. |
 | `overwrite` | `False` | Object input only: if `True`, replace an existing `uns['monocle3_graph']`; otherwise an existing key raises an error. |
@@ -12825,7 +12825,7 @@ full_fit = fit_monocle3_models(adata, '~ Pseudotime + C(sample)', source='layer:
 get_monocle3_coefficient_table(result)
 ```
 
-Builds per-gene, per-coefficient Wald tests from a `fit_monocle3_models` result: Wald t for Gaussian and quasipoisson, Wald z otherwise. BH-adjusted p-values (`fdr`) are computed across valid genes separately per component and term; the dispersion `alpha` row has no test (statistic/p NA).
+Builds per-gene, per-coefficient Wald tests from a `fit_monocle3_models` result: Wald t for Gaussian and quasipoisson, Wald z otherwise. BH-adjusted p-values (`fdr`) are computed across valid genes separately per component and term (R `coefficient_table` uses the `p.adjust` default, Holm; scTidy reports BH); the dispersion `alpha` row has no test (statistic/p NA).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -12867,7 +12867,7 @@ fit_evaluation = evaluate_monocle3_fits(full_fit)
 compare_monocle3_models(full, reduced)
 ```
 
-Compares nested fits gene by gene: F test for quasipoisson and Gaussian, chi-square LRT otherwise. Requires the same family and NB size, identical cells, order, responses, total offsets and (zero-inflated) inflation design, and a strictly nested reduced design; BH is over valid genes.
+Compares nested fits gene by gene: F test for quasipoisson and Gaussian, chi-square LRT otherwise. Requires the same family and NB size, identical cells, order, responses, total offsets and (zero-inflated) inflation design, and a strictly nested reduced design; BH is over valid genes (R `compare_models` uses the `p.adjust` default, Holm; scTidy reports BH `fdr`, see API_PARAMETER_DECISIONS).
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -13039,7 +13039,7 @@ Aggregates normalized expression into a gene-group by cell-group matrix with spa
 | `cell_groups` | — | Unique cell-ID-indexed Series of group labels (no NA, all IDs in `obs_names`); may be a subset of cells. |
 | `source` | — | Finite nonnegative counts, `'X'` or `'layer:<key>'` (`raw` unsupported). |
 | `size_factor_column` | `'monocle3_size_factor'` | `obs` column of positive size factors (unused for `normalization_method='none'`). |
-| `normalization_method` | `'log'` | `'log'` (`log2(count/SF + pseudocount)`), `'size_only'` (count/SF) or `'none'`. |
+| `normalization_method` | `'log'` | `'log'` (`log10(count/SF + pseudocount)`, as R `normalized_counts`), `'size_only'` (count/SF) or `'none'`. |
 | `pseudocount` | `1.0` | Positive pseudocount for `'log'`; implicit zeros are included analytically. |
 | `gene_agg_fun` | `'sum'` | Aggregation over genes in a group: `'sum'` or `'mean'`. |
 | `cell_agg_fun` | `'mean'` | Aggregation over cells in a group: `'sum'` or `'mean'`. |
@@ -13587,7 +13587,7 @@ With `velocity_data`, the splice counts are first attached by `prepare_velocity_
 | `cell_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
 | `gene_policy` | `'exact'` | Passed to `prepare_velocity_input` (`'exact'` or `'intersection'`); only with `velocity_data`. |
 | `add_metrics` | `True` | Bool; compute `velocity_confidence` (with `velocity_length`, `velocity_confidence_transition`) and `velocity_pseudotime` (with `root_cells`, `end_points`) in `obs`. |
-| `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces. |
+| `overwrite` | `False` | Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces in the returned copy (the input is never modified). A processed object that already has `X_pca`/neighbors needs `overwrite=True`; the velocity PCA and graph are computed on the retained genes and replace them in the copy. |
 | `inplace` | `False` | Must be `False`; `True` raises an error (copy-only). |
 
 **Returns:** AnnData (or `sctidy_object`) restricted to the retained genes, with log1p X, layers `Ms`, `Mu`, `velocity`, `variance_velocity`, normalized `spliced`/`unspliced` and raw `spliced_counts`/`unspliced_counts`, `obsm['X_pca']`, neighbors graphs, `uns['velocity_graph']`, the `add_metrics` columns in `obs`, and a record in `uns['sctidy']['analyses']['velocity']`.
@@ -13596,7 +13596,7 @@ With `velocity_data`, the splice counts are first attached by `prepare_velocity_
 
 ```python
 from sctidy.velocity_analysis import run_velocity
-velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts')
+velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts', overwrite=True)
 ```
 
 #### `prepare_velocity_input`
@@ -14035,7 +14035,7 @@ Builds TF co-expression modules from a GRN adjacency table (native `modules_from
 | `motif_annotations_path` | — | Path to an existing local motif annotation table (tab-separated, read by the native loader). |
 | `expression_scale` | — | Required declaration: `'counts'` (integer values required) or `'normalized'` (includes nonnegative log1p). No transformation is applied; correlation signs depend on the scale. |
 | `rank_threshold` | `5000` | Positive integer rank cutoff for recovery curves; must be valid for each database (it is never shrunk). |
-| `auc_threshold` | `0.01` | Fraction in `(0, 1]` of the ranking used to compute motif AUCs. |
+| `auc_threshold` | `0.01` | Fraction in `(0, 1]` of the ranking used to compute motif AUCs. `0.01`, `min_genes=5` and `mask_dropouts=True` are the values of the reference script `pyscenic_process.py` (`pyscenic ctx --auc_threshold 0.01 --min_genes 5 --mask_dropouts`); the pySCENIC CLI defaults are `0.05`, `20` and `False`. |
 | `nes_threshold` | `3.0` | Positive normalised enrichment score; motifs with NES at or above it are kept. |
 | `min_genes` | `5` | Positive integer minimum module size (counted after the TF itself is added to the module). |
 | `thresholds` | `(0.75, 0.9)` | Nonempty sequence of unique values in `(0, 1)`; importance quantiles used to form modules of targets above each quantile. |
@@ -15078,7 +15078,7 @@ Computes CellChat communication probabilities for every source-target group pair
 | `hill_n` | `1` | Positive Hill coefficient. |
 | `threshold` | `0.05` | P-value threshold in [0, 1]. `significant` and the network use `pvalue < threshold`; pathway aggregation uses `pvalue <= threshold`. |
 | `memory_budget_mb` | `512` | Positive budget for planned allocations. Exceeding it raises `MemoryError`. This is a conservative check, not an RSS limit. |
-| `population_size` | `True` | Strict bool. `True` (the R default) multiplies scores by the source and target cell fractions; `False` leaves them unweighted. |
+| `population_size` | `True` | Strict bool. `True` (the default of the reference script `run_cellchat.R`; CellChat's own `computeCommunProb(population.size=)` default is `FALSE`) multiplies scores by the source and target cell fractions; `False` leaves them unweighted. |
 | `min_cells_per_group` | `None` | `None` or a positive integer. Groups whose `n_cells` is less than or equal to this value get probability 0. |
 
 **Returns:** `sctidy_plot_dict` (see `sctidy.plot_data`; draw with `.plot_cellchat_communication_dotplot()`) with keys `interactions` (one row per source, target and interaction: `interaction_id`, `source`, `target`, `pathway_name`, `prob`, `p_value`, `significant`), `pathways` (summed `prob` of interactions with `p_value <= threshold` per source, target and pathway, full grid with zeros), `network` (`count` and summed `prob` `weight` of significant interactions per source-target pair, full grid), `group_sizes` (`group`, `n_cells`) and `provenance` (CellChat source commit and the call parameters).
@@ -15229,12 +15229,7 @@ Runs the CellPhoneDB cell-label permutation test against an explicit local datab
 | `random_seed` | `42` | Integer seed in [0, 2**32 - 1] used for the permutations. The global NumPy RNG state is restored afterwards. |
 | `memory_budget_mb` | `None` | Optional positive budget in MiB. It is compared against a lower bound of `cells × genes × max(itemsize, 4)` for one dense matrix, and exceeding it raises `MemoryError`. This is not a peak-RSS limit. `None` means no check. |
 
-**Returns:** `dict` with every native table returned by the backend, such as `means`, `pvalues`, `significant_means`, `deconvoluted`, `deconvoluted_percents` and the two `CellSign_*` keys. It also contains four support tables:
-
-- `group_sizes`
-- `id_mapping`
-- `gene_coverage`
-- `provenance`
+**Returns:** `dict` with every native table returned by the backend, such as `means`, `pvalues`, `significant_means`, `deconvoluted`, `deconvoluted_percents` and the two `CellSign_*` keys. It also contains four support tables: `group_sizes`, `id_mapping`, `gene_coverage` and `provenance`.
 
 **Example:**
 
@@ -15616,7 +15611,7 @@ Runs RCTD separately on several spatial slices that share one single-cell refere
 | `library_column` | — | Spatial `obs` column identifying libraries; must be complete in every slice. |
 | `units` | — | Nonblank string describing coordinate units; recorded in every `fit`. |
 | `libraries` | `None` | Mapping of slice name -> nonmissing scalar library, or `None` when each slice holds exactly one library value. Other libraries are never pooled. |
-| `genes` | `None` | Optional exact gene IDs intersected with the genes shared by all slices; the intersection follows `genes` order, as R `intersect(genes, shared)`. |
+| `genes` | `None` | Optional exact gene IDs intersected with the genes shared by all slices; the intersection follows `genes` order, as R `intersect(genes, shared)`. The shared genes are then restricted to those in `reference_source`, as R `build_rctd_reference` does. |
 | `random_seed` | `42` | Integer seed passed to every slice, so each result equals a standalone call. |
 | `**kwargs` | — | Further `run_rctd` arguments such as `mode`, `return_type`, thresholds or `metadata_prefix`; `library`, `genes` and `random_seed` are set by the wrapper. |
 
@@ -16672,7 +16667,7 @@ One-sided hypergeometric over-representation test of a query gene list against l
 | `gene_sets` | — | Mapping `{term: genes}` or a local GMT file path. |
 | `background` | — | Nonempty iterable of universe gene ID strings; gene sets are intersected with it. |
 | `min_gene_set_size` | `10` | Positive integer minimum in-background gene-set size (inclusive). |
-| `max_gene_set_size` | `500` | Integer >= `min_gene_set_size`, maximum in-background gene-set size (inclusive). |
+| `max_gene_set_size` | `500` | Integer >= `min_gene_set_size` or `math.inf`, maximum in-background gene-set size (inclusive). |
 
 **Returns:** DataFrame with `term_id`, `overlap`, `query_size`, `gene_set_size`, `background_size`, `p_value`, `fdr`, `genes` (tuple of matched query genes).
 
@@ -16805,7 +16800,7 @@ Sorts the ranking decreasingly (stable; warns on ties), keeps gene sets whose ov
 | `ranking` | — | pandas Series of finite real scores indexed by unique, nonblank string gene IDs; at least two genes and one nonzero score. |
 | `gene_sets` | — | Mapping of term to gene IDs, or a local GMT file path. |
 | `min_gene_set_size` | `15` | Positive integer minimum number of gene-set genes present in the ranking. |
-| `max_gene_set_size` | `500` | Integer maximum number of gene-set genes present in the ranking (>= `min_gene_set_size`). |
+| `max_gene_set_size` | `500` | Integer maximum number of gene-set genes present in the ranking (>= `min_gene_set_size`), or `math.inf`. |
 | `n_permutations` | `1000` | Positive integer number of GSEApy permutations. |
 | `weight` | `1.0` | Finite nonnegative exponent applied to absolute ranking scores (GSEApy `weight`). |
 | `random_seed` | `42` | Integer in [0, 2**64 - 1] passed to GSEApy as `seed`. |
@@ -16898,14 +16893,14 @@ Runs GSVA (not ssGSEA) on a genes-by-samples DataFrame with exact, case-sensitiv
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `expression` | — | Genes-by-samples DataFrame with nonblank string IDs, at least two genes and two samples, and finite nonnegative values. |
+| `expression` | — | Genes-by-samples DataFrame with nonblank string IDs, at least two genes and two samples, and finite values (nonnegative integer counts for `kcdf='Poisson'`). |
 | `gene_sets` | — | Mapping of term to gene IDs, or a local GMT file path. Size bounds apply after intersecting with the expression genes; terms covering the whole background are excluded. |
 | `kcdf` | `'Gaussian'` | `'Gaussian'` for continuous/log expression, or `'Poisson'` for nonnegative integer counts. |
 | `weight` | `1.0` | Finite nonnegative rank weight passed to the backend; it is bounded so that the rank-power sums stay within float64 range. |
 | `mx_diff` | `True` | Bool passed to GSEApy GSVA `mx_diff`. |
 | `abs_rnk` | `False` | Bool passed to GSEApy GSVA `abs_rnk`. |
-| `min_gene_set_size` | `15` | Positive integer minimum gene-set size after intersection. |
-| `max_gene_set_size` | `1000` | Integer maximum gene-set size after intersection (>= `min_gene_set_size`). |
+| `min_gene_set_size` | `15` | Positive integer minimum gene-set size after intersection (GSEApy default; R `run_gsva.R` and GSVA `gsvaParam` use 1). |
+| `max_gene_set_size` | `1000` | Integer maximum gene-set size after intersection (>= `min_gene_set_size`), or `math.inf` (GSEApy default 1000; R `run_gsva.R` and GSVA `gsvaParam` use `Inf`). |
 | `random_seed` | `42` | Integer in [0, 2**64 - 1] passed to GSEApy as `seed`. |
 | `n_jobs` | `1` | Only 1 is supported in this release. |
 | `duplicate_genes` | `'error'` | `'error'` rejects duplicate gene IDs; `'first'` keeps the first row per ID with a warning, as R `run_gsva.R` does. |

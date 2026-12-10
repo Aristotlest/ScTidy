@@ -61,8 +61,14 @@ class GsvaAnalysisTests(unittest.TestCase):
             run_gsva(self.expression, gene_sets={"full": list(self.expression.index)}, min_gene_set_size=2)
         with self.assertRaises(ValueError):
             run_gsva(self.expression, gene_sets={"outside": ["x", "y"]}, min_gene_set_size=2)
-        with self.assertRaises(ValueError):
-            run_gsva(self.expression.assign(s1=[-1, 2, 3, 4, 5, 6]), gene_sets=self.sets, min_gene_set_size=2)
+        with self.assertRaisesRegex(ValueError, "Poisson kcdf requires nonnegative integer counts"):
+            run_gsva(self.expression.assign(s1=[-1, 2, 3, 4, 5, 6]), gene_sets=self.sets, kcdf="Poisson",
+                     min_gene_set_size=2)
+        # Gaussian accepts negative values (as R GSVA) and numpy / infinite size bounds.
+        shifted = self.expression.astype(float) - 3
+        pd.testing.assert_frame_equal(
+            run_gsva(shifted, gene_sets=self.sets, min_gene_set_size=np.int64(2), max_gene_set_size=float("inf")),
+            run_gsva(shifted, gene_sets=self.sets, min_gene_set_size=2, max_gene_set_size=4))
         with self.assertRaises(ValueError):
             run_gsva(self.expression.astype(float) / 2, gene_sets=self.sets, kcdf="Poisson", min_gene_set_size=2)
 

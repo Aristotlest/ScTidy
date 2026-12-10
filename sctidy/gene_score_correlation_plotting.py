@@ -72,9 +72,9 @@ def plot_gene_score_correlation(result, *, sample_level=False, plot_n_columns=No
     statistic = 'correlation' if method == 'spearman' else 'r_squared'
     prefix = 'rho' if method == 'spearman' else 'R²'
     def number(value):
-        return 'nan' if pd.isna(value) else f'{value:.3f}'
+        return 'NA' if pd.isna(value) else f'{value:.3f}'        # R formatC / is.na -> "NA"
     labels['text'] = [f'{prefix} = {number(value)}\n' +
-                      ('p = nan' if pd.isna(p) else 'p < 0.001' if p < .001 else f'p = {p:.3f}')
+                      ('p = NA' if pd.isna(p) else 'p < 0.001' if p < .001 else f'p = {p:.3f}')
                       for value, p in zip(labels[statistic], labels['p_value'])]
     labels['x'] = -np.inf
     labels['y'] = np.inf

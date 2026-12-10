@@ -160,13 +160,14 @@ def run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biolog
         res = {k: np.asarray(v, dtype=float).copy() for k, v in fit['results'].items()}
         # Character contrast (contrastAllZeroCharacter): genes whose A and B samples are all zero
         # get LFC 0, stat 0, p 1; numeric contrasts that use the reference level skip this.
+        # results() runs cleanContrast before the Cook filter, so Cook outliers among them keep
+        # LFC 0 and stat 0 with p NA.
         in_pair = np.isin(labels, [up, down])
-        zero = (a[:, in_pair].sum(axis=1) == 0) & ~fit['genes']['all_zero'] \
-            & ~fit['genes']['cooks_outlier']
+        zero = (a[:, in_pair].sum(axis=1) == 0) & ~fit['genes']['all_zero']
         if zero.any():
             res['log2FoldChange'][zero] = 0.0
             res['stat'][zero] = 0.0
-            res['pvalue'][zero] = 1.0
+            res['pvalue'][zero & ~fit['genes']['cooks_outlier']] = 1.0
             res['padj'] = _pvalue_adjustment(res['baseMean'], res['pvalue'], p_value_cutoff)[0]
         table = pd.DataFrame({'gene_id': counts.index.astype(str)})
         for column, key in _COLUMNS.items():

@@ -141,7 +141,7 @@ def test_aggregation_sparse_and_support():
     gg = pd.Series(np.repeat(['m1', 'm2'], 12), index=a.var_names)
     cg = pd.Series(np.repeat(['c1', 'c2'], 40), index=a.obs_names)
     out = aggregate_monocle3_gene_expression(a, gg, cg, source='layer:counts', pseudocount=.3, scale_agg_values=False)
-    y = np.log2(a.layers['counts'].toarray()/a.obs.monocle3_size_factor.to_numpy()[:, None]+.3)
+    y = np.log10(a.layers['counts'].toarray()/a.obs.monocle3_size_factor.to_numpy()[:, None]+.3)
     expected = np.array([[y[:40, :12].sum(axis=1).mean(), y[40:, :12].sum(axis=1).mean()],
                          [y[:40, 12:].sum(axis=1).mean(), y[40:, 12:].sum(axis=1).mean()]])
     np.testing.assert_allclose(out['expression'], expected)
@@ -151,6 +151,27 @@ def test_aggregation_sparse_and_support():
     bad = pd.concat([gg, gg.iloc[:1]])
     with pytest.raises(ValueError):
         aggregate_monocle3_gene_expression(a, bad, cg, source='layer:counts')
+
+
+def test_aggregate_matches_r_aggregate_gene_expression():
+    # Reference: monocle3 1.4.27 aggregate_gene_expression(cds, ..., scale_agg_values = FALSE)
+    # (normalized_counts: log10(count / Size_Factor + 1)); same Poisson(1.5) 30 x 8 counts.
+    import scipy.sparse as sp
+    import anndata as ad
+    x = np.random.default_rng(3).poisson(1.5, (30, 8)).astype(float)
+    a = ad.AnnData(sp.csr_matrix(x))
+    a.obs_names = [f'c{i}' for i in range(30)]
+    a.var_names = [f'g{i}' for i in range(8)]
+    a.layers['counts'] = a.X.copy()
+    sf = x.sum(1)
+    a.obs['monocle3_size_factor'] = sf/np.exp(np.mean(np.log(sf)))
+    gg = pd.Series(['m1']*3 + ['m2']*3 + ['m3']*2, index=a.var_names)
+    cg = pd.Series(np.repeat(['A', 'B', 'C'], 10), index=a.obs_names)
+    out = aggregate_monocle3_gene_expression(a, gg, cg, source='layer:counts', scale_agg_values=False)
+    r = [[1.041432152471, 1.146641202724, 0.779710640638],
+         [1.037771617309, 0.928836230131, 1.128488372084],
+         [0.640662199189, 0.594565447232, 0.644137769822]]
+    np.testing.assert_allclose(out['expression'].loc[['m1', 'm2', 'm3'], ['A', 'B', 'C']], r, rtol=1e-10)
 
 
 def test_linear_end_to_end():

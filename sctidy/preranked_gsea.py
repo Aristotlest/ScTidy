@@ -8,7 +8,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from sctidy.overrepresentation import _gene_sets
+from sctidy.overrepresentation import _gene_sets, _size_bounds
 from sctidy._threads import SKIP_PACKAGE_FRAMES, require_single_thread, single_threaded
 from sctidy._checks import _positive_python_int as _positive_int  # noqa: F401  (shared helper)
 
@@ -45,7 +45,8 @@ def run_preranked_gsea(
     min_gene_set_size : default 15
         Positive integer minimum number of gene-set genes present in the ranking.
     max_gene_set_size : default 500
-        Integer maximum number of gene-set genes present in the ranking (>= ``min_gene_set_size``).
+        Integer maximum number of gene-set genes present in the ranking (>= ``min_gene_set_size``),
+        or ``math.inf``.
     n_permutations : default 1000
         Positive integer number of GSEApy permutations.
     weight : default 1.0
@@ -86,9 +87,7 @@ def run_preranked_gsea(
         raise ValueError("ranking values must be finite after float64 conversion.")
     if not values.any():
         raise ValueError("ranking must contain at least one nonzero score.")
-    _positive_int(min_gene_set_size, "min_gene_set_size")
-    if isinstance(max_gene_set_size, bool) or not isinstance(max_gene_set_size, int) or max_gene_set_size < min_gene_set_size:
-        raise ValueError("max_gene_set_size must be an integer >= min_gene_set_size.")
+    min_gene_set_size, max_gene_set_size = _size_bounds(min_gene_set_size, max_gene_set_size)
     _positive_int(n_permutations, "n_permutations")
     n_jobs = require_single_thread(n_jobs, "n_jobs")
     if isinstance(weight, bool) or not isinstance(weight, numbers.Real) or not math.isfinite(weight) or weight < 0:
@@ -130,7 +129,7 @@ def run_preranked_gsea(
         rnk=ordered.astype("float64"),
         gene_sets=eligible,
         min_size=min_gene_set_size,
-        max_size=max_gene_set_size,
+        max_size=max(map(len, eligible.values())),     # sets are filtered above; finite for the backend
         permutation_num=n_permutations,
         weight=weight,
         method="permutation",

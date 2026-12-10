@@ -105,6 +105,30 @@ sctidy_out("r", s)''', {'expr': _r_table(table)}))
     _oracle.compare('ES', got.to_numpy(), want.to_numpy(float), rtol=0, atol=1e-12)
 
 
+def test_run_gsva_r_defaults_negative_gaussian_and_gmt_layout(tmp_path):
+    # run_gsva.R defaults (min 1, max Inf), centred (negative) values under the Gaussian kernel,
+    # and a GMT with trailing tabs, empty fields and blank lines read by clusterProfiler::read.gmt.
+    import math
+    genes, samples, expr, counts, sets = _inputs()
+    values = np.log2(expr + 1)
+    values = values - values.mean(axis=1, keepdims=True)
+    assert (values < 0).any()
+    table = pd.DataFrame(values, columns=samples).assign(gene=genes)[['gene'] + samples]
+    with open(tmp_path / 'sets.gmt', 'w') as f:
+        for k, v in sets.items():
+            f.write('\t'.join([k, 'na'] + v[:2] + [''] + v[2:]) + '\t\n\n')
+    want = _pathway_frame(_run_r(tmp_path, '''stopifnot(as.character(packageVersion("GSVA")) == "3.0.0")
+d <- sctidy_in("expr")
+s <- suppressWarnings(run_gsva(d, "sets.gmt", log_transform = FALSE, verbose = FALSE))
+sctidy_out("r", s)''', {'expr': table}))
+    matrix = as_expression_matrix(table, gene_column='gene', log_transform=False)
+    res = run_gsva(matrix, gene_sets=tmp_path / 'sets.gmt', min_gene_set_size=1, max_gene_set_size=math.inf)
+    got = res.pivot(index='Term', columns='Name', values='ES').astype(float)
+    assert set(got.index) == set(want.index) == set(sets)
+    got = got.loc[want.index, want.columns]
+    _oracle.compare('ES', got.to_numpy(), want.to_numpy(float), rtol=0, atol=1e-12)
+
+
 def test_compare_gsva_scores_matches_r_limma(tmp_path):
     rng = np.random.default_rng(11)
     samples = [f's{i}' for i in range(10)]

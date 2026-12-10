@@ -560,53 +560,100 @@ def _connect_tips(
     return new_stree
 
 
+def _igraph_dfs(neighbors: list[list[int]], root: int) -> tuple[list[int], list[int | None]]:
+    """igraph ``dfs`` discovery order and fathers (neighbours taken in ascending ID order)."""
+    father: list[int | None] = [None] * len(neighbors)
+    seen = [False] * len(neighbors)
+    order, stack, cursor = [root], [root], [0] * len(neighbors)
+    seen[root] = True
+    while stack:
+        top = stack[-1]
+        adjacent = neighbors[top]
+        while cursor[top] < len(adjacent) and seen[adjacent[cursor[top]]]:
+            cursor[top] += 1
+        if cursor[top] == len(adjacent):
+            stack.pop()
+            continue
+        nxt = adjacent[cursor[top]]
+        seen[nxt] = True
+        father[nxt] = top
+        order.append(nxt)
+        stack.append(nxt)
+    return order, father
+
+
 def _prune_tree(
     stree_ori: np.ndarray,
     stree_loop: np.ndarray,
     minimal_branch_len: int,
 ) -> np.ndarray:
-    """Remove branches shorter than *minimal_branch_len* — R ``prune_tree``."""
-    if stree_ori.shape[1] < minimal_branch_len:
+    """R ``prune_tree`` (monocle3 1.4.27): drop short side branches and short loop edges.
+
+    Line-by-line port: loop edges whose tree distance is ``< minimal_branch_len`` are
+    removed and the tree paths of the others are protected; a DFS from the first leaf
+    visits every child of a vertex of degree > 2, removes that vertex's edges and deletes
+    the components holding its 2nd and 3rd neighbours (in DFS order) whose diameter + 1 is
+    ``< minimal_branch_len``. Returns ``stree_loop`` unchanged when there are fewer than
+    ``minimal_branch_len`` nodes, otherwise ``(pruned adjacency, kept node indices)``.
+    """
+    n = stree_ori.shape[1]
+    if n < minimal_branch_len:
         return stree_loop
+    ori = (np.asarray(stree_ori) != 0)
+    loop = (np.asarray(stree_loop) != 0)
+    g_ori = ig.Graph.Adjacency(ori.astype(int).tolist(), mode="undirected")
+    neighbors = [sorted(g_ori.neighbors(v)) for v in range(n)]
 
-    g_ori = ig.Graph.Adjacency((stree_ori != 0).astype(int).tolist(), mode="undirected")
-    g_loop = ig.Graph.Adjacency((stree_loop != 0).astype(int).tolist(), mode="undirected")
+    # Loop-closure edges: short ones are removed, long ones protect their tree path.
+    added = [(i, j) for i, j in zip(*np.nonzero(np.triu(loop & ~ori, 1)))]
+    keep_top: set[int] = set()
+    short: list[tuple[int, int]] = []
+    if added:
+        dist = np.asarray(g_ori.distances(source=sorted({i for i, _ in added})), dtype=float)
+        rows = {v: r for r, v in enumerate(sorted({i for i, _ in added}))}
+        for i, j in added:
+            if dist[rows[i], j] >= minimal_branch_len:
+                path = g_ori.get_shortest_paths(int(i), to=int(j))[0] if np.isfinite(dist[rows[i], j]) else []
+                keep_top.update(path)
+            else:
+                short.append((int(i), int(j)))
 
-    n = stree_ori.shape[0]
-    # Find small branches by BFS from a leaf.
-    vertex_to_delete: set[int] = set()
+    # R: which(neighborhood.size(stree_ori) == 2)[1], i.e. the first leaf; else vertex 1.
     degrees = np.asarray(g_ori.degree())
-    # Start BFS from the first vertex with degree 2 (or 0 if none).
-    candidates = np.where(degrees == 2)[0]
-    root = int(candidates[0]) if candidates.size else 0
+    leaves = np.flatnonzero(degrees == 1)
+    root = int(leaves[0]) if leaves.size else 0
+    order, father = _igraph_dfs(neighbors, root)
+    position = {v: k for k, v in enumerate(order)}
 
-    order = g_ori.bfs(root, mode="all")[0]
-    parents = {root: None}
+    def deletable(parent):
+        # Components of the 2nd and 3rd neighbours (DFS order) once parent's edges are cut.
+        ranked = sorted(neighbors[parent], key=position.__getitem__)
+        cut = g_ori.copy()
+        cut.delete_edges([(parent, v) for v in neighbors[parent]])
+        membership = cut.components().membership
+        out = []
+        for v in ranked[1:3]:
+            members = [u for u in range(n) if membership[u] == membership[v]]
+            if cut.induced_subgraph(members).diameter() + 1 < minimal_branch_len:
+                out.extend(members)
+        return out
+
+    to_delete: set[int] = set()
+    checked: set[int] = set()
     for v in order:
-        if v == root:
-            continue
-        nbr = [n for n in g_ori.neighbors(v) if n in parents]
-        parents[v] = nbr[0] if nbr else None
+        parent = father[v]
+        if parent is None or degrees[parent] <= 2 or parent in checked:
+            continue                       # each child of a parent gives the same components
+        checked.add(parent)
+        to_delete.update(deletable(parent))
+    to_delete -= keep_top
 
-    for v, parent in parents.items():
-        if parent is None:
-            continue
-        if g_ori.degree(parent) <= 2:
-            continue
-        # Consider removing the branch rooted at v.
-        temp = g_ori.copy()
-        temp.delete_edges([(parent, v)])
-        comps = temp.components()
-        v_comp = [c for c in comps if v in c][0]
-        if len(v_comp) < minimal_branch_len:
-            vertex_to_delete.update(v_comp)
-
-    keep_mask = np.ones(n, dtype=bool)
-    for v in vertex_to_delete:
-        keep_mask[v] = False
-    # Build pruned adjacency.
-    kept = np.where(keep_mask)[0]
-    pruned = stree_loop[np.ix_(kept, kept)].copy()
+    kept = np.array([v for v in range(n) if v not in to_delete], dtype=int)
+    pruned = np.asarray(stree_loop)[np.ix_(kept, kept)].copy()
+    index = {v: k for k, v in enumerate(kept)}
+    for i, j in short:
+        if i in index and j in index:
+            pruned[index[i], index[j]] = pruned[index[j], index[i]] = 0
     return pruned, kept
 
 

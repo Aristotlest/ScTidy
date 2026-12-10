@@ -238,5 +238,5 @@ def test_entirely_missing_scores_render_na_not_zero():
     assert r['correlation'].n_cells.tolist()==[0,0]
     p=plot_gene_score_correlation(r)
     fig=p.draw()
-    assert all('nan' in text.get_text() for ax in fig.axes for text in ax.texts)
+    assert all('NA' in text.get_text() and 'nan' not in text.get_text() for ax in fig.axes for text in ax.texts)
     plt.close(fig)

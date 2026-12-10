@@ -743,7 +743,7 @@ def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None
     over all features, or the CSR arrays).
 
     ``route='scanpy'`` is ``scanpy.pp.scale``: no regression, both
-    tails clipped at ``max_value`` and constant features rejected.
+    tails clipped at ``max_value`` and constant features set to 0.
     ``route='seurat'`` (the Seurat route) mirrors Seurat ``ScaleData``: optional linear
     ``vars_to_regress`` (OLS residuals with intercept; numeric obs columns as
     is, string/categorical columns treatment-coded; aliased columns dropped),

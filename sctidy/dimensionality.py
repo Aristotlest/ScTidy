@@ -725,8 +725,8 @@ def _cluster_scanpy_resolutions(data, *, neighbors_key, resolutions, cluster_met
     elif flavor == 'vtraag':
         _flavor_backend('vtraag')
         import louvain  # noqa: F401  (imported above under the shim; names it for the history)
-    working = data.copy()
-    from sctidy.single_cell import _detach_target_metadata
+    from sctidy.single_cell import _detach_target_metadata, _shared_copy
+    working = _shared_copy(data)         # the runners write obs and uns only
     _detach_target_metadata(working)
     runner = _cluster_leiden if operation == 'cluster_leiden' else _cluster_louvain
     for value, key in zip(values, keys):

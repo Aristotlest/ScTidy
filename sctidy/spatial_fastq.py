@@ -231,11 +231,12 @@ def plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, 
 
 def _run_space(plan, *, hd=False, run=False, matrix_file=None, positions_file=None, load_images=False):
     if type(run) is not bool: raise ValueError('run must be bool')
-    if not run: return plan
+    # Platform/assay agreement is checked for dry runs too.
     if (plan.get('assay') == 'visium_hd_probe') != hd:
         raise ValueError(f"platform={'visium_hd' if hd else 'visium'!r} does not match plan assay {plan.get('assay')!r}")
     if plan.get('assay') not in ('visium_hd_probe','visium_fresh_frozen'):
         raise ValueError('unsupported assay')
+    if not run: return plan
     _reject_renamed_plan_fields(plan, 'plan_visium_hd_workflow' if hd else 'plan_visium_workflow')
     p = _canonical_space(plan)
     # The canonical rebuild uses the plan's explicit n_jobs/memory_gb (manual mode),
@@ -376,7 +377,7 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
     platform : required
         Required; ``'visium'`` or ``'visium_hd'``, must match the plan's assay (never inferred).
     run : default False
-        Bool; ``False`` returns the plan unchanged.
+        Bool; ``False`` returns the plan unchanged (after the ``platform``/assay check).
     matrix_file : default None
         Matrix file passed to the validating reader.
     positions_file : default None

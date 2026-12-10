@@ -56,7 +56,8 @@ def compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=2
     nn = _neighbors(x, k, 'euclidean')
     rows = np.repeat(np.arange(len(x)), k); cols = nn.ravel()
     if neighbor_graph == 'principal_graph':
-        g = a.uns['monocle3_graph']
+        from sctidy.monocle3_trajectory import _graph_dict
+        g = _graph_dict(a.uns['monocle3_graph'])
         if not g['embedding'].index.equals(a.obs_names):
             raise ValueError('principal graph barcodes/order disagree')
         closest = g['closest_node'].loc[a.obs_names].to_numpy()

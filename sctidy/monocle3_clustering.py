@@ -32,7 +32,8 @@ def compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.
     Centered link magnitude is (observed/total - theta)/total, NOT observed/total.
     Only observed off-diagonal cluster pairs are stored. Missing pairs and
     diagonals cannot pass q<0.5: their upper-tail p >=0.5. Full K*K hypotheses
-    still count in Holm, including diagonals, both triangles and absent edges.
+    still count in Holm, including diagonals, both triangles and absent edges;
+    entries of a cluster without inter-cluster links have p = 0, as in R, and rank first.
     Storage O(cells + graph edges + observed cluster pairs), not K*K.
 
     Parameters
@@ -49,7 +50,7 @@ def compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.
     -------
     dict with ``partitions`` (1-based partition per vertex), ``cluster_levels``, ``links``
     (DataFrame: source, target, observed, p_value, adjusted_p_value (Holm), centered_weight,
-    significant), ``total_intercluster_links``, ``holm_hypotheses``, ``q_value_cutoff``.
+    significant), ``total_intercluster_links``, ``holm_hypotheses``, ``adjusted_p_value_cutoff``.
 
     Examples
     --------
@@ -79,10 +80,15 @@ def compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.
             p = norm.sf(centered/np.sqrt(variance))
         p = np.where(variance == 0, np.where(centered > 0, 0., 1.), p)
         p = np.nan_to_num(p, nan=0.)
-        # All unrepresented p-values >= 0.5; only smaller ones can pass.
+        # R pnorm_over_mat gives p = 0 where the null variance is 0 and the centred value is 0:
+        # every K x K entry in the row or column of a cluster without inter-cluster links.
+        # They add no edge (zero weight) but come first in Holm, lowering the multiplier of
+        # every other entry. All other unrepresented p-values are >= 0.5; only smaller ones pass.
+        isolated = int(np.count_nonzero(degrees == 0))
+        n_zero = k*k - (k-isolated)**2
         q = np.ones(len(p)); eligible = np.flatnonzero(p < .5)
         order = eligible[np.argsort(p[eligible], kind='stable')]
-        q[order] = np.minimum(1., np.maximum.accumulate(p[order]*(k*k-np.arange(len(order)))))
+        q[order] = np.minimum(1., np.maximum.accumulate(p[order]*(k*k-n_zero-np.arange(len(order)))))
         magnitude = centered/total
     else:
         p = q = magnitude = np.empty(0)

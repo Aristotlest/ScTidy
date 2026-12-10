@@ -15,7 +15,7 @@ from sctidy import dimensionality as _dim
 from sctidy import scanpy_workflow as _prep
 from sctidy.sc_integration import _copy_uns, _mapping, run_harmony as _harmony
 from sctidy.sc_clustering import _name
-from sctidy.single_cell import subset, _writable
+from sctidy.single_cell import subset, _shared_copy, _writable
 from sctidy._threads import single_threaded
 
 
@@ -46,7 +46,7 @@ def _selection(data, groupby, groups):
     from sctidy.sc_tidy_object import sctidy_object
     wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
-    _writable(a, True)
+    _writable(a, True)          # validation only; find_subclusters checks inplace writes itself
     root = _mapping(a.uns.get('sctidy', {}), 'sctidy')
     for name in ('defaults', 'reductions', 'sources', 'dimensionality', 'subcluster'):
         _mapping(root.get(name, {}), name)
@@ -175,7 +175,7 @@ def find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_
     a, ids, wrapped = _selection(data, groupby, groups)
     _prep._bool(overwrite, 'overwrite'); _prep._bool(inplace, 'inplace')
     if inplace:
-        _writable(a, True)
+        _writable(a, False)     # inplace=True on a view or backed object is rejected
     resolved = _dim._route(_workflow.route(a, route), 'find_subclusters')
     if resolved == 'seurat':
         cluster_method, leiden_method = _workflow.seurat_clustering(a, cluster_method, leiden_method)
@@ -238,7 +238,7 @@ def find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_
         columns[key] = pd.Categorical(values, categories=list(dict.fromkeys(categories)))
         records[key] = {**dict(child_records.get(key, {})),
                         'subcluster_of': {'groupby': groupby, 'groups': list(groups)}}
-    out = a if inplace else _detach(a.copy())
+    out = a if inplace else _detach(_shared_copy(a))     # only obs/uns are written
     for key, value in columns.items():
         out.obs[key] = value
     root = record_cluster_columns(out.uns.get('sctidy', {}), records)

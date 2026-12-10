@@ -66,7 +66,7 @@
     {
       "path": "_vendor/limma/decide_tests.py",
       "original_sha256": "298e69ab76efd626fddea2853a7c7f5155316a2235f6e4f41b6de94bdde261a9",
-      "current_sha256": "b0873f37311ad1c8fe7e1ad3bd7b7abec4fef534df02456e0d54048dcc910fa3",
+      "current_sha256": "072999e9f55da85dc13de3d73f4b950f3e5785db671031642d33c30d2228373e",
       "symbols": [
         "classify_tests_f",
         "_as_results"
@@ -145,7 +145,7 @@
     {
       "path": "_vendor/limma/squeeze_var.py",
       "original_sha256": "10ffc146a70c71cf0bfdf6bf605e8fa96983d2127a9fe3eca35e4a6a2ac00399",
-      "current_sha256": "78f36ac5a11379e3ebcfce3f40a7487b95df3dd09697818bfb9550b3a4da950d",
+      "current_sha256": "f5b71d218e8f759e1a25add5d7b86bc71007862e824806e296a7248f9284c882",
       "symbols": [
         "line:48",
         "line:50",
@@ -246,7 +246,7 @@
   "production_task": "sctidy-limma-vendor-production-20261108a",
   "prototype_root": "external temporary prototype directory (build-time artefact, not shipped)",
   "production_additional_files": {
-    "NOTICE": "876f7682f4a32ef5a798093b30dc28e26c3096b17aed28052f6e9bf870ffef06",
+    "NOTICE": "9be72f742bc137e29e6e4550abd5f6c0e5f5b17ddb7e1c87fe89ace47206fde6",
     "__init__.py": "85b2aadeea2b323e43f06711a255d84675339d978493b03a5deefbfb3d9cd6fe",
     "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
   }

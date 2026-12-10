@@ -158,6 +158,21 @@ def _id_list(values, name: str, *, allow_empty: bool = False) -> list[str]:
     return list(dict.fromkeys(result))
 
 
+def _size_bounds(minimum, maximum) -> tuple[int, int | float]:
+    """Validated (min, max) gene-set size bounds; integers (numpy too), ``max`` may be ``inf``."""
+    import math
+    import numbers
+    import numpy as np
+
+    if isinstance(minimum, (bool, np.bool_)) or not isinstance(minimum, numbers.Integral) or minimum < 1:
+        raise ValueError("min_gene_set_size must be a positive integer.")
+    infinite = isinstance(maximum, numbers.Real) and not isinstance(maximum, (bool, np.bool_)) and maximum == math.inf
+    if not infinite and (isinstance(maximum, (bool, np.bool_)) or not isinstance(maximum, numbers.Integral)
+                         or maximum < minimum):
+        raise ValueError("max_gene_set_size must be an integer >= min_gene_set_size, or math.inf.")
+    return int(minimum), (math.inf if infinite else int(maximum))
+
+
 def _gene_sets(value) -> dict[str, list[str]]:
     if isinstance(value, Mapping):
         entries = value.items()
@@ -166,9 +181,13 @@ def _gene_sets(value) -> dict[str, list[str]]:
         parsed = {}
         with path.open(encoding="utf-8") as handle:
             for line_number, line in enumerate(handle, 1):
+                if not line.strip():
+                    continue                            # blank line
+                # Empty fields (trailing or doubled tabs) are not gene IDs.
                 fields = line.rstrip("\r\n").split("\t")
-                if len(fields) < 3:
-                    raise ValueError(f"GMT line {line_number} must contain term, description, and genes.")
+                fields = fields[:2] + [gene for gene in fields[2:] if gene.strip()]
+                if len(fields) < 2:                    # a term without genes is kept empty, as read.gmt
+                    raise ValueError(f"GMT line {line_number} must contain term and description fields.")
                 term = fields[0]
                 if term in parsed:
                     raise ValueError(f"Duplicate gene-set term in GMT: {term!r}.")
@@ -215,7 +234,8 @@ def enrich_gene_sets(
     min_gene_set_size : default 10
         Positive integer minimum in-background gene-set size (inclusive).
     max_gene_set_size : default 500
-        Integer >= ``min_gene_set_size``, maximum in-background gene-set size (inclusive).
+        Integer >= ``min_gene_set_size`` or ``math.inf``, maximum in-background gene-set size
+        (inclusive).
 
     Returns
     -------
@@ -233,10 +253,7 @@ def enrich_gene_sets(
     outside = [gene for gene in query if gene not in universe_set]
     if outside:
         raise ValueError(f"gene_list contains IDs outside background: {outside[:5]!r}.")
-    if isinstance(min_gene_set_size, bool) or not isinstance(min_gene_set_size, int) or min_gene_set_size < 1:
-        raise ValueError("min_gene_set_size must be a positive integer.")
-    if isinstance(max_gene_set_size, bool) or not isinstance(max_gene_set_size, int) or max_gene_set_size < min_gene_set_size:
-        raise ValueError("max_gene_set_size must be an integer >= min_gene_set_size.")
+    min_gene_set_size, max_gene_set_size = _size_bounds(min_gene_set_size, max_gene_set_size)
 
     sets = _gene_sets(gene_sets)
     eligible = {}

@@ -111,7 +111,7 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source
     """Sparse module x group aggregation, returning named native tables.
 
     Groups are unique ID-indexed Series; explicit subsets allowed, no aliases.
-    log uses log2(count/SF+pseudocount); implicit zeros are analytically included
+    log uses log10(count/SF+pseudocount) (R normalized_counts); implicit zeros are analytically included
     for arbitrary positive pseudocount. Scaling is row sample z-score across
     cell groups, clipped to the stated limits; constant rows become NA.
     Only final module x group result is densified under an explicit budget.
@@ -132,7 +132,8 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source
     size_factor_column : default 'monocle3_size_factor'
         ``obs`` column of positive size factors (unused for ``normalization_method='none'``).
     normalization_method : default 'log'
-        ``'log'`` (``log2(count/SF + pseudocount)``), ``'size_only'`` (count/SF) or ``'none'``.
+        ``'log'`` (``log10(count/SF + pseudocount)``, as R ``normalized_counts``), ``'size_only'``
+        (count/SF) or ``'none'``.
     pseudocount : default 1.0
         Positive pseudocount for ``'log'``; implicit zeros are included analytically.
     gene_agg_fun : default 'sum'
@@ -182,8 +183,8 @@ def aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source
         x = (sparse.diags(1/sf)@x).tocsr()
     baseline = 0.
     if normalization_method == 'log':
-        baseline = np.log2(pseudocount)
-        x.data = np.log2(x.data+pseudocount)-baseline
+        baseline = np.log10(pseudocount)           # R aggregate_gene_expression -> normalized_counts: log10
+        x.data = np.log10(x.data+pseudocount)-baseline
     values = (G@x.T@C.T).toarray()+baseline*ng[:, None]*nc[None, :]
     if gene_agg_fun == 'mean':
         values /= ng[:, None]

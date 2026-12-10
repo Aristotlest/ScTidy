@@ -373,3 +373,11 @@ def test_cell_multi_feature_composition_redraw_and_save(tmp_path):
         assert_frame_equal(r['df'], df)
     finally:
         plt.close('all')
+
+
+def test_bulk_plot_n_columns_none_uses_the_r_default():
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        result = bulk(plot_n_columns=None)
+    result['plot'].draw()

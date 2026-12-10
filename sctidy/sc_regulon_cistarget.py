@@ -227,7 +227,10 @@ def run_pyscenic_cistarget(expression, adjacency, *, ranking_paths,
         Positive integer rank cutoff for recovery curves; must be valid for each database (it is
         never shrunk).
     auc_threshold : default 0.01
-        Fraction in ``(0, 1]`` of the ranking used to compute motif AUCs.
+        Fraction in ``(0, 1]`` of the ranking used to compute motif AUCs. ``0.01``, ``min_genes=5``
+        and ``mask_dropouts=True`` are the values of the reference script ``pyscenic_process.py``
+        (``pyscenic ctx --auc_threshold 0.01 --min_genes 5 --mask_dropouts``); the pySCENIC CLI
+        defaults are ``0.05``, ``20`` and ``False``.
     nes_threshold : default 3.0
         Positive normalised enrichment score; motifs with NES at or above it are kept.
     min_genes : default 5

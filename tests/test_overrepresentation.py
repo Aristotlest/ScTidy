@@ -1,8 +1,10 @@
+import math
 import tempfile
 import importlib.util
 import unittest
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from sctidy.overrepresentation import enrich_gene_sets
@@ -83,11 +85,25 @@ class OverrepresentationTests(unittest.TestCase):
         self.assertEqual(result.term_id.tolist(), ["in"])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.gmt"
-            for text in ("t\tdesc\ta\nt\tdesc\tb\n", "t\tdesc\n", "t\tdesc\t\n"):
+            for text in ("t\tdesc\ta\nt\tdesc\tb\n", "t\n"):
                 path.write_text(text)
                 with self.subTest(text=text), self.assertRaises(ValueError):
                     enrich_gene_sets(["a"], gene_sets=path,
                                                     background=["a", "b"], min_gene_set_size=1)
+            # As clusterProfiler read.gmt: empty fields and blank lines are not genes; a term
+            # without genes is kept empty and then removed by the size bounds.
+            path.write_text("t\tdesc\ta\t\tb\t\n\ne\tdesc\n \tdesc\ta\n")
+            with self.assertRaises(ValueError):          # blank term name
+                enrich_gene_sets(["a"], gene_sets=path, background=["a", "b"], min_gene_set_size=1)
+            path.write_text("t\tdesc\ta\t\tb\t\n\ne\tdesc\n")
+            result = enrich_gene_sets(["a"], gene_sets=path, background=["a", "b"],
+                                      min_gene_set_size=np.int64(1), max_gene_set_size=math.inf)
+            self.assertEqual(result.term_id.tolist(), ["t"])
+            self.assertEqual(result.gene_set_size.tolist(), [2])
+        for bound in (2.0, True, np.inf * -1):
+            with self.subTest(bound=bound), self.assertRaises(ValueError):
+                enrich_gene_sets(["a"], gene_sets={"t": ["a"]}, background=["a", "b"],
+                                 max_gene_set_size=bound)
 
     @unittest.skipUnless(importlib.util.find_spec('gseapy'), 'optional gseapy backend not installed')
     def test_independent_scipy_oracle_and_pipeline(self):

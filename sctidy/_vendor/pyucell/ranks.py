@@ -60,7 +60,7 @@ def _rankings_cpu(X, max_rank: int, ties_method: str):
         if sparse.issparse(col):
             col = col.toarray().ravel()
         else:
-            col = np.asarray(col, dtype=float)
+            col = np.array(col, dtype=float)    # own copy: nan_to_num below writes in place
 
         # missing values
         np.nan_to_num(col, copy=False)

@@ -107,7 +107,8 @@ def run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIE
     -------
     ``dict`` with every native table returned by the backend, such as ``means``, ``pvalues``,
     ``significant_means``, ``deconvoluted``, ``deconvoluted_percents`` and the two ``CellSign_*``
-    keys. It also contains four support tables:
+    keys. It also contains four support tables: ``group_sizes``, ``id_mapping``, ``gene_coverage``
+    and ``provenance``.
 
     Examples
     --------

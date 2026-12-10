@@ -1066,7 +1066,7 @@ class sctidy_object:
 
     @single_threaded
     def learn_monocle3_graph(self, *, reduction, partitions=None, clusters=None, n_centers=None,
-                           random_seed=2016, max_iter=100, tolerance=1e-05, gamma=0.5,
+                           random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5,
                            sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10,
                            euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3,
                            adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False,
@@ -1087,13 +1087,14 @@ class sctidy_object:
             Cluster label per cell, same forms as ``partitions``; used to set the default number of
             centers. ``None`` means one cluster.
         n_centers : default None
-            Positive integer number of principal nodes per partition (capped at the partition
-            size). ``None`` uses ``round(n_clusters_in_partition * 15 * log10(n))``, bounded to [1,
-            n - 1].
+            Positive integer number of principal nodes per partition (capped at ``n - 1``, as R).
+            ``None`` uses ``round(n_clusters_in_partition * 15 * log10(n))``, bounded to [1, n -
+            1].
         random_seed : default 2016
             Nonnegative integer seed for k-means initialization.
-        max_iter : default 100
-            Maximum SimplePPT iterations per partition.
+        max_iter : default 10
+            Maximum SimplePPT iterations per partition (R ``learn_graph_control$maxiter`` default
+            10).
         tolerance : default 1e-05
             SimplePPT convergence tolerance.
         gamma : default 0.5
@@ -1105,7 +1106,9 @@ class sctidy_object:
             geometric criteria. Only principal nodes with cells enter the link test; membership is
             the final principal node and neighbors are exact (documented deviations from R).
         prune_graph : default True
-            Bool; prune short branches of the principal graph.
+            Bool; prune the principal graph as R ``prune_tree``: side branches whose diameter + 1
+            is below ``minimal_branch_len`` and loop-closure edges spanning fewer than
+            ``minimal_branch_len`` tree steps are removed.
         minimal_branch_len : default 10
             Positive integer minimal branch length kept when pruning.
         euclidean_distance_ratio : default 1.0
@@ -1116,7 +1119,9 @@ class sctidy_object:
             Threshold on the Holm-adjusted cluster-link p-values used for loop closure (R
             ``connect_tips``/``compute_partitions``, where it is fixed at 0.05); in (0, 1].
         nn_k : default 25
-            Positive integer neighbor count used for node density and loop closure.
+            Positive integer neighbor count used for node density and loop closure. As R, node
+            density averages the distances to the ``min(nn_k, n - 1) - 1`` nearest other cells of
+            the partition.
         orthogonal_proj_tip : default False
             Bool; passed to the cell projection for cells at graph tips.
         inplace : default False
@@ -2803,8 +2808,8 @@ class sctidy_object:
             Optional complete obs column; it must contain exactly one library (multi-layer
             SCTransform is not ported).
         n_cells : default 5000
-            Integer >= 1: number of cells sampled for step-1 model fitting (``min(n_cells,
-            n_cells)``).
+            Integer >= 1: number of cells sampled for step-1 model fitting (``min(n_cells, number
+            of cells)``).
         n_genes : default 2000
             Integer >= 1: number of genes sampled for step-1 fitting, or ``None`` for no gene
             subsampling.
@@ -3023,7 +3028,9 @@ class sctidy_object:
             ``end_points``) in ``obs``.
         overwrite : default False
             Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output
-            namespaces.
+            namespaces in the returned copy (the input is never modified). A processed object that
+            already has ``X_pca``/neighbors needs ``overwrite=True``; the velocity PCA and graph
+            are computed on the retained genes and replace them in the copy.
         inplace : default False
             Must be ``False``; ``True`` raises an error (copy-only).
 

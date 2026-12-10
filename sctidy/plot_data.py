@@ -76,6 +76,8 @@ _FORMER_NAMES = {
 _WHEN = {
     'summarize_pyscenic_auc': lambda result, kwargs: kwargs.get('level', 'group') == 'sample',
     'learn_monocle3_graph': lambda result, kwargs: isinstance(result, dict),
+    # Per-sample summaries have several rows per group; plot_expression_summary draws per group.
+    'summarize_expression': lambda result, kwargs: kwargs.get('sample_column') is None,
 }
 
 #: Every plot function named in _PLOTS (sorted); each is a method of both plot data types.

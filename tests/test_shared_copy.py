@@ -179,3 +179,70 @@ def test_qc_and_scoring_writers_share_matrices(step):
     b = step(a)
     _assert_shared(b, a)
     assert list(a.obs.columns) == list(before.obs.columns) and list(a.var.columns) == list(before.var.columns)
+
+
+def _clustered():
+    import scanpy as sc
+    from sctidy.dimensionality import find_clusters
+    a = _adata()
+    del a.obsp['graph']
+    sc.pp.neighbors(a, use_rep='X_pca', n_neighbors=10)
+    # scanpy's distances have unsorted indices; non-canonical matrices are copied, not shared
+    a.obsp['distances'].sort_indices()
+    return a, find_clusters(a, route='scanpy', graph_key='neighbors', resolutions=[0.5],
+                            cluster_method='leiden')
+
+
+def test_scanpy_find_clusters_and_subclusters_share_matrices():
+    from sctidy.sc_subcluster import find_subclusters
+    a, clustered = _clustered()
+    _assert_shared(clustered, a)
+    column = clustered.obs.columns[-1]
+    base = clustered.copy()
+    sub = find_subclusters(base, groupby=column, groups=[base.obs[column].iloc[0]],
+                           resolutions=[0.3], route='scanpy', graph_key='neighbors')
+    _assert_shared(sub, base)
+    assert 'subcluster_scanpy_leiden_res_0_3' in sub.obs and 'subcluster_scanpy_leiden_res_0_3' not in base.obs
+
+
+def test_find_subclusters_rejects_inplace_on_a_view():
+    from sctidy.sc_subcluster import find_subclusters
+    _, clustered = _clustered()
+    column = clustered.obs.columns[-1]
+    view = clustered[:40]
+    kwargs = dict(groupby=column, groups=[view.obs[column].iloc[0]], resolutions=[0.3],
+                  route='scanpy', graph_key='neighbors')
+    with pytest.raises(ValueError, match='view'):
+        find_subclusters(view, inplace=True, **kwargs)
+    assert find_subclusters(view, **kwargs).n_obs == 40
+
+
+def _qc_ready():
+    """_adata() with integer counts, a library column, QC columns and gene symbols."""
+    from sctidy.sc_qc import calculate_qc
+    a = _adata()
+    a.obs['library'] = ['L1'] * 30 + ['L2'] * 30
+    for key in ('mt', 'ribo', 'hb'):
+        a.var[f'qc_{key}'] = np.arange(a.n_vars) % 7 == len(key)
+    return calculate_qc(a, source='layer:counts').copy()     # writable input
+
+
+@pytest.mark.parametrize('name, step', [
+    ('flag_sc_qc', lambda a: __import__('sctidy.sc_qc_flags', fromlist=['x']).flag_sc_qc(
+        a, method='mad', qc_columns=['nCount_RNA', 'nFeature_RNA'])),
+    ('run_scdblfinder', lambda a: __import__('sctidy.sc_doublets', fromlist=['x']).run_scdblfinder(
+        a, source='layer:counts', library_column='library', n_features=20, n_components=3, min_cells=20)),
+    ('run_scrublet', lambda a: __import__('sctidy.sc_doublets', fromlist=['x']).run_scrublet(
+        a, source='layer:counts', library_column='library', n_prin_comps=3, min_cells=20)),
+    ('score_cell_cycle', lambda a: __import__('sctidy.sc_cell_cycle', fromlist=['x']).score_cell_cycle(
+        a, source='layer:dense', s_genes=['G0', 'G1', 'G2'], g2m_genes=['G3', 'G4', 'G5'], n_bins=3, n_ctrl=5)),
+    ('add_ucell_score', lambda a: __import__('sctidy.ucell_scoring', fromlist=['x']).add_ucell_score(
+        a, signatures={'sig': ['G0', 'G1', 'G2']}, source='layer:counts', max_rank=20)),
+])
+def test_qc_doublet_and_scoring_writers_share_matrices(name, step):
+    a = _qc_ready()
+    before = a.copy()
+    b = step(a)
+    _assert_shared(b, a)
+    pd.testing.assert_frame_equal(a.obs, before.obs)
+    assert list(a.var.columns) == list(before.var.columns), name

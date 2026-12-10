@@ -196,27 +196,30 @@ def _is_numeric(series):
     return pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series)
 
 
-def _r_character(series):
-    """as.character(): integral doubles drop '.0', others use 15 significant digits."""
-    if isinstance(series.dtype, pd.CategoricalDtype):
-        return series.astype(object).where(series.notna(), None)
+def _r_text(v):
+    """as.character() of one value: integral doubles drop '.0', others use 15 significant digits."""
+    if v is None or (not isinstance(v, str) and pd.isna(v)):
+        return None
+    if isinstance(v, (bool, np.bool_)):
+        return 'True' if v else 'False'
+    if isinstance(v, (float, np.floating)):
+        return str(int(v)) if float(v).is_integer() and abs(v) < 1e15 else f'{float(v):.15g}'
+    return str(v)
 
-    def one(v):
-        if v is None or (not isinstance(v, str) and pd.isna(v)):
-            return None
-        if isinstance(v, (bool, np.bool_)):
-            return 'True' if v else 'False'
-        if isinstance(v, (float, np.floating)):
-            return str(int(v)) if float(v).is_integer() and abs(v) < 1e15 else f'{float(v):.15g}'
-        return str(v)
-    return pd.Series([one(v) for v in series], index=series.index, dtype=object)
+
+def _r_character(series):
+    """as.character(): text values (None for NA); a categorical maps through its level texts."""
+    if isinstance(series.dtype, pd.CategoricalDtype):
+        levels = np.array([_r_text(v) for v in series.cat.categories] + [None], dtype=object)
+        return pd.Series(levels[series.cat.codes.to_numpy()], index=series.index, dtype=object)
+    return pd.Series([_r_text(v) for v in series], index=series.index, dtype=object)
 
 
 def _factor(series, levels):
     """factor(as.character(x), levels): unlisted values become NA."""
     if isinstance(levels, str) or len(set(levels)) != len(list(levels)):
         raise ValueError('level orders must be sequences of unique values')
-    levels = [str(v) for v in levels]
+    levels = [_r_text(v) for v in levels]
     return pd.Categorical(_r_character(series), categories=levels)
 
 
@@ -224,7 +227,7 @@ def _default_levels(series):
     """ggplot discrete training: factor levels, else sorted unique values
     (numbers numerically, strings in C-locale order)."""
     if isinstance(series.dtype, pd.CategoricalDtype):
-        return [str(v) for v in series.cat.categories]
+        return [_r_text(v) for v in series.cat.categories]
     if _is_numeric(series):
         values = np.unique(series.to_numpy(dtype=float, na_value=np.nan))
         return list(_r_character(pd.Series(values[~np.isnan(values)])))
@@ -232,8 +235,6 @@ def _default_levels(series):
 
 
 def _as_discrete(series):
-    if isinstance(series.dtype, pd.CategoricalDtype):
-        return pd.Categorical(_r_character(series), categories=[str(v) for v in series.cat.categories])
     return pd.Categorical(_r_character(series), categories=_default_levels(series))
 
 
@@ -300,7 +301,8 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
 
     ``prepared`` comes from prepare_monocle_trajectory with the reduced cell
     coordinates (reducedDimS), principal nodes (reducedDimK) and MST edges.
-    Numeric colours use ggplot's default gradient; others are discrete.
+    Numeric colours use ggplot's default gradient; others are discrete. ``State`` is
+    discrete even when stored as integers (Monocle 2 keeps it as a factor).
     color_celltype with facet_by_color_column returns a vertical Stack with one
     highlighted panel per cell type; otherwise one ggplot. Unlike R, the
     stacked panels keep one colour per cell type across panels (R trains each
@@ -349,7 +351,8 @@ def plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_
     frame = prepared['cells'].copy(deep=True)
     # color_order makes any column a factor, as R factor(as.character(x), levels).
     factor_levels = color_order is not None or isinstance(frame[color_column].dtype, pd.CategoricalDtype)
-    numeric = _is_numeric(frame[color_column]) and color_order is None
+    # Monocle 2 orderCells stores State as a factor: integer State codes are discrete colours.
+    numeric = _is_numeric(frame[color_column]) and color_order is None and color_column != 'State'
     if numeric:
         # monocle3 pseudotime(): unreachable cells are Inf (shown in na.value).
         if not _is_numeric(frame[color_column]):

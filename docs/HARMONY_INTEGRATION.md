@@ -27,9 +27,11 @@ to `set.seed(random_seed); RunHarmony(...)` in R with the same embedding and
 batch labels; no R runtime is used.
 
 To match Seurat 6.0.1 `IntegrateLayers(method = HarmonyIntegration)` use
-`backend='harmony_r', lamb=1, max_iter_kmeans=20, epsilon_cluster=1e-5` and the
-backend default `epsilon_harmony` (1e-2); Seurat passes `tau=0`,
-`block.size=0.05`, `sigma=0.1` and all input dimensions. `max_iter_kmeans`
+`backend='harmony_r', lamb=None, max_iter_kmeans=20, epsilon_cluster=1e-5` and the
+backend default `epsilon_harmony` (1e-2); Seurat passes `lambda = NULL` (harmony 2.1
+estimates lambda automatically), `tau=0`, `block.size=0.05`, `sigma=0.1` and all input
+dimensions. The reference script `run_seurat_integration.R` sets `harmony_lambda = 1`;
+pass `lamb=1` to match it. `max_iter_kmeans`
 corresponds to `harmony_options(max.iter.cluster)` (R default 4 when RunHarmony
 is called directly; scTidy keeps 20 for both backends).
 
@@ -91,7 +93,7 @@ concurrent thread RNG isolation or cross-hardware numerical identity. The `harmo
 its own R-compatible generator and does not touch NumPy's global RNG.
 
 Scientific parameters are scalar `theta=None` (backend default 1, or >=0),
-`lamb=None` (default 1, or >0), `sigma=0.1` (>0), `n_clusters=None`,
+`lamb=None` (harmonypy: 1; harmony_r: R's automatic lambda estimation; or >0), `sigma=0.1` (>0), `n_clusters=None`,
 `max_iter_harmony=10`, `max_iter_kmeans=20` (positive integers),
 `epsilon_harmony=None` (1e-4 for harmonypy, 1e-2 for harmony_r),
 `epsilon_cluster=1e-5` (positive finite tolerances).

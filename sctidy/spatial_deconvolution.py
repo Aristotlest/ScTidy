@@ -525,7 +525,8 @@ def run_rctd_list(reference, *, cell_type_column, reference_source, spatial_obje
         exactly one library value. Other libraries are never pooled.
     genes : default None
         Optional exact gene IDs intersected with the genes shared by all slices; the intersection
-        follows ``genes`` order, as R ``intersect(genes, shared)``.
+        follows ``genes`` order, as R ``intersect(genes, shared)``. The shared genes are then
+        restricted to those in ``reference_source``, as R ``build_rctd_reference`` does.
     random_seed : default 42
         Integer seed passed to every slice, so each result equals a standalone call.
     **kwargs
@@ -558,9 +559,11 @@ def run_rctd_list(reference, *, cell_type_column, reference_source, spatial_obje
     if len(set(names)) != len(names):
         raise ValueError('spatial_objects names must be unique')
     native = [_native(s) for s in slices]
-    shared = list(native[0].var_names)
-    for other in native[1:]:
-        present = set(other.var_names)
+    # Feature IDs of the count sources actually fitted (raw may differ from var_names).
+    features = [list(get_expression(a, source=spatial_source, copy=False).feature_ids) for a in native]
+    shared = features[0]
+    for other in features[1:]:
+        present = set(other)
         shared = [gene for gene in shared if gene in present]
     if genes is not None:
         requested = list(_ids(genes, 'genes'))
@@ -568,6 +571,11 @@ def run_rctd_list(reference, *, cell_type_column, reference_source, spatial_obje
         shared = [gene for gene in requested if gene in available]
     if not shared:
         raise ValueError('No genes are shared by all spatial slices.')
+    # R build_rctd_reference(genes = shared): intersect(shared, rownames(reference counts)).
+    in_reference = set(get_expression(_native(reference), source=reference_source, copy=False).feature_ids)
+    shared = [gene for gene in shared if gene in in_reference]
+    if not shared:
+        raise ValueError('None of the genes shared by all spatial slices are present in the reference.')
     if libraries is not None:
         if not isinstance(libraries, Mapping):
             raise TypeError('libraries must be a mapping of slice name to library value')

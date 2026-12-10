@@ -57,7 +57,7 @@ backend QR full rank and positive residual df are required. No inference from
 sample names, formula parsing, TMM/voom/filtering, mixed effects, mutation or saving.
 One dict returns comparison tables/plots, moderated fit, labelled coefficient
 estimates/design/contrasts, residual df and provenance; no expression duplication.
-Contract and R limma 3.62.2 synthetic evidence: [BULK_LIMMA.md](BULK_LIMMA.md);
+Contract and R limma 4.0.0 synthetic evidence: [BULK_LIMMA.md](BULK_LIMMA.md);
 runnable [example](../examples/bulk_limma_design_example.py). Existing limma
 entry signatures and semantics are unchanged.
 

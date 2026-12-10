@@ -356,3 +356,20 @@ def test_plot_table_deepcopy_keeps_plot_data_but_copy_gives_a_dataframe():
     deep.loc[0, 'x'] = 9.0
     assert table.loc[0, 'x'] == 1.0
     assert type(table.copy()) is pd.DataFrame
+
+
+def test_per_sample_expression_summary_is_a_plain_table(adata):
+    from sctidy.visualization import summarize_expression
+    obj = sctidy_object(adata)
+    grouped = summarize_expression(obj, source='layer:lognorm', features=['A'], groupby='cl')
+    per_sample = summarize_expression(obj, source='layer:lognorm', features=['A'], groupby='cl',
+                                      sample_column='sample_id')
+    assert type(grouped) is sctidy_plot_table and type(per_sample) is pd.DataFrame
+
+
+def test_annotated_heatmap_accepts_sctidy_object(adata):
+    import matplotlib.pyplot as plt
+    from sctidy.sc_annotated_heatmap import plot_annotated_heatmap
+    fig = plot_annotated_heatmap(sctidy_object(adata), features=['A', 'B'], sort_by='cl',
+                                 source='layer:lognorm')
+    plt.close(fig)

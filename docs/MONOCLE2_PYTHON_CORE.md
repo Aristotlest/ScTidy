@@ -355,7 +355,7 @@ recorded as `source_default_size_infinite`; the standalone kernel explicitly sup
 For an all-zero response full/reduced have the same supremum, LR=0/p=1, prediction 0, size/alpha stay NA,
 and `converged=False` does not falsely claim a finite-coefficient MLE. In group models, when one group is zero-only while other groups are non-zero,
 the status is `zero_only_group_boundary` and LR/p/q are NA; the group and zero observations are not deleted, and the boundary chi-square is not treated as a normal success.
-A constant positive response can be fitted; if the subtraction gives a negative LR (including floating-point error), it conservatively stays NA and is not clipped into a significant value.
+A constant positive response can be fitted. A negative LR within subtraction roundoff (`64*eps*(1+abs(full_LL)+abs(reduced_LL))`, as in the design test; for example identical groups) is set to 0 (p = 1, as R `lrtest`); a materially negative LR stays NA with `invalid_likelihood_ratio`.
 
 ### Input, output and plotnine
 

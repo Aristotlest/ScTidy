@@ -183,7 +183,7 @@ def test_certified_sampler_matches_r_sampler():
     rng = np.random.default_rng(5)
     for trial in range(20):
         prob = rng.gamma(.7, size=int(rng.integers(5, 60)))
-        size = int(rng.integers(2, len(prob)+1))
+        size = int(rng.integers(1, len(prob)+1)) if trial else 1
         expect = _sample_prob(_RUnif(trial), prob.copy(), size)
         got, cert = _sample_prob_certified(_RUnif(trial), prob.copy(), size)
         assert np.array_equal(got, expect)

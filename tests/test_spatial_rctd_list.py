@@ -50,6 +50,20 @@ class RCTDListTests(unittest.TestCase):
             self.assertEqual(out[name]['fit'], want['fit'])
         self.assertTrue(set(out['slice2']['fit']['regression_genes']).issubset(set(keep)))
 
+    def test_slice_genes_missing_from_reference_are_dropped(self):
+        # R build_rctd_reference(genes = shared) keeps intersect(shared, reference genes).
+        r, a, b = slices()
+        extra = ad.AnnData(np.ones((a.n_obs, 1)), obs=a.obs, var=pd.DataFrame(index=['only_spatial']))
+        a2 = ad.concat([a, extra], axis=1, merge='first')
+        a2.obsm['spatial'] = a.obsm['spatial']
+        out = run_rctd_list(r, spatial_objects={'s1': a2}, **COMMON)
+        want = run(r, a2, genes=list(a.var_names), random_seed=42)
+        pd.testing.assert_frame_equal(out['s1']['weights'], want['weights'])
+        r2 = r.copy()
+        r2.var_names = [f'h{i}' for i in range(r2.n_vars)]
+        with self.assertRaisesRegex(ValueError, 'present in the reference'):
+            run_rctd_list(r2, spatial_objects={'s1': a}, **COMMON)
+
     def test_requested_gene_order_is_kept(self):
         r, a, b = slices()
         genes = ['g15', 'g0', 'g20', 'g1', 'g16', 'g2', 'g21', 'g3',

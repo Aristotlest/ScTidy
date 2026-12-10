@@ -532,7 +532,7 @@ def prepare_bulk_violin(expression_data, sample_metadata, features, comparisons,
     point_size : default 1.0
         Non-negative jitter point size stored for plotting.
     plot_n_columns : default 5
-        Positive integer number of feature panels per row.
+        Positive integer number of feature panels per row; ``None`` uses 5 (the R bulk default).
     p_value_label_offset : default 0.12
         Non-negative relative offset of p-value labels above the data.
     random_seed : default 42
@@ -816,7 +816,7 @@ def _plot_bulk(result):
                 size=float(result['point_size']), alpha=.8)
             + geom_text(data=stats, mapping=aes(x='label_x', y='label_y', label='label'),
                 inherit_aes=False, size=2.6 * _PT, va='bottom')
-            + free_facet_wrap('~facet', ncol=int(result['plot_n_columns']), scales='free_y', drop=False)
+            + free_facet_wrap('~facet', ncol=5 if result['plot_n_columns'] is None else int(result['plot_n_columns']), scales='free_y', drop=False)
             + scale_y_continuous(expand=(.05, 0, .15, 0))
             + scale_fill_manual(values=result['palette'])
             + labs(x='', y='log2(TPM + 1)' if result['log_transform'] else 'Expression', caption=_BULK_CAPTION)

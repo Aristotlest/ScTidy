@@ -197,8 +197,9 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
         Positive budget for planned allocations. Exceeding it raises ``MemoryError``. This is a
         conservative check, not an RSS limit.
     population_size : default True
-        Strict bool. ``True`` (the R default) multiplies scores by the source and target cell
-        fractions; ``False`` leaves them unweighted.
+        Strict bool. ``True`` (the default of the reference script ``run_cellchat.R``; CellChat's
+        own ``computeCommunProb(population.size=)`` default is ``FALSE``) multiplies scores by the
+        source and target cell fractions; ``False`` leaves them unweighted.
     min_cells_per_group : default None
         ``None`` or a positive integer. Groups whose ``n_cells`` is less than or equal to this
         value get probability 0.

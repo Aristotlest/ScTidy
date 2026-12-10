@@ -167,6 +167,30 @@ def test_pruning_short_branch():
     assert pruned.shape == (len(keep), len(keep))
 
 
+def _adjacency(n, edges):
+    a = np.zeros((n, n))
+    for u, v in edges:
+        a[u, v] = a[v, u] = 1
+    return a
+
+
+def test_pruning_matches_r_prune_tree():
+    # Reference: monocle3 1.4.27 monocle3:::prune_tree(..., minimal_branch_len = 10).
+    path = [(i, i + 1) for i in range(13)]
+    # A short loop-closure edge (tree distance 6 < 10) is removed; the path stays.
+    pruned, keep = _prune_tree(_adjacency(14, path), _adjacency(14, path + [(2, 8)]), 10)
+    assert keep.tolist() == list(range(14))
+    assert sorted(zip(*np.nonzero(np.triu(pruned, 1)))) == path
+    # A bushy side branch (12 vertices, diameter + 1 = 3 < 10) is removed as a whole.
+    tree = [(i, i + 1) for i in range(19)] + [(10, 20)] + [(20, j) for j in range(21, 32)]
+    pruned, keep = _prune_tree(_adjacency(32, tree), _adjacency(32, tree), 10)
+    assert keep.tolist() == list(range(11))
+    assert sorted(zip(*np.nonzero(np.triu(pruned, 1)))) == [(i, i + 1) for i in range(10)]
+    # Fewer nodes than minimal_branch_len: the loop-closed tree is returned unchanged.
+    small = _adjacency(5, [(0, 1), (1, 2), (2, 3), (3, 4)])
+    assert _prune_tree(small, small, 10) is small
+
+
 def test_singletons_collision_and_seed():
     x = frame([[0., 0.], [1., 1.], [1., 1.]])
     x.index = ['Y_1', 'b', 'c']
@@ -197,6 +221,26 @@ def test_anndata_facade_preservation_and_draw():
     assert len(fig.axes) == 1
     import matplotlib.pyplot as plt
     plt.close(fig)
+
+
+def test_graph_survives_h5ad_round_trip(tmp_path):
+    # anndata stores the per-cell Series of uns['monocle3_graph'] as one-column DataFrames.
+    import anndata as ad
+    from sctidy.monocle3_graph_test import run_monocle3_graph_test
+    rng = np.random.default_rng(5); t = np.linspace(0, 10, 120)
+    a = ad.AnnData(rng.poisson(2, (120, 6)).astype(float),
+                   obs=pd.DataFrame({'monocle3_size_factor': 1.}, index=[f'c{i}' for i in range(120)]))
+    a.obsm['X_umap'] = np.c_[t, np.sin(t) + rng.normal(scale=.1, size=120)]
+    g = learn_monocle3_graph(a, reduction='umap')
+    g.write_h5ad(tmp_path / 'g.h5ad')
+    back = ad.read_h5ad(tmp_path / 'g.h5ad')
+    assert isinstance(back.uns['monocle3_graph']['closest_node'], pd.DataFrame)
+    want = order_monocle3_cells(g, root_cells=['c0'])
+    got = order_monocle3_cells(back, root_cells=['c0'])
+    np.testing.assert_array_equal(got.obs['monocle3_pseudotime'], want.obs['monocle3_pseudotime'])
+    pd.testing.assert_frame_equal(
+        run_monocle3_graph_test(back, source='X', reduction='umap', neighbor_graph='principal_graph', k=5),
+        run_monocle3_graph_test(g, source='X', reduction='umap', neighbor_graph='principal_graph', k=5))
 
 
 @pytest.mark.parametrize('kwargs', [{'sigma': 0}, {'gamma': -1}, {'max_iter': 0}, {'max_iter': 1.2}, {'tolerance': np.nan}])

@@ -180,7 +180,10 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
         ``velocity_confidence_transition``) and ``velocity_pseudotime`` (with ``root_cells``,
         ``end_points``) in ``obs``.
     overwrite : default False
-        Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces.
+        Bool; allow replacing existing velocity, PCA, neighbors, HVG and related output namespaces
+        in the returned copy (the input is never modified). A processed object that already has
+        ``X_pca``/neighbors needs ``overwrite=True``; the velocity PCA and graph are computed on
+        the retained genes and replace them in the copy.
     inplace : default False
         Must be ``False``; ``True`` raises an error (copy-only).
 
@@ -195,7 +198,7 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     Examples
     --------
     >>> from sctidy.velocity_analysis import run_velocity
-    >>> velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts')
+    >>> velocity_adata = run_velocity(adata, method='scvelo', counts_source='layer:counts', overwrite=True)
     """
     if not isinstance(add_metrics, (bool, np.bool_)):
         raise TypeError('add_metrics must be bool')
@@ -241,7 +244,9 @@ def run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42,
     reg = _preparation_registry(a)
     if conflicts or var_keys or obs_keys or 'velocity' in reg.get('analyses', {}):
         if not overwrite:
-            raise FileExistsError('model output/default PCA/neighbors namespace exists; set overwrite=True')
+            raise FileExistsError('the input already has velocity/PCA/neighbors/HVG outputs ('
+                                  + ', '.join((conflicts + var_keys + obs_keys)[:6]) + '); set overwrite=True to '
+                                  'replace them in the returned copy (the input is never modified)')
     if not isinstance(counts_source, str):
         raise TypeError('counts_source must be an explicit string')
     if counts_source in {'layer:' + k for k in outputs['layers']} | {'layer:spliced', 'layer:unspliced'}:
