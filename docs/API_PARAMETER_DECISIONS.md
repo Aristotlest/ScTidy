@@ -1137,6 +1137,7 @@ Output shape rule for later steps (not yet applied to every function): one objec
 
 - Rule: `sctidy_object.plot_umap`, `plot_dotplot`, `plot_sc_violin`, `plot_spatial` and `plot_cell_type_percentage` run the object's `prepare_*` and the module's `plot_*` in one call and return the figure (as `plot_clustree_overlay` already did). Their arguments are those of the `prepare_*` method followed by those of the `plot_*` function, written out (no `**plot_options`); a test pins the signature to both, so an argument added to either side has to be added to the method.
 - Unchanged: the `prepare_*` functions and methods, `plot_*(prepared)` and `prepared.plot_*()`; use `prepare_*` when the plot data are needed.
+- Rule (same day, user approved): the returned figure stays the figure (not a dict) and carries the data it was drawn from as `figure.prepared`, the `prepare_*` result as plot data (`figure.prepared.plot_*()` redraws it). plotnine copies a figure on `+`, so the attribute is kept by `fig + theme_bw()`; for that, `copy.deepcopy` of a `sctidy_plot_table` now keeps the plot table (as pickling already did), while `.copy()` still gives a plain `DataFrame`. Each `+` copies the prepared data once (about 6 ms for 300,000 cells).
 
 ## Current parameters per module (AST)
 

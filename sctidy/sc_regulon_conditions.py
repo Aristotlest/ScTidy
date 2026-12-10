@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from sctidy.sc_regulon_io import _ids, _numeric
-from sctidy.sc_regulon_specificity import _inputs
+from sctidy.sc_regulon_specificity import _analysis_table, _inputs
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 
@@ -59,6 +59,7 @@ def _modules(table):
     """
     if table is None:
         return None
+    table = _analysis_table(table, 'module_table')
     if isinstance(table, pd.DataFrame) and 'module' in table and 'hc_module' not in table:
         table = table.rename(columns={'module': 'hc_module'})
     required = ['regulon', 'hc_module', 'hc_tree_eligible']
@@ -166,8 +167,8 @@ def analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels
     ratio, CI or causal claim; ``cond_response_difference`` is arithmetic, not
     an interaction test.
 
-    ``module_table`` optionally accepts the native long HC DataFrame
-    (``regulon``, ``hc_module``/``module``, ``hc_tree_eligible`` = R
+    ``module_table`` optionally accepts the ``analyze_pyscenic_modules`` result
+    (the dict or its long ``df``: ``regulon``, ``hc_module``/``module``, ``hc_tree_eligible`` = R
     ``hc_eligible``); the complete tree-eligible membership defines module
     denominators. Cell groups follow R: observed categorical levels, otherwise
     first appearance in AUC cell order.
@@ -197,9 +198,9 @@ def analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels
     min_cells_per_sample_group : default 1
         Positive integer minimum observed cells for a sample x group x regulon mean.
     module_table : default None
-        Optional ``analyze_pyscenic_modules`` result (columns ``regulon``, ``hc_module`` or
-        ``module``, ``hc_tree_eligible``); when given, module assignments are attached and a
-        per-module summary is computed.
+        Optional ``analyze_pyscenic_modules`` result, the dict or its ``df`` (columns ``regulon``,
+        ``hc_module`` or ``module``, ``hc_tree_eligible``); when given, module assignments are
+        attached and a per-module summary is computed.
     cell_policy : default 'exact'
         Only ``'exact'`` is supported.
 

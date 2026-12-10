@@ -69,6 +69,38 @@ class sctidy_dict(dict):
             raise KeyError(f'keys not present: {absent!r}; available: {list(self)!r}')
         return sctidy_dict((k, self[k]) for k in dict.fromkeys(keys) if k in self)
 
+    def map(self, function, /, *args, **kwargs):
+        """``function(value, *args, **kwargs)`` for every value, in order: a new ``sctidy_dict`` with
+        the same keys and the results (AnnData results become ``sctidy_object``, dict results
+        ``sctidy_dict``). Use it to run any per-sample step on a ``{sample_id: object}`` dict and
+        keep chaining, e.g. ``samples.map(calculate_qc,
+        source='layer:counts').run_qc_report(...)``. The dict itself is never changed; whether a
+        sample object is modified is decided by ``function`` (its own ``inplace``). Nothing is
+        recorded by ``map`` itself: a scTidy function records one history step per sample.
+
+        Parameters
+        ----------
+        function : required
+            Callable taking one value as its first argument.
+        *args
+            Further positional arguments for ``function``.
+        **kwargs
+            Keyword arguments for ``function``, the same for every value.
+
+        Returns
+        -------
+        ``sctidy_dict`` with the same keys in the same order and one result per value.
+
+        Examples
+        --------
+        >>> from sctidy.sc_qc import calculate_qc
+        >>> samples = samples.map(calculate_qc, source='layer:counts')
+        """
+        if not callable(function):
+            raise TypeError(f'map needs a callable, not {type(function).__name__}')
+        from sctidy._boundary import to_sctidy
+        return to_sctidy({key: function(value, *args, **kwargs) for key, value in self.items()})
+
     def tidy_records(self, path=None, *, keys=None):
         """One step record of every sample as a table; see sctidy.records.tidy_records.
 

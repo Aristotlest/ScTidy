@@ -180,8 +180,9 @@ class sctidy_plot_table(_PlotMethods, pd.DataFrame):
     """``pandas.DataFrame`` returned by a function of ``_PLOTS``, with its plot functions as methods.
 
     Columns, index, dtypes and ``attrs`` are those of the function's documented result;
-    selecting, copying or computing on it gives a plain ``DataFrame``. ``prepared_by`` names the
-    function. ``.plot`` is pandas' own plot accessor (``table.plot.hist()``);
+    selecting, ``.copy()`` or computing on it gives a plain ``DataFrame``, while ``copy.deepcopy``
+    and pickling keep it (as when ``fig + theme_bw()`` copies a figure carrying it in
+    ``.prepared``). ``prepared_by`` names the function. ``.plot`` is pandas' own plot accessor (``table.plot.hist()``);
     scTidy figures are drawn by name (``table.plot_dotplot()``).
 
     Examples
@@ -216,6 +217,15 @@ class sctidy_plot_table(_PlotMethods, pd.DataFrame):
 
     def __reduce__(self):
         return (_rebuild_table, (self.native(), self.prepared_by))
+
+    def __deepcopy__(self, memo=None):
+        frame = self.native().__deepcopy__(memo)           # data and attrs copied
+        out = sctidy_plot_table(frame, copy=False)
+        out.attrs = frame.attrs
+        out.prepared_by = self.prepared_by
+        if memo is not None:
+            memo[id(self)] = out
+        return out
 
 
 def _rebuild_table(frame, prepared_by):

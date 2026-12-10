@@ -18,6 +18,7 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
+from typing import Callable, ParamSpec, TypeVar
 
 from sctidy import history as _history
 
@@ -180,15 +181,21 @@ def single_thread():
         _exit()
 
 
-def single_threaded(function):
+_P = ParamSpec('_P')
+_R = TypeVar('_R')
+
+
+def single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]:
     """Decorator running ``function`` inside :func:`single_thread`.
 
     ``functools.wraps`` keeps the name, module, docstring, ``__wrapped__`` and
     hence ``inspect.signature`` of the wrapped function. The outermost
-    successful call is reported to :mod:`sctidy.history`.
+    successful call is reported to :mod:`sctidy.history`. The annotations keep
+    the parameter and return types of ``function`` visible to type checkers and
+    IDEs (e.g. ``obj.run_pca(...)`` stays a ``sctidy_object``).
     """
     @functools.wraps(function)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
         outermost = _history._enter_call()
         try:
             _enter()

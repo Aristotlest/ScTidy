@@ -17,7 +17,7 @@ metadata = pd.DataFrame(
 )
 summary = summarize_pyscenic_auc(auc, metadata, level="group")
 modules = analyze_pyscenic_modules(auc, metadata, row_cluster_k=2)
-candidates = select_pyscenic_candidates(modules, group_specificity="unique_highest")
+candidates = select_pyscenic_candidates(modules, group_specificity="unique_highest")  # takes the whole dict
 binary = binarize_pyscenic_activity(auc, pd.Series({"TF(+)": 0., "TF(-)": 1.}))
 ```
 

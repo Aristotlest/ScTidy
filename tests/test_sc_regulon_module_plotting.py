@@ -13,7 +13,7 @@ def source():
     auc = pd.DataFrame({'R1':[0,1,3,4,8,9], 'R2':[9,8,3,4,0,1],
                         'R3':[1,2,8,9,2,3], 'constant':[1]*6},index=list('abcdef'))
     meta = pd.DataFrame({'celltype':['A','A','B','B','C','C']},index=auc.index)
-    return analyze_pyscenic_modules(auc,meta,sample_column=None,row_cluster_k=2)
+    return analyze_pyscenic_modules(auc,meta,sample_column=None,row_cluster_k=2)['df']
 
 
 def test_preserves_analysis_support_values_and_global_order():

@@ -116,28 +116,35 @@ class sctidy_object:
     - ``get_history()``, ``methods_text()``: recorded analysis history and Methods text (see
     ``sctidy.history``).
 
+    - ``pipe(function, *args, **kwargs)``: ``function(obj, ...)`` inside a chain; ``peek(n)`` and
+    ``glimpse()`` print the metadata table or the AnnData summary and return the object.
+
     Analysis methods: each has the name of the function it delegates to, with the object as
     ``data`` (``obj.filter_qc(...)`` is ``filter_qc(obj, ...)``). The Seurat name of the
     corresponding R function is given in parentheses where it differs:
 
     - Input and QC: ``check_sc_input``, ``annotate_sc_features``, ``calculate_qc``,
-    ``calculate_gene_qc``, ``calculate_qc_metrics``, ``preview_qc``, ``filter_qc``,
-    ``flag_sc_qc``, ``filter_flagged_cells``, ``summarize_cell_retention``,
-    ``call_droplet_cells``, ``run_scrublet``, ``run_scdblfinder``, ``remove_doublets``.
+    ``calculate_gene_qc``, ``calculate_qc_metrics``, ``add_qc_metrics``, ``preview_qc``,
+    ``filter_qc``, ``flag_sc_qc``, ``filter_flagged_cells``, ``summarize_cell_retention``,
+    ``call_droplet_cells``, ``run_scrublet``, ``run_scdblfinder``, ``remove_doublets``,
+    ``standardize_column_names``, ``add_gene_positions``, ``set_metadata``.
 
     - Normalisation, features and reductions: ``normalize_log1p`` (NormalizeData),
     ``mark_low_expression``, ``select_highly_variable`` (FindVariableFeatures), ``scale_data``
     (ScaleData), ``run_sctransform`` (SCTransform), ``add_module_score`` (AddModuleScore),
-    ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``run_scanpy_umap`` (RunUMAP),
+    ``score_cell_cycle`` (CellCycleScoring), ``add_ucell_score`` (AddModuleScore_UCell),
+    ``run_pca`` (RunPCA), ``run_diffusion_map`` (RunDiffusionMap), ``run_scanpy_umap`` (RunUMAP),
     ``run_seurat_umap`` (RunUMAP), ``rerun_umap``.
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
-    (IntegrateLayers), ``run_samples_clustering``, ``build_neighbors`` (FindNeighbors; Scanpy or
+    (IntegrateLayers), ``run_fastmnn`` (fastMNN), ``run_samples_clustering``, ``build_neighbors``
+    (FindNeighbors; Scanpy or
     Seurat SNN), ``find_clusters`` (FindClusters; Scanpy or Seurat), ``find_subclusters``
     (FindSubCluster), ``rerun_subclustering``, ``summarize_cluster_transitions``,
     ``plot_clustree_overlay``.
 
     - Markers and annotation: ``find_all_markers`` (FindAllMarkers), ``annotate_cells_manual``,
+    ``annotate_clusters``, ``map_annotations``, ``run_singler`` (SingleR),
     ``summarize_celltype_qc``, ``transfer_cell_labels``, ``predict_cell_labels``,
     ``find_transfer_anchors`` (FindTransferAnchors), ``apply_cell_label_prediction``,
     ``calculate_gene_score_correlation``, ``summarize_celltype_state_expression``,
@@ -151,13 +158,19 @@ class sctidy_object:
     ``order_monocle3_cells`` (Monocle 3), ``downsample_cells``, ``build_trajectory_input``,
     ``prepare_trajectory_input``, ``run_paga``, ``run_dpt``,
     ``select_pseudotime_composition_bins``, ``compare_pseudotime_composition_bin_sensitivity``,
-    ``apply_pseudotime_composition_bins``.
+    ``apply_pseudotime_composition_bins``, ``run_slingshot``, ``run_monocle3_trajectory``,
+    ``map_umap_to_monocle3``, ``add_monocle2_trajectory_to_anndata``,
+    ``add_monocle2_custom_group``.
 
     - Velocity and fate: ``add_velocity_layers_from_loom``, ``prepare_velocity_input``,
     ``run_velocity``, ``plot_rna_velocity``, ``plot_velocity_result``,
     ``run_cellrank_transition``, ``run_cellrank_fate``, ``plot_cellrank_result``.
 
     - Cell-cell communication: ``run_nichenet``.
+
+    - CNV, abundance and spatial: ``run_infercnv``, ``score_cnv``, ``score_ithgex``,
+    ``score_ithcna``, ``build_milo_nhoods``, ``build_spatial_neighbors``, ``build_banksy_matrix``,
+    ``build_niche_assay``.
 
     Parameters
     ----------
@@ -212,7 +225,7 @@ class sctidy_object:
 
     # Tidy verbs on cell metadata; implementations live in sctidy.verbs
     # (see docs/TIDY_VERBS.md). ``@name`` in expressions resolves in the caller.
-    def filter(self, *conditions, drop_levels=False, inplace=False):
+    def filter(self, *conditions, drop_levels=False, inplace=False) -> 'sctidy_object':
         """Keep cells satisfying all query strings/callables; NA drops the cell.
 
         Parameters
@@ -239,7 +252,7 @@ class sctidy_object:
         from sctidy.verbs import _caller_env, _filter_object
         return _filter_object(self, conditions, _caller_env(1), inplace, drop_levels)
 
-    def arrange(self, *keys, na_position='last', inplace=False):
+    def arrange(self, *keys, na_position='last', inplace=False) -> 'sctidy_object':
         """Reorder cells by metadata keys (names, col expressions, desc); NA last or first.
 
         Parameters
@@ -264,7 +277,7 @@ class sctidy_object:
         from sctidy.verbs import _arrange_object
         return _arrange_object(self, keys, inplace, na_position)
 
-    def select(self, *columns, drop=None, inplace=False):
+    def select(self, *columns, drop=None, inplace=False) -> 'sctidy_object':
         """Keep chosen obs metadata columns (names/selectors); ``drop=`` excludes.
 
         Parameters
@@ -289,7 +302,7 @@ class sctidy_object:
         from sctidy.verbs import _select_object
         return _select_object(self, columns, drop, inplace, 'obs')
 
-    def select_features(self, *columns, drop=None, inplace=False):
+    def select_features(self, *columns, drop=None, inplace=False) -> 'sctidy_object':
         """Keep chosen var (feature metadata) columns; ``drop=`` excludes.
 
         Parameters
@@ -312,7 +325,7 @@ class sctidy_object:
         from sctidy.verbs import _select_object
         return _select_object(self, columns, drop, inplace, 'var')
 
-    def mutate(self, /, *, by=None, inplace=False, **columns):
+    def mutate(self, /, *, by=None, inplace=False, **columns) -> 'sctidy_object':
         """Add/replace obs columns from expressions, callables, scalars or arrays.
 
         Parameters
@@ -339,7 +352,7 @@ class sctidy_object:
         env = _caller_env(1); inplace = _bool(inplace)
         return _commit_obs(self, _mutated(self._adata.obs, columns, env, by), inplace)
 
-    def subset(self, cells=None, features=None, *, drop_levels=False, inplace=False):
+    def subset(self, cells=None, features=None, *, drop_levels=False, inplace=False) -> 'sctidy_object':
         """Seurat-style subset: cells/features as condition, IDs, selector or mask.
 
         Parameters
@@ -474,7 +487,7 @@ class sctidy_object:
         columns = [] if by is None else _group_columns(frame, [by])
         return _summarise(frame, columns, True, aggregations, _caller_env(1))
 
-    def slice_head(self, n=None, *, prop=None, by=None, order_by=None, inplace=False):
+    def slice_head(self, n=None, *, prop=None, by=None, order_by=None, inplace=False) -> 'sctidy_object':
         """First ``n``/``prop`` cells per group after ``order_by``; cell order is kept.
 
         Parameters
@@ -502,7 +515,7 @@ class sctidy_object:
         return _slice_head_object(self, n, prop, by, order_by, inplace)
 
     def slice_sample(self, n=None, *, prop=None, by=None, replace=False, random_seed=0,
-                     inplace=False):
+                     inplace=False) -> 'sctidy_object':
         """Random ``n``/``prop`` cells per group; cell order is kept.
 
         Parameters
@@ -532,7 +545,7 @@ class sctidy_object:
         from sctidy.verbs import _slice_sample_object
         return _slice_sample_object(self, n, prop, by, replace, random_seed, inplace)
 
-    def distinct(self, *columns, keep='first', inplace=False):
+    def distinct(self, *columns, keep='first', inplace=False) -> 'sctidy_object':
         """Cells whose metadata ``columns`` values are not repeated.
 
         Parameters
@@ -555,7 +568,7 @@ class sctidy_object:
         from sctidy.verbs import _distinct_object
         return _distinct_object(self, columns, keep, inplace)
 
-    def rename(self, mapping, *, inplace=False):
+    def rename(self, mapping, *, inplace=False) -> 'sctidy_object':
         """Rename obs columns ({'old': 'new'}); idents record and palettes follow.
 
         Parameters
@@ -577,7 +590,7 @@ class sctidy_object:
         return _rename_object(self, mapping, inplace)
 
     def separate(self, column, into, *, sep='_', too_few='error', too_many='error', remove=True,
-                 inplace=False):
+                 inplace=False) -> 'sctidy_object':
         """Split the text obs ``column`` at ``sep`` into the obs columns ``into``.
 
         Parameters
@@ -609,7 +622,7 @@ class sctidy_object:
         from sctidy.verbs import _separate_object
         return _separate_object(self, column, into, sep, too_few, too_many, remove, inplace)
 
-    def unite(self, column, *columns, sep='_', remove=True, skip_na=False, inplace=False):
+    def unite(self, column, *columns, sep='_', remove=True, skip_na=False, inplace=False) -> 'sctidy_object':
         """Join obs ``columns`` into the text obs column ``column`` with ``sep``.
 
         Parameters
@@ -639,7 +652,7 @@ class sctidy_object:
         return _unite_object(self, column, columns, sep, remove, skip_na, inplace)
 
     def join(self, y, /, by, *, how='left', relationship='many-to-one', suffix=None,
-             inplace=False):
+             inplace=False) -> 'sctidy_object':
         """Left join table ``y`` onto the cell metadata by key columns.
 
         Parameters
@@ -680,7 +693,7 @@ class sctidy_object:
         s = self.meta[col]
         return s.copy(deep=True) if isinstance(s.dtype, pd.CategoricalDtype) else pd.Series(pd.Categorical(s), index=s.index, name=s.name)
 
-    def copy(self):
+    def copy(self) -> 'sctidy_object':
         """Independent deep copy (AnnData and metadata copied), as ``sctidy_object(obj, copy=True)``.
 
         Returns
@@ -829,7 +842,7 @@ class sctidy_object:
     def preprocess_monocle3_cds(self, *, source, method='PCA', n_dims=50, normalization_method='log',
                       use_genes=None, scaling=True, random_seed=2016, output_key=None,
                       size_factor_column='monocle3_size_factor',
-                      result_key='monocle3_preprocessing', inplace=False):
+                      result_key='monocle3_preprocessing', inplace=False) -> 'sctidy_object':
         """Monocle3 preprocess_cds; see preprocess_monocle3_cds.
 
         Parameters
@@ -882,7 +895,7 @@ class sctidy_object:
     @single_threaded
     def align_monocle3_cds(self, *, reduction, alignment_group=None, alignment_k=20,
                  residual_model_formula_str=None, batch_order=None,
-                 output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False):
+                 output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False) -> 'sctidy_object':
         """Monocle3 align_cds; see align_monocle3_cds.
 
         Parameters
@@ -927,7 +940,7 @@ class sctidy_object:
     @single_threaded
     def reduce_monocle3_dimension(self, *, reduction, output_key='X_monocle3_umap',
                         result_key='monocle3_umap', n_neighbors=15, min_dist=0.1,
-                        metric='cosine', n_dims=2, random_seed=2016, inplace=False):
+                        metric='cosine', n_dims=2, random_seed=2016, inplace=False) -> 'sctidy_object':
         """Monocle3 reduce_dimension (UMAP); see reduce_monocle3_dimension.
 
         Parameters
@@ -971,7 +984,7 @@ class sctidy_object:
                      resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean',
                      random_seed=42, cluster_column='monocle3_clusters',
                      partition_column='monocle3_partitions', result_key='monocle3_clustering',
-                     max_memory_bytes=1073741824, inplace=False):
+                     max_memory_bytes=1073741824, inplace=False) -> 'sctidy_object':
         """Monocle3 cluster_cells; see cluster_monocle3_cells.
 
         Parameters
@@ -1030,7 +1043,7 @@ class sctidy_object:
                            sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10,
                            euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3,
                            adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False,
-                           inplace=False, overwrite=False):
+                           inplace=False, overwrite=False) -> 'sctidy_object':
         """Learn SimplePPT on an explicitly selected reduction; see learn_monocle3_graph.
 
         Parameters
@@ -1108,7 +1121,7 @@ class sctidy_object:
             orthogonal_proj_tip=orthogonal_proj_tip, inplace=inplace, overwrite=overwrite)
 
     @single_threaded
-    def order_monocle3_cells(self, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False):
+    def order_monocle3_cells(self, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False) -> 'sctidy_object':
         """Order cells on uns['monocle3_graph']; see order_monocle3_cells.
 
         Parameters
@@ -1165,7 +1178,7 @@ class sctidy_object:
         return deepcopy(value)
 
     @single_threaded
-    def set_idents(self,column,*,levels=None,ordered=None,inplace=False):
+    def set_idents(self,column,*,levels=None,ordered=None,inplace=False) -> 'sctidy_object':
         """Choose categorical identities; plain numeric labels require explicit conversion.
 
         Existing numeric categorical levels are preserved when levels is omitted.
@@ -1227,7 +1240,7 @@ class sctidy_object:
         return target
 
     @single_threaded
-    def set_workflow(self, workflow, *, inplace=False):
+    def set_workflow(self, workflow, *, inplace=False) -> 'sctidy_object':
         """Choose the workflow (``'sctidy'``, ``'seurat_default'`` or ``'scanpy_default'``) that
         routed methods follow when their route arguments are None.
 
@@ -1266,7 +1279,7 @@ class sctidy_object:
         return get_workflow(self)
 
     @single_threaded
-    def set_default_source(self,source,*,inplace=False):
+    def set_default_source(self,source,*,inplace=False) -> 'sctidy_object':
         """Registers the default expression source used by ``expression()`` and by methods called
         without ``source``.
 
@@ -1818,23 +1831,28 @@ class sctidy_object:
 
         Returns
         -------
-        plotnine ``ggplot``, or a plotnine composition of titled panels for multi-feature input.
+        plotnine ``ggplot``, or a plotnine composition of titled panels for multi-feature input,
+        with the ``prepare_umap`` result attached as ``.prepared``; the attribute is kept by ``+``
+        (e.g. ``fig + theme_bw()``).
 
         Examples
         --------
         >>> fig = obj.plot_umap(cell_type_column='seurat_leiden_igraph_res_0_5', point_size=1)
         """
+        from sctidy.plot_data import _make_plot_data
         from sctidy.sc_embedding_plotting import plot_umap, prepare_umap
         prepared = prepare_umap(self, reduction=reduction, cell_type_column=cell_type_column,
                                 features=features, source=source, split_by=split_by,
                                 split_levels=split_levels, filter_unassigned=filter_unassigned,
                                 order=order, facet_column=facet_column)
-        return plot_umap(prepared, point_size=point_size, point_alpha=point_alpha,
-                         color_values=color_values, expression_range=expression_range,
-                         expression_colors=expression_colors, label_repel=label_repel,
-                         show_counts=show_counts, count_position=count_position,
-                         axis_labels=axis_labels, facet_n_columns=facet_n_columns,
-                         legend_position=legend_position, plot_n_columns=plot_n_columns)
+        figure = plot_umap(prepared, point_size=point_size, point_alpha=point_alpha,
+                           color_values=color_values, expression_range=expression_range,
+                           expression_colors=expression_colors, label_repel=label_repel,
+                           show_counts=show_counts, count_position=count_position,
+                           axis_labels=axis_labels, facet_n_columns=facet_n_columns,
+                           legend_position=legend_position, plot_n_columns=plot_n_columns)
+        figure.prepared = _make_plot_data(prepared, 'prepare_umap')   # data behind the figure
+        return figure
 
     @single_threaded
     def plot_dotplot(self, *, source, cell_type_column, features=None, additional_features=None,
@@ -1891,12 +1909,14 @@ class sctidy_object:
 
         Returns
         -------
-        plotnine ``ggplot``.
+        plotnine ``ggplot``, with the ``prepare_dotplot`` result attached as ``.prepared``; the
+        attribute is kept by ``+`` (e.g. ``fig + theme_bw()``).
 
         Examples
         --------
         >>> fig = obj.plot_dotplot(source='layer:lognorm', cell_type_column='seurat_leiden_igraph_res_0_5', features=['CD3E', 'MS4A1'])
         """
+        from sctidy.plot_data import _make_plot_data
         from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
         prepared = prepare_dotplot(self, source=source, cell_type_column=cell_type_column,
                                    features=features, additional_features=additional_features,
@@ -1904,9 +1924,11 @@ class sctidy_object:
                                    scale_min=scale_min, scale_max=scale_max,
                                    sort_by_percent=sort_by_percent, facet_column=facet_column,
                                    feature_label=feature_label)
-        return plot_dotplot(prepared, point_size=point_size, legend_position=legend_position,
-                            x_axis_text_angle=x_axis_text_angle, title=title,
-                            color_values=color_values)
+        figure = plot_dotplot(prepared, point_size=point_size, legend_position=legend_position,
+                              x_axis_text_angle=x_axis_text_angle, title=title,
+                              color_values=color_values)
+        figure.prepared = _make_plot_data(prepared, 'prepare_dotplot')   # data behind the figure
+        return figure
 
     @single_threaded
     def plot_sc_violin(self, *, source, features, groupby, group_order=None, facet_column=None,
@@ -1949,19 +1971,23 @@ class sctidy_object:
 
         Returns
         -------
-        plotnine plot or composition of per-feature plots.
+        plotnine plot or composition of per-feature plots, with the ``prepare_sc_violin`` result
+        attached as ``.prepared``; the attribute is kept by ``+`` (e.g. ``fig + theme_bw()``).
 
         Examples
         --------
         >>> fig = obj.plot_sc_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_leiden_igraph_res_0_5')
         """
+        from sctidy.plot_data import _make_plot_data
         from sctidy.expression_violin import plot_sc_violin, prepare_sc_violin
         prepared = prepare_sc_violin(self, source=source, features=features, groupby=groupby,
                                      group_order=group_order, facet_column=facet_column)
-        return plot_sc_violin(prepared, stats=stats, point_size=point_size,
-                              plot_n_columns=plot_n_columns,
-                              p_value_label_offset=p_value_label_offset, random_seed=random_seed,
-                              color_values=color_values, facet_n_columns=facet_n_columns)
+        figure = plot_sc_violin(prepared, stats=stats, point_size=point_size,
+                                plot_n_columns=plot_n_columns,
+                                p_value_label_offset=p_value_label_offset, random_seed=random_seed,
+                                color_values=color_values, facet_n_columns=facet_n_columns)
+        figure.prepared = _make_plot_data(prepared, 'prepare_sc_violin')   # data behind the figure
+        return figure
 
     @single_threaded
     def plot_spatial(self, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None,
@@ -2047,12 +2073,15 @@ class sctidy_object:
 
         Returns
         -------
-        plotnine ``ggplot`` for a single plot, or a plotnine composition wrapping several plots.
+        plotnine ``ggplot`` for a single plot, or a plotnine composition wrapping several plots,
+        with the ``prepare_spatial`` result attached as ``.prepared``; the attribute is kept by
+        ``+`` (e.g. ``fig + theme_bw()``).
 
         Examples
         --------
         >>> fig = obj.plot_spatial(coordinate_key='spatial', cell_type_column='seurat_leiden_igraph_res_0_5', y_direction='down')
         """
+        from sctidy.plot_data import _make_plot_data
         from sctidy.sc_spatial_plotting import plot_spatial, prepare_spatial
         prepared = prepare_spatial(self, coordinate_key=coordinate_key,
                                    coordinate_columns=coordinate_columns,
@@ -2061,11 +2090,13 @@ class sctidy_object:
                                    random_seed=random_seed, order=order,
                                    library_column=library_column, image_mapping=image_mapping,
                                    facet_column=facet_column, visium=visium)
-        return plot_spatial(prepared, y_direction=y_direction, point_size=point_size,
-                            point_alpha=point_alpha, color_values=color_values,
-                            expression_range=expression_range, expression_colors=expression_colors,
-                            plot_n_columns=plot_n_columns, title=title, image=image,
-                            image_extent=image_extent)
+        figure = plot_spatial(prepared, y_direction=y_direction, point_size=point_size,
+                              point_alpha=point_alpha, color_values=color_values,
+                              expression_range=expression_range, expression_colors=expression_colors,
+                              plot_n_columns=plot_n_columns, title=title, image=image,
+                              image_extent=image_extent)
+        figure.prepared = _make_plot_data(prepared, 'prepare_spatial')   # data behind the figure
+        return figure
 
     @single_threaded
     def plot_cell_type_percentage(self, groupby='sample_id', cell_type_column='celltype', *,
@@ -2107,28 +2138,32 @@ class sctidy_object:
 
         Returns
         -------
-        plotnine ``ggplot``.
+        plotnine ``ggplot``, with the ``prepare_cell_type_percentage`` result attached as
+        ``.prepared``; the attribute is kept by ``+`` (e.g. ``fig + theme_bw()``).
 
         Examples
         --------
         >>> fig = obj.plot_cell_type_percentage('sample_id', 'seurat_leiden_igraph_res_0_5', show_value=False)
         """
+        from sctidy.plot_data import _make_plot_data
         from sctidy.sc_composition_plotting import plot_cell_type_percentage, prepare_cell_type_percentage
         prepared = prepare_cell_type_percentage(self._adata.obs, groupby=groupby,
                                                 cell_type_column=cell_type_column,
                                                 group_order=group_order,
                                                 cell_type_order=cell_type_order,
                                                 facet_column=facet_column)
-        return plot_cell_type_percentage(prepared, color_values=color_values,
-                                         show_value=show_value, show_line=show_line,
-                                         bar_width=bar_width, legend_position=legend_position,
-                                         title=title)
+        figure = plot_cell_type_percentage(prepared, color_values=color_values,
+                                           show_value=show_value, show_line=show_line,
+                                           bar_width=bar_width, legend_position=legend_position,
+                                           title=title)
+        figure.prepared = _make_plot_data(prepared, 'prepare_cell_type_percentage')   # data behind the figure
+        return figure
 
     @single_threaded
     def transfer_cell_labels(self, source, *, columns, overwrite=True,
                            unmatched='keep', source_only='error',
                            missing_labels='error', inplace=False,
-                           output_column=None, fallback_column=None):
+                           output_column=None, fallback_column=None) -> 'sctidy_object':
         """Delegate exact shared-barcode annotation transfer lazily.
 
         Parameters
@@ -2291,7 +2326,7 @@ class sctidy_object:
 
     @single_threaded
     def apply_cell_label_prediction(self, predictions, *, prefix='label_prediction_',
-                                 overwrite=False, inplace=False):
+                                 overwrite=False, inplace=False) -> 'sctidy_object':
         """Apply a separately reviewed prediction table to this object.
 
         Parameters
@@ -2403,7 +2438,7 @@ class sctidy_object:
                               log_columns=log_columns, return_qc_report=return_qc_report)
 
     @single_threaded
-    def rename_cells_to_barcode(self):
+    def rename_cells_to_barcode(self) -> 'sctidy_object':
         """Return a copy whose cell names are their terminal barcodes.
 
         Returns
@@ -2418,7 +2453,7 @@ class sctidy_object:
         return rename_cells_to_barcode(self)
 
     @single_threaded
-    def remove_cell_prefix(self, *, prefix=None, identity_column='sample_id'):
+    def remove_cell_prefix(self, *, prefix=None, identity_column='sample_id') -> 'sctidy_object':
         """Return a copy with sample prefixes removed from cell names.
 
         Parameters
@@ -2444,7 +2479,7 @@ class sctidy_object:
     @single_threaded
     def find_subclusters(self, *, groupby, groups, resolutions, route=None, cluster_method=None,
                          leiden_method=None, graph_key=None, cluster_prefix='subcluster',
-                         random_seed=0, overwrite=False, inplace=False):
+                         random_seed=0, overwrite=False, inplace=False) -> 'sctidy_object':
         """Subcluster selected groups on the existing graph; labels cover all cells.
 
         Parameters
@@ -2494,7 +2529,7 @@ class sctidy_object:
                             n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0,
                             scale=False, allow_dense=False, max_dense_bytes=20_000_000_000,
                             integration_method='none', batch_column=None, harmony_n_clusters=None,
-                            min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy'):
+                            min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy') -> 'sctidy_object':
         """Reprocess the selected cells; returns the selected cells only.
 
         Parameters
@@ -2565,7 +2600,7 @@ class sctidy_object:
     def run_harmony(self, *, batch_column, reduction='pca', key_added='X_pca_harmony',
                    random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None,
                    max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None,
-                   epsilon_cluster=1e-5, backend='harmonypy', overwrite=False, inplace=False):
+                   epsilon_cluster=1e-5, backend='harmonypy', overwrite=False, inplace=False) -> 'sctidy_object':
         """Delegate explicit embedding integration; see sc_integration.run_harmony.
 
         Parameters
@@ -2632,7 +2667,7 @@ class sctidy_object:
                         sd_weight=1., reference=None, sample_tree=None, preserve_order=False,
                         weight_reduction=None, normalization_method='LogNormalize',
                         nn_method='exact', key_added=None, overwrite=False, inplace=False,
-                        max_dense_bytes=4294967296, scale_source=None):
+                        max_dense_bytes=4294967296, scale_source=None) -> 'sctidy_object':
         """Delegate Seurat 6.0.1 CCA/RPCA integration; see sc_seurat_integration.run_seurat_integration.
 
         Parameters
@@ -2729,7 +2764,7 @@ class sctidy_object:
                     do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None,
                     conserve_memory=False, residual_features=None, return_only_var_genes=True,
                     random_seed=1448145, key_added='sct', max_dense_bytes=4294967296,
-                    chunk_size=None, inplace=False, overwrite=False):
+                    chunk_size=None, inplace=False, overwrite=False) -> 'sctidy_object':
         """Delegate Seurat 6.0.1 SCTransform(vst.flavor="v2"); see sc_sctransform.run_sctransform.
 
         Parameters
@@ -2813,7 +2848,7 @@ class sctidy_object:
     def prepare_velocity_input(self, velocity_data, *, source, spliced_source,
                              unspliced_source, obs_ids=None, feature_ids=None,
                              barcode_map=None, cell_policy='exact', gene_policy='exact',
-                             overwrite=False, inplace=False):
+                             overwrite=False, inplace=False) -> 'sctidy_object':
         """Attach aligned counts on a copy; no velocity inference or saving.
 
         Parameters
@@ -2866,7 +2901,7 @@ class sctidy_object:
     def add_velocity_layers_from_loom(self, loom_files, *, sample_column='sample_id',
                                   gene_attribute='Gene', var_column=None,
                                   layers=('spliced', 'unspliced'),
-                                  min_cell_fraction=0.9, overwrite=False):
+                                  min_cell_fraction=0.9, overwrite=False) -> 'sctidy_object':
         """Add spliced/unspliced (optionally ambiguous) count layers from existing velocyto loom files.
 
         Parameters
@@ -2910,7 +2945,7 @@ class sctidy_object:
                     dynamical=False, counts_source='layer:counts', velocity_data=None,
                     spliced_source=None, unspliced_source=None, barcode_map=None,
                     cell_policy='exact', gene_policy='exact', add_metrics=True,
-                    overwrite=False, inplace=False):
+                    overwrite=False, inplace=False) -> 'sctidy_object':
         """Delegate copy-only stochastic velocity; inplace=True is always rejected; only ``n_jobs=1`` is supported in this release.
 
         Parameters
@@ -3050,7 +3085,7 @@ class sctidy_object:
     @single_threaded
     def run_cellrank_transition(self, *, expression_source='layer:Ms', velocity_source='layer:velocity',
                               neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42,
-                              transition_key='cellrank_transition', overwrite=False, inplace=False):
+                              transition_key='cellrank_transition', overwrite=False, inplace=False) -> 'sctidy_object':
         """Delegate deterministic CPU transition calculation on a copy; only ``n_jobs=1`` is supported in this release.
 
         Parameters
@@ -3094,7 +3129,7 @@ class sctidy_object:
 
     @single_threaded
     def run_cellrank_fate(self, *, terminal_states, transition_key='cellrank_transition',
-                       n_jobs=1, overwrite=False, inplace=False):
+                       n_jobs=1, overwrite=False, inplace=False) -> 'sctidy_object':
         """Delegate direct absorption probabilities for user-specified terminal barcodes; only ``n_jobs=1`` is supported in this release.
 
         Parameters
@@ -3144,7 +3179,7 @@ class sctidy_object:
 
     @single_threaded
     def annotate_sc_features(self, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True,
-                           qc_feature_sets=None, overwrite=False, inplace=False):
+                           qc_feature_sets=None, overwrite=False, inplace=False) -> 'sctidy_object':
         """Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and
         haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or
         from explicit feature sets. Expression, IDs and raw annotation are untouched; ambiguous
@@ -3189,7 +3224,7 @@ class sctidy_object:
         )
 
     @single_threaded
-    def calculate_qc(self, *, source, overwrite=False, inplace=False):
+    def calculate_qc(self, *, source, overwrite=False, inplace=False) -> 'sctidy_object':
         """Writes eight per-cell obs columns: ``nCount_<assay>``, ``nFeature_<assay>``, ``pct_mt``,
         ``pct_rb``, ``pct_hb`` and ``pct_mt_unknown``/``pct_rb_unknown``/``pct_hb_unknown``
         (``<assay>`` is ``Spatial`` when ``uns['sctidy']['assay'] == 'Spatial'``, else ``RNA``).
@@ -3227,7 +3262,7 @@ class sctidy_object:
         return calculate_qc(self, source=source, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def calculate_gene_qc(self, *, source, overwrite=False, inplace=False):
+    def calculate_gene_qc(self, *, source, overwrite=False, inplace=False) -> 'sctidy_object':
         """Writes per-feature detection and count summaries to ``var`` without filtering features:
         ``gene_qc_n_cells_detected``, ``gene_qc_pct_cells_detected`` (0-100),
         ``gene_qc_total_counts`` and ``gene_qc_mean_counts``. Zero-total features get valid zeros.
@@ -3260,7 +3295,7 @@ class sctidy_object:
         return calculate_gene_qc(self, source=source, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def calculate_qc_metrics(self, *, source, overwrite=False, inplace=False):
+    def calculate_qc_metrics(self, *, source, overwrite=False, inplace=False) -> 'sctidy_object':
         """Runs ``calculate_qc`` and ``calculate_gene_qc`` on an isolated candidate and commits both
         results together, so a failure in either leaves the input unchanged. Counts are not changed
         and nothing is filtered.
@@ -3487,7 +3522,7 @@ class sctidy_object:
     def run_scrublet(self, *, source, library_column, n_prin_comps=30,
                     n_neighbors=None, sim_doublet_ratio=2.0,
                     expected_doublet_rate=0.1, threshold=None, min_cells=30,
-                    random_seed=42, overwrite=False, inplace=False):
+                    random_seed=42, overwrite=False, inplace=False) -> 'sctidy_object':
         """Runs Scrublet separately for each capture library and writes ``obs['scrublet_score']`` and
         categorical ``obs['scrublet_class']`` (``singlet``/``doublet``); configuration, backend
         defaults, dependency versions, per-library summaries and per-cell records go to
@@ -3550,7 +3585,7 @@ class sctidy_object:
     def run_scdblfinder(self, *, source, library_column, expected_doublet_rate=None,
                        cluster_column=None, n_features=1352, n_components=20,
                        n_artificial=None, n_iter=3, min_cells=30, random_seed=42,
-                       n_jobs=1, overwrite=False, inplace=False):
+                       n_jobs=1, overwrite=False, inplace=False) -> 'sctidy_object':
         """Delegate to ``sc_doublets.run_scdblfinder``; only ``n_jobs=1`` is supported in this release.
 
         Parameters
@@ -3605,7 +3640,7 @@ class sctidy_object:
             n_jobs=n_jobs, overwrite=overwrite, inplace=inplace)
 
     @single_threaded
-    def remove_doublets(self, *, method='auto', unassessed='keep', inplace=False):
+    def remove_doublets(self, *, method='auto', unassessed='keep', inplace=False) -> 'sctidy_object':
         """Removes the cells called ``doublet`` by one backend's own recorded scoring, after
         re-verifying the obs scores and classes against the stored audit. The removal policy is
         recorded under the backend record's ``removal`` key; a warning notes that inherited graphs
@@ -3639,7 +3674,7 @@ class sctidy_object:
     def flag_sc_qc(self, *, method='mad', thresholds=None, qc_columns=None,
                  batch_column=None, n_mads=4, directions=None, log_columns=None,
                  min_cells=3, missing='error', review_metrics=None,
-                 overwrite=False, inplace=False):
+                 overwrite=False, inplace=False) -> 'sctidy_object':
         """Marks each cell's QC status from existing obs metrics without subsetting. For each metric a
         categorical ``qc_flag_<metric>`` column (``ok``/``low``/``high``/``review``/``missing``) is
         written, plus ``qc_flag`` (non-review failure), ``qc_review`` (high value on a review
@@ -3705,7 +3740,7 @@ class sctidy_object:
     @single_threaded
     def filter_flagged_cells(self, *, flag_column='qc_flag', review_column='qc_review',
                            exclude_review=False, sample_column=None,
-                           overwrite=False, inplace=False):
+                           overwrite=False, inplace=False) -> 'sctidy_object':
         """Subsets cells using only the explicitly named boolean flag columns; review-only cells are
         kept by default. A per-sample audit is stored in ``uns['sctidy']['qc_flag_filter']`` and a
         warning notes that inherited graphs and representations require reassessment. Nothing is
@@ -3780,7 +3815,7 @@ class sctidy_object:
     @single_threaded
     def annotate_cells_manual(self, *, groupby, mapping, column, evidence=None,
                             unmapped='uncertain', uncertain_label='Uncertain',
-                            overwrite=True, inplace=False):
+                            overwrite=True, inplace=False) -> 'sctidy_object':
         """Assigns user-declared labels to groups of an existing ``obs`` column and records the
         mapping table and evidence in ``uns['sctidy']['manual_annotation'][column]``. No
         marker-based naming is performed; the ``groupby`` column is kept. Returns a new object
@@ -3923,7 +3958,7 @@ class sctidy_object:
                               species=species, cell_calling=cell_calling)
 
     @single_threaded
-    def downsample_cells(self, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy'):
+    def downsample_cells(self, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy') -> 'sctidy_object':
         """Deterministically samples cells stratified by group: a global target with proportional
         allocation (at least one cell per group when the target allows), a per-group fraction, or a
         per-sample balanced cap. Selected cells keep input order; the configuration is recorded in
@@ -3976,7 +4011,7 @@ class sctidy_object:
                                 random_seed=random_seed, rng=rng)
 
     @single_threaded
-    def build_trajectory_input(self, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1):
+    def build_trajectory_input(self, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1) -> 'sctidy_object':
         """Validates an explicit same-axis count source (finite, nonnegative, integer-valued) and
         keeps genes detected in enough cells and with a high enough mean count; the source itself
         is not modified. Sparse input is not densified.
@@ -4014,7 +4049,7 @@ class sctidy_object:
     @single_threaded
     def prepare_trajectory_input(self, *, source, groupby, target_cells=None, fraction=None,
                                balance_samples=False, sample_column=None, random_seed=42,
-                               min_cells_expressed=20, min_mean_counts=0.1, rng='numpy'):
+                               min_cells_expressed=20, min_mean_counts=0.1, rng='numpy') -> 'sctidy_object':
         """Validates counts, optionally samples cells with ``downsample_cells``, then filters genes
         with ``build_trajectory_input``. With neither ``target_cells`` nor ``fraction`` all cells
         are kept (sampling mode ``'keep-all'``). With ``rng='r'`` and the R defaults
@@ -4062,7 +4097,7 @@ class sctidy_object:
             min_cells_expressed=min_cells_expressed, min_mean_counts=min_mean_counts, rng=rng)
 
     @single_threaded
-    def run_paga(self, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False):
+    def run_paga(self, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False) -> 'sctidy_object':
         """Runs Scanpy ``tl.paga`` (model ``v1.2``, no RNA velocity) on an isolated copy of the
         neighbors graph and stores the undirected group connectivity. Returns a detached object by
         default; output keys must be new.
@@ -4100,7 +4135,7 @@ class sctidy_object:
 
     @single_threaded
     def run_dpt(self, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
-               random_seed=42, key_added='trajectory_dpt', inplace=False):
+               random_seed=42, key_added='trajectory_dpt', inplace=False) -> 'sctidy_object':
         """Runs Scanpy ``tl.diffmap`` and ``tl.dpt`` (no branchings) from an explicit root cell.
         Pseudotime is in [0, 1] within the root's connected graph component (at least three cells)
         and missing (NaN) elsewhere. Returns a detached object by default; output keys must be new.
@@ -4413,8 +4448,1290 @@ class sctidy_object:
         from sctidy.history import methods_text
         return methods_text(self)
 
+    # ------------------------------------------------------------------ chaining helpers
+    def pipe(self, function, /, *args, **kwargs):
+        """``function(obj, *args, **kwargs)``: passes this object as the first argument of any
+        function, so a chain can call a function that has no method form (a module function, Scanpy
+        or your own code) and continue with the result. It returns exactly what ``function``
+        returns (a ``sctidy_object`` keeps the chain going; a table ends it). Nothing is recorded
+        or converted by ``pipe`` itself: a scTidy function records its own history step and an
+        ``@name`` in a verb condition resolves in the caller's scope, as with a direct call. Scanpy
+        and other functions that check ``isinstance(x, AnnData)`` need ``obj.adata`` and return
+        AnnData: wrap the step, e.g. ``obj.pipe(lambda o: sctidy_object(sc.pp.pca(o.adata,
+        copy=True)))``.
+
+        Parameters
+        ----------
+        function : required
+            Callable taking this object as its first argument.
+        *args
+            Further positional arguments for ``function``.
+        **kwargs
+            Keyword arguments for ``function``.
+
+        Returns
+        -------
+        the result of ``function(obj, *args, **kwargs)``.
+
+        Examples
+        --------
+        >>> from sctidy.sample_analysis import aggregate_pseudobulk
+        >>> pseudobulk = obj.filter("cell_type == 'T cell'").pipe(aggregate_pseudobulk, sample_column='sample_id', groupby='condition', source='layer:counts')
+        """
+        return function(self, *args, **kwargs)
+
+    def peek(self, n=10, *, max_columns=20, width=100) -> 'sctidy_object':
+        """Prints the first ``n`` rows of the cell metadata (``obs``) as a ``peek`` table and returns
+        this object unchanged, so a chain can show its metadata at any step: ``obj.filter('n_genes
+        > 200').peek(5).run_pca(...)``. Display only: no mutation, copy or history step. In
+        IPython/Jupyter the returned object is not displayed again when it is the statement's
+        value.
+
+        Parameters
+        ----------
+        n : default 10
+            Positive integer: number of leading rows shown.
+        max_columns : default 20
+            Positive integer: maximum columns shown (fewer if they do not fit in ``width``).
+        width : default 100
+            Integer >= 40: maximum characters per printed line.
+
+        Returns
+        -------
+        this ``sctidy_object`` itself (not a copy); the table is printed.
+
+        Examples
+        --------
+        >>> obj = obj.filter('n_genes > 200').peek(5)
+        """
+        from sctidy.object_display import peek
+        peek(self._adata.obs, n=n, max_columns=max_columns, width=width)
+        return self
+
+    def glimpse(self, *, max_items=5, max_columns=20, width=100) -> 'sctidy_object':
+        """Prints the ``glimpse`` summary of the wrapped AnnData (shape, obs/var column types, layer
+        and obsm keys) and returns this object unchanged, so it can sit inside a chain. Display
+        only: no mutation, copy or history step.
+
+        Parameters
+        ----------
+        max_items : default 5
+            Positive integer: maximum values/items previewed per column or container.
+        max_columns : default 20
+            Positive integer: maximum columns or mapping keys listed.
+        width : default 100
+            Integer >= 40: maximum characters per printed line.
+
+        Returns
+        -------
+        this ``sctidy_object`` itself (not a copy); the summary is printed.
+
+        Examples
+        --------
+        >>> obj = obj.run_pca(source='layer:scaled').glimpse(max_items=3)
+        """
+        from sctidy.object_display import glimpse
+        return glimpse(self, max_items=max_items, max_columns=max_columns, width=width)
+
+    # ------------------------------------------------------------------ method forms of module functions
+    def standardize_column_names(self, *, default_assay=None) -> 'sctidy_object':
+        """Returns a copy of the input with obs/var (or DataFrame) columns renamed by the rules above;
+        the input is not modified. Bulk objects use only the ``'.'`` -> ``'_'`` rule, plus the
+        fixed QC names (``percent.mt`` -> ``pct_mt``, ``percent.rb``/``percent.ribo`` ->
+        ``pct_rb``, ``percent.hb`` -> ``pct_hb``). A rename whose target already exists raises
+        ``ValueError``, except QC pairs (e.g. ``percent.mt`` + ``pct_counts_mt``) whose values
+        agree (``rtol=1e-5``, ``atol=1e-6``), which are merged. One ``ColumnsRenamedWarning`` lists
+        the changes; none is issued when nothing changes, except that for AnnData input columns
+        left unrenamed by a failed check (scanpy ``leiden``/``louvain`` without a recorded
+        resolution, QC values differing from counts) are still reported (without an uns record).
+
+        Method form of ``sctidy.column_names.standardize_column_names`` applied to this object.
+
+        Parameters
+        ----------
+        default_assay : default None
+            Non-empty Seurat default assay name used when several ``{assay}_snn_res.*`` graphs are
+            present (its graph keeps the standard name, others are prefixed); ``None`` uses
+            ``uns['sctidy']['import']['default_assay']``, and if unknown every graph keeps its
+            prefix. Ignored for DataFrame input.
+
+        Returns
+        -------
+        renamed copy of the same type. The mapping and per-column status (``renamed``,
+        ``verified``, ``unverified``, ``logged``, ``inferred``, ``merged``) are recorded in
+        ``uns['sctidy']['import']['renamed_columns']``, or in ``attrs['renamed_columns']`` for a
+        DataFrame.
+
+        Examples
+        --------
+        >>> obj = obj.standardize_column_names(default_assay='RNA')
+        """
+        from sctidy.column_names import standardize_column_names
+        result = standardize_column_names(self, default_assay=default_assay)
+        return result
+
     @single_threaded
-    def normalize_log1p(self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False):
+    def add_gene_positions(self, *, gtf, gtf_key, gene_column=None, overwrite=False,
+                           inplace=False) -> 'sctidy_object':
+        """Matches the ``gene`` records of a GTF exactly to ``var_names`` (or ``var[gene_column]``) by
+        the ``gene_id`` or ``gene_name`` attribute and writes ``var['chromosome']``,
+        ``var['start']``, ``var['end']`` and ``var['strand']``, the columns read by
+        ``run_infercnv`` and ``genes_on_chromosomes``. Ensembl IDs are compared without a version
+        suffix. Genes matching no record, or whose key occurs in several records (duplicated gene
+        names), stay without a position and are counted in one warning. Coordinates are kept as in
+        the GTF (1-based, inclusive).
+
+        Method form of ``sctidy.gene_positions.add_gene_positions`` applied to this object.
+
+        Parameters
+        ----------
+        gtf : required
+            Local GTF path (``.gtf`` or ``.gtf.gz``) with ``gene`` records.
+        gtf_key : required
+            GTF attribute matched to the gene identifiers: ``'gene_id'`` or ``'gene_name'``.
+        gene_column : default None
+            ``var`` column holding the identifiers; ``None`` uses ``var_names``.
+        overwrite : default False
+            Bool. Required when ``var`` already has a position column.
+        inplace : default False
+            Bool. ``True`` writes into the input.
+
+        Returns
+        -------
+        Same type as ``data`` with ``var['chromosome']`` (string, missing if unmatched),
+        ``var['start']``, ``var['end']`` (float, NaN if unmatched), ``var['strand']`` and a match
+        summary in ``uns['gene_positions']``.
+
+        Examples
+        --------
+        >>> obj = obj.add_gene_positions(gtf='refdata-gex-GRCh38-2024-A/genes/genes.gtf', gtf_key='gene_name')
+        """
+        from sctidy.gene_positions import add_gene_positions
+        result = add_gene_positions(self, gtf=gtf, gtf_key=gtf_key, gene_column=gene_column,
+                                    overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def add_monocle2_custom_group(self, state_to_group, *, output_column='custom_group',
+                                  default_group_label=None, state_column='State', overwrite=True,
+                                  inplace=False) -> 'sctidy_object':
+        """Maps States to custom group labels and writes them to one ``obs`` column via
+        ``set_metadata``; no trajectory is recomputed. States are looked up by their R
+        ``as.character`` label (State 1 or 1.0 -> ``'1'``). Returns a copy unless ``inplace=True``.
+
+        Method form of ``sctidy.monocle2_differential.add_monocle2_custom_group`` applied to this object.
+
+        Parameters
+        ----------
+        state_to_group : required
+            Non-empty mapping from State labels (non-empty strings) to group labels (non-empty
+            strings).
+        output_column : default 'custom_group'
+            Name of the ``obs`` column written.
+        default_group_label : default None
+            Label for unmapped States; ``None`` keeps the State label itself.
+        state_column : default 'State'
+            ``obs`` column holding States; must exist with no NA.
+        overwrite : default True
+            Python bool; if false, an existing ``output_column`` raises.
+        inplace : default False
+            Python bool; if true, modify ``data`` and return it.
+
+        Returns
+        -------
+        the updated object of the same kind (AnnData, ``sctidy_object``, or trajectory dict with
+        updated ``cds``).
+
+        Examples
+        --------
+        >>> obj = obj.add_monocle2_custom_group({'1': 'early', '2': 'fate_a', '3': 'fate_b'}, output_column='custom_group')
+        """
+        from sctidy.monocle2_differential import add_monocle2_custom_group
+        result = add_monocle2_custom_group(self, state_to_group, output_column=output_column,
+                                           default_group_label=default_group_label,
+                                           state_column=state_column, overwrite=overwrite,
+                                           inplace=inplace)
+        return result
+
+    @single_threaded
+    def add_monocle2_trajectory_to_anndata(self, trajectory, *, key_added='monocle2',
+                                           stability=None, inplace=False) -> 'sctidy_object':
+        """Writes ``obs['<key>_pseudotime']``, ``obs['<key>_State']`` and ``obs['<key>_branch']``
+        (categorical), ``obsm['X_<key>']`` (DDRTree coordinates) and ``uns['<key>']`` (principal
+        nodes/edges tables, root, terminal and branch node IDs); optionally stability columns.
+        Cells absent from the trajectory get missing values. Existing keys are never overwritten.
+        Returns a modified copy unless ``inplace=True``.
+
+        Method form of ``sctidy.monocle2_ext_anndata.add_monocle2_trajectory_to_anndata`` applied to this object.
+
+        Parameters
+        ----------
+        trajectory : required
+            ``order_monocle2_cells`` / ``fit_monocle2_trajectory`` result whose cell IDs are all in
+            ``obs_names`` and whose ``cells`` table has ``Pseudotime``, ``State`` and coordinates
+            (``x``/``y``/``dim_*``).
+        key_added : default 'monocle2'
+            Non-blank key prefix without slash or whitespace; all derived keys must be new.
+        stability : default None
+            Optional ``assess_monocle2_trajectory_stability`` result; adds
+            ``obs['<key>_stability_flagged']`` and ``obs['<key>_pseudotime_iqr']``.
+        inplace : default False
+            Boolean; if true, modify and return ``data``.
+
+        Returns
+        -------
+        AnnData or ``sctidy_object`` (same kind as ``data``) with the new keys.
+
+        Examples
+        --------
+        >>> obj = obj.add_monocle2_trajectory_to_anndata(trajectory, key_added='monocle2')
+        """
+        from sctidy.monocle2_ext_anndata import add_monocle2_trajectory_to_anndata
+        result = add_monocle2_trajectory_to_anndata(self, trajectory, key_added=key_added,
+                                                    stability=stability, inplace=inplace)
+        return result
+
+    @single_threaded
+    def map_umap_to_monocle3(self, umap_coordinates_file, *, overwrite=True,
+                             inplace=False) -> 'sctidy_object':
+        """Ports R ``map_umap_to_monocle3``: reads a CSV of Seurat UMAP coordinates, writes them to
+        ``obsm['X_umap']`` and subsets the object to the cells shared with the CSV, in input order.
+        Duplicate CSV IDs and non-finite coordinates are rejected; other reductions are kept.
+
+        Method form of ``sctidy.monocle3_trajectory.map_umap_to_monocle3`` applied to this object.
+
+        Parameters
+        ----------
+        umap_coordinates_file : required
+            Path to a CSV with columns ``cell_id``, ``UMAP_1``, ``UMAP_2``; at least one ID must
+            match ``obs_names``.
+        overwrite : default True
+            Bool; if ``False`` and ``obsm['X_umap']`` already exists, raise an error.
+        inplace : default False
+            Bool; if ``True``, write ``obsm['X_umap']`` into ``data`` and return it. Requires every
+            cell to be present in the CSV and a non-view input.
+
+        Returns
+        -------
+        AnnData (or ``sctidy_object`` when given one) subset to the shared cells with
+        ``obsm['X_umap']`` set; with ``inplace=True``, the input object.
+
+        Examples
+        --------
+        >>> obj = obj.map_umap_to_monocle3('seurat_umap.csv')
+        """
+        from sctidy.monocle3_trajectory import map_umap_to_monocle3
+        result = map_umap_to_monocle3(self, umap_coordinates_file, overwrite=overwrite,
+                                      inplace=inplace)
+        return result
+
+    @single_threaded
+    def run_monocle3_trajectory(self, *, source, cell_type_column='celltype',
+                                root_cell_type_label=None, root_cell_ids=None,
+                                umap_coordinates_file=None, n_dims=50, n_centers=None,
+                                n_neighbors=15, k=20, resolution=0.001, graph_test_k=25,
+                                adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42,
+                                inplace=False, overwrite=False) -> 'sctidy_object':
+        """Ports R ``run_monocle3_trajectory`` natively: detection filtering on the counts layer (>10
+        cells, relaxed to >5 with a warning when fewer than 100 genes pass),
+        ``preprocess_monocle3_cds``, ``reduce_monocle3_dimension``, optional
+        ``map_umap_to_monocle3``, Leiden CPM clustering at resolution 1e-3, partition-specific
+        ``learn_monocle3_graph`` with the R center count ``max(50, min(200, cells // 10))``,
+        ``order_monocle3_cells`` and the principal-graph test. Root precedence follows R:
+        ``root_cell_ids`` (intersected with the data) > ``root_cell_type_label`` > the most
+        frequent cell type with a warning. Deviations: umap-learn replaces uwot with a different
+        RNG stream, ``n_centers`` counts principal nodes per partition, BH ``fdr`` replaces
+        monocle3 ``q_value``, and unrooted disconnected partitions keep ``Inf`` pseudotime. No R
+        runtime or monocle3 dependency.
+
+        Method form of ``sctidy.monocle3_trajectory.run_monocle3_trajectory`` applied to this object.
+
+        Parameters
+        ----------
+        source : required
+            Raw nonnegative integer counts, ``'X'`` or ``'layer:<key>'`` (``raw`` unsupported);
+            tested for trajectory-associated genes.
+        cell_type_column : default 'celltype'
+            ``obs`` column of cell-type labels, used only to resolve the root.
+        root_cell_type_label : default None
+            Label whose cells seed pseudotime; ignored when ``root_cell_ids`` is given.
+        root_cell_ids : default None
+            Cell IDs used as roots, intersected with ``obs_names``; no match is an error.
+        umap_coordinates_file : default None
+            Optional ``cell_id``/``UMAP_1``/``UMAP_2`` CSV replacing the computed UMAP and
+            subsetting to shared cells; rejected with ``inplace=True``.
+        n_dims : default 50
+            PCA components; must be below both cells and retained genes.
+        n_centers : default None
+            Principal nodes per partition; ``None`` uses the R formula.
+        n_neighbors : default 15
+            UMAP neighbor count.
+        k : default 20
+            kNN count for clustering.
+        resolution : default 0.001
+            Leiden CPM resolution.
+        graph_test_k : default 25
+            Neighbor count for the principal-graph test.
+        adjusted_p_value_cutoff : default 0.05
+            BH ``fdr`` cutoff defining the ordering genes; in (0, 1].
+        add_pseudotime : default True
+            Keep ``obs['monocle3_pseudotime']``; ``False`` drops the column while
+            ``uns['monocle3_ordering']`` keeps the values.
+        random_seed : default 42
+            Seed for PCA, UMAP, Leiden and principal-node initialization.
+        inplace : default False
+            If ``True``, edit and return ``data``; otherwise return a copy.
+        overwrite : default False
+            If ``True``, replace this workflow's existing ``obs``/``obsm``/``uns`` keys; otherwise
+            their presence raises an error.
+
+        Returns
+        -------
+        AnnData (or ``sctidy_object``) with ``obs['monocle3_size_factor']``,
+        ``obs['monocle3_clusters']``, ``obs['monocle3_partitions']``,
+        ``obs['monocle3_pseudotime']`` (unless ``add_pseudotime=False``),
+        ``obsm['X_monocle3_pca']``, ``obsm['X_monocle3_umap']``, and ``uns`` entries
+        ``monocle3_preprocessing``, ``monocle3_umap``, ``monocle3_clustering``, ``monocle3_graph``,
+        ``monocle3_ordering`` and ``monocle3_trajectory`` (graph test table, ordering genes,
+        parameters and schema version). With ``umap_coordinates_file`` the UMAP is
+        ``obsm['X_umap']`` and the result is subset to the shared cells.
+
+        Examples
+        --------
+        >>> obj = obj.run_monocle3_trajectory(source='layer:counts', cell_type_column='celltype', root_cell_type_label='stem')
+        """
+        from sctidy.monocle3_trajectory import run_monocle3_trajectory
+        result = run_monocle3_trajectory(
+            self, source=source, cell_type_column=cell_type_column,
+            root_cell_type_label=root_cell_type_label, root_cell_ids=root_cell_ids,
+            umap_coordinates_file=umap_coordinates_file, n_dims=n_dims, n_centers=n_centers,
+            n_neighbors=n_neighbors, k=k, resolution=resolution, graph_test_k=graph_test_k,
+            adjusted_p_value_cutoff=adjusted_p_value_cutoff, add_pseudotime=add_pseudotime,
+            random_seed=random_seed, inplace=inplace, overwrite=overwrite)
+        return result
+
+    @single_threaded
+    def annotate_clusters(self, cluster_column, cluster_annotations, *,
+                          annotation_column='cell_type', unmatched_value='original',
+                          overwrite=True, inplace=False) -> 'sctidy_object':
+        """Maps R-style cluster labels to cell-type labels and writes only ``annotation_column``.
+        Numeric cluster IDs are matched as strings (integer-valued floats as integers); missing or
+        empty cluster values use the reserved ``'unassigned'`` key if supplied; otherwise missing
+        values stay missing and empty strings follow ``unmatched_value`` (kept as ``''`` when it is
+        ``'original'``). Returns a new object unless ``inplace=True``.
+
+        Method form of ``sctidy.sc_annotation.annotate_clusters`` applied to this object.
+
+        Parameters
+        ----------
+        cluster_column : required
+            Existing ``obs`` column with cluster IDs; it is never overwritten.
+        cluster_annotations : required
+            Non-empty mapping of non-empty string cluster IDs to non-empty string labels; may
+            include the key ``'unassigned'``.
+        annotation_column : default 'cell_type'
+            ``obs`` column to write; must differ from ``cluster_column``.
+        unmatched_value : default 'original'
+            Label for clusters absent from the mapping; ``'original'`` keeps the cluster ID, any
+            other non-empty string is used as the label.
+        overwrite : default True
+            Python bool; if False, an existing ``annotation_column`` raises an error.
+        inplace : default False
+            Python bool; write into the input and return it instead of a copy.
+
+        Returns
+        -------
+        Object of the input type (AnnData or ``sctidy_object``) with the annotation column added.
+
+        Examples
+        --------
+        >>> obj = obj.annotate_clusters('seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
+        """
+        from sctidy.sc_annotation import annotate_clusters
+        result = annotate_clusters(self, cluster_column, cluster_annotations,
+                                   annotation_column=annotation_column,
+                                   unmatched_value=unmatched_value, overwrite=overwrite,
+                                   inplace=inplace)
+        return result
+
+    @single_threaded
+    def run_infercnv(self, *, source='X', reference_column=None, reference_categories=None,
+                     reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5,
+                     exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv',
+                     calculate_gene_values=False, n_jobs=1, overwrite=False,
+                     inplace=False) -> 'sctidy_object':
+        """Infers CNV profiles by smoothing expression (expected log-normalised) along the genome
+        relative to a reference. Requires ``chromosome``, ``start``, ``end`` columns in the
+        selected source's var table; only ``chr*`` chromosomes other than ``chrM`` are smoothed,
+        and no annotation is downloaded. Writes ``obsm['X_<key_added>']`` (cells x windows CSR),
+        ``uns[key_added]['chr_pos']`` and optionally ``layers['<key_added>_gene_values']``.
+
+        Method form of ``sctidy.sc_cnv.run_infercnv`` applied to this object.
+
+        Parameters
+        ----------
+        source : default 'X'
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite real values.
+        reference_column : default None
+            ``obs`` column marking normal reference cells (upstream ``reference_key``); given
+            together with ``reference_categories``.
+        reference_categories : default None
+            Category or sequence of categories of ``reference_column`` used as reference (upstream
+            ``reference_cat``).
+        reference : default None
+            Explicit reference expression of shape ``(n_genes,)`` or ``(k, n_genes)`` on the source
+            feature axis; exclusive with ``reference_column``. With no reference the mean of all
+            cells is used (with upstream's warning).
+        lfc_clip : default 3
+            Positive value at which log fold changes are clipped.
+        window_size : default 100
+            Number of genes in the running window.
+        step : default 10
+            Compute every n-th running window (1 computes all).
+        dynamic_threshold : default 1.5
+            Values whose absolute value is below ``dynamic_threshold * SD`` of the smoothed
+            expression are set to 0, computed per cell chunk; ``None`` disables this step.
+        exclude_chromosomes : default ('chrX', 'chrY')
+            Sequence of chromosome names to exclude, or ``None``.
+        chunk_size : default 5000
+            Cells per chunk (upstream ``chunksize``); results depend on it through the per-chunk
+            threshold.
+        key_added : default 'cnv'
+            Lowercase snake_case output family name.
+        calculate_gene_values : default False
+            Bool; also write per-gene CNV values (NaN for genes outside any window); with
+            ``source='raw'`` requires ``raw.var_names == var_names``.
+        n_jobs : default 1
+            Only ``1`` is supported in this release.
+        overwrite : default False
+            Bool; replace an existing output family of ``key_added``.
+        inplace : default False
+            Bool; modify and return the input.
+
+        Returns
+        -------
+        Object of the input type with the CNV outputs.
+
+        Examples
+        --------
+        >>> obj = obj.run_infercnv(source='layer:lognorm', reference_column='celltype', reference_categories=['T cells', 'B cells'])
+        """
+        from sctidy.sc_cnv import run_infercnv
+        result = run_infercnv(
+            self, source=source, reference_column=reference_column,
+            reference_categories=reference_categories, reference=reference, lfc_clip=lfc_clip,
+            window_size=window_size, step=step, dynamic_threshold=dynamic_threshold,
+            exclude_chromosomes=exclude_chromosomes, chunk_size=chunk_size, key_added=key_added,
+            calculate_gene_values=calculate_gene_values, n_jobs=n_jobs, overwrite=overwrite,
+            inplace=inplace)
+        return result
+
+    @single_threaded
+    def score_cnv(self, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False,
+                  inplace=False) -> 'sctidy_object':
+        """Per-group CNV score (mean absolute CNV value of each group, infercnvpy ``cnv_score``),
+        written to every cell of the group in ``obs[key_added]`` (float64).
+
+        Method form of ``sctidy.sc_cnv.score_cnv`` applied to this object.
+
+        Parameters
+        ----------
+        groupby : required
+            ``obs`` column with groups (no missing values; no default grouping).
+        reduction : default 'cnv'
+            Name of the CNV matrix ``obsm['X_<reduction>']``.
+        key_added : default 'cnv_score'
+            Lowercase snake_case output ``obs`` column; must differ from ``groupby``.
+        overwrite : default False
+            Bool; replace an existing ``key_added`` column.
+        inplace : default False
+            Bool; modify and return the input.
+
+        Returns
+        -------
+        Object of the input type with ``obs[key_added]``.
+
+        Examples
+        --------
+        >>> obj = obj.score_cnv(groupby='seurat_louvain_res_0_5')
+        """
+        from sctidy.sc_cnv import score_cnv
+        result = score_cnv(self, groupby=groupby, reduction=reduction, key_added=key_added,
+                           overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def score_ithgex(self, *, groupby, source='X', key_added='ithgex', overwrite=False,
+                     inplace=False) -> 'sctidy_object':
+        """Expression heterogeneity ITHGEX per group (infercnvpy ``ithgex``; Wu et al. 2021):
+        interquartile range of all cell-cell Pearson correlations of the selected expression within
+        each group. Each group is densified and a cells x cells correlation matrix is formed;
+        groups with fewer than two cells get NaN.
+
+        Method form of ``sctidy.sc_cnv.score_ithgex`` applied to this object.
+
+        Parameters
+        ----------
+        groupby : required
+            ``obs`` column with groups (no missing values).
+        source : default 'X'
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite real values.
+        key_added : default 'ithgex'
+            Lowercase snake_case output ``obs`` column; must differ from ``groupby``.
+        overwrite : default False
+            Bool; replace an existing ``key_added`` column.
+        inplace : default False
+            Bool; modify and return the input.
+
+        Returns
+        -------
+        Object of the input type with ``obs[key_added]`` (float64).
+
+        Examples
+        --------
+        >>> obj = obj.score_ithgex(groupby='sample', source='layer:lognorm')
+        """
+        from sctidy.sc_cnv import score_ithgex
+        result = score_ithgex(self, groupby=groupby, source=source, key_added=key_added,
+                              overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def score_ithcna(self, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False,
+                     inplace=False) -> 'sctidy_object':
+        """CNV heterogeneity ITHCNA per group (infercnvpy ``ithcna``; Wu et al. 2021): interquartile
+        range of all cell-cell Pearson correlations of the CNV profiles within each group. Groups
+        with fewer than two cells get NaN.
+
+        Method form of ``sctidy.sc_cnv.score_ithcna`` applied to this object.
+
+        Parameters
+        ----------
+        groupby : required
+            ``obs`` column with groups (no missing values).
+        reduction : default 'cnv'
+            Name of the CNV matrix ``obsm['X_<reduction>']``.
+        key_added : default 'ithcna'
+            Lowercase snake_case output ``obs`` column; must differ from ``groupby``.
+        overwrite : default False
+            Bool; replace an existing ``key_added`` column.
+        inplace : default False
+            Bool; modify and return the input.
+
+        Returns
+        -------
+        Object of the input type with ``obs[key_added]`` (float64).
+
+        Examples
+        --------
+        >>> obj = obj.score_ithcna(groupby='sample')
+        """
+        from sctidy.sc_cnv import score_ithcna
+        result = score_ithcna(self, groupby=groupby, reduction=reduction, key_added=key_added,
+                              overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def run_fastmnn(self, *, batch_column, source=None, reduction=None, features=None, k=20,
+                    prop_k=None, cos_norm=True, n_dist=3, n_comps=50, weights=None,
+                    merge_order=None, auto_merge=False, min_batch_skip=0, correct_all=False,
+                    get_variance=False, nn_method='kmknn', key_added='X_fastmnn',
+                    overwrite=False, inplace=False,
+                    max_dense_bytes=4294967296) -> 'sctidy_object':
+        """batchelor 1.30.0 ``fastMNN(x, batch)`` on log-expression (``source``), or ``reducedMNN`` on
+        an existing embedding (``reduction``, no cosine normalisation or PCA). Batches follow R
+        ``factor(batch)`` order and are merged progressively unless ``merge_order`` or
+        ``auto_merge`` is set. Parameters are the snake_case batchelor arguments with batchelor
+        defaults; the low-rank ``reconstructed`` assay is not materialised and nothing is saved.
+
+        Method form of ``sctidy.sc_fastmnn.run_fastmnn`` applied to this object.
+
+        Parameters
+        ----------
+        batch_column : required
+            Existing obs column (R ``batch``); every batch needs at least two cells.
+        source : default None
+            Log-expression matrix (``'X'``, ``'raw'`` or ``'layer:<key>'``, R ``logcounts``), never
+            counts. Give exactly one of ``source`` and ``reduction``.
+        reduction : default None
+            Existing embedding name (e.g. ``'pca'``) corrected directly with ``reducedMNN``.
+        features : default None
+            Unique ordered genes (at least two) present in ``source`` (R ``subset.row``); ``None``
+            uses bool ``var['highly_variable']``. Source mode only.
+        k : default 20
+            Positive integer number of nearest neighbours for MNN pairs (R ``k``).
+        prop_k : default None
+            ``None`` or a proportion in (0, 1] of each batch's size used to choose k (R
+            ``prop.k``).
+        cos_norm : default True
+            Bool; cosine-normalise expression before PCA (R ``cos.norm``). Source mode only.
+        n_dist : default 3
+            Positive real; tricube bandwidth multiplier on the distance to neighbour
+            ``ceiling(k/2)`` (R ``n_dist``).
+        n_comps : default 50
+            Positive integer number of PCs (R ``d``). Source mode only.
+        weights : default None
+            ``None`` (equal), ``False`` (cell counts), a mapping/Series batch label -> weight, or a
+            nested list tree of labels (R ``weights``). Source mode only.
+        merge_order : default None
+            Batch labels giving the merge order; nested lists form a tree. Cannot be combined with
+            ``auto_merge``.
+        auto_merge : default False
+            Bool; merge the batch pair with most MNN pairs first (R ``auto.merge``).
+        min_batch_skip : default 0
+            Nonnegative real; merges whose batch-effect magnitude is below it are skipped. ``None``
+            disables the check (R ``NA``).
+        correct_all : default False
+            Bool; also fill rotation rows for genes not in ``features`` (R ``correct.all``). Source
+            mode only.
+        get_variance : default False
+            Bool; record PCA variance explained and total (R ``get.variance``). Source mode only.
+        nn_method : default 'kmknn'
+            ``'kmknn'`` or ``'exhaustive'`` (R ``BNPARAM``); they differ only among exactly tied
+            neighbour distances.
+        key_added : default 'X_fastmnn'
+            Output obsm key; nonblank, no whitespace or slash, and different from the corrected
+            reduction.
+        overwrite : default False
+            Allow replacing existing outputs.
+        inplace : default False
+            Modify and return ``data`` instead of an independent copy.
+        max_dense_bytes : default 4294967296
+            Positive integer memory budget checked before dense matrices are materialised (source
+            mode).
+
+        Returns
+        -------
+        Object of the input type with the corrected embedding in ``obsm[key_added]``, the rotation
+        in ``varm[key_added + '_rotation']`` (source mode; stored in the record for
+        ``source='raw'``), and a record under
+        ``uns['sctidy']['integration']['run_fastmnn'][key_added]`` (parameters, batch and merge
+        order, MNN pairs, lost variance).
+
+        Examples
+        --------
+        >>> obj = obj.run_fastmnn(batch_column='sample', source='layer:lognorm', k=20, n_comps=50)
+        """
+        from sctidy.sc_fastmnn import run_fastmnn
+        result = run_fastmnn(
+            self, batch_column=batch_column, source=source, reduction=reduction,
+            features=features, k=k, prop_k=prop_k, cos_norm=cos_norm, n_dist=n_dist,
+            n_comps=n_comps, weights=weights, merge_order=merge_order, auto_merge=auto_merge,
+            min_batch_skip=min_batch_skip, correct_all=correct_all, get_variance=get_variance,
+            nn_method=nn_method, key_added=key_added, overwrite=overwrite, inplace=inplace,
+            max_dense_bytes=max_dense_bytes)
+        return result
+
+    @single_threaded
+    def build_milo_nhoods(self, *, neighbors_key, reduction=None, prop=0.1, random_seed=0,
+                          key_added='nhoods', overwrite=False, inplace=False) -> 'sctidy_object':
+        """Defines Milo neighbourhoods on an existing kNN graph (pertpy ``make_nhoods``): samples a
+        fraction of cells as candidate index cells, refines each to the neighbour closest to the
+        median position of its graph neighbours in ``reduction``, and defines each neighbourhood as
+        the index cell plus its graph neighbours. By default returns a new object; the input is not
+        modified.
+
+        Method form of ``sctidy.sc_milo.build_milo_nhoods`` applied to this object.
+
+        Parameters
+        ----------
+        neighbors_key : required
+            ``uns`` key of the neighbours result (e.g. ``'neighbors'``); its distance and
+            connectivity graphs are used and every cell needs at least one neighbour.
+        reduction : default None
+            Reduction used for refinement (``'pca'`` reads ``obsm['X_pca']``); ``None`` uses the
+            neighbours' recorded ``use_rep``. An explicit value must match the recorded one. All
+            columns are used.
+        prop : default 0.1
+            Fraction in (0, 1] of cells sampled as candidates (``round(n_obs * prop)`` cells).
+        random_seed : default 0
+            Non-negative integer seed for the index-cell sampling.
+        key_added : default 'nhoods'
+            Lowercase snake_case storage key; must differ from ``obs`` columns and
+            ``neighbors_key``.
+        overwrite : default False
+            Bool; replace existing outputs under ``key_added``.
+        inplace : default False
+            Bool; write into ``data`` and return it (views rejected).
+
+        Returns
+        -------
+        AnnData or ``sctidy_object`` (same type) with ``obsm[key_added]`` (CSR cells x
+        neighbourhoods membership), bool ``obs['<key_added>_index_cell']`` and
+        ``obs['<key_added>_sampled_cell']``, float ``obs['<key_added>_kth_distance']`` (NaN for
+        non-index cells) and parameters in ``uns[key_added]``.
+
+        Examples
+        --------
+        >>> obj = obj.build_milo_nhoods(neighbors_key='neighbors', reduction='pca', prop=0.1)
+        """
+        from sctidy.sc_milo import build_milo_nhoods
+        result = build_milo_nhoods(self, neighbors_key=neighbors_key, reduction=reduction,
+                                   prop=prop, random_seed=random_seed, key_added=key_added,
+                                   overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def add_qc_metrics(self, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt',
+                       hemoglobin_column='pct_hb', ribosomal_column='pct_rb',
+                       preserve_existing_mitochondrial=False, overwrite=True,
+                       inplace=False) -> 'sctidy_object':
+        """Computes mitochondrial, haemoglobin and ribosomal percentages (0-100) from case-sensitive
+        gene-name patterns on an explicit counts source, as used by the R helper scripts; feature
+        flags from ``annotate_sc_features`` are not used. Human patterns are ``^MT-``, ``^HB[^P]``,
+        ``^RP[SL]``; mouse patterns are ``^mt-``, ``^Hb[^p]``, ``^Rp[sl]``. Zero-total cells get
+        NaN.
+
+        Method form of ``sctidy.sc_qc.add_qc_metrics`` applied to this object.
+
+        Parameters
+        ----------
+        source : required
+            Counts source: ``'X'``, ``'raw'`` or ``'layer:<key>'`` with finite nonnegative integer
+            values.
+        species : default DEFAULT_SPECIES
+            ``'human'`` or ``'mouse'``; selects the gene-name patterns. When omitted, human is used
+            and a ``UserWarning`` is emitted if feature names look mouse-like (the species is never
+            switched automatically).
+        mitochondrial_column : default 'pct_mt'
+            Obs column for the mitochondrial percentage. Output column names must be unique and
+            cannot be ``obs_id``.
+        hemoglobin_column : default 'pct_hb'
+            Obs column for the haemoglobin percentage.
+        ribosomal_column : default 'pct_rb'
+            Obs column for the ribosomal percentage.
+        preserve_existing_mitochondrial : default False
+            Python bool. When ``True`` and ``mitochondrial_column`` already exists, that column is
+            kept and only the other two are computed (the existing values must already be
+            percentages).
+        overwrite : default True
+            Python bool. When ``False``, an error is raised if any column that would be written
+            already exists. Output columns can never replace the active identity column.
+        inplace : default False
+            Python bool. ``True`` replaces the input's ``obs`` and returns the input.
+
+        Returns
+        -------
+        Same type as ``data`` with the percentage columns added to ``obs``.
+
+        Examples
+        --------
+        >>> obj = obj.add_qc_metrics(source='layer:counts', species='human')
+        """
+        from sctidy.sc_qc import add_qc_metrics
+        result = add_qc_metrics(self, source=source, species=species,
+                                mitochondrial_column=mitochondrial_column,
+                                hemoglobin_column=hemoglobin_column,
+                                ribosomal_column=ribosomal_column,
+                                preserve_existing_mitochondrial=preserve_existing_mitochondrial,
+                                overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def run_singler(self, reference, *, label_column, source, reference_source, groupby=None,
+                    de_method='classic', de_n=None, quantile=0.8, fine_tune=True,
+                    tune_threshold=0.05, prune=True, aggr_ref=False, features=None,
+                    return_type='query', key_added='singler', overwrite=False, inplace=False,
+                    max_dense_bytes=268435456):
+        """Annotates query cells (or query groups) with one labelled reference as ``SingleR(...,
+        de.method = "classic")`` does: Spearman scores on the marker union, per-label quantile,
+        optional fine-tuning and pruning. In query mode writes obs ``<key>_labels``,
+        ``<key>_pruned_labels`` (if ``prune``), ``<key>_delta_next``, obsm ``<key>_scores`` and a
+        record in ``uns['sctidy']['annotation']['run_singler'][key]``. Inputs are not modified
+        unless ``inplace=True``.
+
+        Method form of ``sctidy.sc_singler.run_singler`` applied to this object.
+
+        Parameters
+        ----------
+        reference : required
+            Reference AnnData or ``sctidy_object`` (in memory).
+        label_column : required
+            Reference ``obs`` column with labels; reference cells with missing labels are dropped,
+            as in R.
+        source : required
+            Query log-expression: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+        reference_source : required
+            Reference log-expression: ``'X'``, ``'raw'`` or ``'layer:<key>'``.
+        groupby : default None
+            Optional query ``obs`` column used as R ``clusters``: expression is summed per group,
+            each group is annotated once and cells receive their group's result.
+        de_method : default 'classic'
+            Only ``'classic'`` is ported; ``'wilcox'`` and ``'t'`` raise ``NotImplementedError``.
+        de_n : default None
+            Markers per label pair (non-negative integer); ``None`` uses ``round(500 *
+            (2/3)^log2(n_labels))``.
+        quantile : default 0.8
+            Real in [0, 1]; quantile of the per-reference-cell correlations used as each label's
+            score.
+        fine_tune : default True
+            Bool; run SingleR fine-tuning.
+        tune_threshold : default 0.05
+            Finite real; labels within this distance of the top score stay in use during
+            fine-tuning.
+        prune : default True
+            Bool; compute pruned labels (cells with outlying low delta set to NA).
+        aggr_ref : default False
+            Only ``False`` is supported; ``True`` raises ``NotImplementedError``.
+        features : default None
+            R ``restrict``; only ``None`` is supported in this release.
+        return_type : default 'query'
+            ``'query'``, ``'predictions'`` or ``'both'``.
+        key_added : default 'singler'
+            Non-blank key without whitespace or ``/`` used to name outputs.
+        overwrite : default False
+            Bool; required to replace existing outputs with the same key.
+        inplace : default False
+            Bool; write into ``data`` (not allowed with ``return_type='predictions'``).
+        max_dense_bytes : default 268435456
+            Positive integer bounding dense marker matrices before they are built.
+
+        Returns
+        -------
+        Query object of the input type (``'query'``); a ``DataFrame`` (rows = cells, or groups with
+        ``groupby``) with ``labels``, ``pruned_labels`` (if ``prune``), ``delta_next`` and
+        ``scores.<label>`` (``'predictions'``); or ``dict`` ``{'query', 'predictions'}``
+        (``'both'``).
+
+        Examples
+        --------
+        >>> obj = obj.run_singler(ref, label_column='celltype', source='layer:lognorm', reference_source='layer:lognorm', groupby='seurat_louvain_res_0_5')
+        """
+        from sctidy.sc_singler import run_singler
+        result = run_singler(
+            self, reference, label_column=label_column, source=source,
+            reference_source=reference_source, groupby=groupby, de_method=de_method, de_n=de_n,
+            quantile=quantile, fine_tune=fine_tune, tune_threshold=tune_threshold, prune=prune,
+            aggr_ref=aggr_ref, features=features, return_type=return_type, key_added=key_added,
+            overwrite=overwrite, inplace=inplace, max_dense_bytes=max_dense_bytes)
+        return result
+
+    @single_threaded
+    def run_slingshot(self, *, groupby, reduction, start_cluster=None, end_clusters=None,
+                      n_epochs=10, approx_points=None, key_added='slingshot', overwrite=False,
+                      inplace=False) -> 'sctidy_object':
+        """Connects cluster centres by a minimum spanning tree on covariance-scaled distances, defines
+        lineages from the start cluster to the leaves, and fits weighted principal curves with
+        shrinkage, giving per-lineage pseudotime and cell weights. Fitting has no random component
+        and is deterministic (branch curves averaged in lineage order). The input is not modified
+        unless ``inplace=True``.
+
+        Method form of ``sctidy.sc_slingshot.run_slingshot`` applied to this object.
+
+        Parameters
+        ----------
+        groupby : required
+            ``obs`` column of cluster labels: nonempty strings (categorical or object), no missing
+            values, not numeric/boolean; at least two clusters. Every cluster needs more cells than
+            embedding dimensions and a nonsingular covariance.
+        reduction : required
+            Reduction name (e.g. ``'umap'`` reads ``obsm['X_umap']``); dense, finite, real, at
+            least two columns. Storage keys such as ``'X_umap'`` are rejected.
+        start_cluster : default None
+            Root cluster label. ``None`` uses the first cluster in category order, which must then
+            not be an end cluster.
+        end_clusters : default None
+            Cluster label or list of unique labels forced to be leaves. Cannot include the start
+            cluster.
+        n_epochs : default 10
+            Number of fitting epochs; integer >= 1.
+        approx_points : default None
+            Points each principal curve is resampled to. ``None`` uses 150 when there are more than
+            150 cells and no resampling otherwise; ``0`` disables resampling; otherwise an integer
+            >= 2.
+        key_added : default 'slingshot'
+            Lowercase snake_case storage key; must differ from ``groupby``.
+        overwrite : default False
+            Bool; replace existing outputs under ``key_added``.
+        inplace : default False
+            Bool; write into ``data`` and return it, otherwise return a new object.
+
+        Returns
+        -------
+        AnnData (or ``sctidy_object``) with ``obsm[f'{key_added}_pseudotime']`` and
+        ``obsm[f'{key_added}_weights']`` (cells x lineages),
+        ``obs[f'{key_added}_unified_pseudotime']``, and ``uns[key_added]`` with ``lineage_names``,
+        ``lineages``, ``curves``, ``curve_order``, ``mst_edges``, ``branch_clusters``,
+        ``cluster_order``, parameters, ``storage`` and ``backend``.
+
+        Examples
+        --------
+        >>> obj = obj.run_slingshot(groupby='celltype', reduction='umap', start_cluster='HSC')
+        """
+        from sctidy.sc_slingshot import run_slingshot
+        result = run_slingshot(self, groupby=groupby, reduction=reduction,
+                               start_cluster=start_cluster, end_clusters=end_clusters,
+                               n_epochs=n_epochs, approx_points=approx_points,
+                               key_added=key_added, overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def set_metadata(self, table, *, columns=None, id_column='obs_id', overwrite=False,
+                     allow_partial=False, inplace=False) -> 'sctidy_object':
+        """Joins a table into ``obs`` by ID after validating every column, then commits one new obs
+        frame atomically. Categorical target columns keep their levels and ordering.
+
+        Method form of ``sctidy.single_cell.set_metadata`` applied to this object.
+
+        Parameters
+        ----------
+        table : required
+            ``pandas.DataFrame`` containing ``id_column`` with unique IDs that all exist in
+            obs_names.
+        columns : default None
+            Table columns to write; ``None`` writes all except ``id_column``.
+        id_column : default 'obs_id'
+            Nonempty name of the ID column in ``table``; must not be an obs column.
+        overwrite : default False
+            Allow replacing existing obs columns.
+        allow_partial : default False
+            Allow a table covering only some cells; uncovered cells keep old values or get missing
+            values.
+        inplace : default False
+            Modify ``adata`` instead of returning a copy.
+
+        Returns
+        -------
+        Object of the input type (``AnnData`` or ``sctidy_object``) with updated ``obs`` (a copy
+        unless ``inplace=True``).
+
+        Examples
+        --------
+        >>> obj = obj.set_metadata(annotation_table, columns=['cell_label'], id_column='obs_id')
+        """
+        from sctidy.single_cell import set_metadata
+        result = set_metadata(self, table, columns=columns, id_column=id_column,
+                              overwrite=overwrite, allow_partial=allow_partial, inplace=inplace)
+        return result
+
+    @single_threaded
+    def map_annotations(self, *, groupby, mapping, column, overwrite=False, unmapped='error',
+                        inplace=False) -> 'sctidy_object':
+        """Maps group labels (e.g. cluster IDs) to annotations through a dict and writes them to a new
+        obs column via ``set_metadata``.
+
+        Method form of ``sctidy.single_cell.map_annotations`` applied to this object.
+
+        Parameters
+        ----------
+        groupby : required
+            Existing obs column whose values are looked up.
+        mapping : required
+            Mapping from group value to annotation; missing-value (NA) keys are not allowed (groups
+            absent from the mapping follow ``unmapped``).
+        column : required
+            Nonempty output obs column name other than ``obs_id``.
+        overwrite : default False
+            Allow replacing an existing column.
+        unmapped : default 'error'
+            Policy for unmapped or missing groups: ``'error'``, ``'na'`` (missing value) or
+            ``'keep'`` (keep the original value; missing stays missing).
+        inplace : default False
+            Modify ``adata`` instead of returning a copy.
+
+        Returns
+        -------
+        Object of the input type (``AnnData`` or ``sctidy_object``) with the annotation column (a
+        copy unless ``inplace=True``).
+
+        Examples
+        --------
+        >>> obj = obj.map_annotations(groupby='seurat_louvain_res_0_5', mapping={'0': 'T cell', '1': 'B cell', '2': 'Monocyte'}, column='celltype_manual', unmapped='na')
+        """
+        from sctidy.single_cell import map_annotations
+        result = map_annotations(self, groupby=groupby, mapping=mapping, column=column,
+                                 overwrite=overwrite, unmapped=unmapped, inplace=inplace)
+        return result
+
+    @single_threaded
+    def build_spatial_neighbors(self, *, coordinate_key, library_column, key_added, units,
+                                k=None, radius=None, overwrite=False,
+                                inplace=False) -> 'sctidy_object':
+        """Builds a binary, symmetric, off-diagonal CSR connectivity graph and a matching Euclidean
+        distance graph independently within each library (no cross-library edges), using either k
+        nearest neighbours or a fixed radius; the kNN union is symmetrised. Accepts AnnData or
+        ``sctidy_object``; by default returns a detached object of the input type and does not
+        modify the input.
+
+        Method form of ``sctidy.spatial_analysis.build_spatial_neighbors`` applied to this object.
+
+        Parameters
+        ----------
+        coordinate_key : required
+            ``obsm`` key holding finite real coordinates with at least two columns.
+        library_column : required
+            ``obs`` column identifying libraries/sections; must exist and have no missing values.
+            Graphs are built separately per library.
+        key_added : required
+            Nonblank string; writes ``obsp['<key_added>_connectivities']``,
+            ``obsp['<key_added>_distances']`` and metadata in ``uns[key_added]``.
+        units : required
+            Nonblank string describing the coordinate units; recorded in metadata, no conversion is
+            done.
+        k : default None
+            Positive integer number of nearest neighbours (capped at library size minus one).
+            Exactly one of ``k`` or ``radius`` is required.
+        radius : default None
+            Positive real radius in coordinate units; the boundary is included. Exactly one of
+            ``k`` or ``radius`` is required.
+        overwrite : default False
+            Bool; must be ``True`` to replace an existing ``uns[key_added]`` or either ``obsp``
+            graph.
+        inplace : default False
+            Bool; ``True`` writes into the input (views rejected) and returns it.
+
+        Returns
+        -------
+        AnnData or ``sctidy_object`` (same type as input) with the two ``obsp`` graphs and
+        ``uns[key_added]`` metadata (``connectivities_key``, ``distances_key``, ``coordinate_key``,
+        ``library_column``, ``units``, ``method`` ``'knn'``/``'radius'``, ``parameter``,
+        ``tie_policy``, ``coordinate_conversion``).
+
+        Examples
+        --------
+        >>> obj = obj.build_spatial_neighbors(coordinate_key='spatial', library_column='library_id', key_added='spatial_knn', units='pixel', k=6)
+        """
+        from sctidy.spatial_analysis import build_spatial_neighbors
+        result = build_spatial_neighbors(self, coordinate_key=coordinate_key,
+                                         library_column=library_column, key_added=key_added,
+                                         units=units, k=k, radius=radius, overwrite=overwrite,
+                                         inplace=inplace)
+        return result
+
+    @single_threaded
+    def build_banksy_matrix(self, *, source, coordinate_key, lambda_value, n_neighbors=15,
+                            nbr_weight_decay='scaled_gaussian', max_m=1) -> 'sctidy_object':
+        """Runs upstream ``initialize_banksy`` and ``generate_banksy_matrix`` on the selected
+        expression and 2D coordinates, producing own-expression, neighbour-mean and azimuthal Gabor
+        filter (AGF) blocks with per-feature z-scoring and lambda mixing. Upstream expects
+        normalized expression of pre-selected (e.g. highly variable) features; nothing is
+        transformed or selected here, and the selected matrix is densified. The input is never
+        modified.
+
+        Method form of ``sctidy.spatial_banksy.build_banksy_matrix`` applied to this object.
+
+        Parameters
+        ----------
+        source : required
+            Expression source: ``'X'``, ``'raw'`` or ``'layer:<key>'``; values must be finite real
+            numeric.
+        coordinate_key : required
+            ``obsm`` key of finite (x, y) coordinates with exactly two columns. All cells form one
+            coordinate frame (no per-library graphs); offset or split multi-sample data first.
+        lambda_value : required
+            Neighbourhood contribution in [0, 1] (upstream ``lambda_param``); the own-expression
+            block is scaled by sqrt(1 - lambda).
+        n_neighbors : default 15
+            Integer >= 1, spatial neighbours of the m = 0 graph; the order-m AGF graph uses
+            ``n_neighbors * (m + 1)``. Requires ``n_obs > n_neighbors * (max_m + 1)``.
+        nbr_weight_decay : default 'scaled_gaussian'
+            Neighbour weight decay: ``'scaled_gaussian'``, ``'reciprocal'``,
+            ``'reciprocal_squared'``, ``'uniform'`` or ``'ranked'`` (``'ranked'`` only with
+            ``max_m=0``). Rows are normalized to sum 1.
+        max_m : default 1
+            Integer >= 0, maximum AGF order; ``0`` gives only own and neighbour-mean blocks, ``1``
+            adds the first-order AGF block.
+
+        Returns
+        -------
+        new AnnData or ``sctidy_object`` (same type as input) with dense float64 ``X`` of shape
+        cells x ((max_m + 2) * n_features), ``var_names`` ``<feature>`` and ``<feature>_nbr_<m>``,
+        ``var`` columns ``feature``, ``is_nbr``, ``k``, a copy of ``obs``, the coordinates in
+        ``obsm[coordinate_key]`` and parameters in ``uns['banksy']``.
+
+        Examples
+        --------
+        >>> obj = obj.build_banksy_matrix(source='layer:lognorm', coordinate_key='spatial', lambda_value=0.2, n_neighbors=15)
+        """
+        from sctidy.spatial_banksy import build_banksy_matrix
+        result = build_banksy_matrix(self, source=source, coordinate_key=coordinate_key,
+                                     lambda_value=lambda_value, n_neighbors=n_neighbors,
+                                     nbr_weight_decay=nbr_weight_decay, max_m=max_m)
+        return result
+
+    @single_threaded
+    def build_niche_assay(self, *, coordinate_key, groupby, library_column=None, n_neighbors=20,
+                          n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches',
+                          overwrite=False, inplace=False) -> 'sctidy_object':
+        """For each cell, counts the labels of its ``n_neighbors`` nearest cells in physical space
+        (exact Euclidean kNN, the cell itself included), scales each label column as Seurat sparse
+        ``ScaleData`` (clipped at 10), and clusters cells with R-compatible ``kmeans``
+        (Hartigan-Wong) after ``set.seed(random_seed)``. By default returns a detached object of
+        the input type; the input is not modified.
+
+        Method form of ``sctidy.spatial_niche.build_niche_assay`` applied to this object.
+
+        Parameters
+        ----------
+        coordinate_key : required
+            ``obsm`` key of finite real (x, y) coordinates with exactly two columns.
+        groupby : required
+            ``obs`` column of cell labels without missing values; label order is category order of
+            present categories, or sorted strings.
+        library_column : default None
+            Optional ``obs`` column (no missing values) of tissue sections; neighbours are searched
+            within each library only, while scaling and k-means run once over all cells so niche
+            labels are shared.
+        n_neighbors : default 20
+            Positive integer number of neighbours including the cell itself; reduced to ``n - 1``
+            with a warning when a library has fewer cells.
+        n_niches : default 4
+            Integer >= 2, number of k-means clusters.
+        n_start : default 30
+            Positive integer number of k-means random starts.
+        max_iter : default 10
+            Positive integer maximum k-means iterations.
+        random_seed : default 1
+            Integer used with R ``set.seed`` semantics for the k-means starts.
+        key_added : default 'niches'
+            Nonblank string; writes ``obs[key_added]``, ``obsm['<key_added>_counts']``,
+            ``obsm['<key_added>_scaled']`` and ``uns[key_added]``.
+        overwrite : default False
+            Bool; must be ``True`` to replace existing destinations.
+        inplace : default False
+            Bool; ``True`` writes into and returns the input (views rejected).
+
+        Returns
+        -------
+        AnnData or ``sctidy_object`` (same type as input) with categorical ``obs[key_added]``
+        (``'1'``..``str(n_niches)``), int64 neighbourhood counts and float64 scaled counts in
+        ``obsm``, and ``uns[key_added]`` holding labels, k-means centers, ``withinss``, ``size``,
+        ``tot_withinss``, ``totss``, ``betweenss``, ``iter``, ``ifault`` and the parameters.
+
+        Examples
+        --------
+        >>> obj = obj.build_niche_assay(coordinate_key='spatial', groupby='celltype', library_column='library_id', n_niches=4)
+        """
+        from sctidy.spatial_niche import build_niche_assay
+        result = build_niche_assay(self, coordinate_key=coordinate_key, groupby=groupby,
+                                   library_column=library_column, n_neighbors=n_neighbors,
+                                   n_niches=n_niches, n_start=n_start, max_iter=max_iter,
+                                   random_seed=random_seed, key_added=key_added,
+                                   overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def add_ucell_score(self, *, signatures, source='X', max_rank=1500, ties_method='average',
+                        missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell',
+                        n_jobs=1, overwrite=True, inplace=False, store_ranks=False,
+                        ranks=None) -> 'sctidy_object':
+        """Adds one ``obs`` score column ``<module><suffix>`` per signature from an explicitly
+        selected source of finite non-negative expression. Optionally stores or reuses a genes x
+        cells rank record in ``uns['ucell_ranks']``. Returns a copy unless ``inplace=True``.
+
+        Method form of ``sctidy.ucell_scoring.add_ucell_score`` applied to this object.
+
+        Parameters
+        ----------
+        signatures : required
+            Non-empty mapping module name -> gene sequence; trailing ``+``/``-`` marks
+            positive/negative genes. Duplicates, sign conflicts and surrounding whitespace are
+            rejected.
+        source : default 'X'
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` (R ``layer='counts'`` corresponds to
+            ``'layer:counts'``).
+        max_rank : default 1500
+            Maximum rank passed to pyUCell; must give a valid U-statistic denominator for each
+            signature size.
+        ties_method : default 'average'
+            Rank tie handling: ``'average'``, ``'min'``, ``'max'``, ``'dense'`` or ``'ordinal'``.
+        missing_genes : default 'impute'
+            Backend policy for signature genes absent from the source: ``'impute'`` or ``'skip'``;
+            partially missing signatures warn, fully missing ones are rejected.
+        chunk_size : default 500
+            Cells per backend chunk (R default is 100).
+        w_neg : default 1.0
+            Finite non-negative weight of the negative gene set (R ``negative_weight``).
+        suffix : default '_UCell'
+            String appended to module names for output columns.
+        n_jobs : default 1
+            Only ``1`` is supported in this release (R ``core_count``).
+        overwrite : default True
+            Python bool; ``False`` rejects existing score columns or rank storage before
+            computation.
+        inplace : default False
+            Python bool; modify and return the input.
+        store_ranks : default False
+            Python bool; store the rank record (``matrix``, ``feature_ids``, ``obs_ids``,
+            ``max_rank``, ``ties_method``, ``source``, ``schema_version``) in
+            ``uns['ucell_ranks']``.
+        ranks : default None
+            Previously stored rank record to reuse; IDs, order and ranking parameters must match
+            exactly. It does not authenticate expression values.
+
+        Returns
+        -------
+        Object of the input type with the score columns in ``obs``.
+
+        Examples
+        --------
+        >>> obj = obj.add_ucell_score(signatures={'Tcell': ['CD3E', 'CD3D', 'CD2'], 'Bcell': ['MS4A1', 'CD79A', 'CD19']}, source='layer:counts')
+        """
+        from sctidy.ucell_scoring import add_ucell_score
+        result = add_ucell_score(self, signatures=signatures, source=source, max_rank=max_rank,
+                                 ties_method=ties_method, missing_genes=missing_genes,
+                                 chunk_size=chunk_size, w_neg=w_neg, suffix=suffix,
+                                 n_jobs=n_jobs, overwrite=overwrite, inplace=inplace,
+                                 store_ranks=store_ranks, ranks=ranks)
+        return result
+
+    @single_threaded
+    def run_diffusion_map(self, *, source, mask_var=None, n_comps=20, metric='cosine',
+                          distance_matrix=None, weight_by_var=True, key_added='diffmap',
+                          random_seed=101, overwrite=False, inplace=False) -> 'sctidy_object':
+        """Native port of Seurat 6.0.1 ``RunDiffusionMap`` (destiny 3.28.0 ``DiffusionMap``,
+        local-sigma Gaussian kernel with density normalisation); not Scanpy ``tl.diffmap``.
+        Duplicate cells are rejected and eigenvector signs are normalised.
+
+        Method form of ``sctidy.dimensionality.run_diffusion_map`` applied to this object.
+
+        Parameters
+        ----------
+        source : required
+            Expression matrix: ``'X'``, ``'layer:<key>'`` or ``'raw'`` (raw must share the main var
+            axis). Seurat uses scale.data, so pass the scaled matrix explicitly; sparse input is
+            densified.
+        mask_var : default None
+            Bool var column selecting features (e.g. ``'highly_variable'``); ``None`` uses all.
+            Constant selected features are dropped with a warning. Not allowed with
+            ``distance_matrix``.
+        n_comps : default 20
+            Positive integer, capped at ``n_obs``; destiny requires ``n_obs > n_comps + 1``.
+        metric : default 'cosine'
+            ``'cosine'`` (1 - Pearson correlation), ``'euclidean'`` or ``'rankcor'``.
+        distance_matrix : default None
+            Optional precomputed n_obs x n_obs ndarray or DataFrame (labels equal to obs_names):
+            exactly symmetric, zero diagonal, positive off-diagonal.
+        weight_by_var : default True
+            Bool; if True the embedding is ``eigenvectors * sqrt(max(eigenvalue, 0))``.
+        key_added : default 'diffmap'
+            Writes ``obsm['X_<key_added>']`` and ``uns[key_added]``.
+        random_seed : default 101
+            Seurat ``seed.use``; affects only the ARPACK start vector for more than 3000 cells.
+        overwrite : default False
+            Allow replacing existing outputs.
+        inplace : default False
+            Modify ``data`` instead of returning a copy.
+
+        Returns
+        -------
+        Object of the input type with ``obsm['X_<key_added>']`` (cells x n_comps) and
+        ``uns[key_added]`` holding ``stdev`` (raw eigenvalues), ``sigma``, ``features`` and
+        ``params``.
+
+        Examples
+        --------
+        >>> obj = obj.run_diffusion_map(source='layer:scaled', mask_var='highly_variable', n_comps=20)
+        """
+        from sctidy.dimensionality import run_diffusion_map
+        result = run_diffusion_map(self, source=source, mask_var=mask_var, n_comps=n_comps,
+                                   metric=metric, distance_matrix=distance_matrix,
+                                   weight_by_var=weight_by_var, key_added=key_added,
+                                   random_seed=random_seed, overwrite=overwrite, inplace=inplace)
+        return result
+
+    @single_threaded
+    def normalize_log1p(self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False) -> 'sctidy_object':
         """Library-size normalisation followed by natural ``log1p``, written as a float CSR layer;
         counts are never replaced. Zero-library cells stay zero with a warning.
 
@@ -4457,7 +5774,7 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def mark_low_expression(self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False):
+    def mark_low_expression(self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False) -> 'sctidy_object':
         """Adds a boolean ``var`` column marking features detected (``count > min_counts``) in fewer
         than ``min_cells`` cells. Features are not removed and the matrix is unchanged.
 
@@ -4492,7 +5809,7 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def select_highly_variable(self, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False):
+    def select_highly_variable(self, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False) -> 'sctidy_object':
         """Marks (never subsets) highly variable genes with ``scanpy.pp.highly_variable_genes``,
         writing the Scanpy HVG columns (``highly_variable``, ``means``, ...) to ``var`` and
         settings to ``uns['hvg']``. Existing HVG columns are reserved and cleared only with
@@ -4549,7 +5866,7 @@ class sctidy_object:
         return self if inplace else result
 
     @single_threaded
-    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, route=None, vars_to_regress=None, overwrite=False, inplace=False):
+    def scale_data(self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, route=None, vars_to_regress=None, overwrite=False, inplace=False) -> 'sctidy_object':
         """Per-feature scaling into a separate layer; the source is unchanged. Without ``mask_var``
         the layer is dense float64 over all features; with ``mask_var`` only the selected features
         are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled
@@ -4607,7 +5924,7 @@ class sctidy_object:
 
     @single_threaded
     def add_module_score(self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1,
-                       split_column=None, overwrite=False, inplace=False):
+                       split_column=None, overwrite=False, inplace=False) -> 'sctidy_object':
         """For each module, the pool genes are binned by mean expression; each module gene draws
         ``n_ctrl`` control genes without replacement from its own bin, and the score is mean(module
         genes) - mean(control genes) per cell. Missing module genes are dropped with a warning.
@@ -4661,7 +5978,7 @@ class sctidy_object:
     @single_threaded
     def score_cell_cycle(self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None,
                          n_ctrl=None, n_bins=24, random_seed=1, split_column=None,
-                         overwrite=False, inplace=False):
+                         overwrite=False, inplace=False) -> 'sctidy_object':
         """Computes ``S_Score`` and ``G2M_Score`` with the module-score procedure and assigns
         ``Phase``: ``G1`` when both scores are negative, ``Undecided`` on a tie, otherwise the
         larger of ``S``/``G2M``. Controls are recorded in
@@ -4713,7 +6030,7 @@ class sctidy_object:
 
     @single_threaded
     def run_pca(self, *, source, route=None, n_comps=30, mask_var=None, key_added='pca',
-                random_seed=0, overwrite=False, inplace=False):
+                random_seed=0, overwrite=False, inplace=False) -> 'sctidy_object':
         """Centred PCA (Scanpy ``pp.pca``) on an explicit source matrix: ``covariance_eigh`` on the
         Seurat route, ``arpack`` on the scanpy route (``route=None`` follows the workflow). Only
         ``mask_var`` features enter PCA; loadings of unselected features are exact zeros.
@@ -4763,7 +6080,7 @@ class sctidy_object:
     @single_threaded
     def build_neighbors(self, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None,
                         prune_snn=None, nn_method=None, random_seed=None, overwrite=False,
-                        inplace=False):
+                        inplace=False) -> 'sctidy_object':
         """Neighbour graph from an explicit reduction: Scanpy ``pp.neighbors``
         (``route='scanpy'``) or Seurat ``FindNeighbors`` SNN (``route='seurat'``; Seurat's
         Annoy neighbours by default, exact with ``nn_method='rann'``). ``route=None`` follows the workflow (``set_workflow``);
@@ -4821,7 +6138,7 @@ class sctidy_object:
     def find_clusters(self, *, route=None, cluster_method=None, graph_key=None, resolutions=None,
                       random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
                       n_iter=None, group_singletons=None, leiden_method=None, overwrite=False,
-                      inplace=False):
+                      inplace=False) -> 'sctidy_object':
         """Graph clustering at one or more resolutions: Scanpy Leiden/Louvain
         (``route='scanpy'``) or the port of Seurat ``FindClusters`` (``route='seurat'``; labels
         equal Seurat's for the same SNN graph and seed). Columns are
@@ -4904,7 +6221,7 @@ class sctidy_object:
         return target
 
     @single_threaded
-    def run_scanpy_umap(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False):
+    def run_scanpy_umap(self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False) -> 'sctidy_object':
         """Exploratory UMAP (Scanpy ``tl.umap``) on an existing neighbors graph, with random
         initialisation and 200 epochs. Single-cell data only.
 
@@ -4947,7 +6264,7 @@ class sctidy_object:
                         metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0,
                         set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0,
                         negative_sample_rate=5, a=None, b=None, random_seed=42,
-                        reduction_name='umap', overwrite=False, inplace=False):
+                        reduction_name='umap', overwrite=False, inplace=False) -> 'sctidy_object':
         """Seurat ``RunUMAP`` on an existing reduction, without rerunning neighbours or clustering
         (R ``rerun_seurat_umap.R``). A new ``random_seed`` changes the layout only; cluster labels
         stay as they are.
@@ -5019,7 +6336,7 @@ class sctidy_object:
 
     @single_threaded
     def rerun_umap(self, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None,
-                   spread=None, overwrite=False, inplace=False):
+                   spread=None, overwrite=False, inplace=False) -> 'sctidy_object':
         """Recompute an existing UMAP from its recorded input and arguments with a new seed.
 
         Method form of ``sctidy.sc_workflow.rerun_umap`` applied to this object.
@@ -5438,7 +6755,7 @@ class sctidy_object:
                                resolution_step=0.1, random_seed=42, cluster_prefix=None,
                                default_resolution=None, umap_min_dist=None, n_neighbors=None,
                                spread=None, cluster_method=None, leiden_method=None, overwrite=False,
-                               inplace=False):
+                               inplace=False) -> 'sctidy_object':
         """Neighbour graph, clustering at a grid of resolutions and UMAP, as the Seurat workflow
         (``FindNeighbors``, ``FindClusters``, ``RunUMAP``); one label column per resolution.
 
@@ -5614,6 +6931,109 @@ class sctidy_object:
             gene_symbol_column=gene_symbol_column)
 
     @single_threaded
+    def find_all_cluster_markers(self, *, source, groupby, logfc_threshold=0.1, min_pct=0.1,
+                                 max_cells_per_ident=2000, random_seed=42,
+                                 adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25,
+                                 final_min_pct_in_group=0.1, final_min_pct_difference=0.1,
+                                 exclude_qc_genes=True, exclude_ensembl=True,
+                                 qc_gene_pattern=r'^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$',
+                                 top_n=50, plot_top_n=10,
+                                 compute_score_markers=False, score_source=None, top_score_n=None,
+                                 compute_sample_consistency=False, sample_column=None,
+                                 min_cells_per_sample_group=3, min_positive_sample_fraction=None,
+                                 scaled_source=None, facet_column=None):
+        """find_all_cluster_markers.R in one call: filtered markers, top/plot markers, optional scoreMarkers and sample consistency, DotPlot/DoHeatmap data.
+
+        Parameters
+        ----------
+        source : required
+            ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p normalized values on the
+            main feature axis (Seurat ``data`` layer).
+        groupby : required
+            ``obs`` column with the groups (R ``group_column``).
+        logfc_threshold : default 0.1
+            ``FindAllMarkers`` pre-test log2 fold-change filter (R
+            ``marker_test_logfc_threshold``).
+        min_pct : default 0.1
+            ``FindAllMarkers`` pre-test detection filter (R ``marker_test_min_pct``).
+        max_cells_per_ident : default 2000
+            Cells sampled per group before the test (R ``max_cells_per_group``); ``None`` uses all.
+        random_seed : default 42
+            Seed of the downsampling (R ``set.seed`` stream).
+        adjusted_p_value_cutoff : default 0.05
+            Keep markers with ``adjusted_p_value`` strictly below this (R
+            ``max_adjusted_p_value``).
+        final_min_log2_fc : default 0.25
+            Keep markers with ``avg_log2_fc`` strictly above this.
+        final_min_pct_in_group : default 0.1
+            Keep markers with ``pct_1`` strictly above this.
+        final_min_pct_difference : default 0.1
+            Keep markers with ``pct_1 - pct_2`` strictly above this.
+        exclude_qc_genes : default True
+            Drop genes matching ``qc_gene_pattern`` from both marker tables.
+        exclude_ensembl : default True
+            Drop bare Ensembl human gene IDs (``ENSG...``) from both marker tables.
+        qc_gene_pattern : default r'^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$'
+            Regular expression of QC genes, R's default (human; for mouse use
+            ``^(?:mt-|Rpl|Rps|Hsp(?!g))|^Malat1$``).
+        top_n : default 50
+            Markers kept per group in ``top_markers`` (R ``top_markers_per_group``).
+        plot_top_n : default 10
+            Markers per group selected for the plot genes (R ``plot_top_markers_per_group``).
+        compute_score_markers : default False
+            Add scran ``scoreMarkers`` rankings.
+        score_source : default None
+            Source for ``scoreMarkers``; ``None`` uses ``source``.
+        top_score_n : default None
+            Rows per group in ``top_score_markers``; ``None`` uses ``top_n``.
+        compute_sample_consistency : default False
+            Add within-sample detection-direction consistency; needs ``sample_column``.
+        sample_column : default None
+            ``obs`` column with sample or donor IDs (consistency only).
+        min_cells_per_sample_group : default 3
+            Minimum target and background cells within a sample for it to count.
+        min_positive_sample_fraction : default None
+            Minimum ``direction_consistency`` for ``robust_markers``; ``None`` leaves it ``None``.
+        scaled_source : default None
+            Optional scaled source (Seurat ``scale.data``, e.g. ``'layer:scaled'``) used for the
+            heatmap when it holds every plot gene.
+        facet_column : default None
+            Optional categorical ``obs`` column; plot data are summarised within its strata (marker
+            testing stays pooled).
+
+        Returns
+        -------
+        ``dict`` with R's eleven elements: ``all_markers`` (filtered markers with ``marker_score``,
+        per cluster by decreasing score), ``top_markers``, ``plot_markers``, ``dot_plot``
+        (``prepare_dotplot`` data with ``.plot_dotplot()``), ``heatmap`` (dict ``matrix`` genes x
+        cells, ``cell_group``, optional ``plot_facet``), ``score_markers`` and
+        ``top_score_markers`` (``None`` unless computed), ``score_markers_status``
+        (``'not_run'``/``'completed'``), ``sample_consistency`` (per cluster and gene
+        ``eligible_samples``, ``positive_samples``, ``negative_samples``, ``neutral_samples``,
+        ``direction_consistency``, ``sample_coverage``), ``sample_consistency_status``
+        (``'not_run'``, ``'single_sample_not_applicable'``, ``'completed'`` or
+        ``'no_eligible_sample_group_pairs'``) and ``robust_markers``.
+
+        Examples
+        --------
+        >>> result = obj.find_all_cluster_markers(source='layer:lognorm', groupby='celltype', top_n=20)
+        """
+        from sctidy.sc_markers import find_all_cluster_markers
+        return find_all_cluster_markers(self, source=source, groupby=groupby,
+            logfc_threshold=logfc_threshold, min_pct=min_pct,
+            max_cells_per_ident=max_cells_per_ident, random_seed=random_seed,
+            adjusted_p_value_cutoff=adjusted_p_value_cutoff, final_min_log2_fc=final_min_log2_fc,
+            final_min_pct_in_group=final_min_pct_in_group,
+            final_min_pct_difference=final_min_pct_difference, exclude_qc_genes=exclude_qc_genes,
+            exclude_ensembl=exclude_ensembl, qc_gene_pattern=qc_gene_pattern, top_n=top_n,
+            plot_top_n=plot_top_n, compute_score_markers=compute_score_markers,
+            score_source=score_source, top_score_n=top_score_n,
+            compute_sample_consistency=compute_sample_consistency, sample_column=sample_column,
+            min_cells_per_sample_group=min_cells_per_sample_group,
+            min_positive_sample_fraction=min_positive_sample_fraction, scaled_source=scaled_source,
+            facet_column=facet_column)
+
+    @single_threaded
     def run_nichenet(self, *, source, groupby, receiver, condition_column, condition_oi,
                     condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None,
                     cache_dir=None, expression_pct=0.10, log2_fc_cutoff=0.25, regulation='DE',
@@ -5715,3 +7135,9 @@ for _name in _ANNDATA_SETTABLE + _ANNDATA_READ_ONLY:
         raise RuntimeError(f'sctidy_object already defines {_name!r}')
     setattr(sctidy_object, _name, _forwarded(_name, _name in _ANNDATA_SETTABLE))
 del _name
+
+# ``obj.pipe(verbs.filter, 'x > @cut')`` and ``samples.map(...)`` resolve ``@name`` in the caller's
+# scope: their frames are skipped like the DataFrame verb methods.
+from sctidy._boundary import PASSTHROUGH_CODES as _PASSTHROUGH_CODES
+from sctidy.sc_tidy_dict import sctidy_dict as _sctidy_dict
+_PASSTHROUGH_CODES.update((sctidy_object.pipe.__code__, _sctidy_dict.map.__code__))

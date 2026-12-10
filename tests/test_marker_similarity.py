@@ -213,6 +213,11 @@ class MarkerSimilarityTests(unittest.TestCase):
         q['metadata'] = ['NA', '001', 'untouched']
         r = table(); bg = ['a', 'b', 'c', 'a']
         before_q, before_r, before_bg = q.copy(deep=True), r.copy(deep=True), bg.copy()
+        # The first single-threaded call of a process lets threadpoolctl read /proc/self/maps;
+        # make that happen here so the check covers only compare's own IO, in any test order.
+        from sctidy._threads import single_thread
+        with single_thread():
+            pass
         with patch('builtins.open', side_effect=AssertionError('unexpected IO')), \
              patch.object(pd.DataFrame, 'to_csv', side_effect=AssertionError('unexpected save')):
             result = compare(q, r, background=bg)

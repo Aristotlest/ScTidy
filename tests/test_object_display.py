@@ -1,4 +1,4 @@
-"""Synthetic, optional-stack tests for stdout-only glimpse."""
+"""Synthetic, optional-stack tests for glimpse (prints; returns its input)."""
 import contextlib
 import datetime
 import importlib
@@ -34,7 +34,7 @@ class DisplayTests(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             result = glimpse(obj, **kwargs)
-        self.assertIsNone(result)
+        self.assertIs(result, obj)          # glimpse returns its input, so it can sit in a chain
         text = output.getvalue()
         self.assertTrue(text.endswith('\n'))
         self.assertTrue(all(len(line) <= kwargs.get('width', 100) for line in text.splitlines()))
@@ -129,7 +129,8 @@ class DisplayTests(unittest.TestCase):
             from sctidy.object_display import glimpse
             stream = io.StringIO()
             with contextlib.redirect_stdout(stream):
-                assert glimpse({'a': [0, None, 'text']}) is None
+                value = {'a': [0, None, 'text']}
+                assert glimpse(value) is value
                 glimpse(len)
                 glimpse(iter([1, 2]))
             assert '0, None' in stream.getvalue()

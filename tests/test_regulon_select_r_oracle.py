@@ -179,7 +179,7 @@ res <- list()''']
     for mode, cases in (('cell', CELL_CASES), ('sample', SAMPLE_CASES)):
         modules = analyze_pyscenic_modules(auc, meta, cell_type_column='celltype',
                                            sample_column=None if mode == 'cell' else 'orig.ident',
-                                           leaf_order='input')
+                                           leaf_order='input')['df']
         before = modules.copy(deep=True)
         for i, kw in enumerate(cases):
             r = want[f'{mode}{i}']

@@ -65,7 +65,7 @@ def prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None,
     Parameters
     ----------
     module_result : required
-        ``pandas.DataFrame`` from ``analyze_pyscenic_modules`` (requires ``regulon``,
+        ``analyze_pyscenic_modules`` result (the dict, or its ``df``; requires ``regulon``,
         ``cell_group``, ``mean_auc``, ``mean_auc_z``, ``rss``, ``delta_auc``, ``module``,
         ``row_order``, ``hc_tree_eligible``; unique regulon x group keys).
     regulon_names : default None
@@ -104,8 +104,10 @@ def prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None,
     """
     required = {'regulon','cell_group','mean_auc','mean_auc_z','rss','delta_auc',
                 'module','row_order','hc_tree_eligible'}
+    from sctidy.sc_regulon_specificity import _analysis_table
+    module_result = _analysis_table(module_result, 'module_result')
     if not isinstance(module_result, pd.DataFrame) or not module_result.columns.is_unique:
-        raise TypeError('module_result must be the analysis DataFrame')
+        raise TypeError('module_result must be the analyze_pyscenic_modules result or its df')
     if not required <= set(module_result):
         raise ValueError(f'missing analysis columns: {sorted(required - set(module_result))}')
     if module_result.empty or module_result.duplicated(['regulon','cell_group']).any():

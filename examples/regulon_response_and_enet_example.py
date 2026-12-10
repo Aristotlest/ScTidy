@@ -36,7 +36,8 @@ sample_design = pd.DataFrame({
 })
 
 # Existing HC analysis is optional; it annotates condition results but is not
-# a filter on condition responses or the elastic-net predictor set.
+# a filter on condition responses or the elastic-net predictor set. The whole
+# result dict is accepted (its long ``df`` works too).
 hc = analyze_pyscenic_modules(auc, metadata, row_cluster_k=2)
 conditions = analyze_pyscenic_conditions(
     auc, metadata,

@@ -282,6 +282,20 @@ def test_one_step_object_plot_methods_draw_the_prepare_then_plot_result(adata, n
     assert type(fig).__qualname__ == type(expected).__qualname__  # violin/spatial classes are made per call
     pd.testing.assert_frame_equal(fig.data, expected.data)
     assert _layers(fig) == _layers(expected)
+    # The figure carries its prepare result as plot data that redraws the same figure.
+    prepared = getattr(sctidy_object(adata), f'prepare_{name}')(**prep)
+    assert type(fig.prepared) is type(prepared) and fig.prepared.prepared_by == f'prepare_{name}'
+    assert fig.prepared.plot_functions == prepared.plot_functions
+    if isinstance(prepared, pd.DataFrame):
+        pd.testing.assert_frame_equal(fig.prepared, prepared)
+    else:
+        assert list(fig.prepared) == list(prepared)
+        for key, value in prepared.items():
+            if isinstance(value, pd.DataFrame):
+                pd.testing.assert_frame_equal(fig.prepared[key], value)
+    redrawn = getattr(fig.prepared, f'plot_{name}')(**plot)
+    pd.testing.assert_frame_equal(redrawn.data, fig.data)
+    assert _layers(redrawn) == _layers(fig)
 
 
 @pytest.mark.parametrize('name', sorted(_ONE_STEP))
@@ -299,3 +313,33 @@ def test_one_step_umap_with_several_features_returns_the_composition(adata):
     fig = sctidy_object(adata).plot_umap(features=['A', 'B'], source='layer:lognorm', plot_n_columns=1)
     expected = plot_umap(prepare_umap(adata, features=['A', 'B'], source='layer:lognorm'), plot_n_columns=1)
     assert type(fig) is type(expected) and len(fig) == len(expected)
+
+
+@pytest.mark.parametrize('name, kwargs', [
+    ('umap', dict(features=['A', 'B'], source='layer:lognorm', plot_n_columns=1)),   # Compose
+    ('sc_violin', dict(source='layer:lognorm', features=['A', 'B'], groupby='cl')),   # FacetStack
+    ('dotplot', dict(source='layer:lognorm', cell_type_column='cl', features=['A'])),  # ggplot
+])
+def test_one_step_plot_keeps_prepared_through_add_and_draws(adata, name, kwargs):
+    from plotnine import theme_bw
+    import matplotlib.pyplot as plt
+    fig = getattr(sctidy_object(adata), f'plot_{name}')(**kwargs)
+    assert fig.prepared.prepared_by == f'prepare_{name}'
+    themed = fig + theme_bw()
+    assert themed is not fig and themed.prepared.prepared_by == f'prepare_{name}'
+    assert type(themed.prepared) is type(fig.prepared)
+    plt.close(themed.draw())
+    plt.close(fig.draw())
+
+
+def test_plot_table_deepcopy_keeps_plot_data_but_copy_gives_a_dataframe():
+    import copy
+    table = sctidy_plot_table(pd.DataFrame({'x': [1.0, 2.0]}), copy=False)
+    table.attrs = {'k': [1]}
+    table.prepared_by = 'prepare_dotplot'
+    deep = copy.deepcopy(table)
+    assert type(deep) is sctidy_plot_table and deep.prepared_by == 'prepare_dotplot'
+    assert deep.attrs == {'k': [1]} and deep.attrs['k'] is not table.attrs['k']
+    deep.loc[0, 'x'] = 9.0
+    assert table.loc[0, 'x'] == 1.0
+    assert type(table.copy()) is pd.DataFrame

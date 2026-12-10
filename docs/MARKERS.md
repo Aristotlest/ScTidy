@@ -29,6 +29,8 @@ Defaults shown are what `None` resolves to for each method; `logfc_threshold` an
 
 `filter_all_markers` applies to `route='seurat'` output and raises `ValueError` on a `route='scanpy'` table (`attrs['route'] == 'scanpy'`), whose thresholds are already applied after ranking. `marker_score = avg_log2_fc * (pct_1 - pct_2) * pct_1` has the same formula in both routes but inherits each method's own log2FC and detection definitions. `summarize_marker_consistency` accepts either table through its `cluster` and `gene` columns.
 
+`find_all_cluster_markers` runs the whole R script in one call (Seurat route, the script's filters, optional scran `scoreMarkers` and sample consistency, DotPlot and DoHeatmap data) and returns its eleven list elements in one dict; see API_REFERENCE.md.
+
 Both methods require an explicitly declared natural-log1p normalized `source`, never modify the input, and are cell-level tests. Cells are not independent biological replicates; neither method is a sample-level condition DE test.
 
 `tests/test_marker_methods.py` checks both methods value for value against the implementations that existed before they were merged into one function (`tests/data/marker_methods_reference.json`).

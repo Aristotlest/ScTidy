@@ -202,11 +202,20 @@ def analyze_pyscenic_modules(auc, metadata, *, cell_type_column='celltype', samp
 
     Returns
     -------
-    ``pandas.DataFrame`` with the group-summary columns plus ``rest_mean_auc``, ``n_rest_groups``,
-    ``delta_auc``, ``nearest_group_gap``, ``rss``, ``rss_reason``, ``rss_n_cells_valid``,
-    ``rss_target_n_cells_valid``, ``rss_target_coverage``, ``rss_n_samples_valid``,
-    ``rss_target_n_samples_valid``, ``mean_auc_z``, ``hc_tree_eligible``, ``hc_tree_reason``,
-    ``module``, ``row_order``, ``hc_main_eligible``, ``rss_rank``. ``attrs`` records the settings.
+    ``dict`` with R's eight list elements (analyze_pyscenic_modules.R): ``df`` (long regulon x
+    group ``pandas.DataFrame``: the group-summary columns plus ``rest_mean_auc``,
+    ``n_rest_groups``, ``delta_auc``, ``nearest_group_gap``, ``rss``, ``rss_reason``,
+    ``rss_n_cells_valid``, ``rss_target_n_cells_valid``, ``rss_target_coverage``,
+    ``rss_n_samples_valid``, ``rss_target_n_samples_valid``, ``mean_auc_z``, ``hc_tree_eligible``,
+    ``hc_tree_reason``, ``module``, ``row_order``, ``hc_main_eligible``, ``rss_rank``; ``attrs``
+    records the settings), ``group_mean_matrix`` and ``group_z_matrix`` (regulon x group; z is NaN
+    for HC-ineligible regulons), ``modules`` (one row per regulon: ``module``, ``row_order``,
+    ``hc_tree_eligible``, ``dominant_group``, ``dominant_tie``, ``dominant_groups``),
+    ``module_summary`` (module x group ``n_regulons``, ``mean_z``, ``mean_rss``,
+    ``mean_delta_auc``, ``dominant``), ``diagnostics`` (dict of counts and notes), ``settings``
+    (dict) and ``sample_summary`` (sample x group ``n_cells``, ``meets_threshold``; empty without
+    ``sample_column``). ``select_pyscenic_candidates``, ``prepare_pyscenic_modules_heatmap`` and
+    ``analyze_pyscenic_conditions(module_table=)`` accept the whole dict.
 
     Examples
     --------
@@ -287,11 +296,111 @@ def analyze_pyscenic_modules(auc, metadata, *, cell_type_column='celltype', samp
     out['row_order'] = pd.array(out.regulon.map(order_map), dtype='Int64')
     out['hc_main_eligible'] = out.hc_tree_eligible & out.n_samples_participating.ge(2).fillna(False)
     out['rss_rank'] = out.groupby('cell_group', sort=False, observed=True).rss.rank(method='min', ascending=False)
-    out.attrs.update(group_mean_mode='cell_weighted' if s is None else 'sample_balanced',
-        sample_column=sample_column, min_cells_per_sample_group=min_cells_per_sample_group,
-        rss_weighting='observed_cells', hc_backend='scipy/euclidean/complete', z_ddof=1,
-        row_cluster_k=k if n else None, leaf_order=leaf_order)
+    settings = dict(cell_type_column=cell_type_column, sample_column=sample_column,
+        column_levels=list(groups), row_cluster_k=k if n else None, row_cluster_k_requested=row_cluster_k,
+        row_distance_method=row_distance_method, row_hclust_method=row_hclust_method,
+        min_cells_per_sample_group=min_cells_per_sample_group,
+        group_mean_mode='cell_weighted' if s is None else 'sample_balanced',
+        rss='1 - sqrt(JS) natural log, pyscenic/rss.py', rss_weighting='observed_cells',
+        hc_backend='R stats dist/hclust/cutree port', z_ddof=1, leaf_order=leaf_order)
+    out.attrs.update(settings)
+    return dict(df=out, **_module_tables(out, groups), diagnostics=_diagnostics(out, a, g, groups, k if n else None),
+                settings=settings, sample_summary=_sample_summary(g, s, groups, samples, min_cells_per_sample_group))
+
+
+def _matrix(table, column, groups):
+    """Regulon x group matrix of ``column`` (regulons in input order, groups in ``groups`` order)."""
+    wide = table.pivot(index='regulon', columns='cell_group', values=column)
+    wide = wide.reindex(index=pd.unique(table.regulon), columns=groups)
+    wide.index.name, wide.columns.name = 'regulon', 'cell_group'
+    return wide.astype(float)
+
+
+def _module_tables(table, groups):
+    """R ``group_mean_matrix``, ``group_z_matrix``, ``modules`` and ``module_summary``."""
+    z = _matrix(table, 'mean_auc_z', groups)
+    first = table.drop_duplicates('regulon').set_index('regulon')
+    rows = []
+    for regulon in z.index:
+        values = z.loc[regulon].to_numpy(float)
+        eligible = bool(first.at[regulon, 'hc_tree_eligible'])
+        top = [g for g, v in zip(groups, values) if eligible and len(groups) >= 2 and np.isfinite(v)
+               and v == np.nanmax(values)]
+        rows.append(dict(regulon=regulon, module=first.at[regulon, 'module'],
+                         row_order=first.at[regulon, 'row_order'], hc_tree_eligible=eligible,
+                         dominant_group=top[0] if len(top) == 1 else None,
+                         dominant_tie=len(top) > 1, dominant_groups='|'.join(top) if top else None))
+    modules = pd.DataFrame(rows, columns=['regulon', 'module', 'row_order', 'hc_tree_eligible',
+                                          'dominant_group', 'dominant_tie', 'dominant_groups'])
+    modules['module'] = pd.array(modules.module, dtype='Int64')
+    modules['row_order'] = pd.array(modules.row_order, dtype='Int64')
+    modules = modules.assign(_missing=modules.row_order.isna()).sort_values(
+        ['_missing', 'row_order', 'regulon'], kind='stable').drop(columns='_missing').reset_index(drop=True)
+    members = table[table.hc_tree_eligible & table.module.notna()]
+    summary = []
+    for module in sorted(set(members.module.astype(int))):
+        part = members[members.module.astype(int) == module]
+        n_regulons = part.regulon.nunique()
+        for group in groups:
+            cells = part[part.cell_group == group]
+            summary.append(dict(module=module, cell_group=group, n_regulons=n_regulons,
+                                mean_z=float(cells.mean_auc_z.mean()),
+                                mean_rss=float(cells.rss.mean()) if cells.rss.notna().any() else np.nan,
+                                mean_delta_auc=float(cells.delta_auc.mean())
+                                if cells.delta_auc.notna().any() else np.nan))
+    summary = pd.DataFrame(summary, columns=['module', 'cell_group', 'n_regulons', 'mean_z', 'mean_rss',
+                                             'mean_delta_auc'])
+    summary['module'] = pd.array(summary.module, dtype='Int64')
+    summary['dominant'] = summary.mean_z.eq(summary.groupby('module').mean_z.transform('max'))
+    return dict(group_mean_matrix=_matrix(table, 'mean_auc', groups), group_z_matrix=z,
+                modules=modules, module_summary=summary)
+
+
+def _diagnostics(table, a, g, groups, k):
+    """R ``diagnostics`` bookkeeping that applies here (barcode sets must match exactly)."""
+    first = table.drop_duplicates('regulon')
+    reasons = first.hc_tree_reason.value_counts().to_dict()
+    missing = ~np.isfinite(a)
+    out = dict(n_cells_used=len(g), n_regulons=len(first), n_groups=len(groups), group_levels=list(groups),
+               group_counts={group: int((g == group).sum()) for group in groups},
+               n_eligible=int(first.hc_tree_eligible.sum()),
+               n_excluded={str(key): int(value) for key, value in reasons.items()},
+               resolved_row_cluster_k=k,
+               rss_note='cell-weighted raw-AUC RSS; not sample-balanced; not inferential',
+               module_note='modules cluster across-group mean AUC, not cell types',
+               sample_consistency_available=bool(table.n_comparable_samples.notna().any()),
+               exploratory=True)
+    if missing.any():
+        out['auc_missingness'] = dict(n_missing_values=int(missing.sum()),
+                                      n_regulons_with_missing=int(missing.any(axis=0).sum()))
     return out
+
+
+def _sample_summary(g, s, groups, samples, min_cells):
+    """R ``sample_summary``: total cells per sample x group (not regulon specific).
+
+    Samples follow first appearance after cells are ordered by group, as R does.
+    """
+    columns = ['sample_id', 'cell_group', 'n_cells', 'meets_threshold']
+    if s is None:
+        return pd.DataFrame(columns=columns)
+    rank = {group: i for i, group in enumerate(groups)}
+    by_group = np.argsort([rank[v] for v in g], kind='stable')
+    samples = list(pd.unique(s[by_group]))
+    rows = [dict(sample_id=sample, cell_group=group, n_cells=int(((s == sample) & (g == group)).sum()))
+            for group in groups for sample in samples]
+    out = pd.DataFrame(rows, columns=columns[:3])
+    out['meets_threshold'] = out.n_cells >= min_cells
+    return out
+
+
+def _analysis_table(value, name):
+    """The long ``df`` of an ``analyze_pyscenic_modules`` result, or a DataFrame given directly."""
+    if isinstance(value, dict):
+        if not isinstance(value.get('df'), pd.DataFrame):
+            raise TypeError(f'{name} must be the analyze_pyscenic_modules result or its df')
+        return value['df']
+    return value
 
 
 def _bound(value, name, unit=False):
@@ -326,7 +435,7 @@ def select_pyscenic_candidates(table, *, min_delta_auc=0, min_rss=None, min_cons
     Parameters
     ----------
     table : required
-        ``pandas.DataFrame`` from ``analyze_pyscenic_modules`` (must contain ``regulon``,
+        ``analyze_pyscenic_modules`` result (the dict, or its ``df``; must contain ``regulon``,
         ``cell_group``, ``delta_auc``, ``rss``, ``paired_consistency``, ``n_comparable_samples``,
         ``n_samples_participating``, ``nearest_group_gap``, ``hc_tree_eligible``,
         ``hc_main_eligible``).
@@ -360,6 +469,7 @@ def select_pyscenic_candidates(table, *, min_delta_auc=0, min_rss=None, min_cons
     >>> from sctidy.sc_regulon_specificity import select_pyscenic_candidates
     >>> candidates = select_pyscenic_candidates(module_result, min_delta_auc=0.01, group_specificity='highest')
     """
+    table = _analysis_table(table, 'table')
     if not isinstance(table, pd.DataFrame) or not table.columns.is_unique:
         raise TypeError('table must be a DataFrame with unique columns')
     required = ['regulon', 'cell_group', 'delta_auc', 'rss', 'paired_consistency',

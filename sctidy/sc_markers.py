@@ -1707,3 +1707,327 @@ def summarize_marker_consistency(data, *, source, groupby, sample_column,
         table.attrs.update(source=source, min_cells=min_cells,
                            note='Descriptive within-sample detection direction; not biological DE')
     return {'detail': detail, 'summary': summary}
+
+
+
+def _keep_gene_names(genes, exclude_ensembl, exclude_qc_genes, qc_regex):
+    """R ``keep_gene_names`` of find_all_cluster_markers.R (shared by both marker tables)."""
+    genes = pd.Series(genes, dtype=object).astype(str)
+    keep = np.ones(len(genes), dtype=bool)
+    if exclude_ensembl:
+        keep &= ~genes.str.contains(_ENSEMBL.pattern, regex=True).to_numpy()
+    if exclude_qc_genes:
+        keep &= ~genes.map(lambda g: qc_regex.search(g) is not None).to_numpy(dtype=bool)
+    return keep
+
+
+def _long_score_markers(scores, keep_names, top_n):
+    """R ``score_markers`` / ``top_score_markers``: one long table, filtered and ranked."""
+    parts = []
+    for group, table in scores.items():
+        part = table.reset_index()
+        part['cluster'] = group
+        parts.append(part)
+    long = pd.concat(parts, ignore_index=True)
+    long = long.loc[keep_names(long['gene_id'])].reset_index(drop=True)
+    if long.empty:
+        raise ValueError('score_markers returned no usable results after gene-name filtering')
+    long['method'] = 'scran_scoreMarkers'
+    # arrange(cluster, desc(mean.logFC.cohen)): character clusters in C order, NA last, stable.
+    codes = _rank_c(long['cluster'])
+    cohen = long['mean_log_fc_cohen'].to_numpy(dtype=float)
+    order = np.lexsort((np.where(np.isnan(cohen), np.inf, -cohen), codes))
+    long = long.iloc[order].reset_index(drop=True)
+    top = long.groupby('cluster', sort=False).head(top_n).reset_index(drop=True)
+    return long, top
+
+
+def _heatmap_data(a, *, source, scaled_source, features, groupby, facet_column):
+    """DoHeatmap input of find_all_cluster_markers.R as data (features x cells, drawn order)."""
+    from sctidy.single_cell import _source
+    from sctidy.scanpy_workflow import _seurat_scale, _selected_csr_columns
+    positions = pd.Index(a.var_names).get_indexer(features)
+    values = None
+    if scaled_source is not None:
+        _same_axis(a, scaled_source)
+        matrix, _ = _source(a, scaled_source)
+        stored = _selected_csr_columns(matrix) if sparse.issparse(matrix) else None
+        if stored is None or np.isin(positions, stored).all():
+            values = (matrix[:, positions].toarray() if sparse.issparse(matrix)
+                      else np.asarray(matrix[:, positions], dtype=float))
+    rescaled = values is None
+    if rescaled:
+        # Seurat ScaleData(features = plot features): centre, sd (n - 1), clip at 10.
+        values, _ = _seurat_scale(_log_matrix(a, source)[:, positions].toarray(), None, True, 10.0)
+    values = np.clip(np.asarray(values, dtype=float), -2.5, 2.5)        # DoHeatmap disp.min/max
+    labels = a.obs[groupby]
+    if isinstance(labels.dtype, pd.CategoricalDtype):
+        present = set(labels.astype(object))
+        levels = [c for c in labels.cat.categories if c in present]
+    else:
+        labels = labels.astype(str)
+        levels = sorted(pd.unique(labels))
+    rank = {level: i for i, level in enumerate(levels)}
+    keys = [np.array([rank[v] for v in labels.astype(object)])]
+    facet = None
+    if facet_column is not None:
+        facet = a.obs[facet_column]
+        facet_levels = ([c for c in facet.cat.categories if c in set(facet.astype(object))]
+                        if isinstance(facet.dtype, pd.CategoricalDtype)
+                        else list(pd.unique(facet.astype(str))))
+        facet = pd.Categorical(facet.astype(object).astype(str) if not isinstance(
+            facet.dtype, pd.CategoricalDtype) else facet.astype(object), categories=facet_levels)
+        keys.insert(0, facet.codes)
+    order = np.lexsort(keys)
+    cells = pd.Index(a.obs_names[order], name='cell_id')
+    out = dict(matrix=pd.DataFrame(values[order].T, index=pd.Index(features, name='gene_id'),
+                                   columns=cells),
+               cell_group=pd.Series(pd.Categorical(labels.astype(object).to_numpy()[order],
+                                                   categories=levels), index=cells, name='cell_group'))
+    if facet is not None:
+        out['plot_facet'] = pd.Series(facet[order], index=cells, name='plot_facet')
+    out['matrix'].attrs.update(source=scaled_source if not rescaled else source,
+                               scaling='Seurat ScaleData of the plot features' if rescaled
+                               else 'given scaled_source', display_limits=(-2.5, 2.5))
+    return out
+
+
+@sctidy_io
+@single_threaded
+def find_all_cluster_markers(data, *, source, groupby, logfc_threshold=0.1, min_pct=0.1,
+                             max_cells_per_ident=2000, random_seed=42,
+                             adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25,
+                             final_min_pct_in_group=0.1, final_min_pct_difference=0.1,
+                             exclude_qc_genes=True, exclude_ensembl=True,
+                             qc_gene_pattern=r'^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$',
+                             top_n=50, plot_top_n=10,
+                             compute_score_markers=False, score_source=None, top_score_n=None,
+                             compute_sample_consistency=False, sample_column=None,
+                             min_cells_per_sample_group=3, min_positive_sample_fraction=None,
+                             scaled_source=None, facet_column=None):
+    """All of find_all_cluster_markers.R in one call: markers, rankings, consistency, plot data.
+
+    Runs ``find_all_markers(route='seurat', only_pos=True)`` (Seurat 6.0.1
+    ``FindAllMarkers`` port; ``logfc_threshold``, ``min_pct``,
+    ``max_cells_per_ident`` and ``random_seed`` are the R script's
+    ``marker_test_*``, ``max_cells_per_group`` and ``random_seed``), then the
+    script's gene-name exclusion, strict final thresholds and
+    ``marker_score = avg_log2_fc * (pct_1 - pct_2) * pct_1`` (``filter_all_markers``).
+    ``top_n`` / ``plot_top_n`` are R ``top_markers_per_group`` /
+    ``plot_top_markers_per_group`` (``slice_max(marker_score, with_ties = FALSE)``).
+    As in R, at least two groups with three or more cells each are required.
+
+    ``compute_score_markers=True`` adds scran ``scoreMarkers`` (``score_markers``
+    on ``score_source``, default ``source``) as one long table with the same
+    gene-name exclusion, ordered by cluster (C-locale) and decreasing
+    ``mean_log_fc_cohen``; ``top_score_n`` (default ``top_n``) rows per cluster
+    form ``top_score_markers``. ``compute_sample_consistency=True`` adds
+    ``summarize_marker_consistency`` for every (cluster, gene) of
+    ``all_markers`` over ``sample_column``; with ``min_positive_sample_fraction``
+    the markers with eligible samples and ``direction_consistency`` at or above
+    it form ``robust_markers``. Both are cell-level descriptions, not
+    replicate-aware tests.
+
+    ``dot_plot`` is ``prepare_dotplot`` data for the plot genes (the
+    de-duplicated union of ``plot_markers`` in cluster order) with Seurat
+    ``DotPlot`` settings (``col.min = 0``, no reordering); draw it with
+    ``.plot_dotplot()``. ``heatmap`` is the ``DoHeatmap`` input: the plot genes x
+    cells matrix in drawn order (cells sorted by group, then ``facet_column``),
+    clipped to [-2.5, 2.5], with ``cell_group`` (and ``plot_facet``). Its values
+    come from ``scaled_source`` when that holds every plot gene; otherwise the
+    plot genes of ``source`` are scaled as Seurat ``ScaleData`` does (centre,
+    sd with n - 1, clip at 10), as the R script does when ``scale.data`` lacks
+    them. Rendered figures are not returned. R's legacy aliases
+    (``topNum_markers``, ``top_markers4plot``, ``dot_``, ``hm_``) and plot size
+    arguments are omitted. The input is never modified.
+
+    Parameters
+    ----------
+    data : required
+        AnnData or ``sctidy_object`` (in memory).
+    source : required
+        ``'X'``, ``'layer:<key>'`` or ``'raw'`` with natural-log1p normalized values on the main
+        feature axis (Seurat ``data`` layer).
+    groupby : required
+        ``obs`` column with the groups (R ``group_column``).
+    logfc_threshold : default 0.1
+        ``FindAllMarkers`` pre-test log2 fold-change filter (R ``marker_test_logfc_threshold``).
+    min_pct : default 0.1
+        ``FindAllMarkers`` pre-test detection filter (R ``marker_test_min_pct``).
+    max_cells_per_ident : default 2000
+        Cells sampled per group before the test (R ``max_cells_per_group``); ``None`` uses all.
+    random_seed : default 42
+        Seed of the downsampling (R ``set.seed`` stream).
+    adjusted_p_value_cutoff : default 0.05
+        Keep markers with ``adjusted_p_value`` strictly below this (R ``max_adjusted_p_value``).
+    final_min_log2_fc : default 0.25
+        Keep markers with ``avg_log2_fc`` strictly above this.
+    final_min_pct_in_group : default 0.1
+        Keep markers with ``pct_1`` strictly above this.
+    final_min_pct_difference : default 0.1
+        Keep markers with ``pct_1 - pct_2`` strictly above this.
+    exclude_qc_genes : default True
+        Drop genes matching ``qc_gene_pattern`` from both marker tables.
+    exclude_ensembl : default True
+        Drop bare Ensembl human gene IDs (``ENSG...``) from both marker tables.
+    qc_gene_pattern : default r'^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$'
+        Regular expression of QC genes, R's default (human; for mouse use
+        ``^(?:mt-|Rpl|Rps|Hsp(?!g))|^Malat1$``).
+    top_n : default 50
+        Markers kept per group in ``top_markers`` (R ``top_markers_per_group``).
+    plot_top_n : default 10
+        Markers per group selected for the plot genes (R ``plot_top_markers_per_group``).
+    compute_score_markers : default False
+        Add scran ``scoreMarkers`` rankings.
+    score_source : default None
+        Source for ``scoreMarkers``; ``None`` uses ``source``.
+    top_score_n : default None
+        Rows per group in ``top_score_markers``; ``None`` uses ``top_n``.
+    compute_sample_consistency : default False
+        Add within-sample detection-direction consistency; needs ``sample_column``.
+    sample_column : default None
+        ``obs`` column with sample or donor IDs (consistency only).
+    min_cells_per_sample_group : default 3
+        Minimum target and background cells within a sample for it to count.
+    min_positive_sample_fraction : default None
+        Minimum ``direction_consistency`` for ``robust_markers``; ``None`` leaves it ``None``.
+    scaled_source : default None
+        Optional scaled source (Seurat ``scale.data``, e.g. ``'layer:scaled'``) used for the
+        heatmap when it holds every plot gene.
+    facet_column : default None
+        Optional categorical ``obs`` column; plot data are summarised within its strata (marker
+        testing stays pooled).
+
+    Returns
+    -------
+    ``dict`` with R's eleven elements: ``all_markers`` (filtered markers with ``marker_score``, per
+    cluster by decreasing score), ``top_markers``, ``plot_markers``, ``dot_plot``
+    (``prepare_dotplot`` data with ``.plot_dotplot()``), ``heatmap`` (dict ``matrix`` genes x
+    cells, ``cell_group``, optional ``plot_facet``), ``score_markers`` and ``top_score_markers``
+    (``None`` unless computed), ``score_markers_status`` (``'not_run'``/``'completed'``),
+    ``sample_consistency`` (per cluster and gene ``eligible_samples``, ``positive_samples``,
+    ``negative_samples``, ``neutral_samples``, ``direction_consistency``, ``sample_coverage``),
+    ``sample_consistency_status`` (``'not_run'``, ``'single_sample_not_applicable'``,
+    ``'completed'`` or ``'no_eligible_sample_group_pairs'``) and ``robust_markers``.
+
+    Examples
+    --------
+    >>> from sctidy.sc_markers import find_all_cluster_markers
+    >>> result = find_all_cluster_markers(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', top_n=20)
+    """
+    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.sc_dotplot import prepare_dotplot
+    from sctidy.plot_data import _make_plot_data
+    a = data.adata if isinstance(data, sctidy_object) else data
+    if not isinstance(a, ad.AnnData):
+        raise TypeError('data must be AnnData or sctidy_object')
+    for name, value in (('compute_score_markers', compute_score_markers),
+                        ('compute_sample_consistency', compute_sample_consistency),
+                        ('exclude_qc_genes', exclude_qc_genes), ('exclude_ensembl', exclude_ensembl)):
+        if type(value) is not bool:
+            raise TypeError(f'{name} must be Python bool')
+    top_n = _positive_int(top_n, 'top_n')
+    plot_top_n = _positive_int(plot_top_n, 'plot_top_n')
+    top_score_n = top_n if top_score_n is None else _positive_int(top_score_n, 'top_score_n')
+    min_cells_per_sample_group = _positive_int(min_cells_per_sample_group, 'min_cells_per_sample_group')
+    if min_positive_sample_fraction is not None and (
+            isinstance(min_positive_sample_fraction, (bool, np.bool_))
+            or not isinstance(min_positive_sample_fraction, numbers.Real)
+            or not 0 <= min_positive_sample_fraction <= 1):
+        raise ValueError('min_positive_sample_fraction must be None or a number in [0, 1]')
+    try:
+        qc_regex = re.compile(qc_gene_pattern)
+    except (re.error, TypeError) as exc:
+        raise ValueError('qc_gene_pattern must be a valid regular expression') from exc
+    if not isinstance(groupby, str) or groupby not in a.obs:
+        raise ValueError('groupby must name an existing obs column')
+    _strings(a.obs[groupby], groupby)
+    counts = a.obs[groupby].astype(str).value_counts()
+    if len(counts) < 2:
+        raise ValueError('at least two groups are required for FindAllMarkers')
+    small = sorted(counts.index[counts < 3])
+    if small:
+        raise ValueError('each group must contain at least 3 cells; too-small group(s): ' + ', '.join(small))
+    if compute_sample_consistency:
+        if not isinstance(sample_column, str) or sample_column not in a.obs:
+            raise ValueError('compute_sample_consistency=True needs sample_column naming an obs column')
+        _strings(a.obs[sample_column], sample_column)
+    if facet_column is not None:
+        if not isinstance(facet_column, str) or facet_column not in a.obs:
+            raise ValueError('facet_column must name one existing obs column')
+        _strings(a.obs[facet_column].astype(object).astype(str)
+                 if not isinstance(a.obs[facet_column].dtype, pd.CategoricalDtype)
+                 else a.obs[facet_column], facet_column)
+
+    def keep_names(genes):
+        return _keep_gene_names(genes, exclude_ensembl, exclude_qc_genes, qc_regex)
+
+    markers = find_all_markers(a, source=source, groupby=groupby, route='seurat',
+                               logfc_threshold=logfc_threshold, min_pct=min_pct, only_pos=True,
+                               max_cells_per_ident=max_cells_per_ident, random_seed=random_seed)
+    if markers.empty:
+        raise ValueError('FindAllMarkers returned no markers')
+    markers = markers.loc[keep_names(markers['gene_id'])]
+    if markers.empty:
+        raise ValueError('no markers remain after gene-name filtering')
+    all_markers = filter_all_markers(
+        markers, adjusted_p_value_cutoff=adjusted_p_value_cutoff, final_min_log2_fc=final_min_log2_fc,
+        final_min_pct_in_group=final_min_pct_in_group, final_min_pct_difference=final_min_pct_difference,
+        exclude_ensembl=False, exclude_qc_genes=False)
+    by_cluster = all_markers.groupby('cluster', observed=True, sort=False)
+    top_markers = by_cluster.head(top_n).reset_index(drop=True)
+    plot_markers = by_cluster.head(plot_top_n).reset_index(drop=True)
+
+    score_table = top_scores = None
+    score_status = 'not_run'
+    if compute_score_markers:
+        scores = score_markers(a, source=source if score_source is None else score_source,
+                               groupby=groupby)
+        score_table, top_scores = _long_score_markers(scores, keep_names, top_score_n)
+        score_status = 'completed'
+
+    consistency = robust = None
+    if not compute_sample_consistency:
+        consistency_status = 'not_run'
+    elif a.obs[sample_column].astype(str).nunique() < 2:
+        consistency_status = 'single_sample_not_applicable'
+    else:
+        summary = summarize_marker_consistency(
+            a, source=source, groupby=groupby, sample_column=sample_column,
+            markers=all_markers[['cluster', 'gene_id']].astype({'cluster': object}),
+            min_cells=min_cells_per_sample_group)['summary']
+        summary['cluster'] = summary['cluster'].astype(str)
+        # arrange(cluster, gene) on character columns: C-locale order.
+        order = np.lexsort((_rank_c(summary['gene_id']), _rank_c(summary['cluster'])))
+        consistency = summary.iloc[order].reset_index(drop=True)
+        consistency.attrs = summary.attrs
+        consistency_status = ('completed' if (consistency['eligible_samples'] > 0).any()
+                              else 'no_eligible_sample_group_pairs')
+        if min_positive_sample_fraction is not None:
+            joined = all_markers.assign(_key=all_markers['cluster'].astype(str)).merge(
+                consistency.rename(columns={'cluster': '_key'}), on=['_key', 'gene_id'], how='inner')
+            robust = joined.drop(columns='_key').loc[
+                (joined['eligible_samples'] > 0)
+                & (joined['direction_consistency'] >= min_positive_sample_fraction)].reset_index(drop=True)
+
+    features = [g for g in pd.unique(plot_markers['gene_id'].astype(str)) if g in set(a.var_names)]
+    if not features:
+        raise ValueError('no marker genes remain after feature matching')
+    dot_plot = _make_plot_data(
+        prepare_dotplot(a, source=source, cell_type_column=groupby, features=features,
+                        scale_min=0, sort_by_percent=False, facet_column=facet_column),
+        'prepare_dotplot')
+    heatmap = _heatmap_data(a, source=source, scaled_source=scaled_source, features=features,
+                            groupby=groupby, facet_column=facet_column)
+    return dict(all_markers=all_markers, top_markers=top_markers, plot_markers=plot_markers,
+                dot_plot=dot_plot, heatmap=heatmap, score_markers=score_table,
+                top_score_markers=top_scores, score_markers_status=score_status,
+                sample_consistency=consistency, sample_consistency_status=consistency_status,
+                robust_markers=robust)
+
+
+def _rank_c(values):
+    """Dense C-locale (code point) rank of string values, for lexsort keys."""
+    text = [str(v) for v in values]
+    levels = {v: i for i, v in enumerate(sorted(set(text)))}
+    return np.array([levels[v] for v in text])

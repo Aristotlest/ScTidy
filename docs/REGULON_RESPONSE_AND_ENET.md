@@ -24,7 +24,7 @@ conditions = analyze_pyscenic_conditions(
     cell_type_column='celltype',
     sample_column='sample_id',
     min_cells_per_sample_group=1,
-    module_table=hc_table,  # optional; the long table returned by native analyze_pyscenic_modules
+    module_table=hc_result,  # optional; the analyze_pyscenic_modules result (dict or its df)
 )
 response = conditions['response_df']
 sample_auc = conditions['sample_df']

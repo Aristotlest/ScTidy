@@ -54,7 +54,9 @@ def _preview(obj, count, width, depth=0, seen=()):
             return _preview(str(obj[:width]), count, width)
         if _loaded(obj, 'numpy', 'bytes_'):
             return _preview(bytes(obj[:width]), count, width)
-        if obj.dtype.kind in 'biufcmM':
+        if obj.dtype.kind in 'biufc':      # numpy number: its value (0, 0.1), not np.int64(0)
+            return _clip(str(obj), width)
+        if obj.dtype.kind in 'mM':
             return _clip(repr(obj), width)
         return '<' + _type_name(obj) + '>'
     if kind in (dict, list, tuple, set, frozenset, range):
@@ -131,7 +133,7 @@ def _signature(obj, count, width):
 
 
 def glimpse(obj, *, max_items=5, max_columns=20, width=100):
-    """Print a bounded native-object summary to current stdout and return None.
+    """Print a bounded native-object summary to current stdout and return the input.
 
     No display hooks, scientific imports, mutation, saving, or iterator consumption.
     A ``sctidy_object`` is summarised through its AnnData. Unknown objects receive only a type
@@ -150,7 +152,7 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
 
     Returns
     -------
-    ``None`` (output is printed).
+    The input ``obj`` itself (not a copy); the summary is printed.
 
     Examples
     --------
@@ -166,6 +168,7 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
     def emit(text):
         print(_clip(text, width))
 
+    given = obj                      # returned unchanged, so calls chain (like R's glimpse)
     emit('type=' + _type_name(obj))
     if _loaded(obj, 'sctidy.sc_tidy_object', 'sctidy_object'):
         obj = obj.adata  # summarise the wrapped AnnData
@@ -220,7 +223,8 @@ def glimpse(obj, *, max_items=5, max_columns=20, width=100):
         if type(obj) in (dict, list, tuple, set, frozenset, range, str, bytes):
             emit('length=' + str(len(obj)))
         emit('value=' + _preview(obj, max_items, width))
-    return None
+    _note_shown(given)
+    return given
 
 
 #: ``pandas.api.types.infer_dtype`` result -> Python type name, for object columns.

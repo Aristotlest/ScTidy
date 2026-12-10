@@ -1928,7 +1928,7 @@
   "_threads": {
     "public": {
       "single_thread": "",
-      "single_threaded": "function",
+      "single_threaded": "function: Callable[_P, _R]",
       "require_single_thread": "value, name"
     },
     "private": [
@@ -1942,7 +1942,7 @@
     "internal_from_imports": {},
     "top_level_functions": {
       "single_thread": "single_thread()",
-      "single_threaded": "single_threaded(function)",
+      "single_threaded": "single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]",
       "require_single_thread": "require_single_thread(value, name)"
     }
   },
@@ -5864,7 +5864,8 @@
       "find_conserved_markers": "data, *, source, groupby, group, grouping_column, reference=None, test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01, min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None, random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0, gene_symbol_column=None",
       "filter_all_markers": "markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_ensembl=True, exclude_qc_genes=True, qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',), top_n=None",
       "score_markers": "data, *, source, groupby, features=None",
-      "summarize_marker_consistency": "data, *, source, groupby, sample_column, markers, min_cells=3"
+      "summarize_marker_consistency": "data, *, source, groupby, sample_column, markers, min_cells=3",
+      "find_all_cluster_markers": "data, *, source, groupby, logfc_threshold=0.1, min_pct=0.1, max_cells_per_ident=2000, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_qc_genes=True, exclude_ensembl=True, qc_gene_pattern='^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$', top_n=50, plot_top_n=10, compute_score_markers=False, score_source=None, top_score_n=None, compute_sample_consistency=False, sample_column=None, min_cells_per_sample_group=3, min_positive_sample_fraction=None, scaled_source=None, facet_column=None"
     },
     "private": [
       "_positive_real",
@@ -5901,7 +5902,11 @@
       "_minimump",
       "_label_strings",
       "_min_rank",
-      "_row_summary"
+      "_row_summary",
+      "_keep_gene_names",
+      "_long_score_markers",
+      "_heatmap_data",
+      "_rank_c"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -5927,8 +5932,14 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "plot_data": [
+        "_make_plot_data"
+      ],
       "sample_analysis": [
         "_strings"
+      ],
+      "sc_dotplot": [
+        "prepare_dotplot"
       ],
       "sc_features": [
         "_memory_only"
@@ -5938,10 +5949,13 @@
       ],
       "scanpy_workflow": [
         "_log_matrix",
-        "_same_axis"
+        "_same_axis",
+        "_selected_csr_columns",
+        "_seurat_scale"
       ],
       "single_cell": [
         "_ids",
+        "_source",
         "_validate"
       ]
     },
@@ -5950,7 +5964,8 @@
       "find_conserved_markers": "find_conserved_markers(data, *, source, groupby, group, grouping_column, reference=None, test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01, min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None, random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0, gene_symbol_column=None)",
       "filter_all_markers": "filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_ensembl=True, exclude_qc_genes=True, qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',), top_n=None)",
       "score_markers": "score_markers(data, *, source, groupby, features=None)",
-      "summarize_marker_consistency": "summarize_marker_consistency(data, *, source, groupby, sample_column, markers, min_cells=3)"
+      "summarize_marker_consistency": "summarize_marker_consistency(data, *, source, groupby, sample_column, markers, min_cells=3)",
+      "find_all_cluster_markers": "find_all_cluster_markers(data, *, source, groupby, logfc_threshold=0.1, min_pct=0.1, max_cells_per_ident=2000, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_qc_genes=True, exclude_ensembl=True, qc_gene_pattern='^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$', top_n=50, plot_top_n=10, compute_score_markers=False, score_source=None, top_score_n=None, compute_sample_consistency=False, sample_column=None, min_cells_per_sample_group=3, min_positive_sample_fraction=None, scaled_source=None, facet_column=None)"
     }
   },
   "sc_milo": {
@@ -6608,6 +6623,7 @@
         "_numeric"
       ],
       "sc_regulon_specificity": [
+        "_analysis_table",
         "_inputs"
       ]
     },
@@ -6811,6 +6827,9 @@
       ],
       "plot_data": [
         "_plot_data_decorator"
+      ],
+      "sc_regulon_specificity": [
+        "_analysis_table"
       ]
     },
     "top_level_functions": {
@@ -6933,6 +6952,11 @@
       "_zscore",
       "_inputs",
       "_summary",
+      "_matrix",
+      "_module_tables",
+      "_diagnostics",
+      "_sample_summary",
+      "_analysis_table",
       "_bound"
     ],
     "internal_from_imports": {
@@ -7495,6 +7519,7 @@
         "constructor": null,
         "methods": {
           "pick_sub_dict": "self, keys, *, missing='error'",
+          "map": "self, function, /, *args, **kwargs",
           "tidy_records": "self, path=None, *, keys=None",
           "write_h5ad": "self, directory, *, overwrite=False, **kwargs",
           "load_samples": "self, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object'",
@@ -7656,6 +7681,32 @@
           "get_history": "self",
           "tidy_records": "self, path=None, *, keys=None",
           "methods_text": "self",
+          "pipe": "self, function, /, *args, **kwargs",
+          "peek": "self, n=10, *, max_columns=20, width=100",
+          "glimpse": "self, *, max_items=5, max_columns=20, width=100",
+          "standardize_column_names": "self, *, default_assay=None",
+          "add_gene_positions": "self, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False",
+          "add_monocle2_custom_group": "self, state_to_group, *, output_column='custom_group', default_group_label=None, state_column='State', overwrite=True, inplace=False",
+          "add_monocle2_trajectory_to_anndata": "self, trajectory, *, key_added='monocle2', stability=None, inplace=False",
+          "map_umap_to_monocle3": "self, umap_coordinates_file, *, overwrite=True, inplace=False",
+          "run_monocle3_trajectory": "self, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False",
+          "annotate_clusters": "self, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False",
+          "run_infercnv": "self, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False",
+          "score_cnv": "self, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False",
+          "score_ithgex": "self, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False",
+          "score_ithcna": "self, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False",
+          "run_fastmnn": "self, *, batch_column, source=None, reduction=None, features=None, k=20, prop_k=None, cos_norm=True, n_dist=3, n_comps=50, weights=None, merge_order=None, auto_merge=False, min_batch_skip=0, correct_all=False, get_variance=False, nn_method='kmknn', key_added='X_fastmnn', overwrite=False, inplace=False, max_dense_bytes=4294967296",
+          "build_milo_nhoods": "self, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False",
+          "add_qc_metrics": "self, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False",
+          "run_singler": "self, reference, *, label_column, source, reference_source, groupby=None, de_method='classic', de_n=None, quantile=0.8, fine_tune=True, tune_threshold=0.05, prune=True, aggr_ref=False, features=None, return_type='query', key_added='singler', overwrite=False, inplace=False, max_dense_bytes=268435456",
+          "run_slingshot": "self, *, groupby, reduction, start_cluster=None, end_clusters=None, n_epochs=10, approx_points=None, key_added='slingshot', overwrite=False, inplace=False",
+          "set_metadata": "self, table, *, columns=None, id_column='obs_id', overwrite=False, allow_partial=False, inplace=False",
+          "map_annotations": "self, *, groupby, mapping, column, overwrite=False, unmapped='error', inplace=False",
+          "build_spatial_neighbors": "self, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False",
+          "build_banksy_matrix": "self, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1",
+          "build_niche_assay": "self, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False",
+          "add_ucell_score": "self, *, signatures, source='X', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, overwrite=True, inplace=False, store_ranks=False, ranks=None",
+          "run_diffusion_map": "self, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False",
           "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False",
           "mark_low_expression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
           "select_highly_variable": "self, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False",
@@ -7677,6 +7728,7 @@
           "summarize_composition": "self, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas'",
           "run_samples_clustering": "self, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False",
           "find_all_markers": "self, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None",
+          "find_all_cluster_markers": "self, *, source, groupby, logfc_threshold=0.1, min_pct=0.1, max_cells_per_ident=2000, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_qc_genes=True, exclude_ensembl=True, qc_gene_pattern='^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$', top_n=50, plot_top_n=10, compute_score_markers=False, score_source=None, top_score_n=None, compute_sample_consistency=False, sample_column=None, min_cells_per_sample_group=3, min_positive_sample_fraction=None, scaled_source=None, facet_column=None",
           "run_nichenet": "self, *, source, groupby, receiver, condition_column, condition_oi, condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None, cache_dir=None, expression_pct=0.1, log2_fc_cutoff=0.25, regulation='DE', filter_top_ligands=True, top_n_ligands=30, top_n_targets=200, cutoff_visualization=0.33"
         },
         "props": [
@@ -7697,6 +7749,9 @@
       "_forwarded"
     ],
     "internal_from_imports": {
+      "_boundary": [
+        "PASSTHROUGH_CODES"
+      ],
       "_h5ad_io": [
         "plan_h5ad",
         "register",
@@ -7717,9 +7772,13 @@
         "run_cellrank_fate",
         "run_cellrank_transition"
       ],
+      "column_names": [
+        "standardize_column_names"
+      ],
       "dimensionality": [
         "build_neighbors",
         "find_clusters",
+        "run_diffusion_map",
         "run_pca",
         "run_scanpy_umap"
       ],
@@ -7728,12 +7787,21 @@
         "plot_sc_violin",
         "prepare_sc_violin"
       ],
+      "gene_positions": [
+        "add_gene_positions"
+      ],
       "gene_score_correlation": [
         "calculate_gene_score_correlation"
       ],
       "history": [
         "get_history",
         "methods_text"
+      ],
+      "monocle2_differential": [
+        "add_monocle2_custom_group"
+      ],
+      "monocle2_ext_anndata": [
+        "add_monocle2_trajectory_to_anndata"
       ],
       "monocle3_alignment": [
         "align_monocle3_cds"
@@ -7747,7 +7815,13 @@
       ],
       "monocle3_trajectory": [
         "learn_monocle3_graph",
-        "order_monocle3_cells"
+        "map_umap_to_monocle3",
+        "order_monocle3_cells",
+        "run_monocle3_trajectory"
+      ],
+      "object_display": [
+        "glimpse",
+        "peek"
       ],
       "plot_data": [
         "_make_plot_data"
@@ -7766,6 +7840,7 @@
       ],
       "sc_annotation": [
         "annotate_cells_manual",
+        "annotate_clusters",
         "summarize_celltype_qc"
       ],
       "sc_annotation_transfer": [
@@ -7784,6 +7859,12 @@
       "sc_clustree_plotting": [
         "plot_clustree_overlay",
         "prepare_clustree_overlay"
+      ],
+      "sc_cnv": [
+        "run_infercnv",
+        "score_cnv",
+        "score_ithcna",
+        "score_ithgex"
       ],
       "sc_composition_plotting": [
         "plot_cell_type_percentage",
@@ -7806,6 +7887,9 @@
         "summarize_celltype_state_expression",
         "summarize_state_expression"
       ],
+      "sc_fastmnn": [
+        "run_fastmnn"
+      ],
       "sc_features": [
         "annotate_sc_features"
       ],
@@ -7820,7 +7904,11 @@
         "predict_cell_labels"
       ],
       "sc_markers": [
+        "find_all_cluster_markers",
         "find_all_markers"
+      ],
+      "sc_milo": [
+        "build_milo_nhoods"
       ],
       "sc_nichenet": [
         "run_nichenet"
@@ -7831,6 +7919,7 @@
         "select_pseudotime_composition_bins"
       ],
       "sc_qc": [
+        "add_qc_metrics",
         "calculate_gene_qc",
         "calculate_qc",
         "calculate_qc_metrics",
@@ -7859,6 +7948,12 @@
       "sc_seurat_integration": [
         "run_seurat_integration"
       ],
+      "sc_singler": [
+        "run_singler"
+      ],
+      "sc_slingshot": [
+        "run_slingshot"
+      ],
       "sc_snn_clustering": [
         "run_seurat_umap"
       ],
@@ -7869,6 +7964,9 @@
       "sc_subcluster": [
         "find_subclusters",
         "rerun_subclustering"
+      ],
+      "sc_tidy_dict": [
+        "sctidy_dict"
       ],
       "sc_trajectory": [
         "run_dpt",
@@ -7895,7 +7993,21 @@
         "_copy_metadata",
         "_validate",
         "get_embedding",
-        "get_expression"
+        "get_expression",
+        "map_annotations",
+        "set_metadata"
+      ],
+      "spatial_analysis": [
+        "build_spatial_neighbors"
+      ],
+      "spatial_banksy": [
+        "build_banksy_matrix"
+      ],
+      "spatial_niche": [
+        "build_niche_assay"
+      ],
+      "ucell_scoring": [
+        "add_ucell_score"
       ],
       "velocity_analysis": [
         "plot_rna_velocity",

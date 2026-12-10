@@ -36,7 +36,7 @@ def test_regulon_modules_accept_ward_reject_r_name():
     from sctidy.sc_regulon_specificity import analyze_pyscenic_modules
     auc, meta = _auc()
     out = analyze_pyscenic_modules(auc, meta, row_hclust_method='ward', row_cluster_k=2)
-    assert len(out)
+    assert len(out['df'])
     with pytest.raises(ValueError, match='ward_d, single'):
         analyze_pyscenic_modules(auc, meta, row_hclust_method='ward.D2', row_cluster_k=2)
 
