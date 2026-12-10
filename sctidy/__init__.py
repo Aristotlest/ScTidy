@@ -18,6 +18,7 @@ _LAZY_EXPORTS = {
     'find_fastq_paths': 'sctidy.fastq_workflow',
     'fastq_to_object': 'sctidy.fastq_workflow',
     'find_sample_paths': 'sctidy.object_io',
+    'find_loom_paths': 'sctidy.velocity_loom',
     'load_samples': 'sctidy.object_io',
     'read_sc_object': 'sctidy.object_io',
     'read_h5ad_dict': 'sctidy.object_io',

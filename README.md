@@ -143,6 +143,11 @@ clustered = (
     .run_samples_clustering(reduction="pca_harmony", dims=30)
 )
 
+# OPTIONAL - spliced/unspliced counts for RNA velocity from velocyto looms
+# (data/<sample_id>/velocyto/<sample_id>.loom); skip when the counts came from
+# STARsolo in the FASTQ module, which already adds these layers
+clustered = clustered.add_velocity_layers_from_loom(st.find_loom_paths("data"))
+
 # 12 - marker genes per cluster (Seurat FindAllMarkers)
 markers = clustered.find_all_markers(source="layer:lognorm",
                                      groupby="seurat_leiden_igraph_res_0_5")

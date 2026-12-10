@@ -2404,23 +2404,24 @@ class sctidy_object:
     @single_threaded
     def add_velocity_layers_from_loom(self, loom_files, *, sample_column='sample_id',
                                   gene_attribute='Gene', var_column=None,
-                                  layers=('spliced', 'unspliced', 'ambiguous'),
+                                  layers=('spliced', 'unspliced'),
                                   min_cell_fraction=0.9, overwrite=False):
-        """Add spliced/unspliced (ambiguous) count layers from existing velocyto loom files.
+        """Add spliced/unspliced (optionally ambiguous) count layers from existing velocyto loom files.
 
         Parameters
         ----------
         loom_files : required
             One loom path (all cells from one sample), or a mapping ``sample -> loom path`` whose
-            keys are values of ``obs[sample_column]``.
+            keys are values of ``obs[sample_column]`` (e.g. from ``find_loom_paths``).
         sample_column : default 'sample_id'
             Obs column naming the sample of each cell; used with a mapping of looms.
         gene_attribute : default 'Gene'
             ``'Gene'`` (symbols) or ``'Accession'`` (Ensembl IDs without version).
         var_column : default None
             Var column with the gene names or IDs to match; ``None`` uses ``var_names``.
-        layers : default ('spliced', 'unspliced', 'ambiguous')
-            Loom layers to add; must contain ``spliced`` and ``unspliced``.
+        layers : default ('spliced', 'unspliced')
+            Loom layers to add; must contain ``spliced`` and ``unspliced``; add ``'ambiguous'`` if
+            needed.
         min_cell_fraction : default 0.9
             Error when fewer than this fraction of a sample's cells is found in its loom.
         overwrite : default False
@@ -2428,9 +2429,9 @@ class sctidy_object:
 
         Returns
         -------
-        ``sctidy_object`` with integer sparse ``spliced``/``unspliced`` (and ``ambiguous``) layers
-        and a record in ``uns['sctidy']['analyses']['velocity_loom']``; X, embeddings and graphs
-        are unchanged.
+        ``sctidy_object`` with integer sparse ``spliced``/``unspliced`` (and ``ambiguous`` if
+        requested) layers and a record in ``uns['sctidy']['analyses']['velocity_loom']``; X,
+        embeddings and graphs are unchanged.
 
         Examples
         --------

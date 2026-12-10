@@ -13,7 +13,7 @@ from scipy import sparse
 import sctidy.velocity_loom as velocity_loom
 from sctidy.sc_tidy_dict import sctidy_dict
 from sctidy.sc_tidy_object import sctidy_object
-from sctidy.velocity_loom import add_velocity_layers_from_loom
+from sctidy.velocity_loom import add_velocity_layers_from_loom, find_loom_paths
 
 GENES = ['GAPDH', 'CD3E', 'MT-CO1', 'TBCE', 'TBCE', 'ACTB']          # velocyto keeps duplicates
 ACCESSIONS = ['ENSG01', 'ENSG02', 'ENSG03', 'ENSG04', 'ENSG05', 'ENSG06']
@@ -92,7 +92,7 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
         for style in ('prefix', 'suffix', 'colon'):
             with self.subTest(style=style):
                 obj = self.target(style)
-                out = self.add(obj, self.looms)
+                out = self.add(obj, self.looms, layers=('spliced', 'unspliced', 'ambiguous'))
                 self.assertIsInstance(out, sctidy_object)
                 for key in ('spliced', 'unspliced', 'ambiguous'):
                     self.assertTrue(sparse.issparse(out.layers[key]))
@@ -111,7 +111,14 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
         sources = out.uns['sctidy']['sources']
         self.assertEqual(sources['layer:spliced']['kind'], 'counts')
         record = out.results('velocity_loom')
-        self.assertEqual(record['layers'], ['spliced', 'unspliced', 'ambiguous'])
+        self.assertEqual(record['layers'], ['spliced', 'unspliced'])     # ambiguous only on request
+        self.assertNotIn('ambiguous', out.layers)
+        summary = record['summary']
+        self.assertEqual(summary['loom_sample'].tolist(),
+                         ['S1_possorted_genome_bam', 'S2_possorted_genome_bam'])
+        self.assertEqual(summary['loom_bytes'].tolist(),
+                         [Path(self.looms[s]).stat().st_size for s in ('S1', 'S2')])
+        self.assertTrue(all(isinstance(v, str) and v.endswith('+00:00') for v in summary['loom_modified']))
         self.assertEqual(record['summary']['matched_cells'].tolist(), [8, 8])
         self.assertEqual(record['summary']['missing_genes'].tolist(), [1, 1])     # NOTINLOOM
         self.assertEqual(record['velocyto'][self.looms['S1']]['velocyto.__version__'], '0.17.17')
@@ -137,11 +144,12 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
 
     def test_small_read_chunks_give_the_same_result(self):
         obj = self.target()
-        whole = self.add(obj, self.looms)
+        every = ('spliced', 'unspliced', 'ambiguous')
+        whole = self.add(obj, self.looms, layers=every)
         old = velocity_loom._CHUNK_ELEMENTS
         velocity_loom._CHUNK_ELEMENTS = 13          # one or two loom rows per read
         try:
-            chunked = self.add(obj, self.looms)
+            chunked = self.add(obj, self.looms, layers=every)
         finally:
             velocity_loom._CHUNK_ELEMENTS = old
         for key in ('spliced', 'unspliced', 'ambiguous'):
@@ -157,14 +165,36 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
     def test_loom_without_ambiguous_layer(self):
         barcodes, layers = self.truth['S1']
         write_loom(self.dir / 'S1.loom', 'S1', barcodes, layers, ambiguous=False)
-        out = self.add(self.target(), self.looms)
+        out = self.add(self.target(), self.looms, layers=('spliced', 'unspliced', 'ambiguous'))
         self.assertNotIn('ambiguous', out.layers)
         self.assertEqual(out.results('velocity_loom')['layers'], ['spliced', 'unspliced'])
 
     def test_wrong_loom_for_a_sample_raises(self):
         swapped = {'S1': self.looms['S2'], 'S2': self.looms['S1']}
-        with self.assertRaisesRegex(ValueError, r'only 0 of 8 cells .* found in the loom'):
+        with self.assertRaisesRegex(ValueError, r"given for sample 'S1' .* name sample\(s\) \['S2'\]"):
             self.add(self.target(), swapped)
+        # CellIDs naming no key (velocyto run: BAM-file names) are matched by barcode only.
+        barcodes, layers = self.truth['S2']
+        write_loom(self.dir / 'other.loom', 'x', barcodes, layers, prefix='possorted_genome_bam_K3T9Q')
+        with self.assertRaisesRegex(ValueError, r'only 0 of 8 cells .* found in the loom'):
+            self.add(self.target(), {'S1': str(self.dir / 'other.loom'), 'S2': self.looms['S2']})
+
+    def test_a_regenerated_loom_replaces_the_record_and_history_keeps_both(self):
+        first = self.add(self.target(), self.looms)
+        barcodes, layers = self.truth['S1']
+        layers = {k: v * 2 for k, v in layers.items()}
+        regenerated = self.dir / 'new' / 'S1.loom'
+        regenerated.parent.mkdir()
+        write_loom(regenerated, 'S1', barcodes, layers)
+        again = self.add(first, {**self.looms, 'S1': str(regenerated)}, overwrite=True)
+        record = again.results('velocity_loom')
+        self.assertEqual(record['loom_files']['S1'], str(regenerated))
+        self.assertEqual(record['summary']['loom_sample'].tolist()[0], 'S1')
+        s1 = (again.obs['sample_id'] == 'S1').to_numpy()
+        np.testing.assert_array_equal(again.layers['spliced'][s1].toarray(),
+                                      2 * first.layers['spliced'][s1].toarray())
+        calls = again.get_history()['function'].str.endswith('add_velocity_layers_from_loom')
+        self.assertEqual(int(calls.sum()), 2)
 
     def test_existing_layers_need_overwrite(self):
         out = self.add(self.target(), self.looms)
@@ -211,6 +241,66 @@ class AddVelocityLayersFromLoomTests(LoomFixture):
         out = {s: self.add(obj, self.looms[s]) for s, obj in samples.items()}
         merged = np.vstack([out[s].layers['spliced'].toarray() for s in self.truth])
         np.testing.assert_array_equal(merged, self.expected('spliced'))
+
+
+class FindLoomPathsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def touch(self, relative):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'')
+        return str(path.resolve())
+
+    def test_run10x_layout_gives_folder_names(self):
+        s1 = self.touch('S1/velocyto/S1.loom')
+        s2 = self.touch('S2/velocyto/S2.loom')
+        (self.root / 'S3' / 'outs').mkdir(parents=True)              # no loom: not a sample
+        paths = find_loom_paths(self.root)
+        self.assertIsInstance(paths, sctidy_dict)
+        self.assertEqual(dict(paths), {'S1': s1, 'S2': s2})
+        self.assertEqual(list(find_loom_paths(str(self.root), pattern='2$')), ['S2'])
+
+    def test_flat_layout_gives_file_stems(self):
+        s1 = self.touch('S1.loom')
+        self.touch('notes.txt')
+        self.assertEqual(dict(find_loom_paths(self.root)), {'S1': s1})
+
+    def test_several_looms_for_one_sample_raise(self):
+        self.touch('S1/velocyto/S1.loom')
+        self.touch('S1/velocyto_v2/S1.loom')                          # regenerated next to the old
+        with self.assertRaisesRegex(ValueError, r'several loom files per sample \(S1: .*S1.loom, .*S1.loom\)'):
+            find_loom_paths(self.root)
+        self.touch('S2.loom')
+        self.touch('S2/velocyto/S2.loom')                             # both layouts
+        with self.assertRaisesRegex(ValueError, 'S2: '):
+            find_loom_paths(self.root, pattern='S2')
+
+    def test_errors(self):
+        with self.assertRaisesRegex(ValueError, 'no loom files'):
+            find_loom_paths(self.root)
+        with self.assertRaisesRegex(ValueError, 'existing directory'):
+            find_loom_paths(self.root / 'missing')
+        with self.assertRaisesRegex(TypeError, 'pattern'):
+            find_loom_paths(self.root, pattern=1)
+
+    def test_paths_feed_add_velocity_layers_from_loom(self):
+        fixture = LoomFixture()
+        fixture.setUp()
+        try:
+            for sample in fixture.truth:
+                target = Path(fixture.tmp.name) / sample / 'velocyto' / f'{sample}.loom'
+                target.parent.mkdir(parents=True)
+                Path(fixture.looms[sample]).rename(target)
+            out = fixture.add(fixture.target(), find_loom_paths(fixture.tmp.name))
+            np.testing.assert_array_equal(out.layers['spliced'].toarray(), fixture.expected('spliced'))
+        finally:
+            fixture.tearDown()
 
 
 if __name__ == '__main__':

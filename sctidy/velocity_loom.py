@@ -5,12 +5,15 @@ For data that did not go through the scTidy FASTQ workflow: velocyto ``run10x`` 
 to the cells and genes of an object that was loaded, QC-filtered, clustered and
 embedded elsewhere (``load_samples``, an h5ad, a converted Seurat object).
 Only layers are added; X, obs, var, embeddings, graphs and records are kept.
+``find_loom_paths`` collects the looms of a velocyto output folder into the
+``{sample: loom}`` mapping that ``add_velocity_layers_from_loom`` takes.
 scTidy still does not run velocyto itself.
 """
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +24,7 @@ from sctidy._api_utils import single_cell_only
 from sctidy._boundary import sctidy_io
 from sctidy._threads import single_threaded
 
-__all__ = ['add_velocity_layers_from_loom']
+__all__ = ['add_velocity_layers_from_loom', 'find_loom_paths']
 
 _LAYERS = ('spliced', 'unspliced', 'ambiguous')
 _REQUIRED = ('spliced', 'unspliced')
@@ -44,6 +47,79 @@ def _barcode_key(name, sample=None):
         name = re.sub(rf'(^|[_:]){re.escape(sample)}(?=$|[_:])', '', name).strip('_:')
     hits = _BARCODE.findall(name)
     return hits[-1] if hits else (re.sub(r'-\d+$', '', name) or None)
+
+
+def _loom_samples(cells):
+    """Sample names in velocyto CellIDs ``<sample>:<barcode>x`` (empty when CellIDs have no ``:``)."""
+    return sorted({cell.rsplit(':', 1)[0] for cell in cells if ':' in cell})
+
+
+def _names_sample(loom_samples, sample):
+    """Whether a CellID sample name contains ``sample`` as a whole ``_``/``-``/``.``-delimited token."""
+    token = re.compile(rf'(^|[_.\-]){re.escape(sample)}($|[_.\-])')
+    return any(token.search(name) for name in loom_samples)
+
+
+def _file_note(path):
+    """Size and modification time of a loom, to tell a regenerated loom from an older one."""
+    stat = Path(path).stat()
+    return int(stat.st_size), datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(timespec='seconds')
+
+
+def find_loom_paths(data_directory, *, pattern=None):
+    """Collect velocyto loom files into a ``{sample_id: loom}`` dict for add_velocity_layers_from_loom.
+
+    Two layouts are recognised under ``data_directory``: one subdirectory per sample holding one
+    loom at any depth (velocyto ``run10x`` writes ``<sample>/velocyto/<sample>.loom`` into the Cell
+    Ranger folder; the sample ID is the subdirectory name, as in ``find_sample_paths``), and
+    ``<sample>.loom`` files directly in ``data_directory`` (the sample ID is the file stem). A
+    sample with several looms (e.g. a regenerated loom next to the old one) or found in both
+    layouts raises ``ValueError`` listing the files; move the unwanted loom or pass the mapping
+    by hand. Only the file system is inspected; no loom is opened.
+
+    Parameters
+    ----------
+    data_directory : required
+        Existing directory holding the sample folders or loom files.
+    pattern : default None
+        Optional regular expression (``re.search``); only matching sample IDs are kept.
+
+    Returns
+    -------
+    ``sctidy_dict`` mapping sample ID -> absolute loom path (``str``), sorted by sample ID; pass it
+    to ``add_velocity_layers_from_loom`` as ``loom_files``.
+
+    Examples
+    --------
+    >>> from sctidy.velocity_loom import find_loom_paths
+    >>> loom_paths = find_loom_paths('cellranger_runs')
+    >>> obj = obj.add_velocity_layers_from_loom(loom_paths)
+    """
+    if not isinstance(data_directory, (str, Path)) or not Path(data_directory).is_dir():
+        raise ValueError('data_directory must be one existing directory')
+    if pattern is not None and not isinstance(pattern, str):
+        raise TypeError('pattern must be None or one regular expression string')
+    regex = re.compile(pattern) if pattern is not None else None
+    root = Path(data_directory).resolve()
+    found = {}
+    for entry in sorted(root.iterdir()):
+        if entry.is_dir():
+            looms = sorted(p for p in entry.rglob('*.loom') if p.is_file())
+            if looms:
+                found.setdefault(entry.name, []).extend(looms)
+        elif entry.is_file() and entry.suffix == '.loom':
+            found.setdefault(entry.stem, []).append(entry)
+    if regex is not None:
+        found = {k: v for k, v in found.items() if regex.search(k)}
+    several = {k: v for k, v in found.items() if len(v) > 1}
+    if several:
+        listing = '; '.join(f"{k}: {', '.join(str(p) for p in v)}" for k, v in sorted(several.items()))
+        raise ValueError(f'several loom files per sample ({listing}); move the unwanted looms or '
+                         'pass loom_files as {sample: path}')
+    if not found:
+        raise ValueError(f'no loom files found in {root}')
+    from sctidy.sc_tidy_dict import sctidy_dict
+    return sctidy_dict((k, str(found[k][0])) for k in sorted(found))
 
 
 def _loom_key(cell):
@@ -188,9 +264,9 @@ def _velocyto_note(handle):
 @single_threaded
 @single_cell_only
 def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id',
-                                  gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced', 'ambiguous'),
+                                  gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced'),
                                   min_cell_fraction=0.9, overwrite=False):
-    """Add ``spliced``/``unspliced`` (and ``ambiguous``) count layers from velocyto loom files.
+    """Add ``spliced``/``unspliced`` (optionally ``ambiguous``) count layers from velocyto loom files.
 
     For data that was not processed by the scTidy FASTQ workflow. Cells are matched by their bare
     barcode (the last run of at least six ``ACGTN``, without the ``-1`` suffix), so ``AAACCTG-1``,
@@ -198,8 +274,12 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
     with several samples each loom is matched only against the cells of its sample. Genes are
     matched by name (``gene_attribute='Gene'``, with R ``make.unique`` duplicates ``GENE.1`` /
     ``GENE-1``) or by Ensembl accession without version (``'Accession'``). Cells or genes missing
-    from the loom get zero counts and are listed in the record. X, obs, var, embeddings, graphs and
-    other layers are kept unchanged; nothing is normalised, fitted or saved.
+    from the loom get zero counts and are listed in the record. A loom whose CellID sample name
+    contains another key of the mapping but not its own raises (looms swapped between samples);
+    other CellID sample names (``velocyto run`` names cells after the BAM file) are recorded. Only the requested layers of matched cells and genes are read;
+    the loom main matrix, velocyto's clusters and embeddings and other loom attributes are not
+    kept. X, obs, var, embeddings, graphs and other layers are kept unchanged; nothing is
+    normalised, fitted or saved.
 
     Parameters
     ----------
@@ -208,8 +288,9 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
         cells (e.g. after QC, clustering and UMAP).
     loom_files : required
         One loom path (all cells from one sample), or a mapping ``sample -> loom path`` whose keys
-        are values of ``obs[sample_column]``. Each loom needs ``spliced`` and ``unspliced`` layers,
-        ``col_attrs/CellID`` and ``row_attrs/<gene_attribute>``.
+        are values of ``obs[sample_column]`` (e.g. from ``find_loom_paths``). Each loom needs
+        ``spliced`` and ``unspliced`` layers, ``col_attrs/CellID`` and
+        ``row_attrs/<gene_attribute>``.
     sample_column : default 'sample_id'
         Obs column naming the sample of each cell; used with a mapping of looms. ``None`` with a
         mapping is an error; a single path ignores it and matches all cells.
@@ -218,21 +299,24 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
         (Ensembl IDs; version suffixes are dropped on both sides).
     var_column : default None
         Var column holding the gene names or IDs to match; ``None`` uses ``var_names``.
-    layers : default ('spliced', 'unspliced', 'ambiguous')
-        Loom layers to add, a subset of these three containing ``spliced`` and ``unspliced``;
-        ``ambiguous`` is skipped when a loom has no such layer.
+    layers : default ('spliced', 'unspliced')
+        Loom layers to add: ``spliced`` and ``unspliced``, plus ``'ambiguous'`` if requested (only
+        for count-proportion checks; scVelo does not use it). ``ambiguous`` is skipped when a loom
+        has no such layer.
     min_cell_fraction : default 0.9
         Number in (0, 1]; error when fewer than this fraction of cells (per sample) is found in its
         loom, which usually means the wrong loom or a barcode mismatch.
     overwrite : default False
-        Bool; allow replacing existing ``spliced``/``unspliced``/``ambiguous`` layers.
+        Bool; allow replacing existing ``spliced``/``unspliced``/``ambiguous`` layers (e.g. with a
+        regenerated loom). The record is replaced; the history keeps both calls.
 
     Returns
     -------
     ``sctidy_object`` (a new object sharing nothing mutable with the input) with integer sparse
-    ``layers['spliced']``, ``layers['unspliced']`` (and ``ambiguous``), the layers registered as
-    counts in ``uns['sctidy']['sources']``, and a record (loom paths, velocyto version, matched and
-    missing cells/genes per sample) in ``uns['sctidy']['analyses']['velocity_loom']``.
+    ``layers['spliced']``, ``layers['unspliced']`` (and ``ambiguous`` if requested), the layers
+    registered as counts in ``uns['sctidy']['sources']``, and a record (loom paths, file size and
+    modification time, CellID sample names, velocyto version, matched and missing cells/genes per
+    sample) in ``uns['sctidy']['analyses']['velocity_loom']``.
 
     Examples
     --------
@@ -297,6 +381,13 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
         covered[positions] = True
         with h5py.File(path, 'r') as handle:
             genes, cells, available = _loom_axes(handle, gene_attribute, path)
+            loom_samples = _loom_samples(cells)
+            if sample is not None and loom_samples and not _names_sample(loom_samples, sample):
+                swapped = [k for k in groups if k != sample and _names_sample(loom_samples, k)]
+                if swapped:
+                    raise ValueError(f'{path} is given for sample {sample!r} but its CellIDs '
+                                     f"({', '.join(loom_samples)}) name sample(s) {swapped}; "
+                                     'check the sample-to-loom mapping')
             wanted = [k for k in layers if k in available]
             found_layers = wanted if found_layers is None else [k for k in found_layers if k in wanted]
             target, source, unmatched = _match_cells(names, positions, cells, path, sample)
@@ -323,7 +414,10 @@ def add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id'
                 triplets[key][1].append(gene_cols[block.col])
                 triplets[key][2].append(block.data)
             notes[str(path)] = _velocyto_note(handle)
+        size, modified = _file_note(path)
         per_sample.append({'sample': 'all' if sample is None else sample, 'loom': str(path),
+                           'loom_bytes': size, 'loom_modified': modified,
+                           'loom_sample': ','.join(loom_samples),
                            'cells': len(positions), 'matched_cells': len(target),
                            'missing_cells': len(unmatched), 'loom_cells': len(cells),
                            'matched_genes': int(has_gene.sum()), 'missing_genes': int((~has_gene).sum()),
