@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from sctidy.sample_analysis import _counts
-from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata
+from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy.sc_features import _memory_only
 from sctidy._api_utils import single_cell_only, qc_assay
 from sctidy._species import DEFAULT_SPECIES, resolve_species
@@ -194,7 +194,7 @@ def calculate_qc(data, *, source, overwrite=False, inplace=False):
     obs = a.obs.copy(deep=True) if inplace else _copy_metadata(a.obs)
     for column in outputs:
         obs[column] = metrics[column]
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
     new_root = dict(root) if inplace else deepcopy(target.uns.get('sctidy', {}))
@@ -290,7 +290,7 @@ def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
     var_new['gene_qc_pct_cells_detected'] = pct
     var_new['gene_qc_total_counts'] = totals
     var_new['gene_qc_mean_counts'] = mean
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         target.obs = _copy_metadata(a.obs)

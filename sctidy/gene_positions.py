@@ -165,7 +165,8 @@ def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False,
     if not found.any():
         raise ValueError(f'no gene matched the GTF {gtf_key}; check gtf_key/gene_column and the reference')
 
-    target = data if inplace else data.copy()
+    from sctidy.single_cell import _shared_copy
+    target = data if inplace else _shared_copy(data)    # matrices shared read-only
     target.var['chromosome'] = pd.array(chromosome, dtype=object)
     target.var['start'] = table['start'].to_numpy(dtype=float)
     target.var['end'] = table['end'].to_numpy(dtype=float)

@@ -711,7 +711,7 @@ def _writable_object(data, inplace):
 def _finish_write(data, a, wrapped, inplace, write):
     """Write results into the input (inplace) or a detached same-type copy."""
     from sctidy.sc_tidy_object import sctidy_object
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         target.obs = _copy_metadata(a.obs)

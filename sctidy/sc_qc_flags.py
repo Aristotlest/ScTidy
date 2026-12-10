@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 from sctidy.sc_features import _memory_only
-from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata
+from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy.sc_qc_filter import (_batches, _candidate, _log10p1, _mad_bounds, _names, _numeric,
                           _options, _positive_real, _raw_bound)
 from sctidy._api_utils import single_cell_only
@@ -242,7 +242,7 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
     if method == 'mad':
         config.update(nmads=float(n_mads), min_cells=int(min_cells), mad_consistency=1.4826)
     record = dict(config=config, thresholds=pd.DataFrame(rows), summary=summary)
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
     new_root = dict(root) if inplace else deepcopy(target.uns.get('sctidy', {}))

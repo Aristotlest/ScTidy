@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, get_expression
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, get_expression
 from sctidy._threads import require_single_thread, single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy._checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
@@ -255,7 +255,7 @@ def add_ucell_score(data, *, signatures, source='X', max_rank=1500,
             work.obs[name] = (pd.concat(parts)[name].to_numpy() if parts else
                               np.empty(0, dtype=np.float64))
     scores = work.obs.loc[a.obs_names, output_names].copy()
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         target.obs = _copy_metadata(a.obs)

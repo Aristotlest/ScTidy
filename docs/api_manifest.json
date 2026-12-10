@@ -2806,6 +2806,7 @@
         "sctidy_object"
       ],
       "single_cell": [
+        "_shared_copy",
         "_validate"
       ]
     },
@@ -2844,6 +2845,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "single_cell": [
+        "_shared_copy"
       ]
     },
     "top_level_functions": {
@@ -5127,6 +5131,7 @@
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
+        "_shared_copy",
         "_validate",
         "get_expression"
       ]
@@ -5548,6 +5553,7 @@
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
+        "_shared_copy",
         "_validate"
       ]
     },
@@ -5720,6 +5726,7 @@
         "_copy_metadata",
         "_detach_target_metadata",
         "_ids",
+        "_shared_copy",
         "_validate"
       ]
     },
@@ -6255,6 +6262,7 @@
         "_copy_metadata",
         "_detach_target_metadata",
         "_ids",
+        "_shared_copy",
         "_validate"
       ]
     },
@@ -6407,6 +6415,7 @@
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
+        "_shared_copy",
         "_validate"
       ]
     },
@@ -8966,6 +8975,7 @@
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
+        "_shared_copy",
         "_writable_object",
         "get_expression"
       ]

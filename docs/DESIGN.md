@@ -58,7 +58,7 @@ Parallel execution is planned for a later release. Internal parallel paths (jobl
 - Sparse matrices are not made fully dense by default; the budgets of fetch/DE are not total memory limits.
 - HVG only marks features; it does not delete them.
 - get is read-only; set states its ID alignment, overwrite and partial-write policy explicitly.
-- A write operation with inplace=True returns the same AnnData; inplace=False (default) returns an independent object. Results built through the shared `_target` helpers keep the input's unchanged matrices as read-only aliases (slot-level sharing; see COMMON_API_SEMANTICS.md) and copy metadata and uns. The copy behaviour of constructors and read-only accessors is unchanged.
+- A write operation with inplace=True returns the same AnnData; inplace=False (default) returns an independent object. Results built through the shared `_target` helpers and the other non-inplace writers that only add or replace slots (QC, doublets, scoring, gene annotation, `_finish_write`) keep the input's unchanged matrices as read-only aliases (slot-level sharing; see COMMON_API_SEMANTICS.md) and copy metadata and uns. The copy behaviour of constructors and read-only accessors is unchanged.
 - In-place writes on views are rejected; backed objects should be converted with an explicit to_memory, and implicit disk loading/writing is forbidden.
 - subset returns a copy; the raw feature axis follows the AnnData exception.
 - Inherited graphs are induced subgraphs, and old uns results are not automatically valid; the caller must re-evaluate them.

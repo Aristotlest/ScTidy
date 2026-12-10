@@ -813,7 +813,8 @@ def _rename_anndata(adata, *, species, from_type='auto', ambiguous='keep', db_pa
                     for column in mapping.columns},
         'provenance': dict(mapping.attrs),
     }
-    target = adata if inplace else adata.copy()
+    from sctidy.single_cell import _shared_copy
+    target = adata if inplace else _shared_copy(adata)  # matrices shared read-only
     frame = target.var.copy(deep=True)
     names = target._prep_dim_index(pd.Index(new, name=target.var_names.name), 'var')
     frame['original_id'] = old

@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _validate, get_expression
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, _validate, get_expression
 from sctidy._species import DEFAULT_SPECIES, check_species, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_quantile7
@@ -276,7 +276,7 @@ def _audit(adata, operation, config, controls):
 def _write(data, adata, wrapped, inplace, frame, operation, config, controls):
     from sctidy.sc_tidy_object import sctidy_object
     uns = _audit(adata, operation, config, controls)
-    target = adata if inplace else adata.copy()
+    target = adata if inplace else _shared_copy(adata)  # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         target.obs = _copy_metadata(adata.obs)

@@ -16,7 +16,7 @@ import pandas as pd
 from sctidy.sample_analysis import _counts
 from sctidy.sc_features import _memory_only
 from sctidy.sc_qc import _source_name, _registry as _qc_registry
-from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata
+from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._api_utils import cells_only, require_cells, single_cell_only
 from sctidy._boundary import sctidy_io
 from sctidy._threads import require_single_thread, single_threaded
@@ -275,7 +275,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
     obs[_CLASS] = cells['class'].array.copy()
     newroot = deepcopy(root)
     newroot['scrublet'] = record
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         for key, value in a.varm.items():
@@ -499,7 +499,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
     obs[_SDF_CLASS] = cells['class'].array.copy()
     newroot = deepcopy(root)
     newroot['scdblfinder'] = record
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         _detach_target_metadata(target)
         for key, value in a.varm.items():

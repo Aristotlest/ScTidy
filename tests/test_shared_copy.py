@@ -144,3 +144,38 @@ def test_main_line_chain_shares_unchanged_slots_and_keeps_the_input():
     free = o7.copy()
     free.adata.layers['scaled'][0, 0] = value + 1.0
     assert o3.adata.layers['scaled'][0, 0] == value == o7.adata.layers['scaled'][0, 0]
+
+
+def _assert_shared(result, a):
+    mine = dict(_matrices(result))
+    for name, theirs in _matrices(a):
+        assert np.shares_memory(mine[name], theirs) and not mine[name].flags.writeable, name
+        assert theirs.flags.writeable, name
+
+
+def test_finish_write_shares_matrices():
+    from sctidy.single_cell import _finish_write
+    a = _adata()
+
+    def write(target):
+        target.obs['added'] = 1.0
+        target.obsm['new'] = np.zeros((a.n_obs, 2))
+    b = _finish_write(a, a, False, False, write)
+    _assert_shared(b, a)
+    assert 'added' not in a.obs and 'new' not in a.obsm and b.obsm['new'].flags.writeable
+
+
+@pytest.mark.parametrize('step', [
+    lambda a: __import__('sctidy.sc_qc', fromlist=['x']).calculate_qc(a, source='layer:counts'),
+    lambda a: __import__('sctidy.sc_qc', fromlist=['x']).calculate_gene_qc(a, source='layer:counts'),
+    lambda a: __import__('sctidy.sc_cell_cycle', fromlist=['x']).add_module_score(
+        a, source='layer:dense', features={'score': ['G0', 'G1', 'G2']}, n_bins=3, n_ctrl=5),
+])
+def test_qc_and_scoring_writers_share_matrices(step):
+    a = _adata()
+    for key in ('mt', 'ribo', 'hb'):                       # feature sets that calculate_qc needs
+        a.var[f'qc_{key}'] = np.arange(a.n_vars) % 7 == len(key)
+    before = a.copy()
+    b = step(a)
+    _assert_shared(b, a)
+    assert list(a.obs.columns) == list(before.obs.columns) and list(a.var.columns) == list(before.var.columns)

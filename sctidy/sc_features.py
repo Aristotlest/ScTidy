@@ -7,7 +7,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata
+from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import single_threaded
 
@@ -195,7 +195,7 @@ def annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', str
     new_var['gene_label'] = pd.Series(labels, index=a.var_names, dtype=object)
     for key in ('mt', 'ribo', 'hb'):
         new_var['qc_' + key] = flags[key]
-    target = a if inplace else a.copy()
+    target = a if inplace else _shared_copy(a)          # matrices shared read-only
     if not inplace:
         target.obs = _copy_metadata(target.obs)
         _detach_target_metadata(target)
