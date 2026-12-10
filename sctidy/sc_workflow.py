@@ -177,8 +177,8 @@ def set_workflow(data, workflow, *, inplace=False):
       Leiden keeps the SNN edge weights.
     * ``'seurat_default'``: the Seurat route with Seurat's own ``FindClusters``
       defaults (Louvain, algorithm 1; ``'leiden'`` runs with ``'leidenbase'``).
-    * ``'scanpy_default'``: the Scanpy route (``route='scanpy'``,
-      ``route='scanpy'``; clustering with igraph Leiden).
+    * ``'scanpy_default'``: the Scanpy route (``route='scanpy'``;
+      clustering with igraph Leiden).
 
     A mapping of samples (``load_samples`` output) gets the workflow on every
     sample; ``run_samples_integration`` carries it to the merged object. History

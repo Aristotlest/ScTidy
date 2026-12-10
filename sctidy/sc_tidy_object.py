@@ -1752,6 +1752,379 @@ class sctidy_object:
             'prepare_cell_type_percentage')
 
     @single_threaded
+    def plot_umap(self, *, reduction='umap', cell_type_column=None, features=None, source=None,
+                        split_by=None, split_levels=None, filter_unassigned=False, order=True,
+                        facet_column=None, point_size=0.5, point_alpha=0.6, color_values=None,
+                        expression_range=None, expression_colors=None, label_repel=True,
+                        show_counts=True, count_position=25, axis_labels=True,
+                        facet_n_columns=None, legend_position='top', plot_n_columns=None):
+        """UMAP (or another two-dimensional reduction) of this object in one call: ``prepare_umap``
+        then ``plot_umap``; returns the figure.
+
+        Parameters
+        ----------
+        reduction : default 'umap'
+            Lowercase reduction name (``'umap'`` reads ``obsm['X_umap']``); the first two
+            dimensions are used.
+        cell_type_column : default None
+            Categorical ``obs`` column to colour by; exactly one of this and ``features`` is
+            required.
+        features : default None
+            One feature name (continuous colouring) or a sequence of names, which returns one
+            prepared panel per feature.
+        source : default None
+            Required for gene features: ``'X'``, ``'raw'`` or ``'layer:<key>'``; ``'obs'`` reads a
+            numeric ``obs`` column.
+        split_by : default None
+            ``obs`` column defining facet panels; ``True`` means ``'sample_id'``. Split labels of
+            selected cells must be non-missing and non-empty.
+        split_levels : default None
+            Panels to keep and their order (requires ``split_by``); otherwise first appearance or
+            ``facet_column`` levels.
+        filter_unassigned : default False
+            Bool; exclude missing/empty categories instead of labelling them ``'unassigned'``.
+        order : default True
+            Bool; for continuous features, sort cells by value so higher values are drawn last.
+        facet_column : default None
+            Categorical ``obs`` column with non-missing labels; sets ``split_by`` to it (a given
+            ``split_by`` must match) and orders panels by its levels.
+        point_size : default 0.5
+            Non-negative point size.
+        point_alpha : default 0.6
+            Point alpha in (0, 1].
+        color_values : default None
+            Categorical only: mapping category -> colour (partial; others use the default hue) or a
+            sequence with at least one colour per level.
+        expression_range : default None
+            Continuous only: finite increasing ``(low, high)`` colour limits; out-of-range values
+            are squished.
+        expression_colors : default None
+            Continuous only: at least two colours for the gradient (default viridis).
+        label_repel : default True
+            Bool; draw median group labels (categorical; skipped for ``reduction='spatial'``).
+        show_counts : default True
+            Bool; draw one multi-line count/percent block per panel (categorical).
+        count_position : default 25
+            Offset subtracted from the maximum x coordinate to place the count block.
+        axis_labels : default True
+            Bool; show axis titles from ``dim_names``.
+        facet_n_columns : default None
+            Positive integer columns for split panels (default ``min(4, n_panels)``).
+        legend_position : default 'top'
+            ``'top'``, ``'bottom'``, ``'left'``, ``'right'`` or ``'none'``.
+        plot_n_columns : default None
+            Positive integer panels per row for multi-feature input (default ``min(4,
+            n_features)``).
+
+        Returns
+        -------
+        plotnine ``ggplot``, or a plotnine composition of titled panels for multi-feature input.
+
+        Examples
+        --------
+        >>> fig = obj.plot_umap(cell_type_column='seurat_leiden_igraph_res_0_5', point_size=1)
+        """
+        from sctidy.sc_embedding_plotting import plot_umap, prepare_umap
+        prepared = prepare_umap(self, reduction=reduction, cell_type_column=cell_type_column,
+                                features=features, source=source, split_by=split_by,
+                                split_levels=split_levels, filter_unassigned=filter_unassigned,
+                                order=order, facet_column=facet_column)
+        return plot_umap(prepared, point_size=point_size, point_alpha=point_alpha,
+                         color_values=color_values, expression_range=expression_range,
+                         expression_colors=expression_colors, label_repel=label_repel,
+                         show_counts=show_counts, count_position=count_position,
+                         axis_labels=axis_labels, facet_n_columns=facet_n_columns,
+                         legend_position=legend_position, plot_n_columns=plot_n_columns)
+
+    @single_threaded
+    def plot_dotplot(self, *, source, cell_type_column, features=None, additional_features=None,
+                           group_order=None, input_scale='log1p', scale=True, scale_min=0,
+                           scale_max=2.5, sort_by_percent=True, facet_column=None,
+                           feature_label=None, point_size=10, legend_position='right',
+                           x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF')):
+        """Seurat-style dot plot of this object in one call: ``prepare_dotplot`` then
+        ``plot_dotplot``; returns the figure.
+
+        Parameters
+        ----------
+        source : required
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` with non-negative expression on the declared
+            ``input_scale``.
+        cell_type_column : required
+            ``obs`` column with group labels; string groups are ordered by C-locale sort,
+            categorical groups by category order.
+        features : default None
+            Sequence of feature IDs, or a mapping panel name -> feature IDs (named panels);
+            duplicates are removed as R ``unique()``.
+        additional_features : default None
+            Extra feature IDs; with named panels they form a final panel named ``''``.
+        group_order : default None
+            Groups to keep, in order; other groups (and cells with missing labels) are dropped with
+            a warning before aggregation. Without it, missing labels are rejected.
+        input_scale : default 'log1p'
+            ``'log1p'`` or ``'linear'``.
+        scale : default True
+            Bool; standardise ``log1p(avg_exp)`` per gene across groups. Skipped with a warning
+            when only one group/combination is retained.
+        scale_min : default 0
+            Lower clip of the scaled colour value; must be below ``scale_max``.
+        scale_max : default 2.5
+            Upper clip of the scaled colour value.
+        sort_by_percent : default True
+            Bool; order features (within panels) by decreasing maximum ``pct_exp``.
+        facet_column : default None
+            Optional categorical ``obs`` column with non-missing labels; summaries are computed per
+            observed group x facet combination (column ``plot_facet``).
+        feature_label : default None
+            Optional column on the source feature axis used as display text (``feature_label``
+            column; blank falls back to the ID, duplicates get an `` [ID]`` suffix).
+        point_size : default 10
+            Positive maximum dot radius (``scale_radius(range = c(0, point_size))``).
+        legend_position : default 'right'
+            ``'left'``, ``'right'``, ``'top'``, ``'bottom'`` or ``'none'``.
+        x_axis_text_angle : default 45
+            Rotation of x-axis feature labels in degrees.
+        title : default None
+            Optional plot title string.
+        color_values : default ('#D3D3D3', '#0000FF')
+            At least two valid colours for the gradient (low to high).
+
+        Returns
+        -------
+        plotnine ``ggplot``.
+
+        Examples
+        --------
+        >>> fig = obj.plot_dotplot(source='layer:lognorm', cell_type_column='seurat_leiden_igraph_res_0_5', features=['CD3E', 'MS4A1'])
+        """
+        from sctidy.sc_dotplot import plot_dotplot, prepare_dotplot
+        prepared = prepare_dotplot(self, source=source, cell_type_column=cell_type_column,
+                                   features=features, additional_features=additional_features,
+                                   group_order=group_order, input_scale=input_scale, scale=scale,
+                                   scale_min=scale_min, scale_max=scale_max,
+                                   sort_by_percent=sort_by_percent, facet_column=facet_column,
+                                   feature_label=feature_label)
+        return plot_dotplot(prepared, point_size=point_size, legend_position=legend_position,
+                            x_axis_text_angle=x_axis_text_angle, title=title,
+                            color_values=color_values)
+
+    @single_threaded
+    def plot_sc_violin(self, *, source, features, groupby, group_order=None, facet_column=None,
+                             stats=None, point_size=0.02, plot_n_columns=None,
+                             p_value_label_offset=0.03, random_seed=42, color_values=None,
+                             facet_n_columns=None):
+        """Violin plots of this object in one call: ``prepare_sc_violin`` then ``plot_sc_violin``;
+        returns the figure.
+
+        Parameters
+        ----------
+        source : required
+            ``'X'``, ``'raw'`` or ``'layer:<key>'`` for genes, or ``'obs'`` for numeric metadata
+            features.
+        features : required
+            Feature IDs (or ``obs`` column names with ``source='obs'``); must differ from
+            ``groupby``.
+        groupby : required
+            ``obs`` column with group labels (whitespace stripped; empty labels excluded). Groups
+            are sorted.
+        group_order : default None
+            Groups to place first in this order; others follow.
+        facet_column : default None
+            Optional categorical ``obs`` column (non-missing labels) added as ``facet_value``.
+        stats : default None
+            Optional result of ``compare_sc_violin_groups`` used for brackets and labels.
+        point_size : default 0.02
+            Non-negative jitter point size.
+        plot_n_columns : default None
+            Positive integer plots per row (default ``min(n_features, 3)``).
+        p_value_label_offset : default 0.03
+            Non-negative label offset as a fraction of the y range.
+        random_seed : default 42
+            Non-negative 32-bit integer seed for the jitter.
+        color_values : default None
+            Mapping group -> colour or a colour sequence, resolved against the first feature's
+            groups; ``None`` uses the ggplot hue palette (faceted: ``hcl.colors(n, "Dark 3")``).
+        facet_n_columns : default None
+            Positive integer facet panels per row for faceted tables.
+
+        Returns
+        -------
+        plotnine plot or composition of per-feature plots.
+
+        Examples
+        --------
+        >>> fig = obj.plot_sc_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_leiden_igraph_res_0_5')
+        """
+        from sctidy.expression_violin import plot_sc_violin, prepare_sc_violin
+        prepared = prepare_sc_violin(self, source=source, features=features, groupby=groupby,
+                                     group_order=group_order, facet_column=facet_column)
+        return plot_sc_violin(prepared, stats=stats, point_size=point_size,
+                              plot_n_columns=plot_n_columns,
+                              p_value_label_offset=p_value_label_offset, random_seed=random_seed,
+                              color_values=color_values, facet_n_columns=facet_n_columns)
+
+    @single_threaded
+    def plot_spatial(self, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None,
+                           features=None, source=None, split_by=None, max_cell_count=200000,
+                           random_seed=42, order=False, library_column=None, image_mapping=None,
+                           facet_column=None, visium=None, y_direction=None, point_size=1,
+                           point_alpha=0.8, color_values=None, expression_range=None,
+                           expression_colors=None, plot_n_columns=None, title=None, image=None,
+                           image_extent=None):
+        """Spatial plot of this object in one call: ``prepare_spatial`` then ``plot_spatial``;
+        returns the figure.
+
+        Parameters
+        ----------
+        coordinate_key : default None
+            ``obsm`` key whose first two columns are x then y. Exactly one of ``coordinate_key`` or
+            ``coordinate_columns`` is required. With ``visium``, must hold full-resolution pixel
+            coordinates (column, row).
+        coordinate_columns : default None
+            Two ``obs`` column names (x then y).
+        cell_type_column : default None
+            ``obs`` column for a categorical colour plot. Exactly one of ``cell_type_column`` or
+            ``features`` is required.
+        features : default None
+            Feature name or list of names for continuous colour plots; one panel per feature.
+        source : default None
+            Required with ``features``: ``'X'``, ``'raw'``, ``'layer:<key>'`` or ``'obs'`` (read
+            features as numeric ``obs`` columns). Must be ``None`` for categorical plots.
+        split_by : default None
+            Optional ``obs`` column whose values define facets (missing values kept in a final "NA"
+            facet); levels are categories, or sorted labels for strings.
+        max_cell_count : default 200000
+            Positive integer; when there are more observations, this many are sampled with the
+            R-compatible RNG. ``None`` disables sampling.
+        random_seed : default 42
+            Integer in 0..2147483647 for the sampling RNG.
+        order : default False
+            Bool stored in the result; when ``True``, drawing stably sorts points by feature value.
+            Rejected on the Visium path.
+        library_column : default None
+            ``obs`` column of library IDs; used together with ``image_mapping`` for multiple
+            libraries/images.
+        image_mapping : default None
+            Mapping ``{image_id: {'library', 'coordinate_unit', 'y_direction' ('up'/'down'),
+            optional 'image', 'image_extent'}}`` covering every observed library; coordinates are
+            never transformed or combined.
+        facet_column : default None
+            Categorical ``obs`` column with nonmissing nonblank labels; sets ``split_by`` to this
+            column (a given ``split_by`` must match) and orders facets by its levels.
+        visium : default None
+            Dict ``{'library_id': key of uns['spatial'], 'image_scale': 'lowres' or 'hires',
+            'pt_size_factor': ...}`` selecting the native Seurat image path for one Visium library;
+            ``order`` and ``image_mapping`` are rejected there.
+        y_direction : default None
+            ``'up'`` (as R) or ``'down'`` (reverses y); required on the coordinate fallback path;
+            must be unset for Visium and image-mapped preparations.
+        point_size : default 1
+            Positive point size (drawn as ``point_size / 5``); must stay at default on the Visium
+            path.
+        point_alpha : default 0.8
+            Point opacity in (0, 1]; must stay at default on the Visium path.
+        color_values : default None
+            Categorical colours: named (possibly partial) mapping or unnamed per-level list.
+            Rejected for feature plots.
+        expression_range : default None
+            Two finite increasing numbers used as continuous colour limits (values squished).
+            Feature plots only; on the native Visium image path rejected unless one plot is
+            faceted.
+        expression_colors : default None
+            At least two colours for the continuous gradient instead of viridis. Feature plots
+            only; on the native Visium image path rejected unless one plot is faceted.
+        plot_n_columns : default None
+            Positive integer number of columns when several plots are wrapped; default ``min(4,
+            n)``.
+        title : default None
+            String title for a single plot; rejected with several features (each is titled by its
+            feature).
+        image : default None
+            One caller-registered RGB/RGBA array drawn under every panel on the fallback path
+            (Python extension).
+        image_extent : default None
+            ``(xmin, xmax, ymin, ymax)`` extent of ``image``.
+
+        Returns
+        -------
+        plotnine ``ggplot`` for a single plot, or a plotnine composition wrapping several plots.
+
+        Examples
+        --------
+        >>> fig = obj.plot_spatial(coordinate_key='spatial', cell_type_column='seurat_leiden_igraph_res_0_5', y_direction='down')
+        """
+        from sctidy.sc_spatial_plotting import plot_spatial, prepare_spatial
+        prepared = prepare_spatial(self, coordinate_key=coordinate_key,
+                                   coordinate_columns=coordinate_columns,
+                                   cell_type_column=cell_type_column, features=features,
+                                   source=source, split_by=split_by, max_cell_count=max_cell_count,
+                                   random_seed=random_seed, order=order,
+                                   library_column=library_column, image_mapping=image_mapping,
+                                   facet_column=facet_column, visium=visium)
+        return plot_spatial(prepared, y_direction=y_direction, point_size=point_size,
+                            point_alpha=point_alpha, color_values=color_values,
+                            expression_range=expression_range, expression_colors=expression_colors,
+                            plot_n_columns=plot_n_columns, title=title, image=image,
+                            image_extent=image_extent)
+
+    @single_threaded
+    def plot_cell_type_percentage(self, groupby='sample_id', cell_type_column='celltype', *,
+                                        group_order=None, cell_type_order=None, facet_column=None,
+                                        color_values=None, show_value=True, show_line=True,
+                                        bar_width=0.6, legend_position='right', title=None):
+        """Stacked cell-type percentage bars from this object's ``obs`` in one call:
+        ``prepare_cell_type_percentage`` then ``plot_cell_type_percentage``; returns the figure.
+
+        Parameters
+        ----------
+        groupby : default 'sample_id'
+            Non-empty name of the grouping column (bars).
+        cell_type_column : default 'celltype'
+            Non-empty name of the cell-type column (stack categories).
+        group_order : default None
+            Optional non-empty unique string(s) moved to the front of the group levels (otherwise
+            first-appearance order); unobserved names are ignored.
+        cell_type_order : default None
+            Same as ``group_order``, for cell-type levels.
+        facet_column : default None
+            Optional existing column of non-missing, non-blank labels used as facets; levels follow
+            category order for categoricals, otherwise first appearance.
+        color_values : default None
+            ``None`` (``scales::hue_pal()`` over all cell types), a dict overriding matching cell
+            types (unmatched names warn; no match raises), or a sequence with at least one colour
+            per cell type (the first ones are used). Colours must be valid matplotlib colours.
+        show_value : default True
+            Bool; draw percentage and count labels.
+        show_line : default True
+            Bool; draw boundary segments between adjacent bars (only when there is more than one
+            group).
+        bar_width : default 0.6
+            Finite bar width in (0, 1].
+        legend_position : default 'right'
+            One of ``'right'``, ``'left'``, ``'top'``, ``'bottom'``, ``'none'``.
+        title : default None
+            Optional plot title string.
+
+        Returns
+        -------
+        plotnine ``ggplot``.
+
+        Examples
+        --------
+        >>> fig = obj.plot_cell_type_percentage('sample_id', 'seurat_leiden_igraph_res_0_5', show_value=False)
+        """
+        from sctidy.sc_composition_plotting import plot_cell_type_percentage, prepare_cell_type_percentage
+        prepared = prepare_cell_type_percentage(self._adata.obs, groupby=groupby,
+                                                cell_type_column=cell_type_column,
+                                                group_order=group_order,
+                                                cell_type_order=cell_type_order,
+                                                facet_column=facet_column)
+        return plot_cell_type_percentage(prepared, color_values=color_values,
+                                         show_value=show_value, show_line=show_line,
+                                         bar_width=bar_width, legend_position=legend_position,
+                                         title=title)
+
+    @single_threaded
     def transfer_cell_labels(self, source, *, columns, overwrite=True,
                            unmatched='keep', source_only='error',
                            missing_labels='error', inplace=False,
@@ -4512,7 +4885,9 @@ class sctidy_object:
         --------
         >>> obj = obj.find_clusters(route='seurat', resolutions=[0.5, 0.8])
         """
+        from sctidy import _workflow
         from sctidy.dimensionality import find_clusters
+        resolved = _workflow.route(self, route)  # the route find_clusters runs (route=None: the workflow's)
         result = find_clusters(self, route=route, cluster_method=cluster_method,
             graph_key=graph_key, resolutions=resolutions, random_seed=random_seed,
             cluster_prefix=cluster_prefix, modularity_function=modularity_function,
@@ -4520,7 +4895,7 @@ class sctidy_object:
             leiden_method=leiden_method, overwrite=overwrite, inplace=inplace)
         target = self if inplace else result
         root = target.adata.uns['sctidy']
-        if route == 'seurat':
+        if resolved == 'seurat':
             column = root['snn_clustering']['find_snn_clusters']['columns'][-1]
         else:
             column = root['dimensionality']['leiden_multiresolution']['keys'][-1]

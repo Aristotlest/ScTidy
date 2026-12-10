@@ -2082,6 +2082,151 @@ Delegates to `sctidy.sc_composition_plotting.prepare_cell_type_percentage`.
 fig = obj.prepare_cell_type_percentage('sample_id', 'seurat_louvain_res_0_5').plot_cell_type_percentage()
 ```
 
+##### `sctidy_object.plot_umap`
+
+```python
+sctidy_object.plot_umap(*, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)
+```
+
+UMAP (or another two-dimensional reduction) of this object in one call: `prepare_umap` then `plot_umap`; returns the figure. Use `.prepare_umap()` for the plot data.
+
+Delegates to `sctidy.sc_embedding_plotting.prepare_umap`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `point_size` | `0.5` | Non-negative point size. |
+| `point_alpha` | `0.6` | Point alpha in (0, 1]. |
+| `color_values` | `None` | Categorical only: mapping category -> colour (partial; others use the default hue) or a sequence with at least one colour per level. |
+| `expression_range` | `None` | Continuous only: finite increasing `(low, high)` colour limits; out-of-range values are squished. |
+| `expression_colors` | `None` | Continuous only: at least two colours for the gradient (default viridis). |
+| `label_repel` | `True` | Bool; draw median group labels (categorical; skipped for `reduction='spatial'`). |
+| `show_counts` | `True` | Bool; draw one multi-line count/percent block per panel (categorical). |
+| `count_position` | `25` | Offset subtracted from the maximum x coordinate to place the count block. |
+| `axis_labels` | `True` | Bool; show axis titles from `dim_names`. |
+| `facet_n_columns` | `None` | Positive integer columns for split panels (default `min(4, n_panels)`). |
+| `legend_position` | `'top'` | `'top'`, `'bottom'`, `'left'`, `'right'` or `'none'`. |
+| `plot_n_columns` | `None` | Positive integer panels per row for multi-feature input (default `min(4, n_features)`). |
+
+**Returns:** plotnine `ggplot`, or a plotnine composition of titled panels for multi-feature input.
+
+**Example:**
+
+```python
+fig = obj.plot_umap(cell_type_column='seurat_leiden_igraph_res_0_5', point_size=1)
+```
+
+##### `sctidy_object.plot_dotplot`
+
+```python
+sctidy_object.plot_dotplot(*, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))
+```
+
+Seurat-style dot plot of this object in one call: `prepare_dotplot` then `plot_dotplot`; returns the figure. Use `.prepare_dotplot()` for the table.
+
+Delegates to `sctidy.sc_dotplot.prepare_dotplot`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `point_size` | `10` | Positive maximum dot radius (`scale_radius(range = c(0, point_size))`). |
+| `legend_position` | `'right'` | `'left'`, `'right'`, `'top'`, `'bottom'` or `'none'`. |
+| `x_axis_text_angle` | `45` | Rotation of x-axis feature labels in degrees. |
+| `title` | `None` | Optional plot title string. |
+| `color_values` | `('#D3D3D3', '#0000FF')` | At least two valid colours for the gradient (low to high). |
+
+**Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+fig = obj.plot_dotplot(source='layer:lognorm', cell_type_column='seurat_leiden_igraph_res_0_5', features=['CD3E', 'MS4A1'])
+```
+
+##### `sctidy_object.plot_sc_violin`
+
+```python
+sctidy_object.plot_sc_violin(*, source, features, groupby, group_order=None, facet_column=None, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)
+```
+
+Violin plots of this object in one call: `prepare_sc_violin` then `plot_sc_violin`; returns the figure. Use `.prepare_sc_violin()` for the table.
+
+Delegates to `sctidy.expression_violin.prepare_sc_violin`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `stats` | `None` | Optional result of `compare_sc_violin_groups` used for brackets and labels. |
+| `point_size` | `0.02` | Non-negative jitter point size. |
+| `plot_n_columns` | `None` | Positive integer plots per row (default `min(n_features, 3)`). |
+| `p_value_label_offset` | `0.03` | Non-negative label offset as a fraction of the y range. |
+| `random_seed` | `42` | Non-negative 32-bit integer seed for the jitter. |
+| `color_values` | `None` | Mapping group -> colour or a colour sequence, resolved against the first feature's groups; `None` uses the ggplot hue palette (faceted: `hcl.colors(n, "Dark 3")`). |
+| `facet_n_columns` | `None` | Positive integer facet panels per row for faceted tables. |
+
+**Returns:** plotnine plot or composition of per-feature plots.
+
+**Example:**
+
+```python
+fig = obj.plot_sc_violin(source='layer:lognorm', features=['CD3E'], groupby='seurat_leiden_igraph_res_0_5')
+```
+
+##### `sctidy_object.plot_spatial`
+
+```python
+sctidy_object.plot_spatial(*, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)
+```
+
+Spatial plot of this object in one call: `prepare_spatial` then `plot_spatial`; returns the figure. Use `.prepare_spatial()` for the plot data.
+
+Delegates to `sctidy.sc_spatial_plotting.prepare_spatial`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `y_direction` | `None` | `'up'` (as R) or `'down'` (reverses y); required on the coordinate fallback path; must be unset for Visium and image-mapped preparations. |
+| `point_size` | `1` | Positive point size (drawn as `point_size / 5`); must stay at default on the Visium path. |
+| `point_alpha` | `0.8` | Point opacity in (0, 1]; must stay at default on the Visium path. |
+| `color_values` | `None` | Categorical colours: named (possibly partial) mapping or unnamed per-level list. Rejected for feature plots. |
+| `expression_range` | `None` | Two finite increasing numbers used as continuous colour limits (values squished). Feature plots only; on the native Visium image path rejected unless one plot is faceted. |
+| `expression_colors` | `None` | At least two colours for the continuous gradient instead of viridis. Feature plots only; on the native Visium image path rejected unless one plot is faceted. |
+| `plot_n_columns` | `None` | Positive integer number of columns when several plots are wrapped; default `min(4, n)`. |
+| `title` | `None` | String title for a single plot; rejected with several features (each is titled by its feature). |
+| `image` | `None` | One caller-registered RGB/RGBA array drawn under every panel on the fallback path (Python extension). |
+| `image_extent` | `None` | `(xmin, xmax, ymin, ymax)` extent of `image`. |
+
+**Returns:** plotnine `ggplot` for a single plot, or a plotnine composition wrapping several plots.
+
+**Example:**
+
+```python
+fig = obj.plot_spatial(coordinate_key='spatial', cell_type_column='seurat_leiden_igraph_res_0_5', y_direction='down')
+```
+
+##### `sctidy_object.plot_cell_type_percentage`
+
+```python
+sctidy_object.plot_cell_type_percentage(groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)
+```
+
+Stacked cell-type percentage bars from this object's `obs` in one call: `prepare_cell_type_percentage` then `plot_cell_type_percentage`; returns the figure. Use `.prepare_cell_type_percentage()` for the plot data.
+
+Delegates to `sctidy.sc_composition_plotting.prepare_cell_type_percentage`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `color_values` | `None` | `None` (`scales::hue_pal()` over all cell types), a dict overriding matching cell types (unmatched names warn; no match raises), or a sequence with at least one colour per cell type (the first ones are used). Colours must be valid matplotlib colours. |
+| `show_value` | `True` | Bool; draw percentage and count labels. |
+| `show_line` | `True` | Bool; draw boundary segments between adjacent bars (only when there is more than one group). |
+| `bar_width` | `0.6` | Finite bar width in (0, 1]. |
+| `legend_position` | `'right'` | One of `'right'`, `'left'`, `'top'`, `'bottom'`, `'none'`. |
+| `title` | `None` | Optional plot title string. |
+
+**Returns:** plotnine `ggplot`.
+
+**Example:**
+
+```python
+fig = obj.plot_cell_type_percentage('sample_id', 'seurat_leiden_igraph_res_0_5', show_value=False)
+```
+
 ##### `sctidy_object.plot_annotated_heatmap`
 
 ```python
@@ -4402,7 +4547,7 @@ Plot data that knows its plot functions, so a figure is one chain: `prepare_umap
 | `summarize_pyscenic_auc` (`level='sample'` only) | `plot_pyscenic_sample_diagnostics` |
 | `learn_monocle3_graph` (DataFrame input: the graph dict) | `plot_monocle3_graph` |
 
-`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it, so `run_nichenet(...).plot_nichenet_ligand_target_heatmap()` draws it). `sctidy_object` has the object-level functions as methods returning the same plot data (`obj.prepare_umap(...).plot_umap()`, `obj.summarize_composition(...).plot_composition()`, `obj.run_nichenet(...)`, `obj.calculate_gene_score_correlation(...)`), and the plot functions that draw an object directly as methods (`obj.plot_qc_overview()`, `obj.plot_embedding(...)`, `obj.plot_feature(...)`, `obj.plot_annotated_heatmap(...)`, `obj.plot_expression_violin(...)`). `plot_mfuzz_fpc` and `plot_monocle2_gene_trends` take expression tables and stay functions.
+`prepare_ligand_target_visualization` is not in the table: it returns targets x ligands, while `plot_nichenet_ligand_target_heatmap` draws ligands x targets (as `run_nichenet` stores it, so `run_nichenet(...).plot_nichenet_ligand_target_heatmap()` draws it). `sctidy_object` has the object-level functions as methods returning the same plot data (`obj.prepare_umap(...).plot_umap()`, `obj.summarize_composition(...).plot_composition()`, `obj.run_nichenet(...)`, `obj.calculate_gene_score_correlation(...)`), the prepare-and-draw pairs as one-step methods that return the figure (`obj.plot_umap(...)`, `obj.plot_dotplot(...)`, `obj.plot_sc_violin(...)`, `obj.plot_spatial(...)`, `obj.plot_cell_type_percentage(...)`, `obj.plot_clustree_overlay(...)`), and the plot functions that draw an object directly as methods (`obj.plot_qc_overview()`, `obj.plot_embedding(...)`, `obj.plot_feature(...)`, `obj.plot_annotated_heatmap(...)`, `obj.plot_expression_violin(...)`). `plot_mfuzz_fpc` and `plot_monocle2_gene_trends` take expression tables and stay functions.
 
 #### `sctidy_plot_dict`
 

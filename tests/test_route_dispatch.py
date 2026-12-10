@@ -105,3 +105,14 @@ def test_object_facade_sets_idents_to_the_last_column():
     assert get_history(scanpy_obj)['function'].iloc[-1] == 'sctidy_object.find_clusters'
     with pytest.raises(ValueError, match='route'):
         obj.find_clusters(route='monocle3')
+
+
+@pytest.mark.parametrize('workflow, column', [('sctidy', 'seurat_leiden_igraph_res_0_6'),
+                                              ('seurat_default', 'seurat_louvain_res_0_6'),
+                                              ('scanpy_default', 'scanpy_leiden_res_0_6')])
+def test_object_facade_follows_the_workflow_route(workflow, column):
+    obj = sctidy_object(_blobs()).set_workflow(workflow)
+    obj = obj.build_neighbors(reduction='pca', **({'n_neighbors': 10} if workflow == 'scanpy_default' else {}))
+    out = obj.find_clusters(resolutions=[0.3, 0.6])
+    assert column in out.adata.obs
+    assert out.adata.uns['sctidy']['defaults']['idents'] == column

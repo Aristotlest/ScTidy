@@ -252,3 +252,50 @@ def test_registered_analysis_functions_are_decorated():
               gene_score_correlation.correlate_gene_scores,
               gene_score_correlation.calculate_gene_score_correlation):
         assert f._plot_data
+
+
+_ONE_STEP = {  # object method -> (module, call arguments: prepare part, plot part)
+    'umap': ('sc_embedding_plotting', dict(cell_type_column='cl'), dict(point_size=2, show_counts=False)),
+    'dotplot': ('sc_dotplot', dict(source='layer:lognorm', cell_type_column='cl', features=['A', 'B']),
+                dict(point_size=6, title='t')),
+    'sc_violin': ('expression_violin', dict(source='layer:lognorm', features=['A'], groupby='cl'),
+                  dict(point_size=0.1, random_seed=7)),
+    'spatial': ('sc_spatial_plotting', dict(coordinate_key='spatial', cell_type_column='cl'),
+                dict(y_direction='down', point_size=2)),
+    'cell_type_percentage': ('sc_composition_plotting', dict(groupby='sample_id', cell_type_column='cl'),
+                             dict(show_value=False, bar_width=0.5)),
+}
+
+
+def _layers(plot):
+    return [(type(layer.geom).__name__, layer.geom.aes_params) for layer in plot.layers]
+
+
+@pytest.mark.parametrize('name', sorted(_ONE_STEP))
+def test_one_step_object_plot_methods_draw_the_prepare_then_plot_result(adata, name):
+    module, prep, plot = _ONE_STEP[name]
+    adata.obsm['spatial'] = np.random.default_rng(1).uniform(0, 100, (adata.n_obs, 2))
+    mod = importlib.import_module(f'sctidy.{module}')
+    data = adata.obs if name == 'cell_type_percentage' else adata
+    expected = getattr(mod, f'plot_{name}')(getattr(mod, f'prepare_{name}')(data, **prep), **plot)
+    fig = getattr(sctidy_object(adata), f'plot_{name}')(**prep, **plot)
+    assert type(fig).__qualname__ == type(expected).__qualname__  # violin/spatial classes are made per call
+    pd.testing.assert_frame_equal(fig.data, expected.data)
+    assert _layers(fig) == _layers(expected)
+
+
+@pytest.mark.parametrize('name', sorted(_ONE_STEP))
+def test_one_step_object_plot_methods_take_every_prepare_and_plot_argument(name):
+    """The method signature is the prepare method's arguments followed by the plot function's."""
+    mod = importlib.import_module(f'sctidy.{_ONE_STEP[name][0]}')
+    method = inspect.signature(getattr(sctidy_object, f'plot_{name}')).parameters
+    prep = inspect.signature(getattr(sctidy_object, f'prepare_{name}')).parameters
+    plot = list(inspect.signature(getattr(mod, f'plot_{name}')).parameters.values())[1:]
+    expected = [(p.name, p.default) for p in list(prep.values()) + plot]
+    assert [(p.name, p.default) for p in method.values()] == expected
+
+
+def test_one_step_umap_with_several_features_returns_the_composition(adata):
+    fig = sctidy_object(adata).plot_umap(features=['A', 'B'], source='layer:lognorm', plot_n_columns=1)
+    expected = plot_umap(prepare_umap(adata, features=['A', 'B'], source='layer:lognorm'), plot_n_columns=1)
+    assert type(fig) is type(expected) and len(fig) == len(expected)

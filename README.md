@@ -10,27 +10,11 @@ You do not need R to use it.
 
 ![scTidy architecture: the inputs (10x matrices, h5ad, Seurat .rds, Visium, Visium HD, Stereo-seq) feed the tidy core (layer 0: sctidy_object and sctidy_dict, whose methods return new objects so calls chain, with the optional >>> pipe) on AnnData/Scanpy; above the core, from left to right, the spatial layer (3), the single-cell layer (2) and the analysis and plotting layer (1); outputs are h5ad files with history, tables, figures and the Methods text](docs/images/architecture.png)
 
-![scTidy routes: the separate FASTQ module (run_omics_workflow with Cell Ranger, STARsolo, Space Ranger or SAW) makes count matrices, and step 1 reads these or existing count matrices (filtered; raw for SoupX); the 13 step-by-step calls with the Seurat route (default) and the scanpy route drawn as two lanes and shared steps spanning both; the 7 integrated calls, where run_samples_clustering and find_all_markers choose the route with method=; the spatial layer, which skips doublet and SoupX removal and then uses the same routes plus spatial-only calls](docs/images/workflow_routes.png)
+![scTidy routes: the separate FASTQ module (run_omics_workflow with Cell Ranger, STARsolo, Space Ranger or SAW) makes count matrices, and step 1 reads these or existing count matrices (filtered; raw for SoupX); the 13 step-by-step calls with the Seurat route and the scanpy route drawn as two lanes and shared steps spanning both; the workflow set once with set_workflow (sctidy, the default: Seurat route with Leiden clustering; seurat_default: Seurat route with Louvain; scanpy_default: scanpy route); the 7 integrated calls, where run_samples_integration, run_samples_clustering and find_all_markers follow the workflow; the spatial layer, which skips doublet and SoupX removal and then uses the same routes plus spatial-only calls](docs/images/workflow_routes.png)
 
-![Single-cell workflow as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text; each line carries its step number, the Seurat route (default) and the scanpy route, with the optional SoupX line dashed and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it](docs/images/workflow_chain.png)
+![Single-cell workflow as one method chain from load_samples and set_workflow to run_samples_clustering, then markers, a UMAP plot and the Methods text; each line carries its step number, the Seurat route (default) and the scanpy route, with the optional SoupX line dashed and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it](docs/images/workflow_chain.png)
 
-Every step that differs between Seurat and Scanpy takes `route=` with `'seurat'` or `'scanpy'`. Choose a workflow once, before the first step, and every route argument you leave out follows it; an argument you pass always wins. An object read with `read_sc_object` gets the workflow that matches its earlier processing (Seurat results: `seurat_default`; Scanpy results: `scanpy_default`; scTidy: `sctidy`), with a warning; pass `workflow=` to choose another. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
-
-| Workflow | Set with | Preprocessing and markers | Clustering |
-| --- | --- | --- | --- |
-| `sctidy` (default) | nothing, or `set_workflow("sctidy")` | Seurat route | Leiden on the weighted SNN graph (`cluster_method="leiden"`, `leiden_method="igraph"`) |
-| `seurat_default` | `set_workflow("seurat_default")` | Seurat route | Seurat's `FindClusters` default: Louvain (algorithm 1) |
-| `scanpy_default` | `set_workflow("scanpy_default")` | Scanpy route | Scanpy Leiden |
-
-The preprocessing column covers `run_samples_integration` too: the Seurat route runs Seurat 6.0.1 LogNormalize, vst variable genes and ScaleData with `pct_mt` regression; the Scanpy route runs Scanpy `normalize_total` + `log1p`, dispersion-based variable genes and `scale` without regression. PCA and Harmony are the same on both routes.
-
-The `sctidy` workflow clusters with Leiden because Leiden guarantees connected clusters, which Louvain does not ([Traag et al. 2019](https://doi.org/10.1038/s41598-019-41695-z)), and because the igraph implementation keeps the SNN edge weights. Every Seurat clustering algorithm reproduces Seurat's labels for the same graph and seed:
-
-| `cluster_method` (Seurat route) | Seurat `FindClusters` | Graph |
-| --- | --- | --- |
-| `"leiden"`, `leiden_method="igraph"` | `algorithm = 4, leiden_method = "igraph"` | weighted SNN |
-| `"leiden"`, `leiden_method="leidenbase"` | `algorithm = 4` (Seurat's default `leiden_method`) | unweighted |
-| `"louvain"`, `"louvain_mlr"`, `"slm"` | `algorithm = 1`, `2`, `3` | weighted SNN |
+Seurat and Scanpy run as two parallel routes. Choose one per analysis with `set_workflow` ([Choose the route](#choose-the-route-set_workflow)); [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
 
 | What you get | Why it matters |
 | --- | --- |
@@ -82,6 +66,36 @@ The single-cell workflow is a chain of steps (load → doublets → QC → norma
 `{sample_id: object}`, so **one sample and many samples run through the same
 calls**. Every call is recorded, and scTidy writes the Methods paragraph for you.
 
+### Choose the route: `set_workflow`
+
+Choose the workflow once, right after loading. Every step that Seurat and Scanpy
+implement differently (steps 4–7, 9, 10 and 12 below, and the integrated calls that
+run them) takes `route=` with `'seurat'` or `'scanpy'`; a route you leave out follows
+the workflow, and a route you pass always wins.
+
+```python
+samples = samples.set_workflow("sctidy")   # or "seurat_default", "scanpy_default"
+samples.get_workflow()                     # 'sctidy'
+```
+
+An object read with `read_sc_object` gets the workflow that matches its earlier processing (Seurat results: `seurat_default`; Scanpy results: `scanpy_default`; scTidy: `sctidy`), with a warning; pass `workflow=` to choose another.
+
+| Workflow | Set with | Preprocessing and markers | Clustering |
+| --- | --- | --- | --- |
+| `sctidy` (default) | nothing, or `set_workflow("sctidy")` | Seurat route | Leiden on the weighted SNN graph (`cluster_method="leiden"`, `leiden_method="igraph"`) |
+| `seurat_default` | `set_workflow("seurat_default")` | Seurat route | Seurat's `FindClusters` default: Louvain (algorithm 1) |
+| `scanpy_default` | `set_workflow("scanpy_default")` | Scanpy route | Scanpy Leiden |
+
+The preprocessing column covers `run_samples_integration` too: the Seurat route runs Seurat 6.0.1 LogNormalize, vst variable genes and ScaleData with `pct_mt` regression; the Scanpy route runs Scanpy `normalize_total` + `log1p`, dispersion-based variable genes and `scale` without regression. PCA follows the route too (`svd_solver='covariance_eigh'` on the Seurat route, `'arpack'` on the Scanpy route); Harmony is shared.
+
+The `sctidy` workflow clusters with Leiden because Leiden guarantees connected clusters, which Louvain does not ([Traag et al. 2019](https://doi.org/10.1038/s41598-019-41695-z)), and because the igraph implementation keeps the SNN edge weights. Every Seurat clustering algorithm reproduces Seurat's labels for the same graph and seed:
+
+| `cluster_method` (Seurat route) | Seurat `FindClusters` | Graph |
+| --- | --- | --- |
+| `"leiden"`, `leiden_method="igraph"` | `algorithm = 4, leiden_method = "igraph"` | weighted SNN |
+| `"leiden"`, `leiden_method="leidenbase"` | `algorithm = 4` (Seurat's default `leiden_method`) | unweighted |
+| `"louvain"`, `"louvain_mlr"`, `"slm"` | `algorithm = 1`, `2`, `3` | weighted SNN |
+
 ### The 13 steps
 
 | # | Step | Function | Result |
@@ -94,8 +108,8 @@ calls**. Every call is recorded, and scTidy writes the Methods paragraph for you
 | 6 | Scale | `scale_data` | a scaled layer for PCA |
 | 7 | PCA | `run_pca` | `obsm['X_pca']` |
 | 8 | Integrate | `run_harmony`, `run_seurat_integration` or `run_fastmnn` | a corrected embedding |
-| 9 | Neighbor graph | `build_neighbors(route='seurat')` | an SNN graph |
-| 10 | Cluster | `find_clusters(route='seurat')` | cluster labels in `obs` |
+| 9 | Neighbor graph | `build_neighbors` | an SNN graph (Seurat route) or a kNN graph (Scanpy route) |
+| 10 | Cluster | `find_clusters` | cluster labels in `obs` (Leiden, or Louvain under `seurat_default`) |
 | 11 | Embed | `run_seurat_umap` | `obsm['X_umap']` |
 | 12 | Markers | `find_all_markers` | a marker table per cluster |
 | 13 | Methods text | `methods_text` | a Methods paragraph from the recorded calls |
@@ -130,7 +144,7 @@ raw = (
 
 filtered = (
     paths.load_samples(platform="10x_chromium", species="human")
-    # .set_workflow("scanpy_default")          # OPTIONAL - another workflow (table above)
+    .set_workflow("sctidy")                    # route: "sctidy" (default), "seurat_default", "scanpy_default"
     .remove_doublets_scdblfinder()             # 2 - scDblFinder on each sample
     .run_qc_report()["obj_filtered"]           # 3 - per-sample MAD thresholds
     .remove_ambient_rna(raw)                   # OPTIONAL - SoupX per sample; delete to skip
@@ -150,7 +164,7 @@ clustered = (
 # STARsolo in the FASTQ module, which already adds these layers
 clustered = clustered.add_velocity_layers_from_loom(st.find_loom_paths("data"))
 
-# 12 - marker genes per cluster (Seurat FindAllMarkers; Scanpy rank_genes_groups on the Scanpy route)
+# 12 - marker genes per cluster (Seurat FindAllMarkers; Scanpy rank_genes_groups under scanpy_default)
 # (groupby: the resolution-0.5 column, named after the workflow's clustering)
 markers = clustered.find_all_markers(source="layer:lognorm", groupby=clustered.idents.name)
 
@@ -311,6 +325,9 @@ Plots are plotnine (ggplot-style) objects that follow the layout of the R
 plotting code they port; nothing is shown or saved unless you call `.save()`.
 Most plots come in two steps: `prepare_*` builds the plotting table from the
 data, `plot_*` draws it, so the table can be checked or exported on its own.
+On a `sctidy_object` both steps are also one method that returns the figure
+(`clustered.plot_umap(...)`, `plot_dotplot`, `plot_sc_violin`, `plot_spatial`,
+`plot_cell_type_percentage`).
 The plotting functions are imported from their modules:
 
 | Plot | Functions | Module |
@@ -342,7 +359,8 @@ directly work the same way (`run_mfuzz(...).plot_mfuzz_clusters()`,
 `clustered.summarize_composition(...).plot_composition()`, `run_nichenet`,
 `infer_cellchat_communication`, ...), and plots drawn straight from the object are object
 methods (`clustered.plot_embedding(...)`, `plot_feature`, `plot_qc_overview`,
-`plot_expression_violin`, `plot_annotated_heatmap`). Figures are
+`plot_expression_violin`, `plot_annotated_heatmap`, and the one-step `plot_umap`,
+`plot_dotplot`, `plot_sc_violin`, `plot_spatial`, `plot_cell_type_percentage`). Figures are
 drawn by name; on a table result `.plot` stays the pandas plot accessor. Dict results come back as `sctidy_plot_dict`, tables as
 `sctidy_plot_table` (a `pandas.DataFrame`), so the data can be inspected before drawing; a plot
 method that does not fit the data raises an error naming the one that does
@@ -350,16 +368,17 @@ method that does not fit the data raises an error naming the one that does
 
 ```python
 filtered["donorA"].plot_qc_overview().save("qc_donorA.png", dpi=150)
-umap = clustered.prepare_umap(
+umap = clustered.plot_umap(
     reduction="umap",
     cell_type_column="seurat_leiden_igraph_res_0_5",
-).plot_umap()
+)
 umap.save("umap.png", width=6, height=6, dpi=150)
-dots = clustered.prepare_dotplot(
+table = clustered.prepare_dotplot(  # plot data, drawn with .plot_dotplot()
     source="layer:lognorm",
     cell_type_column="seurat_leiden_igraph_res_0_5",
     features=["CD3E", "MS4A1", "LYZ", "NKG7", "PPBP"],
-).plot_dotplot()
+)
+dots = table.plot_dotplot()
 dots.save("dotplot.png", width=6, height=4, dpi=150)
 share = clustered.summarize_composition(
     sample_column="sample_id",

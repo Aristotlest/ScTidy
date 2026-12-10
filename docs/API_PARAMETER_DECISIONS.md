@@ -1133,6 +1133,11 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - Rule: `build_neighbors(route='seurat')` takes `nn_method='annoy'|'rann'` (Seurat `nn.method`), default `'annoy'`. `'annoy'` runs Annoy 1.17.3, the version RcppAnnoy bundles, built with RcppAnnoy's floating-point behaviour (no AVX path, no FMA contraction, no fast-math, single-threaded tree building; `sctidy._vendor.annoy_seurat`), 50 trees, `search.k = -1`, querying every cell by vector as Seurat `AnnoySearch`. On 171,458 cells (30 PCs, k = 20) its neighbour matrix equals Seurat 5.4.0 `FindNeighbors(nn.method = 'annoy')` row for row, in 39.8 s against 46.6 s in R and 104 s for the former exact search. `'rann'` keeps the exact search (Seurat `nn.method = 'rann'`).
 - Consequence: under the `'sctidy'` and `'seurat_default'` profiles the SNN graph, and so the clusters, now equal Seurat's default `FindNeighbors` instead of its `'rann'` option; pass `nn_method='rann'` for the former graph. The Scrublet Annoy build is unchanged.
 
+## One-step object plots (2026-12-10, user request)
+
+- Rule: `sctidy_object.plot_umap`, `plot_dotplot`, `plot_sc_violin`, `plot_spatial` and `plot_cell_type_percentage` run the object's `prepare_*` and the module's `plot_*` in one call and return the figure (as `plot_clustree_overlay` already did). Their arguments are those of the `prepare_*` method followed by those of the `plot_*` function, written out (no `**plot_options`); a test pins the signature to both, so an argument added to either side has to be added to the method.
+- Unchanged: the `prepare_*` functions and methods, `plot_*(prepared)` and `prepared.plot_*()`; use `prepare_*` when the plot data are needed.
+
 ## Current parameters per module (AST)
 
 Each row is one function. Parameters are listed in source order. `/` is the positional-only separator and a bare `*` is the keyword-only separator; `*args` / `**kwargs` keep their prefixes. Separators are not parameters and have no status. Functions without parameters are recorded as "no parameters". This table records full parameter names without expanding defaults or annotations, and does not change the original signatures.
