@@ -359,7 +359,7 @@ def test_object_join_adds_columns_only(obj):
     joined = obj.join(sites(), by='label')
     assert joined.meta.index.equals(obj.meta.index)
     assert _values(joined.meta.site) == ['A', None, 'B', 'A', None, None]
-    assert joined._adata.X is obj._adata.X
+    assert np.shares_memory(joined._adata.X, obj._adata.X) and not joined._adata.X.flags.writeable
     with pytest.raises(ValueError, match="how='left' only"):
         tv.join(obj, sites(), by='label', how='inner')
     with pytest.raises(ValueError, match="relationship must be"):

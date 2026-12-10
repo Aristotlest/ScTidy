@@ -996,7 +996,10 @@ def rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_d
     >>> from sctidy.sc_workflow import rerun_umap
     >>> adata = rerun_umap(adata, random_seed=7, key_added='umap_seed7')
     """
+    from anndata import AnnData
     from sctidy.history import get_history
+    if not isinstance(data, AnnData):
+        raise TypeError(f'data must be AnnData or sctidy_object, not {type(data).__name__}')
     for value, name in ((umap_key, 'umap_key'), (key_added, 'key_added')):
         if value is None and name == 'key_added':
             continue

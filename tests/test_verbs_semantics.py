@@ -218,8 +218,12 @@ def test_metadata_verbs_share_matrices_and_detach_metadata():
     for result in (obj.select('x'), obj.mutate(y='x * 2'), tv.mutate(obj, y='x + 1'),
                    obj.select_features('g')):
         out = result.adata
-        assert out.X is a.X and out.layers['counts'] is a.layers['counts']
-        assert out.obsp['distances'] is a.obsp['distances'] and out.obsm['X_umap'] is a.obsm['X_umap']
+        # Matrices are read-only aliases of the input's (slot-level sharing).
+        for mine, theirs in ((out.X, a.X), (out.layers['counts'], a.layers['counts']),
+                             (out.obsp['distances'], a.obsp['distances'])):
+            assert np.shares_memory(mine.data, theirs.data) and not mine.data.flags.writeable
+        assert np.shares_memory(out.obsm['X_umap'], a.obsm['X_umap'])
+        assert not out.obsm['X_umap'].flags.writeable and a.obsm['X_umap'].flags.writeable
         out.obs['new'] = 1
         out.var['new'] = 1
         out.uns['note']['k'].append(2)

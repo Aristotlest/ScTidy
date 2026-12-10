@@ -666,3 +666,41 @@ def test_row_matchers_follow_selector_rules():
         tv.row_matches(tv.col.gene, 'x', ignore_case='yes')
     with pytest.raises(TypeError):
         tv.row_contains(tv.col, 'x')
+
+
+# ------------------------------------------------ review fixes (0.5.0) ---
+def test_metadata_verbs_keep_raw_and_share_matrices_read_only(a):
+    a.raw = a.copy()
+    obj = sctidy_object(a)
+    before = a.X.copy()
+    for result in (obj.mutate(z=1), obj.select('sample'), obj.rename({'sample': 'donor'}),
+                   obj.unite('sc', 'sample', 'celltype', remove=False),
+                   obj.set_group_order('sample', ['s2', 's1'])):
+        out = result.adata
+        assert out.raw is not None and out.raw.shape == a.raw.shape
+        assert np.shares_memory(out.X, a.X) and not out.X.flags.writeable
+        assert not out.layers['counts'].data.flags.writeable
+        with pytest.raises(ValueError, match='read-only'):
+            out.X[0, 0] = -1
+    np.testing.assert_array_equal(a.X, before)
+    assert a.X.flags.writeable
+
+
+def test_integer_categorical_with_missing_value_keeps_conditions_working(a):
+    a.obs['cluster'] = pd.Categorical([0, 1, 2, np.nan, 1, 0])
+    obj = sctidy_object(a)
+    assert obj.filter("sample == 's1'").adata.obs_names.tolist() == ['c0', 'c1', 'c5']
+    assert obj.filter('cluster == 1').adata.obs_names.tolist() == ['c1', 'c4']
+    assert obj.filter('cluster != 1').adata.obs_names.tolist() == ['c0', 'c2', 'c5']
+    assert isinstance(obj.filter("sample == 's1'").adata.obs['cluster'].dtype, pd.CategoricalDtype)
+
+
+def test_set_group_order_method_and_r_text_of_numbers(obj, a):
+    result = obj.set_group_order('sample', ['s2', 's1'])
+    assert list(result.adata.obs['sample'].cat.categories) == ['s2', 's1']
+    assert list(a.obs['sample']) == ['s1', 's1', 's2', 's2', 's2', 's1']
+    assert obj.set_group_order('sample', ['s2', 's1'], inplace=True) is obj
+    frame = pd.DataFrame({'dose': [1.0, 2.0, 0.5, 1.0]})
+    ordered = tv.set_group_order(frame, 'dose', ['2', '1', '0.5'])     # R as.character(1) is '1'
+    assert list(ordered['dose'].cat.categories) == ['2', '1', '0.5']
+    assert ordered['dose'].tolist() == ['1', '2', '0.5', '1']

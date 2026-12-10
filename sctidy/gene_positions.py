@@ -52,7 +52,7 @@ def _read_gtf_genes(path, gtf_key, extra=()):
     """Rows of GTF ``gene`` records: chromosome, start, end, strand, the required ``gtf_key``
     attribute (column ``key``, as written) and optional ``extra`` attributes (None if absent)."""
     opener = gzip.open if Path(path).name.endswith('.gz') else open
-    rows = []
+    rows, n_without = [], 0
     with opener(path, 'rt') as handle:
         for number, line in enumerate(handle, 1):
             if line.startswith('#'):
@@ -65,8 +65,9 @@ def _read_gtf_genes(path, gtf_key, extra=()):
             if fields[2] != 'gene':
                 continue
             attributes = dict(_ATTRIBUTE.findall(fields[8]))
-            if gtf_key not in attributes:
-                raise ValueError(f'gtf line {number}: gene record without a {gtf_key} attribute')
+            if gtf_key not in attributes:       # e.g. Ensembl genes without a gene_name
+                n_without += 1
+                continue
             try:
                 start, end = int(fields[3]), int(fields[4])
             except ValueError:
@@ -74,7 +75,13 @@ def _read_gtf_genes(path, gtf_key, extra=()):
             rows.append((attributes[gtf_key], fields[0], start, end, fields[6],
                          *(attributes.get(name) for name in extra)))
     if not rows:
+        if n_without:
+            raise ValueError(f'gtf has no gene record with a {gtf_key} attribute')
         raise ValueError("gtf has no 'gene' records; positions are not derived from transcripts or exons")
+    if n_without:
+        import warnings
+        warnings.warn(f'{n_without} GTF gene records have no {gtf_key} attribute and were skipped',
+                      UserWarning, stacklevel=3)
     return pd.DataFrame(rows, columns=['key', 'chromosome', 'start', 'end', 'strand', *extra])
 
 
@@ -86,7 +93,9 @@ def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False,
     The ``gene`` records of ``gtf`` (plain or gzip; for Cell Ranger data use the
     ``genes/genes.gtf`` of the reference used for counting) are matched exactly
     to ``var_names`` or to ``var[gene_column]``, by the GTF ``gene_id`` or
-    ``gene_name`` attribute. Ensembl IDs are compared without a version suffix
+    ``gene_name`` attribute (``gene`` records without that attribute, such as Ensembl genes
+    without a ``gene_name``, are skipped and counted in a warning). Ensembl IDs are compared
+    without a version suffix
     (``ENSG00000243485.5`` matches ``ENSG00000243485``). Genes that match no
     record, or whose key occurs in more than one record (duplicated gene names),
     get missing values and are counted in a warning; nothing is downloaded or
@@ -300,6 +309,10 @@ def sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name'):
         rows = _sex_gene_records(gtf, species)
     column = 0 if gene_key == 'gene_id' else 1
     values = [row[column] for row in rows]
-    if any(v is None for v in values):
+    n_without = sum(v is None for v in values)
+    if n_without == len(values):
         raise ValueError(f'gtf gene records without a {gene_key} attribute')
-    return list(dict.fromkeys(values))
+    if n_without:                       # e.g. Ensembl chrY genes without a gene_name
+        warnings.warn(f'sex_genes: {n_without} GTF sex-gene records have no {gene_key} and were skipped',
+                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+    return list(dict.fromkeys(v for v in values if v is not None))

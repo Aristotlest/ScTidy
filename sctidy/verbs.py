@@ -603,22 +603,15 @@ def _bool(value, name='inplace'):
 
 
 def _metadata_copy(adata, *, obs=None, var=None):
-    """New AnnData sharing X/layers/obsm/obsp/varm/varp/raw buffers with ``adata``.
+    """New AnnData sharing X/layers/obsm/obsp/varm/varp/raw matrices read-only with ``adata``.
 
     Only metadata (obs, var, uns) is copied; non-inplace metadata verbs must not
-    duplicate expression matrices or graphs.
+    duplicate expression matrices or graphs (slot-level sharing, ``_shared_copy``).
     """
-    import anndata as ad
-    from copy import deepcopy
-    result = ad.AnnData(
-        X=adata.X,
-        obs=_copy_metadata(adata.obs) if obs is None else obs,
-        var=_copy_metadata(adata.var) if var is None else var,
-        uns=deepcopy(dict(adata.uns)),
-        obsm=dict(adata.obsm), varm=dict(adata.varm),
-        layers=dict(adata.layers), obsp=dict(adata.obsp), varp=dict(adata.varp))
-    if adata.raw is not None:
-        result.raw = adata.raw
+    from sctidy.single_cell import _shared_copy
+    result = _shared_copy(adata)
+    result.obs = _copy_metadata(adata.obs) if obs is None else obs
+    result.var = _copy_metadata(adata.var) if var is None else var
     return result
 
 
@@ -1491,18 +1484,26 @@ def rename(data, /, mapping, *, inplace=False):
     return _rename_object(_object(data, 'rename', inplace), mapping, inplace)
 
 
+def _r_text(value):
+    """R ``as.character`` of one value: integral doubles drop ``.0``, others keep 15 digits."""
+    if isinstance(value, (float, np.floating)) and np.isfinite(value):
+        return str(int(value)) if float(value).is_integer() and abs(value) < 1e15 else f'{float(value):.15g}'
+    return str(value)
+
+
 def _group_order_frame(frame, column, order, drop_unlisted):
     if not isinstance(column, str) or column not in frame.columns:
         raise ValueError('column must name one existing metadata column')
     if isinstance(order, str) or not hasattr(order, '__iter__'):
         raise TypeError('order must be a sequence of level names')
-    order = [str(v) for v in order]
+    order = [_r_text(v) for v in order]
     if not order or len(set(order)) != len(order):
         raise ValueError('order must be a non-empty sequence of unique levels')
     _bool(drop_unlisted, 'drop_unlisted')
     raw = frame[column]
     missing = raw.isna().to_numpy()
-    values = pd.Series(np.where(missing, None, raw.astype(object).astype(str)), index=frame.index, dtype=object)
+    values = pd.Series([None if m else _r_text(v) for v, m in zip(raw.astype(object), missing)],
+                       index=frame.index, dtype=object)
     values[missing] = None
     present = list(dict.fromkeys(values[~missing]))
     absent = [v for v in order if v not in set(present)]

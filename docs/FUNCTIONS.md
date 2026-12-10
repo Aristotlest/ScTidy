@@ -1053,7 +1053,7 @@ Properties: `adata` (the wrapped AnnData), `meta` / `metadata` (obs), `features`
 AnnData attributes are forwarded to the wrapped object, so AnnData-style code keeps working: `X`, `obs`, `var`, `layers`, `obsm`, `varm`, `obsp`, `varp`, `uns`, `raw`, `obs_names` and `var_names` (read and assign), and `n_obs`, `n_vars`, `shape` and `is_view` (read only). They read and write the shared AnnData directly (no copy, no re-validation). `copy()` and `write_h5ad(filename, **kwargs)` behave as on AnnData. `obj[...]` stays a metadata column lookup (use `subset` or `obj.adata[...]` to slice), and functions that check `isinstance(x, AnnData)` (e.g. Scanpy) still need `obj.adata`.
 
 Core methods:
-- `filter`, `arrange`, `select`, `select_features`, `mutate`, `subset`, `fetch`, `count`, `group_by`, `summarise`, `slice_head`, `slice_sample`, `distinct`, `rename`, `join`, `separate`, `unite`: tidy verbs on cell metadata (see `sctidy.verbs`); `bind_rows`, `pivot_longer`, `pivot_wider`: DataFrame reshaping.
+- `filter`, `arrange`, `select`, `select_features`, `mutate`, `subset`, `fetch`, `count`, `group_by`, `summarise`, `slice_head`, `slice_sample`, `distinct`, `rename`, `join`, `separate`, `unite`, `set_group_order`: tidy verbs on cell metadata (see `sctidy.verbs`); `bind_rows`, `pivot_longer`, `pivot_wider`: DataFrame reshaping.
 - `validate(strict=False)`: checks the AnnData and the `uns['sctidy']` registry (strict mode checks registered sources, reductions and defaults); returns `{'cells', 'features', 'registered'}`.
 - `expression(source=None, obs_ids=None, feature_ids=None, copy=True)`: matrix from a registered source (default source if `None`).
 - `embedding(name=None)`: a registered reduction or `obsm` key (default reduction if `None`).
@@ -1474,6 +1474,31 @@ Delegates to `sctidy.verbs.unite`.
 
 ```python
 obj = obj.unite('sample_celltype', 'sample', 'celltype', remove=False)
+```
+
+##### `sctidy_object.set_group_order`
+
+```python
+sctidy_object.set_group_order(column, order, *, drop_unlisted=False, inplace=False)
+```
+
+Set the category order of one cell metadata column (r_scripts `set_seurat_group_order`).
+
+Delegates to `sctidy.verbs.set_group_order`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `column` | — | Name of an existing metadata column. |
+| `order` | — | Non-empty sequence of unique level names in the desired order. |
+| `drop_unlisted` | `False` | Bool; values present in the data but not in `order` raise `ValueError` (`False`), or warn and become NA (`True`). Listed levels absent from the data warn and are not kept as empty categories. |
+| `inplace` | `False` | Bool; `True` modifies and returns the same wrapper. |
+
+**Returns:** `sctidy_object` with the reordered column.
+
+**Example:**
+
+```python
+obj = obj.set_group_order('celltype', ['B cell', 'T cell', 'Macrophage'])
 ```
 
 ##### `sctidy_object.join`

@@ -15,6 +15,7 @@ import gzip
 import os
 import pickle
 import secrets
+import shutil
 import sys
 from pathlib import Path
 
@@ -84,7 +85,19 @@ def save_session(objects, path, *, overwrite=False, compress=True):
         if overwrite:
             os.replace(tmp, dest)
         else:                          # fails if dest appeared meanwhile; never clobbers
-            os.link(tmp, dest)
+            try:
+                os.link(tmp, dest)
+            except FileExistsError:
+                raise
+            except OSError:            # no hard links here (FAT, some network mounts)
+                with open(dest, 'xb') as target:          # exclusive create: never clobbers
+                    try:
+                        with open(tmp, 'rb') as source:
+                            shutil.copyfileobj(source, target)
+                    except BaseException:
+                        target.close()
+                        dest.unlink()
+                        raise
     finally:
         if tmp.exists():
             tmp.unlink()

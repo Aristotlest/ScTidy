@@ -547,7 +547,10 @@ def _nullable_view(frame):
             if dtype.ordered:
                 guarded.append(name)
                 continue
-            converted = column.astype(dtype.categories.dtype).convert_dtypes(convert_integer=False)
+            if pd.api.types.is_integer_dtype(dtype.categories.dtype):   # NA cannot be cast to int64
+                converted = column.astype(object).convert_dtypes()        # nullable Int64
+            else:
+                converted = column.astype(dtype.categories.dtype).convert_dtypes(convert_integer=False)
         elif dtype == object or (pd.api.types.is_float_dtype(dtype)
                                  and not isinstance(dtype, pd.api.extensions.ExtensionDtype)):
             converted = column.convert_dtypes(convert_integer=False)

@@ -349,6 +349,10 @@ def _matrix_dir_in_sample(sample_dir, preferred, matrix, root_kind):
         chosen = [c for c in hits if c.name == preferred]
         if len(chosen) == 1:
             hits = chosen
+    if len(hits) > 1:                  # STARsolo Gene and GeneFull: Gene, as load_samples reads
+        chosen = [c for c in hits if c.parent.name == 'Gene' and c.parent.parent.name == 'Solo.out']
+        if len(chosen) == 1:
+            hits = chosen
     if len(hits) > 1:
         raise ValueError(f'sample {sample_dir.name} has several {matrix} matrix directories: '
                          + ', '.join(map(str, hits)))
@@ -1058,16 +1062,21 @@ def _rds_cache_key(source, options):
                        'options': {k: options[k] for k in sorted(options)}}, sort_keys=True)
 
 
+#: Root HDF5 attribute holding the cache key. Only the cache writer sets it, so an object derived
+#: from a cached read (whose uns still carries the import record) and saved under the same name
+#: is never taken for the cache.
+_RDS_CACHE_ATTR = 'sctidy_rds_cache_key'
+
+
 def _stored_cache_key(cache):
-    """Cache key stored in an scTidy-written h5ad, or None for any other h5ad."""
+    """Cache key of an h5ad written by the RDS cache, or None for any other h5ad."""
     import h5py
     try:
         with h5py.File(cache, 'r') as f:
-            node = f.get('uns/sctidy/import/h5ad_cache/key')
-            if node is None:
-                return None
-            value = node[()]
+            value = f.attrs.get(_RDS_CACHE_ATTR)
     except OSError:
+        return None
+    if value is None:
         return None
     return value.decode() if isinstance(value, bytes) else str(value)
 
@@ -1087,7 +1096,8 @@ def _cached_rds_read(source, read_r, options):
     stored = _stored_cache_key(cache) if cache.is_file() else None
     if cache.exists() and stored is None:
         warnings.warn(f'{cache} exists but was not written by the scTidy RDS cache; reading the RDS '
-                      'through R and leaving that file untouched', UserWarning, stacklevel=4)
+                      'through R and leaving that file untouched (move or delete it to enable the cache)',
+                      UserWarning, stacklevel=4)
         return read_r()
     if stored == key:
         print(f'Loading {cache} (saved from {source.name} by an earlier read; cache_h5ad=False re-reads the RDS '
@@ -1115,6 +1125,9 @@ def _cached_rds_read(source, read_r, options):
     tmp = cache.with_name(f'.{cache.name}.{os.getpid()}.tmp')
     try:
         a.write_h5ad(tmp)
+        import h5py
+        with h5py.File(tmp, 'a') as f:
+            f.attrs[_RDS_CACHE_ATTR] = key
         os.replace(tmp, cache)
         print(f'Saved {cache}', flush=True)
     except Exception as exc:  # unwritable directory, disk full, ...: the R result stays valid
@@ -1213,7 +1226,7 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
                 if 'feature_types' in a.var: a.var['feature_type']=a.var['feature_types'].to_numpy()
                 _check_counts(a.X)
                 if not a.var_names.is_unique: raise ValueError('duplicate 10x feature IDs')
-                a.layers['counts']=a.X; a.uns['sctidy']={'sources':{'X':{'kind':'counts'},'layer:counts':{'kind':'counts'}},'defaults':{'source':'layer:counts'},'schema_version':'1.0','import':{'format':'10x-h5'}}
+                a.layers['counts']=a.X.copy(); a.uns['sctidy']={'sources':{'X':{'kind':'counts'},'layer:counts':{'kind':'counts'}},'defaults':{'source':'layer:counts'},'schema_version':'1.0','import':{'format':'10x-h5'}}
                 return sctidy_object(a)
             mats=list(p.glob('matrix.mtx*')); feats=list(p.glob('features.tsv*'))+list(p.glob('genes.tsv*')); bars=list(p.glob('barcodes.tsv*'))
             if len(mats)!=1 or len(feats)!=1 or len(bars)!=1: raise ValueError('directory must contain exactly one complete MTX set')
@@ -1243,7 +1256,7 @@ def _read_single_cell(path, *, format='auto', object_name=None, assay=None, sour
         if kind=='counts': _check_counts(a.X)
         a.uns['sctidy']={'sources':{'X':{'kind':kind}},'defaults':{'source':'X'},'schema_version':'1.0','import':{'format':'10x-mtx' if fmt=='10x' else 'mtx'}}
         if fmt=='10x':
-            a.layers['counts']=a.X
+            a.layers['counts']=a.X.copy()   # own buffer: in-place work on X never changes counts
             a.uns['sctidy']['sources']['layer:counts']={'kind':'counts'}
             a.uns['sctidy']['defaults']['source']='layer:counts'
         return sctidy_object(a)
@@ -1647,7 +1660,7 @@ def _bulk_object(values, sample_ids, gene_ids, value_type, *, obs=None, var=None
     gene_ids = pd.Index(gene_ids).astype(str)
     _duplicates(sample_ids, 'sample')
     _duplicates(gene_ids, 'gene')
-    values = np.asarray(values, dtype=float)
+    values = np.array(values, dtype=float)    # own copy: the object never aliases the caller's data
     if values.shape != (len(sample_ids), len(gene_ids)) or 0 in values.shape:
         raise ValueError('bulk values must be a nonempty samples x genes matrix matching the IDs')
     _check_bulk_values(values, value_type)

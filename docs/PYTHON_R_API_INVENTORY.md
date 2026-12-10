@@ -2327,6 +2327,7 @@ Class (not a top-level function): `sctidy_object`
     "rename": "self, mapping, *, inplace=False",
     "separate": "self, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False",
     "unite": "self, column, *columns, sep='_', remove=True, skip_na=False, inplace=False",
+    "set_group_order": "self, column, order, *, drop_unlisted=False, inplace=False",
     "join": "self, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
     "copy": "self",
     "write_h5ad": "self, filename, **kwargs",

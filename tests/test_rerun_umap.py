@@ -101,3 +101,8 @@ def test_dict_rerun_per_sample_and_inplace():
     assert samples.rerun_umap(random_seed=3, inplace=True) is samples
     np.testing.assert_array_equal(samples['a'].obsm['X_umap'], out['a'].obsm['X_umap'])
     assert not np.array_equal(samples['a'].obsm['X_umap'], before)
+
+
+def test_rerun_rejects_non_anndata():
+    with pytest.raises(TypeError, match='AnnData'):
+        rerun_umap({'obsm': {}})

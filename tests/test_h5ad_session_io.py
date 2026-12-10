@@ -264,6 +264,19 @@ def test_session_overwrite_and_path_checks(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ['s.session.gz']
 
 
+def test_session_without_hard_links_still_refuses_to_overwrite(tmp_path, monkeypatch):
+    def no_link(*args):
+        raise PermissionError(1, 'hard links not supported')
+    monkeypatch.setattr(os, 'link', no_link)
+    path = tmp_path / 's.session.gz'
+    st.save_session([1], path)
+    assert st.load_session(path) == [1]
+    with pytest.raises(FileExistsError):
+        st.save_session([2], path)
+    assert st.load_session(path) == [1]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['s.session.gz']
+
+
 def test_session_save_failure_leaves_no_file(tmp_path):
     import threading
     path = tmp_path / 's.session.gz'

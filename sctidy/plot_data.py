@@ -22,7 +22,7 @@ from importlib import import_module
 
 import pandas as pd
 
-from sctidy._boundary import _TRANSPARENT_CODE
+from sctidy._boundary import PASSTHROUGH_CODES, _TRANSPARENT_CODE
 from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ['sctidy_plot_dict', 'sctidy_plot_table']
@@ -248,6 +248,9 @@ def _make_plot_data(value, prepared_by, kwargs=None):
 
 
 def _from_package(frame):
+    # obj.pipe / dict.map are pass-through frames: the real caller is the one above them.
+    while frame.f_code in PASSTHROUGH_CODES and frame.f_back is not None:
+        frame = frame.f_back
     name = frame.f_globals.get('__name__') or ''
     return name == 'sctidy' or name.startswith('sctidy.')
 

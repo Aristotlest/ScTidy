@@ -221,3 +221,15 @@ def test_pseudobulk_output_is_marked_bulk_counts():
     from sctidy.sc_qc import calculate_qc
     with pytest.raises(ValueError, match='bulk object'):
         calculate_qc(pb, source='layer:counts')
+
+
+def test_bulk_object_does_not_alias_the_input():
+    counts = counts_table(20).T.astype(float)
+    obj = create_sc_object(counts, obs=sample_table(), data_type='bulk', value_type='counts')
+    obj.adata.X[0, 0] = -99.0
+    assert counts.iloc[0, 0] != -99.0
+    values = counts.to_numpy(copy=True)
+    arr = create_sc_object(values, obs_ids=counts.index, feature_ids=counts.columns,
+                           data_type='bulk', value_type='tpm')
+    arr.adata.X[0, 0] = -99.0
+    assert values[0, 0] != -99.0

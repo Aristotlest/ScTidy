@@ -172,7 +172,7 @@ def test_object_unite_then_separate(obj):
     united = obj.unite('group', 'sample', 'cond')
     assert list(united.meta.columns) == ['group', 'celltype']
     assert united.meta['group'].tolist() == ['s1_ctrl', 's2_stim', 's1_ctrl']
-    assert united._adata.X is obj._adata.X and list(obj.meta.columns) == ['sample', 'cond', 'celltype']
+    assert np.shares_memory(united._adata.X, obj._adata.X) and list(obj.meta.columns) == ['sample', 'cond', 'celltype']
     back = tv.separate(united, 'group', ['sample', 'cond'])
     assert back.meta[['sample', 'cond']].equals(obj.meta[['sample', 'cond']])
     same = obj.unite('group', 'sample', 'cond', remove=False, inplace=True)

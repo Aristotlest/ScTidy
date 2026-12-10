@@ -174,6 +174,9 @@ def _sct_models(obj, sct, folder):
             features = _attribute_frame(spec['feature_attributes'], folder)
             if single:
                 rows = obj.var_names.get_indexer(features.index)
+                if (rows < 0).any():           # R filters these first; never write row -1
+                    raise ValueError('SCT feature attributes name features absent from the object: '
+                                     + ', '.join(map(str, features.index[rows < 0][:5])))
                 columns = {}
                 for column in features:
                     key = 'sct_' + _SCT_ATTRIBUTE_NAMES.get(column, column)

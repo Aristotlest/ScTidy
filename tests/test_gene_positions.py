@@ -120,6 +120,20 @@ class GenePositionTests(unittest.TestCase):
             add_gene_positions(pd.DataFrame(), gtf=self.gtf, gtf_key='gene_name')
         self.assertNotIn('chromosome', a.var)
 
+    def test_gene_records_without_the_key_are_skipped(self):
+        # Ensembl GTFs have gene records without gene_name (novel lncRNAs): skipped and counted.
+        unnamed = 'chr5\tHAVANA\tgene\t10\t20\t.\t+\t.\tgene_id "ENSG00000999998.1";'
+        gtf = Path(self.tmp.name) / 'unnamed.gtf'
+        gtf.write_text('\n'.join(GTF_LINES + [unnamed]) + '\n')
+        result, messages = self.add(make_adata(), gtf=gtf)
+        self.assertTrue(any('1 GTF gene records have no gene_name attribute and were skipped' in m
+                            for m in messages))
+        self.assertEqual(result.var.loc['GENEA', 'chromosome'], 'chr1')
+        only = Path(self.tmp.name) / 'only_unnamed.gtf'
+        only.write_text(unnamed + '\n')
+        with self.assertRaisesRegex(ValueError, 'no gene record with a gene_name'):
+            add_gene_positions(make_adata(), gtf=only, gtf_key='gene_name')
+
     def test_genes_on_chromosomes(self):
         b, _ = self.add(make_adata())
         self.assertEqual(genes_on_chromosomes(b, 'chrY'), ['RPS4Y1', 'DDX3Y'])
@@ -165,6 +179,18 @@ class SexGeneTests(unittest.TestCase):
         no_y.write_text('\n'.join(GTF_LINES[:4]) + '\n')
         with self.assertRaisesRegex(ValueError, 'chrY'):
             sex_genes(gtf=no_y)
+
+    def test_unnamed_sex_gene_records_are_skipped(self):
+        unnamed = 'chrY\tHAVANA\tgene\t30000\t40000\t.\t+\t.\tgene_id "ENSG00000999997.1";'
+        gtf = Path(self.tmp.name) / 'unnamed_y.gtf'
+        gtf.write_text('\n'.join(GTF_LINES + [unnamed]) + '\n')
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            names = sex_genes(species='human', gtf=gtf)
+            ids = sex_genes(species='human', gtf=gtf, gene_key='gene_id')
+        self.assertEqual(names, ['RPS4Y1', 'DDX3Y', 'XIST'])
+        self.assertIn('ENSG00000999997', ids)
+        self.assertTrue(any('1 GTF sex-gene records have no gene_name' in str(w.message) for w in caught))
 
     def test_builtin_lists_and_sources(self):
         from sctidy._sex_genes_data import SEX_GENE_SOURCES

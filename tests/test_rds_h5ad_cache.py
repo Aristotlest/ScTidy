@@ -92,6 +92,18 @@ def test_foreign_h5ad_is_neither_read_nor_overwritten(fake_r, rds):
     assert len(fake_r) == 2 and foreign.read_bytes() == before
 
 
+def test_derived_object_saved_under_the_cache_name_is_not_the_cache(fake_r, rds):
+    obj, _ = _read(rds)
+    assert len(fake_r) == 1
+    # A processed object keeps the import record in uns; saved over the cache it is foreign.
+    obj.adata.X = obj.adata.X * 100
+    obj.adata.write_h5ad(rds.with_suffix('.h5ad'))
+    before = rds.with_suffix('.h5ad').read_bytes()
+    again, messages = _read(rds)
+    assert len(fake_r) == 2 and any('not written by the scTidy RDS cache' in m for m in messages)
+    assert again.adata.X.max() == 3 and rds.with_suffix('.h5ad').read_bytes() == before
+
+
 def test_opt_out_and_failed_write(fake_r, rds, monkeypatch):
     obj, _ = _read(rds, cache_h5ad=False)
     assert len(fake_r) == 1 and not rds.with_suffix('.h5ad').exists()

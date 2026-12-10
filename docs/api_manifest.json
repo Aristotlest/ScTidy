@@ -1418,6 +1418,7 @@
       "_Symbol",
       "_unsupported",
       "_Reader",
+      "_r_double_text",
       "_pairlist_values",
       "_python_codec",
       "_row_names"
@@ -4389,6 +4390,7 @@
     ],
     "internal_from_imports": {
       "_boundary": [
+        "PASSTHROUGH_CODES",
         "_TRANSPARENT_CODE"
       ],
       "sc_tidy_dict": [
@@ -7639,6 +7641,7 @@
           "rename": "self, mapping, *, inplace=False",
           "separate": "self, column, into, *, sep='_', too_few='error', too_many='error', remove=True, inplace=False",
           "unite": "self, column, *columns, sep='_', remove=True, skip_na=False, inplace=False",
+          "set_group_order": "self, column, order, *, drop_unlisted=False, inplace=False",
           "join": "self, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
           "copy": "self",
           "write_h5ad": "self, filename, **kwargs",
@@ -8080,7 +8083,8 @@
         "_subset_object",
         "_summarise",
         "_unite_object",
-        "join"
+        "join",
+        "set_group_order"
       ],
       "visualization": [
         "plot_embedding",
@@ -9191,6 +9195,7 @@
       "_frame_input",
       "_meta_frame",
       "_grouped_input",
+      "_r_text",
       "_group_order_frame",
       "_table_only"
     ],
@@ -9242,6 +9247,7 @@
         "_detach_target_metadata",
         "_embedding",
         "_restore_category_colors",
+        "_shared_copy",
         "_validate",
         "get_expression",
         "subset"

@@ -267,18 +267,49 @@ class _Reader:
             if name == 'compact_intseq':
                 return RObject(INTSXP, seq.astype(np.int32), attributes)
             return RObject(REALSXP, seq, attributes)
-        if name.startswith('wrap_') and isinstance(state, RObject) and state.sexptype == VECSXP:
-            inner = state.value[0]
+        if name.startswith('wrap_') and isinstance(state, RObject) and state.sexptype in (VECSXP, LISTSXP):
+            # wrap_real/wrap_integer/wrap_string (sort(), sorted columns): state is (vector, meta),
+            # written as a list or as a pairlist (R >= 3.5 serializes it as a pairlist).
+            inner = state.value[0] if state.sexptype == VECSXP else state.value[1]
             merged = dict(inner.attributes)
             merged.update(attributes)
             return RObject(inner.sexptype, inner.value, merged)
-        if (name == 'deferred_string' and isinstance(state, RObject)
-                and state.sexptype == LISTSXP and state.value[1].sexptype == INTSXP):
-            ints = state.value[1].value
-            values = np.array([None if x == NA_INTEGER else str(int(x)) for x in ints], dtype=object)
+        if (name == 'deferred_string' and isinstance(state, RObject) and state.sexptype == LISTSXP
+                and state.value[1].sexptype in (INTSXP, REALSXP)):
+            # as.character() of an integer or double vector, expanded as R prints it.
+            source = state.value[1]
+            if source.sexptype == INTSXP:
+                values = np.array([None if x == NA_INTEGER else str(int(x)) for x in source.value],
+                                  dtype=object)
+            else:
+                values = np.array([_r_double_text(x, na) for x, na in
+                                   zip(source.value, real_is_na(source.value))], dtype=object)
             return RObject(STRSXP, values, attributes)
         raise RdsError(f'unsupported R SEXP type {ALTREP_SXP} (ALTREP_SXP class {name!r}) '
                        'in rds stream')
+
+
+def _r_double_text(value, na):
+    """R as.character() of one double: 15 significant digits, fixed unless scientific is shorter."""
+    if na:
+        return None
+    if np.isnan(value):
+        return 'NaN'
+    if np.isinf(value):
+        return 'Inf' if value > 0 else '-Inf'
+    if value == 0:
+        return '0'
+    digits = 15
+    sci = f'{value:.{digits - 1}e}'
+    mantissa, exponent = sci.split('e')
+    if '.' in mantissa:
+        mantissa = mantissa.rstrip('0').rstrip('.')
+    exp = int(exponent)
+    sci_text = f'{mantissa}e{"-" if exp < 0 else "+"}{abs(exp):02d}'
+    significant = len(mantissa.replace('-', '').replace('.', ''))
+    decimals = max(0, significant - 1 - exp)
+    fixed_text = f'{value:.{decimals}f}'
+    return fixed_text if len(fixed_text) <= len(sci_text) else sci_text
 
 
 def _pairlist_values(node):

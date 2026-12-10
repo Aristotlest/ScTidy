@@ -48,7 +48,9 @@ class TestObjectIO(unittest.TestCase):
             io.mmwrite(p/'matrix.mtx',sparse.coo_matrix([[1,0],[0,2]]))
             (p/'features.tsv').write_text('01\tA\n02\tB\n'); (p/'barcodes.tsv').write_text('001\nNA\n')
             ten=read_sc_object(p,format='10x')
-            self.assertIs(ten.adata.layers['counts'],ten.adata.X)
+            self.assertIsNot(ten.adata.layers['counts'],ten.adata.X)   # independent copies, as create
+            self.assertFalse(np.shares_memory(ten.adata.layers['counts'].data,ten.adata.X.data))
+            self.assertEqual((ten.adata.layers['counts']!=ten.adata.X).nnz,0)
             # No index name from the header-less feature table (AnnData rejects a non-string name
             # on the next var assignment, e.g. in run_scdblfinder).
             self.assertIsNone(ten.adata.var.index.name)

@@ -126,8 +126,10 @@ A module only imports from its own or a lower layer.
 ## Common semantics
 
 - **Non-mutating by default.** Verbs returning objects give a new
-  `sctidy_object` holding an independent AnnData copy; the input AnnData is not
-  changed. `fetch`, `count`, `summarise`, `obj["col"]` return detached pandas
+  `sctidy_object` whose AnnData has its own obs/var/uns and shares the matrices
+  (X, layers, obsm, obsp, raw.X ...) read-only with the input (slot-level sharing:
+  writing into a shared matrix raises; replacing a slot is free); the input
+  AnnData is not changed. `fetch`, `count`, `summarise`, `obj["col"]` return detached pandas
   objects. `group_by` returns a detached read-only `GroupedFrame`.
 - **`inplace=True`** (filter, arrange, select, select_features, mutate, subset,
   slice_head, slice_sample, distinct, rename, join, separate, unite) returns the same wrapper. `select`/`select_features`/`mutate` replace `obs`/`var` of

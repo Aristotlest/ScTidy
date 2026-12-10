@@ -65,6 +65,9 @@ def test_paths_feed_read_sc_object(subdirectory_root):
     paths = find_sample_paths(subdirectory_root, platform='10x_chromium')
     obj = read_sc_object(paths['S3'])
     assert obj.adata.shape == (12, 30)
+    # X and counts are independent: in-place work on X never changes the counts.
+    a = obj.adata
+    assert a.layers['counts'] is not a.X and not np.shares_memory(a.layers['counts'].data, a.X.data)
 
 
 def test_paths_chain_into_load_samples(subdirectory_root):
@@ -213,3 +216,13 @@ def test_prefixed_layout_splits_raw_and_filtered(tmp_path):
     with pytest.raises(ValueError, match=r"no filtered matrix for samples \['S9'\]"):
         find_sample_paths(lonely, platform='10x_chromium', link_directory=tmp_path / 'l9')
     assert not (tmp_path / 'l9').exists()                  # nothing created on failure
+
+
+def test_starsolo_gene_is_chosen_over_genefull(tmp_path):
+    root = tmp_path / 'solo_runs'
+    for feature in ('Gene', 'GeneFull'):
+        for kind in ('filtered', 'raw'):
+            _write_matrix(root / 'S1' / 'Solo.out' / feature / kind)
+    for kind in ('filtered', 'raw'):
+        paths = find_sample_paths(root, platform='10x_chromium', matrix=kind)
+        assert {k: Path(v) for k, v in paths.items()} == {'S1': root / 'S1' / 'Solo.out' / 'Gene' / kind}

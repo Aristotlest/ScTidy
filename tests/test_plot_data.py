@@ -139,6 +139,19 @@ def test_internal_calls_receive_native_results(adata):
     assert pdm._make_plot_data([1], 'prepare_umap') == [1]
 
 
+def test_pipe_and_map_return_plot_data_like_a_direct_call(adata):
+    obj = sctidy_object(adata)
+    piped = obj.pipe(prepare_umap, cell_type_column='cl')
+    assert type(piped) is sctidy_plot_dict and piped.plot_functions == ('plot_umap',)
+    mapped = sctidy_dict(a=obj).map(prepare_umap, cell_type_column='cl')
+    assert type(mapped['a']) is sctidy_plot_dict
+
+
+def test_plot_methods_have_params():
+    for cls in (sctidy_plot_dict, sctidy_plot_table):
+        assert cls.plot_umap.params()['parameter'].tolist() == ['*args', '**kwargs']
+
+
 def test_pickle_round_trip(adata):
     umap = prepare_umap(adata, cell_type_column='cl')
     dots = prepare_dotplot(adata, source='layer:lognorm', cell_type_column='cl', features=['A'])

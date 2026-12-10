@@ -651,6 +651,33 @@ class sctidy_object:
         from sctidy.verbs import _unite_object
         return _unite_object(self, column, columns, sep, remove, skip_na, inplace)
 
+    def set_group_order(self, column, order, *, drop_unlisted=False, inplace=False) -> 'sctidy_object':
+        """Set the category order of one cell metadata column (r_scripts ``set_seurat_group_order``).
+
+        Parameters
+        ----------
+        column : required
+            Name of an existing metadata column.
+        order : required
+            Non-empty sequence of unique level names in the desired order.
+        drop_unlisted : default False
+            Bool; values present in the data but not in ``order`` raise ``ValueError`` (``False``),
+            or warn and become NA (``True``). Listed levels absent from the data warn and are not
+            kept as empty categories.
+        inplace : default False
+            Bool; ``True`` modifies and returns the same wrapper.
+
+        Returns
+        -------
+        ``sctidy_object`` with the reordered column.
+
+        Examples
+        --------
+        >>> obj = obj.set_group_order('celltype', ['B cell', 'T cell', 'Macrophage'])
+        """
+        from sctidy.verbs import set_group_order
+        return set_group_order(self, column, order, drop_unlisted=drop_unlisted, inplace=inplace)
+
     def join(self, y, /, by, *, how='left', relationship='many-to-one', suffix=None,
              inplace=False) -> 'sctidy_object':
         """Left join table ``y`` onto the cell metadata by key columns.

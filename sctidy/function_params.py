@@ -302,12 +302,17 @@ def _attach_module(module):
         if isinstance(value, types.FunctionType) and str(getattr(value, '__module__', '')).startswith('sctidy'):
             _attach_function(value)
         elif isinstance(value, type) and value.__module__ == module.__name__:
-            for member_name, member in vars(value).items():
-                if member_name.startswith('_'):
-                    continue
-                if isinstance(member, (classmethod, staticmethod)):
-                    member = member.__func__
-                _attach_function(member)
+            # Public methods inherited from private scTidy bases (``_PlotMethods.plot_*``) too.
+            owners = [cls for cls in value.__mro__
+                      if cls is value or (cls.__name__.startswith('_')
+                                          and str(cls.__module__).startswith('sctidy'))]
+            for owner in owners:
+                for member_name, member in vars(owner).items():
+                    if member_name.startswith('_'):
+                        continue
+                    if isinstance(member, (classmethod, staticmethod)):
+                        member = member.__func__
+                    _attach_function(member)
 
 
 def _exec_and_attach(exec_module, module):
