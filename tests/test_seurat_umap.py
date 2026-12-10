@@ -126,3 +126,34 @@ def test_neighbourhood_preservation_matches_seurat(tmp_path):
     assert sil['py'] >= sil['r'] - 0.1, sil
     # R vs Python neighbour agreement is within Seurat's own seed-to-seed range.
     assert overlap(r42, py) >= overlap(r42, r7) - 0.1
+
+
+def test_object_and_dict_methods_rerun_only_the_umap():
+    import pandas as pd
+    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.sc_tidy_object import sctidy_object
+    x, labels = embedding(n_per=40)
+    base = adata(x)
+    base.obs['seurat_louvain_res_0_5'] = pd.Categorical(labels.astype(str))
+    obj = sctidy_object(base)
+    first = run_seurat_umap(base, dims=10)
+    # The method equals the function; a new seed keeps the labels and adds a named layout.
+    np.testing.assert_array_equal(obj.run_seurat_umap(dims=10).obsm['X_umap'], first.obsm['X_umap'])
+    reseeded = sctidy_object(first).run_seurat_umap(dims=10, random_seed=7, reduction_name='umap_seed7')
+    assert isinstance(reseeded, sctidy_object) and 'X_umap' not in obj.obsm
+    assert not np.array_equal(reseeded.obsm['X_umap_seed7'], reseeded.obsm['X_umap'])
+    assert reseeded.obs['seurat_louvain_res_0_5'].equals(first.obs['seurat_louvain_res_0_5'])
+    assert obj.run_seurat_umap(dims=10, inplace=True) is obj and 'X_umap' in obj.obsm
+
+    samples = sctidy_dict(s2=adata(x[:80]), s1=sctidy_object(adata(x[80:])))
+    out = samples.run_seurat_umap(dims=10, random_seed=7)
+    assert isinstance(out, sctidy_dict) and list(out) == ['s2', 's1']
+    assert all(isinstance(v, sctidy_object) for v in out.values())
+    assert 'X_umap' not in samples['s2'].obsm
+    np.testing.assert_array_equal(out['s1'].obsm['X_umap'],
+                                  run_seurat_umap(adata(x[80:]), dims=10, random_seed=7).obsm['X_umap'])
+    assert samples.run_seurat_umap(dims=10, inplace=True) is samples and 'X_umap' in samples['s2'].obsm
+    with pytest.raises(TypeError, match=r"not for \['bad'\]"):
+        sctidy_dict(ok=adata(x), bad='path.h5ad').run_seurat_umap(dims=10)
+    with pytest.raises(ValueError, match='at least one sample'):
+        sctidy_dict().run_seurat_umap()

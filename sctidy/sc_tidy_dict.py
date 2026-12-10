@@ -4,8 +4,8 @@ A plain ``dict`` subclass, so every dict operation, ``json``/``pickle`` and
 ``isinstance(x, dict)`` keep working. It adds :meth:`sctidy_dict.pick_sub_dict` and, for a
 ``{sample_id: path}`` dict, :meth:`sctidy_dict.load_samples`, and for a ``{sample_id: object}``
 dict, :meth:`sctidy_dict.write_h5ad` and
-:meth:`sctidy_dict.remove_doublets_scdblfinder`, :meth:`sctidy_dict.remove_ambient_rna` and
-:meth:`sctidy_dict.tidy_records`.
+:meth:`sctidy_dict.remove_doublets_scdblfinder`, :meth:`sctidy_dict.remove_ambient_rna`,
+:meth:`sctidy_dict.run_seurat_umap` and :meth:`sctidy_dict.tidy_records`.
 This module imports nothing heavy (no pandas, AnnData or SciPy).
 """
 
@@ -434,6 +434,88 @@ class sctidy_dict(dict):
         """
         from sctidy.sc_workflow import get_workflow
         return get_workflow(self)
+
+    def run_seurat_umap(self, *, reduction='pca', dims=None, n_neighbors=30, n_components=2,
+                        metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0,
+                        set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0,
+                        negative_sample_rate=5, a=None, b=None, random_seed=42,
+                        reduction_name='umap', overwrite=False, inplace=False):
+        """run_seurat_umap on every sample of this ``{sample_id: object}`` dict, each from its own
+        reduction; cluster labels stay as they are.
+
+        Parameters
+        ----------
+        reduction : default 'pca'
+            Reduction name (reads ``obsm['X_<reduction>']``); storage keys such as ``'X_pca'``
+            raise.
+        dims : default None
+            Use the leading ``dims`` columns (Seurat ``dims = 1:dims``); ``None`` uses all; must be
+            >= ``n_components``.
+        n_neighbors : default 30
+            Integer >= 2, at most the cell count (Seurat ``n.neighbors``).
+        n_components : default 2
+            Positive integer smaller than ``n_cells - 1``.
+        metric : default 'cosine'
+            Nonempty distance name passed to umap-learn.
+        n_epochs : default None
+            Positive integer; ``None`` gives 500 for <= 10000 cells, else 200.
+        learning_rate : default 1.0
+            Positive real.
+        min_dist : default 0.3
+            Nonnegative real, ``<= spread``.
+        spread : default 1.0
+            Positive real.
+        set_op_mix_ratio : default 1.0
+            Real in [0, 1].
+        local_connectivity : default 1
+            Positive real.
+        repulsion_strength : default 1.0
+            Positive real.
+        negative_sample_rate : default 5
+            Positive integer.
+        a : default None
+            Positive curve parameter; give together with ``b`` or leave both ``None``.
+        b : default None
+            Positive curve parameter; give together with ``a``.
+        random_seed : default 42
+            Integer in [0, 2**32) (Seurat ``seed.use``); optimisation runs single-threaded.
+        reduction_name : default 'umap'
+            Writes ``obsm['X_' + reduction_name]`` and ``uns[reduction_name]['params']`` (a, b).
+        overwrite : default False
+            Allow replacing existing outputs.
+        inplace : default False
+            Bool; write into the samples of this dict and return it.
+
+        Returns
+        -------
+        ``sctidy_dict`` ``{sample_id: sctidy_object}`` in the same order (this dict when
+        ``inplace=True``).
+
+        Examples
+        --------
+        >>> samples = samples.run_seurat_umap(reduction='pca', dims=30, random_seed=7)
+        """
+        from sctidy._boundary import to_sctidy
+        from sctidy.sc_snn_clustering import run_seurat_umap
+        from sctidy.sc_tidy_object import sctidy_object
+        import anndata
+        if not self:
+            raise ValueError('run_seurat_umap needs at least one sample')
+        wrong = [k for k, v in self.items() if not isinstance(v, (anndata.AnnData, sctidy_object))]
+        if wrong:
+            raise TypeError(f'run_seurat_umap needs AnnData or sctidy_object values; not for {wrong}')
+        options = dict(
+            reduction=reduction, dims=dims, n_neighbors=n_neighbors, n_components=n_components,
+            metric=metric, n_epochs=n_epochs, learning_rate=learning_rate, min_dist=min_dist,
+            spread=spread, set_op_mix_ratio=set_op_mix_ratio,
+            local_connectivity=local_connectivity, repulsion_strength=repulsion_strength,
+            negative_sample_rate=negative_sample_rate, a=a, b=b, random_seed=random_seed,
+            reduction_name=reduction_name, overwrite=overwrite)
+        if inplace:
+            for value in self.values():
+                run_seurat_umap(value, inplace=True, **options)
+            return self
+        return to_sctidy({k: run_seurat_umap(v, **options) for k, v in self.items()})
 
     def run_samples_integration(self, *, source, batch_column='sample_id',
                                 mitochondrial_pattern='^MT-', variable_feature_count=2000,

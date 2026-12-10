@@ -128,7 +128,8 @@ class sctidy_object:
     - Normalisation, features and reductions: ``normalize_log1p`` (NormalizeData),
     ``mark_low_expression``, ``select_highly_variable`` (FindVariableFeatures), ``scale_data``
     (ScaleData), ``run_sctransform`` (SCTransform), ``add_module_score`` (AddModuleScore),
-    ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``run_scanpy_umap`` (RunUMAP).
+    ``score_cell_cycle`` (CellCycleScoring), ``run_pca`` (RunPCA), ``run_scanpy_umap`` (RunUMAP),
+    ``run_seurat_umap`` (RunUMAP).
 
     - Integration and clustering: ``run_harmony`` (RunHarmony), ``run_seurat_integration``
     (IntegrateLayers), ``run_samples_clustering``, ``build_neighbors`` (FindNeighbors; Scanpy or
@@ -4466,6 +4467,81 @@ class sctidy_object:
         """
         from sctidy.dimensionality import run_scanpy_umap
         result = run_scanpy_umap(self, neighbors_key=neighbors_key, key_added=key_added, min_dist=min_dist, spread=spread, n_components=n_components, random_seed=random_seed, overwrite=overwrite, inplace=inplace)
+        return self if inplace else result
+
+    @single_threaded
+    def run_seurat_umap(self, *, reduction='pca', dims=None, n_neighbors=30, n_components=2,
+                        metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0,
+                        set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0,
+                        negative_sample_rate=5, a=None, b=None, random_seed=42,
+                        reduction_name='umap', overwrite=False, inplace=False):
+        """Seurat ``RunUMAP`` on an existing reduction, without rerunning neighbours or clustering
+        (R ``rerun_seurat_umap.R``). A new ``random_seed`` changes the layout only; cluster labels
+        stay as they are.
+
+        Method form of ``sctidy.sc_snn_clustering.run_seurat_umap`` applied to this object.
+
+        Parameters
+        ----------
+        reduction : default 'pca'
+            Reduction name (reads ``obsm['X_<reduction>']``); storage keys such as ``'X_pca'``
+            raise.
+        dims : default None
+            Use the leading ``dims`` columns (Seurat ``dims = 1:dims``); ``None`` uses all; must be
+            >= ``n_components``.
+        n_neighbors : default 30
+            Integer >= 2, at most the cell count (Seurat ``n.neighbors``).
+        n_components : default 2
+            Positive integer smaller than ``n_cells - 1``.
+        metric : default 'cosine'
+            Nonempty distance name passed to umap-learn.
+        n_epochs : default None
+            Positive integer; ``None`` gives 500 for <= 10000 cells, else 200.
+        learning_rate : default 1.0
+            Positive real.
+        min_dist : default 0.3
+            Nonnegative real, ``<= spread``.
+        spread : default 1.0
+            Positive real.
+        set_op_mix_ratio : default 1.0
+            Real in [0, 1].
+        local_connectivity : default 1
+            Positive real.
+        repulsion_strength : default 1.0
+            Positive real.
+        negative_sample_rate : default 5
+            Positive integer.
+        a : default None
+            Positive curve parameter; give together with ``b`` or leave both ``None``.
+        b : default None
+            Positive curve parameter; give together with ``a``.
+        random_seed : default 42
+            Integer in [0, 2**32) (Seurat ``seed.use``); optimisation runs single-threaded.
+        reduction_name : default 'umap'
+            Writes ``obsm['X_' + reduction_name]`` and ``uns[reduction_name]['params']`` (a, b).
+        overwrite : default False
+            Allow replacing existing outputs.
+        inplace : default False
+            Modify this object instead of returning a copy.
+
+        Returns
+        -------
+        Object of the input type with the UMAP embedding and a record in
+        ``uns['sctidy']['snn_clustering']['run_seurat_umap']``.
+
+        Examples
+        --------
+        >>> obj = obj.run_seurat_umap(reduction='pca_harmony', dims=30, random_seed=7, reduction_name='umap_seed7')
+        """
+        from sctidy.sc_snn_clustering import run_seurat_umap
+        result = run_seurat_umap(
+            self, reduction=reduction, dims=dims, n_neighbors=n_neighbors,
+            n_components=n_components, metric=metric, n_epochs=n_epochs,
+            learning_rate=learning_rate, min_dist=min_dist, spread=spread,
+            set_op_mix_ratio=set_op_mix_ratio, local_connectivity=local_connectivity,
+            repulsion_strength=repulsion_strength, negative_sample_rate=negative_sample_rate,
+            a=a, b=b, random_seed=random_seed, reduction_name=reduction_name,
+            overwrite=overwrite, inplace=inplace)
         return self if inplace else result
 
     @single_threaded

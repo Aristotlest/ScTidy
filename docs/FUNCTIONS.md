@@ -1064,7 +1064,7 @@ Core methods:
 
 Analysis methods: each has the name of the function it delegates to, with the object as `data` (`obj.filter_qc(...)` is `filter_qc(obj, ...)`). The Seurat name of the corresponding R function is given in parentheses where it differs:
 - Input and QC: `check_sc_input`, `annotate_sc_features`, `calculate_qc`, `calculate_gene_qc`, `calculate_qc_metrics`, `preview_qc`, `filter_qc`, `flag_sc_qc`, `filter_flagged_cells`, `summarize_cell_retention`, `call_droplet_cells`, `run_scrublet`, `run_scdblfinder`, `remove_doublets`.
-- Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP).
+- Normalisation, features and reductions: `normalize_log1p` (NormalizeData), `mark_low_expression`, `select_highly_variable` (FindVariableFeatures), `scale_data` (ScaleData), `run_sctransform` (SCTransform), `add_module_score` (AddModuleScore), `score_cell_cycle` (CellCycleScoring), `run_pca` (RunPCA), `build_neighbors` (FindNeighbors), `run_scanpy_umap` (RunUMAP), `run_seurat_umap` (RunUMAP).
 - Integration and clustering: `run_harmony` (RunHarmony), `run_seurat_integration` (IntegrateLayers), `run_samples_clustering`, `build_neighbors(method='seurat')` (FindNeighbors SNN), `find_clusters(method='seurat')` (FindClusters), `run_subcluster_workflow`, `summarize_cluster_transitions`, `plot_clustree_overlay`.
 - Markers and annotation: `find_all_markers` (FindAllMarkers), `annotate_cells_manual`, `summarize_celltype_qc`, `transfer_cell_labels`, `predict_cell_labels`, `find_transfer_anchors` (FindTransferAnchors), `apply_cell_label_prediction`, `calculate_gene_score_correlation`, `summarize_celltype_state_expression`, `summarize_state_expression`.
 - Sample handling: `split_by_sample`, `split_by_ident`, `rename_cells_to_barcode`, `remove_cell_prefix`.
@@ -3879,6 +3879,46 @@ Delegates to `sctidy.dimensionality.run_scanpy_umap`.
 obj = obj.run_scanpy_umap(neighbors_key='neighbors', min_dist=0.3)
 ```
 
+##### `sctidy_object.run_seurat_umap`
+
+```python
+sctidy_object.run_seurat_umap(*, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
+```
+
+Seurat `RunUMAP` on an existing reduction, without rerunning neighbours or clustering (R `rerun_seurat_umap.R`). A new `random_seed` changes the layout only; cluster labels stay as they are. With the same reduction, `dims`, `min_dist` and `random_seed` it reproduces the UMAP of `run_samples_clustering(method='seurat')`; `reduction_name` keeps several layouts side by side.
+
+Delegates to `sctidy.sc_snn_clustering.run_seurat_umap`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | `'pca'` | Reduction name (reads `obsm['X_<reduction>']`); storage keys such as `'X_pca'` raise. |
+| `dims` | `None` | Use the leading `dims` columns (Seurat `dims = 1:dims`); `None` uses all; must be >= `n_components`. |
+| `n_neighbors` | `30` | Integer >= 2, at most the cell count (Seurat `n.neighbors`). |
+| `n_components` | `2` | Positive integer smaller than `n_cells - 1`. |
+| `metric` | `'cosine'` | Nonempty distance name passed to umap-learn. |
+| `n_epochs` | `None` | Positive integer; `None` gives 500 for <= 10000 cells, else 200. |
+| `learning_rate` | `1.0` | Positive real. |
+| `min_dist` | `0.3` | Nonnegative real, `<= spread`. |
+| `spread` | `1.0` | Positive real. |
+| `set_op_mix_ratio` | `1.0` | Real in [0, 1]. |
+| `local_connectivity` | `1` | Positive real. |
+| `repulsion_strength` | `1.0` | Positive real. |
+| `negative_sample_rate` | `5` | Positive integer. |
+| `a` | `None` | Positive curve parameter; give together with `b` or leave both `None`. |
+| `b` | `None` | Positive curve parameter; give together with `a`. |
+| `random_seed` | `42` | Integer in [0, 2**32) (Seurat `seed.use`); optimisation runs single-threaded. |
+| `reduction_name` | `'umap'` | Writes `obsm['X_' + reduction_name]` and `uns[reduction_name]['params']` (a, b). |
+| `overwrite` | `False` | Allow replacing existing outputs. |
+| `inplace` | `False` | Modify this object instead of returning a copy. |
+
+**Returns:** Object of the input type with the UMAP embedding and a record in `uns['sctidy']['snn_clustering']['run_seurat_umap']`.
+
+**Example:**
+
+```python
+obj = obj.run_seurat_umap(reduction='pca_harmony', dims=30, random_seed=7, reduction_name='umap_seed7')
+```
+
 ##### `sctidy_object.find_all_markers`
 
 ```python
@@ -3973,7 +4013,7 @@ Dict type for functions that return several named results; imports only the stan
 sctidy_dict(*args, **kwargs)
 ```
 
-A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `write_h5ad`, `remove_doublets_scdblfinder` and `remove_ambient_rna`. scTidy functions that return several results return a `sctidy_dict`; inside it, AnnData values are `sctidy_object` and nested dicts are `sctidy_dict` as well. `results.type` is the class name `'sctidy_dict'` (read only). Also available as `sctidy.sctidy_dict`.
+A `dict` subclass (same constructor, operations, `json`/`pickle` behaviour and `isinstance(x, dict)`) with extra methods: `pick_sub_dict` and, for a `{sample_id: object}` dict, `write_h5ad`, `remove_doublets_scdblfinder`, `remove_ambient_rna` and `run_seurat_umap`. scTidy functions that return several results return a `sctidy_dict`; inside it, AnnData values are `sctidy_object` and nested dicts are `sctidy_dict` as well. `results.type` is the class name `'sctidy_dict'` (read only). Also available as `sctidy.sctidy_dict`.
 
 **Example:**
 
@@ -4190,6 +4230,46 @@ Delegates to `sctidy.sc_workflow.get_workflow`.
 
 ```python
 samples.get_workflow()
+```
+
+##### `sctidy_dict.run_seurat_umap`
+
+```python
+sctidy_dict.run_seurat_umap(*, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
+```
+
+`run_seurat_umap` on every sample of a `{sample_id: object}` dict, each from its own reduction; cluster labels stay as they are. Values that are not AnnData or `sctidy_object` raise.
+
+Delegates to `sctidy.sc_snn_clustering.run_seurat_umap`.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `reduction` | `'pca'` | Reduction name (reads `obsm['X_<reduction>']`); storage keys such as `'X_pca'` raise. |
+| `dims` | `None` | Use the leading `dims` columns (Seurat `dims = 1:dims`); `None` uses all; must be >= `n_components`. |
+| `n_neighbors` | `30` | Integer >= 2, at most the cell count (Seurat `n.neighbors`). |
+| `n_components` | `2` | Positive integer smaller than `n_cells - 1`. |
+| `metric` | `'cosine'` | Nonempty distance name passed to umap-learn. |
+| `n_epochs` | `None` | Positive integer; `None` gives 500 for <= 10000 cells, else 200. |
+| `learning_rate` | `1.0` | Positive real. |
+| `min_dist` | `0.3` | Nonnegative real, `<= spread`. |
+| `spread` | `1.0` | Positive real. |
+| `set_op_mix_ratio` | `1.0` | Real in [0, 1]. |
+| `local_connectivity` | `1` | Positive real. |
+| `repulsion_strength` | `1.0` | Positive real. |
+| `negative_sample_rate` | `5` | Positive integer. |
+| `a` | `None` | Positive curve parameter; give together with `b` or leave both `None`. |
+| `b` | `None` | Positive curve parameter; give together with `a`. |
+| `random_seed` | `42` | Integer in [0, 2**32) (Seurat `seed.use`); optimisation runs single-threaded. |
+| `reduction_name` | `'umap'` | Writes `obsm['X_' + reduction_name]` and `uns[reduction_name]['params']` (a, b). |
+| `overwrite` | `False` | Allow replacing existing outputs. |
+| `inplace` | `False` | Bool; write into the samples of this dict and return it. |
+
+**Returns:** `sctidy_dict` `{sample_id: sctidy_object}` in the same order (this dict when `inplace=True`).
+
+**Example:**
+
+```python
+samples = samples.run_seurat_umap(reduction='pca', dims=30, random_seed=7)
 ```
 
 ##### `sctidy_dict.run_samples_integration`
