@@ -52,9 +52,9 @@ def _blobs(seed=0, n=60):
 
 def test_blobs_recovered_and_non_mutating():
     a = _blobs()
-    g = build_neighbors(a, method='seurat', reduction='pca', n_neighbors=15)
+    g = build_neighbors(a, route='seurat', reduction='pca', n_neighbors=15)
     assert 'snn' not in a.obsp and g.uns['sctidy']['snn_clustering']['build_snn_graph']['k_param'] == 15
-    out = find_clusters(g, method='seurat', cluster_method='louvain', resolutions=[0.3, 0.8])
+    out = find_clusters(g, route='seurat', cluster_method='louvain', resolutions=[0.3, 0.8])
     for col in ('seurat_louvain_res_0_3', 'seurat_louvain_res_0_8'):
         assert isinstance(out.obs[col].dtype, pd.CategoricalDtype)
     truth = np.repeat([0, 1, 2], 60)
@@ -66,34 +66,34 @@ def test_blobs_recovered_and_non_mutating():
 
 
 def test_seed_and_algorithms_deterministic():
-    g = build_neighbors(_blobs(1), method='seurat', reduction='pca')
+    g = build_neighbors(_blobs(1), route='seurat', reduction='pca')
     for name in ('louvain', 'louvain_mlr', 'slm'):
         column = f'seurat_{name}_res_0_8'
-        one = find_clusters(g, method='seurat', cluster_method=name, random_seed=5).obs[column]
-        two = find_clusters(g, method='seurat', cluster_method=name, random_seed=5).obs[column]
+        one = find_clusters(g, route='seurat', cluster_method=name, random_seed=5).obs[column]
+        two = find_clusters(g, route='seurat', cluster_method=name, random_seed=5).obs[column]
         pd.testing.assert_series_equal(one, two)
 
 
 def test_errors_and_inplace():
     a = _blobs()
     with pytest.raises(KeyError, match='unknown reduction'):
-        build_neighbors(a, method='seurat', reduction='missing')
+        build_neighbors(a, route='seurat', reduction='missing')
     with pytest.raises(ValueError, match='dims'):
-        build_neighbors(a, method='seurat', reduction='pca', dims=9)
-    assert build_neighbors(a, method='seurat', reduction='pca', inplace=True) is a
+        build_neighbors(a, route='seurat', reduction='pca', dims=9)
+    assert build_neighbors(a, route='seurat', reduction='pca', inplace=True) is a
     with pytest.raises(ValueError, match='overwrite'):
-        build_neighbors(a, method='seurat', reduction='pca')
+        build_neighbors(a, route='seurat', reduction='pca')
     with pytest.raises(ValueError, match='cluster_method must be one of'):
-        find_clusters(a, method='seurat', cluster_method='walktrap')
+        find_clusters(a, route='seurat', cluster_method='walktrap')
     with pytest.raises(ValueError, match='resolution <= 1'):
-        find_clusters(a, method='seurat', cluster_method='louvain', modularity_function=2, resolutions=1.5)
+        find_clusters(a, route='seurat', cluster_method='louvain', modularity_function=2, resolutions=1.5)
     with pytest.raises(ValueError, match='graph_key'):
-        find_clusters(a, method='seurat', graph_key='nope')
-    find_clusters(a, method='seurat', inplace=True)
+        find_clusters(a, route='seurat', graph_key='nope')
+    find_clusters(a, route='seurat', inplace=True)
     with pytest.raises(ValueError, match='overwrite'):
-        find_clusters(a, method='seurat')
+        find_clusters(a, route='seurat')
     with pytest.warns(UserWarning, match='n_neighbors'):
-        build_neighbors(_blobs(n=5), method='seurat', reduction='pca', n_neighbors=20)
+        build_neighbors(_blobs(n=5), route='seurat', reduction='pca', n_neighbors=20)
 
 
 def test_singleton_label_mode():

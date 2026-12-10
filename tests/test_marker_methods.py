@@ -1,9 +1,9 @@
-"""find_all_markers(method=...): 0-diff against the pre-merge implementations, method contract.
+"""find_all_markers(route=...): 0-diff against the pre-merge implementations, method contract.
 
 tests/data/marker_methods_reference.json was written by the implementations that
 existed before the two marker routes were merged into ``find_all_markers``:
-``method='scanpy'`` cases by the former Scanpy-route marker function (output
-columns renamed below) and ``method='seurat'`` cases by the former
+``route='scanpy'`` cases by the former Scanpy-route marker function (output
+columns renamed below) and ``route='seurat'`` cases by the former
 ``find_all_markers``. Floats are stored with full ``repr`` precision and must
 agree within FLOAT_TOLERANCE (p-value columns relatively only); NaN positions,
 integers, strings and categories must match exactly. The tolerance absorbs
@@ -112,9 +112,9 @@ def test_both_methods_match_pre_merge_reference():
     for case, (method, options) in CASES.items():
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            got = find_all_markers(a, source='layer:lognorm', groupby='g', method=method, **options)
+            got = find_all_markers(a, source='layer:lognorm', groupby='g', route=method, **options)
         want = reference[case]
-        assert got.attrs['method'] == method
+        assert got.attrs['route'] == method
         if method == 'scanpy':
             expected_columns = [SCANPY_RENAME.get(c, c) for c in want['columns']]
             if 'sample_column' not in options:
@@ -140,17 +140,17 @@ def test_method_validation_and_method_specific_parameters():
     import pytest
     from sctidy.sc_markers import find_all_markers
     a = fixture()
-    with pytest.raises(ValueError, match="method must be 'seurat' or 'scanpy'"):
-        find_all_markers(a, source='layer:lognorm', groupby='g', method='wilcox')
+    with pytest.raises(ValueError, match="route must be 'seurat' or 'scanpy'"):
+        find_all_markers(a, source='layer:lognorm', groupby='g', route='wilcox')
     for name, value in (('groups', ['A']), ('adjusted_p_value_cutoff', 0.05), ('final_min_log2_fc', 0.25),
                         ('final_min_pct_in_group', 0.1), ('final_min_pct_difference', 0.1),
                         ('exclude_qc_genes', True), ('exclude_ensembl', False), ('top_n', 3)):
-        with pytest.raises(ValueError, match=f"{name} only apply to method='scanpy'.*filter_all_markers"):
+        with pytest.raises(ValueError, match=f"{name} only apply to route='scanpy'.*filter_all_markers"):
             find_all_markers(a, source='layer:lognorm', groupby='g', **{name: value})
     for name, value in (('features', ['gene5']), ('min_diff_pct', 0.0), ('only_pos', False),
                         ('return_thresh', 0.01), ('pseudocount', 1.0), ('base', 2.0)):
-        with pytest.raises(ValueError, match=f"{name} only apply to method='seurat'"):
-            find_all_markers(a, source='layer:lognorm', groupby='g', method='scanpy', **{name: value})
+        with pytest.raises(ValueError, match=f"{name} only apply to route='seurat'"):
+            find_all_markers(a, source='layer:lognorm', groupby='g', route='scanpy', **{name: value})
 
 
 def test_explicit_defaults_equal_resolved_defaults():
@@ -166,8 +166,8 @@ def test_explicit_defaults_equal_resolved_defaults():
     for method, explicit in pairs:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            implicit = find_all_markers(a, source='layer:lognorm', groupby='g', method=method)
-            spelled = find_all_markers(a, source='layer:lognorm', groupby='g', method=method, **explicit)
+            implicit = find_all_markers(a, source='layer:lognorm', groupby='g', route=method)
+            spelled = find_all_markers(a, source='layer:lognorm', groupby='g', route=method, **explicit)
         pd.testing.assert_frame_equal(implicit, spelled)
 
 
@@ -188,7 +188,7 @@ def test_seurat_sample_support_and_symbols_do_not_change_the_test():
     for cluster, n_in, n_out in extra[['cluster', 'n_samples_group', 'n_samples_out_group']].itertuples(index=False):
         assert (n_in, n_out) == expected[cluster]
     assert extra['gene_symbol'].tolist() == a.var['symbol'].reindex(extra['gene_id']).tolist()
-    assert extra.attrs['method'] == 'seurat'
+    assert extra.attrs['route'] == 'seurat'
 
 
 def test_filter_all_markers_rejects_scanpy_output_and_consistency_accepts_both():
@@ -196,8 +196,8 @@ def test_filter_all_markers_rejects_scanpy_output_and_consistency_accepts_both()
     from sctidy.sc_markers import filter_all_markers, find_all_markers, summarize_marker_consistency
     import warnings
     a = fixture()
-    scanpy_table = find_all_markers(a, source='layer:lognorm', groupby='g', method='scanpy')
-    with pytest.raises(ValueError, match="method='seurat'"):
+    scanpy_table = find_all_markers(a, source='layer:lognorm', groupby='g', route='scanpy')
+    with pytest.raises(ValueError, match="route='seurat'"):
         filter_all_markers(scanpy_table)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
@@ -218,8 +218,8 @@ def test_facade_forwards_method():
     a = fixture()
     obj = sctidy_object(a)
     pd.testing.assert_frame_equal(
-        obj.find_all_markers(source='layer:lognorm', groupby='g', method='scanpy', top_n=2),
-        find_all_markers(a, source='layer:lognorm', groupby='g', method='scanpy', top_n=2))
+        obj.find_all_markers(source='layer:lognorm', groupby='g', route='scanpy', top_n=2),
+        find_all_markers(a, source='layer:lognorm', groupby='g', route='scanpy', top_n=2))
 
 
 if __name__ == '__main__':          # pragma: no cover - reference generator

@@ -43,7 +43,7 @@ def unregistered_step(adata, *, alpha=0.5, label='none'):
 
 def _pipeline():
     obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', target_sum=1000.0,
-                                                  flavor='scanpy')
+                                                  route='scanpy')
     return sctidy_object(unregistered_step(obj.adata, alpha=0.25))
 
 
@@ -56,7 +56,7 @@ def test_deterministic_and_versioned():
     assert text == methods_text(second) == methods_text(first)
     assert f'scTidy {sctidy.__version__}' in text and f'AnnData {ad.__version__}' in text
     assert f'Scanpy {scanpy.__version__}' in text
-    assert "with target_sum=1000 and flavor='scanpy'." in text and 'target_sum=1000.0' not in text and 'source=' not in text
+    assert "with target_sum=1000 and route='scanpy'." in text and 'target_sum=1000.0' not in text and 'source=' not in text
     assert re.search(r'\d{4}-\d{2}-\d{2}T', text) is None
     assert text.rstrip().splitlines()[-1] == 'No literature references are registered for the recorded steps.'
 
@@ -83,9 +83,9 @@ def test_session_mode_and_argument_errors():
 def test_registered_citations_are_numbered_once():
     entries = [
         {'function': 'run_scdblfinder', 'params': {}, 'versions': {'sctidy': '0.1.0'}},
-        {'function': 'sctidy_object.find_all_markers', 'params': {'method': 'seurat'}, 'versions': {}},
-        {'function': 'find_clusters', 'params': {'method': 'seurat'}, 'versions': {}},
-        {'function': 'sctidy_object.find_all_markers', 'params': {'method': 'scanpy'},
+        {'function': 'sctidy_object.find_all_markers', 'params': {'route': 'seurat'}, 'versions': {}},
+        {'function': 'find_clusters', 'params': {'route': 'seurat'}, 'versions': {}},
+        {'function': 'sctidy_object.find_all_markers', 'params': {'route': 'scanpy'},
          'versions': {'scanpy': '9.9'}},
     ]
     text = registry.compose(entries)
@@ -172,7 +172,7 @@ def test_registry_names_exist():
 def test_defaults_are_stated_facade_named_by_module_function_and_source_omitted():
     obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts')
     text = methods_text(obj)
-    # The default flavor is the Seurat route: the port is named, the target_sum default stated.
+    # The default route is the Seurat route: the port is named, the target_sum default stated.
     assert 'native port of Seurat 6.0.1 LogNormalize (scTidy normalize_log1p) with target_sum=10000 [1].' in text
     assert 'NormalizeData' not in text and 'source=' not in text and 'layer=' not in text
     assert list(get_history(obj)['function']) == ['sctidy_object.normalize_log1p']
@@ -195,15 +195,15 @@ PLUMBING = ['source', 'layer', 'key_added', 'overwrite', 'inplace', 'copy', 'set
 def test_plumbing_parameters_are_omitted_but_kept_in_history():
     assert all(registry.is_plumbing(name) for name in PLUMBING)
     assert not any(registry.is_plumbing(name) for name in
-                   ('batch_key', 'batch_column', 'n_comps', 'random_seed', 'resolution', 'flavor'))
+                   ('batch_key', 'batch_column', 'n_comps', 'random_seed', 'resolution', 'route'))
     params = {name: 'x' for name in PLUMBING}
     params['resolution'] = 0.5
     text = registry.compose([{'function': 'find_clusters',
                               'params': dict({name: 'x' for name in PLUMBING},
-                                             method='scanpy', resolutions=[0.5]),
+                                             route='scanpy', resolutions=[0.5]),
                               'defaults': {'random_seed': 0}, 'versions': {}}])
     body = text.split('\nReferences\n')[0]
-    assert "with cluster_method='leiden', resolutions=[0.5], random_seed=0 and method='scanpy'." in body
+    assert "with cluster_method='leiden', resolutions=[0.5], random_seed=0 and route='scanpy'." in body
     assert not any(f'{name}=' in body for name in PLUMBING)
     fallback = registry.compose([{'function': 'other', 'params': params, 'versions': {}}])
     assert 'The scTidy function other was applied with resolution=0.5.' in fallback
@@ -291,11 +291,11 @@ def _cites_seurat(refs):
      'with a native port of Seurat 6.0.1 ScaleData'),
 ])
 def test_seurat_flavour_names_the_seurat_port_not_scanpy(function, opening, port):
-    seurat, refs = _one(function, {'flavor': 'seurat'})
+    seurat, refs = _one(function, {'route': 'seurat'})
     assert seurat.startswith(f'{opening} {port} (scTidy ')
     assert 'Scanpy' not in seurat and _cites_seurat(refs)
     # Scanpy flavour, explicit or recorded default: sentence unchanged, no citation.
-    for params, defaults in (({'flavor': 'scanpy'}, {}), ({}, {'flavor': 'scanpy'}), ({}, {})):
+    for params, defaults in (({'route': 'scanpy'}, {}), ({}, {'route': 'scanpy'}), ({}, {})):
         scanpy_text, scanpy_refs = _one(function, params, defaults)
         assert scanpy_text.startswith(f'{opening} (scTidy ') and '; Scanpy 9.9)' in scanpy_text
         assert 'Seurat' not in scanpy_text and 'doi' not in scanpy_refs
@@ -303,19 +303,16 @@ def test_seurat_flavour_names_the_seurat_port_not_scanpy(function, opening, port
 
 def test_hvg_names_scanpy_and_scikit_misc_for_seurat_vst_and_the_consensus_port():
     opening = registry.TEMPLATES['hvg'][0]
-    v3, refs = _one('select_highly_variable', {'flavor': 'seurat', 'n_top_genes': 20})
-    # Records written before the 2026-12-09 rename say 'seurat_v3' for the same method.
-    old, _ = _one('select_highly_variable', {'flavor': 'seurat_v3', 'n_top_genes': 20})
-    assert old.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
+    v3, refs = _one('select_highly_variable', {'route': 'seurat', 'n_top_genes': 20})
     assert v3.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9, scikit-misc 7.7) ')
     # Scanpy's seurat_v3 flavour is Scanpy code: it cites Scanpy, not the Seurat edition.
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs and not _cites_seurat(refs)
-    dispersion, refs = _one('select_highly_variable', {'flavor': 'scanpy', 'n_top_genes': 20})
+    dispersion, refs = _one('select_highly_variable', {'route': 'scanpy', 'n_top_genes': 20})
     assert dispersion.startswith(f'{opening} (scTidy select_highly_variable; Scanpy 9.9) ')
     assert 'scikit-misc' not in dispersion  # recorded for both flavours, used by seurat_v3 only
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
     consensus, refs = _one('sctidy_object.select_highly_variable',
-                           {'flavor': 'seurat', 'n_top_genes': 20, 'batch_column': 'b',
+                           {'route': 'seurat', 'n_top_genes': 20, 'batch_column': 'b',
                             'batch_combine': 'seurat'})
     assert consensus.startswith(registry.HVG_SEURAT_CONSENSUS[0] + ' (scTidy ')
     assert 'Seurat 6.0.1 FindVariableFeatures split-layer consensus' in consensus
@@ -327,14 +324,14 @@ def test_pca_and_neighbours_always_name_scanpy():
     assert pca == ('Principal component analysis was performed (scTidy run_pca; Scanpy 9.9) '
                    'with n_comps=5 [1].')
     assert registry.REFERENCES['scanpy_wolf2018'][0] + '.' in refs
-    knn, _ = _one('build_neighbors', {'method': 'scanpy', 'reduction': 'pca'})
+    knn, _ = _one('build_neighbors', {'route': 'scanpy', 'reduction': 'pca'})
     assert knn.startswith(registry.TEMPLATES['neighbours'][0] + ' (scTidy build_neighbors; Scanpy 9.9)')
 
 
 def test_marker_method_selects_seurat_port_or_scanpy():
-    seurat, refs = _one('sctidy_object.find_all_markers', {'method': 'seurat'})
+    seurat, refs = _one('sctidy_object.find_all_markers', {'route': 'seurat'})
     assert 'port of Seurat FindAllMarkers' in seurat and 'Scanpy' not in seurat and _cites_seurat(refs)
-    scanpy_text, refs = _one('find_all_markers', {'method': 'scanpy'})
+    scanpy_text, refs = _one('find_all_markers', {'route': 'scanpy'})
     assert 'Scanpy rank_genes_groups' in scanpy_text and '; Scanpy 9.9)' in scanpy_text
     assert 'doi' not in refs
 
@@ -345,27 +342,27 @@ def test_harmony_backend_and_cluster_method_select_the_opening():
     assert 'harmonypy' not in native and "backend='harmony_r'" in native
     vendored, _ = _one('sctidy_object.run_harmony', {'batch_column': 'b'}, {'backend': 'harmonypy'})
     assert vendored.startswith(registry.TEMPLATES['harmony'][0])
-    louvain, _ = _one('find_clusters', {'method': 'scanpy', 'resolutions': [0.5],
+    louvain, _ = _one('find_clusters', {'route': 'scanpy', 'resolutions': [0.5],
                                          'cluster_method': 'louvain'})
     assert louvain.startswith(registry.TEMPLATES['louvain'][0]) and 'Leiden' not in louvain
-    leiden, _ = _one('find_clusters', {'method': 'scanpy', 'resolutions': [0.5]},
+    leiden, _ = _one('find_clusters', {'route': 'scanpy', 'resolutions': [0.5]},
                      {'cluster_method': 'leiden'})
     assert leiden.startswith(registry.TEMPLATES['leiden'][0] + ' (scTidy find_clusters; Scanpy 9.9)')
-    seurat, refs = _one('sctidy_object.find_clusters', {'method': 'seurat', 'resolutions': [0.8]},
+    seurat, refs = _one('sctidy_object.find_clusters', {'route': 'seurat', 'resolutions': [0.8]},
                         {'cluster_method': 'louvain'})
     assert seurat.startswith(registry.TEMPLATES['snn_clusters'][0]) and _cites_seurat(refs)
-    seurat_leiden, _ = _one('find_clusters', {'method': 'seurat', 'cluster_method': 'leiden'})
+    seurat_leiden, _ = _one('find_clusters', {'route': 'seurat', 'cluster_method': 'leiden'})
     assert seurat_leiden.startswith(registry.SNN_CLUSTERS_LEIDEN_IGRAPH[0])
-    leidenbase, _ = _one('find_clusters', {'method': 'seurat', 'cluster_method': 'leiden',
+    leidenbase, _ = _one('find_clusters', {'route': 'seurat', 'cluster_method': 'leiden',
                                            'leiden_method': 'leidenbase'})
     assert leidenbase.startswith(registry.SNN_CLUSTERS_LEIDEN[0])
-    snn, refs = _one('build_neighbors', {'method': 'seurat', 'reduction': 'pca'})
+    snn, refs = _one('build_neighbors', {'route': 'seurat', 'reduction': 'pca'})
     assert snn.startswith(registry.TEMPLATES['snn'][0]) and _cites_seurat(refs)
 
 
 def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     import scanpy
-    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', flavor='seurat')
+    obj = sctidy_object(_adata()).normalize_log1p(source='layer:counts', route='seurat')
     scaled = sctidy_object(scale_data_call(obj.adata))
     history = get_history(scaled)
     assert history['defaults'].iloc[0]['target_sum'] == 10000.0  # stored value unchanged
@@ -376,16 +373,16 @@ def test_recorded_seurat_flavour_calls_render_the_port_and_keep_stored_values():
     assert 'Scanpy' not in body
     # An explicit route argument is stated; only route arguments left None follow the workflow.
     assert ('log1p-transformed with a native port of Seurat 6.0.1 LogNormalize '
-            "(scTidy normalize_log1p) with target_sum=10000 and flavor='seurat' [1].") in body
+            "(scTidy normalize_log1p) with target_sum=10000 and route='seurat' [1].") in body
     assert ('scaled per gene with a native port of Seurat 6.0.1 ScaleData (scTidy scale_data) '
-            "with zero_center=True, max_value=10, vars_to_regress=['pct'] and flavor='seurat' [1].") in body
+            "with zero_center=True, max_value=10, vars_to_regress=['pct'] and route='seurat' [1].") in body
     assert _cites_seurat(refs)
 
 
 def scale_data_call(adata):
     from sctidy.scanpy_workflow import scale_data
     adata.obs['pct'] = np.linspace(0.0, 1.0, adata.n_obs)
-    return scale_data(adata, source='layer:lognorm', flavor='seurat', max_value=10,
+    return scale_data(adata, source='layer:lognorm', route='seurat', max_value=10,
                       vars_to_regress=['pct'], allow_dense=True)
 
 
@@ -401,24 +398,24 @@ def test_parameter_values_render_as_python_literals(value, text):
 
 
 def test_rendered_parameters_use_one_literal_style():
-    body, _ = _one('scale_data', {'flavor': 'seurat', 'vars_to_regress': ['pct_mt'], 'max_value': 10},
+    body, _ = _one('scale_data', {'route': 'seurat', 'vars_to_regress': ['pct_mt'], 'max_value': 10},
                    {'zero_center': True})
-    assert "zero_center=True, max_value=10, vars_to_regress=['pct_mt'] and flavor='seurat'" in body
-    body, _ = _one('build_neighbors', {'method': 'seurat', 'dims': 30},
+    assert "zero_center=True, max_value=10, vars_to_regress=['pct_mt'] and route='seurat'" in body
+    body, _ = _one('build_neighbors', {'route': 'seurat', 'dims': 30},
                    {'prune_snn': 0.06666666666666667, 'n_neighbors': 20})
     assert 'dims=30, n_neighbors=20, prune_snn=0.0666667' in body
     # Route defaults recorded as None are stated with the value that ran.
-    body, _ = _one('build_neighbors', {'method': 'seurat', 'dims': 30, 'n_neighbors': 20},
+    body, _ = _one('build_neighbors', {'route': 'seurat', 'dims': 30, 'n_neighbors': 20},
                    {'prune_snn': None, 'random_seed': None})
-    assert "dims=30, n_neighbors=20, prune_snn=0.0666667 and method='seurat'" in body
-    body, _ = _one('find_clusters', {'method': 'seurat', 'resolutions': [0.5], 'random_seed': 1},
+    assert "dims=30, n_neighbors=20, prune_snn=0.0666667 and route='seurat'" in body
+    body, _ = _one('find_clusters', {'route': 'seurat', 'resolutions': [0.5], 'random_seed': 1},
                    {'cluster_method': None})
-    assert "cluster_method='louvain', resolutions=[0.5], random_seed=1 and method='seurat'" in body
-    body, _ = _one('find_clusters', {'method': 'scanpy'}, {'cluster_method': None, 'resolutions': None})
+    assert "cluster_method='louvain', resolutions=[0.5], random_seed=1 and route='seurat'" in body
+    body, _ = _one('find_clusters', {'route': 'scanpy'}, {'cluster_method': None, 'resolutions': None})
     assert "cluster_method='leiden', resolutions=1" in body
-    body, _ = _one('build_neighbors', {'method': 'scanpy', 'reduction': 'pca'},
+    body, _ = _one('build_neighbors', {'route': 'scanpy', 'reduction': 'pca'},
                    {'n_neighbors': None, 'random_seed': None})
-    assert "reduction='pca', n_neighbors=15, random_seed=0 and method='scanpy'" in body
+    assert "reduction='pca', n_neighbors=15, random_seed=0 and route='scanpy'" in body
     for token in ('true', 'false', 'null', '"'):
         assert token not in body
 
@@ -448,7 +445,7 @@ def test_scdblfinder_and_seurat_reference_strings():
         'doi:10.1038/s41587-023-01767-y')
     assert registry.SEURAT == ('seurat_hao2024',)  # one Seurat edition in the generated text
     text = registry.compose([{'function': 'run_scdblfinder', 'params': {}, 'versions': {}},
-                             {'function': 'find_clusters', 'params': {'method': 'seurat'},
+                             {'function': 'find_clusters', 'params': {'route': 'seurat'},
                               'versions': {}}])
     refs = text.split('\nReferences\n')[1]
     assert '[1] ' + registry.REFERENCES['scdblfinder'][0] + '.' in refs
@@ -488,7 +485,7 @@ def test_full_reference_strings(key):
 
 
 def test_seurat_steps_print_the_full_seurat_references():
-    _, refs = _one('find_clusters', {'method': 'seurat'})
+    _, refs = _one('find_clusters', {'route': 'seurat'})
     for i, key in enumerate(registry.SEURAT, 1):
         assert f'[{i}] {registry.REFERENCES[key][0]}.' in refs
 

@@ -28,7 +28,7 @@ qc = calculate_qc(annotated, source='X')
 # The test input is synthetic; natural-log1p scale is explicitly constructed.
 qc.adata.layers['log1p'] = qc.adata.X.astype(float).copy()
 qc.adata.layers['log1p'].data = np.log1p(qc.adata.layers['log1p'].data)
-markers = find_all_markers(qc, source='layer:log1p', groupby='cluster', method='scanpy',
+markers = find_all_markers(qc, source='layer:log1p', groupby='cluster', route='scanpy',
                            gene_symbol_column='gene_symbol', exclude_qc_genes=False)
 assert set(markers.gene_id) == set(ids[:2])
 table = prepare_dotplot(qc, source='layer:log1p', cell_type_column='cluster',

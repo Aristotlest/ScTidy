@@ -164,7 +164,7 @@ class HarmonyTests(unittest.TestCase):
             np.testing.assert_array_equal(x,y)
         for key in a.layers: np.testing.assert_array_equal(a.layers[key],b.layers[key])
         pd.testing.assert_frame_equal(a.obs,b.obs); pd.testing.assert_frame_equal(a.var,b.var)
-        b=build_neighbors(b, method='scanpy',reduction='pca_harmony',key_added='harmony_neighbors',n_neighbors=8)
+        b=build_neighbors(b, route='scanpy',reduction='pca_harmony',key_added='harmony_neighbors',n_neighbors=8)
         b=run_scanpy_umap(b,neighbors_key='harmony_neighbors',key_added='harmony_umap')
         graph=b.obsp['harmony_neighbors_connectivities'].copy(); umap=b.obsm['X_harmony_umap'].copy()
         b=run_harmony(b,batch_column='batch',n_clusters=3,max_iter_harmony=2,key_added='X_harmony_second')

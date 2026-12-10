@@ -124,7 +124,7 @@ def prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduct
     library; omission asserts that the caller already supplied one library.
     Cluster columns are ``<prefix><r>`` with the scTidy resolution token ``r``
     (``seurat_louvain_res_0_8`` -> 0.8; ``_api_utils.format_resolution``); other
-    suffixes are ignored. The default prefix matches ``find_clusters(method='seurat')``
+    suffixes are ignored. The default prefix matches ``find_clusters(route='seurat')``
     under the ``'sctidy'`` workflow (Leiden, ``leiden_method='igraph'``); pass
     ``'seurat_louvain_res_'`` for Louvain or imported Seurat clusters and
     ``'scanpy_leiden_res_'`` for the scanpy route.
@@ -135,7 +135,7 @@ def prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduct
         In-memory AnnData or ``sctidy_object``.
     prefix : default 'seurat_leiden_igraph_res_'
         Prefix of clustering columns ``<prefix><r>`` with a scTidy resolution token (default
-        matches ``find_clusters(method='seurat')`` under the ``'sctidy'`` workflow;
+        matches ``find_clusters(route='seurat')`` under the ``'sctidy'`` workflow;
         ``'seurat_louvain_res_'`` for Louvain or imported Seurat clusters, ``'scanpy_leiden_res_'``
         for the Scanpy route). At least two are required.
     reduction : default 'umap'

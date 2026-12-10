@@ -30,24 +30,28 @@ def test_route_only_calls_carry_the_route_name_and_are_listed():
         assert all(f'run_{route}_' in n for n in re.findall(r'`([a-z_]+)`', row))
 
 
-@pytest.mark.parametrize('module, function, parameter', [
-    ('scanpy_workflow', 'normalize_log1p', 'flavor'),
-    ('scanpy_workflow', 'select_highly_variable', 'flavor'),
-    ('scanpy_workflow', 'scale_data', 'flavor'),
-    ('dimensionality', 'build_neighbors', 'method'),
-    ('dimensionality', 'find_clusters', 'method'),
-    ('sc_markers', 'find_all_markers', 'method'),
-    ('sc_workflow', 'run_samples_clustering', 'method'),
+@pytest.mark.parametrize('module, function', [
+    ('scanpy_workflow', 'normalize_log1p'),
+    ('scanpy_workflow', 'select_highly_variable'),
+    ('scanpy_workflow', 'scale_data'),
+    ('sc_workflow', 'run_samples_integration'),
+    ('dimensionality', 'build_neighbors'),
+    ('dimensionality', 'find_clusters'),
+    ('sc_markers', 'find_all_markers'),
+    ('sc_workflow', 'run_samples_clustering'),
 ])
-def test_route_parameters_follow_the_workflow(module, function, parameter):
-    # None resolves from the object's workflow (sctidy._workflow); 'sctidy' takes the Seurat route.
+def test_route_parameters_follow_the_workflow(module, function):
+    # route=None resolves from the object's workflow (sctidy._workflow); 'sctidy' takes the Seurat route.
     import importlib
     from sctidy import _workflow
+    from sctidy.sc_tidy_dict import sctidy_dict
     from sctidy.sc_tidy_object import sctidy_object
-    assert _workflow.ROUTE_PARAMETER[function] == parameter
+    assert function in _workflow.ROUTED
     assert _workflow.WORKFLOWS[_workflow.DEFAULT_WORKFLOW]['route'] == 'seurat'
     for target in (getattr(importlib.import_module(f'sctidy.{module}'), function),
-                   getattr(sctidy_object, function, None)):
+                   getattr(sctidy_object, function, None), getattr(sctidy_dict, function, None)):
         if target is None:
             continue
-        assert inspect.signature(target).parameters[parameter].default is None, target
+        parameters = inspect.signature(target).parameters
+        assert parameters['route'].default is None, target
+        assert 'flavor' not in parameters and 'method' not in parameters, target

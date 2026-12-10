@@ -36,14 +36,14 @@ annotated = created.annotate_sc_features(species='human', from_type='SYMBOL')
 qc = annotated.calculate_qc(source='layer:counts')
 filtered = qc.filter_qc(method='fixed', thresholds={'nCount_RNA': (1, None)})
 normalized = filtered.normalize_log1p(source='layer:counts', set_x=False)
-hvg = normalized.select_highly_variable(source='layer:lognorm', flavor='scanpy', n_top_genes=18)
+hvg = normalized.select_highly_variable(source='layer:lognorm', route='scanpy', n_top_genes=18)
 pca = hvg.run_pca(source='layer:lognorm', mask_var='highly_variable', n_comps=5, random_seed=17)
-neighbors = pca.build_neighbors(method='scanpy', reduction='pca', n_neighbors=8, random_seed=17)
+neighbors = pca.build_neighbors(route='scanpy', reduction='pca', n_neighbors=8, random_seed=17)
 umap = neighbors.run_scanpy_umap(neighbors_key='neighbors', random_seed=17)
 # The module-level API accepts AnnData as well as sctidy_object.
-clustered = find_clusters(umap.adata, method='scanpy', resolutions=0.5, random_seed=17)
+clustered = find_clusters(umap.adata, route='scanpy', resolutions=0.5, random_seed=17)
 from sctidy.sc_markers import find_all_markers
-markers = find_all_markers(clustered, source='layer:lognorm', groupby='scanpy_leiden_res_0_5', method='scanpy',
+markers = find_all_markers(clustered, source='layer:lognorm', groupby='scanpy_leiden_res_0_5', route='scanpy',
                            sample_column='synthetic_library', random_seed=17,
                            gene_symbol_column='gene_symbol')
 

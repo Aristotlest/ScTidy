@@ -2324,8 +2324,8 @@
     "public": {
       "run_pca": "data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
       "run_scanpy_umap": "data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
-      "build_neighbors": "data, *, method=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
-      "find_clusters": "data, *, method=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False",
+      "build_neighbors": "data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+      "find_clusters": "data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False",
       "run_diffusion_map": "data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False"
     },
     "private": [
@@ -2402,8 +2402,8 @@
     "top_level_functions": {
       "run_pca": "run_pca(data, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)",
       "run_scanpy_umap": "run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)",
-      "build_neighbors": "build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)",
-      "find_clusters": "find_clusters(data, *, method=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)",
+      "build_neighbors": "build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False)",
+      "find_clusters": "find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)",
       "run_diffusion_map": "run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)"
     }
   },
@@ -5832,7 +5832,7 @@
   },
   "sc_markers": {
     "public": {
-      "find_all_markers": "data, *, source, groupby, method=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None",
+      "find_all_markers": "data, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None",
       "find_conserved_markers": "data, *, source, groupby, group, grouping_column, reference=None, test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01, min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None, random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0, gene_symbol_column=None",
       "filter_all_markers": "markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_ensembl=True, exclude_qc_genes=True, qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',), top_n=None",
       "score_markers": "data, *, source, groupby, features=None",
@@ -5908,7 +5908,7 @@
       ]
     },
     "top_level_functions": {
-      "find_all_markers": "find_all_markers(data, *, source, groupby, method=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)",
+      "find_all_markers": "find_all_markers(data, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)",
       "find_conserved_markers": "find_conserved_markers(data, *, source, groupby, group, grouping_column, reference=None, test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01, min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None, random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0, gene_symbol_column=None)",
       "filter_all_markers": "filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_ensembl=True, exclude_qc_genes=True, qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',), top_n=None)",
       "score_markers": "score_markers(data, *, source, groupby, features=None)",
@@ -7467,7 +7467,7 @@
           "get_workflow": "self",
           "run_seurat_umap": "self, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False",
           "rerun_umap": "self, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False",
-          "run_samples_integration": "self, *, source, flavor=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False"
+          "run_samples_integration": "self, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False"
         },
         "props": [
           "type"
@@ -7612,15 +7612,15 @@
           "get_history": "self",
           "tidy_records": "self, path=None, *, keys=None",
           "methods_text": "self",
-          "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor=None, overwrite=False, inplace=False",
+          "normalize_log1p": "self, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False",
           "mark_low_expression": "self, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-          "select_highly_variable": "self, *, source, flavor=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False",
-          "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor=None, vars_to_regress=None, overwrite=False, inplace=False",
+          "select_highly_variable": "self, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False",
+          "scale_data": "self, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False",
           "add_module_score": "self, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "score_cell_cycle": "self, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False",
           "run_pca": "self, *, source, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
-          "build_neighbors": "self, *, method=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
-          "find_clusters": "self, *, method=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False",
+          "build_neighbors": "self, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, random_seed=None, overwrite=False, inplace=False",
+          "find_clusters": "self, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False",
           "run_scanpy_umap": "self, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
           "run_seurat_umap": "self, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False",
           "rerun_umap": "self, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False",
@@ -7631,8 +7631,8 @@
           "plot_expression_violin": "self, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None",
           "summarize_expression": "self, *, source, features, groupby, groups=None, expression_threshold=0.0, missing_groups='error', statistics=None, sample_column=None, nonzero_only=False",
           "summarize_composition": "self, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas'",
-          "run_samples_clustering": "self, *, method=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False",
-          "find_all_markers": "self, *, source, groupby, method=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None",
+          "run_samples_clustering": "self, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False",
+          "find_all_markers": "self, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None",
           "run_nichenet": "self, *, source, groupby, receiver, condition_column, condition_oi, condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None, cache_dir=None, expression_pct=0.1, log2_fc_cutoff=0.25, regulation='DE', filter_top_ligands=True, top_n_ligands=30, top_n_targets=200, cutoff_visualization=0.33"
         },
         "props": [
@@ -7973,8 +7973,8 @@
     "public": {
       "set_workflow": "data, workflow, *, inplace=False",
       "get_workflow": "data",
-      "run_samples_integration": "data, *, source, flavor=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed",
-      "run_samples_clustering": "data, *, method=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False",
+      "run_samples_integration": "data, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed",
+      "run_samples_clustering": "data, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False",
       "rerun_umap": "data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False"
     },
     "private": [
@@ -8056,17 +8056,17 @@
     "top_level_functions": {
       "set_workflow": "set_workflow(data, workflow, *, inplace=False)",
       "get_workflow": "get_workflow(data)",
-      "run_samples_integration": "run_samples_integration(data, *, source, flavor=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed)",
-      "run_samples_clustering": "run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)",
+      "run_samples_integration": "run_samples_integration(data, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed)",
+      "run_samples_clustering": "run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)",
       "rerun_umap": "rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)"
     }
   },
   "scanpy_workflow": {
     "public": {
-      "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor=None, overwrite=False, inplace=False",
+      "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False",
       "mark_low_expression": "data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor=None, vars_to_regress=None, overwrite=False, inplace=False",
-      "select_highly_variable": "data, *, source, flavor=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False"
+      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False",
+      "select_highly_variable": "data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False"
     },
     "private": [
       "_bool",
@@ -8121,10 +8121,10 @@
       ]
     },
     "top_level_functions": {
-      "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, flavor=None, overwrite=False, inplace=False)",
+      "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False)",
       "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
-      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, flavor=None, vars_to_regress=None, overwrite=False, inplace=False)",
-      "select_highly_variable": "select_highly_variable(data, *, source, flavor=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)"
+      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False)",
+      "select_highly_variable": "select_highly_variable(data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)"
     }
   },
   "session_io": {

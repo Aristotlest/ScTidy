@@ -287,7 +287,7 @@ def test_scale_source_equal_to_recomputed_scale_is_identical():
     default = _run(a, method='cca')
     # A seurat-flavoured ScaleData layer without regression is exactly the internal recomputation.
     scaled = scale_data(a, source='layer:lognorm', layer='scaled', max_value=10, allow_dense=True,
-                        flavor='seurat', mask_var='highly_variable')
+                        route='seurat', mask_var='highly_variable')
     from_layer = _run(scaled, method='cca', features=hvgs, scale_source='layer:scaled')
     np.testing.assert_array_equal(from_layer.obsm['X_integrated_cca'],
                                   default.obsm['X_integrated_cca'])
@@ -301,7 +301,7 @@ def test_scale_source_regressed_values_change_the_anchors():
     a.obs['score'] = np.linspace(0., 1., a.n_obs) + 0.3 * np.arange(a.n_obs) % 2
     plain = _run(a, method='cca')
     scaled = scale_data(a, source='layer:lognorm', layer='scaled', max_value=10, allow_dense=True,
-                        flavor='seurat', mask_var='highly_variable', vars_to_regress=['score'])
+                        route='seurat', mask_var='highly_variable', vars_to_regress=['score'])
     regressed = _run(scaled, method='cca', scale_source='layer:scaled')
     assert np.isfinite(regressed.obsm['X_integrated_cca']).all()
     assert not np.array_equal(regressed.obsm['X_integrated_cca'], plain.obsm['X_integrated_cca'])

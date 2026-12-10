@@ -58,7 +58,7 @@ neighbours (`nn.method = "annoy"`). scTidy implements the declared exact mode:
 - `scale_source` (CCA only): CCAIntegration reads the user's `scale.data` layer, so
   when that layer was made with `ScaleData(vars.to.regress = ...)` the anchors use
   the regressed values. Pass those values as `scale_source` (for example the
-  `scale_data(flavor='seurat', vars_to_regress=..., mask_var='highly_variable')`
+  `scale_data(route='seurat', vars_to_regress=..., mask_var='highly_variable')`
   layer, `'layer:scaled'`). Every `features` entry must be present and finite;
   the values are used as given for all cells, followed by the same per-batch
   `CheckFeatures` zero-variance screen. A non-None `scale_source` with

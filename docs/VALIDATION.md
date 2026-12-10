@@ -114,7 +114,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | `FindAllMarkers(test.use = "t" / "LR")` and `FindConservedMarkers` (`meta.method = metap::minimump`) | Seurat 6.0.1, lmtest 0.9.40, metap 1.14 (R 4.6.2) | `tests/test_seurat_marker_tests_r_oracle.py` | genes, cluster labels, row order and rounded detection rates exact; p values, adjusted p values, minimump and fold changes rtol 1e-10 |
 | `scoreMarkers` port | scran 1.42.0, scuttle 1.24.0 (R 4.6.2; fixture regenerated 2026-11-30, values identical to the scran 1.34.0 fixture) | `tests/test_score_markers_oracle.py` | rtol 1e-12 |
 | HVG (`vst`) | Seurat 6.0.1 | `tests/test_seurat_vst_oracle.py` | rtol 1e-9 |
-| `LogNormalize` (`normalize_log1p(flavor='seurat')`) | Seurat 6.0.1 | `tests/test_seurat_lognorm_hvg_consensus.py` | bitwise |
+| `LogNormalize` (`normalize_log1p(route='seurat')`) | Seurat 6.0.1 | `tests/test_seurat_lognorm_hvg_consensus.py` | bitwise |
 | HVG split-layer consensus (`select_highly_variable(batch_combine='seurat')`) | Seurat 6.0.1, SeuratObject 5.4.0 | `tests/test_seurat_lognorm_hvg_consensus.py` | consensus set exact; order: at least 180 of the 200 positions as in Seurat (features with exactly tied variance are ordered by last-bit rounding) |
 | `ScaleData` | Seurat 6.0.1 | `tests/test_scale_data_seurat.py` | atol 1e-10 |
 | Cell-cycle scoring | Seurat 6.0.1 | `tests/test_sc_cell_cycle_oracle.py` | atol 1e-12 |

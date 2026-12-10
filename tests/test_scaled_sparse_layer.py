@@ -56,10 +56,10 @@ def _adata(n=240, p=150, n_hvg=50, seed=0):
     return a
 
 
-SCALE_CASES = [dict(flavor='scanpy', max_value=None), dict(flavor='scanpy', max_value=2.5),
-               dict(flavor='seurat', max_value=10.0), dict(flavor='seurat', max_value=10.0,
+SCALE_CASES = [dict(route='scanpy', max_value=None), dict(route='scanpy', max_value=2.5),
+               dict(route='seurat', max_value=10.0), dict(route='seurat', max_value=10.0,
                                                            vars_to_regress=['pct_mt', 'sample']),
-               dict(flavor='seurat', max_value=None, zero_center=False)]
+               dict(route='seurat', max_value=None, zero_center=False)]
 
 
 @pytest.mark.parametrize('dense_source', [False, True])
@@ -92,7 +92,7 @@ def test_masked_scale_layer_is_csr_with_dense_bits(case, dense_source):
 
 def test_unmasked_scale_layer_stays_dense():
     a = _adata()
-    out = scale_data(a, source='layer:lognorm', allow_dense=True, flavor='seurat', max_value=10)
+    out = scale_data(a, source='layer:lognorm', allow_dense=True, route='seurat', max_value=10)
     layer = out.layers['scaled']
     assert isinstance(layer, np.ndarray) and layer.flags['C_CONTIGUOUS']
     config = out.uns['sctidy']['scanpy_workflow']['scale_data']
@@ -137,7 +137,7 @@ def test_csr_selected_keeps_negative_zero_and_detector_rejects_other_sparse():
 def scaled_pair():
     a = _adata()
     sparse_out = scale_data(a, source='layer:lognorm', mask_var='highly_variable', allow_dense=True,
-                            flavor='seurat', vars_to_regress=['pct_mt'], max_value=10)
+                            route='seurat', vars_to_regress=['pct_mt'], max_value=10)
     dense_out = sparse_out.copy()
     dense_out.layers['scaled'] = sparse_out.layers['scaled'].toarray()
     return sparse_out, dense_out
@@ -212,7 +212,7 @@ def test_negative_zero_from_dense_source_survives_csr_layer():
     x = a.layers['lognorm'].toarray()
     x[x == 0] = -0.0
     a.layers['lognorm'] = x
-    kw = dict(source='layer:lognorm', allow_dense=True, flavor='seurat', zero_center=False)
+    kw = dict(source='layer:lognorm', allow_dense=True, route='seurat', zero_center=False)
     mask = a.var['highly_variable'].to_numpy()
     out = scale_data(a, mask_var='highly_variable', **kw)
     layer = out.layers['scaled']

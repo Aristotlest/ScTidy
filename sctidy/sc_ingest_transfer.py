@@ -61,7 +61,7 @@ def _reference_view(a, label, neighbors_key, methods):
     """
     if neighbors_key not in a.uns or 'params' not in a.uns[neighbors_key]:
         raise ValueError(f'reference has no neighbors graph uns[{neighbors_key!r}]; '
-                         "run build_neighbors(method='scanpy', reduction='pca') on it")
+                         "run build_neighbors(route='scanpy', reduction='pca') on it")
     native = a.uns[neighbors_key]
     params = dict(native['params'])
     if params.get('use_rep', 'X_pca') != 'X_pca':
@@ -113,7 +113,7 @@ def run_scanpy_label_transfer(reference, reference_label_column, query, *, query
     ----------
     reference : required
         Reference AnnData or ``sctidy_object`` with ``run_pca`` output (``obsm['X_pca']``,
-        ``varm['PCs']``, ``uns['pca']``), a graph from ``build_neighbors(method='scanpy',
+        ``varm['PCs']``, ``uns['pca']``), a graph from ``build_neighbors(route='scanpy',
         reduction='pca')`` and, for ``'umap'``, ``run_scanpy_umap`` output.
     reference_label_column : required
         Reference ``obs`` column with labels (non-blank strings or integers).

@@ -166,7 +166,7 @@ def build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_s
         Cells with a scTidy/Scanpy neighbours result.
     neighbors_key : str
         ``uns`` key of the neighbours result (e.g. 'neighbors' from
-        ``build_neighbors(method='scanpy')``); its distance and connectivity graphs are used.
+        ``build_neighbors(route='scanpy')``); its distance and connectivity graphs are used.
     reduction : str or None
         Reduction used for refinement ('pca' reads ``obsm['X_pca']``). None
         uses the reduction recorded in the neighbours parameters

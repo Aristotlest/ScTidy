@@ -1,13 +1,13 @@
 """Seurat-compatible SNN graph and Louvain/SLM clustering (FindNeighbors / FindClusters).
 
-``_build_snn_graph`` (public as ``dimensionality.build_neighbors(method='seurat')``)
+``_build_snn_graph`` (public as ``dimensionality.build_neighbors(route='seurat')``)
 mirrors Seurat ``FindNeighbors`` on an embedding: k nearest
 neighbours (self included), shared-neighbour weights ``v / (2k - v)`` and
 pruning of weights below ``prune_snn`` (``ComputeSNN``). Neighbours are found
 exactly (Euclidean); Seurat's default ``nn.method='annoy'`` is approximate, so
 graphs agree with Seurat ``nn.method='rann'`` and only approximately with annoy.
 
-``_find_snn_clusters`` (public as ``dimensionality.find_clusters(method='seurat')``)
+``_find_snn_clusters`` (public as ``dimensionality.find_clusters(route='seurat')``)
 mirrors Seurat ``FindClusters`` for algorithms 1
 (Louvain), 2 (Louvain with multilevel refinement) and 3 (SLM): an exact port of
 Seurat's C++ ModularityOptimizer (Java ``Random`` stream, visiting order, tie
@@ -123,7 +123,7 @@ def _build_snn_graph(data, *, reduction, n_dims=None, k_param=20, prune_snn=1 / 
     Examples
     --------
     >>> from sctidy.dimensionality import build_neighbors
-    >>> adata = build_neighbors(adata, method='seurat', reduction='pca', dims=30, n_neighbors=20)
+    >>> adata = build_neighbors(adata, route='seurat', reduction='pca', dims=30, n_neighbors=20)
     """
     _bool(overwrite, 'overwrite')
     adata, wrapped = _object(data, inplace)
@@ -254,7 +254,7 @@ def _find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
     Examples
     --------
     >>> from sctidy.dimensionality import find_clusters
-    >>> adata = find_clusters(adata, method='seurat', resolutions=[0.5, 0.8], cluster_method='louvain')
+    >>> adata = find_clusters(adata, route='seurat', resolutions=[0.5, 0.8], cluster_method='louvain')
     """
     _bool(overwrite, 'overwrite')
     _bool(group_singletons, 'group_singletons')
@@ -307,7 +307,7 @@ def _find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
             hint = (f'; pass cluster_prefix={graph_type!r} to mark the columns '
                     f'(-> {cluster_column("seurat", name, values[0], prefix=graph_type)})')
         warnings.warn(f'find_clusters: graph_key {graph_key!r} has graph type {graph_type!r}, not '
-                      f"the SNN graph recorded by build_neighbors(method='seurat'); it is "
+                      f"the SNN graph recorded by build_neighbors(route='seurat'); it is "
                       f'clustered as given{hint}.',
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     igraph_leiden = algorithm == 4 and leiden_method == 'igraph'

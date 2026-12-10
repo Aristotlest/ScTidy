@@ -1,10 +1,10 @@
 # Sample integration and clustering workflow
 
 `sctidy.sc_workflow` provides two one-call wrappers: `run_samples_integration`, whose
-`flavor='seurat'` route mirrors the R helper `run_seurat_integration()` (`run_seurat_integration.R`,
-Seurat 6.0.1) and whose `flavor='scanpy'` route uses the Scanpy preprocessing defaults, and `run_samples_clustering`, whose
-`method='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
-`method='scanpy'` route is the one-step scanpy route (private `sc_clustering._run_clustering`). Each wrapper only calls existing public scTidy functions with fixed
+`route='seurat'` route mirrors the R helper `run_seurat_integration()` (`run_seurat_integration.R`,
+Seurat 6.0.1) and whose `route='scanpy'` route uses the Scanpy preprocessing defaults, and `run_samples_clustering`, whose
+`route='seurat'` route mirrors `run_seurat_clustering()` (`run_seurat_clustering.R`) and whose
+`route='scanpy'` route is the one-step scanpy route (private `sc_clustering._run_clustering`). Each wrapper only calls existing public scTidy functions with fixed
 arguments; no step is reimplemented, so the numerical behaviour and validation status of every step is
 that of the underlying function (see [VALIDATION.md](VALIDATION.md)). The wrappers themselves have not
 been compared end to end with the R scripts.
@@ -21,7 +21,7 @@ cleaned = remove_doublets_scdblfinder({'s1': a1, 's2': a2})   # sctidy_dict
 adata = run_samples_integration(cleaned, source='layer:counts')
 adata = run_samples_clustering(adata, reduction='pca_harmony', dims=30, default_resolution=0.5)
 # Scanpy route: scanpy neighbours, Leiden and UMAP
-adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resolution=0.5)
+adata = run_samples_clustering(adata, route='scanpy', dims=30, default_resolution=0.5)
 ```
 
 ## `run_samples_integration`
@@ -30,11 +30,11 @@ adata = run_samples_clustering(adata, method='scanpy', dims=30, default_resoluti
 |---|---|---|
 | merge | `merge(add.cell.ids = names)` | mapping input is concatenated; cell names become `<sample>_<cell>` with more than one sample; the key is written to `batch_column` |
 | `pct_mt` (only if absent) | `PercentageFeatureSet(pattern = mitochondrial_pattern)` | 100 x matched / total counts of `source` (Python `re.search`; NaN at zero totals) |
-| normalisation | `NormalizeData` | `normalize_log1p(flavor='seurat', target_sum=1e4)` into `layers['lognorm']` |
-| variable features | `FindVariableFeatures('vst', nfeatures)` on split layers | `select_highly_variable(flavor='seurat', n_top_genes=variable_feature_count)` on counts; with several batches `batch_column` and `batch_combine='seurat'` (split-layer consensus) |
+| normalisation | `NormalizeData` | `normalize_log1p(route='seurat', target_sum=1e4)` into `layers['lognorm']` |
+| variable features | `FindVariableFeatures('vst', nfeatures)` on split layers | `select_highly_variable(route='seurat', n_top_genes=variable_feature_count)` on counts; with several batches `batch_column` and `batch_combine='seurat'` (split-layer consensus) |
 | exclusion | `setdiff(VariableFeatures, exclude_genes)` | genes in `exclude_genes` are unmarked in `var['highly_variable']` |
 | cell cycle (off by default) | `CellCycleScoring` with `cc.genes.updated.2019` | `score_cell_cycle(source='layer:lognorm')` split by batch when there are several; fewer than 5 matched S or G2M genes warn and skip; `S_Score`, `G2M_Score` are added to the regression |
-| scaling | `ScaleData(vars.to.regress, features = VariableFeatures)` | `scale_data(flavor='seurat', vars_to_regress=..., mask_var='highly_variable', max_value=10)` into `layers['scaled']`; missing regression variables warn and are dropped |
+| scaling | `ScaleData(vars.to.regress, features = VariableFeatures)` | `scale_data(route='seurat', vars_to_regress=..., mask_var='highly_variable', max_value=10)` into `layers['scaled']`; missing regression variables warn and are dropped |
 | PCA | `RunPCA(npcs = min(50, n_cells - 1, n_hvg - 1), seed.use)` | `run_pca(source='layer:scaled', mask_var='highly_variable', n_comps=...)` |
 | Harmony | `IntegrateLayers(HarmonyIntegration, lambda)` | `run_harmony(backend='harmony_r', lamb=harmony_lambda, max_iter_kmeans=20, epsilon_cluster=1e-5, epsilon_harmony=1e-2)` into `obsm['X_pca_harmony']` |
 | single batch | warning, `harmony` copied from `pca` | warning, `obsm['X_pca_harmony']` is a copy of `obsm['X_pca']` |
@@ -52,19 +52,19 @@ Differences from the R script:
   `run_doublet_detection`, `min_cells_for_doublet` and `scdblfinder_arguments` raise `TypeError`.
 - Nothing is saved and no plots are drawn.
 
-### `flavor='scanpy'`
+### `route='scanpy'`
 
-The table above is the Seurat route (`flavor='seurat'`, Seurat 6.0.1). `flavor='scanpy'` swaps three
+The table above is the Seurat route (`route='seurat'`, Seurat 6.0.1). `route='scanpy'` swaps three
 steps for the Scanpy defaults and keeps the rest (merge, `pct_mt`, exclusion, PCA, Harmony):
 
-| Step | `flavor='scanpy'` |
+| Step | `route='scanpy'` |
 |---|---|
-| normalisation | `normalize_log1p(flavor='scanpy', target_sum=1e4)`: Scanpy `normalize_total` + `log1p` |
-| variable features | `select_highly_variable(flavor='scanpy')` on `layer:lognorm` (Scanpy's dispersion rule); with several batches Scanpy's per-batch rule (`batch_combine='scanpy'`) |
-| scaling | `scale_data(flavor='scanpy', max_value=10)`: Scanpy `scale`, no regression |
+| normalisation | `normalize_log1p(route='scanpy', target_sum=1e4)`: Scanpy `normalize_total` + `log1p` |
+| variable features | `select_highly_variable(route='scanpy')` on `layer:lognorm` (Scanpy's dispersion rule); with several batches Scanpy's per-batch rule (`batch_combine='scanpy'`) |
+| scaling | `scale_data(route='scanpy', max_value=10)`: Scanpy `scale`, no regression |
 
 `regress_variables` then defaults to none, and regression variables or `run_cell_cycle=True` with
-`flavor='scanpy'` raise. `flavor=None` (default) follows the workflow (`set_workflow`; for a sample
+`route='scanpy'` raise. `route=None` (default) follows the workflow (`set_workflow`; for a sample
 mapping, the workflow its samples share), so one profile choice routes the whole chain:
 
 ```python
@@ -88,10 +88,10 @@ Harmony is the same R harmony port on both routes (Scanpy itself has no Harmony 
 The Python name was `run_seurat_clustering` up to scTidy 0.3.3; it was renamed (2026-12-08) when
 the Scanpy route was added, and the old name was removed.
 
-### `method='seurat'` (default)
+### `route='seurat'` (default)
 
-`build_neighbors(method='seurat', reduction, dims, n_neighbors=min(20, n_cells - 1))`,
-`find_clusters(method='seurat', random_seed)` over every resolution and `run_seurat_umap(n_neighbors=min(30, n_cells - 1),
+`build_neighbors(route='seurat', reduction, dims, n_neighbors=min(20, n_cells - 1))`,
+`find_clusters(route='seurat', random_seed)` over every resolution and `run_seurat_umap(n_neighbors=min(30, n_cells - 1),
 min_dist=umap_min_dist, random_seed)`. Dimensions beyond the reduction width are dropped with a warning
 and fewer than two remaining raise, as in R. The resolution grid is built from
 `resolution_start`/`resolution_end`/`resolution_step` exactly like the R script (rounded to 12 digits);
@@ -103,7 +103,7 @@ the R script), `'louvain_mlr'` (2), `'slm'` (3) or `'leiden'` (4, Seurat `RunLei
 `'leidenbase'`, Seurat's own default, which needs leidenalg). `method`, `cluster_method` and
 `leiden_method` left `None` follow the workflow profile (`set_workflow`): `'sctidy'` (default) runs
 Leiden with `leiden_method='igraph'`, `'seurat_default'` runs Louvain as the R script does, and
-`'scanpy_default'` takes the scanpy route. Label columns use the `find_clusters(method='seurat')` names
+`'scanpy_default'` takes the scanpy route. Label columns use the `find_clusters(route='seurat')` names
 `[<cluster_prefix>_]seurat_<cluster_method>_res_<r>` (e.g. `seurat_leiden_igraph_res_0_5`) rather than R
 `RNA_snn_res.0.5`. AnnData has no Seurat `Idents`; the active
 identity is stored as the scTidy default (`uns['sctidy']['defaults']['idents']`, see
@@ -113,7 +113,7 @@ identity is stored as the scTidy default (`uns['sctidy']['defaults']['idents']`,
 The kNN search is exact (Seurat `nn.method = 'rann'`); UMAP coordinates are computed with umap-learn
 and are not bitwise uwot output.
 
-### `method='scanpy'`
+### `route='scanpy'`
 
 The private `sc_clustering._run_clustering` on the leading `dims` columns of the same reduction (`n_pcs=dims`
 after the same width check): scanpy neighbours (`n_neighbors`, default `min(15, n_cells - 1)`) in
@@ -127,8 +127,8 @@ result equals a direct `_run_clustering` call with the same arguments (tested). 
 `random_seed=42`, and the active identity is set as in the Seurat route (last resolution or
 `default_resolution`) without an extra identity column. `run_clustering` was public until
 2026-12-09; for other graph or UMAP keys call `build_neighbors`, `find_clusters` (both
-`method='scanpy'`) and `run_scanpy_umap` directly. `n_neighbors` and `spread` apply to this
-route only and raise with `method='seurat'`; `cluster_method` names valid for one route only raise
+`route='scanpy'`) and `run_scanpy_umap` directly. `n_neighbors` and `spread` apply to this
+route only and raise with `route='seurat'`; `cluster_method` names valid for one route only raise
 on the other route.
 
 ## Another UMAP layout without reclustering

@@ -29,7 +29,7 @@ class ZeroDistanceGraphTests(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
             graph = self.dim.build_neighbors(
-                source, method='scanpy', reduction='rep', n_neighbors=3, inplace=False)
+                source, route='scanpy', reduction='rep', n_neighbors=3, inplace=False)
         self.assertIsNot(graph, source)
         self.assertEqual(pickle.dumps(source), before)
         self.assertFalse(self.np.any(graph.obsp['distances'].data != 0))

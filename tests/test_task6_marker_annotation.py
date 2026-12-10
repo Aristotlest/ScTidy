@@ -65,11 +65,11 @@ class Task6Tests(unittest.TestCase):
 
     def test_real_markers_symbol_ids_source_seed(self):
         a=fixture(); a.layers['reversed']=a.X[:,[1,0,2,3]].copy()
-        opts=dict(groupby='cluster',method='scanpy',sample_column='sample',gene_symbol_column='symbol',exclude_ensembl=False)
+        opts=dict(groupby='cluster',route='scanpy',sample_column='sample',gene_symbol_column='symbol',exclude_ensembl=False)
         t=find_all_markers(a,source='X',**opts)
         self.assertEqual(set(t.gene_id),{'idT','idB'})
         self.assertEqual(t.attrs['random_state'],42)
-        self.assertEqual(t.attrs['method'],'scanpy')
+        self.assertEqual(t.attrs['route'],'scanpy')
         self.assertTrue((t.n_samples_group==2).all())
         self.assertEqual(t.loc[t.cluster=='A','gene_id'].tolist(),['idT'])
         reverse=find_all_markers(a,source='layer:reversed',**opts)
@@ -81,9 +81,9 @@ class Task6Tests(unittest.TestCase):
             self.assertEqual(one.attrs['random_state'],seed)
             self.assertTrue((one.n_cells_group==6).all())
         self.assertEqual(a.var.loc['idDup','symbol'],'T')
-        with self.assertRaises(ValueError): find_all_markers(a[:2].copy(),source='X',groupby='cluster',method='scanpy')
-        with self.assertRaises(ValueError): find_all_markers(a,source='X',groupby='cluster',method='scanpy',groups=[])
-        with self.assertRaises(ValueError): find_all_markers(a,source='X',groupby='cluster',method='scanpy',final_min_log2_fc=100)
+        with self.assertRaises(ValueError): find_all_markers(a[:2].copy(),source='X',groupby='cluster',route='scanpy')
+        with self.assertRaises(ValueError): find_all_markers(a,source='X',groupby='cluster',route='scanpy',groups=[])
+        with self.assertRaises(ValueError): find_all_markers(a,source='X',groupby='cluster',route='scanpy',final_min_log2_fc=100)
 
     def test_annotation_copy_na_identity_atomicity(self):
         a=fixture(); a.obs.loc['c0','cluster']=None
@@ -121,7 +121,7 @@ class BackendAndSymbolTests(unittest.TestCase):
         a=fixture()
         a.var['symbol']=['MT-TEST','B','T','T']
         with patch.object(sc.tl, 'rank_genes_groups', wraps=sc.tl.rank_genes_groups) as real:
-            t=find_all_markers(a,source='X',groupby='cluster',method='scanpy',gene_symbol_column='symbol',random_seed=17)
+            t=find_all_markers(a,source='X',groupby='cluster',route='scanpy',gene_symbol_column='symbol',random_seed=17)
         self.assertEqual(real.call_args.kwargs['random_state'],17)
         self.assertNotIn('idT',set(t.gene_id))
         self.assertIn('idB',set(t.gene_id))
@@ -130,7 +130,7 @@ class BackendAndSymbolTests(unittest.TestCase):
         t=summarize_expression(a,source='X',features=['idT','idDup'],groupby='cluster')
         self.assertEqual(t.loc[(t.group=='A') & (t.feature=='idDup'),'mean'].iloc[0],0.25)
         self.assertEqual(t.loc[(t.group=='A') & (t.feature=='idT'),'mean'].iloc[0],3)
-        markers=find_all_markers(a,source='X',groupby='cluster',method='scanpy',exclude_qc_genes=False)
+        markers=find_all_markers(a,source='X',groupby='cluster',route='scanpy',exclude_qc_genes=False)
         row=markers.loc[(markers.cluster=='A') & (markers.gene_id=='idT')].iloc[0]
         expected=np.log2((np.expm1(3.)+1e-9)/(np.expm1(0.)+1e-9))
         self.assertAlmostEqual(row.avg_log2_fc,expected,places=4)

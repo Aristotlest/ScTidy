@@ -54,8 +54,8 @@ def _manual(a, *, multi, cell_cycle=False, regress=('pct_mt',), seed=42):
     from sctidy.scanpy_workflow import normalize_log1p, scale_data, select_highly_variable
     b = a.copy()
     b.obs['pct_mt'] = _pct_mt(b)
-    b = normalize_log1p(b, source='layer:counts', target_sum=10000.0, layer='lognorm', flavor='seurat')
-    b = select_highly_variable(b, source='layer:counts', flavor='seurat', n_top_genes=FEATURES,
+    b = normalize_log1p(b, source='layer:counts', target_sum=10000.0, layer='lognorm', route='seurat')
+    b = select_highly_variable(b, source='layer:counts', route='seurat', n_top_genes=FEATURES,
                                batch_column='sample_id' if multi else None,
                                batch_combine='seurat' if multi else 'scanpy')
     regress = list(regress)
@@ -67,7 +67,7 @@ def _manual(a, *, multi, cell_cycle=False, regress=('pct_mt',), seed=42):
         regress += ['S_Score', 'G2M_Score']
     n_comps = min(50, b.n_obs - 1, int(b.var['highly_variable'].sum()) - 1)
     b = scale_data(b, source='layer:lognorm', layer='scaled', max_value=10, mask_var='highly_variable',
-                   allow_dense=True, flavor='seurat', vars_to_regress=regress or None)
+                   allow_dense=True, route='seurat', vars_to_regress=regress or None)
     b = run_pca(b, source='layer:scaled', n_comps=n_comps, mask_var='highly_variable', random_seed=seed)
     if multi:
         b = run_harmony(b, batch_column='sample_id', reduction='pca', key_added='X_pca_harmony',
@@ -145,8 +145,8 @@ def test_clustering_equals_building_blocks_and_records():
     with pytest.warns(UserWarning, match='beyond the available 50'):
         got = _quiet_clustering(integrated, dims=60, resolutions=[0.4, 0.9], random_seed=7)
     n = integrated.n_obs
-    b = build_neighbors(integrated, method='seurat', reduction='pca_harmony', dims=50, n_neighbors=min(20, n - 1))
-    b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.4, 0.9], random_seed=7)
+    b = build_neighbors(integrated, route='seurat', reduction='pca_harmony', dims=50, n_neighbors=min(20, n - 1))
+    b = find_clusters(b, route='seurat', graph_key='snn', resolutions=[0.4, 0.9], random_seed=7)
     b = _quiet(run_seurat_umap, b, reduction='pca_harmony', dims=50, n_neighbors=min(30, n - 1),
                min_dist=0.3, random_seed=7)
     assert (got.obsp['snn'] != b.obsp['snn']).nnz == 0
@@ -154,7 +154,7 @@ def test_clustering_equals_building_blocks_and_records():
         pd.testing.assert_series_equal(got.obs[column], b.obs[column])
     np.testing.assert_array_equal(got.obsm['X_umap'], b.obsm['X_umap'])
     record = got.uns['sctidy']['workflows']['run_samples_clustering']
-    assert record['method'] == 'seurat' and record['n_dims'] == 50 and record['dims_requested'] == 60
+    assert record['route'] == 'seurat' and record['n_dims'] == 50 and record['dims_requested'] == 60
     assert record['idents'] == 'seurat_leiden_igraph_res_0_9' and record['default_column'] == 'unset'
 
 
@@ -353,15 +353,15 @@ def test_mapping_merge_takes_the_union_of_genes_like_seurat():
     (dict(umap_min_dist=0), 'umap_min_dist'),
     (dict(cluster_prefix='a b'), 'cluster_prefix'),
     (dict(reduction='X_pca'), 'reduction'),
-    (dict(method='harmony'), 'method'),
-    (dict(method='Seurat'), 'method'),
-    (dict(n_neighbors=10), "method='scanpy' only"),
-    (dict(n_neighbors=10, spread=1.0), "n_neighbors, spread apply to method='scanpy'"),
-    (dict(cluster_method='leiden_leidenalg'), "method='seurat' cluster_method must be one of"),
-    (dict(cluster_method=1), "method='seurat' cluster_method"),
-    (dict(method='scanpy', cluster_method='slm'), "method='scanpy' cluster_method must be one of"),
-    (dict(method='scanpy', n_neighbors=1), 'n_neighbors'),
-    (dict(method='scanpy', umap_min_dist=2.0), 'min_dist'),
+    (dict(route='harmony'), 'route'),
+    (dict(route='Seurat'), 'route'),
+    (dict(n_neighbors=10), "route='scanpy' only"),
+    (dict(n_neighbors=10, spread=1.0), "n_neighbors, spread apply to route='scanpy'"),
+    (dict(cluster_method='leiden_leidenalg'), "route='seurat' cluster_method must be one of"),
+    (dict(cluster_method=1), "route='seurat' cluster_method"),
+    (dict(route='scanpy', cluster_method='slm'), "route='scanpy' cluster_method must be one of"),
+    (dict(route='scanpy', n_neighbors=1), 'n_neighbors'),
+    (dict(route='scanpy', umap_min_dist=2.0), 'min_dist'),
 ])
 def test_clustering_validation(kwargs, match):
     a = _adata(('s1',), per=30)
@@ -404,7 +404,7 @@ def test_removed_doublet_arguments_point_to_remove_doublets_scdblfinder(old):
         run_samples_integration(_adata(('s1',), per=30), source='layer:counts', bogus=1)
 
 
-# --------------------------------------------------------------------------- method='scanpy'
+# --------------------------------------------------------------------------- route='scanpy'
 def _scanpy_input(per=60):
     a = _adata(('s1', 's2'), per=per)
     a.obsm['X_pca_harmony'] = np.random.default_rng(3).normal(size=(a.n_obs, 12))
@@ -415,7 +415,7 @@ def test_scanpy_route_equals_run_clustering_and_records():
     from sctidy.sc_clustering import _run_clustering as run_clustering
     a = _scanpy_input()
     before = a.copy()
-    got = _quiet_clustering(a, method='scanpy', dims=10, resolutions=[0.3, 0.8],
+    got = _quiet_clustering(a, route='scanpy', dims=10, resolutions=[0.3, 0.8],
                             default_resolution=0.3)
     ref = _quiet(run_clustering, a, reduction='pca_harmony', resolutions=[0.3, 0.8], n_pcs=10,
                  n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=42)
@@ -425,7 +425,7 @@ def test_scanpy_route_equals_run_clustering_and_records():
     assert (got.obsp['connectivities'] != ref.obsp['connectivities']).nnz == 0
     assert got.uns['sctidy']['defaults']['idents'] == 'scanpy_leiden_res_0_3'
     record = got.uns['sctidy']['workflows']['run_samples_clustering']
-    assert record['method'] == 'scanpy' and record['algorithm'] == 'leiden'
+    assert record['route'] == 'scanpy' and record['algorithm'] == 'leiden'
     assert record['random_seed'] == 42 and record['n_dims'] == 10 and record['n_neighbors'] == 15
     assert record['umap_min_dist'] == 0.5 and record['idents'] == 'scanpy_leiden_res_0_3'
     assert 'X_umap' not in a.obsm and 'sctidy' not in a.uns          # input untouched
@@ -435,14 +435,14 @@ def test_scanpy_route_equals_run_clustering_and_records():
 def test_scanpy_route_louvain_prefix_wrapper_inplace_and_rerun():
     a = _scanpy_input(per=40)
     obj = sctidy_object(a, validate=False)
-    out = _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
+    out = _quiet_clustering(obj, route='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
                             cluster_prefix='harmony', inplace=True)
     assert out is obj and 'harmony_scanpy_louvain_res_0_5' in obj.obs
     assert obj.uns['sctidy']['defaults']['idents'] == 'harmony_scanpy_louvain_res_0_5'
     with pytest.raises(ValueError):
-        _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
+        _quiet_clustering(obj, route='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
                           cluster_prefix='harmony')
-    again = _quiet_clustering(obj, method='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
+    again = _quiet_clustering(obj, route='scanpy', dims=8, resolutions=[0.5], cluster_method='louvain',
                               cluster_prefix='harmony', overwrite=True)
     pd.testing.assert_series_equal(again.obs['harmony_scanpy_louvain_res_0_5'],
                                    obj.obs['harmony_scanpy_louvain_res_0_5'])
@@ -453,12 +453,12 @@ def test_scanpy_route_dims_warning_and_methods_text():
     from sctidy.history import get_history, methods_text
     a = _scanpy_input(per=40)
     with pytest.warns(UserWarning, match='beyond the available 12'):
-        got = _quiet_clustering(a, method='scanpy', dims=30, resolutions=[0.5])
+        got = _quiet_clustering(a, route='scanpy', dims=30, resolutions=[0.5])
     assert got.uns['sctidy']['workflows']['run_samples_clustering']['n_dims'] == 12
     assert list(get_history(got)['function']) == ['run_samples_clustering']
     text = methods_text(got)
     assert 'Scanpy k-nearest-neighbour graph with the Leiden algorithm' in text
-    assert "method='scanpy'" in text and 'scTidy run_samples_clustering' in text
+    assert "route='scanpy'" in text and 'scTidy run_samples_clustering' in text
     seurat = _quiet_clustering(a, dims=10, resolutions=[0.5])
     assert 'ports of Seurat FindNeighbors' in methods_text(seurat)
 
@@ -474,8 +474,8 @@ def test_seurat_route_cluster_methods_equal_find_clusters(cluster_method, algori
     a = _scanpy_input(per=40)
     got = _quiet_clustering(a, dims=10, resolutions=[0.5, 1.0], random_seed=7,
                             cluster_method=cluster_method, leiden_method=leiden_method)
-    b = build_neighbors(a, method='seurat', reduction='pca_harmony', dims=10, n_neighbors=min(20, a.n_obs - 1))
-    b = find_clusters(b, method='seurat', graph_key='snn', resolutions=[0.5, 1.0],
+    b = build_neighbors(a, route='seurat', reduction='pca_harmony', dims=10, n_neighbors=min(20, a.n_obs - 1))
+    b = find_clusters(b, route='seurat', graph_key='snn', resolutions=[0.5, 1.0],
                       cluster_method=cluster_method, leiden_method=leiden_method, random_seed=7)
     token = 'leiden_igraph' if cluster_method == 'leiden' and leiden_method is None else cluster_method
     columns = [f'seurat_{token}_res_0_5', f'seurat_{token}_res_1_0']
@@ -503,7 +503,7 @@ def test_scanpy_route_scanpy_default_flavors(cluster_method, backend):
     from sctidy.history import methods_text
     from sctidy.sc_clustering import _run_clustering as run_clustering
     a = _scanpy_input(per=40)
-    got = _quiet_clustering(a, method='scanpy', dims=10, resolutions=[0.5, 1.0],
+    got = _quiet_clustering(a, route='scanpy', dims=10, resolutions=[0.5, 1.0],
                             cluster_method=cluster_method)
     ref = _quiet(run_clustering, a, reduction='pca_harmony', resolutions=[0.5, 1.0], n_pcs=10,
                  n_neighbors=15, min_dist=0.5, spread=1.0, random_seed=42,
@@ -532,6 +532,6 @@ def test_leiden_method_argument_checks():
     with pytest.raises(ValueError, match='leiden_method must be'):
         run_samples_clustering(a, dims=10, resolutions=[0.5], cluster_method='leiden',
                                leiden_method='walktrap')
-    with pytest.raises(ValueError, match="method='seurat' only"):
-        run_samples_clustering(a, method='scanpy', dims=10, resolutions=[0.5],
+    with pytest.raises(ValueError, match="route='seurat' only"):
+        run_samples_clustering(a, route='scanpy', dims=10, resolutions=[0.5],
                                leiden_method='igraph')

@@ -427,7 +427,7 @@ def run_seurat_integration(data, *, source, batch_column, method='cca', reductio
       exactly that when ``scale_source=None``. If the Seurat scale.data was made
       with ``ScaleData(vars.to.regress=...)``, CCA anchors use the regressed
       values; pass those values with ``scale_source`` (e.g. the
-      ``scale_data(flavor='seurat', vars_to_regress=...)`` layer,
+      ``scale_data(route='seurat', vars_to_regress=...)`` layer,
       ``'layer:scaled'``) to reproduce that. They are used as given for
       ``features`` (all cells), followed by the same per-batch zero-variance
       screen.

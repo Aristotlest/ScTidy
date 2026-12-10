@@ -63,7 +63,7 @@ def sctidy_reference():
     keep = ad.AnnData(a.X.copy(), obs=a.obs[['t']].copy(), var=pd.DataFrame(index=a.var_names))
     keep.layers['lognorm'] = keep.X.copy()
     keep = d.run_pca(keep, source='layer:lognorm', n_comps=12)
-    keep = d.build_neighbors(keep, method='scanpy', reduction='pca', n_neighbors=10)
+    keep = d.build_neighbors(keep, route='scanpy', reduction='pca', n_neighbors=10)
     return d.run_scanpy_umap(keep, neighbors_key='neighbors')
 
 

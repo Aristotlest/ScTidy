@@ -168,7 +168,7 @@ class RouteTests(unittest.TestCase):
         self.assertTrue((b.var['means']==-10).all())
         self.assertEqual(b.uns['hvg'],{'flavor':'historic'})
         self.assertEqual(b.var['local_highly_variable'].sum(),25)
-        self.assertEqual(b.uns['local_hvg']['flavor'],'scanpy')
+        self.assertEqual(b.uns['local_hvg']['route'],'scanpy')
         self.assertEqual(b.uns['local_pca']['params']['mask_var'],'local_highly_variable')
         self.assertEqual(pickle.dumps(a),before)
 

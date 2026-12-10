@@ -44,13 +44,13 @@ def _graph_data(n=24, seed=3):
 
 def _snn(a):
     from sctidy.dimensionality import build_neighbors
-    return build_neighbors(a, method='seurat', reduction='pca', dims=3, n_neighbors=5)
+    return build_neighbors(a, route='seurat', reduction='pca', dims=3, n_neighbors=5)
 
 
 def test_snn_default_columns_and_no_seurat_clusters():
     from sctidy.dimensionality import find_clusters
     a = _snn(_graph_data())
-    out = find_clusters(a, method='seurat', resolutions=[0.8, 1])
+    out = find_clusters(a, route='seurat', resolutions=[0.8, 1])
     assert 'seurat_leiden_igraph_res_0_8' in out.obs and 'seurat_leiden_igraph_res_1_0' in out.obs
     assert 'seurat_clusters' not in out.obs
     assert not any('.' in c for c in out.obs.columns)
@@ -58,12 +58,12 @@ def test_snn_default_columns_and_no_seurat_clusters():
     assert record['source'] == 'seurat' and record['algorithm'] == 'leiden_igraph'
     assert record['graph_key'] == 'snn' and record['resolution'] == 0.8
     assert record['implementation'] == 'igraph_leiden_modularity_weighted' and 'random_seed' in record
-    pref = find_clusters(a, method='seurat', resolutions=0.5, cluster_prefix='harmony')
+    pref = find_clusters(a, route='seurat', resolutions=0.5, cluster_prefix='harmony')
     assert 'harmony_seurat_leiden_igraph_res_0_5' in pref.obs and 'seurat_clusters' not in pref.obs
     assert pref.uns['sctidy']['cluster_columns']['harmony_seurat_leiden_igraph_res_0_5']['prefix'] == 'harmony'
     with pytest.raises(ValueError, match='cluster_prefix'):
-        find_clusters(out, method='seurat', resolutions=0.8)
-    again = find_clusters(out, method='seurat', resolutions=0.8, overwrite=True)
+        find_clusters(out, route='seurat', resolutions=0.8)
+    again = find_clusters(out, route='seurat', resolutions=0.8, overwrite=True)
     np.testing.assert_array_equal(again.obs['seurat_leiden_igraph_res_0_8'].to_numpy(),
                                   out.obs['seurat_leiden_igraph_res_0_8'].to_numpy())
 
@@ -71,7 +71,7 @@ def test_snn_default_columns_and_no_seurat_clusters():
 @pytest.mark.parametrize('algorithm,name', [(1, 'louvain'), (2, 'louvain_mlr'), (3, 'slm')])
 def test_snn_algorithm_names(algorithm, name):
     from sctidy.dimensionality import find_clusters
-    out = find_clusters(_snn(_graph_data()), method='seurat', resolutions=0.8, cluster_method=name)
+    out = find_clusters(_snn(_graph_data()), route='seurat', resolutions=0.8, cluster_method=name)
     column = f'seurat_{name}_res_0_8'
     assert column in out.obs
     assert out.uns['sctidy']['cluster_columns'][column]['algorithm'] == name
@@ -80,7 +80,7 @@ def test_snn_algorithm_names(algorithm, name):
 def test_find_clusters_snn_sets_idents_to_last_column():
     from sctidy.sc_tidy_object import sctidy_object
     obj = sctidy_object(_snn(_graph_data()))
-    out = obj.find_clusters(method='seurat', resolutions=[0.4, 1.2])
+    out = obj.find_clusters(route='seurat', resolutions=[0.4, 1.2])
     adata = out.adata if hasattr(out, 'adata') else out
     assert adata.uns['sctidy']['defaults']['idents'] == 'seurat_leiden_igraph_res_1_2'
     assert 'seurat_clusters' not in adata.obs
@@ -89,7 +89,7 @@ def test_find_clusters_snn_sets_idents_to_last_column():
 def test_leiden_and_run_clustering_default_names():
     pytest.importorskip('leidenalg')
     from sctidy.dimensionality import _cluster_leiden as cluster_leiden, build_neighbors
-    a = build_neighbors(_graph_data(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     out = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     assert 'scanpy_leiden_res_0_8' in out.obs and 'leiden' not in out.obs
     record = out.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']
@@ -101,7 +101,7 @@ def test_leiden_and_run_clustering_default_names():
 
 def test_louvain_igraph_multilevel_names_and_determinism():
     from sctidy.dimensionality import _cluster_louvain as cluster_louvain, build_neighbors
-    a = build_neighbors(_graph_data(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     out = cluster_louvain(a, neighbors_key='neighbors', resolution=0.8, random_seed=1)
     assert 'scanpy_louvain_res_0_8' in out.obs and 'louvain' not in out.obs
     record = out.uns['sctidy']['cluster_columns']['scanpy_louvain_res_0_8']
@@ -130,7 +130,7 @@ def test_scanpy_default_flavors_equal_scanpy_and_are_named(function, flavor, bac
     import scanpy as sc
     from sctidy import dimensionality
     from sctidy.dimensionality import build_neighbors
-    a = build_neighbors(_graph_data(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     with warnings.catch_warnings():
         warnings.simplefilter('error')        # the flavor runs without warnings
         out = getattr(dimensionality, function)(a, neighbors_key='neighbors', resolution=0.8,
@@ -158,11 +158,11 @@ def test_multiresolution_and_run_clustering_take_every_scanpy_method():
     from sctidy.dimensionality import CLUSTER_METHODS, build_neighbors, find_clusters
     from sctidy.sc_clustering import _run_clustering as run_clustering
     assert list(CLUSTER_METHODS) == ['leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag']
-    a = build_neighbors(_graph_data(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     for method in CLUSTER_METHODS:
         if not _have({'leiden_leidenalg': 'leidenalg', 'louvain_vtraag': 'louvain'}.get(method, 'igraph')):
             continue
-        multi = find_clusters(a, method='scanpy', graph_key='neighbors', resolutions=[0.5, 1.0],
+        multi = find_clusters(a, route='scanpy', graph_key='neighbors', resolutions=[0.5, 1.0],
                                                cluster_method=method)
         assert {f'scanpy_{method}_res_0_5', f'scanpy_{method}_res_1_0'} <= set(multi.obs)
         full = run_clustering(_graph_data(), reduction='pca', resolutions=(0.5,), n_neighbors=5,
@@ -255,12 +255,12 @@ def test_marker_columns_both_methods():
     a = _marker_data()
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', UserWarning)
-        seurat = find_all_markers(a, source='layer:lognorm', groupby='g', method='seurat')
-        scanpy = find_all_markers(a, source='layer:lognorm', groupby='g', method='scanpy',
+        seurat = find_all_markers(a, source='layer:lognorm', groupby='g', route='seurat')
+        scanpy = find_all_markers(a, source='layer:lognorm', groupby='g', route='scanpy',
                                   adjusted_p_value_cutoff=1.0, final_min_log2_fc=0.0,
                                   final_min_pct_in_group=0.0, final_min_pct_difference=0.0)
     core = ['p_value', 'avg_log2_fc', 'pct_1', 'pct_2', 'adjusted_p_value', 'cluster', 'gene_id']
-    assert list(seurat.columns) == core and seurat.attrs['method'] == 'seurat'
+    assert list(seurat.columns) == core and seurat.attrs['route'] == 'seurat'
     assert set(core) <= set(scanpy.columns)
     for table in (seurat, scanpy):
         assert not any('.' in c for c in table.columns)
@@ -378,17 +378,17 @@ def _no_graph_key_suggestion(text, *graph_keys):
 
 def test_snn_collision_suggests_reduction_not_graph_key():
     from sctidy.dimensionality import build_neighbors, find_clusters
-    a = find_clusters(_snn(_two_reductions()), method='seurat', resolutions=0.8)
-    h = build_neighbors(a, method='seurat', reduction='harmony', dims=3, n_neighbors=5, key_added='integrated_snn')
+    a = find_clusters(_snn(_two_reductions()), route='seurat', resolutions=0.8)
+    h = build_neighbors(a, route='seurat', reduction='harmony', dims=3, n_neighbors=5, key_added='integrated_snn')
     with pytest.raises(ValueError) as info:
-        find_clusters(h, method='seurat', graph_key='integrated_snn', resolutions=0.8)
+        find_clusters(h, route='seurat', graph_key='integrated_snn', resolutions=0.8)
     text = str(info.value)
     assert "cluster_prefix='harmony'" in text and '-> harmony_seurat_leiden_igraph_res_0_8' in text
     assert "existing column: graph 'snn'" in text and "this run: graph 'integrated_snn' (on reduction 'harmony')" in text
     _no_graph_key_suggestion(text, 'integrated_snn', 'snn')
     # Same graph and reduction as the existing column: no specific value.
     with pytest.raises(ValueError) as info:
-        find_clusters(a, method='seurat', graph_key='snn', resolutions=0.8)
+        find_clusters(a, route='seurat', graph_key='snn', resolutions=0.8)
     text = str(info.value)
     assert "(built on 'pca')" in text and 'now built on' not in text and "(on reduction 'pca')" in text
     assert text.endswith('pass overwrite=True or choose a cluster_prefix')
@@ -397,16 +397,16 @@ def test_snn_collision_suggests_reduction_not_graph_key():
     taken = h.copy()
     taken.obs['harmony_seurat_leiden_igraph_res_0_8'] = '0'
     with pytest.raises(ValueError, match='choose a cluster_prefix$') as info:
-        find_clusters(taken, method='seurat', graph_key='integrated_snn', resolutions=0.8)
+        find_clusters(taken, route='seurat', graph_key='integrated_snn', resolutions=0.8)
     assert "cluster_prefix='" not in str(info.value)
 
 
 def test_snn_collision_unknown_reduction_gives_no_value():
     from sctidy.dimensionality import find_clusters
-    a = find_clusters(_snn(_two_reductions()), method='seurat', resolutions=0.8)
-    a.obsp['custom'] = a.obsp['snn'].copy()          # no build_neighbors(method='seurat') record
+    a = find_clusters(_snn(_two_reductions()), route='seurat', resolutions=0.8)
+    a.obsp['custom'] = a.obsp['snn'].copy()          # no build_neighbors(route='seurat') record
     with pytest.raises(ValueError) as info:   # raised before the graph-type warning
-        find_clusters(a, method='seurat', graph_key='custom', resolutions=0.8)
+        find_clusters(a, route='seurat', graph_key='custom', resolutions=0.8)
     text = str(info.value)
     assert "this run: graph 'custom', reduction unknown" in text
     assert "cluster_prefix='" not in text and text.endswith('choose a cluster_prefix')
@@ -415,31 +415,31 @@ def test_snn_collision_unknown_reduction_gives_no_value():
 def test_scanpy_multiresolution_collision_suggests_reduction():
     pytest.importorskip('leidenalg')
     from sctidy.dimensionality import build_neighbors, _cluster_leiden as cluster_leiden, find_clusters
-    a = build_neighbors(_two_reductions(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_two_reductions(), route='scanpy', reduction='pca', n_neighbors=5)
     a = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
-    b = build_neighbors(a, method='scanpy', reduction='harmony', n_neighbors=5, key_added='hn')
+    b = build_neighbors(a, route='scanpy', reduction='harmony', n_neighbors=5, key_added='hn')
     with pytest.raises(ValueError) as info:
-        find_clusters(b, method='scanpy', graph_key='hn', resolutions=[0.8])
+        find_clusters(b, route='scanpy', graph_key='hn', resolutions=[0.8])
     text = str(info.value)
     assert "cluster_prefix='harmony'" in text and '-> harmony_scanpy_leiden_res_0_8' in text
     assert "existing column: graph 'neighbors' (built on 'pca')" in text
     _no_graph_key_suggestion(text, 'hn', 'neighbors')
     with pytest.raises(ValueError) as info:
-        find_clusters(b, method='scanpy', graph_key='neighbors', resolutions=[0.8])
+        find_clusters(b, route='scanpy', graph_key='neighbors', resolutions=[0.8])
     text = str(info.value)
     assert "cluster_prefix='" not in text and text.endswith('choose a cluster_prefix')
     # Graph config without use_rep: the reduction cannot be derived.
     c = b.copy()
     del c.uns['hn']['params']['use_rep']
     with pytest.raises(ValueError) as info:
-        find_clusters(c, method='scanpy', graph_key='hn', resolutions=[0.8])
+        find_clusters(c, route='scanpy', graph_key='hn', resolutions=[0.8])
     text = str(info.value)
     assert "graph 'hn', reduction unknown" in text and "cluster_prefix='" not in text
     # No cluster_columns record for the existing column: new reduction still suggested.
     d = b.copy()
     del d.uns['sctidy']['cluster_columns']
     with pytest.raises(ValueError) as info:
-        find_clusters(d, method='scanpy', graph_key='hn', resolutions=[0.8])
+        find_clusters(d, route='scanpy', graph_key='hn', resolutions=[0.8])
     text = str(info.value)
     assert 'no cluster_columns record' in text and "cluster_prefix='harmony'" in text
 
@@ -472,46 +472,46 @@ def test_run_clustering_collision_suggests_reduction():
 # ---------------------------------------------------------------- naming batch 3 E: frozen use_rep
 def test_snn_collision_names_recorded_reduction_after_new_graph():
     from sctidy.dimensionality import build_neighbors, find_clusters
-    a = find_clusters(_snn(_two_reductions()), method='seurat', resolutions=0.8)
+    a = find_clusters(_snn(_two_reductions()), route='seurat', resolutions=0.8)
     record = a.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']
     assert record['use_rep'] == 'X_pca'
     # The SNN graph record keeps its latest call only; the column record keeps 'pca'.
-    h = build_neighbors(a, method='seurat', reduction='harmony', dims=3, n_neighbors=5, key_added='hsnn')
+    h = build_neighbors(a, route='seurat', reduction='harmony', dims=3, n_neighbors=5, key_added='hsnn')
     with pytest.raises(ValueError) as info:
-        find_clusters(h, method='seurat', graph_key='hsnn', resolutions=0.8)
+        find_clusters(h, route='seurat', graph_key='hsnn', resolutions=0.8)
     text = str(info.value)
     assert "existing column: graph 'snn' (built on 'pca')" in text
     assert "this run: graph 'hsnn' (on reduction 'harmony')" in text
     assert "cluster_prefix='harmony'" in text and 'reduction unknown' not in text
-    out = find_clusters(h, method='seurat', graph_key='hsnn', resolutions=0.8, cluster_prefix='harmony')
+    out = find_clusters(h, route='seurat', graph_key='hsnn', resolutions=0.8, cluster_prefix='harmony')
     assert out.uns['sctidy']['cluster_columns']['harmony_seurat_leiden_igraph_res_0_8']['use_rep'] == 'X_harmony'
     assert out.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']['use_rep'] == 'X_pca'
     # Records without the field (older objects) fall back to the graph's current config.
     old = h.copy()
     del old.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']['use_rep']
     with pytest.raises(ValueError) as info:
-        find_clusters(old, method='seurat', graph_key='hsnn', resolutions=0.8)
+        find_clusters(old, route='seurat', graph_key='hsnn', resolutions=0.8)
     assert "existing column: graph 'snn', reduction unknown" in str(info.value)
     # A recorded None stays unknown and is not replaced by the current config.
     none = a.copy()
     none.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']['use_rep'] = None
     with pytest.raises(ValueError) as info:
-        find_clusters(none, method='seurat', graph_key='snn', resolutions=0.8)
+        find_clusters(none, route='seurat', graph_key='snn', resolutions=0.8)
     assert "existing column: graph 'snn', reduction unknown" in str(info.value)
 
 
 def test_scanpy_collision_names_recorded_reduction_after_rebuild():
     pytest.importorskip('leidenalg')
     from sctidy.dimensionality import build_neighbors, _cluster_leiden as cluster_leiden, find_clusters
-    a = build_neighbors(_two_reductions(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_two_reductions(), route='scanpy', reduction='pca', n_neighbors=5)
     a = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     assert a.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['use_rep'] == 'X_pca'
     # The same neighbors key rebuilt on harmony: the column was still made on pca.
     with pytest.warns(UserWarning, match='Existing downstream results retained'):
-        b = build_neighbors(a, method='scanpy', reduction='harmony', n_neighbors=5, overwrite=True)
+        b = build_neighbors(a, route='scanpy', reduction='harmony', n_neighbors=5, overwrite=True)
     assert b.uns['neighbors']['params']['use_rep'] == 'X_harmony'
     with pytest.raises(ValueError) as info:
-        find_clusters(b, method='scanpy', graph_key='neighbors', resolutions=[0.8])
+        find_clusters(b, route='scanpy', graph_key='neighbors', resolutions=[0.8])
     text = str(info.value)
     assert "existing column: graph 'neighbors' (built on 'pca')" in text
     assert "this run: graph 'neighbors' (on reduction 'harmony')" in text
@@ -519,7 +519,7 @@ def test_scanpy_collision_names_recorded_reduction_after_rebuild():
     old = b.copy()
     del old.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['use_rep']
     with pytest.raises(ValueError) as info:
-        find_clusters(old, method='scanpy', graph_key='neighbors', resolutions=[0.8])
+        find_clusters(old, route='scanpy', graph_key='neighbors', resolutions=[0.8])
     text = str(info.value)
     assert "existing column: graph 'neighbors' (now built on 'harmony')" in text
     assert "cluster_prefix='" not in text
@@ -544,12 +544,12 @@ def test_snn_graph_type_recorded_and_warning():
     a = _snn(_graph_data())
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        out = find_clusters(a, method='seurat', resolutions=[0.8, 1])
+        out = find_clusters(a, route='seurat', resolutions=[0.8, 1])
     assert _graph_type_warnings(caught) == []
     assert out.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']['graph_type'] == 'snn'
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        nn = find_clusters(a, method='seurat', graph_key='snn_nn', resolutions=[0.8, 1])
+        nn = find_clusters(a, route='seurat', graph_key='snn_nn', resolutions=[0.8, 1])
     found = _graph_type_warnings(caught)
     assert len(found) == 1 and issubclass(found[0].category, UserWarning)
     text = str(found[0].message)
@@ -560,14 +560,14 @@ def test_snn_graph_type_recorded_and_warning():
     assert nn.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_1_0']['graph_type'] == 'nn'
     a.obsp['custom'] = a.obsp['snn'].copy()
     with pytest.warns(UserWarning, match="graph_key 'custom' has graph type 'unknown'") as rec:
-        unk = find_clusters(a, method='seurat', graph_key='custom', resolutions=0.8)
+        unk = find_clusters(a, route='seurat', graph_key='custom', resolutions=0.8)
     assert 'cluster_prefix naming the graph type' in str(_graph_type_warnings(rec.list)[0].message)
     assert unk.uns['sctidy']['cluster_columns']['seurat_leiden_igraph_res_0_8']['graph_type'] == 'unknown'
     np.testing.assert_array_equal(unk.obs['seurat_leiden_igraph_res_0_8'].to_numpy(),
                                   out.obs['seurat_leiden_igraph_res_0_8'].to_numpy())
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        find_clusters(a, method='seurat', graph_key='snn_nn', resolutions=0.8, cluster_prefix='knn')
+        find_clusters(a, route='seurat', graph_key='snn_nn', resolutions=0.8, cluster_prefix='knn')
     found = _graph_type_warnings(caught)
     assert len(found) == 1 and "cluster_prefix='nn'" not in str(found[0].message)
 
@@ -575,7 +575,7 @@ def test_snn_graph_type_recorded_and_warning():
 def test_scanpy_graph_type_recorded():
     pytest.importorskip('leidenalg')
     from sctidy.dimensionality import build_neighbors, _cluster_leiden as cluster_leiden, _cluster_louvain as cluster_louvain
-    a = build_neighbors(_graph_data(), method='scanpy', reduction='pca', n_neighbors=5)
+    a = build_neighbors(_graph_data(), route='scanpy', reduction='pca', n_neighbors=5)
     out = cluster_leiden(a, neighbors_key='neighbors', resolution=0.8)
     assert out.uns['sctidy']['cluster_columns']['scanpy_leiden_res_0_8']['graph_type'] == 'umap_connectivities'
     gauss = a.copy()

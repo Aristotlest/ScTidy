@@ -41,9 +41,9 @@ def main():
     obj = sctidy_object(a).calculate_qc(source='layer:counts')
     obj = flag_sc_qc(obj, method='fixed', thresholds={'nFeature_Spatial': (1, None)})
     obj = obj.normalize_log1p(source='layer:counts')
-    obj = obj.select_highly_variable(source='layer:lognorm', flavor='scanpy', n_top_genes=16)
+    obj = obj.select_highly_variable(source='layer:lognorm', route='scanpy', n_top_genes=16)
     obj = obj.run_pca(source='layer:lognorm', n_comps=6, mask_var='highly_variable')
-    obj = run_samples_clustering(obj, method='scanpy', reduction='pca', dims=6, resolutions=[0.5],
+    obj = run_samples_clustering(obj, route='scanpy', reduction='pca', dims=6, resolutions=[0.5],
                                  n_neighbors=6, random_seed=7)
     # Caller-provided toy labels, not inferred cell types or spatial domains.
     obj.adata.obs['caller_label'] = np.where(obj.adata.obsm['spatial'][:, 1] < 3, 'toy_A', 'toy_B')

@@ -1,4 +1,4 @@
-'''Seurat-exact options: LogNormalize (flavor='seurat'), split-layer HVG consensus
+'''Seurat-exact options: LogNormalize (route='seurat'), split-layer HVG consensus
 (batch_combine='seurat'), and presto p-values below the double underflow limit.
 
 Oracles: tests/fixtures/seurat_cell_cycle/fixture data_* (Seurat 6.0.1 NormalizeData) and
@@ -41,20 +41,20 @@ def _cc_seurat_data():
 
 
 def test_seurat_lognormalize_is_bitwise_seurat_601():
-    a = w.normalize_log1p(_cc_counts(), source='layer:counts', target_sum=1e4, flavor='seurat')
+    a = w.normalize_log1p(_cc_counts(), source='layer:counts', target_sum=1e4, route='seurat')
     got, ref = a.layers['lognorm'].tocsr(), _cc_seurat_data()
     got.sort_indices(); ref.sort_indices()
     assert np.array_equal(got.indptr, ref.indptr) and np.array_equal(got.indices, ref.indices)
     assert np.array_equal(got.data, ref.data)
-    assert a.uns['sctidy']['scanpy_workflow']['normalize_log1p']['flavor'] == 'seurat'
+    assert a.uns['sctidy']['scanpy_workflow']['normalize_log1p']['route'] == 'seurat'
 
 
 def test_seurat_flavor_is_the_default_and_close_to_scanpy():
     a = _cc_counts()
     default = w.normalize_log1p(a, source='layer:counts')
-    explicit = w.normalize_log1p(a, source='layer:counts', flavor='seurat')
-    scanpy = w.normalize_log1p(a, source='layer:counts', flavor='scanpy')
-    assert default.uns['sctidy']['scanpy_workflow']['normalize_log1p']['flavor'] == 'seurat'
+    explicit = w.normalize_log1p(a, source='layer:counts', route='seurat')
+    scanpy = w.normalize_log1p(a, source='layer:counts', route='scanpy')
+    assert default.uns['sctidy']['scanpy_workflow']['normalize_log1p']['route'] == 'seurat'
     assert (default.layers['lognorm'] != explicit.layers['lognorm']).nnz == 0
     np.testing.assert_allclose(default.layers['lognorm'].toarray(), scanpy.layers['lognorm'].toarray(),
                                rtol=1e-14, atol=0)
@@ -137,7 +137,7 @@ def test_public_lognormalize_invalid_counts_raise_as_before():
         bad.data[2] = v
         a.layers['bad'] = bad
         with pytest.raises(ValueError, match='finite nonnegative integers'):
-            w.normalize_log1p(a, source='layer:bad', flavor='seurat')
+            w.normalize_log1p(a, source='layer:bad', route='seurat')
 
 
 @pytest.mark.parametrize('dtype', [np.int64, np.float32])
@@ -145,16 +145,16 @@ def test_public_lognormalize_fused_equals_general_and_leaves_counts_untouched(mo
     a = _cc_counts()
     a.layers['counts'] = a.layers['counts'].astype(dtype)
     before = a.layers['counts'].copy()
-    got = w.normalize_log1p(a, source='layer:counts', flavor='seurat').layers['lognorm']
+    got = w.normalize_log1p(a, source='layer:counts', route='seurat').layers['lognorm']
     assert _bits_equal(a.layers['counts'], before)
     monkeypatch.setattr(w, '_LOGNORM_FUSED', [None])
-    ref = w.normalize_log1p(a, source='layer:counts', flavor='seurat').layers['lognorm']
+    ref = w.normalize_log1p(a, source='layer:counts', route='seurat').layers['lognorm']
     assert _bits_equal(got, ref)
 
 
 def test_hvg_seurat_vst_leaves_noncanonical_counts_untouched():
     a = _vst_adata()
-    ref = w.select_highly_variable(a, source='layer:counts', flavor='seurat', n_top_genes=200)
+    ref = w.select_highly_variable(a, source='layer:counts', route='seurat', n_top_genes=200)
     m = sparse.csr_matrix(a.layers['counts'], copy=True)
     for i in range(m.shape[0]):                       # reverse the stored order inside every cell
         s, e = m.indptr[i], m.indptr[i + 1]
@@ -162,22 +162,22 @@ def test_hvg_seurat_vst_leaves_noncanonical_counts_untouched():
     m.has_sorted_indices = False
     a.layers['counts'] = m
     before = m.copy()
-    got = w.select_highly_variable(a, source='layer:counts', flavor='seurat', n_top_genes=200)
+    got = w.select_highly_variable(a, source='layer:counts', route='seurat', n_top_genes=200)
     assert _bits_equal(a.layers['counts'], before) and not a.layers['counts'].has_sorted_indices
     pd.testing.assert_frame_equal(got.var, ref.var)
 
 
 def test_seurat_lognormalize_validation_and_zero_library():
     a = _cc_counts()
-    with pytest.raises(ValueError, match='flavor'):
-        w.normalize_log1p(a, source='layer:counts', flavor='LogNormalize')
+    with pytest.raises(ValueError, match='route'):
+        w.normalize_log1p(a, source='layer:counts', route='LogNormalize')
     with pytest.raises(ValueError, match='whole-number'):
-        w.normalize_log1p(a, source='layer:counts', target_sum=1e4 + 0.5, flavor='seurat')
+        w.normalize_log1p(a, source='layer:counts', target_sum=1e4 + 0.5, route='seurat')
     counts = a.layers['counts'].tolil()
     counts[0, :] = 0
     a.layers['counts'] = counts.tocsr()
     with pytest.warns(UserWarning, match='zero-library'):
-        b = w.normalize_log1p(a, source='layer:counts', flavor='seurat')
+        b = w.normalize_log1p(a, source='layer:counts', route='seurat')
     assert b.layers['lognorm'][0].nnz == 0
 
 
@@ -208,7 +208,7 @@ def test_consensus_rule_reproduces_seurat_order_from_seurat_ranks():
 
 def test_batch_combine_seurat_matches_seurat_consensus():
     layers, consensus = _split_oracle()
-    a = w.select_highly_variable(_vst_adata(), source='layer:counts', flavor='seurat', n_top_genes=200,
+    a = w.select_highly_variable(_vst_adata(), source='layer:counts', route='seurat', n_top_genes=200,
                                  batch_column='sample', batch_combine='seurat')
     var = a.var
     assert set(var.index[var['highly_variable']]) == set(consensus)
@@ -229,21 +229,21 @@ def test_batch_combine_seurat_matches_seurat_consensus():
 def test_batch_combine_validation_and_default():
     a = _vst_adata()
     with pytest.raises(ValueError, match='batch_combine'):
-        w.select_highly_variable(a, source='layer:counts', flavor='seurat', n_top_genes=50,
+        w.select_highly_variable(a, source='layer:counts', route='seurat', n_top_genes=50,
                                  batch_column='sample', batch_combine='union')
     a.layers['lognorm'] = w.normalize_log1p(a, source='layer:counts').layers['lognorm']
-    with pytest.raises(ValueError, match="requires flavor='seurat'"):
-        w.select_highly_variable(a, source='layer:lognorm', flavor='scanpy', n_top_genes=50,
+    with pytest.raises(ValueError, match="requires route='seurat'"):
+        w.select_highly_variable(a, source='layer:lognorm', route='scanpy', n_top_genes=50,
                                  batch_column='sample', batch_combine='seurat')
-    # batch_combine=None follows flavor.
-    s = w.select_highly_variable(a, source='layer:lognorm', flavor='scanpy', n_top_genes=50,
+    # batch_combine=None follows route.
+    s = w.select_highly_variable(a, source='layer:lognorm', route='scanpy', n_top_genes=50,
                                  batch_column='sample')
     assert s.uns['hvg']['batch_combine'] == 'scanpy'
-    with pytest.raises(ValueError, match="flavor='seurat_v3' was renamed"):
-        w.select_highly_variable(a, source='layer:counts', flavor='seurat_v3', n_top_genes=50)
-    # 'sctidy' workflow defaults: flavor='seurat' (vst), batch_combine follows (consensus, needs batch_column).
+    with pytest.raises(ValueError, match='route must be'):
+        w.select_highly_variable(a, source='layer:counts', route='seurat_v3', n_top_genes=50)
+    # 'sctidy' workflow defaults: route='seurat' (vst), batch_combine follows (consensus, needs batch_column).
     b = w.select_highly_variable(a, source='layer:counts', n_top_genes=50, batch_column='sample')
-    assert b.uns['hvg']['batch_combine'] == 'seurat' and b.uns['hvg']['flavor'] == 'seurat'
+    assert b.uns['hvg']['batch_combine'] == 'seurat' and b.uns['hvg']['route'] == 'seurat'
     assert b.uns['hvg']['scanpy_flavor'] == 'seurat_v3'
     single = w.select_highly_variable(a, source='layer:counts', n_top_genes=50)
     plain = w.select_highly_variable(a, source='layer:counts', n_top_genes=50, batch_combine='scanpy')

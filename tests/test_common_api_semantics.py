@@ -56,9 +56,9 @@ PAIRS = [
     (filter_qc, 'filter_qc', {'method': 'fixed', 'thresholds': {'nCount_RNA': (1, None)}}),
     (w.normalize_log1p, 'normalize_log1p', {'source': 'layer:counts'}),
     (w.select_highly_variable, 'select_highly_variable',
-     {'source': 'layer:lognorm', 'flavor': 'scanpy', 'n_top_genes': 10}),
+     {'source': 'layer:lognorm', 'route': 'scanpy', 'n_top_genes': 10}),
     (d.run_pca, 'run_pca', {'source': 'layer:lognorm', 'n_comps': 3, 'random_seed': 29}),
-    (d.build_neighbors, 'build_neighbors', {'method': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5,
+    (d.build_neighbors, 'build_neighbors', {'route': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5,
                                             'random_seed': 29}),
     (d.run_scanpy_umap, 'run_scanpy_umap', {'neighbors_key': 'neighbors', 'random_seed': 29}),
 ]
@@ -71,7 +71,7 @@ def stages():
     qc = annotated.calculate_qc(source='layer:counts')
     normalized = qc.normalize_log1p(source='layer:counts')
     pca = normalized.run_pca(source='layer:lognorm', n_comps=3, random_seed=29)
-    graph = pca.build_neighbors(method='scanpy', reduction='pca', n_neighbors=5, random_seed=29)
+    graph = pca.build_neighbors(route='scanpy', reduction='pca', n_neighbors=5, random_seed=29)
     return [a, annotated, annotated, annotated, qc, qc, normalized, normalized, pca, graph]
 
 
@@ -125,7 +125,7 @@ def test_changed_seed_reaches_real_dimensionality_backends(stages):
         for func, native, base, options in (
             (d.run_pca, 'pp.pca', stages[7].adata, {'source': 'layer:lognorm', 'n_comps': 3}),
             (d.build_neighbors, 'pp.neighbors', stages[8].adata,
-             {'method': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5}),
+             {'route': 'scanpy', 'reduction': 'pca', 'n_neighbors': 5}),
             (d.run_scanpy_umap, 'tl.umap', stages[9].adata, {'neighbors_key': 'neighbors'}),
             (d._cluster_leiden, 'tl.leiden', stages[9].adata, {'neighbors_key': 'neighbors'}),
         ):
@@ -142,10 +142,10 @@ def test_marker_facade_seed_subsampling_and_readonly(stages):
     before = obj.adata.copy()
     for seed in (7, 31):
         with patch.object(sc.tl, 'rank_genes_groups', wraps=sc.tl.rank_genes_groups) as real:
-            first = obj.find_all_markers(source='layer:lognorm', groupby='group', method='scanpy',
+            first = obj.find_all_markers(source='layer:lognorm', groupby='group', route='scanpy',
                                        max_cells_per_ident=10, random_seed=seed)
         assert real.call_args.kwargs['random_state'] == seed
-        second = find_all_markers(obj, source='layer:lognorm', groupby='group', method='scanpy',
+        second = find_all_markers(obj, source='layer:lognorm', groupby='group', route='scanpy',
                                   max_cells_per_ident=10, random_seed=seed)
         pd.testing.assert_frame_equal(first, second)
         assert (first.n_cells_group == 10).all()
@@ -166,9 +166,9 @@ def test_raw_axis_exception_and_error_nonmutation(stages):
     got = calculate_qc(a, source='raw', overwrite=True)
     np.testing.assert_array_equal(got.obs.nCount_RNA, np.asarray(raw.X.sum(axis=1)).ravel())
     for func, options in ((w.normalize_log1p, {}),
-                           (w.select_highly_variable, {'flavor': 'scanpy', 'n_top_genes': 5}),
+                           (w.select_highly_variable, {'route': 'scanpy', 'n_top_genes': 5}),
                            (d.run_pca, {'n_comps': 2}),
-                           (find_all_markers, {'groupby': 'group', 'method': 'scanpy'}),
+                           (find_all_markers, {'groupby': 'group', 'route': 'scanpy'}),
                            (find_all_markers, {'groupby': 'group'})):
         with pytest.raises(ValueError, match='exactly match main var'):
             func(a, source='raw', **options)

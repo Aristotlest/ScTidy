@@ -559,7 +559,7 @@ class sctidy_dict(dict):
             return self
         return to_sctidy({k: function(v, **options) for k, v in self.items()})
 
-    def run_samples_integration(self, *, source, flavor=None, batch_column='sample_id',
+    def run_samples_integration(self, *, source, route=None, batch_column='sample_id',
                                 mitochondrial_pattern='^MT-', variable_feature_count=2000,
                                 exclude_genes=None, run_cell_cycle=False, s_genes=None,
                                 g2m_genes=None, regress_variables=None, harmony_lambda=1.0,
@@ -572,7 +572,7 @@ class sctidy_dict(dict):
         source : required
             Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var
             axis.
-        flavor : default None
+        route : default None
             ``'seurat'`` (Seurat 6.0.1 LogNormalize, vst with the split-layer consensus, ScaleData
             with regression) or ``'scanpy'`` (Scanpy ``normalize_total`` + ``log1p``, dispersion
             HVG on the log data with Scanpy's batch rule, ``scale`` without regression). ``None``
@@ -590,7 +590,7 @@ class sctidy_dict(dict):
         run_cell_cycle : default False
             Bool; ``score_cell_cycle`` on ``layer:lognorm`` (split by batch when there are several)
             and regress ``S_Score`` and ``G2M_Score``; fewer than 5 matched S or G2M genes warn and
-            skip it. Seurat route only (``True`` with ``flavor='scanpy'`` raises).
+            skip it. Seurat route only (``True`` with ``route='scanpy'`` raises).
         s_genes : default None
             S-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols). Give
             together with ``g2m_genes``.
@@ -599,8 +599,8 @@ class sctidy_dict(dict):
         regress_variables : default None
             Obs columns regressed out in ``scale_data``; missing columns warn and are dropped; an
             empty sequence disables regression. ``None``: ``('pct_mt',)`` on the Seurat route, none
-            on the Scanpy route; columns given with ``flavor='scanpy'`` raise (Scanpy ``scale``
-            does not regress).
+            on the Scanpy route; columns given with ``route='scanpy'`` raise (Scanpy ``scale`` does
+            not regress).
         harmony_lambda : default 1.0
             Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
         random_seed : default 42
@@ -621,7 +621,7 @@ class sctidy_dict(dict):
         from sctidy._boundary import to_sctidy
         from sctidy.sc_workflow import run_samples_integration
         return to_sctidy(run_samples_integration(
-            self, source=source, flavor=flavor, batch_column=batch_column,
+            self, source=source, route=route, batch_column=batch_column,
             mitochondrial_pattern=mitochondrial_pattern,
             variable_feature_count=variable_feature_count, exclude_genes=exclude_genes,
             run_cell_cycle=run_cell_cycle, s_genes=s_genes, g2m_genes=g2m_genes,

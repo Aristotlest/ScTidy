@@ -91,17 +91,17 @@ explicit: `source="layer:counts"` (raw counts) or `"layer:lognorm"`
 | `PercentageFeatureSet` + MAD thresholds + `subset` | `samples.run_qc_report()["obj_filtered"]` | thresholds per sample, with tables and plots |
 | SoupX `load10X` + `autoEstCont` + `adjustCounts` | `filtered.remove_ambient_rna(raw)` | `raw = st.find_sample_paths("data", platform="10x_chromium", matrix="raw").load_samples(platform="10x_chromium", matrix="raw")` |
 | `merge(x, y = list(...), add.cell.ids = names)` + `JoinLayers` | inside `st.run_samples_integration(samples, ...)` | union of genes; cells `<sample>_<barcode>` |
-| `NormalizeData()` | `st.normalize_log1p(obj, source="layer:counts", flavor="seurat")` | `layers["lognorm"]` |
-| `FindVariableFeatures(nfeatures = 2000)` | `st.select_highly_variable(obj, source="layer:counts", flavor="seurat", n_top_genes=2000)` | `var["highly_variable"]` |
+| `NormalizeData()` | `st.normalize_log1p(obj, source="layer:counts", route="seurat")` | `layers["lognorm"]` |
+| `FindVariableFeatures(nfeatures = 2000)` | `st.select_highly_variable(obj, source="layer:counts", route="seurat", n_top_genes=2000)` | `var["highly_variable"]` |
 | `CellCycleScoring()` | `obj.score_cell_cycle(source="layer:lognorm")` | `S_Score`, `G2M_Score`, `Phase` |
-| `ScaleData(vars.to.regress = "percent.mt")` | `st.scale_data(obj, source="layer:lognorm", flavor="seurat", mask_var="highly_variable", vars_to_regress=["pct_mt"])` | `layers["scaled"]` |
+| `ScaleData(vars.to.regress = "percent.mt")` | `st.scale_data(obj, source="layer:lognorm", route="seurat", mask_var="highly_variable", vars_to_regress=["pct_mt"])` | `layers["scaled"]` |
 | `SCTransform()` | `st.run_sctransform(obj, source="layer:counts")` | |
 | `RunPCA()` | `st.run_pca(obj, source="layer:scaled", mask_var="highly_variable")` | `obsm["X_pca"]` |
 | `IntegrateLayers(method = HarmonyIntegration)` | `st.run_harmony(obj, batch_column="sample_id", backend="harmony_r")` | `obsm["X_pca_harmony"]` |
 | `IntegrateLayers(method = CCAIntegration / RPCAIntegration)` | `st.run_seurat_integration(obj, source=..., batch_column="sample_id", method="cca")` | |
 | merge → `NormalizeData` → … → Harmony (`run_seurat_integration.R`) | `samples.run_samples_integration(source="layer:counts")` | one call; `run_cell_cycle=True` adds the cell-cycle step |
-| `FindNeighbors()` | `st.build_neighbors(obj, method="seurat", reduction="pca_harmony", dims=30)` | `obsp["snn"]` |
-| `FindClusters(resolution = 0.5)` | `st.find_clusters(obj, method="seurat", cluster_method="louvain", resolutions=0.5)` | column `seurat_louvain_res_0_5` (Seurat's default Louvain; the `'sctidy'` workflow default is Leiden, `seurat_leiden_igraph_res_0_5`) |
+| `FindNeighbors()` | `st.build_neighbors(obj, route="seurat", reduction="pca_harmony", dims=30)` | `obsp["snn"]` |
+| `FindClusters(resolution = 0.5)` | `st.find_clusters(obj, route="seurat", cluster_method="louvain", resolutions=0.5)` | column `seurat_louvain_res_0_5` (Seurat's default Louvain; the `'sctidy'` workflow default is Leiden, `seurat_leiden_igraph_res_0_5`) |
 | `RunUMAP(dims = 1:30)` | `st.run_seurat_umap(obj, reduction="pca_harmony", dims=30)` | `obsm["X_umap"]` |
 | `FindNeighbors` + `FindClusters(resolution = seq(0.1, 0.9, 0.1))` + `RunUMAP` (`run_seurat_clustering.R`) | `obj.run_samples_clustering(reduction="pca_harmony", dims=30)` | one call |
 | `Idents(obj) <- "seurat_clusters"` | `obj.set_idents("seurat_louvain_res_0_5")` | |

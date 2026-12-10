@@ -104,19 +104,19 @@ session log instead. Exactly one of the two sources must be given.
 
   | Function (category) | Flavour | What runs | Text names |
   | --- | --- | --- | --- |
-  | `normalize_log1p` | `flavor='seurat'` (default) | native port of Seurat 6.0.1 `LogNormalize` | Seurat 6.0.1 port, Seurat references |
-  | | `flavor='scanpy'` | `scanpy.pp.normalize_total` + `log1p` | Scanpy |
-  | `scale_data` | `flavor='seurat'` (default) | native port of Seurat 6.0.1 `ScaleData` | Seurat 6.0.1 port, Seurat references |
-  | | `flavor='scanpy'` | `scanpy.pp.scale` | Scanpy |
-  | `select_highly_variable` | `flavor='seurat'` (default; records before 2026-12-09 say `'seurat_v3'`) | `scanpy.pp.highly_variable_genes(flavor='seurat_v3')` (vst) with scikit-misc LOESS | Scanpy, scikit-misc |
-  | | `flavor='scanpy'` | `scanpy.pp.highly_variable_genes(flavor='seurat')` (dispersion) | Scanpy |
+  | `normalize_log1p` | `route='seurat'` (default) | native port of Seurat 6.0.1 `LogNormalize` | Seurat 6.0.1 port, Seurat references |
+  | | `route='scanpy'` | `scanpy.pp.normalize_total` + `log1p` | Scanpy |
+  | `scale_data` | `route='seurat'` (default) | native port of Seurat 6.0.1 `ScaleData` | Seurat 6.0.1 port, Seurat references |
+  | | `route='scanpy'` | `scanpy.pp.scale` | Scanpy |
+  | `select_highly_variable` | `route='seurat'` (default; records before 2026-12-09 say `'seurat_v3'`) | `scanpy.pp.highly_variable_genes(flavor='seurat_v3')` (vst) with scikit-misc LOESS | Scanpy, scikit-misc |
+  | | `route='scanpy'` | `scanpy.pp.highly_variable_genes(flavor='seurat')` (dispersion) | Scanpy |
   | | `batch_combine='seurat'` (default) with `batch_column` | per-batch Scanpy vst + native port of the Seurat 6.0.1 split-layer consensus | consensus port, Scanpy, scikit-misc, Seurat references |
   | `run_pca` | (no flavour) | Scanpy | Scanpy |
-  | `build_neighbors` | `method='scanpy'` / `'seurat'` | Scanpy `pp.neighbors` / port of Seurat `FindNeighbors` | Scanpy / Seurat references |
-  | `find_all_markers` | `method='seurat'` (default) / `'scanpy'` | port of Seurat `FindAllMarkers` / Scanpy `rank_genes_groups` | Seurat port / Scanpy |
+  | `build_neighbors` | `route='scanpy'` / `'seurat'` | Scanpy `pp.neighbors` / port of Seurat `FindNeighbors` | Scanpy / Seurat references |
+  | `find_all_markers` | `route='seurat'` (default) / `'scanpy'` | port of Seurat `FindAllMarkers` / Scanpy `rank_genes_groups` | Seurat port / Scanpy |
   | `run_harmony` | `backend='harmonypy'` (default) / `'harmony_r'` | vendored harmonypy 0.0.10 / native port of R harmony 2.1.0 | as run |
-  | `find_clusters` | `method='scanpy'`: `cluster_method='leiden'` (default) / `'louvain'` | Scanpy/igraph Leiden / igraph multilevel Louvain | as run |
-  | | `method='seurat'`: `cluster_method='louvain'` (default) / `'leiden'` | port of Seurat `FindClusters` / Seurat `RunLeiden` (leidenalg) | Seurat references |
+  | `find_clusters` | `route='scanpy'`: `cluster_method='leiden'` (default) / `'louvain'` | Scanpy/igraph Leiden / igraph multilevel Louvain | as run |
+  | | `route='seurat'`: `cluster_method='louvain'` (default) / `'leiden'` | port of Seurat `FindClusters` / Seurat `RunLeiden` (leidenalg) | Seurat references |
 
   `run_pseudobulk_de` (`method`) and `run_milo_da` (`solver`) select their
   sentence the same way.

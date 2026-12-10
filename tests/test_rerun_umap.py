@@ -21,7 +21,7 @@ def _adata(n_per=50, seed=0):
 
 def _clustered(method, seed=42):
     return sctidy_object(_adata()).run_samples_clustering(
-        method=method, reduction='pca', dims=10, resolutions=[0.5], random_seed=seed)
+        route=method, reduction='pca', dims=10, resolutions=[0.5], random_seed=seed)
 
 
 @pytest.mark.parametrize('method', ['seurat', 'scanpy'])
@@ -56,7 +56,7 @@ def test_rerun_of_run_seurat_and_run_scanpy_umap_calls():
         out.obsm['X_u8'],
         run_seurat_umap(_adata(), reduction='pca', dims=8, min_dist=0.2, random_seed=5,
                         reduction_name='u8').obsm['X_u8'])
-    g = build_neighbors(_adata(), method='scanpy', reduction='pca', dims=10)
+    g = build_neighbors(_adata(), route='scanpy', reduction='pca', dims=10)
     s = run_scanpy_umap(g, neighbors_key='neighbors', spread=1.5, random_seed=1)
     out = rerun_umap(s, random_seed=2, min_dist=0.1)
     np.testing.assert_array_equal(
@@ -74,7 +74,7 @@ def test_rerun_refuses_unrecorded_replaced_or_foreign_umaps():
     with pytest.raises(ValueError, match="without the 'X_' prefix"):
         rerun_umap(a, umap_key='X_umap')
     from sctidy.dimensionality import build_neighbors
-    regraphed = build_neighbors(_clustered('scanpy').adata, method='scanpy', reduction='pca', dims=5,
+    regraphed = build_neighbors(_clustered('scanpy').adata, route='scanpy', reduction='pca', dims=5,
                                 overwrite=True)
     with pytest.raises(ValueError, match="graph 'neighbors' may have changed"):
         rerun_umap(regraphed)

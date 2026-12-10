@@ -104,7 +104,7 @@ class DimensionalityTests(unittest.TestCase):
         cls.graph = fixture()
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            d.build_neighbors(cls.graph, method='scanpy', reduction='rep', n_neighbors=5, inplace=True)
+            d.build_neighbors(cls.graph, route='scanpy', reduction='rep', n_neighbors=5, inplace=True)
 
     def setUp(self):
         self.warnings = warnings.catch_warnings()
@@ -545,7 +545,7 @@ class DimensionalityTests(unittest.TestCase):
     def test_all_operations_default_copy_and_explicit_inplace(self):
         cases = [
             (d.run_pca, dict(source='X', n_comps=3), 'obsm', 'X_pca'),
-            (d.build_neighbors, dict(method='scanpy', reduction='rep', n_neighbors=5), 'obsp', 'connectivities'),
+            (d.build_neighbors, dict(route='scanpy', reduction='rep', n_neighbors=5), 'obsp', 'connectivities'),
             (d.run_scanpy_umap, dict(neighbors_key='neighbors'), 'obsm', 'X_umap'),
             (d._cluster_leiden, dict(neighbors_key='neighbors'), 'obs', 'scanpy_leiden_res_1_0'),
         ]

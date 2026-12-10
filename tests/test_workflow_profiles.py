@@ -26,8 +26,8 @@ def _counts(n_obs=90, n_vars=40, seed=0):
 
 @pytest.fixture(scope='module')
 def embedded():
-    a = normalize_log1p(_counts(), source='layer:counts', flavor='seurat')
-    a = scale_data(a, source='layer:lognorm', allow_dense=True, flavor='seurat')
+    a = normalize_log1p(_counts(), source='layer:counts', route='seurat')
+    a = scale_data(a, source='layer:lognorm', allow_dense=True, route='seurat')
     return run_pca(a, source='layer:scaled', n_comps=8)
 
 
@@ -49,7 +49,7 @@ def test_without_a_workflow_the_sctidy_profile_applies(embedded):
     assert _label_columns(a) == ['seurat_leiden_igraph_res_0_5']
     recorded = _defaults(a, 'find_clusters')
     assert recorded['workflow'] == 'sctidy'
-    assert (recorded['method'], recorded['cluster_method'], recorded['leiden_method']) == \
+    assert (recorded['route'], recorded['cluster_method'], recorded['leiden_method']) == \
         ('seurat', 'leiden', 'igraph')
 
 
@@ -79,25 +79,24 @@ def test_scanpy_default_profile_routes_every_step_to_scanpy():
     a = run_pca(a, source='layer:scaled', n_comps=8)
     a = find_clusters(build_neighbors(a, reduction='pca', dims=8), resolutions=[0.5])
     assert _label_columns(a) == ['scanpy_leiden_res_0_5']
-    for function, parameter in (('normalize_log1p', 'flavor'), ('select_highly_variable', 'flavor'),
-                                ('scale_data', 'flavor'), ('build_neighbors', 'method'),
-                                ('find_clusters', 'method')):
+    for function in ('normalize_log1p', 'select_highly_variable', 'scale_data', 'build_neighbors',
+                     'find_clusters'):
         recorded = _defaults(a, function)
-        assert (recorded[parameter], recorded['workflow']) == ('scanpy', 'scanpy_default'), function
+        assert (recorded['route'], recorded['workflow']) == ('scanpy', 'scanpy_default'), function
     markers = find_all_markers(a, source='layer:lognorm', groupby='scanpy_leiden_res_0_5')
-    assert markers.attrs['method'] == 'scanpy'
+    assert markers.attrs['route'] == 'scanpy'
 
 
 def test_explicit_arguments_win_over_the_profile(embedded):
     a = set_workflow(embedded, 'scanpy_default')
-    a = build_neighbors(a, method='seurat', reduction='pca', dims=8)
+    a = build_neighbors(a, route='seurat', reduction='pca', dims=8)
     # A Seurat route under a Scanpy profile takes the 'sctidy' clustering choice.
-    b = find_clusters(a, method='seurat', resolutions=[0.5])
+    b = find_clusters(a, route='seurat', resolutions=[0.5])
     assert _label_columns(b) == ['seurat_leiden_igraph_res_0_5']
-    c = find_clusters(a, method='seurat', cluster_method='louvain', resolutions=[0.5])
+    c = find_clusters(a, route='seurat', cluster_method='louvain', resolutions=[0.5])
     assert _label_columns(c) == ['seurat_louvain_res_0_5']
     assert 'workflow' not in _defaults(
-        find_clusters(a, method='seurat', cluster_method='louvain', resolutions=[0.6]), 'find_clusters')
+        find_clusters(a, route='seurat', cluster_method='louvain', resolutions=[0.6]), 'find_clusters')
 
 
 def test_hvg_batch_combine_follows_flavor():
@@ -245,12 +244,12 @@ def test_reader_keeps_a_saved_profile_and_explicit_workflow_wins(tmp_path):
 
 def test_reader_gives_pre_profile_sctidy_objects_a_profile_from_their_history(tmp_path, embedded):
     # Objects analysed by scTidy before profiles existed: history but no stored workflow.
-    seurat = find_clusters(build_neighbors(embedded, method='seurat', reduction='pca', dims=8),
-                           method='seurat', cluster_method='louvain', resolutions=[0.5])
+    seurat = find_clusters(build_neighbors(embedded, route='seurat', reduction='pca', dims=8),
+                           route='seurat', cluster_method='louvain', resolutions=[0.5])
     obj, messages = _read(tmp_path, seurat, 'old_seurat')
     assert get_workflow(obj) == 'sctidy' and 'scTidy analysis history' in messages[0]
-    scanpy = find_clusters(build_neighbors(embedded, method='scanpy', reduction='pca', dims=8),
-                           method='scanpy', resolutions=[0.5])
+    scanpy = find_clusters(build_neighbors(embedded, route='scanpy', reduction='pca', dims=8),
+                           route='scanpy', resolutions=[0.5])
     obj, _ = _read(tmp_path, scanpy, 'old_scanpy')
     assert get_workflow(obj) == 'scanpy_default'
 
@@ -266,15 +265,15 @@ def test_scanpy_default_samples_integrate_on_the_scanpy_route():
     merged = samples.run_samples_integration(source='layer:counts', variable_feature_count=20)
     a = merged.adata
     record = _integration_record(a)
-    assert record['flavor'] == 'scanpy' and record['hvg_batch_combine'] == 'scanpy'
+    assert record['route'] == 'scanpy' and record['hvg_batch_combine'] == 'scanpy'
     assert list(record['vars_to_regress']) == []
     assert 'dispersions_norm' in a.var and 'variances_norm' not in a.var   # Scanpy dispersion rule
     from sctidy.sc_workflow import _merge_samples
     expected = normalize_log1p(_merge_samples(samples, 'sample_id'), source='layer:counts',
-                               flavor='scanpy')
+                               route='scanpy')
     assert np.allclose(a.layers['lognorm'].toarray(), expected.layers['lognorm'].toarray())
     defaults = _defaults(a, 'run_samples_integration')
-    assert defaults['flavor'] == 'scanpy' and defaults['regress_variables'] == []
+    assert defaults['route'] == 'scanpy' and defaults['regress_variables'] == []
     assert defaults['workflow'] == 'scanpy_default'
     assert 'Scanpy defaults' in methods_text(a)
 
@@ -283,31 +282,31 @@ def test_integration_default_is_the_seurat_route_and_explicit_flavor_wins():
     samples = sctidy_dict(s1=_counts(seed=1), s2=_counts(seed=2))
     default = samples.run_samples_integration(source='layer:counts', variable_feature_count=20).adata
     explicit = samples.run_samples_integration(source='layer:counts', variable_feature_count=20,
-                                               flavor='seurat', regress_variables=('pct_mt',)).adata
-    assert _integration_record(default)['flavor'] == 'seurat'
+                                               route='seurat', regress_variables=('pct_mt',)).adata
+    assert _integration_record(default)['route'] == 'seurat'
     assert list(_integration_record(default)['vars_to_regress']) == ['pct_mt']
     assert np.array_equal(default.obsm['X_pca_harmony'], explicit.obsm['X_pca_harmony'])
     defaults = _defaults(default, 'run_samples_integration')
-    assert defaults['flavor'] == 'seurat' and defaults['regress_variables'] == ['pct_mt']
+    assert defaults['route'] == 'seurat' and defaults['regress_variables'] == ['pct_mt']
     assert 'Seurat 6.0.1 split-layer workflow' in methods_text(default)
-    # flavor='seurat' on scanpy_default samples runs the Seurat route
+    # route='seurat' on scanpy_default samples runs the Seurat route
     scanpy_samples = samples.set_workflow('scanpy_default')
-    overridden = scanpy_samples.run_samples_integration(source='layer:counts', flavor='seurat',
+    overridden = scanpy_samples.run_samples_integration(source='layer:counts', route='seurat',
                                                         variable_feature_count=20).adata
-    assert _integration_record(overridden)['flavor'] == 'seurat'
+    assert _integration_record(overridden)['route'] == 'seurat'
     assert np.array_equal(overridden.obsm['X_pca_harmony'], default.obsm['X_pca_harmony'])
 
 
 def test_scanpy_route_integration_rejects_regression_and_bad_flavor():
     samples = sctidy_dict(s1=_counts(seed=1), s2=_counts(seed=2))
-    with pytest.raises(ValueError, match="need flavor='seurat'"):
-        samples.run_samples_integration(source='layer:counts', flavor='scanpy',
+    with pytest.raises(ValueError, match="need route='seurat'"):
+        samples.run_samples_integration(source='layer:counts', route='scanpy',
                                         regress_variables=['pct_mt'])
-    with pytest.raises(ValueError, match="need flavor='seurat'"):
-        samples.run_samples_integration(source='layer:counts', flavor='scanpy', run_cell_cycle=True)
-    with pytest.raises(ValueError, match='flavor must be'):
-        samples.run_samples_integration(source='layer:counts', flavor='seurat_v3')
+    with pytest.raises(ValueError, match="need route='seurat'"):
+        samples.run_samples_integration(source='layer:counts', route='scanpy', run_cell_cycle=True)
+    with pytest.raises(ValueError, match='route must be'):
+        samples.run_samples_integration(source='layer:counts', route='seurat_v3')
     # an empty regression is allowed on the Scanpy route
-    a = samples.run_samples_integration(source='layer:counts', flavor='scanpy', regress_variables=(),
+    a = samples.run_samples_integration(source='layer:counts', route='scanpy', regress_variables=(),
                                         variable_feature_count=20).adata
-    assert _integration_record(a)['flavor'] == 'scanpy'
+    assert _integration_record(a)['route'] == 'scanpy'

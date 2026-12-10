@@ -14,7 +14,7 @@ You do not need R to use it.
 
 ![Single-cell workflow as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text; each line carries its step number, the Seurat route (default) and the scanpy route, with the optional SoupX line dashed and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it](docs/images/workflow_chain.png)
 
-Every step that differs between Seurat and Scanpy takes `flavor=` or `method=` with `'seurat'` or `'scanpy'`. Choose a workflow once, before the first step, and every route argument you leave out follows it; an argument you pass always wins. An object read with `read_sc_object` gets the workflow that matches its earlier processing (Seurat results: `seurat_default`; Scanpy results: `scanpy_default`; scTidy: `sctidy`), with a warning; pass `workflow=` to choose another. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
+Every step that differs between Seurat and Scanpy takes `route=` with `'seurat'` or `'scanpy'`. Choose a workflow once, before the first step, and every route argument you leave out follows it; an argument you pass always wins. An object read with `read_sc_object` gets the workflow that matches its earlier processing (Seurat results: `seurat_default`; Scanpy results: `scanpy_default`; scTidy: `sctidy`), with a warning; pass `workflow=` to choose another. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
 
 | Workflow | Set with | Preprocessing and markers | Clustering |
 | --- | --- | --- | --- |
@@ -94,8 +94,8 @@ calls**. Every call is recorded, and scTidy writes the Methods paragraph for you
 | 6 | Scale | `scale_data` | a scaled layer for PCA |
 | 7 | PCA | `run_pca` | `obsm['X_pca']` |
 | 8 | Integrate | `run_harmony`, `run_seurat_integration` or `run_fastmnn` | a corrected embedding |
-| 9 | Neighbor graph | `build_neighbors(method='seurat')` | an SNN graph |
-| 10 | Cluster | `find_clusters(method='seurat')` | cluster labels in `obs` |
+| 9 | Neighbor graph | `build_neighbors(route='seurat')` | an SNN graph |
+| 10 | Cluster | `find_clusters(route='seurat')` | cluster labels in `obs` |
 | 11 | Embed | `run_seurat_umap` | `obsm['X_umap']` |
 | 12 | Markers | `find_all_markers` | a marker table per cluster |
 | 13 | Methods text | `methods_text` | a Methods paragraph from the recorded calls |

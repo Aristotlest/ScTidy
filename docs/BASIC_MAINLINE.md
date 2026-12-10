@@ -31,7 +31,7 @@ quality or behaviour on real data.
 | 3 | `run_scrublet`, `remove_doublets` | scores and calls, then the object without called doublets | how many cells each stage keeps |
 | 4 | `normalize_log1p`, `select_highly_variable`, `scale_data` | new layers `lognorm` and `scaled`, and `var['highly_variable']` | the number of variable genes |
 | 5 | `run_pca`, `run_harmony` | `obsm['X_pca']` and `obsm['X_pca_harmony']` | the embedding shapes |
-| 6 | `build_neighbors(method='seurat')`, `find_clusters(method='seurat')`, `run_seurat_umap` | an SNN graph, cluster columns and `obsm['X_umap']` | cluster labels per sample |
+| 6 | `build_neighbors(route='seurat')`, `find_clusters(route='seurat')`, `run_seurat_umap` | an SNN graph, cluster columns and `obsm['X_umap']` | cluster labels per sample |
 | 7 | one `>>>` chain | the same normalisation and variable-gene result in one expression | that the shortcut matches step 4 |
 | 8 | `find_all_markers` | one marker table for all clusters | the top genes of each cluster |
 | 9 | `prepare_dotplot`, `plot_dotplot` | a dot-plot table and the figure | average expression and percent expressing |
@@ -58,7 +58,7 @@ name the corrected embedding explicitly. A cleaner-looking UMAP is not
 evidence that a batch effect was removed.
 
 **Clustering and markers.** Resolutions 0.4 and 0.8 are computed in one call
-and stored in separate columns. `find_all_markers(method='scanpy', ...)` is an
+and stored in separate columns. `find_all_markers(route='scanpy', ...)` is an
 exploratory one-vs-rest ranking with per-sample support, not a replicate-aware
 differential-expression test.
 

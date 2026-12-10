@@ -148,7 +148,7 @@ def test_single_cell_only_functions_reject_bulk():
     obj = bulk_object()
     calls = [lambda: calculate_qc(obj, source='layer:counts'), lambda: filter_qc(obj),
              lambda: run_scrublet(obj, source='layer:counts', library_column='group'),
-             lambda: build_neighbors(obj.adata, method='scanpy', reduction='pca'),
+             lambda: build_neighbors(obj.adata, route='scanpy', reduction='pca'),
              lambda: run_scanpy_umap(obj.adata, neighbors_key='neighbors'),
              lambda: run_clustering(obj), lambda: call_droplet_cells(obj, raw_droplets=obj,
                                                                     source='X', library_column='group'),

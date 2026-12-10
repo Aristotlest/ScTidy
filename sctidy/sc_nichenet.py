@@ -1207,7 +1207,7 @@ def generate_info_tables(data, *, source, groupby, senders_oi, receivers_oi, lr_
     if isinstance(a.obs[groupby].dtype, pd.CategoricalDtype):
         sub.obs[groupby] = pd.Categorical(group_values.astype(object),
                                           categories=a.obs[groupby].cat.categories)
-    de = find_all_markers(sub, source='X', groupby=groupby, method='seurat', features=features,
+    de = find_all_markers(sub, source='X', groupby=groupby, route='seurat', features=features,
                           logfc_threshold=0, min_pct=0, return_thresh=1)
     de = de.rename(columns={'cluster': 'cluster_id'})
     de['cluster_id'] = de['cluster_id'].astype(object)

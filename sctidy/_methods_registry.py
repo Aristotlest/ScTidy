@@ -315,7 +315,7 @@ _MEMBERS = {
     'pca': ('run_pca', 'sctidy_object.run_pca'),
     'monocle3_preprocess': ('preprocess_monocle3_cds', 'sctidy_object.preprocess_monocle3_cds'),
     'mnn': ('align_monocle3_cds', 'reduced_mnn', 'sctidy_object.align_monocle3_cds'),
-    # build_neighbors/find_clusters serve both routes; ROUTED picks the category by method.
+    # build_neighbors/find_clusters serve both routes; ROUTED picks the category by route.
     'neighbours': ('build_neighbors', 'sctidy_object.build_neighbors'),
     'snn': ('build_neighbors', 'sctidy_object.build_neighbors'),
     'leiden': ('find_clusters', 'sctidy_object.find_clusters'),
@@ -386,7 +386,7 @@ _MEMBERS = {
     'slingshot': ('run_slingshot',),
 }
 CATEGORY = {name: category for category, names in _MEMBERS.items() for name in names}
-# Functions shared by the Scanpy and Seurat routes: method -> category.
+# Functions shared by the Scanpy and Seurat routes: route -> category.
 ROUTED = {'build_neighbors': {'scanpy': 'neighbours', 'seurat': 'snn'},
           'find_clusters': {'scanpy': 'leiden', 'seurat': 'snn_clusters'}}
 # Route-dependent defaults: build_neighbors/find_clusters record None for these and resolve
@@ -419,7 +419,7 @@ KEY_PARAMETERS = {
     'sctransform_seurat': ('n_cells', 'n_genes', 'min_cells', 'variable_features_n',
                            'variable_features_rv_th', 'clip_range', 'do_correct_umi',
                            'return_only_var_genes', 'random_seed'),
-    'hvg': ('flavor', 'n_top_genes', 'batch_column'),
+    'hvg': ('route', 'n_top_genes', 'batch_column'),
     'scaling': ('zero_center', 'max_value', 'vars_to_regress'),
     'pca': ('n_comps', 'random_seed'),
     'monocle3_preprocess': ('method', 'n_dims', 'normalization_method', 'random_seed'),
@@ -440,7 +440,7 @@ KEY_PARAMETERS = {
     'sample_integration': ('batch_column', 'mitochondrial_pattern',
                            'variable_feature_count', 'exclude_genes', 'run_cell_cycle',
                            'regress_variables', 'harmony_lambda', 'random_seed'),
-    'samples_clustering': ('method', 'reduction', 'dims', 'resolutions', 'resolution_start',
+    'samples_clustering': ('route', 'reduction', 'dims', 'resolutions', 'resolution_start',
                            'resolution_end', 'resolution_step', 'random_seed', 'umap_min_dist',
                            'n_neighbors', 'spread', 'cluster_method'),
     'fastmnn': ('batch_column', 'reduction', 'features', 'k', 'prop_k', 'cos_norm', 'n_dist', 'n_comps',
@@ -493,7 +493,7 @@ KEY_PARAMETERS = {
     'milo_annotation': ('groupby', 'value_column'),
     'slingshot': ('groupby', 'reduction', 'start_cluster', 'end_clusters', 'n_epochs',
                   'approx_points'),
-    'markers': ('method', 'test', 'logfc_threshold', 'min_pct', 'only_pos',
+    'markers': ('route', 'test', 'logfc_threshold', 'min_pct', 'only_pos',
                 'max_cells_per_ident', 'min_cells_group', 'random_seed'),
     'conserved_markers': ('group', 'reference', 'grouping_column', 'test', 'logfc_threshold',
                           'min_pct', 'only_pos', 'max_cells_per_ident', 'min_cells_group',
@@ -522,7 +522,7 @@ MILO_DA_EDGER = ('Differential abundance of cells across samples was tested per 
 MILO_DA_EDGER_KEYS = ('design', 'model_contrasts', 'solver')
 
 # Flavour-dependent openings, chosen from the recorded (explicit or default)
-# flavor/backend/cluster_method of the step. The default flavour keeps the
+# route/backend/cluster_method of the step. The default flavour keeps the
 # TEMPLATES sentence. A flavour that runs a native port names that port and
 # its references, not the backend of the default flavour (normalize_log1p and
 # scale_data import Scanpy, so its version is recorded for both flavours).
@@ -555,7 +555,7 @@ AMBIENT_REMOVAL_DECONTX = ('Ambient RNA was removed per sample with DecontX (ven
                            ('decontx_yang2020',))
 SAMPLE_IMPORT_SPATIAL = ('Each sample was read with the scTidy reader of its platform, keeping its '
                          'spatial coordinates and images', (), ())
-# run_samples_integration(flavor='scanpy'): Scanpy preprocessing, same PCA and harmony port.
+# run_samples_integration(route='scanpy'): Scanpy preprocessing, same PCA and harmony port.
 SAMPLE_INTEGRATION_SCANPY = ('Samples were merged and processed with Scanpy defaults (normalize_total '
                              'and log1p; dispersion-based highly variable genes selected per sample '
                              'and combined by Scanpy; scaling without regression; principal component '
@@ -579,7 +579,7 @@ SNN_CLUSTERS_LEIDEN = ('Cells were clustered on the shared-nearest-neighbour gra
 SNN_CLUSTERS_LEIDEN_IGRAPH = ('Cells were clustered on the weighted shared-nearest-neighbour graph '
                               'with a port of Seurat FindClusters Leiden (leiden_method igraph), '
                               'igraph Leiden optimising modularity', ('igraph',), SEURAT)
-# run_samples_clustering(method='scanpy'): sc_clustering._run_clustering route.
+# run_samples_clustering(route='scanpy'): sc_clustering._run_clustering route.
 _SCANPY_ROUTE = {'leiden': ('the Leiden algorithm', ('scanpy', 'igraph', 'umap-learn')),
                  'leiden_leidenalg': ('the Leiden algorithm (leidenalg, the Scanpy default flavour)',
                                       ('scanpy', 'leidenalg', 'umap-learn')),
@@ -594,7 +594,7 @@ _SEURAT_ROUTE = {'louvain_mlr': 'Louvain with multilevel refinement', 'slm': 'SL
 
 def _samples_clustering(params):
     method = params.get('cluster_method')
-    if params.get('method') == 'scanpy':
+    if params.get('route') == 'scanpy':
         what, packages = _SCANPY_ROUTE.get(method, _SCANPY_ROUTE['leiden'])
         return (f'Cells were clustered on a Scanpy k-nearest-neighbour graph with {what} over a '
                 'grid of resolutions, and a UMAP embedding was computed with Scanpy', packages, ())
@@ -611,16 +611,15 @@ def _samples_clustering(params):
 
 def _flavour_template(category, params):
     """Opening for a non-default flavour of ``category``, else None."""
-    if category == 'normalisation' and params.get('flavor') == 'seurat':
+    if category == 'normalisation' and params.get('route') == 'seurat':
         return NORMALISATION_SEURAT
-    if category == 'scaling' and params.get('flavor') == 'seurat':
+    if category == 'scaling' and params.get('route') == 'seurat':
         return SCALING_SEURAT
-    # HVG flavor 'seurat' is vst (Scanpy seurat_v3); records made before the
-    # 2026-12-09 rename say 'seurat_v3'. The consensus needs a batch column.
+    # HVG route 'seurat' is vst (Scanpy seurat_v3). The consensus needs a batch column.
     if (category == 'hvg' and params.get('batch_combine') == 'seurat'
             and params.get('batch_column') is not None):
         return HVG_SEURAT_CONSENSUS
-    if category == 'hvg' and params.get('flavor') in ('seurat', 'seurat_v3'):
+    if category == 'hvg' and params.get('route') == 'seurat':
         return HVG_SEURAT_V3
     if category == 'harmony' and params.get('backend') == 'harmony_r':
         return HARMONY_R
@@ -634,7 +633,7 @@ def _flavour_template(category, params):
         if params.get('leiden_method') in (None, 'igraph'):
             return SNN_CLUSTERS_LEIDEN_IGRAPH
         return SNN_CLUSTERS_LEIDEN
-    if category == 'sample_integration' and params.get('flavor') == 'scanpy':
+    if category == 'sample_integration' and params.get('route') == 'scanpy':
         return SAMPLE_INTEGRATION_SCANPY
     if category == 'samples_clustering':
         return _samples_clustering(params)
@@ -753,7 +752,7 @@ _SEURAT_MARKER_TESTS = {'wilcox': 'Wilcoxon', 't': 'Welch t-test',
 
 
 def _marker_opening(params):
-    if params.get('method') == 'scanpy':
+    if params.get('route') == 'scanpy':
         return ('Cluster marker genes were identified with Scanpy rank_genes_groups (Wilcoxon, '
                 'one-vs-rest, cell-level)', ('scanpy',), ())
     test = params.get('test')
@@ -766,8 +765,8 @@ def _category(function, params):
     if function in MARKER_FUNCTIONS:
         return 'markers'
     routes = ROUTED.get(function.removeprefix('sctidy_object.'))
-    if routes is not None and params.get('method') in routes:
-        return routes[params['method']]
+    if routes is not None and params.get('route') in routes:
+        return routes[params['route']]
     return CATEGORY.get(function)
 
 

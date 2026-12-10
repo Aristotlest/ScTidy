@@ -107,8 +107,8 @@ The package is not released yet, so again no compatibility aliases are kept: old
 | `sc_regulon_annotation.annotate_pyscenic_regulons_clusterprofiler` | `annotate_pyscenic_regulons_go_kegg` | The name describes the result, not the R package |
 | `sc_regulon_auc_plotting.plot_pyscenic_auc_ggplot` | `plot_pyscenic_auc` | `_ggplot` removed; no other public `*_ggplot` names remain |
 | `sc_regulon_module_plotting.plot_pyscenic_modules_ggplot` | `plot_pyscenic_modules` | Same as above |
-| `sc_markers.find_markers` | `find_cluster_markers` -> now `find_all_markers(method='scanpy')` | One-vs-rest for all groups; merged into `find_all_markers` on 2026-11-25, see "Merging the two marker methods" below |
-| `sctidy_object.FindMarkers` | `sctidy_object.FindClusterMarkers` -> now `sctidy_object.find_all_markers(method='scanpy')` | The original method ran one-vs-rest for all groups, while Seurat `FindMarkers` compares two identities, so it was renamed; merged on 2026-11-25 |
+| `sc_markers.find_markers` | `find_cluster_markers` -> now `find_all_markers(route='scanpy')` | One-vs-rest for all groups; merged into `find_all_markers` on 2026-11-25, see "Merging the two marker methods" below |
+| `sctidy_object.FindMarkers` | `sctidy_object.FindClusterMarkers` -> now `sctidy_object.find_all_markers(route='scanpy')` | The original method ran one-vs-rest for all groups, while Seurat `FindMarkers` compares two identities, so it was renamed; merged on 2026-11-25 |
 | `fastq_workflow.plan_fastq_workflow` / `execute_fastq_workflow` | `plan_cellranger_workflow` / `execute_cellranger_workflow` | |
 | `fastq_workflow.run_cellranger_count` | `run_cellranger_workflow` | |
 | `expression_violin.test_seurat_violin_comparisons` | `compare_sc_violin_groups` | No longer starts with `test_`; the alias workaround in the test module was deleted |
@@ -145,7 +145,7 @@ The methods of `sctidy_object` kept their R-style CamelCase names until 0.4.0 (`
 | Reduction | `use_rep`, `basis`, `embedding_key` | `reduction` | `use_rep`: `build_neighbors`, `run_clustering`, `run_harmony`, `build_snn_graph`, `summarize_cluster_transitions`; `basis`: `prepare_umap`, `plot_rna_velocity`, `plot_embedding`, `plot_feature`; `embedding_key`: `monocle3_align_cds`, `monocle3_reduce_dimension`, `monocle3_cluster_cells`, `monocle3_graph_test`, `monocle3_graph_weights` |
 | Reduction list | `use_reps` | `reductions` | `find_mm_nn` (moved out in U1; added back to `sctidy/sc_sample_density` on 2026-11-28 with the Seurat 6.0.1 port) |
 | NormalizeData | `set_X` | `set_x` | `sctidy_object.normalize_log1p` (the top-level `normalize_log1p` was renamed earlier) |
-| Marker filtering | `marker_test_min_pct`, `marker_test_logfc_threshold`, `pvalue_adj_threshold`, `top_markers_per_group`, `max_cells_per_group` | `min_pct`, `logfc_threshold`, `p_val_adj_threshold`, `top_n`, `max_cells_per_ident` | The former `find_cluster_markers` / `FindClusterMarkers` (now `find_all_markers(method='scanpy')`) adopt the Seurat-style names of `find_all_markers` / `filter_all_markers` |
+| Marker filtering | `marker_test_min_pct`, `marker_test_logfc_threshold`, `pvalue_adj_threshold`, `top_markers_per_group`, `max_cells_per_group` | `min_pct`, `logfc_threshold`, `p_val_adj_threshold`, `top_n`, `max_cells_per_ident` | The former `find_cluster_markers` / `FindClusterMarkers` (now `find_all_markers(route='scanpy')`) adopt the Seurat-style names of `find_all_markers` / `filter_all_markers` |
 
 **Reduction value rules.** User values are lowercase reduction names (`'umap'`, `'pca'`, `'pca_harmony'`, `'monocle3_umap'` and so on), which read `obsm['X_<reduction>']`. A lowercase obsm key without the `X_` prefix is also accepted and read as is. `'X_umap'` or a non-lowercase value raises `ValueError` and suggests the canonical form; an empty value or a non-string raises `TypeError`. All of this reuses `_api_utils.resolve_reduction`. **Behavior change:** an unknown reduction name now raises `KeyError("unknown reduction ...; available: [...]")` (some functions raised `ValueError` before); the related tests were updated. `run_clustering` defaults to `reduction='pca_harmony'`.
 
@@ -174,7 +174,7 @@ The methods of `sctidy_object` kept their R-style CamelCase names until 0.4.0 (`
 
 User decision: the two marker functions do the same job (one-vs-rest cluster markers for all groups), so they were merged into one function, with a parameter to select the algorithm. Each algorithm keeps its own original behavior and its own defaults. The earlier note on "defaults not unified" is void.
 
-- The single entry point is `sc_markers.find_all_markers(data, *, source, groupby, method='seurat', ...)`, with the facade `sctidy_object.find_all_markers(method=...)` (explicit signature, same parameters). `find_cluster_markers` and `sctidy_object.FindClusterMarkers` were deleted with no alias (not released).
+- The single entry point is `sc_markers.find_all_markers(data, *, source, groupby, route='seurat', ...)`, with the facade `sctidy_object.find_all_markers(route=...)` (explicit signature, same parameters). `find_cluster_markers` and `sctidy_object.FindClusterMarkers` were deleted with no alias (not released).
 - `method='seurat'`: the former `find_all_markers` (a replica of Seurat 5.4 `FindAllMarkers` + presto); results are bit-for-bit unchanged and the Seurat oracle tests were not changed. `method='scanpy'`: the former `find_cluster_markers` algorithm (Scanpy `rank_genes_groups` Wilcoxon, no tie correction, Scanpy log2FC, filtering after ranking); values unchanged. `tests/test_marker_methods.py` compares both methods value by value (difference 0) against `tests/data/marker_methods_reference.json`, which was generated from the implementations before the merge.
 - Parameters whose defaults differ default to `None` and are resolved per method to each method's original default. A parameter that belongs to only one method raises `ValueError` if passed explicitly under the other method. Shared parameter names: `logfc_threshold`, `min_pct`, `max_cells_per_ident`, `random_seed`, `min_cells_group`, `sample_column`, `gene_symbol_column`. The `min_cells` of the former Scanpy route was renamed to the shared name `min_cells_group` (same threshold; when a group has too few cells, seurat skips it with a warning and scanpy raises an error).
 
@@ -523,7 +523,7 @@ Record keys that were already written follow the public parameter renames (2026-
 | `feature_cv` | `n_observations` → `n_obs` |
 | `summarize_celltype_qc` | `celltype` -> `cell_type` (attrs keys `sample_key`/`celltype_key` were renamed to `sample_column`/`cell_type_column` on 2026-12-01) |
 | `run_monocle2_sample_pseudotime_test` | `sample` → `sample_id` |
-| `compare_marker_sets` input | `group, feature, padj, fraction_in, fraction_out, log2fc` -> `cluster, gene_id, adjusted_p_value, pct_1, pct_2, avg_log2FC` (the output of `find_all_markers(method='seurat')` can be passed directly; the support-table reason `padj_not_below_cutoff` -> `adjusted_p_value_not_below_cutoff`) |
+| `compare_marker_sets` input | `group, feature, padj, fraction_in, fraction_out, log2fc` -> `cluster, gene_id, adjusted_p_value, pct_1, pct_2, avg_log2FC` (the output of `find_all_markers(route='seurat')` can be passed directly; the support-table reason `padj_not_below_cutoff` -> `adjusted_p_value_not_below_cutoff`) |
 | `find_all_markers` (seurat/scanpy), `filter_all_markers` | `p_val`, `p_val_adj` -> `p_value`, `adjusted_p_value` (Bonferroni for seurat, BH for scanpy) |
 | `find_conserved_markers` | `L_p_val`, `L_p_val_adj`, `max_pval`, `minimump_p_val` -> `L_p_value`, `L_adjusted_p_value`, `max_p_value`, `minimump_p_value` |
 | `run_overrepresentation_analysis`, `annotate_pyscenic_regulons_go_kegg`, `run_fgsea_gsea` (clusterProfiler `GSEA`) | `pvalue`, `p_adjust`, `qvalue` -> `p_value`, `adjusted_p_value` (method follows `p_adjust_method`, default BH), `q_value`; `run_overrepresentation_analysis` defaults to `adjusted_p_value_column='adjusted_p_value'` |
@@ -625,9 +625,9 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 ### `build_neighbors` and `find_clusters` serve both routes; `calculate_scanpy_qc` removed (2026-12-09, user request)
 
 - Rule: a step that both routes have gets one public function with a `method` argument
-  (`'scanpy'` or `'seurat'`; since the 2026-12-09 entry above it defaults to `'seurat'`). `build_neighbors(method=)` replaces the former
+  (`'scanpy'` or `'seurat'`; since the 2026-12-09 entry above it defaults to `'seurat'`). `build_neighbors(route=)` replaces the former
   `build_neighbors` (Scanpy) and `build_snn_graph` (Seurat `FindNeighbors`);
-  `find_clusters(method=, cluster_method=)` replaces `cluster_leiden`, `cluster_louvain`,
+  `find_clusters(route=, cluster_method=)` replaces `cluster_leiden`, `cluster_louvain`,
   `cluster_leiden_multiresolution` (Scanpy) and `find_snn_clusters` (Seurat `FindClusters`). Both live in
   `dimensionality`, with `sctidy_object` methods of the same names; `sctidy_object.find_clusters`
   sets the last column as active identity, as Seurat `FindClusters` does.
@@ -661,7 +661,7 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 ### HVG flavor values renamed to `'seurat'`/`'scanpy'` (2026-12-09, user request)
 
-- Rule: `select_highly_variable(flavor=)` names the route, like every other route parameter:
+- Rule: `select_highly_variable(route=)` names the route, like every other route parameter:
   `'seurat'` (default) is Seurat `FindVariableFeatures` vst on counts, run as Scanpy's
   `flavor='seurat_v3'`; `'scanpy'` is Scanpy's default dispersion rule on log-normalised values,
   run as Scanpy's `flavor='seurat'`. `rerun_subclustering(hvg_flavor=)` takes the same two values.
@@ -679,11 +679,11 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 ### Route parameters default to the Seurat route (2026-12-09, user request)
 
 - Rule: every parameter that switches a step between the Seurat and the scanpy route defaults to
-  the Seurat route, as `run_samples_clustering(method=)` and `find_all_markers(method=)` already did:
-  `normalize_log1p(flavor='seurat')` (was `'scanpy'`), `scale_data(flavor='seurat')` (was
-  `'scanpy'`), `select_highly_variable(flavor='seurat', batch_combine='seurat')` (flavor was
-  required, batch_combine `'scanpy'`; see the HVG rename entry below), `build_neighbors(method='seurat')` and
-  `find_clusters(method='seurat')` (was required). The `sctidy_object` methods follow. The scanpy
+  the Seurat route, as `run_samples_clustering(route=)` and `find_all_markers(route=)` already did:
+  `normalize_log1p(route='seurat')` (was `'scanpy'`), `scale_data(route='seurat')` (was
+  `'scanpy'`), `select_highly_variable(route='seurat', batch_combine='seurat')` (flavor was
+  required, batch_combine `'scanpy'`; see the HVG rename entry below), `build_neighbors(route='seurat')` and
+  `find_clusters(route='seurat')` (was required). The `sctidy_object` methods follow. The scanpy
   route is chosen by passing `'scanpy'` (for HVG: `flavor='scanpy'`, Scanpy's dispersion rule, with
   `batch_combine='scanpy'` when `batch_column` is given). docs/ROUTES.md lists both routes per step.
 - The former `'scanpy'` defaults were not a methodological choice: the functions began as Scanpy
@@ -716,7 +716,7 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 ### `run_clustering` made private; shared plotting functions lose `seurat` (2026-12-09, user request)
 
 - `sc_clustering.run_clustering` becomes the private `_run_clustering`, and
-  `sctidy_object.run_clustering` is removed. `run_samples_clustering(method=)` is the one-step
+  `sctidy_object.run_clustering` is removed. `run_samples_clustering(route=)` is the one-step
   entry of both routes; `method='scanpy'` already called this function, so its results are
   unchanged. Options only the former public function had (`neighbors_key`, `umap_key`,
   `identity_column`) are reached by calling the single steps (`build_neighbors`,
@@ -744,7 +744,7 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
 
 ### `run_seurat_clustering` renamed to `run_samples_clustering` with `method` (2026-12-08, user request)
 
-- `run_samples_clustering(data, *, method='seurat', ...)` replaces `run_seurat_clustering`, named in
+- `run_samples_clustering(data, *, route='seurat', ...)` replaces `run_seurat_clustering`, named in
   line with `run_samples_integration`. The old name is removed, not aliased (user decision; it was
   public in 0.3.3).
 - `method='seurat'` is the former function unchanged (same defaults, outputs and labels).
@@ -841,7 +841,7 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   markers/log1p/HVG results -> `'scanpy_default'`; both -> none, with a warning; raw counts -> none.
   Recorded in `uns['sctidy']['import']['workflow']` with the evidence; one `UserWarning` per read.
 - Internal callers that must not move with the profile pin the route: `sc_nichenet` calls
-  `find_all_markers(method='seurat')`; the SoupX quick clustering and `rerun_subclustering` already
+  `find_all_markers(route='seurat')`; the SoupX quick clustering and `rerun_subclustering` already
   pass their flavor and call the Louvain port directly.
 
 ### `remove_ambient_rna` on a `sctidy_dict` (2026-12-08, user request)
@@ -1112,6 +1112,13 @@ Output shape rule for later steps (not yet applied to every function): one objec
 - Rule: per sample, DecontX runs on the same clusters as SoupX (`cluster_column` or the quick clustering; labels 1..K in sorted order as upstream). With `raw`, every raw droplet that is not a cell forms the fixed ambient profile, as R decontX `background` (celda's `.checkBackground` removes the cell barcodes, no UMI window); then one cluster is allowed, as in R. `contamination`, `soup_range` and `estimate_arguments` raise with DecontX; `decontx_arguments` raises with SoupX.
 - Rule: DecontX writes the per-cell estimate to `obs['ambient_contamination']` (dropped on `overwrite=True` with SoupX) besides `obs['ambient_removed_fraction']`; `round_to_int=True` rounds to the nearest integer (as upstream and R), `False` keeps fractional counts. The record's `method` is now the algorithm (`'soupx'`/`'decontx'`); SoupX keeps its former value in `correction='subtraction'`. QC percentages are recomputed from the corrected matrix with the `add_qc_metrics` patterns directly, so fractional counts work too (integer results unchanged).
 - Rule: the Methods text states DecontX with its reference (Yang et al. 2020) and omits the SoupX-only settings; `method` is a key parameter of the step.
+
+## One route argument: `route=` (2026-12-10, user request)
+
+- Rule: the functions that run on both routes and follow the workflow profile take one argument, `route='seurat'|'scanpy'|None`, in place of `flavor=` (`normalize_log1p`, `select_highly_variable`, `scale_data`, `run_samples_integration`) and `method=` (`build_neighbors`, `find_clusters`, `find_all_markers`, `run_samples_clustering`), on the module functions and the `sctidy_object`/`sctidy_dict` methods. `None` follows the workflow, as before.
+- Reason: `method=` names an algorithm choice elsewhere (`remove_ambient_rna(method='soupx')`, `preview_qc(method='mad')`) and `flavor=` collides with Scanpy's own `flavor` (Scanpy `flavor='seurat'` is the dispersion rule, scTidy's Seurat route is vst); the profile already calls the choice its route.
+- Rule: no aliases: `flavor=`/`method=` on these functions raise `TypeError`. History rows, step records (`uns['sctidy'][...]`, the `sources` registry, `uns['sctidy']['workflows'][...]`) and the marker table `attrs` record `route`; history written before the rename is not translated.
+- Unchanged: `batch_combine`, `cluster_method`, `leiden_method`, `run_subcluster_workflow(hvg_flavor=)`, and every `method=` that selects an algorithm.
 
 ## Current parameters per module (AST)
 
@@ -1540,9 +1547,9 @@ No top-level public (non-underscore) functions.
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
 | `dimensionality.run_pca` | `data` [R], `*`, `source` [B], `n_comps` [U], `mask_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.build_neighbors` | `data` [R], `*`, `method` [K], `reduction` [R], `dims` [K], `n_neighbors` [K], `key_added` [K], `prune_snn` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
+| `dimensionality.build_neighbors` | `data` [R], `*`, `route` [K], `reduction` [R], `dims` [K], `n_neighbors` [K], `key_added` [K], `prune_snn` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_scanpy_umap` | `data` [R], `*`, `neighbors_key` [K], `key_added` [K], `min_dist` [K], `spread` [K], `n_components` [U], `random_seed` [R], `overwrite` [B], `inplace` [B] |
-| `dimensionality.find_clusters` | `data` [R], `*`, `method` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `leiden_method` [K] (added 2026-12-10), `overwrite` [B], `inplace` [B] |
+| `dimensionality.find_clusters` | `data` [R], `*`, `route` [K], `cluster_method` [K], `graph_key` [K], `resolutions` [K], `random_seed` [R], `cluster_prefix` [K], `modularity_function` [K], `n_start` [K], `n_iter` [K], `group_singletons` [K], `leiden_method` [K] (added 2026-12-10), `overwrite` [B], `inplace` [B] |
 | `dimensionality.run_diffusion_map` | `data` [R], `*`, `source` [B], `mask_var` [K], `n_comps` [U], `metric` [K], `distance_matrix` [K], `weight_by_var` [K], `key_added` [K], `random_seed` [R], `overwrite` [B], `inplace` [B] |
 
 ### `emt_scoring.py`
@@ -1987,7 +1994,7 @@ No top-level public (non-underscore) functions.
 
 ### `sc_clustering.py`
 
-No top-level public (non-underscore) functions (since 2026-12-09; `run_clustering` became `_run_clustering`, reached through `run_samples_clustering(method='scanpy')`).
+No top-level public (non-underscore) functions (since 2026-12-09; `run_clustering` became `_run_clustering`, reached through `run_samples_clustering(route='scanpy')`).
 
 ### `sc_clustree_plotting.py`
 
@@ -2069,7 +2076,7 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `sc_markers.find_all_markers` | `data` [R], `*`, `source` [B], `groupby` [U], `method` [K], `features` [U], `groups` [K], `logfc_threshold` [K], `min_pct` [K], `min_diff_pct` [K], `only_pos` [K], `max_cells_per_ident` [K], `random_seed` [U], `min_cells_group` [K], `return_thresh` [K], `pseudocount` [K], `base` [K], `adjusted_p_value_cutoff` [R], `final_min_log2_fc` [R], `final_min_pct_in_group` [K], `final_min_pct_difference` [K], `exclude_qc_genes` [K], `exclude_ensembl` [K], `top_n` [K], `sample_column` [K], `gene_symbol_column` [K] |
+| `sc_markers.find_all_markers` | `data` [R], `*`, `source` [B], `groupby` [U], `route` [K], `features` [U], `groups` [K], `logfc_threshold` [K], `min_pct` [K], `min_diff_pct` [K], `only_pos` [K], `max_cells_per_ident` [K], `random_seed` [U], `min_cells_group` [K], `return_thresh` [K], `pseudocount` [K], `base` [K], `adjusted_p_value_cutoff` [R], `final_min_log2_fc` [R], `final_min_pct_in_group` [K], `final_min_pct_difference` [K], `exclude_qc_genes` [K], `exclude_ensembl` [K], `top_n` [K], `sample_column` [K], `gene_symbol_column` [K] |
 | `sc_markers.filter_all_markers` | `markers` [K], `*`, `adjusted_p_value_cutoff` [R], `final_min_log2_fc` [R], `final_min_pct_in_group` [K], `final_min_pct_difference` [K], `exclude_ensembl` [K], `exclude_qc_genes` [K], `qc_gene_pattern` [K], `qc_gene_names` [K], `top_n` [K] |
 | `sc_markers.score_markers` | `data` [R], `*`, `source` [B], `groupby` [U], `features` [U] |
 | `sc_markers.summarize_marker_consistency` | `data` [R], `*`, `source` [B], `groupby` [U], `sample_column` [K], `markers` [K], `min_cells` [K] |
@@ -2301,10 +2308,10 @@ No top-level public (non-underscore) functions.
 
 | Top-level function | All current parameters (status per parameter) |
 | --- | --- |
-| `scanpy_workflow.normalize_log1p` | `data` [R], `*`, `source` [B], `target_sum` [K], `layer` [B], `set_x` [R], `flavor` [K], `overwrite` [B], `inplace` [B] |
+| `scanpy_workflow.normalize_log1p` | `data` [R], `*`, `source` [B], `target_sum` [K], `layer` [B], `set_x` [R], `route` [K], `overwrite` [B], `inplace` [B] |
 | `scanpy_workflow.mark_low_expression` | `data` [R], `*`, `source` [B], `min_cells` [K], `min_counts` [K], `key_added` [K], `overwrite` [B], `inplace` [B] |
-| `scanpy_workflow.scale_data` | `data` [R], `*`, `source` [B], `layer` [B], `zero_center` [K], `max_value` [K], `mask_var` [K], `allow_dense` [K], `max_dense_bytes` [R], `flavor` [K], `vars_to_regress` [K], `overwrite` [B], `inplace` [B] |
-| `scanpy_workflow.select_highly_variable` | `data` [R], `*`, `source` [B], `flavor` [K], `n_top_genes` [K], `batch_column` [R], `n_bins` [K], `span` [K], `batch_combine` [K], `exclude_genes` [K], `overwrite` [B], `inplace` [B] |
+| `scanpy_workflow.scale_data` | `data` [R], `*`, `source` [B], `layer` [B], `zero_center` [K], `max_value` [K], `mask_var` [K], `allow_dense` [K], `max_dense_bytes` [R], `route` [K], `vars_to_regress` [K], `overwrite` [B], `inplace` [B] |
+| `scanpy_workflow.select_highly_variable` | `data` [R], `*`, `source` [B], `route` [K], `n_top_genes` [K], `batch_column` [R], `n_bins` [K], `span` [K], `batch_combine` [K], `exclude_genes` [K], `overwrite` [B], `inplace` [B] |
 
 ### `single_cell.py`
 

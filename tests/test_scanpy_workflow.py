@@ -84,7 +84,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
         unchanged(self, a, before)
 
     def hvg_inplace(self, a, **kwargs):
-        options = dict(source='layer:counts', flavor='seurat', n_top_genes=45)
+        options = dict(source='layer:counts', route='seurat', n_top_genes=45)
         options.update(kwargs)
         return select_highly_variable(a, inplace=True, **options)
 
@@ -92,7 +92,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
         cases = [
             (normalize_log1p, dict(source='layer:counts'), 'layers', 'lognorm'),
             (select_highly_variable,
-             dict(source='layer:counts', flavor='seurat', n_top_genes=45),
+             dict(source='layer:counts', route='seurat', n_top_genes=45),
              'var', 'highly_variable'),
         ]
         for func, options, axis, key in cases:
@@ -181,10 +181,10 @@ class ScanpyWorkflowTests(unittest.TestCase):
         for flavor in ('scanpy', 'seurat'):
             a = fixture()
             before = copy.deepcopy(a.uns['sctidy'])
-            out = normalize_log1p(a, source='layer:counts', flavor=flavor)
+            out = normalize_log1p(a, source='layer:counts', route=flavor)
             entry = out.uns['sctidy']['sources']['layer:lognorm']
             self.assertEqual(entry['kind'], 'log1p_normalized')
-            self.assertEqual((entry['source'], entry['flavor'], entry['key']), ('layer:counts', flavor, 'lognorm'))
+            self.assertEqual((entry['source'], entry['route'], entry['key']), ('layer:counts', flavor, 'lognorm'))
             self.assertNotIn('X', out.uns['sctidy']['sources'])
             self.assertEqual(out.uns['sctidy']['pseudobulk'], {'keep': [1]})
             self.assertEqual(a.uns['sctidy'], before)    # copy mode leaves the input registry alone
@@ -209,7 +209,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
                 var=pd.DataFrame(index=[f'z{i}' for i in range(a.n_vars + 1)]))
             a.raw = raw
             self.rejected(a, normalize_log1p, source='raw')
-            self.rejected(a, select_highly_variable, source='raw', flavor='seurat', n_top_genes=20)
+            self.rejected(a, select_highly_variable, source='raw', route='seurat', n_top_genes=20)
 
     def test_normalize_parameters(self):
         for name, values in [('target_sum', [True, 0, -1, np.inf, np.nan, '100']),
@@ -235,7 +235,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
                     with warnings.catch_warnings(record=True) as caught:
                         warnings.simplefilter('always')
                         # batch_combine='scanpy' is Scanpy's native batch rule compared here.
-                        result = self.hvg_inplace(a, source=source, flavor=flavor, batch_column=batch_key,
+                        result = self.hvg_inplace(a, source=source, route=flavor, batch_column=batch_key,
                                                   batch_combine='scanpy')
                     self.assertFalse(any('Existing downstream' in str(item.message) for item in caught))
                     self.assertIs(result, a)
@@ -252,8 +252,8 @@ class ScanpyWorkflowTests(unittest.TestCase):
         a = fixture(large=True)
         self.hvg_inplace(a, batch_column='batch')
         self.normalize_log1p_inplace(a, source='layer:counts')
-        self.rejected(a, select_highly_variable, source='layer:lognorm', flavor='scanpy', n_top_genes=45)
-        self.hvg_inplace(a, source='layer:lognorm', flavor='scanpy', overwrite=True)
+        self.rejected(a, select_highly_variable, source='layer:lognorm', route='scanpy', n_top_genes=45)
+        self.hvg_inplace(a, source='layer:lognorm', route='scanpy', overwrite=True)
         for stale in ['variances', 'variances_norm', 'highly_variable_rank', 'highly_variable_nbatches']:
             self.assertNotIn(stale, a.var)
         self.hvg_inplace(a, overwrite=True)
@@ -266,14 +266,14 @@ class ScanpyWorkflowTests(unittest.TestCase):
         for name in HVG_COLUMNS:
             a = fixture(large=True)
             a.var[name] = 1
-            self.rejected(a, select_highly_variable, source='X', flavor='seurat', n_top_genes=45)
+            self.rejected(a, select_highly_variable, source='X', route='seurat', n_top_genes=45)
         a = fixture(large=True)
         a.uns['hvg'] = {'flavor': 'old'}
-        self.rejected(a, select_highly_variable, source='X', flavor='seurat', n_top_genes=45)
+        self.rejected(a, select_highly_variable, source='X', route='seurat', n_top_genes=45)
 
     def test_hvg_parameters(self):
-        defaults = dict(source='X', flavor='scanpy', n_top_genes=5)
-        for name, values in [('flavor', ['cell_ranger', 1]),
+        defaults = dict(source='X', route='scanpy', n_top_genes=5)
+        for name, values in [('route', ['cell_ranger', 1]),
                              ('n_top_genes', [True, 0, 14, 1.5]),
                              ('n_bins', [True, 1, 2.5]), ('span', [True, 0, 1.1, np.nan, np.inf])]:
             for value in values:
@@ -289,7 +289,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
                 if flavor == 'scanpy':
                     self.normalize_log1p_inplace(a, source='layer:counts')
                 source = 'layer:lognorm' if flavor == 'scanpy' else 'layer:counts'
-                options = dict(source=source, flavor=flavor, n_top_genes=45, batch_column=batch_key,
+                options = dict(source=source, route=flavor, n_top_genes=45, batch_column=batch_key,
                                batch_combine=combine)
                 unmasked = select_highly_variable(a, **options)
                 excluded = list(unmasked.var_names[unmasked.var['highly_variable']][:3])
@@ -317,7 +317,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
                 self.assertEqual(result.uns['hvg']['exclude_genes'], excluded + ['absentY'])
                 self.assertEqual(result.uns['hvg']['excluded_genes'], excluded)
         # a single string is one gene; no exclusion records nothing
-        one = select_highly_variable(fixture(large=True), source='layer:counts', flavor='seurat',
+        one = select_highly_variable(fixture(large=True), source='layer:counts', route='seurat',
                                      n_top_genes=45, exclude_genes=excluded[0])
         self.assertFalse(one.var.loc[excluded[0], 'highly_variable'])
         self.assertNotIn('exclude_genes', self.hvg_inplace(fixture(large=True)).uns['hvg'])
@@ -325,19 +325,19 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_hvg_exclude_genes_rejects_bad(self):
         for value in [1, [''], ['ok', None], [' '], b'x', {'a': 1}]:
             self.rejected(fixture(large=True), select_highly_variable, source='layer:counts',
-                          flavor='seurat', n_top_genes=45, exclude_genes=value)
+                          route='seurat', n_top_genes=45, exclude_genes=value)
         a = fixture(large=True)
-        self.rejected(a, select_highly_variable, source='layer:counts', flavor='seurat',
+        self.rejected(a, select_highly_variable, source='layer:counts', route='seurat',
                       n_top_genes=a.n_vars - 1, exclude_genes=list(a.var_names[:2]))
 
     def test_hvg_batches_reject_bad(self):
         for values in [[1] * 9, ['a'] * 8 + [None], ['a'] * 8 + [' ']]:
             a = fixture()
             a.obs['bad'] = values
-            self.rejected(a, select_highly_variable, source='X', flavor='scanpy', n_top_genes=5, batch_column='bad',
+            self.rejected(a, select_highly_variable, source='X', route='scanpy', n_top_genes=5, batch_column='bad',
                           batch_combine='scanpy')
         for key in ['missing', '', 1]:
-            self.rejected(fixture(), select_highly_variable, source='X', flavor='scanpy', n_top_genes=5, batch_column=key,
+            self.rejected(fixture(), select_highly_variable, source='X', route='scanpy', n_top_genes=5, batch_column=key,
                           batch_combine='scanpy')
 
     def test_seurat_integer_values_are_not_guessed_counts(self):
@@ -346,7 +346,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
         # Scanpy is invoked; do not reject solely on integrality.
         a.layers['declared'] = sparse.csr_matrix(np.floor(np.log1p(a.X.toarray())))
         with patch.object(self.sc.pp, 'highly_variable_genes', wraps=self.sc.pp.highly_variable_genes) as call:
-            self.hvg_inplace(a, source='layer:declared', flavor='scanpy')
+            self.hvg_inplace(a, source='layer:declared', route='scanpy')
         self.assertEqual(call.call_count, 1)
 
     def test_seurat_noncanonical_validate_logical_values(self):
@@ -361,13 +361,13 @@ class ScanpyWorkflowTests(unittest.TestCase):
         cols = np.tile(m.col, 2)[order]
         a.layers['dup'] = sparse.csr_matrix((vals, cols, np.r_[0, np.cumsum(np.bincount(rows, minlength=a.n_obs))]), shape=a.shape)
         before = a.layers['dup'].copy()
-        self.hvg_inplace(a, source='layer:dup', flavor='scanpy')
+        self.hvg_inplace(a, source='layer:dup', route='scanpy')
         matrix_equal(self, a.layers['dup'], before)
 
     def test_count_validation_all_operations(self):
         for value in [-1., np.nan, np.inf, .5, float(2**63)]:
             for function, options in [(normalize_log1p, {}),
-                                      (select_highly_variable, dict(flavor='seurat', n_top_genes=5))]:
+                                      (select_highly_variable, dict(route='seurat', n_top_genes=5))]:
                 a = fixture(dense=True)
                 a.layers['bad'] = a.X.astype(float)
                 a.layers['bad'][0, 0] = value
@@ -375,7 +375,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_conservative_overflow_bound(self):
         for function, options in [(normalize_log1p, {}),
-                                  (select_highly_variable, dict(flavor='seurat', n_top_genes=5))]:
+                                  (select_highly_variable, dict(route='seurat', n_top_genes=5))]:
             a = fixture(dense=True)
             a.layers['counts'][:] = 0
             a.layers['counts'][0, :2] = 2**62
@@ -386,12 +386,12 @@ class ScanpyWorkflowTests(unittest.TestCase):
             a = fixture(dense=True)
             a.layers['bad'] = a.X.astype(dtype)
             a.layers['bad'][0, 0] = value
-            self.rejected(a, select_highly_variable, source='layer:bad', flavor='scanpy', n_top_genes=5)
+            self.rejected(a, select_highly_variable, source='layer:bad', route='scanpy', n_top_genes=5)
 
     def test_bad_sources_all_operations(self):
         for source in ['counts', 'layer:missing', None, 'rawmissing']:
             for function, options in [(normalize_log1p, {}),
-                                      (select_highly_variable, dict(flavor='scanpy', n_top_genes=5))]:
+                                      (select_highly_variable, dict(route='scanpy', n_top_genes=5))]:
                 self.rejected(fixture(), function, source=source, **options)
         a = fixture()
         a.raw = None
@@ -400,7 +400,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_ids_columns_strict_all_operations(self):
         for axis in ['obs', 'var']:
             for function, options in [(normalize_log1p, {}),
-                                      (select_highly_variable, dict(flavor='scanpy', n_top_genes=5))]:
+                                      (select_highly_variable, dict(route='scanpy', n_top_genes=5))]:
                 a = fixture()
                 getattr(a, axis).index = ['dup'] * len(getattr(a, axis))
                 self.rejected(a, function, source='X', **options)
@@ -410,7 +410,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_view_and_copy_nested_isolation(self):
         for function, options in [(normalize_log1p, {}),
-                                  (select_highly_variable, dict(flavor='seurat', n_top_genes=45))]:
+                                  (select_highly_variable, dict(route='seurat', n_top_genes=45))]:
             a = fixture(large=True)
             a.obsm['frame'] = pd.DataFrame({'nested': [{'v': [1]} for _ in range(a.n_obs)]}, index=a.obs_names)
             view = a[:120, :300]
@@ -448,7 +448,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
             backed = ad.read_h5ad(path, backed='r')
             try:
                 for function, options in [(normalize_log1p, {}),
-                                          (select_highly_variable, dict(flavor='scanpy', n_top_genes=2))]:
+                                          (select_highly_variable, dict(route='scanpy', n_top_genes=2))]:
                     with self.assertRaisesRegex(ValueError, 'backed'):
                         function(backed, source='X', inplace=False, **options)
             finally:
@@ -457,7 +457,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_bad_audit_namespaces_preserved(self):
         for bad in ['root', 'workflow', 'operation']:
             for function, options in [(normalize_log1p, {}),
-                                      (select_highly_variable, dict(flavor='seurat', n_top_genes=45))]:
+                                      (select_highly_variable, dict(route='seurat', n_top_genes=45))]:
                 a = fixture(large=True)
                 if bad == 'root':
                     a.uns['sctidy'] = 'unknown'
@@ -480,8 +480,8 @@ class ScanpyWorkflowTests(unittest.TestCase):
 
     def test_injected_scanpy_late_failure_atomic_all(self):
         for function, name, options in [
-            (normalize_log1p, 'log1p', {'flavor': 'scanpy'}),  # the Seurat port has no sc.pp call
-            (select_highly_variable, 'highly_variable_genes', dict(flavor='seurat', n_top_genes=45)),
+            (normalize_log1p, 'log1p', {'route': 'scanpy'}),  # the Seurat port has no sc.pp call
+            (select_highly_variable, 'highly_variable_genes', dict(route='seurat', n_top_genes=45)),
         ]:
             a = fixture(large=True)
             before = copy.deepcopy(a)
@@ -497,7 +497,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_injected_candidate_failure_atomic_all(self):
         from sctidy import scanpy_workflow as workflow
         for function, options in [(normalize_log1p, {}),
-                                  (select_highly_variable, dict(flavor='seurat', n_top_genes=45))]:
+                                  (select_highly_variable, dict(route='seurat', n_top_genes=45))]:
             a = fixture(large=True)
             before = copy.deepcopy(a)
             # Failure after all Scanpy math and candidate columns, before commit.
@@ -538,19 +538,19 @@ class ScanpyWorkflowTests(unittest.TestCase):
              patch.object(sparse.csc_matrix, 'toarray', side_effect=AssertionError('CSC densify')):
             self.normalize_log1p_inplace(a, source='layer:counts')
             self.hvg_inplace(a, batch_column='batch')
-            self.hvg_inplace(a, source='layer:lognorm', flavor='scanpy', batch_column='batch',
+            self.hvg_inplace(a, source='layer:lognorm', route='scanpy', batch_column='batch',
                              batch_combine='scanpy', overwrite=True)
 
     def test_flags_strict(self):
         for function, options in [(normalize_log1p, {}),
-                                  (select_highly_variable, dict(flavor='scanpy', n_top_genes=5))]:
+                                  (select_highly_variable, dict(route='scanpy', n_top_genes=5))]:
             for name in ['inplace', 'overwrite']:
                 self.rejected(fixture(), function, source='X', **options, **{name: 1})
 
     def test_counts_bool_complex_refused(self):
         for dtype in [bool, complex]:
             for function, options in [(normalize_log1p, {}),
-                                      (select_highly_variable, dict(flavor='seurat', n_top_genes=5))]:
+                                      (select_highly_variable, dict(route='seurat', n_top_genes=5))]:
                 a = fixture(dense=True)
                 a.layers['bad'] = a.X.astype(dtype)
                 self.rejected(a, function, source='layer:bad', **options)
@@ -564,7 +564,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
     def test_copy_uns_preparation_failure_atomic(self):
         from sctidy import scanpy_workflow as workflow
         for function, options in [(normalize_log1p, {}),
-                                  (select_highly_variable, dict(flavor='seurat', n_top_genes=45))]:
+                                  (select_highly_variable, dict(route='seurat', n_top_genes=45))]:
             a = fixture(large=True)
             before = copy.deepcopy(a)
             with patch.object(workflow, '_copy_uns_for_target', side_effect=RuntimeError('copy candidate failed')):
@@ -585,7 +585,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
         a.layers['bad'] = sparse.csr_matrix((np.array([1., -2.]),
                                             np.array([0, 0]),
                                             np.r_[0, np.repeat(2, a.n_obs)]), shape=a.shape)
-        self.rejected(a, select_highly_variable, source='layer:bad', flavor='scanpy', n_top_genes=5)
+        self.rejected(a, select_highly_variable, source='layer:bad', route='scanpy', n_top_genes=5)
 
     def test_h5ad_actual_writer_none_audit(self):
         a = ad.AnnData(sparse.csr_matrix(np.random.default_rng(32).poisson(3, (100, 240)) +
@@ -593,7 +593,7 @@ class ScanpyWorkflowTests(unittest.TestCase):
         # Avoid unrelated arbitrary nested object cells, not settings changes.
         a.layers['counts'] = a.X.copy()
         self.normalize_log1p_inplace(a, source='layer:counts', set_x=True)
-        self.hvg_inplace(a, source='X', flavor='scanpy', n_top_genes=30)
+        self.hvg_inplace(a, source='X', route='scanpy', n_top_genes=30)
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'workflow.h5ad'
             a.write_h5ad(p)

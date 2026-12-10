@@ -47,8 +47,8 @@ def test_find_all_markers_test_validation():
     a = _markers_data()
     with pytest.raises(ValueError, match='test must be one of'):
         find_all_markers(a, source='X', groupby='cl', test='bimod')
-    with pytest.raises(ValueError, match="only apply to method='seurat'"):
-        find_all_markers(a, source='X', groupby='cl', method='scanpy', test='t')
+    with pytest.raises(ValueError, match="only apply to route='seurat'"):
+        find_all_markers(a, source='X', groupby='cl', route='scanpy', test='t')
 
 
 def test_t_constant_data_skips_identity_like_find_all_markers():

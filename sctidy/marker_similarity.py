@@ -12,7 +12,7 @@ from sctidy._boundary import sctidy_io
 _MAX_INPUT_ROWS = 1_000_000
 _MAX_PAIRS = 100_000
 _MAX_ESTIMATED_MIB = 512
-# Same names as find_all_markers(method='seurat') output, so its table can be passed directly.
+# Same names as find_all_markers(route='seurat') output, so its table can be passed directly.
 _COLUMNS = ['cluster', 'gene_id', 'adjusted_p_value', 'pct_1', 'pct_2', 'avg_log2_fc']
 _STAT_COLUMNS = ['query', 'reference', 'query_size', 'reference_size',
                  'intersection', 'union', 'top_intersection', 'spearman',
@@ -108,8 +108,8 @@ def compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff
     ----------
     query : required
         DataFrame with unique columns ``cluster``, ``gene_id``, ``adjusted_p_value``, ``pct_1``,
-        ``pct_2``, ``avg_log2_fc`` (the ``find_all_markers(method='seurat')`` output columns, so
-        its table can be passed directly); duplicate cluster-gene_id keys are rejected.
+        ``pct_2``, ``avg_log2_fc`` (the ``find_all_markers(route='seurat')`` output columns, so its
+        table can be passed directly); duplicate cluster-gene_id keys are rejected.
     reference : required
         DataFrame with the same canonical columns as ``query``.
     background : required

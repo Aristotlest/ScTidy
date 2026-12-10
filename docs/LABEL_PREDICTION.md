@@ -19,7 +19,7 @@ cca needs `weight_reduction='cca'` and jpca is rejected, both as in Seurat 5.4.0
 The scanpy route is `sc_ingest_transfer.run_scanpy_label_transfer`, a wrapper of
 `scanpy.tl.ingest`: the query, centred on its own feature means, is projected onto the
 reference PCA loadings and takes the most frequent label of its nearest reference cells in
-the PCA space of the reference graph (`build_neighbors(method='scanpy', reduction='pca')`).
+the PCA space of the reference graph (`build_neighbors(route='scanpy', reduction='pca')`).
 It writes `<prefix>predicted_id` and `X_pca_ingest`/`X_umap_ingest`; it reports no scores.
 The neighbour search is pynndescent's approximate search, not the exact search of
 `sc_label_prediction`.

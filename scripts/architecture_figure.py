@@ -111,7 +111,7 @@ CHAIN = [
     ('       .run_samples_integration(source="layer:counts")', '4–8',
      ['merge,', 'NormalizeData,', 'FindVariableFeatures,', 'ScaleData, RunPCA,', 'RunHarmony'],
      ['shared (one call,', 'Seurat-style', 'preprocessing + Harmony)'], 'step'),
-    ('       .run_samples_clustering(method="seurat"))', '9–11',
+    ('       .run_samples_clustering(route="seurat"))', '9–11',
      ['FindNeighbors,', 'FindClusters,', 'RunUMAP'],
      ['method="scanpy": scanpy', 'neighbors, Leiden, UMAP'], 'step'),
     ('cl = "seurat_louvain_res_0_5"', None, None, ['cl = "scanpy_leiden_res_0_5"'], 'code'),

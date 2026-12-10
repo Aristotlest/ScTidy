@@ -351,8 +351,8 @@ def test_chains_into_existing_pca_neighbors_and_leiden():
     b = build_banksy_matrix(a, source='X', coordinate_key='spatial', lambda_value=0.8,
                             n_neighbors=10)
     b = run_pca(b, source='X', n_comps=10, random_seed=0)
-    b = build_neighbors(b, method='scanpy', reduction='pca', n_neighbors=15, random_seed=0)
-    b = find_clusters(b, method='scanpy', resolutions=0.5, cluster_prefix='banksy')
+    b = build_neighbors(b, route='scanpy', reduction='pca', n_neighbors=15, random_seed=0)
+    b = find_clusters(b, route='scanpy', resolutions=0.5, cluster_prefix='banksy')
     column = 'banksy_scanpy_leiden_res_0_5'
     labelled = transfer_cell_labels(a, b, columns=[column])
     assert list(labelled.obs_names) == list(a.obs_names) and column not in a.obs

@@ -154,7 +154,7 @@ def test_scanpy_neighbors_above_threshold_equals_reference(above):
 
 def test_build_neighbors_and_umap_above_threshold(above):
     a, dist, conn = above
-    out = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=N_NEIGHBORS, dims=N_PCS,
+    out = build_neighbors(a, route='scanpy', reduction='pca', n_neighbors=N_NEIGHBORS, dims=N_PCS,
                           key_added='nn_umap', random_seed=SEED)
     _same(out.obsp['nn_umap_distances'], _numeric(dist, 'distances'))
     _same(out.obsp['nn_umap_connectivities'], _numeric(conn, 'connectivities'))
@@ -176,7 +176,7 @@ def test_build_neighbors_and_umap_below_threshold_equal_plain_scanpy():
     for key in ('nn_umap_distances', 'nn_umap_connectivities'):
         _same(helper.obsp[key], plain.obsp[key])
     assert helper.uns['nn_umap']['params'] == plain.uns['nn_umap']['params']
-    out = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=N_NEIGHBORS, dims=N_PCS,
+    out = build_neighbors(a, route='scanpy', reduction='pca', n_neighbors=N_NEIGHBORS, dims=N_PCS,
                           key_added='nn_umap', random_seed=SEED)
     _same(out.obsp['nn_umap_distances'], _numeric(plain.obsp['nn_umap_distances'], 'distances'))
     _same(out.obsp['nn_umap_connectivities'], _numeric(plain.obsp['nn_umap_connectivities'], 'c'))

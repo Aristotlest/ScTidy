@@ -293,7 +293,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     _outputs(a, names)
     child = _detach(subset(a, obs_ids=ids))
     child = _prep.normalize_log1p(child, source=counts_source, target_sum=target_sum,
-        layer=log, set_x=False, flavor='scanpy', inplace=True)
+        layer=log, set_x=False, route='scanpy', inplace=True)
     # Isolate the native HVG family, then install namespaced flags/statistics.
     # This preserves inherited parent flags instead of silently deleting them.
     hvg = ad.AnnData(X=None, obs=pd.DataFrame(index=child.obs_names),
@@ -306,7 +306,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
         sub_counts, _ = _counts(child, counts_source)
         hvg.layers['counts'] = sub_counts
         hvg_source = 'layer:counts'
-    hvg = _prep.select_highly_variable(hvg, source=hvg_source, flavor=hvg_flavor,
+    hvg = _prep.select_highly_variable(hvg, source=hvg_source, route=hvg_flavor,
         n_top_genes=n_top_genes, batch_column=None, inplace=True)
     for key in hvg.var:
         child.var[output_prefix + '_' + key] = hvg.var[key].copy()
@@ -317,7 +317,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     source = 'layer:' + log
     if scale:
         child = _prep.scale_data(child, source=source, layer=scaled, mask_var=mask,
-            allow_dense=allow_dense, max_dense_bytes=max_dense_bytes, flavor='scanpy', inplace=True)
+            allow_dense=allow_dense, max_dense_bytes=max_dense_bytes, route='scanpy', inplace=True)
         source = 'layer:' + scaled
     child = _dim.run_pca(child, source=source, n_comps=n_comps,
         mask_var=mask, key_added=pca, random_seed=seed, inplace=True)

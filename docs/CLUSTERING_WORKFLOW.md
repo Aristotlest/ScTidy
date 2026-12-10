@@ -1,19 +1,19 @@
 # Scanpy clustering route
 
 The public one-step entry of the scanpy route is
-`sc_workflow.run_samples_clustering(method='scanpy')` (see
+`sc_workflow.run_samples_clustering(route='scanpy')` (see
 [SAMPLE_INTEGRATION_WORKFLOW.md](SAMPLE_INTEGRATION_WORKFLOW.md)). It runs the private
 `sc_clustering._run_clustering`, which combines the Scanpy route of
 `dimensionality.build_neighbors`, the Leiden partition of `find_clusters` (one call per
-resolution) and `run_scanpy_umap`; `build_neighbors(method='scanpy')`,
-`find_clusters(method='scanpy')` and `run_scanpy_umap` stay public for other graph or UMAP keys. `run_clustering` and `sctidy_object.run_clustering`
+resolution) and `run_scanpy_umap`; `build_neighbors(route='scanpy')`,
+`find_clusters(route='scanpy')` and `run_scanpy_umap` stay public for other graph or UMAP keys. `run_clustering` and `sctidy_object.run_clustering`
 were public until 2026-12-09. This page is the contract of `_run_clustering`; the wrapper
 fixes `neighbors_key`, `umap_key` and the identity selection (see the wrapper's page).
 
 ```python
 from sctidy.sc_workflow import run_samples_clustering
 clustered = run_samples_clustering(
-    integrated, method='scanpy', reduction='pca_harmony', dims=20,
+    integrated, route='scanpy', reduction='pca_harmony', dims=20,
     resolutions=(0.2, 0.4, 0.8), cluster_prefix='cluster', n_neighbors=15,
     umap_min_dist=0.3, spread=1.0, random_seed=17, default_resolution=0.4)
 labels = clustered.obs['cluster_scanpy_leiden_res_0_4']
@@ -44,7 +44,7 @@ All resolutions remain categorical obs columns named
 `_api_utils.format_resolution` (0.8 -> `0_8`, 1 -> `1_0`; default
 `scanpy_leiden_res_0_8`). `cluster_prefix` defaults to None (no prefix).
 `cluster_method='leiden'` (default) runs igraph Leiden; `'louvain'` runs igraph
-multilevel Louvain (`find_clusters(method='scanpy', cluster_method='louvain')`, weighted, with resolution
+multilevel Louvain (`find_clusters(route='scanpy', cluster_method='louvain')`, weighted, with resolution
 and `random_seed`), which is not the vtraag `louvain` package. An existing column
 of the same name raises unless `overwrite=True`; the message lists the existing
 and new graph/reduction and suggests `cluster_prefix='<reduction>'` (for example
@@ -57,9 +57,9 @@ seed) are kept in `uns['sctidy']['cluster_columns']`;
 each also has a same-name native uns record. Graph type (naming batch 3):
 scanpy-route columns use the UMAP-weighted connectivities
 (`graph_type='umap_connectivities'`, from `uns[neighbors_key]['params']['method']`);
-Seurat-route columns (`find_clusters(method='seurat')`) default to the SNN
+Seurat-route columns (`find_clusters(route='seurat')`) default to the SNN
 graph (`'snn'`), with `'nn'` for the binary kNN graph and `'unknown'` for a graph
-without a `build_neighbors(method='seurat')` record, which also gives a warning suggesting a
+without a `build_neighbors(route='seurat')` record, which also gives a warning suggesting a
 marking `cluster_prefix`. The graph type is recorded in uns, not in the column
 name. Default identity is unchanged when
 `default_resolution=None`. Selection requires an explicit `identity_column` and

@@ -1,7 +1,7 @@
 """Explicit native AnnData PCA, neighbors, UMAP, clustering and diffusion-map adapters.
 
 ``build_neighbors`` and ``find_clusters`` are shared by the Scanpy and Seurat
-routes (required ``method``); the Seurat implementations live in
+routes (``route``); the Seurat implementations live in
 ``sc_snn_clustering``.
 
 Scanpy is imported only at call time. Configuration records are latest values,
@@ -499,7 +499,7 @@ def _build_scanpy_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
     Examples
     --------
     >>> from sctidy.dimensionality import build_neighbors
-    >>> adata = build_neighbors(adata, method='scanpy', reduction='pca', n_neighbors=15, dims=30)
+    >>> adata = build_neighbors(adata, route='scanpy', reduction='pca', n_neighbors=15, dims=30)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -671,7 +671,7 @@ def _cluster_scanpy_resolutions(data, *, neighbors_key, resolutions, cluster_met
     Examples
     --------
     >>> from sctidy.dimensionality import find_clusters
-    >>> adata = find_clusters(adata, method='scanpy', resolutions=[0.4, 0.8, 1.2])
+    >>> adata = find_clusters(adata, route='scanpy', resolutions=[0.4, 0.8, 1.2])
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -833,7 +833,7 @@ def _cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     algorithm 'leiden', implementation, neighbors key, graph type, ``use_rep``
     (obsm key the graph was built on, None if unknown), resolution and seed.
     Leiden is the default of the scTidy scanpy route; Seurat ``FindClusters``
-    defaults to Louvain (``find_clusters(method='seurat', cluster_method='louvain')``,
+    defaults to Louvain (``find_clusters(route='seurat', cluster_method='louvain')``,
     the ``'seurat_default'`` workflow).
 
     Parameters
@@ -865,7 +865,7 @@ def _cluster_leiden(data, *, neighbors_key, key_added=None, resolution=1.0,
     Examples
     --------
     >>> from sctidy.dimensionality import find_clusters
-    >>> adata = find_clusters(adata, method='scanpy', resolutions=0.8)
+    >>> adata = find_clusters(adata, route='scanpy', resolutions=0.8)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -955,7 +955,7 @@ def _cluster_louvain(data, *, neighbors_key, key_added=None, resolution=1.0,
     Examples
     --------
     >>> from sctidy.dimensionality import find_clusters
-    >>> adata = find_clusters(adata, method='scanpy', cluster_method='louvain', resolutions=0.8)
+    >>> adata = find_clusters(adata, route='scanpy', cluster_method='louvain', resolutions=0.8)
     """
     _bool(inplace, 'inplace')
     copy = not inplace
@@ -1016,7 +1016,7 @@ _CLUSTER_DEFAULTS = {'scanpy': ('leiden', 'neighbors', 1.0), 'seurat': (None, 's
 
 def _route(method, function):
     if not isinstance(method, str) or method not in _ROUTES:
-        raise ValueError(f"{function}: method must be 'scanpy' or 'seurat', not {method!r}")
+        raise ValueError(f"{function}: route must be 'scanpy' or 'seurat', not {method!r}")
     return method
 
 
@@ -1024,31 +1024,31 @@ def _route_only(function, route, **given):
     """Raise for arguments of the other route that were passed (not None)."""
     names = [name for name, value in given.items() if value is not None]
     if names:
-        raise ValueError(f"{function}: {', '.join(names)} apply to method={route!r} only")
+        raise ValueError(f"{function}: {', '.join(names)} apply to route={route!r} only")
 
 
 @single_threaded
-def build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None, key_added=None,
+def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None,
                     prune_snn=None, random_seed=None, overwrite=False, inplace=False):
     """Neighbour graph from an explicit reduction, Scanpy or Seurat route (never from X).
 
-    ``method='scanpy'`` is Scanpy ``pp.neighbors`` (``method='umap'``, Euclidean
+    ``route='scanpy'`` is Scanpy ``pp.neighbors`` (``method='umap'``, Euclidean
     kNN): ``obsp['distances']``/``obsp['connectivities']`` and ``uns[key_added]``
     (graph keys prefixed ``<key_added>_`` when ``key_added`` is not
-    ``'neighbors'``). ``method='seurat'`` mirrors Seurat ``FindNeighbors``: exact
+    ``'neighbors'``). ``route='seurat'`` mirrors Seurat ``FindNeighbors``: exact
     Euclidean kNN, shared-neighbour weights ``v / (2k - v)`` pruned below
     ``prune_snn``; the SNN graph is written to ``obsp[key_added]`` and the binary
     kNN graph to ``obsp[key_added + '_nn']``. Graphs match Seurat
     ``nn.method='rann'`` and only approximately the default Annoy search. In both
     routes ``n_neighbors`` counts the cell itself. Arguments of one route only
-    raise for the other route. ``method=None`` follows the object's workflow
+    raise for the other route. ``route=None`` follows the object's workflow
     (``set_workflow``; Seurat route unless ``'scanpy_default'``).
 
     Parameters
     ----------
     data : required
         AnnData or sctidy_object.
-    method : default None
+    route : default None
         ``'seurat'`` or ``'scanpy'``; ``None`` follows the object's workflow (``set_workflow``):
         ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
     reduction : required
@@ -1064,10 +1064,10 @@ def build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None
     key_added : default None
         Graph name; ``None`` uses ``'neighbors'`` (``'scanpy'``) or ``'snn'`` (``'seurat'``).
     prune_snn : default None
-        ``method='seurat'`` only: real in [0, 1); SNN weights below it are removed (Seurat
+        ``route='seurat'`` only: real in [0, 1); SNN weights below it are removed (Seurat
         ``prune.SNN``); ``None`` uses 1/15.
     random_seed : default None
-        ``method='scanpy'`` only: integer seed in [0, 2**32-1]; ``None`` uses 0. The Seurat route
+        ``route='scanpy'`` only: integer seed in [0, 2**32-1]; ``None`` uses 0. The Seurat route
         uses exact neighbours and takes no seed.
     overwrite : default False
         Allow replacing an existing graph.
@@ -1082,9 +1082,9 @@ def build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None
     Examples
     --------
     >>> from sctidy.dimensionality import build_neighbors
-    >>> adata = build_neighbors(adata, method='seurat', reduction='pca', dims=30)
+    >>> adata = build_neighbors(adata, route='seurat', reduction='pca', dims=30)
     """
-    method = _route(_workflow.route(data, method), 'build_neighbors')
+    method = _route(_workflow.route(data, route), 'build_neighbors')
     default_k, default_key = _NEIGHBOR_DEFAULTS[method]
     n_neighbors = default_k if n_neighbors is None else n_neighbors
     key_added = default_key if key_added is None else key_added
@@ -1102,20 +1102,20 @@ def build_neighbors(data, *, method=None, reduction, dims=None, n_neighbors=None
 
 
 @single_threaded
-def find_clusters(data, *, method=None, cluster_method=None, graph_key=None, resolutions=None,
+def find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resolutions=None,
                   random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
                   n_iter=None, group_singletons=None, leiden_method=None, overwrite=False,
                   inplace=False):
     """Graph clustering at one or more resolutions, Scanpy or Seurat route; no annotation.
 
-    ``method='scanpy'`` runs the Scanpy partition on a ``build_neighbors(method='scanpy')``
+    ``route='scanpy'`` runs the Scanpy partition on a ``build_neighbors(route='scanpy')``
     graph: ``cluster_method`` ``'leiden'`` (default; igraph ``community_leiden``,
     weighted undirected, 2 iterations), ``'leiden_leidenalg'`` (Scanpy's default
     ``tl.leiden`` flavor: leidenalg ``RBConfigurationVertexPartition``),
     ``'louvain'`` (igraph multilevel Louvain with resolution and seed honoured) or
     ``'louvain_vtraag'`` (Scanpy's default ``tl.louvain`` flavor, louvain package).
-    ``method='seurat'`` is a port of Seurat ``FindClusters`` on a
-    ``build_neighbors(method='seurat')`` SNN graph: ``cluster_method`` ``'louvain'``
+    ``route='seurat'`` is a port of Seurat ``FindClusters`` on a
+    ``build_neighbors(route='seurat')`` SNN graph: ``cluster_method`` ``'louvain'``
     (algorithm 1), ``'louvain_mlr'`` (2), ``'slm'`` (3) — an exact port of
     Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and
     seed — or ``'leiden'`` (4, Seurat ``RunLeiden``), followed by ``GroupSingletons``.
@@ -1144,7 +1144,7 @@ def find_clusters(data, *, method=None, cluster_method=None, graph_key=None, res
     ----------
     data : required
         AnnData or sctidy_object.
-    method : default None
+    route : default None
         ``'seurat'`` or ``'scanpy'``; ``None`` follows the object's workflow (``set_workflow``):
         ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
     cluster_method : default None
@@ -1168,17 +1168,17 @@ def find_clusters(data, *, method=None, cluster_method=None, graph_key=None, res
     cluster_prefix : default None
         Optional nonblank prefix without whitespace prepended to each column name.
     modularity_function : default None
-        ``method='seurat'`` algorithms 1-3 only: ``1`` standard (``None``) or ``2`` alternative
+        ``route='seurat'`` algorithms 1-3 only: ``1`` standard (``None``) or ``2`` alternative
         modularity (resolution <= 1).
     n_start : default None
-        ``method='seurat'`` only: random starts (Seurat ``n.start``); ``None`` uses 10.
+        ``route='seurat'`` only: random starts (Seurat ``n.start``); ``None`` uses 10.
     n_iter : default None
-        ``method='seurat'`` only: iterations per start (Seurat ``n.iter``); ``None`` uses 10.
+        ``route='seurat'`` only: iterations per start (Seurat ``n.iter``); ``None`` uses 10.
     group_singletons : default None
-        ``method='seurat'`` only: merge single-cell clusters into the most connected cluster
+        ``route='seurat'`` only: merge single-cell clusters into the most connected cluster
         (``None``, Seurat default) or, if False, label them ``'singleton'``.
     leiden_method : default None
-        ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
+        ``route='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
         ``'igraph'`` (weighted SNN, needs igraph) or ``'leidenbase'`` (Seurat's default;
         unweighted, needs leidenalg); ``None`` uses ``'leidenbase'`` under the ``'seurat_default'``
         workflow and ``'igraph'`` otherwise.
@@ -1197,9 +1197,9 @@ def find_clusters(data, *, method=None, cluster_method=None, graph_key=None, res
     Examples
     --------
     >>> from sctidy.dimensionality import find_clusters
-    >>> adata = find_clusters(adata, method='seurat', resolutions=[0.5, 0.8])
+    >>> adata = find_clusters(adata, route='seurat', resolutions=[0.5, 0.8])
     """
-    method = _route(_workflow.route(data, method), 'find_clusters')
+    method = _route(_workflow.route(data, route), 'find_clusters')
     default_method, default_graph, default_resolution = _CLUSTER_DEFAULTS[method]
     if method == 'scanpy':
         cluster_method = default_method if cluster_method is None else cluster_method
@@ -1223,7 +1223,7 @@ def find_clusters(data, *, method=None, cluster_method=None, graph_key=None, res
     from sctidy._api_utils import SEURAT_CLUSTER_ALGORITHMS
     algorithms = {name: number for number, name in SEURAT_CLUSTER_ALGORITHMS.items()}
     if not isinstance(cluster_method, str) or cluster_method not in algorithms:
-        raise ValueError(f"find_clusters: method='seurat' cluster_method must be one of "
+        raise ValueError(f"find_clusters: route='seurat' cluster_method must be one of "
                          f"{list(algorithms)}, not {cluster_method!r}")
     if leiden_method is not None and cluster_method != 'leiden':
         raise ValueError("find_clusters: leiden_method applies to cluster_method='leiden' only")

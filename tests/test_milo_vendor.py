@@ -67,7 +67,7 @@ def _adata(n_per_sample=90, seed=0):
     obs.index = [f'c{i}' for i in range(len(obs))]
     a = ad.AnnData(X=sparse.csr_matrix((len(obs), 4), dtype=np.float32), obs=obs)
     a.obsm['X_pca'] = x
-    return build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=12)
+    return build_neighbors(a, route='scanpy', reduction='pca', n_neighbors=12)
 
 
 @pytest.fixture(scope='module')

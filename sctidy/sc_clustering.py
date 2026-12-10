@@ -1,7 +1,7 @@
 """Transactional convenience workflow over the existing dimensionality adapters.
 
 Private since 2026-12-09: the public one-step entry is
-``sc_workflow.run_samples_clustering(method='scanpy')``, which calls ``_run_clustering``.
+``sc_workflow.run_samples_clustering(route='scanpy')``, which calls ``_run_clustering``.
 """
 from collections.abc import Sequence
 from importlib.metadata import version

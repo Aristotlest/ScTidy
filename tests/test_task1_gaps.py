@@ -340,8 +340,8 @@ class ClusteringTests(unittest.TestCase):
         a = self.fixture()
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            nb = build_neighbors(a, method='scanpy', reduction='pca', n_neighbors=8, random_seed=3)
-            out = find_clusters(nb, method='scanpy', graph_key='neighbors',
+            nb = build_neighbors(a, route='scanpy', reduction='pca', n_neighbors=8, random_seed=3)
+            out = find_clusters(nb, route='scanpy', graph_key='neighbors',
                                                  resolutions=[0.3, 0.8], random_seed=3)
         self.assertIn('scanpy_leiden_res_0_3', out.obs)
         self.assertIn('scanpy_leiden_res_0_8', out.obs)
@@ -350,11 +350,11 @@ class ClusteringTests(unittest.TestCase):
         self.assertEqual(record['random_state'], 3)
         self.assertEqual(record['keys'], ['scanpy_leiden_res_0_3', 'scanpy_leiden_res_0_8'])
         with self.assertRaises(ValueError):
-            find_clusters(nb, method='scanpy', graph_key='neighbors',
+            find_clusters(nb, route='scanpy', graph_key='neighbors',
                                            resolutions=[0.3, 0.3])
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
-            inplace = find_clusters(nb, method='scanpy', graph_key='neighbors',
+            inplace = find_clusters(nb, route='scanpy', graph_key='neighbors',
                                                      resolutions=[0.5], inplace=True)
         self.assertIs(inplace, nb)
         self.assertIn('scanpy_leiden_res_0_5', nb.obs)
@@ -370,7 +370,7 @@ class MarkerTests(unittest.TestCase):
     def test_markers_support_and_filters(self):
         a = self.marker_fixture()
         before = a.X.copy()
-        result = find_all_markers(a, source='layer:lognorm', groupby='group', method='scanpy',
+        result = find_all_markers(a, source='layer:lognorm', groupby='group', route='scanpy',
                                   sample_column='sample', min_cells_group=5)
         self.assertEqual(set(result['cluster']), {'A', 'B'})
         self.assertTrue(len(result) > 0)
@@ -383,7 +383,7 @@ class MarkerTests(unittest.TestCase):
         self.assertTrue((result['n_samples_group'] == 2).all())
         self.assertEqual((a.X != before).nnz, 0)
         with self.assertRaises(ValueError):
-            find_all_markers(a, source='layer:counts', groupby='group', method='scanpy',
+            find_all_markers(a, source='layer:counts', groupby='group', route='scanpy',
                              groups=['missing'])
 
     def test_qc_gene_exclusion_and_insufficient_groups(self):
@@ -396,13 +396,13 @@ class MarkerTests(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
             a = normalize_log1p(a, source='layer:counts', layer='lognorm')
-        result = find_all_markers(a, source='layer:lognorm', groupby='group', method='scanpy',
+        result = find_all_markers(a, source='layer:lognorm', groupby='group', route='scanpy',
                                   min_cells_group=3)
         self.assertFalse(set(result['gene_id']) & {'MT-CO1', 'RPL13A', 'MALAT1'})
         small = a[:4].copy()
         small.obs['group'] = pd.Categorical(['A', 'A', 'B', 'B'])
         with self.assertRaises(ValueError):
-            find_all_markers(small, source='layer:lognorm', groupby='group', method='scanpy',
+            find_all_markers(small, source='layer:lognorm', groupby='group', route='scanpy',
                              min_cells_group=3)
 
 
@@ -495,19 +495,19 @@ class EndToEndTests(unittest.TestCase):
             retained = filter_flagged_cells(flagged, sample_column='sample')
             normalized = normalize_log1p(retained, source='layer:counts', layer='lognorm')
             low = mark_low_expression(normalized, source='layer:counts', min_cells=5)
-            hvg = select_highly_variable(low, source='layer:lognorm', flavor='scanpy',
+            hvg = select_highly_variable(low, source='layer:lognorm', route='scanpy',
                                          n_top_genes=20)
             scaled = scale_data(hvg, source='layer:lognorm', allow_dense=True,
                                 max_dense_bytes=1_000_000_000)
             pca = run_pca(scaled, source='layer:scaled', mask_var='highly_variable',
                           n_comps=10, random_seed=7)
-            neighbors = build_neighbors(pca, method='scanpy', reduction='pca', n_neighbors=10,
+            neighbors = build_neighbors(pca, route='scanpy', reduction='pca', n_neighbors=10,
                                         dims=10, random_seed=7)
-            multi = find_clusters(neighbors, method='scanpy', graph_key='neighbors',
+            multi = find_clusters(neighbors, route='scanpy', graph_key='neighbors',
                                                     resolutions=[0.2, 0.6], random_seed=7)
             umap = run_scanpy_umap(multi, neighbors_key='neighbors', random_seed=7)
             markers = find_all_markers(umap, source='layer:lognorm', groupby='group',
-                                       method='scanpy', sample_column='sample', min_cells_group=5)
+                                       route='scanpy', sample_column='sample', min_cells_group=5)
             annotated = annotate_cells_manual(umap, groupby='group',
                                               mapping={'A': 'Alpha'}, evidence={'A': 'panel A'},
                                               column='celltype')

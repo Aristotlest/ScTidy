@@ -1,7 +1,7 @@
 """Cluster marker tables: one-vs-rest markers with two methods, R post-filter, scran scores.
 
-``find_all_markers(method='seurat')`` ports Seurat ``FindAllMarkers``;
-``method='scanpy'`` uses Scanpy ``rank_genes_groups``. The two are distinct
+``find_all_markers(route='seurat')`` ports Seurat ``FindAllMarkers``;
+``route='scanpy'`` uses Scanpy ``rank_genes_groups``. The two are distinct
 algorithms (see ``docs/MARKERS.md``). Tests are cell-level and descriptive. They
 are not sample-level condition DE tests and do not treat cells as independent
 biological replicates; optional sample support counts describe coverage only.
@@ -58,7 +58,7 @@ def _scanpy_markers(a, *, source, groupby, groups, sample_column, min_cells_grou
                     logfc_threshold, final_min_log2_fc, final_min_pct_in_group,
                     final_min_pct_difference, adjusted_p_value_cutoff, exclude_qc_genes,
                     exclude_ensembl, max_cells_per_ident, top_n, random_seed, gene_symbol_column):
-    """``find_all_markers(method='scanpy')``: Scanpy Wilcoxon, thresholds after ranking."""
+    """``find_all_markers(route='scanpy')``: Scanpy Wilcoxon, thresholds after ranking."""
     if not isinstance(groupby, str) or not groupby.strip() or groupby not in a.obs:
         raise ValueError('groupby must name an existing obs column')
     _strings(a.obs[groupby], groupby)
@@ -195,7 +195,7 @@ def _scanpy_markers(a, *, source, groupby, groups, sample_column, min_cells_grou
                   .head(top_n).reset_index(drop=True))
     if gene_symbol_column is not None:
         result['gene_symbol'] = a.var[gene_symbol_column].reindex(result['gene_id']).to_numpy()
-    result.attrs.update(method='scanpy', random_state=random_seed,
+    result.attrs.update(route='scanpy', random_state=random_seed,
                         gene_symbol_column=gene_symbol_column, sample_column=sample_column,
                         test='wilcoxon (Scanpy rank_genes_groups, tie_correct=False)',
                         p_adjust_method='benjamini-hochberg',
@@ -685,7 +685,7 @@ def _seurat_find_markers(prepared, cells1, cells2, *, min_pct, min_diff_pct, log
 def _seurat_markers(a, *, source, groupby, features, logfc_threshold, min_pct, min_diff_pct,
                     only_pos, max_cells_per_ident, random_seed, min_cells_group, return_thresh,
                     pseudocount, base, sample_column, gene_symbol_column, test='wilcox'):
-    """``find_all_markers(method='seurat')``: Seurat ``FindAllMarkers`` (wilcox via presto, t, LR)."""
+    """``find_all_markers(route='seurat')``: Seurat ``FindAllMarkers`` (wilcox via presto, t, LR)."""
     import warnings
     test = _seurat_test(test)
     if not isinstance(groupby, str) or groupby not in a.obs:
@@ -754,7 +754,7 @@ def _seurat_markers(a, *, source, groupby, features, logfc_threshold, min_pct, m
     if gene_symbol_column is not None:
         result['gene_symbol'] = a.var[gene_symbol_column].reindex(result['gene_id']).to_numpy()
     result['cluster'] = pd.Categorical(result['cluster'], categories=idents)
-    result.attrs.update(method='seurat', source=source, groupby=groupby,
+    result.attrs.update(route='seurat', source=source, groupby=groupby,
                         test=_SEURAT_TEST_LABELS[test],
                         p_adjust_method='bonferroni', n_features_adjust=int(n_total),
                         note='Seurat FindAllMarkers port; cell-level one-vs-rest test, not '
@@ -776,7 +776,7 @@ _SCANPY_ONLY = ('groups', 'adjusted_p_value_cutoff', 'final_min_log2_fc', 'final
 
 
 @single_threaded
-def find_all_markers(data, *, source, groupby, method=None, features=None, groups=None,
+def find_all_markers(data, *, source, groupby, route=None, features=None, groups=None,
                      logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None,
                      max_cells_per_ident=None, random_seed=None, min_cells_group=3,
                      return_thresh=None, pseudocount=None, base=None, test=None,
@@ -786,7 +786,7 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
                      sample_column=None, gene_symbol_column=None):
     """One-vs-rest cluster markers by the Seurat or the Scanpy method (workflow default).
 
-    ``method='seurat'`` ports Seurat 6.0.1 ``FindAllMarkers``. ``test='wilcox'``
+    ``route='seurat'`` ports Seurat 6.0.1 ``FindAllMarkers``. ``test='wilcox'``
     (default) is the presto Wilcoxon rank-sum (normal approximation with
     continuity and tie correction); ``test='t'`` is Seurat ``DiffTTest`` (R
     Welch ``t.test`` per feature) and ``test='LR'`` is Seurat ``LRDETest``
@@ -807,7 +807,7 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
     levels) or sorted labels. Apply the ``find_all_cluster_markers.R`` final
     filters with ``filter_all_markers``.
 
-    ``method='scanpy'`` uses Scanpy ``rank_genes_groups(method='wilcoxon',
+    ``route='scanpy'`` uses Scanpy ``rank_genes_groups(method='wilcoxon',
     reference='rest', tie_correct=False)`` with Benjamini-Hochberg adjustment
     over all source features, Scanpy's log2 fold change from expm1 of the group
     means of the log1p values,
@@ -857,7 +857,7 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
     ============================  ==========  ==========
 
     Passing a parameter marked n/a for the chosen method raises ``ValueError``;
-    for ``method='seurat'`` the final filters, QC/Ensembl exclusions and
+    for ``route='seurat'`` the final filters, QC/Ensembl exclusions and
     ``top_n`` belong to ``filter_all_markers``. ``max_cells_per_ident``,
     ``sample_column`` and ``gene_symbol_column`` apply to both.
 
@@ -869,8 +869,8 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
     either method appends ``n_samples_group``/``n_samples_out_group``: the number
     of samples with at least one cell in the group and in the rest; they never
     change the test. With ``gene_symbol_column`` a ``gene_symbol`` annotation is
-    appended; ``gene_id`` stays the source feature ID. ``attrs['method']`` records
-    the method. The input is never modified. Cell-level tests; not sample-level
+    appended; ``gene_id`` stays the source feature ID. ``attrs['route']`` records
+    the route. The input is never modified. Cell-level tests; not sample-level
     condition DE and not replicate-aware inference.
 
     Parameters
@@ -882,7 +882,7 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
         equal the main ``var_names``.
     groupby : required
         ``obs`` column with the identities to test.
-    method : default None
+    route : default None
         ``'seurat'`` or ``'scanpy'``; the two are different algorithms with non-interchangeable
         statistics. ``None`` follows the object's workflow (``set_workflow``): ``'scanpy'`` under
         ``'scanpy_default'``, else ``'seurat'``.
@@ -945,7 +945,7 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
     ``pandas.DataFrame`` with ``p_value, avg_log2_fc, pct_1, pct_2, adjusted_p_value, cluster,
     gene_id`` (``adjusted_p_value`` is Bonferroni for Seurat, BH for Scanpy); the Scanpy method
     adds ``score, pct_difference, marker_score, n_cells_group, n_cells_out_group``; optional
-    sample-support and ``gene_symbol`` columns; ``attrs['method']`` records the method.
+    sample-support and ``gene_symbol`` columns; ``attrs['route']`` records the method.
 
     Examples
     --------
@@ -953,9 +953,9 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
     >>> markers = find_all_markers(adata, source='layer:lognorm', groupby='seurat_louvain_res_0_5', only_pos=True)
     """
     from sctidy.sc_tidy_object import sctidy_object
-    method = _workflow.route(data, method)
+    method = _workflow.route(data, route)
     if not isinstance(method, str) or method not in _METHOD_DEFAULTS:
-        raise ValueError("method must be 'seurat' or 'scanpy'")
+        raise ValueError("route must be 'seurat' or 'scanpy'")
     given = dict(features=features, groups=groups, min_diff_pct=min_diff_pct, only_pos=only_pos,
                  return_thresh=return_thresh, pseudocount=pseudocount, base=base, test=test,
                  adjusted_p_value_cutoff=adjusted_p_value_cutoff, final_min_log2_fc=final_min_log2_fc,
@@ -967,8 +967,8 @@ def find_all_markers(data, *, source, groupby, method=None, features=None, group
     if passed:
         hint = (' (apply the final filters, gene exclusions and top_n with filter_all_markers)'
                 if method == 'seurat' else '')
-        raise ValueError(f"{', '.join(passed)} only apply to method='{other}', not "
-                         f"method='{method}'{hint}")
+        raise ValueError(f"{', '.join(passed)} only apply to route='{other}', not "
+                         f"route='{method}'{hint}")
     a = data.adata if isinstance(data, sctidy_object) else data
     if not isinstance(a, ad.AnnData):
         raise TypeError('data must be AnnData or sctidy_object')
@@ -1032,7 +1032,7 @@ def find_conserved_markers(data, *, source, groupby, group, grouping_column, ref
     the cells of ``group`` (labels of ``groupby``; one label or a list) are tested
     against the cells of ``reference`` in the same level, or against all other
     cells of that level when ``reference`` is ``None``, with the Seurat
-    ``FindMarkers`` port used by ``find_all_markers(method='seurat')`` (same
+    ``FindMarkers`` port used by ``find_all_markers(route='seurat')`` (same
     ``test``, prefilters, fold change, detection rates, ``max_cells_per_ident``
     downsampling with R's ``set.seed(random_seed)``/``sample`` and Bonferroni
     over all source features; no ``return_thresh``).
@@ -1254,7 +1254,7 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
                        exclude_ensembl=True, exclude_qc_genes=True,
                        qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',),
                        top_n=None):
-    """Post-filter a ``find_all_markers(method='seurat')`` table as find_all_cluster_markers.R does.
+    """Post-filter a ``find_all_markers(route='seurat')`` table as find_all_cluster_markers.R does.
 
     Gene-name filters run first: Ensembl ``ENSG`` IDs, then ``qc_gene_pattern`` and
     ``qc_gene_names`` (R defaults ``^(?:MT-|RPL|RPS|HSP(?!G))`` and ``MALAT1``; no mouse
@@ -1276,7 +1276,7 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
     columns (e.g. sample support) are carried along. Returns one new DataFrame;
     the input is never modified.
 
-    A ``method='scanpy'`` table (``attrs['method'] == 'scanpy'``) raises
+    A ``route='scanpy'`` table (``attrs['route'] == 'scanpy'``) raises
     ``ValueError``: that method already applies its own thresholds after ranking
     (pass them to ``find_all_markers``), and its statistics differ from the
     Seurat values these filters were written for.
@@ -1284,7 +1284,7 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
     Parameters
     ----------
     markers : required
-        Marker table from ``find_all_markers(method='seurat')``.
+        Marker table from ``find_all_markers(route='seurat')``.
     adjusted_p_value_cutoff : default 0.05
         Keep rows with ``adjusted_p_value`` strictly below this.
     final_min_log2_fc : default 0.25
@@ -1318,9 +1318,9 @@ def filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_
     """
     if not isinstance(markers, pd.DataFrame):
         raise TypeError('markers must be a DataFrame from find_all_markers')
-    if markers.attrs.get('method') == 'scanpy':
-        raise ValueError("filter_all_markers applies to find_all_markers(method='seurat') output; "
-                         "method='scanpy' output is already filtered after ranking (pass its "
+    if markers.attrs.get('route') == 'scanpy':
+        raise ValueError("filter_all_markers applies to find_all_markers(route='seurat') output; "
+                         "route='scanpy' output is already filtered after ranking (pass its "
                          "threshold parameters to find_all_markers instead)")
     for name, value in (('exclude_ensembl', exclude_ensembl), ('exclude_qc_genes', exclude_qc_genes)):
         if type(value) is not bool:

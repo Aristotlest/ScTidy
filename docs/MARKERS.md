@@ -1,8 +1,8 @@
-# Cluster markers: `find_all_markers(method=...)`
+# Cluster markers: `find_all_markers(route=...)`
 
-`sc_markers.find_all_markers(data, *, source, groupby, method='seurat', ...)` (facade `sctidy_object.find_all_markers`) runs one-vs-rest cluster markers with one of two distinct algorithms. Both return the columns `p_value, avg_log2_fc, pct_1, pct_2, adjusted_p_value, cluster, gene_id` (Seurat `p_val`/`p_val_adj` renamed to the scTidy statistic names, `pct.1`/`pct.2` with dots replaced and `gene_id` for the feature identifier). `adjusted_p_value` is Bonferroni over all features for `method='seurat'` and BH for `method='scanpy'`, hence the method-neutral name, and `attrs['method']` records the method, but each method keeps its own definitions of these values. On the same data the two methods give different p-values and log2FC; results are not interchangeable. Choose one method per analysis and report it.
+`sc_markers.find_all_markers(data, *, source, groupby, route='seurat', ...)` (facade `sctidy_object.find_all_markers`) runs one-vs-rest cluster markers with one of two distinct algorithms. Both return the columns `p_value, avg_log2_fc, pct_1, pct_2, adjusted_p_value, cluster, gene_id` (Seurat `p_val`/`p_val_adj` renamed to the scTidy statistic names, `pct.1`/`pct.2` with dots replaced and `gene_id` for the feature identifier). `adjusted_p_value` is Bonferroni over all features for `route='seurat'` and BH for `route='scanpy'`, hence the method-neutral name, and `attrs['route']` records the method, but each method keeps its own definitions of these values. On the same data the two methods give different p-values and log2FC; results are not interchangeable. Choose one method per analysis and report it.
 
-| | `method='seurat'` (default) | `method='scanpy'` |
+| | `route='seurat'` (default) | `route='scanpy'` |
 | --- | --- | --- |
 | Test / backend | `test='wilcox'` (default): presto `wilcoxauc` Wilcoxon rank-sum, as in Seurat `FindAllMarkers(test.use='wilcox')`; `test='t'`: Seurat `DiffTTest`; `test='LR'`: Seurat `LRDETest` (see below) | Scanpy `rank_genes_groups(method='wilcoxon', reference='rest')` |
 | Tie correction | Yes (normal approximation with continuity and tie correction) | None (`tie_correct=False`) |
@@ -27,7 +27,7 @@ Defaults shown are what `None` resolves to for each method; `logfc_threshold` an
 
 `n_samples_group`/`n_samples_out_group` count samples with at least one cell in the group and in the rest. They are coverage descriptors only and never change the test or the p-values.
 
-`filter_all_markers` applies to `method='seurat'` output and raises `ValueError` on a `method='scanpy'` table (`attrs['method'] == 'scanpy'`), whose thresholds are already applied after ranking. `marker_score = avg_log2_fc * (pct_1 - pct_2) * pct_1` has the same formula in both routes but inherits each method's own log2FC and detection definitions. `summarize_marker_consistency` accepts either table through its `cluster` and `gene` columns.
+`filter_all_markers` applies to `route='seurat'` output and raises `ValueError` on a `route='scanpy'` table (`attrs['route'] == 'scanpy'`), whose thresholds are already applied after ranking. `marker_score = avg_log2_fc * (pct_1 - pct_2) * pct_1` has the same formula in both routes but inherits each method's own log2FC and detection definitions. `summarize_marker_consistency` accepts either table through its `cluster` and `gene` columns.
 
 Both methods require an explicitly declared natural-log1p normalized `source`, never modify the input, and are cell-level tests. Cells are not independent biological replicates; neither method is a sample-level condition DE test.
 
@@ -35,7 +35,7 @@ Both methods require an explicitly declared natural-log1p normalized `source`, n
 
 ## Seurat `t` and `LR` tests
 
-The replicated version is Seurat 6.0.1 (R 4.6.2, lmtest 0.9-40). `test` only exists for `method='seurat'`; the prefilters, fold change, detection rates, `max_cells_per_ident` downsampling, ordering, Bonferroni adjustment and `return_thresh` are the same as for the Wilcoxon test, only the p value changes. With `test='t'` or `'LR'`, `FindAllMarkers` runs one `FindMarkers` call per identity (Seurat's presto shortcut is Wilcoxon-only), which is what the port does.
+The replicated version is Seurat 6.0.1 (R 4.6.2, lmtest 0.9-40). `test` only exists for `route='seurat'`; the prefilters, fold change, detection rates, `max_cells_per_ident` downsampling, ordering, Bonferroni adjustment and `return_thresh` are the same as for the Wilcoxon test, only the p value changes. With `test='t'` or `'LR'`, `FindAllMarkers` runs one `FindMarkers` call per identity (Seurat's presto shortcut is Wilcoxon-only), which is what the port does.
 
 - `test='t'` (Seurat `DiffTTest`): per feature `t.test(x = cells.1, y = cells.2)$p.value`, the Welch two-sample test of R `stats::t.test.default` on the log-normalised values (R's two-pass long-double `mean`/`var`, Welch-Satterthwaite degrees of freedom, `2 * pt(-|t|, df)` following R `nmath/pt.c`). A feature that is zero in all tested cells gives `p_val = NaN`, as in R, and is then dropped by `p_val < return_thresh`. A constant nonzero feature makes R's `t.test` stop with "data are essentially constant"; `FindAllMarkers` catches the error and skips the whole identity, and the port does the same with a `UserWarning`.
 - `test='LR'` (Seurat `LRDETest`, no latent variables): per feature `glm(group ~ GENE, binomial)` against `glm(group ~ 1, binomial)` with `lmtest::lrtest`, i.e. `pchisq(2 * |logLik1 - logLik0|, df = 1, lower.tail = FALSE)`; the response is 1 for the rest cells (`Group2`). The port reimplements R 4.6.2 `glm.fit` (IRLS from `mustart = (y + 0.5) / 2`, logit clamps at `|eta| > 30`, deviance convergence `1e-8`, at most 25 iterations; non-convergence is not an error, as in R). A feature constant over the tested cells is aliased in R's pivoting QR, so both models coincide and `p_val = 1`.

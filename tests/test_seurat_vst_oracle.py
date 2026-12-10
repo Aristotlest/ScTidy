@@ -47,7 +47,7 @@ def _check(var, o, prefix=''):
 
 
 def test_select_highly_variable_seurat_matches_vst():
-    a = w.select_highly_variable(_adata(), source='layer:counts', flavor='seurat', n_top_genes=N_TOP)
+    a = w.select_highly_variable(_adata(), source='layer:counts', route='seurat', n_top_genes=N_TOP)
     _check(a.var, _oracle('all'))
 
 
@@ -58,7 +58,7 @@ def test_rerun_seurat_uses_subset_counts_and_matches_vst():
                                 output_prefix='loc', hvg_flavor='seurat')
     assert b.n_obs == int((a.obs['sample'] == 'A').sum())
     _check(b.var, _oracle('A_only'), prefix='loc_')
-    assert b.uns['loc_hvg']['flavor'] == 'seurat' and b.uns['loc_hvg']['scanpy_flavor'] == 'seurat_v3'
+    assert b.uns['loc_hvg']['route'] == 'seurat' and b.uns['loc_hvg']['scanpy_flavor'] == 'seurat_v3'
 
 
 def test_rerun_default_flavor_unchanged_and_invalid_rejected():
@@ -66,7 +66,7 @@ def test_rerun_default_flavor_unchanged_and_invalid_rejected():
     kw = dict(groupby='sample', groups=['A'], counts_source='layer:counts', resolutions=(0.3,),
               n_top_genes=N_TOP, n_comps=10, n_neighbors=10)
     b = sub.rerun_subclustering(a, output_prefix='dflt', **kw)
-    assert b.uns['dflt_hvg']['flavor'] == 'scanpy'
+    assert b.uns['dflt_hvg']['route'] == 'scanpy'
     assert 'dflt_dispersions_norm' in b.var and 'dflt_variances_norm' not in b.var
     with pytest.raises(ValueError, match='hvg_flavor'):
         sub.rerun_subclustering(a, output_prefix='bad', hvg_flavor='vst', **kw)

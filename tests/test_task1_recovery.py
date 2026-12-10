@@ -71,7 +71,7 @@ class RecoveryTests(unittest.TestCase):
             {'cluster': ['a']*20 + ['b']*20, 'sample': ['s1', 's2']*20},
             index=[f'c{i}' for i in range(40)]))
         a = normalize_log1p(a, source='X')
-        result = find_all_markers(a, source='layer:lognorm', groupby='cluster', method='scanpy',
+        result = find_all_markers(a, source='layer:lognorm', groupby='cluster', route='scanpy',
                                   max_cells_per_ident=10, sample_column='sample',
                                   final_min_pct_difference=0, random_seed=7)
         self.assertTrue((result.n_cells_group == 10).all())
@@ -100,13 +100,13 @@ class RecoveryTests(unittest.TestCase):
         a = ad.AnnData(sparse.csr_matrix(counts), obs=pd.DataFrame(
             {'cluster': ['a']*20 + ['b']*20}, index=[f'c{i}' for i in range(40)]))
         a = normalize_log1p(a, source='X')
-        base = find_all_markers(a, source='layer:lognorm', groupby='cluster', method='scanpy',
+        base = find_all_markers(a, source='layer:lognorm', groupby='cluster', route='scanpy',
                                 final_min_pct_difference=0)
         matrix = a.layers['lognorm'].toarray()
         rows, cols = np.indices(matrix.shape)
         a.layers['lognorm'] = sparse.csr_matrix((matrix.ravel(),
             (rows.ravel(), cols.ravel())), shape=matrix.shape)
-        explicit = find_all_markers(a, source='layer:lognorm', groupby='cluster', method='scanpy',
+        explicit = find_all_markers(a, source='layer:lognorm', groupby='cluster', route='scanpy',
                                     final_min_pct_difference=0)
         pd.testing.assert_frame_equal(base, explicit)
 

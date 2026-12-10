@@ -5,7 +5,7 @@ scTidy runs single-cell data along two parallel routes, **Seurat** (the default,
 ## Naming rule
 
 - A shared step has one generic name (`run_pca`, `find_all_markers`).
-- A step that both routes run differently keeps one name and takes a route parameter: `flavor=` for preprocessing, `method=` for graphs, clusters and markers. Its values are `'seurat'` and `'scanpy'`; left `None`, it follows the object's workflow profile (below).
+- A step that both routes run differently keeps one name and takes `route=`. Its values are `'seurat'` and `'scanpy'`; left `None`, it follows the object's workflow profile (below).
 - A call that exists on one route only carries the route name: `run_seurat_*` or `run_scanpy_*`.
 - Old names are removed without aliases; the decisions are logged in [API_PARAMETER_DECISIONS.md](API_PARAMETER_DECISIONS.md).
 
@@ -28,15 +28,15 @@ The route is chosen once per object with `set_workflow` (AnnData, `sctidy_object
 | 1 | `load_samples` | shared | shared |
 | 2 | `remove_doublets_scdblfinder` | shared | shared |
 | 3 | `run_qc_report` | shared | shared |
-| 4 | `normalize_log1p` | `flavor='seurat'`: LogNormalize port | `flavor='scanpy'`: `scanpy.pp.normalize_total` + `log1p` |
-| 5 | `select_highly_variable` | `flavor='seurat'`: vst on counts, split-layer consensus across batches | `flavor='scanpy'`: dispersion on log-normalised values |
-| 6 | `scale_data` | `flavor='seurat'`: ScaleData port (optional regression) | `flavor='scanpy'`: `scanpy.pp.scale` |
+| 4 | `normalize_log1p` | `route='seurat'`: LogNormalize port | `route='scanpy'`: `scanpy.pp.normalize_total` + `log1p` |
+| 5 | `select_highly_variable` | `route='seurat'`: vst on counts, split-layer consensus across batches | `route='scanpy'`: dispersion on log-normalised values |
+| 6 | `scale_data` | `route='seurat'`: ScaleData port (optional regression) | `route='scanpy'`: `scanpy.pp.scale` |
 | 7 | `run_pca` | shared | shared |
 | 8 | `run_harmony` | shared | shared |
-| 9 | `build_neighbors` | `method='seurat'`: FindNeighbors SNN graph | `method='scanpy'`: `scanpy.pp.neighbors` |
-| 10 | `find_clusters` | `method='seurat'`: FindClusters (Leiden igraph under `'sctidy'`, Louvain under `'seurat_default'`) | `method='scanpy'`: Leiden |
+| 9 | `build_neighbors` | `route='seurat'`: FindNeighbors SNN graph | `route='scanpy'`: `scanpy.pp.neighbors` |
+| 10 | `find_clusters` | `route='seurat'`: FindClusters (Leiden igraph under `'sctidy'`, Louvain under `'seurat_default'`) | `route='scanpy'`: Leiden |
 | 11 | UMAP | `run_seurat_umap` (uwot) | `run_scanpy_umap` (umap-learn) |
-| 12 | `find_all_markers` | `method='seurat'`: FindAllMarkers port | `method='scanpy'`: `rank_genes_groups` |
+| 12 | `find_all_markers` | `route='seurat'`: FindAllMarkers port | `route='scanpy'`: `rank_genes_groups` |
 | 13 | `methods_text` | shared | shared |
 
 `remove_ambient_rna` (SoupX) is an optional shared step between 3 and 4.
@@ -48,9 +48,9 @@ The route is chosen once per object with `set_workflow` (AnnData, `sctidy_object
 | `load_samples` | 1 | shared |
 | `remove_doublets_scdblfinder` | 2 | shared |
 | `run_qc_report` | 3 | shared |
-| `run_samples_integration` | 4–8 | `flavor='seurat'` or `'scanpy'` (profile when None); shared PCA + Harmony |
-| `run_samples_clustering` | 9–11 | `method='seurat'` or `'scanpy'` (profile when None) |
-| `find_all_markers` | 12 | `method='seurat'` or `'scanpy'` (profile when None) |
+| `run_samples_integration` | 4–8 | `route='seurat'` or `'scanpy'` (profile when None); shared PCA + Harmony |
+| `run_samples_clustering` | 9–11 | `route='seurat'` or `'scanpy'` (profile when None) |
+| `find_all_markers` | 12 | `route='seurat'` or `'scanpy'` (profile when None) |
 | `methods_text` | 13 | shared |
 
 ## Calls on one route only

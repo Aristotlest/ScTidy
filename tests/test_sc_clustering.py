@@ -128,9 +128,9 @@ class ClusteringTests(unittest.TestCase):
         from sctidy.dimensionality import build_neighbors
         a=fixture()
         b=run(a,n_pcs=2)
-        expected=build_neighbors(a, method='scanpy',reduction='pca_harmony',dims=2,n_neighbors=5)
+        expected=build_neighbors(a, route='scanpy',reduction='pca_harmony',dims=2,n_neighbors=5)
         np.testing.assert_array_equal(b.obsp['distances'].toarray(),expected.obsp['distances'].toarray())
-        full=build_neighbors(a, method='scanpy',reduction='pca_harmony',n_neighbors=5)
+        full=build_neighbors(a, route='scanpy',reduction='pca_harmony',n_neighbors=5)
         self.assertFalse(np.array_equal(b.obsp['distances'].toarray(),full.obsp['distances'].toarray()))
         np.testing.assert_array_equal(b.uns['sctidy']['clustering']['dimensions'],[0,1])
 

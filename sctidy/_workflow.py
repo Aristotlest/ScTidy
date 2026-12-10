@@ -9,7 +9,7 @@ without a profile uses ``'sctidy'``.
   SNN graph (``cluster_method='leiden'``, ``leiden_method='igraph'``).
 * ``'seurat_default'``: Seurat route with Seurat's own defaults (Louvain,
   algorithm 1; Leiden, if requested, with ``leiden_method='leidenbase'``).
-* ``'scanpy_default'``: Scanpy route (``flavor='scanpy'``, ``method='scanpy'``;
+* ``'scanpy_default'``: Scanpy route (``route='scanpy'``;
   clustering with igraph Leiden).
 
 The resolved values and the profile name are written to the call's history
@@ -32,12 +32,11 @@ WORKFLOWS = {
 }
 DEFAULT_WORKFLOW = 'sctidy'
 
-#: Routed function -> its route parameter ('flavor' for preprocessing, 'method' otherwise).
-ROUTE_PARAMETER = {
-    'normalize_log1p': 'flavor', 'select_highly_variable': 'flavor', 'scale_data': 'flavor',
-    'build_neighbors': 'method', 'find_clusters': 'method', 'find_all_markers': 'method',
-    'run_samples_clustering': 'method', 'run_samples_integration': 'flavor',
-}
+#: Functions whose ``route`` argument ('seurat' or 'scanpy') follows the profile when None.
+ROUTED = frozenset({
+    'normalize_log1p', 'select_highly_variable', 'scale_data', 'run_samples_integration',
+    'build_neighbors', 'find_clusters', 'find_all_markers', 'run_samples_clustering',
+})
 #: Route -> ``regress_variables`` of ``run_samples_integration`` left None.
 INTEGRATION_REGRESSION = {'seurat': ('pct_mt',), 'scanpy': ()}
 #: Functions whose Seurat-route clustering defaults come from the profile.
@@ -118,18 +117,17 @@ def recorded(function, data, arguments):
     ``workflow``.
     """
     function = function.removeprefix('sctidy_object.')
-    parameter = ROUTE_PARAMETER.get(function)
-    if parameter is None:
+    if function not in ROUTED:
         return {}
     try:
         workflow = workflow_of(data)
     except ValueError:
         return {}
     filled = {}
-    value = arguments.get(parameter)
+    value = arguments.get('route')
     resolved = WORKFLOWS[workflow]['route'] if value is None else value
     if value is None:
-        filled[parameter] = resolved
+        filled['route'] = resolved
     if function in CLUSTERING and resolved == 'seurat':
         given_method, given_leiden = arguments.get('cluster_method'), arguments.get('leiden_method')
         cluster_method, leiden_method = seurat_clustering(data, given_method, given_leiden)
@@ -252,7 +250,7 @@ def _sctidy_profile(root):
         return None
     # Only routed processing steps reveal a route; reader or plotting steps do not.
     steps = {str(r.get('function', '')).split('.')[-1] for r in history.values() if isinstance(r, Mapping)}
-    if not steps & set(ROUTE_PARAMETER):
+    if not steps & ROUTED:
         return None
     records = root.get('cluster_columns') if isinstance(root.get('cluster_columns'), Mapping) else {}
     made = {r.get('source') for r in records.values() if isinstance(r, Mapping)

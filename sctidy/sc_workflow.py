@@ -1,13 +1,13 @@
 """Sample integration and clustering wrappers (Seurat or Scanpy route) over existing scTidy steps.
 
-``run_samples_integration`` with ``flavor='seurat'`` mirrors the R helper
+``run_samples_integration`` with ``route='seurat'`` mirrors the R helper
 ``run_seurat_integration`` of the user's R scripts (``run_seurat_integration.R``,
 Seurat 6.0.1: merge, LogNormalize, split-layer VST features, optional cell-cycle
-scoring, ScaleData with regression, PCA, HarmonyIntegration); ``flavor='scanpy'``
+scoring, ScaleData with regression, PCA, HarmonyIntegration); ``route='scanpy'``
 uses Scanpy normalisation, dispersion HVG and scaling instead. ``run_samples_clustering`` runs
-the clustering step: ``method='seurat'`` mirrors ``run_seurat_clustering.R``
+the clustering step: ``route='seurat'`` mirrors ``run_seurat_clustering.R``
 (FindNeighbors, FindClusters over a resolution grid, RunUMAP) and
-``method='scanpy'`` runs ``sc_clustering._run_clustering`` (scanpy neighbours,
+``route='scanpy'`` runs ``sc_clustering._run_clustering`` (scanpy neighbours,
 Leiden, UMAP). Both only compose existing public scTidy functions with fixed
 arguments; no step is reimplemented. The R script's optional scDblFinder step is
 not part of the workflow: remove doublets first with ``remove_doublets_scdblfinder``.
@@ -31,7 +31,7 @@ from sctidy._boundary import sctidy_io
 
 __all__ = ['set_workflow', 'get_workflow', 'run_samples_integration', 'run_samples_clustering', 'rerun_umap']
 
-_SEED_MAX = 2 ** 31 - 1           # harmony_r and find_clusters(method='seurat') accept signed 32-bit seeds
+_SEED_MAX = 2 ** 31 - 1           # harmony_r and find_clusters(route='seurat') accept signed 32-bit seeds
 _LOGNORM, _SCALED, _HARMONY = 'lognorm', 'scaled', 'X_pca_harmony'
 #: Arguments of the former in-workflow doublet step (removed 2026-12-07): rejected with a pointer.
 _REMOVED_DOUBLET_ARGUMENTS = ('run_doublet_detection', 'min_cells_for_doublet', 'scdblfinder_arguments')
@@ -177,8 +177,8 @@ def set_workflow(data, workflow, *, inplace=False):
       Leiden keeps the SNN edge weights.
     * ``'seurat_default'``: the Seurat route with Seurat's own ``FindClusters``
       defaults (Louvain, algorithm 1; ``'leiden'`` runs with ``'leidenbase'``).
-    * ``'scanpy_default'``: the Scanpy route (``flavor='scanpy'``,
-      ``method='scanpy'``; clustering with igraph Leiden).
+    * ``'scanpy_default'``: the Scanpy route (``route='scanpy'``,
+      ``route='scanpy'``; clustering with igraph Leiden).
 
     A mapping of samples (``load_samples`` output) gets the workflow on every
     sample; ``run_samples_integration`` carries it to the merged object. History
@@ -312,7 +312,7 @@ def _record(candidate, name, config):
 
 @sctidy_io(wrap='input')
 @single_threaded
-def run_samples_integration(data, *, source, flavor=None, batch_column='sample_id',
+def run_samples_integration(data, *, source, route=None, batch_column='sample_id',
                             mitochondrial_pattern='^MT-', variable_feature_count=2000,
                             exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None,
                             regress_variables=None,
@@ -320,12 +320,12 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
                             overwrite=False, inplace=False, **removed):
     """Merge, normalisation, HVG, scaling, PCA and Harmony of samples in one call.
 
-    ``flavor='seurat'`` (the Seurat route, default) mirrors ``run_seurat_integration``
+    ``route='seurat'`` (the Seurat route, default) mirrors ``run_seurat_integration``
     of the R script ``run_seurat_integration.R`` (Seurat 6.0.1: merge, split layers,
     LogNormalize, vst, ScaleData, PCA, ``IntegrateLayers(HarmonyIntegration)``) by
     composing existing scTidy functions with fixed arguments (the Python name
     ``run_seurat_integration`` is the Seurat IntegrateLayers CCA/RPCA port).
-    ``flavor='scanpy'`` (the Scanpy route) runs the Scanpy defaults for steps 3, 4
+    ``route='scanpy'`` (the Scanpy route) runs the Scanpy defaults for steps 3, 4
     and 6 (see below) and shares the other steps. ``None`` follows the workflow
     (``set_workflow``; for a mapping, the workflow its samples share):
     ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
@@ -343,9 +343,9 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
     2. ``pct_mt`` when absent: Seurat ``PercentageFeatureSet(pattern=
        mitochondrial_pattern)`` on ``source`` (Python ``re.search``; 100 x
        matched / total counts, NaN for zero totals). An existing column is kept.
-    3. ``normalize_log1p(flavor=flavor)`` into ``layers['lognorm']`` (Seurat
+    3. ``normalize_log1p(route=flavor)`` into ``layers['lognorm']`` (Seurat
        LogNormalize, or Scanpy ``normalize_total`` + ``log1p``; 10,000 per cell).
-    4. ``select_highly_variable(flavor=flavor, n_top_genes=
+    4. ``select_highly_variable(route=flavor, n_top_genes=
        variable_feature_count)``: Seurat vst on ``source``, or Scanpy's
        dispersion rule on ``layer:lognorm``; with more than one batch
        ``batch_column`` and ``batch_combine=flavor`` (Seurat split-layer
@@ -357,7 +357,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
        and skip it, as in R. ``S_Score``/``G2M_Score`` are appended to the
        regression variables (Seurat route only).
     6. Regression variables missing from ``obs`` warn and are dropped;
-       ``scale_data(flavor=flavor, mask_var='highly_variable', max_value=10)``
+       ``scale_data(route=flavor, mask_var='highly_variable', max_value=10)``
        into ``layers['scaled']`` (Seurat ScaleData with regression, or Scanpy
        ``scale`` without regression).
     7. ``run_pca`` on ``layer:scaled`` with ``n_comps=min(50, n_cells - 1, n_hvg
@@ -385,7 +385,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
         has zero counts there.
     source : required
         Integer counts source (``'X'``, ``'raw'`` or ``'layer:<key>'``) sharing the main var axis.
-    flavor : default None
+    route : default None
         ``'seurat'`` (Seurat 6.0.1 LogNormalize, vst with the split-layer consensus, ScaleData with
         regression) or ``'scanpy'`` (Scanpy ``normalize_total`` + ``log1p``, dispersion HVG on the
         log data with Scanpy's batch rule, ``scale`` without regression). ``None`` follows the
@@ -403,7 +403,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
     run_cell_cycle : default False
         Bool; ``score_cell_cycle`` on ``layer:lognorm`` (split by batch when there are several) and
         regress ``S_Score`` and ``G2M_Score``; fewer than 5 matched S or G2M genes warn and skip
-        it. Seurat route only (``True`` with ``flavor='scanpy'`` raises).
+        it. Seurat route only (``True`` with ``route='scanpy'`` raises).
     s_genes : default None
         S-phase genes; ``None`` uses Seurat ``cc.genes.updated.2019`` (human symbols). Give
         together with ``g2m_genes``.
@@ -412,7 +412,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
     regress_variables : default None
         Obs columns regressed out in ``scale_data``; missing columns warn and are dropped; an empty
         sequence disables regression. ``None``: ``('pct_mt',)`` on the Seurat route, none on the
-        Scanpy route; columns given with ``flavor='scanpy'`` raise (Scanpy ``scale`` does not
+        Scanpy route; columns given with ``route='scanpy'`` raise (Scanpy ``scale`` does not
         regress).
     harmony_lambda : default 1.0
         Positive Harmony ridge penalty, or ``None`` for R harmony's automatic lambda.
@@ -457,9 +457,9 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
                         + ', '.join(removed))
     _flag(inplace, 'inplace'); _flag(overwrite, 'overwrite'); _flag(run_cell_cycle, 'run_cell_cycle')
     _name(batch_column, 'batch_column')
-    if flavor is not None and flavor not in ('seurat', 'scanpy'):
-        raise ValueError("flavor must be 'seurat', 'scanpy' or None (the workflow's route)")
-    flavor = _workflow.route(data, flavor)
+    if route is not None and route not in ('seurat', 'scanpy'):
+        raise ValueError("route must be 'seurat', 'scanpy' or None (the workflow's route)")
+    flavor = _workflow.route(data, route)
     seed = _int(random_seed, 'random_seed', 0, _SEED_MAX)
     n_features = _int(variable_feature_count, 'variable_feature_count', 2)
     lamb = None if harmony_lambda is None else _real(harmony_lambda, 'harmony_lambda')
@@ -475,7 +475,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
         regress_variables = _workflow.INTEGRATION_REGRESSION[flavor]
     regress = list(dict.fromkeys(_strings(regress_variables, 'regress_variables')))
     if flavor == 'scanpy' and (regress or run_cell_cycle):
-        raise ValueError("regress_variables and run_cell_cycle need flavor='seurat' (Seurat "
+        raise ValueError("regress_variables and run_cell_cycle need route='seurat' (Seurat "
                          "ScaleData regression); Scanpy scale does not regress")
     if (s_genes is None) != (g2m_genes is None):
         raise ValueError('give s_genes and g2m_genes together, or neither')
@@ -508,11 +508,11 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
     if computed_mt:
         candidate.obs['pct_mt'] = _percentage_feature_set(candidate, source, mitochondrial_pattern)
 
-    normalize_log1p(candidate, source=source, target_sum=10000.0, layer=_LOGNORM, flavor=flavor,
+    normalize_log1p(candidate, source=source, target_sum=10000.0, layer=_LOGNORM, route=flavor,
                     overwrite=overwrite, inplace=True)
     # Seurat vst ranks counts; Scanpy's dispersion rule reads the log-normalised layer.
     select_highly_variable(candidate, source=source if flavor == 'seurat' else 'layer:' + _LOGNORM,
-                           flavor=flavor, n_top_genes=min(n_features, candidate.n_vars),
+                           route=flavor, n_top_genes=min(n_features, candidate.n_vars),
                            batch_column=batch_column if multi else None,
                            batch_combine=flavor, overwrite=overwrite, inplace=True)
     excluded_present = []
@@ -555,7 +555,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
     if missing:
         _warn('Regression variable(s) not found in obs and ignored: ' + ', '.join(missing))
     scale_data(candidate, source='layer:' + _LOGNORM, layer=_SCALED, max_value=10,
-               mask_var='highly_variable', allow_dense=True, max_dense_bytes=budget, flavor=flavor,
+               mask_var='highly_variable', allow_dense=True, max_dense_bytes=budget, route=flavor,
                vars_to_regress=used or None, overwrite=overwrite, inplace=True)
     run_pca(candidate, source='layer:' + _SCALED, n_comps=n_comps, mask_var='highly_variable',
             random_seed=seed, overwrite=overwrite, inplace=True)
@@ -571,7 +571,7 @@ def run_samples_integration(data, *, source, flavor=None, batch_column='sample_i
               'of X_pca.')
         candidate.obsm[_HARMONY] = np.array(candidate.obsm['X_pca'], copy=True)
         harmony = 'copy_of_pca'
-    config = dict(config_version='1.0', source=source, flavor=flavor, batch_column=batch_column,
+    config = dict(config_version='1.0', source=source, route=flavor, batch_column=batch_column,
                   batches=[str(b) for b in levels], n_cells=int(candidate.n_obs),
                   pct_mt='computed' if computed_mt else 'existing',
                   mitochondrial_pattern=mitochondrial_pattern, n_variable_features=n_hvg,
@@ -631,7 +631,7 @@ def _usable_dims(adata, reduction, requested):
 def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, resolution_end,
                        resolution_step, random_seed, cluster_prefix, default_resolution,
                        umap_min_dist, n_neighbors, spread, cluster_method, overwrite, inplace):
-    """``run_samples_clustering(method='scanpy')``: _run_clustering on a private copy."""
+    """``run_samples_clustering(route='scanpy')``: _run_clustering on a private copy."""
     from sctidy._api_utils import cluster_column
     from sctidy.sc_clustering import _run_clustering
     from sctidy.sc_tidy_object import sctidy_object
@@ -649,13 +649,13 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
     if cluster_prefix is not None:
         _name(cluster_prefix, 'cluster_prefix')
     if not isinstance(cluster_method, str) or cluster_method not in _SCANPY_CLUSTER_METHODS:
-        raise ValueError(f"method='scanpy' cluster_method must be one of {list(_SCANPY_CLUSTER_METHODS)}, "
+        raise ValueError(f"route='scanpy' cluster_method must be one of {list(_SCANPY_CLUSTER_METHODS)}, "
                          f"not {cluster_method!r}")
     values = _resolution_values(resolutions, resolution_start, resolution_end, resolution_step)
     default = None if default_resolution is None else _real(default_resolution, 'default_resolution', False)
     n = adata.n_obs
     if n < 4:
-        raise ValueError("method='scanpy' requires at least four cells")
+        raise ValueError("route='scanpy' requires at least four cells")
     neighbors = min(15, n - 1) if n_neighbors is None else n_neighbors
     use_rep, n_dims = _usable_dims(adata, reduction, requested)
     columns = [cluster_column('scanpy', cluster_method, v, prefix=cluster_prefix) for v in values]
@@ -679,7 +679,7 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
             _warn(f'Requested default_resolution not found: {default!r}')
             selected = 'not_found'
     sctidy_object(candidate, validate=False).set_idents(identity, inplace=True)
-    config = dict(method='scanpy', config_version='1.0', use_rep=use_rep, dims_requested=requested,
+    config = dict(route='scanpy', config_version='1.0', use_rep=use_rep, dims_requested=requested,
                   n_dims=int(n_dims), n_neighbors=int(neighbors), resolutions=values,
                   cluster_columns=columns, algorithm=cluster_method, random_seed=seed,
                   cluster_prefix='unset' if cluster_prefix is None else cluster_prefix,
@@ -693,15 +693,15 @@ def _scanpy_clustering(data, *, reduction, dims, resolutions, resolution_start, 
 
 
 _METHODS = ('seurat', 'scanpy')
-#: method='seurat' cluster_method -> FindClusters algorithm (first is the default).
+#: route='seurat' cluster_method -> FindClusters algorithm (first is the default).
 _SEURAT_CLUSTER_METHODS = {'louvain': 1, 'louvain_mlr': 2, 'slm': 3, 'leiden': 4}
-#: method='scanpy' cluster_methods (first is the default); see dimensionality.CLUSTER_METHODS.
+#: route='scanpy' cluster_methods (first is the default); see dimensionality.CLUSTER_METHODS.
 _SCANPY_CLUSTER_METHODS = ('leiden', 'leiden_leidenalg', 'louvain', 'louvain_vtraag')
 
 
 @sctidy_io(wrap='input')
 @single_threaded
-def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=30,
+def run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30,
                            resolutions=None, resolution_start=0.1, resolution_end=0.9,
                            resolution_step=0.1, random_seed=42, cluster_prefix=None,
                            default_resolution=None, umap_min_dist=None, n_neighbors=None,
@@ -709,10 +709,10 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
                            inplace=False):
     """Neighbour graph, clusters over a resolution grid and UMAP in one call (Seurat or Scanpy route).
 
-    ``method='seurat'`` mirrors ``run_seurat_clustering.R`` with existing scTidy
-    functions: ``build_neighbors(method='seurat', reduction, dims,
+    ``route='seurat'`` mirrors ``run_seurat_clustering.R`` with existing scTidy
+    functions: ``build_neighbors(route='seurat', reduction, dims,
     n_neighbors=min(20, n_cells - 1))`` (graphs ``obsp['snn']`` and
-    ``obsp['snn_nn']``), ``find_clusters(method='seurat')`` (``random_seed``)
+    ``obsp['snn_nn']``), ``find_clusters(route='seurat')`` (``random_seed``)
     for every resolution, and ``run_seurat_umap(reduction,
     dims, n_neighbors=min(30, n_cells - 1), min_dist=umap_min_dist, random_seed)``
     into ``obsm['X_umap']``. ``cluster_method`` picks the Seurat ``FindClusters``
@@ -723,7 +723,7 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
     runs the Seurat route with weighted igraph Leiden, ``'seurat_default'`` the Seurat
     route with Louvain, ``'scanpy_default'`` the Scanpy route.
 
-    ``method='scanpy'`` is the one-step scanpy route on the same reduction and
+    ``route='scanpy'`` is the one-step scanpy route on the same reduction and
     dimensions: scanpy neighbours (``n_neighbors``, default 15) in
     ``obsp['connectivities']``/``obsp['distances']``, the ``cluster_method``
     partition for every resolution, and scanpy UMAP (``umap_min_dist`` default
@@ -749,8 +749,8 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
     ----------
     data : required
         AnnData or sctidy_object (same type returned) with at least three cells (four for
-        ``method='scanpy'``).
-    method : default None
+        ``route='scanpy'``).
+    route : default None
         ``'seurat'`` (SNN graph, Seurat FindClusters, Seurat RunUMAP) or ``'scanpy'`` (scanpy
         neighbours, scanpy Leiden/Louvain, scanpy UMAP); ``None`` follows the object's workflow
         (``set_workflow``): ``'scanpy'`` under ``'scanpy_default'``, else ``'seurat'``.
@@ -777,18 +777,17 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
     umap_min_dist : default None
         Positive UMAP ``min_dist``; ``None`` uses 0.3 (``'seurat'``) or 0.5 (``'scanpy'``).
     n_neighbors : default None
-        ``method='scanpy'`` only: integer in [2, n_cells-1]; ``None`` uses ``min(15, n_cells -
-        1)``.
+        ``route='scanpy'`` only: integer in [2, n_cells-1]; ``None`` uses ``min(15, n_cells - 1)``.
     spread : default None
-        ``method='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses 1.0.
+        ``route='scanpy'`` only: positive UMAP spread (>= ``umap_min_dist``); ``None`` uses 1.0.
     cluster_method : default None
-        Clustering algorithm; ``None`` uses the workflow's choice. ``method='seurat'``:
+        Clustering algorithm; ``None`` uses the workflow's choice. ``route='seurat'``:
         ``'louvain'`` (``'seurat_default'`` workflow), ``'louvain_mlr'``, ``'slm'`` or ``'leiden'``
-        (Seurat algorithms 1-4; the other workflows). ``method='scanpy'``: ``'leiden'`` (default),
+        (Seurat algorithms 1-4; the other workflows). ``route='scanpy'``: ``'leiden'`` (default),
         ``'leiden_leidenalg'``, ``'louvain'`` or ``'louvain_vtraag'`` (the last needs the
         ``louvain`` package).
     leiden_method : default None
-        ``method='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
+        ``route='seurat'``, ``cluster_method='leiden'`` only (Seurat ``leiden_method``):
         ``'igraph'`` (weighted SNN, columns ``seurat_leiden_igraph_res_<r>``) or ``'leidenbase'``
         (Seurat's default; unweighted, needs leidenalg); ``None`` uses ``'leidenbase'`` under the
         ``'seurat_default'`` workflow and ``'igraph'`` otherwise.
@@ -801,25 +800,25 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
     -------
     Object of the input type with the neighbour graph, one categorical label column per resolution,
     ``obsm['X_umap']``, the active identity, and a record in
-    ``uns['sctidy']['workflows']['run_samples_clustering']`` (``method`` included).
+    ``uns['sctidy']['workflows']['run_samples_clustering']`` (``route`` included).
 
     Examples
     --------
     >>> from sctidy.sc_workflow import run_samples_clustering
-    >>> adata = run_samples_clustering(adata, method='seurat', reduction='pca_harmony', dims=30, default_resolution=0.5)
+    >>> adata = run_samples_clustering(adata, route='seurat', reduction='pca_harmony', dims=30, default_resolution=0.5)
     """
-    method = _workflow.route(data, method)
+    method = _workflow.route(data, route)
     if not isinstance(method, str) or method not in _METHODS:
-        raise ValueError(f"method must be 'seurat' or 'scanpy', not {method!r}")
+        raise ValueError(f"route must be 'seurat' or 'scanpy', not {method!r}")
     if method == 'seurat':
         given = [k for k, v in (('n_neighbors', n_neighbors), ('spread', spread)) if v is not None]
         if given:
-            raise ValueError(f"{', '.join(given)} apply to method='scanpy' only")
+            raise ValueError(f"{', '.join(given)} apply to route='scanpy' only")
         if leiden_method is not None and cluster_method is not None and cluster_method != 'leiden':
             raise ValueError("leiden_method applies to cluster_method='leiden' only")
         cluster_method, leiden_method = _workflow.seurat_clustering(data, cluster_method, leiden_method)
         if not isinstance(cluster_method, str) or cluster_method not in _SEURAT_CLUSTER_METHODS:
-            raise ValueError(f"method='seurat' cluster_method must be one of "
+            raise ValueError(f"route='seurat' cluster_method must be one of "
                              f"{list(_SEURAT_CLUSTER_METHODS)}, not {cluster_method!r}")
         if leiden_method is not None and cluster_method != 'leiden':
             raise ValueError("leiden_method applies to cluster_method='leiden' only")
@@ -827,7 +826,7 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
             if leiden_method not in ('igraph', 'leidenbase'):
                 raise ValueError(f"leiden_method must be 'igraph' or 'leidenbase', not {leiden_method!r}")
     elif leiden_method is not None:
-        raise ValueError("leiden_method applies to method='seurat' only")
+        raise ValueError("leiden_method applies to route='seurat' only")
     min_dist = (0.3 if method == 'seurat' else 0.5) if umap_min_dist is None else umap_min_dist
     if method == 'scanpy':
         return _scanpy_clustering(
@@ -891,7 +890,7 @@ def run_samples_clustering(data, *, method=None, reduction='pca_harmony', dims=3
                   umap_n_neighbors=int(min(30, n - 1)), umap_min_dist=min_dist,
                   default_resolution='unset' if default is None else default,
                   default_column=selected, idents=identity)
-    _record(candidate, 'run_samples_clustering', {'method': 'seurat', **config})
+    _record(candidate, 'run_samples_clustering', {'route': 'seurat', **config})
     if inplace:
         return _commit(data, adata, candidate, wrapped)
     return sctidy_object(candidate, validate=False) if wrapped else candidate
@@ -944,7 +943,7 @@ def _umap_spec(adata, rows, key, before):
             if not isinstance(config, Mapping) or 'umap_min_dist' not in config:
                 raise ValueError("the run_samples_clustering record (uns['sctidy']['workflows']) is "
                                  'missing; call run_seurat_umap or run_scanpy_umap with explicit arguments')
-            if config.get('method') == 'scanpy':
+            if config.get('route') == 'scanpy':
                 return 'scanpy', dict(neighbors_key='neighbors', min_dist=config['umap_min_dist'],
                                       spread=config['umap_spread'], n_components=2,
                                       random_seed=config['random_seed']), i
@@ -1021,7 +1020,7 @@ def rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_d
         what = f"reduction '{kwargs.get('reduction')}'"
     else:
         changed = [name for name, args in later if name == 'build_neighbors' or (
-            name == 'run_samples_clustering' and args.get('method') == 'scanpy')]
+            name == 'run_samples_clustering' and args.get('route') == 'scanpy')]
         what = f"graph '{kwargs.get('neighbors_key')}'"
     if changed:
         raise ValueError(f'the {what} may have changed since the UMAP was computed ({changed[0]} ran '

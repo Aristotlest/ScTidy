@@ -52,7 +52,7 @@ environment with a project that needs other versions, relax the pins with
 | `>>>` pipeline in Jupyter | `interactive` | ipython 9.1.0 |
 | Tests | `test` | pytest 9.2.0, nbformat 5.11.1, nbclient 0.11.0, ipykernel 6.29.5, jupyter-client 8.6.3 |
 
-leidenalg runs Seurat `FindClusters` Leiden (`find_clusters(method='seurat', cluster_method='leiden')`,
+leidenalg runs Seurat `FindClusters` Leiden (`find_clusters(route='seurat', cluster_method='leiden')`,
 `run_samples_clustering(cluster_method='leiden')`) and scanpy's default Leiden
 flavor (`cluster_method='leiden_leidenalg'`); louvain runs scanpy's default
 vtraag Louvain flavor (`cluster_method='louvain_vtraag'`). louvain 0.8.2 is

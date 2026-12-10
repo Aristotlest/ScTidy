@@ -44,7 +44,7 @@ def dataset(request):
 def test_exact_neighbours_and_snn_match_seurat(dataset):
     ds, emb, nn, snn_r = dataset
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsm={'X_pca': emb})
-    out = build_neighbors(a, method='seurat', reduction='pca')
+    out = build_neighbors(a, route='seurat', reduction='pca')
     got = out.obsp['snn']
     assert abs(got - snn_r).max() == 0 and got.nnz == snn_r.nnz
     knn = out.obsp['snn_nn'].tolil().rows
@@ -64,7 +64,7 @@ def test_clusters_match_seurat(dataset):
             modularity_function=int(c.modularity), random_seed=int(c.seed))
         np.testing.assert_array_equal(labels, raw[c['name']].to_numpy(), err_msg=c['name'])
         name = {1: 'louvain', 2: 'louvain_mlr', 3: 'slm'}[int(c.algorithm)]
-        out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution,
+        out = find_clusters(a, route='seurat', graph_key='g', resolutions=c.resolution,
                             cluster_method=name, modularity_function=int(c.modularity),
                             random_seed=int(c.seed))
         col = f'seurat_{name}_res_{format_resolution(c.resolution)}'
@@ -81,7 +81,7 @@ def test_leiden_matches_seurat(dataset):
     final = pd.read_csv(FIX / f'{ds}_leiden_clusters.tsv', sep='\t', dtype=str)
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsp={'g': snn_r})
     for _, c in cases.iterrows():
-        out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution, cluster_method='leiden',
+        out = find_clusters(a, route='seurat', graph_key='g', resolutions=c.resolution, cluster_method='leiden',
                             leiden_method='leidenbase', random_seed=int(c.seed))
         col = f'seurat_leiden_res_{format_resolution(c.resolution)}'
         np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
@@ -100,7 +100,7 @@ def test_leiden_igraph_matches_seurat(dataset):
     final = pd.read_csv(FIX / f'{ds}_leiden_igraph_clusters.tsv', sep='\t', dtype=str)
     a = ad.AnnData(np.zeros((emb.shape[0], 1)), obsp={'g': snn_r})
     for _, c in cases.iterrows():
-        out = find_clusters(a, method='seurat', graph_key='g', resolutions=c.resolution,
+        out = find_clusters(a, route='seurat', graph_key='g', resolutions=c.resolution,
                             cluster_method='leiden', random_seed=int(c.seed))
         col = f'seurat_leiden_igraph_res_{format_resolution(c.resolution)}'
         np.testing.assert_array_equal(out.obs[col].astype(str).to_numpy(),
@@ -148,15 +148,15 @@ def test_leiden_argument_checks():
     pytest.importorskip('leidenalg')
     a = ad.AnnData(np.zeros((4, 1)), obsp={'g': sparse.csr_matrix(np.ones((4, 4)) - np.eye(4))})
     with pytest.raises(ValueError, match='modularity_function'):
-        find_clusters(a, method='seurat', graph_key='g', cluster_method='leiden', modularity_function=2)
+        find_clusters(a, route='seurat', graph_key='g', cluster_method='leiden', modularity_function=2)
     with pytest.raises(ValueError, match='cluster_method'):
-        find_clusters(a, method='seurat', graph_key='g', cluster_method='walktrap')
+        find_clusters(a, route='seurat', graph_key='g', cluster_method='walktrap')
     with pytest.raises(ValueError, match="cluster_method='leiden' only"):
-        find_clusters(a, method='seurat', graph_key='g', cluster_method='louvain', leiden_method='igraph')
+        find_clusters(a, route='seurat', graph_key='g', cluster_method='louvain', leiden_method='igraph')
     with pytest.raises(ValueError, match='leiden_method must be'):
-        find_clusters(a, method='seurat', graph_key='g', cluster_method='leiden', leiden_method='walktrap')
-    with pytest.raises(ValueError, match="method='seurat' only"):
-        find_clusters(a, method='scanpy', cluster_method='leiden', leiden_method='igraph')
+        find_clusters(a, route='seurat', graph_key='g', cluster_method='leiden', leiden_method='walktrap')
+    with pytest.raises(ValueError, match="route='seurat' only"):
+        find_clusters(a, route='scanpy', cluster_method='leiden', leiden_method='igraph')
 
 
 def test_group_singletons_matches_seurat():
