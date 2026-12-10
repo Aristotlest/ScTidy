@@ -808,7 +808,7 @@ Explicit readers that build a `sctidy_object` from AnnData, 10x H5/MTX, named de
 #### `read_sc_objects`
 
 ```python
-read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)
+read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None)
 ```
 
 Reads trusted Seurat collections (RDS/RData) sequentially into a dictionary of independent objects; every selected R object must be a Seurat object. No merge, layer splitting or saving occurs, and any failure raises without returning a partial dictionary. R deserialization is not a sandbox: read trusted files only.
@@ -827,6 +827,7 @@ Reads trusted Seurat collections (RDS/RData) sequentially into a dictionary of i
 | `rscript` | `None` | Rscript path; `None` searches `$SCTIDY_RSCRIPT`, `$R_HOME/bin/Rscript`, an Rscript next to the running Python, then `PATH`. |
 | `timeout` | `120` | Positive finite timeout in seconds for each R call. |
 | `rename_columns` | `True` | Bool; rename metadata columns to scTidy names as in `read_sc_object` (one `ColumnsRenamedWarning` for the whole read); `False` applies only `'.'` -> `'_'`. |
+| `workflow` | `None` | Workflow profile for every read object, as in `read_sc_object` (one warning for the whole read). |
 
 **Returns:** `dict` mapping output key -> `sctidy_object`; each object records its batch selection in `uns['sctidy']['import']['batch_selection']`.
 
@@ -950,7 +951,7 @@ samples = read_h5ad_dict('samples_h5ad')
 #### `read_sc_object`
 
 ```python
-read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, **platform_options)
+read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, workflow=None, **platform_options)
 ```
 
 Reads one single-cell, spatial or bulk input into one `sctidy_object`. Options that do not apply to the selected `platform`/format raise instead of being ignored. `platform` takes the same values as `load_samples`/`run_omics_workflow` (`'10x_chromium'`, `'visium'`, `'visium_hd'`, `'stereoseq'`) plus `'auto'` and `'bulk'`. R deserialization is not a sandbox: read trusted files only. Metadata columns are renamed to scTidy names by default (see `rename_columns`). An `.rds` is read through R once and cached as a same-name `.h5ad` next to it; later reads load that `.h5ad` (see `cache_h5ad`).
@@ -982,6 +983,7 @@ Reads one single-cell, spatial or bulk input into one `sctidy_object`. Options t
 | `gene_column` | `None` | Bulk `genes_by_samples` tables only: gene ID column; other text columns become `var` annotations. |
 | `rename_columns` | `True` | Bool; `True` renames obs/var columns to scTidy names via `standardize_column_names` (Seurat/scanpy QC, cluster, cell-cycle and Scrublet names) with one `ColumnsRenamedWarning` and a record in `uns['sctidy']['import']['renamed_columns']`; `False` only replaces `'.'` with `'_'`. |
 | `cache_h5ad` | `True` | Bool; `.rds` inputs only (no effect on other formats). `True` loads `<stem>.h5ad` next to the RDS when it was written by this cache for the same RDS (absolute path, size, modification time), the same reader options (`assay`, `source_kind`, `orientation` and the Seurat layer/reduction options) and the same scTidy version; otherwise it reads the RDS through R and writes that `.h5ad` (record in `uns['sctidy']['import']['h5ad_cache']`); warnings raised by the R import are replayed on each cache hit. Column renaming is applied after the cache, so `rename_columns` does not invalidate it. A same-name `.h5ad` not written by the cache is neither read nor overwritten (warning); a failed write warns and returns the R result. Both paths print one line saying what happens (converting the RDS to the `.h5ad`, or loading the `.h5ad`). `False` always reads through R and writes nothing. |
+| `workflow` | `None` | Workflow profile for the read object (`'sctidy'`, `'seurat_default'` or `'scanpy_default'`; see `set_workflow`). `None` keeps a profile saved with the object, else infers one from its processing results: scTidy history -> `'sctidy'` (`'scanpy_default'` when every scTidy clustering used the Scanpy route); Seurat clustering columns, graphs or command log -> `'seurat_default'` (`'sctidy'` when the logged `FindClusters` ran Leiden with `leiden_method='igraph'`); Scanpy neighbours, clustering, markers, `log1p` or HVG results -> `'scanpy_default'`; raw counts or both Seurat and Scanpy results -> none (the `'sctidy'` default applies). An inferred or missing choice warns once; the choice and its evidence are recorded in `uns['sctidy']['import']['workflow']`. |
 | `**platform_options` | — | Forwarded to `read_visium`, `read_visium_hd` or `read_stereoseq` for spatial platforms (e.g. `sample_id`, `bin_size`, `library_id`); rejected for other platforms. |
 
 **Returns:** `sctidy_object`.

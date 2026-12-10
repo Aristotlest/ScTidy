@@ -15,8 +15,15 @@ without a profile uses ``'sctidy'``.
 The resolved values and the profile name are written to the call's history
 ``defaults`` (``history._record`` calls :func:`recorded`), so Methods text
 states what ran.
+
+The readers (``read_sc_object``/``read_sc_objects``) set a profile for objects
+that carry processing results (:func:`infer_workflow`).
 """
+import json
+import re
 from collections.abc import Mapping
+
+import pandas as pd
 
 WORKFLOWS = {
     'sctidy': dict(route='seurat', cluster_method='leiden', leiden_method='igraph'),
@@ -115,3 +122,140 @@ def recorded(function, data, arguments):
             and arguments.get('batch_column') is not None:
         filled['batch_combine'] = resolved
     return {**filled, 'workflow': workflow} if filled else {}
+
+
+# --- Profile of a freshly read object -------------------------------------------------------------
+
+#: Seurat clustering columns as Seurat writes them (``RNA_snn_res.0.8``; ``.`` -> ``_`` kept).
+_SEURAT_CLUSTER_COLUMN = re.compile(r'_snn_res[._][0-9]')
+#: Seurat command-log entries (``obj@commands`` names before the first ``.``) that process data.
+_SEURAT_COMMANDS = frozenset({
+    'NormalizeData', 'SCTransform', 'FindVariableFeatures', 'ScaleData', 'RunPCA', 'RunHarmony',
+    'IntegrateLayers', 'FindIntegrationAnchors', 'IntegrateData', 'FindNeighbors', 'FindClusters',
+    'RunUMAP', 'RunTSNE'})
+
+
+def _first(value):
+    while isinstance(value, (list, tuple)) and value:
+        value = value[0]
+    return None if isinstance(value, (list, tuple)) else value
+
+
+def _seurat_findclusters(commands):
+    """(algorithm, leiden_method) of the last logged ``FindClusters``, or None."""
+    if not isinstance(commands, pd.DataFrame) or 'name' not in commands or commands.empty:
+        return None
+    rows = commands[commands['name'].astype(str).str.split('.').str[0] == 'FindClusters']
+    if rows.empty or 'params_json' not in rows:
+        return None
+    try:
+        params = json.loads(str(rows['params_json'].iloc[-1]))
+    except ValueError:
+        return None
+    if not isinstance(params, Mapping):
+        return None
+    algorithm = _first(params.get('algorithm'))
+    try:
+        algorithm = 1 if algorithm is None else int(algorithm)
+    except (TypeError, ValueError):
+        return None
+    return algorithm, _first(params.get('leiden_method')) or 'leidenbase'
+
+
+def _seurat_evidence(adata, root):
+    found = []
+    columns = [c for c in adata.obs.columns if isinstance(c, str) and _SEURAT_CLUSTER_COLUMN.search(c)]
+    if columns:
+        found.append('Seurat clustering columns (' + ', '.join(columns[:3])
+                     + (', ...' if len(columns) > 3 else '') + ')')
+    elif 'seurat_clusters' in adata.obs:
+        found.append("obs['seurat_clusters']")
+    records = root.get('cluster_columns') if isinstance(root.get('cluster_columns'), Mapping) else {}
+    imported = [k for k, r in records.items() if isinstance(r, Mapping) and r.get('source') == 'seurat'
+                and str(r.get('implementation', '')).endswith('(imported; algorithm inferred)')]
+    if imported and not columns:
+        found.append('imported Seurat clustering columns (' + ', '.join(imported[:3]) + ')')
+    record = root.get('import') if isinstance(root.get('import'), Mapping) else {}
+    graphs = record.get('graphs') if isinstance(record.get('graphs'), Mapping) else {}
+    if graphs:
+        found.append('Seurat graphs (' + ', '.join(list(graphs)[:3]) + ')')
+    commands = record.get('commands')
+    if isinstance(commands, pd.DataFrame) and 'name' in commands:
+        logged = sorted({str(n).split('.')[0] for n in commands['name']} & _SEURAT_COMMANDS)
+        if logged:
+            found.append('Seurat command log (' + ', '.join(logged) + ')')
+    return found, _seurat_findclusters(commands)
+
+
+def _scanpy_evidence(adata):
+    found = []
+    uns = adata.uns
+
+    def has_params(key):
+        return isinstance(uns.get(key), Mapping) and 'params' in uns[key]
+
+    if has_params('neighbors'):
+        found.append("uns['neighbors']")
+    clusters = [k for k in ('leiden', 'louvain') if k in adata.obs and has_params(k)]
+    if clusters:
+        found.append('Scanpy clustering (' + ', '.join(clusters) + ')')
+    if has_params('rank_genes_groups'):
+        found.append("uns['rank_genes_groups']")
+    if isinstance(uns.get('log1p'), Mapping):
+        found.append("uns['log1p']")
+    if isinstance(uns.get('hvg'), Mapping) and 'flavor' in uns['hvg']:
+        found.append("uns['hvg']")
+    return found
+
+
+def _sctidy_profile(root):
+    """Profile for an object processed by scTidy before profiles existed, or None."""
+    history = root.get('history')
+    if not isinstance(history, Mapping):
+        return None
+    # Only routed processing steps reveal a route; reader or plotting steps do not.
+    steps = {str(r.get('function', '')).split('.')[-1] for r in history.values() if isinstance(r, Mapping)}
+    if not steps & (set(ROUTE_PARAMETER) | {'run_samples_integration'}):
+        return None
+    records = root.get('cluster_columns') if isinstance(root.get('cluster_columns'), Mapping) else {}
+    made = {r.get('source') for r in records.values() if isinstance(r, Mapping)
+            and 'imported' not in str(r.get('implementation', ''))}
+    return 'scanpy_default' if made == {'scanpy'} else DEFAULT_WORKFLOW
+
+
+def infer_workflow(adata):
+    """Profile for a freshly read AnnData from its processing results.
+
+    Returns ``(workflow, source, evidence)``; ``workflow`` is None when nothing is
+    set. ``source``: ``'stored'`` (a profile saved by scTidy, kept), ``'sctidy'``
+    (scTidy history without a profile), ``'seurat'`` or ``'scanpy'`` (results of
+    that toolkit), ``'conflict'`` (both), ``'invalid'`` (unknown stored name) or
+    ``'none'`` (no processing results).
+    """
+    root = adata.uns.get('sctidy')
+    root = root if isinstance(root, Mapping) else {}
+    defaults = root.get('defaults') if isinstance(root.get('defaults'), Mapping) else {}
+    stored = defaults.get('workflow')
+    if stored is not None:
+        if isinstance(stored, str) and stored in WORKFLOWS:
+            return stored, 'stored', 'workflow saved with the object'
+        return None, 'invalid', f'stored workflow {stored!r} is not one of {list(WORKFLOWS)}'
+    profile = _sctidy_profile(root)
+    if profile is not None:
+        return profile, 'sctidy', 'scTidy analysis history'
+    seurat, findclusters = _seurat_evidence(adata, root)
+    scanpy = _scanpy_evidence(adata)
+    if seurat and scanpy:
+        return None, 'conflict', '; '.join(seurat + scanpy)
+    if seurat:
+        workflow = 'seurat_default'
+        if findclusters is not None:
+            algorithm, leiden_method = findclusters
+            if algorithm == 4 and leiden_method == 'igraph':
+                workflow = DEFAULT_WORKFLOW
+            seurat.append(f'FindClusters algorithm {algorithm}'
+                          + (f", leiden_method '{leiden_method}'" if algorithm == 4 else ''))
+        return workflow, 'seurat', '; '.join(seurat)
+    if scanpy:
+        return 'scanpy_default', 'scanpy', '; '.join(scanpy)
+    return None, 'none', 'no processing results found'

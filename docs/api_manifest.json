@@ -2059,10 +2059,16 @@
       "workflow_of": "data",
       "route": "data, value",
       "seurat_clustering": "data, cluster_method, leiden_method",
-      "recorded": "function, data, arguments"
+      "recorded": "function, data, arguments",
+      "infer_workflow": "adata"
     },
     "private": [
-      "_adata"
+      "_adata",
+      "_first",
+      "_seurat_findclusters",
+      "_seurat_evidence",
+      "_scanpy_evidence",
+      "_sctidy_profile"
     ],
     "internal_from_imports": {},
     "top_level_functions": {
@@ -2071,7 +2077,8 @@
       "workflow_of": "workflow_of(data)",
       "route": "route(data, value)",
       "seurat_clustering": "seurat_clustering(data, cluster_method, leiden_method)",
-      "recorded": "recorded(function, data, arguments)"
+      "recorded": "recorded(function, data, arguments)",
+      "infer_workflow": "infer_workflow(adata)"
     }
   },
   "bulk_deseq2": {
@@ -4089,17 +4096,19 @@
   },
   "object_io": {
     "public": {
-      "read_sc_objects": "paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True",
+      "read_sc_objects": "paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None",
       "find_sample_paths": "data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None",
       "load_samples": "sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object'",
       "create_sc_object": "counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None",
       "read_h5ad_dict": "directory",
-      "read_sc_object": "path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, **platform_options"
+      "read_sc_object": "path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, workflow=None, **platform_options"
     },
     "private": [
       "_seurat_options",
       "_check_timeout",
       "_r_options",
+      "_import_workflow",
+      "_warn_workflows",
       "_validated_ids",
       "_validate_count_values",
       "_counts_matrix",
@@ -4138,6 +4147,9 @@
       "_read_bulk"
     ],
     "internal_from_imports": {
+      "_api_utils": [
+        "data_type_of"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -4148,6 +4160,7 @@
         "DEFAULT_SPECIES"
       ],
       "_threads": [
+        "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
       "column_names": [
@@ -4180,12 +4193,12 @@
       ]
     },
     "top_level_functions": {
-      "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True)",
+      "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None)",
       "find_sample_paths": "find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)",
       "load_samples": "load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
       "read_h5ad_dict": "read_h5ad_dict(directory)",
-      "read_sc_object": "read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, **platform_options)"
+      "read_sc_object": "read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, workflow=None, **platform_options)"
     }
   },
   "overrepresentation": {

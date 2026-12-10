@@ -148,3 +148,108 @@ def test_methods_text_names_the_workflow(embedded):
     text = methods_text(a)
     assert "followed the scTidy workflow 'seurat_default'" in text
     assert 'set_workflow' not in text
+
+
+# --- Profile chosen by the readers ------------------------------------------------------------------
+
+def _read(tmp_path, adata, name, **options):
+    import warnings
+    from sctidy.object_io import read_sc_object
+    path = tmp_path / f'{name}.h5ad'
+    adata.write_h5ad(path)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        obj = read_sc_object(path, **options)
+    messages = [str(w.message) for w in caught if 'workflow' in str(w.message)]
+    return obj, messages
+
+
+def _seurat_columns(a):
+    import pandas as pd
+    a.obs['RNA_snn_res.0.8'] = pd.Categorical(np.where(np.arange(a.n_obs) % 2, '0', '1'))
+    return a
+
+
+def _findclusters_log(algorithm, leiden_method=None):
+    import pandas as pd
+    params = {'algorithm': [algorithm], 'resolution': [0.8]}
+    if leiden_method is not None:
+        params['leiden_method'] = [leiden_method]
+    return pd.DataFrame({'name': ['NormalizeData.RNA', 'FindClusters'], 'time_stamp': ['t', 't'],
+                         'assay_used': ['RNA', 'RNA'], 'call_string': ['', ''],
+                         'params_json': ['{}', json.dumps(params)]})
+
+
+def test_reader_leaves_raw_counts_without_a_profile(tmp_path):
+    obj, messages = _read(tmp_path, _counts(), 'raw')
+    assert messages == [] and get_workflow(obj) == 'sctidy'
+    assert 'workflow' not in obj.adata.uns['sctidy'].get('defaults', {})
+
+
+def test_reader_infers_seurat_default_from_seurat_clustering(tmp_path):
+    obj, messages = _read(tmp_path, _seurat_columns(_counts()), 'seurat')
+    assert get_workflow(obj) == 'seurat_default'
+    assert len(messages) == 1 and "workflow 'seurat_default' from Seurat clustering columns" in messages[0]
+    record = obj.adata.uns['sctidy']['import']['workflow']
+    assert (record['workflow'], record['source']) == ('seurat_default', 'seurat')
+    assert 'RNA_snn_res.0.8' in record['evidence']
+
+
+@pytest.mark.parametrize('algorithm, leiden_method, expected', [
+    (1, None, 'seurat_default'), (4, 'leidenbase', 'seurat_default'), (4, None, 'seurat_default'),
+    (4, 'igraph', 'sctidy')])
+def test_reader_reads_the_seurat_findclusters_algorithm(tmp_path, algorithm, leiden_method, expected):
+    a = _seurat_columns(_counts())
+    a.uns['sctidy'] = {'import': {'commands': _findclusters_log(algorithm, leiden_method)}}
+    obj, messages = _read(tmp_path, a, f'alg{algorithm}{leiden_method}')
+    assert get_workflow(obj) == expected
+    assert f'FindClusters algorithm {algorithm}' in obj.adata.uns['sctidy']['import']['workflow']['evidence']
+
+
+def test_reader_infers_scanpy_default_from_scanpy_results(tmp_path):
+    import pandas as pd
+    a = _counts()
+    a.obs['leiden'] = pd.Categorical(np.where(np.arange(a.n_obs) % 2, '0', '1'))
+    a.uns['leiden'] = {'params': {'resolution': 1.0}}
+    a.uns['neighbors'] = {'params': {'n_neighbors': 15}}
+    obj, messages = _read(tmp_path, a, 'scanpy')
+    assert get_workflow(obj) == 'scanpy_default' and len(messages) == 1
+    assert 'scanpy_leiden_res_1_0' in obj.adata.obs  # renaming still applies
+
+
+def test_reader_sets_nothing_when_seurat_and_scanpy_results_conflict(tmp_path):
+    a = _seurat_columns(_counts())
+    a.uns['neighbors'] = {'params': {'n_neighbors': 15}}
+    obj, messages = _read(tmp_path, a, 'conflict')
+    assert get_workflow(obj) == 'sctidy' and 'Seurat and Scanpy results both found' in messages[0]
+    assert obj.adata.uns['sctidy']['import']['workflow']['source'] == 'conflict'
+
+
+def test_reader_keeps_a_saved_profile_and_explicit_workflow_wins(tmp_path):
+    first, _ = _read(tmp_path, _seurat_columns(_counts()), 'first')
+    saved = tmp_path / 'saved.h5ad'
+    set_workflow(first.adata, 'scanpy_default', inplace=True)
+    first.adata.write_h5ad(saved)
+    from sctidy.object_io import read_sc_object
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        again = read_sc_object(saved)
+    assert get_workflow(again) == 'scanpy_default'
+    obj, messages = _read(tmp_path, _seurat_columns(_counts()), 'explicit', workflow='sctidy')
+    assert messages == [] and get_workflow(obj) == 'sctidy'
+    assert obj.adata.uns['sctidy']['import']['workflow']['source'] == 'argument'
+    with pytest.raises(ValueError, match='workflow must be one of'):
+        _read(tmp_path, _counts(), 'bad', workflow='seurat')
+
+
+def test_reader_gives_pre_profile_sctidy_objects_a_profile_from_their_history(tmp_path, embedded):
+    # Objects analysed by scTidy before profiles existed: history but no stored workflow.
+    seurat = find_clusters(build_neighbors(embedded, method='seurat', reduction='pca', dims=8),
+                           method='seurat', cluster_method='louvain', resolutions=[0.5])
+    obj, messages = _read(tmp_path, seurat, 'old_seurat')
+    assert get_workflow(obj) == 'sctidy' and 'scTidy analysis history' in messages[0]
+    scanpy = find_clusters(build_neighbors(embedded, method='scanpy', reduction='pca', dims=8),
+                           method='scanpy', resolutions=[0.5])
+    obj, _ = _read(tmp_path, scanpy, 'old_scanpy')
+    assert get_workflow(obj) == 'scanpy_default'

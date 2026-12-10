@@ -314,9 +314,9 @@ _DOTTED = {'pct.1', 'pct.2', 'P.Value', 'adj.P.Val', 'p.adjust', 'S.Score', 'G2M
            'predicted.id', 'predicted.label', 'prediction.rejected', 'prediction.score.max',
            'prediction.score.margin', 'pvalues.adj', 'percent.mt', 'orig.ident', '.plot_facet',
            'seurat_clusters', 'gene_ID'}
-# Allowed only as old-name hint maps and the read-time rename rules (old names
-# are the keys being renamed, never output names).
-_ALLOWED = {'_api_utils.py', 'column_names.py', 'bulk_limma.py'}
+# Allowed only as old-name hint maps, the read-time rename rules and the
+# read-time workflow detection (old names are looked up, never output names).
+_ALLOWED = {'_api_utils.py', 'column_names.py', 'bulk_limma.py', '_workflow.py'}
 
 
 def test_no_public_output_builds_dotted_names():

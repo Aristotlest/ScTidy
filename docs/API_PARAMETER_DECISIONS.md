@@ -832,6 +832,14 @@ No old function-name aliases are kept. The `_methods_registry` method keys (`mon
   passed every route argument records no `workflow`. `methods_text` adds one sentence naming the
   profile and does not describe `set_workflow` as a step. `run_samples_integration` carries a profile
   shared by all samples to the merged object; samples with different profiles raise.
+- Readers (user request, same day): `read_sc_object(workflow=None)` and `read_sc_objects(workflow=None)`
+  set the profile of a read object. Explicit `workflow=` > profile saved with the object > inference
+  from the processing results the object carries (not from the file format): scTidy history ->
+  `'sctidy'` (`'scanpy_default'` when all scTidy clustering used the Scanpy route); Seurat
+  clustering columns, graphs or command log -> `'seurat_default'` (`'sctidy'` when the logged
+  `FindClusters` used algorithm 4 with `leiden_method = "igraph"`); Scanpy neighbours/clustering/
+  markers/log1p/HVG results -> `'scanpy_default'`; both -> none, with a warning; raw counts -> none.
+  Recorded in `uns['sctidy']['import']['workflow']` with the evidence; one `UserWarning` per read.
 - Internal callers that must not move with the profile pin the route: `sc_nichenet` calls
   `find_all_markers(method='seurat')`; the SoupX quick clustering and `rerun_subclustering` already
   pass their flavor and call the Louvain port directly.

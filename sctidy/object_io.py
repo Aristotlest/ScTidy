@@ -3,6 +3,7 @@ from pathlib import Path
 import csv
 import re
 import gzip
+import warnings
 import anndata as ad
 import numpy as np
 import pandas as pd
@@ -15,6 +16,9 @@ from sctidy._species import DEFAULT_SPECIES
 from sctidy.column_names import (standardize_column_names, ColumnsRenamedWarning,  # noqa: F401
                                  _rename_read, _rename_reads)
 from sctidy._boundary import sctidy_io
+from sctidy import _workflow
+from sctidy._api_utils import data_type_of as _data_type_of
+from sctidy._threads import SKIP_PACKAGE_FRAMES as _SKIP_PACKAGE_FRAMES
 
 
 
@@ -65,11 +69,59 @@ def _r_options(assay, timeout, **seurat):
     return options
 
 
+def _import_workflow(result, workflow):
+    """Store the workflow profile of a freshly read object; return a warning line or None.
+
+    ``workflow`` given: stored as passed. Otherwise :func:`_workflow.infer_workflow`
+    decides from the object's processing results; a profile saved with the object
+    is kept as is. The choice and its evidence go to ``uns['sctidy']['import']['workflow']``.
+    """
+    adata = getattr(result, 'adata', result)
+    if _data_type_of(adata) == 'bulk':
+        return None
+    if workflow is not None:
+        name, source, evidence = workflow, 'argument', 'workflow= passed to the reader'
+    else:
+        name, source, evidence = _workflow.infer_workflow(adata)
+        if source in ('stored', 'none'):
+            return None
+    root = adata.uns.get('sctidy')
+    root = dict(root) if isinstance(root, dict) else {}
+    if name is not None:
+        defaults = root.get('defaults')
+        root['defaults'] = dict(defaults if isinstance(defaults, dict) else {}, workflow=name)
+    record = root.get('import')
+    root['import'] = dict(record if isinstance(record, dict) else {},
+                          workflow={'workflow': 'none' if name is None else name, 'source': source,
+                                    'evidence': evidence})
+    adata.uns['sctidy'] = root
+    if source == 'conflict':
+        return f'no workflow set: Seurat and Scanpy results both found ({evidence})'
+    if source == 'invalid':
+        return evidence + '; routed calls raise until set_workflow chooses one'
+    if source == 'argument':
+        return None
+    return f'workflow {name!r} from {evidence}'
+
+
+def _warn_workflows(lines, reader):
+    """One UserWarning for the workflow lines of a read (``{label: line}``; label None for one object)."""
+    lines = {k: v for k, v in lines.items() if v is not None}
+    if not lines:
+        return
+    body = [line if label is None else f'{label}: {line}' for label, line in lines.items()]
+    warnings.warn(f'{reader}: ' + '\n'.join(body) + '\nRoute arguments left None follow the workflow; '
+                  "pass workflow= to the reader or call set_workflow to choose another "
+                  "('sctidy', 'seurat_default' or 'scanpy_default').",
+                  UserWarning, skip_file_prefixes=_SKIP_PACKAGE_FRAMES)
+
+
 @sctidy_io
 @single_threaded
 def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts',
                     data_layer=None, scale_layer=None, x='counts', reductions=True,
-                    feature_policy='strict', rscript=None, timeout=120, rename_columns=True):
+                    feature_policy='strict', rscript=None, timeout=120, rename_columns=True,
+                    workflow=None):
     """Read trusted Seurat collections sequentially into one dict of independent objects.
 
     A single path uses internal object names (a single RDS uses its file stem).
@@ -121,6 +173,9 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
     rename_columns : default True
         Bool; rename metadata columns to scTidy names as in ``read_sc_object`` (one
         ``ColumnsRenamedWarning`` for the whole read); ``False`` applies only ``'.'`` -> ``'_'``.
+    workflow : default None
+        Workflow profile for every read object, as in ``read_sc_object`` (one warning for the whole
+        read).
 
     Returns
     -------
@@ -133,6 +188,8 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
     >>> objects = read_sc_objects({'ctrl': 'ctrl.rds', 'treated': 'treated.rds'}, data_layer='data')
     """
     from collections.abc import Mapping, Sequence
+    if workflow is not None:
+        _workflow.check_workflow(workflow)
     from sctidy.r_object_bridge import _seurat_batch_catalog, _read_r_adata
     options = _seurat_options(assay, counts_layer, data_layer, scale_layer, x, reductions, timeout, feature_policy)
     single = isinstance(paths, (str, Path))
@@ -181,6 +238,8 @@ def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='count
         except Exception as exc:
             raise RuntimeError(f'Seurat batch import failed for file {str(path)!r}, object {name!r} '
                                f'(key {key!r}): {exc}') from exc
+    _warn_workflows({key: _import_workflow(obj, workflow) for key, obj in result.items()},
+                    'read_sc_objects')
     return _rename_reads(result, rename_columns)
 
 
@@ -1227,7 +1286,7 @@ def read_sc_object(path, *, platform='auto', format='auto', object_name=None, as
                    barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id',
                    counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None,
                    feature_policy=None, value_type=None, samples=None, gene_column=None,
-                   rename_columns=True, cache_h5ad=True, **platform_options):
+                   rename_columns=True, cache_h5ad=True, workflow=None, **platform_options):
     """Read one single-cell, spatial or bulk input into one sctidy_object.
 
     platform
@@ -1396,6 +1455,17 @@ def read_sc_object(path, *, platform='auto', format='auto', object_name=None, as
         overwritten (warning); a failed write warns and returns the R result. Both paths print one
         line saying what happens (converting the RDS to the ``.h5ad``, or loading the ``.h5ad``).
         ``False`` always reads through R and writes nothing.
+    workflow : default None
+        Workflow profile for the read object (``'sctidy'``, ``'seurat_default'`` or
+        ``'scanpy_default'``; see ``set_workflow``). ``None`` keeps a profile saved with the
+        object, else infers one from its processing results: scTidy history -> ``'sctidy'``
+        (``'scanpy_default'`` when every scTidy clustering used the Scanpy route); Seurat
+        clustering columns, graphs or command log -> ``'seurat_default'`` (``'sctidy'`` when the
+        logged ``FindClusters`` ran Leiden with ``leiden_method='igraph'``); Scanpy neighbours,
+        clustering, markers, ``log1p`` or HVG results -> ``'scanpy_default'``; raw counts or both
+        Seurat and Scanpy results -> none (the ``'sctidy'`` default applies). An inferred or
+        missing choice warns once; the choice and its evidence are recorded in
+        ``uns['sctidy']['import']['workflow']``.
     **platform_options
         Forwarded to ``read_visium``, ``read_visium_hd`` or ``read_stereoseq`` for spatial
         platforms (e.g. ``sample_id``, ``bin_size``, ``library_id``); rejected for other platforms.
@@ -1421,13 +1491,19 @@ def read_sc_object(path, *, platform='auto', format='auto', object_name=None, as
         raise TypeError('rename_columns must be True or False')
     if not isinstance(cache_h5ad, (bool, np.bool_)):
         raise TypeError('cache_h5ad must be True or False')
-    return _rename_read(_read_object(path, platform=platform, format=format, object_name=object_name,
+    if workflow is not None:
+        _workflow.check_workflow(workflow)
+        if platform == 'bulk':
+            raise ValueError("workflow applies to single-cell and spatial reads, not platform='bulk'")
+    result = _read_object(path, platform=platform, format=format, object_name=object_name,
         assay=assay, source_kind=source_kind, rscript=rscript, timeout=timeout, matrix_file=matrix_file,
         feature_file=feature_file, barcode_file=barcode_file, metadata_file=metadata_file,
         orientation=orientation, metadata_id_column=metadata_id_column, counts_layer=counts_layer,
         data_layer=data_layer, scale_layer=scale_layer, x=x, reductions=reductions,
         feature_policy=feature_policy, value_type=value_type, samples=samples, gene_column=gene_column,
-        cache_h5ad=bool(cache_h5ad), **platform_options), rename_columns)
+        cache_h5ad=bool(cache_h5ad), **platform_options)
+    _warn_workflows({None: _import_workflow(result, workflow)}, 'read_sc_object')
+    return _rename_read(result, rename_columns)
 
 
 def _read_object(path, *, platform, format, object_name, assay, source_kind, rscript, timeout,

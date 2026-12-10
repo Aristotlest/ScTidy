@@ -14,7 +14,7 @@ You do not need R to use it.
 
 ![Single-cell workflow as one method chain from load_samples to run_samples_clustering, then markers, a UMAP plot and the Methods text; each line carries its step number, the Seurat route (default) and the scanpy route, with the optional SoupX line dashed and the downstream analyses (trajectory, velocity, cell typing, cell-cell communication, pseudobulk DE) after it](docs/images/workflow_chain.png)
 
-Every step that differs between Seurat and Scanpy takes `flavor=` or `method=` with `'seurat'` or `'scanpy'`. Choose a workflow once, before the first step, and every route argument you leave out follows it; an argument you pass always wins. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
+Every step that differs between Seurat and Scanpy takes `flavor=` or `method=` with `'seurat'` or `'scanpy'`. Choose a workflow once, before the first step, and every route argument you leave out follows it; an argument you pass always wins. An object read with `read_sc_object` gets the workflow that matches its earlier processing (Seurat results: `seurat_default`; Scanpy results: `scanpy_default`; scTidy: `sctidy`), with a warning; pass `workflow=` to choose another. [ROUTES](docs/ROUTES.md) lists both routes per step and the spatial layer.
 
 | Workflow | Set with | Preprocessing and markers | Clustering |
 | --- | --- | --- | --- |

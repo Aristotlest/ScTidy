@@ -19,7 +19,7 @@ The route is chosen once per object with `set_workflow` (AnnData, `sctidy_object
 | `'seurat_default'` | Seurat | Seurat `FindClusters` defaults: Louvain (algorithm 1); Leiden, if requested, with `leiden_method='leidenbase'` |
 | `'scanpy_default'` | scanpy | (the scanpy route clusters with igraph Leiden) |
 
-`'sctidy'` prefers Leiden because it guarantees connected communities, which Louvain does not (Traag et al. 2019), and it keeps the SNN edge weights that Seurat's default Leiden backend drops. Each call records the resolved route values and the profile name in its history `defaults`, and `methods_text` names the profile. Samples merged by `run_samples_integration` keep a profile they share; samples with different profiles raise.
+`'sctidy'` prefers Leiden because it guarantees connected communities, which Louvain does not (Traag et al. 2019), and it keeps the SNN edge weights that Seurat's default Leiden backend drops. `read_sc_object`/`read_sc_objects` set the profile of an imported object from its processing results (Seurat results -> `'seurat_default'`, Scanpy results -> `'scanpy_default'`, scTidy history -> `'sctidy'`; [OBJECT_IMPORT.md](OBJECT_IMPORT.md)) unless `workflow=` is passed. Each call records the resolved route values and the profile name in its history `defaults`, and `methods_text` names the profile. Samples merged by `run_samples_integration` keep a profile they share; samples with different profiles raise.
 
 ## Step by step (13 calls)
 
