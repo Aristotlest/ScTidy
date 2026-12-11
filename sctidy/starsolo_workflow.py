@@ -7,8 +7,6 @@ import shutil
 import subprocess
 from itertools import islice
 import numpy as np
-import pandas as pd
-import anndata as ad
 from scipy import io, sparse
 from threadpoolctl import threadpool_limits
 from sctidy.fastq_resources import resolve_fastq_resources

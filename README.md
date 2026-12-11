@@ -396,6 +396,7 @@ lists its parameters, defaults, the values each workflow fills in and the descri
 How each port was checked against the original, with versions and tolerances:
 [docs/VALIDATION.md](docs/VALIDATION.md).
 Packages used by each feature: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+All documentation pages by topic: [docs/README.md](docs/README.md).
 
 scTidy builds on [Scanpy](https://doi.org/10.1186/s13059-017-1382-0) and
 [anndata](https://doi.org/10.21105/joss.04371) from the

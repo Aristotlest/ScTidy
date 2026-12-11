@@ -59,6 +59,7 @@ CI_TEST_FILES = [
     'tests/test_emt_scoring.py',
     'tests/test_end_to_end.py',
     'tests/test_exact_kernels.py',
+    'tests/test_example_notebooks.py',
     'tests/test_expression_filter.py',
     'tests/test_facet_column_plotting.py',
     'tests/test_fastmnn_contract.py',
@@ -427,6 +428,7 @@ CI_EXCLUDED = {
     'tests/test_spatial_sct_nonreg.py': SLOW,
     'tests/test_spatial_sct_residual_correct.py': SLOW,
     'tests/test_spatial_sct_sampling.py': SLOW,
+    'tests/test_static_typing.py': SLOW,  # ~59 s: jedi per module and pyright runs
     'tests/test_task8_sample_inference.py': SLOW,
     'tests/test_validation_tools.py': SLOW,
     'tests/test_velocity_plotting_batch.py': SLOW,

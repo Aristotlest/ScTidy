@@ -307,7 +307,7 @@ def infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECI
     return {"interactions": interactions, "pathways": pathways, "network": net, "group_sizes": pd.DataFrame({"group":groups,"n_cells":group_sizes.astype(int)}), "provenance": {"cellchat_source_commit":_CELLCHAT_COMMIT,"cellchat_license":"GPL-3","source":source,"species":species,"groupby":groupby,"aggregator":aggregator,"Kh":kh,"hill_n":hill_n,"nboot":int(n_boot),"seed":int(random_seed),"population_size":bool(population_size),"min_cells_per_group":None if min_cells_per_group is None else int(min_cells_per_group),"inference_unit":"cell-label permutation; not biological replicates"}}
 
 # Native DB APIs are separate from the historical caller-flattened estimator.
-from sctidy._cellchat_native import import_cellchat_db, select_cellchat_resource
+from sctidy._cellchat_native import import_cellchat_db, select_cellchat_resource  # noqa: F401  (public re-export)
 
 
 @sctidy_io

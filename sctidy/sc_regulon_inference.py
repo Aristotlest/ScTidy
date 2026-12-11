@@ -265,7 +265,7 @@ def run_pyscenic_grn(expression, *, tf_names, expression_scale,
         raise TypeError("expression must be a dense cells x genes pandas DataFrame")
     if expression.empty or expression.shape[0] < 2 or expression.shape[1] < 2:
         raise ValueError("expression requires at least 2 cells and 2 genes for non-self training")
-    cells = _strings(expression.index, "cell IDs", unique=True)
+    _strings(expression.index, "cell IDs", unique=True)
     genes = _strings(expression.columns, "gene IDs", unique=True)
     if not isinstance(expression_scale, str) or expression_scale not in ("counts", "normalized"):
         raise ValueError("expression_scale must be 'counts' or 'normalized'")

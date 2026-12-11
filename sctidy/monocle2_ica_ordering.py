@@ -153,7 +153,6 @@ def order_monocle2_ica_cells(embedding, metadata=None, *, n_paths=1,
         if not len(candidates):
             raise ValueError('unknown root_state')
         if len(candidates) > 1:
-            sg = mst.induced_subgraph(candidates)
             # Source constructs a fresh complete-distance MST of candidate cells.
             cg = ig.Graph.Full(len(candidates))
             cg.es['weight'] = [dist[candidates[e.source], candidates[e.target]] for e in cg.es]

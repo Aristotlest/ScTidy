@@ -320,7 +320,7 @@ def filter_flagged_cells(data: Data, *, flag_column='qc_flag', review_column='qc
     for frame in (a.obs, a.var):
         if not frame.columns.is_unique or any(not isinstance(c, str) or not c.strip() for c in frame.columns):
             raise ValueError('metadata column names must be unique nonblank strings')
-    root = _root(a, overwrite, 'qc_flag_filter')
+    _root(a, overwrite, 'qc_flag_filter')
     if not a.n_obs:
         raise ValueError('cell axis is empty')
     columns = [flag_column]

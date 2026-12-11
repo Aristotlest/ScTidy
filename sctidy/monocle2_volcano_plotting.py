@@ -115,7 +115,7 @@ def plot_monocle2_branch_volcano(table):
     """
     from plotnine import ggplot,aes,geom_point,scale_color_manual,labs,theme_bw,geom_vline,geom_hline,geom_text,facet_wrap
     # Fail on a missing backend rather than silently dropping label avoidance.
-    import adjustText
+    import adjustText  # noqa: F401  (availability check)
     frame=table.copy(deep=True)
     g1=table.attrs['group_1_name'];g2=table.attrs['group_2_name']
     p=(ggplot(frame,aes('log2_fc','neg_log10_fdr',color='color_group'))

@@ -895,7 +895,7 @@ def _plot_visium(prepared, panel, color_values, title, *, facet=False, limits=No
     share one named palette, features share limits (expression_range or the
     sampled range) on viridis_pal()(256) / expression_colors with squish."""
     from mizani.bounds import squish
-    from plotnine import (aes, coord_fixed, theme_gray, theme, element_blank, labs, ggtitle,
+    from plotnine import (aes, coord_fixed, theme_gray, theme, element_blank, ggtitle,
                           scale_y_reverse, scale_fill_manual)
     info = prepared['visium']
     df = panel['df'].loc[panel['df'].selected]

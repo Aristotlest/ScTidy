@@ -349,7 +349,6 @@ def fit_cs(x, y, *, k=10, weights=None):
 # Copyright (c) 2013, 2014 The OpenBLAS Project.
 # Derived notices: licenses/gam/OPENBLAS-DSYMV.txt and OPENBLAS-LAPACK-contract.txt.
 from fractions import Fraction
-import numpy as np
 from scipy.linalg.lapack import dlarfg,dstemr,dormqr
 
 def fma(x,y,z):
@@ -444,7 +443,7 @@ def short_symv(alpha, a, x, lower=1):
             for i in range(stop,end):s[c]=fma(a[i,j+c],x[i],s[c])
         start=j+4
         if n-(j+1)>=12:
-            end=n//4*4; width=8; acc=[[0.]*8 for _ in range(4)]
+            end=n//4*4; acc=[[0.]*8 for _ in range(4)]
             stop=start+(end-start)//8*8
             for i in range(start,stop):
                 v=float(t[1]*a[i,j+1])

@@ -4,8 +4,6 @@ from pathlib import Path
 import re, os, subprocess, tempfile, warnings, shutil, copy
 import numpy as np
 import pandas as pd
-from scipy import sparse
-import anndata as ad
 from sctidy.starsolo_workflow import plan_starsolo_workflow, run_starsolo, read_starsolo_velocity
 from sctidy.fastq_resources import resolve_fastq_resources, _reject_renamed_plan_fields
 from sctidy._threads import single_threaded, SKIP_PACKAGE_FRAMES

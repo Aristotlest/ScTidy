@@ -251,7 +251,6 @@ def _project2mst(
         edges.
     """
     D, N = Z.shape
-    K = Y.shape[1]
     name_to_idx = {n: i for i, n in enumerate(vertex_names)}
 
     # ---- (1) closest centroid per cell (per partition). --------------------

@@ -1,4 +1,8 @@
-# Current authoritative API reference
+# API semantics notes
+
+Cross-cutting behaviour of selected interfaces (defaults, inplace/overwrite, verbs, routes). Public
+signatures are defined by the AST-generated [manifest](api_manifest.json); every public function is
+documented in [FUNCTIONS.md](FUNCTIONS.md).
 
 Covered interfaces: UCell, manual annotation, exact barcode transfer, and RCTD default to `overwrite=True`; overwrite does not control inplace. New: `sc_annotation.annotate_clusters` (R original/unassigned rule), `monocle2_differential.add_monocle2_custom_group` (State mapping), `monocle3_trajectory.map_umap_to_monocle3` (cell_id/UMAP_1/UMAP_2 CSV) and `sc_qc.add_qc_metrics` (hsa/mm pattern percentages); each has a PascalCase alias for the same function. CSV input takes the intersection by default and follows the input cell order; inplace requires full coverage and keeps other reductions. The facet parameter for UMAP/QC/Monocle3 is `facet_n_columns`; the panel-grid parameter for UMAP/spatial is `plot_n_columns`. The old n_columns compatibility parameter is not kept. The AST [manifest](api_manifest.json) is the authority for public signatures.
 

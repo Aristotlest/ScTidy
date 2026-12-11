@@ -1419,7 +1419,7 @@ class sctidy_object:
         elif isinstance(source,str) and source.startswith('layer:'): exists=source[6:] in self._adata.layers
         else: exists=False
         if not exists: raise ValueError(f'source {source!r} has no physical matrix')
-        r=_record(self._adata); sources=_mapping(r,'sources'); defaults=_mapping(r,'defaults')
+        r=_record(self._adata); sources=_mapping(r,'sources'); _mapping(r,'defaults')
         if source in sources and not isinstance(sources[source],dict): raise ValueError(f'invalid source registration for {source!r}')
         target = self if inplace else sctidy_object(self._adata, copy=True)
         q = _record(target._adata)
