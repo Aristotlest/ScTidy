@@ -57,8 +57,9 @@ INTEG = [('load_\nsamples', '(1)', False), ('remove_\ndoublets_\nscdblfinder', '
          ('run_qc_\nreport', '(3)', False), ('run_samples_\nintegration', '(4–8)', True),
          ('run_samples_\nclustering', '(9–11)', True), ('find_all_\nmarkers', '(12)', True),
          ('methods_\ntext', '(13)', False)]
-CHIPS = [('seurat', 'seurat'), ('scanpy', 'scanpy')]
-INT_NOTE = 'chips: route from the workflow (route= overrides); green outline: one call shared by both routes'
+# one neutral chip per routed call: the route comes from the workflow (same in the README and Figure 1B)
+CHIPS = [('workflow', None)]
+INT_NOTE = 'chip: route from the workflow (route= overrides); green outline: one call shared by both routes'
 
 SP_TITLE = 'Spatial layer\nsame routes'
 # boxes: list of (line, monospace)
@@ -81,12 +82,12 @@ NARROW_TITLES = {STEP_TITLE: 'Stepwise\n13 calls', SP_TITLE: 'Spatial\nlayer\nsa
                  WF_TITLE: 'Workflow\nset once'}
 NARROW_STEP_NOTE = ('route= on 4–7, 9, 10, 12; left out, it follows obj.set_workflow(...) (next row);\n'
                     '11: run_seurat_umap / run_scanpy_umap')
-# narrow: one line per workflow, no usage note (it is in the step note), one neutral chip per routed call
+# narrow: one line per workflow, no usage note (it is in the step note); chips and integrated note as the README
 NARROW_WF_BOXES = [([('"sctidy" (default): Seurat, Leiden', False)], 'seurat'),
                    ([('"seurat_default": Seurat, Louvain', False)], 'seurat'),
                    ([('"scanpy_default": scanpy, Leiden', False)], 'scanpy')]
-NARROW_CHIPS = [('workflow', None)]
-NARROW_INT_NOTE = 'chip: route from the workflow (route= overrides); green outline: shared by both routes'
+NARROW_CHIPS = CHIPS
+NARROW_INT_NOTE = INT_NOTE
 NARROW_SP_BOXES = [
     SP_BOXES[0],
     [('no doublet /', False), ('SoupX step:', False), ('spots and', False), ('bins are', False),
