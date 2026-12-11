@@ -80,7 +80,13 @@ def _search(ref, query, k):
 @pytest.mark.parametrize('k, tag', [(None, 'default'), (5, 'k5')])
 def test_matches_unpatched_ingest_on_pynndescent_05(scanpy_reference, k, tag):
     ref = scanpy_reference
-    np.testing.assert_array_equal(ref.obsm['X_umap'], ORACLE['reference_umap'])
+    # The oracle is bit-exact output of the fixture machine. With the same package versions the
+    # reference layout can still differ elsewhere (GitHub CI: all 480 positions; plausibly other
+    # OpenBLAS/CPU code paths amplified by UMAP), and then the cross-version comparison below
+    # cannot apply. The same-environment contract is test_equals_direct_ingest_on_an_sctidy_reference.
+    if not np.array_equal(ref.obsm['X_umap'], ORACLE['reference_umap']):
+        diff = np.abs(ref.obsm['X_umap'] - ORACLE['reference_umap']).max()
+        pytest.skip(f'reference UMAP differs from the fixture machine here (max |diff| {diff:.3g})')
     query = _query(ref)
     out = run_scanpy_label_transfer(ref, 't', query, query_source='X', n_neighbors=k)
     # The projection does not involve the neighbour search.

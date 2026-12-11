@@ -316,6 +316,7 @@ def test_seurat_reduction_state_and_graphs_are_bit_exact(tmp_path):
     assert not c.obsm and not c.varm and set(c.obsp) == {'RNA_nn', 'RNA_snn'}
 
 
+@pytest.mark.skipif(not R, reason='Rscript required')
 def test_seurat_full_import_with_sct_and_partial_scale_data(tmp_path):
     """Default import: RNA counts/data/scale.data plus the SCTransform assay, against R bit for bit."""
     code = r'''

@@ -11,7 +11,9 @@ databases): files that pass there in <= 8 s each. Exception:
 ``test_sc_regulon_grn.py`` (~45 s), which now exercises the native GRNBoost2/GENIE3
 port instead of skipping on a missing arboreto/Dask runtime. Optional backends
 absent from that closure (gseapy, pydeseq2 for Milo's solver='pydeseq2', xgboost, scrublet, scikit-fuzzy,
-pyucell, cellphonedb/pySCENIC oracles) are skipped per test, not per file.
+pyucell, cellphonedb/pySCENIC oracles) are skipped per test, not per file. Exception: some
+listed tests call xgboost or gseapy without a skip, so CI also installs the ``doublets`` and
+``gsea`` extras.
 
 The simulation runs a clean ``git archive`` of the checkout (no git-ignored
 ``tests/local_paths.toml``) with an import hook that hides every module outside the
