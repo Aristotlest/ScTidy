@@ -586,8 +586,12 @@ class sctidy_dict(dict):
         if wrong:
             raise TypeError(f'{name} needs AnnData or sctidy_object values; not for {wrong}')
         if inplace:
-            for value in self.values():
-                function(value, inplace=True, **options)
+            # Every sample is computed first (the results share the unchanged matrices
+            # read-only), so a sample that fails leaves all samples unchanged; the results are
+            # then moved into the samples.
+            results = [function(value, **options) for value in self.values()]
+            for value, result in zip(self.values(), results):
+                _commit(getattr(value, '_adata', value), getattr(result, '_adata', result))
             return self
         return to_sctidy({k: function(v, **options) for k, v in self.items()})
 
@@ -659,3 +663,39 @@ class sctidy_dict(dict):
             run_cell_cycle=run_cell_cycle, s_genes=s_genes, g2m_genes=g2m_genes,
             regress_variables=regress_variables, harmony_lambda=harmony_lambda,
             random_seed=random_seed, max_dense_bytes=max_dense_bytes, overwrite=overwrite))
+
+
+def _commit(target, result):
+    """Move a non-inplace result (same cells and features) into ``target``, keeping its identity.
+
+    Slots the result still shares read-only with ``target`` are left as they are; new or
+    replaced matrices and obs/var/uns are taken from the result, slots it dropped are removed.
+    """
+    import numpy as np
+    from scipy import sparse
+    from sctidy import _native
+
+    def same(new, old):
+        if new is old:
+            return True
+        if isinstance(new, np.ndarray) and isinstance(old, np.ndarray):
+            return new.shape == old.shape and np.shares_memory(new, old)
+        if sparse.issparse(new) and sparse.issparse(old):
+            return new.shape == old.shape and np.shares_memory(new.data, old.data)
+        return False
+
+    if not (target.obs_names.equals(result.obs_names) and target.var_names.equals(result.var_names)):
+        raise RuntimeError('internal error: a per-sample result changed the cells or features')
+    if not same(result.X, target.X):
+        target.X = result.X
+    for slot in ('layers', 'obsm', 'varm', 'obsp', 'varp'):
+        old, new = getattr(target, slot), getattr(result, slot)
+        for key in [key for key in old.keys() if key not in new]:
+            del old[key]
+        for key, value in new.items():
+            if key not in old or not same(value, old[key]):
+                old[key] = value
+    target.obs = result.obs
+    target.var = result.var
+    target.uns = result.uns
+    _native.rebaseline(target)       # an exposed sample: baseline of the new data

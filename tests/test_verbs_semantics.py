@@ -213,7 +213,8 @@ def test_metadata_verbs_share_matrices_and_detach_metadata():
     a.obsm['X_umap'] = np.zeros((5, 2))
     a.obsp['distances'] = sparse.identity(5, format='csr')
     a.uns['note'] = {'k': [1]}
-    obj = sctidy_object(a)
+    obj = sctidy_object(a.copy())       # passed directly: results share its matrices
+    a = obj._adata                      # (a held AnnData is copied: test_tidy_verbs.py)
     before_obs = a.obs.copy(deep=True)
     for result in (obj.select('x'), obj.mutate(y='x * 2'), tv.mutate(obj, y='x + 1'),
                    obj.select_features('g')):

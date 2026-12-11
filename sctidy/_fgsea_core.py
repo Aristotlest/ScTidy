@@ -31,7 +31,7 @@ _MAXV = 4294967295
 
 
 # --------------------------------------------------------------------------- mt19937
-@njit(cache=False)
+@njit(cache=True)
 def mt_new(seed):
     """``std::mt19937(seed)``: state[0:624], state[624] = index."""
     st = np.zeros(_N + 1, dtype=np.int64)
@@ -43,7 +43,7 @@ def mt_new(seed):
     return st
 
 
-@njit(cache=False)
+@njit(cache=True)
 def mt_next(st):
     if st[_N] >= _N:
         for kk in range(_N):
@@ -62,7 +62,7 @@ def mt_next(st):
     return y & 0xFFFFFFFF
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _uid(st, start, length):
     """fgsea ``uid_wrapper`` (rejection on the 32-bit output, then modulo)."""
     complete = _MAXV - _MAXV % length
@@ -72,7 +72,7 @@ def _uid(st, start, length):
             return start + x % length
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _lemire(st, rng_range):
     """libstdc++ ``_S_nd<uint64>`` (GCC >= 11): uniform in [0, rng_range) for a 32-bit engine."""
     r = np.uint64(rng_range)
@@ -86,7 +86,7 @@ def _lemire(st, rng_range):
     return np.int64(prod >> np.uint64(32))
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _uniform(st, a, b):
     """libstdc++ ``uniform_int_distribution{a, b}(mt19937)`` (b - a <= 2**32 - 1)."""
     urange = b - a
@@ -101,7 +101,7 @@ KIND_FGSEA = 0
 KIND_STDLIB = 1
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _rand(st, start, length, kind):
     """Uniform integer in [start, start + length) from the selected generator."""
     if kind == 0:
@@ -109,7 +109,7 @@ def _rand(st, start, length, kind):
     return _uniform(st, start, start + length - 1)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _fisher_yates(v, m, st, kind=0):
     """Explicit Fisher-Yates shuffle of v[0:m] (fgsea 1.40 util.cpp / enrichit combination)."""
     for i in range(m - 1, 0, -1):
@@ -117,7 +117,7 @@ def _fisher_yates(v, m, st, kind=0):
         t = v[i]; v[i] = v[j]; v[j] = t
 
 
-@njit(cache=False)
+@njit(cache=True)
 def combination(a, b, k, st, kind=0):
     """fgsea / enrichit ``combination(a, b, k, rng)``: k distinct integers in [a, b], C++ order."""
     n = b - a + 1
@@ -148,7 +148,7 @@ def combination(a, b, k, st, kind=0):
 
 
 # ------------------------------------------------------- cumulative statistic (fastGSEA)
-@njit(cache=False)
+@njit(cache=True)
 def _tree_shape(n_):
     k = 1
     log_k = 0
@@ -159,7 +159,7 @@ def _tree_shape(n_):
     return k, log_k, k2
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _tree_inc(t, b, k, log_k, k2, p, delta):
     mask = k - 1
     block_end = p - (p & mask) + mask + 1
@@ -172,7 +172,7 @@ def _tree_inc(t, b, k, log_k, k2, p, delta):
         p1 += 1
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _tree_query(t, b, log_k, r):
     if r == 0:
         return t[0] * 0
@@ -180,7 +180,7 @@ def _tree_query(t, b, log_k, r):
     return t[r] + b[r >> log_k]
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _gsea_stats1(stats, selected, order, rev):
     """fastGSEA.cpp ``gseaStats1`` with gseaParam = 1 (``selected`` 1-based, C++ order)."""
     n = stats.shape[0]
@@ -298,7 +298,7 @@ def _gsea_stats1(stats, selected, order, rev):
     return res
 
 
-@njit(cache=False)
+@njit(cache=True)
 def gsea_stat_cumulative(stats, selected, score_type):
     """``calcGseaStatCumulative`` (selected 1-based); score_type 0 std, 1 pos, 2 neg."""
     order = np.argsort(selected, kind='mergesort')
@@ -316,7 +316,7 @@ def gsea_stat_cumulative(stats, selected, score_type):
     return res
 
 
-@njit(cache=False)
+@njit(cache=True)
 def gsea_stat_cumulative_batch(stats, scores, sizes, iterations, seed, score_type):
     """``calcGseaStatCumulativeBatch``: (leEs, geEs, leZero, geZero, leZeroSum, geZeroSum)."""
     n = stats.shape[0]
@@ -345,7 +345,7 @@ def gsea_stat_cumulative_batch(stats, scores, sizes, iterations, seed, score_typ
 
 
 # --------------------------------------------------------------- multilevel (EsRuler)
-@njit(cache=False)
+@njit(cache=True)
 def _lower_bound(a, lo, hi, val):
     length = hi - lo
     first = lo
@@ -360,7 +360,7 @@ def _lower_bound(a, lo, hi, val):
     return first
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _upper_bound(a, lo, hi, val):
     length = hi - lo
     first = lo
@@ -380,7 +380,7 @@ _SHIFT32 = np.uint64(32)
 _MAX_NS = 1 << 30   # score_t::getMaxNS()
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _mul128(u, v):
     """Unsigned 128-bit product of two nonnegative int64 values as (hi, lo) uint64."""
     u = np.uint64(u)
@@ -400,7 +400,7 @@ def _mul128(u, v):
     return u1 * v1 + w2 + k, (t << _SHIFT32) + w0
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _sign_diff(a, b, c, e):
     """Exact sign(a*b - c*e) for int64 a, c and nonnegative int64 b, e (``__int128``)."""
     sa = 0 if (a == 0 or b == 0) else (1 if a > 0 else -1)
@@ -421,17 +421,17 @@ def _sign_diff(a, b, c, e):
 # num = coef_NS*diff - coef_const*NS and NS. For two scores with the same diff,
 # score_t::Compare has the sign of num1*NS2 - num2*NS1; against ES / NEED_ES
 # (score_t{2^30, E, 1, 0}, sample on the left) it has the sign of num*2^30 - E*NS*diff.
-@njit(cache=False)
+@njit(cache=True)
 def _cmp(num1, ns1, num2, ns2):
     return _sign_diff(num1, ns2, num2, ns1)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _cmp_es(num, ns, d, e_int):
     return _sign_diff(num, _MAX_NS, e_int, ns * d)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _es_numerators(ranks, p, d):
     """calcPositiveES and calcES (esCalculation.cpp) numerators for one sorted sample."""
     ns = 0
@@ -457,7 +457,7 @@ def _es_numerators(ranks, p, d):
     return pres, res, ns
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _gsea_less(i, j, pnum, pns, hsh, ispos):
     """std::tuple<gsea_t, int, int> ordering: (score, hash), isPositive, sampleId."""
     c = _cmp(pnum[i], pns[i], pnum[j], pns[j])
@@ -476,7 +476,7 @@ def _gsea_less(i, j, pnum, pns, hsh, ispos):
 _S_THRESHOLD = 16
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _std_push_heap(v, first, hole, top, value, pnum, pns, hsh, ispos):
     parent = (hole - 1) // 2
     while hole > top and _gsea_less(v[first + parent], value, pnum, pns, hsh, ispos):
@@ -486,7 +486,7 @@ def _std_push_heap(v, first, hole, top, value, pnum, pns, hsh, ispos):
     v[first + hole] = value
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _std_adjust_heap(v, first, hole, length, value, pnum, pns, hsh, ispos):
     top = hole
     child = hole
@@ -503,7 +503,7 @@ def _std_adjust_heap(v, first, hole, length, value, pnum, pns, hsh, ispos):
     _std_push_heap(v, first, hole, top, value, pnum, pns, hsh, ispos)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _std_heap_sort(v, first, last, pnum, pns, hsh, ispos):
     """std::__partial_sort(first, last, last): make_heap then sort_heap."""
     length = last - first
@@ -521,7 +521,7 @@ def _std_heap_sort(v, first, last, pnum, pns, hsh, ispos):
         _std_adjust_heap(v, first, 0, last - first, value, pnum, pns, hsh, ispos)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _std_sort(v, pnum, pns, hsh, ispos):
     """In-place std::sort of sample ids ``v`` under ``_gsea_less``."""
     n = v.shape[0]
@@ -620,7 +620,7 @@ def _std_sort(v, pnum, pns, hsh, ispos):
         v[j] = val
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _gsea_cmp(i, j, pnum, pns, hsh):
     """Three-way comparison of gsea_t = pair<score_t, hash>."""
     c = _cmp(pnum[i], pns[i], pnum[j], pns[j])
@@ -631,7 +631,7 @@ def _gsea_cmp(i, j, pnum, pns, hsh):
     return 0
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _resample_genesets(ranks, d, hashes, samples, lv_num, lv_ns, lv_hash, lv_pos, lv_start, n_lv, st,
                        kind):
     """EsRuler::resampleGenesets. Appends a level (returns n_lv + 1) or none (returns n_lv)."""
@@ -678,14 +678,14 @@ def _resample_genesets(ranks, d, hashes, samples, lv_num, lv_ns, lv_hash, lv_pos
     return n_lv + 1
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _check(y, x, ns, d, b_num, b_ns, strictly):
     """perturbate_until ``check``: score_t{NS, Y, n - k, X} vs the level bound score."""
     c = _cmp(y * d - x * ns, ns, b_num, b_ns)
     return c > 0 if strictly else c >= 0
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _perturbate(ranks, hashes, k, sample, off, csum, cle, b_num, b_ns, b_hash, st, kind):
     """EsRuler::perturbate on a sorted sample (chunks = contiguous slices ``off``)."""
     n = ranks.shape[0]
@@ -806,14 +806,14 @@ def _perturbate(ranks, hashes, k, sample, off, csum, cle, b_num, b_ns, b_hash, s
     return moves
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _grow(a, rows):
     out = np.zeros((rows, a.shape[1]), dtype=a.dtype)
     out[:a.shape[0]] = a
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _es_ruler_extend(ranks, sample_size, k, es, seed, eps, log_eps, step_logs, kind, moves_scale):
     n = ranks.shape[0]
     d = n - k
@@ -929,7 +929,7 @@ def es_ruler_extend(ranks, sample_size, k, es, seed, eps, kind=KIND_FGSEA, moves
                 sample_size=sample_size)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _pvalue_counts(num, ns, pos, start, d, e_int, sign):
     """Level walk of EsRuler::getPvalue: (stop level or -1, numerator)."""
     n_lv, n_s = num.shape
@@ -1009,7 +1009,7 @@ SCORE_POS = 1
 SCORE_NEG = 2
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _fdiv(a, b):
     """IEEE a / b (numba's Python error model raises on division by zero)."""
     if b == 0.0:
@@ -1019,7 +1019,7 @@ def _fdiv(a, b):
     return a / b
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _signed_es(ranks, p, d):
     """enrichit ``calcSignedES`` then ``score_t::getDouble``: (esPos, esNeg).
 
@@ -1059,7 +1059,7 @@ def _signed_es(ranks, p, d):
     return es_pos, es_neg
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _pick_es(es_pos, es_neg, score_type):
     if score_type == 0:
         return es_pos if abs(es_pos) >= abs(es_neg) else es_neg
@@ -1068,7 +1068,7 @@ def _pick_es(es_pos, es_neg, score_type):
     return es_neg
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _group_permutations(ranks, k, n_perm, st, score_type, es):
     """One size group of enrichit's simple stage (shared generator ``st``)."""
     n = ranks.shape[0]

@@ -72,11 +72,11 @@
     "LICENSE": "e6b547ee087e7cef3fe0bd2e754744249631f1fab48efdebe884579191f5033c",
     "NOTICE": "624a4f0ef00c7bf69dfeacd0561e9e57274d6eb4019ae6dcae84153586478dc5",
     "__init__.py": "0bb04b3d67dd828f6ffc5deb47efbd9aef627ed35f3f8892fc5b6943e3e123a5",
-    "_kernels.py": "ce3ed373a807bf6a068ebd8c94d27132df15fee8e5427582e915c332fa8f3806",
-    "_ql_weights.py": "aa2f3b875c32407f3c29b03b13e9f832188575fe91f771687de264d905ca7f18",
+    "_kernels.py": "74f546b92f9de1f6dd32e2f526f6c0d63a65760a0d6611a71a8c7bdf2fe1f51c",
+    "_ql_weights.py": "e7330305aea7cad585dca484cb62f96d7082bcfe770d31dfa08e6edbdb3d0aea",
     "_ql_weights_tables.py": "5baf73a01a4b69bd3338ee1e006506373b2f35b4d0dc535709c5d6989bd41a91",
-    "dispersion.py": "3849a49eedaa325f2b0eb90515a52a15bb5256056ae12c70f7330ff5c4ab1756",
-    "glm.py": "c3a3744eb8161c5e499fad72d1be3302266ae96e75076ee858d5d96305d864df",
+    "dispersion.py": "256d0c50ed9cfef039b23fc1d3f962dfd6673cb0bc834fc2825797e54cbf38fc",
+    "glm.py": "f624dfc337a33b9de4339418a84a70ab8dac3162e731967c51229653cc3711d1",
     "ql.py": "e41b7074743d6a34b262bbd5d5f3b819bab214115d24250f073100c86a591c21"
   }
 }

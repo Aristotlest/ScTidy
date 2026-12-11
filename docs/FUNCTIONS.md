@@ -1045,7 +1045,7 @@ Wraps an in-memory `AnnData` (backed AnnData is rejected; call `.to_memory()` fi
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `adata` | — | Native in-memory `anndata.AnnData`. |
-| `copy` | `False` | Bool; `True` wraps a copy (including copied obs/var metadata) instead of the given object. |
+| `copy` | `False` | Bool; `True` wraps a copy (including copied obs/var metadata) instead of the given object. With `False` and an AnnData the caller still holds (`sctidy_object(adata)`), its matrices are not shared read-only with later results: the first non-inplace step copies them, so an edit made later through that handle cannot reach a result. An AnnData passed directly (`sctidy_object(sc.read_h5ad(path))`) and objects returned by scTidy share unchanged matrices as usual. |
 | `validate` | `'basic'` | `'basic'` (structural validation plus `validate(strict=False)`), `'strict'` (`validate(strict=True)`) or `False` (structural validation only). |
 
 Properties: `adata` (the wrapped AnnData), `meta` / `metadata` (obs), `features` (var), `idents` (categorical copy of the registered active identity column), `type` (the class name `'sctidy_object'`).
@@ -1551,7 +1551,7 @@ Runs an AnnData function (e.g. Scanpy) on this object and records it in the hist
 | --- | --- | --- |
 | `function` | — | Callable whose first argument is an `AnnData`; not a scTidy function. |
 | `*args` | `()` | Further positional arguments for `function`. |
-| `inplace` | `False` | Bool; `True` runs on the wrapped AnnData and returns this object; `False` runs on a copy (the matrices are duplicated for the call) and returns a new object. |
+| `inplace` | `False` | Bool; `True` runs on the wrapped AnnData and returns this object; `False` runs on a copy (the matrices are duplicated for the call) and returns a new object. With `True`, a function that returns a new AnnData (`copy=True`, a subset) replaces the wrapped AnnData: a handle taken earlier with `obj.adata` then refers to the old data, so take `obj.adata` again. A returned view is copied into an actual AnnData. |
 | `**kwargs` | `{}` | Keyword arguments for `function`. |
 
 **Returns:** `sctidy_object` (this object when `inplace=True`).
@@ -12204,7 +12204,7 @@ scTidy extension (not Monocle 2 behaviour, which tests one `branch_point` per BE
 run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_function, branch_points=None, size_factors=None, gene_ids=None, cell_ids=None, progenitor_method='duplicate', stretch=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09, n_jobs=1)
 ```
 
-Calls `build_monocle2_branch_dataset` and `run_monocle2_branch_test` for each branch point, so per-branch-point `p_value`/`fdr` equal single calls; adds `fdr_all_branch_points` (BH over every finite p-value across branch points). A branch point that fails is reported with its reason while the others still run; raises only if all fail. Results do not depend on `n_jobs`.
+Calls `build_monocle2_branch_dataset` and `run_monocle2_branch_test` for each branch point, so per-branch-point `p_value`/`fdr` equal single calls; adds `fdr_all_branch_points` (BH over every finite p-value across branch points). A branch point that fails is reported with its reason while the others still run; raises only if all fail.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -12222,7 +12222,7 @@ Calls `build_monocle2_branch_dataset` and `run_monocle2_branch_test` for each br
 | `grid_points` | `80` | Passed to `run_monocle2_branch_test`. |
 | `max_iter` | `100` | Passed to `run_monocle2_branch_test`. |
 | `tol` | `1e-09` | Passed to `run_monocle2_branch_test`. |
-| `n_jobs` | `1` | Integer from 1 to the visible CPU count; values > 1 run branch points in joblib loky processes with one BLAS/OpenMP thread each. |
+| `n_jobs` | `1` | Only 1 in this release (single-threaded, see docs/DESIGN.md "Threading"); other values raise `ValueError`. |
 
 **Returns:** dict with `statistics` (long table: `branch_point`, `ordinal`, `gene_id`, all `run_monocle2_branch_test` columns, `fdr_all_branch_points`), `branch_points` (status, reason, labels, cell/gene/failed-fit counts), `details` (per-branch-point BEAM details), `parameters` and `diagnostics`.
 
@@ -12318,7 +12318,7 @@ scTidy extension (not Monocle 2 behaviour, not validated against an R oracle): r
 assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_ids=None, cell_ids=None, n_resamples=20, cell_fraction=0.8, gene_fraction=1.0, vary_ddrtree_seed=True, random_seed=0, trajectory_kwargs=None, max_pseudotime_iqr=0.1, min_state_agreement=0.8, min_inclusions=5, n_jobs=1)
 ```
 
-Draws `round(cell_fraction * n_cells)` reference cells without replacement per resample and re-runs the trajectory with the reference ordering genes. The reference root is used when drawn, otherwise the drawn cell with the smallest reference pseudotime. Pseudotime is divided by its per-run maximum (values on [0, 1]) and run States are mapped to reference States by majority overlap. Cells are flagged for too few inclusions, a wide pseudotime IQR or low State agreement. Failed resamples are reported with their reason; at least one must succeed. Results do not depend on `n_jobs`.
+Draws `round(cell_fraction * n_cells)` reference cells without replacement per resample and re-runs the trajectory with the reference ordering genes. The reference root is used when drawn, otherwise the drawn cell with the smallest reference pseudotime. Pseudotime is divided by its per-run maximum (values on [0, 1]) and run States are mapped to reference States by majority overlap. Cells are flagged for too few inclusions, a wide pseudotime IQR or low State agreement. Failed resamples are reported with their reason; at least one must succeed.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
@@ -12336,7 +12336,7 @@ Draws `round(cell_fraction * n_cells)` reference cells without replacement per r
 | `max_pseudotime_iqr` | `0.1` | Cells with normalized pseudotime IQR above this are flagged `unstable_pseudotime` (non-negative). |
 | `min_state_agreement` | `0.8` | Cells with State agreement below this are flagged `unstable_state` (in [0, 1]). |
 | `min_inclusions` | `5` | Cells drawn fewer times are flagged `insufficient_inclusions` (integer in [1, `n_resamples`]). |
-| `n_jobs` | `1` | Worker processes (integer from 1 to the visible CPU count). |
+| `n_jobs` | `1` | Only 1 in this release (single-threaded, see docs/DESIGN.md "Threading"); other values raise `ValueError`. |
 
 **Returns:** dict with `cells` (per-cell inclusion count, pseudotime quantiles/IQR/SD, State agreement and flags), `runs` (per-run status, Spearman/Kendall vs reference, State ARI and agreement, branch-point count, convergence), `pseudotime_samples` (cells x runs, NaN where not drawn or failed), `summary`, `parameters` and `diagnostics`.
 

@@ -13,6 +13,7 @@ import pandas as pd
 from sctidy._monocle2_ext_common import EXTENSION_NOTE, check_n_jobs, check_trajectory, parallel_map
 from sctidy._r_stats import p_adjust_bh
 from sctidy._boundary import sctidy_io
+from sctidy._threads import single_threaded
 
 _FAILURES = (ValueError, RuntimeError, ArithmeticError, np.linalg.LinAlgError)
 
@@ -37,6 +38,7 @@ def _one_branch_point(task):
 
 
 @sctidy_io
+@single_threaded
 def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_function, branch_points=None,
                                         size_factors=None, gene_ids=None, cell_ids=None,
                                         progenitor_method='duplicate', stretch=True, count_mode='integer',
@@ -57,7 +59,6 @@ def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_f
     ``branch_points`` (status, reason, labels, duplicated-cell count, gene and
     failed-fit counts), ``details`` (per-branch-point BEAM details:
     predictions, models, design), ``parameters`` and ``diagnostics``.
-    Results do not depend on ``n_jobs``.
 
     Parameters
     ----------
@@ -93,8 +94,8 @@ def run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_f
     tol : default 1e-09
         Passed to ``run_monocle2_branch_test``.
     n_jobs : default 1
-        Integer from 1 to the visible CPU count; values > 1 run branch points in joblib loky
-        processes with one BLAS/OpenMP thread each.
+        Only 1 in this release (single-threaded, see docs/DESIGN.md "Threading"); other values
+        raise ``ValueError``.
 
     Returns
     -------

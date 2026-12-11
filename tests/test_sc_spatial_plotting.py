@@ -619,3 +619,22 @@ def test_visium_plot_rejects_options_r_ignores(visium, kwargs):
     s = prep(visium, cell_type_column='group', split_by='split', visium={'library_id': 'lib'})
     with pytest.raises(ValueError, match='filler'):
         plot(s, title='T')
+
+
+def test_module_imports_without_matplotlib():
+    # prepare_spatial needs no plotting stack; the Seurat colour ramp is built on first plot.
+    import subprocess
+    import sys
+    from pathlib import Path
+    probe = (
+        "import sys, importlib.abc\n"
+        "class Deny(importlib.abc.MetaPathFinder):\n"
+        "    def find_spec(self, name, path, target=None):\n"
+        "        if name.split('.')[0] in ('matplotlib', 'plotnine', 'mizani'):\n"
+        "            raise ImportError(name)\n"
+        "sys.meta_path.insert(0, Deny())\n"
+        "import sctidy.sc_spatial_plotting as m\n"
+        "assert callable(m.prepare_spatial)\n")
+    result = subprocess.run([sys.executable, '-B', '-c', probe], capture_output=True, text=True,
+                            cwd=Path(__file__).resolve().parents[1])
+    assert result.returncode == 0, result.stderr

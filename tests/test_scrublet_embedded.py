@@ -17,6 +17,18 @@ from test_sc_doublets import synthetic
 from sctidy.sc_doublets import run_scrublet, _library_seed
 from sctidy._vendor.scrublet import Scrublet
 from sctidy._vendor.scrublet import helper_functions as embedded_helpers
+from sctidy._vendor.scrublet import AnnoyIndex as EmbeddedAnnoyIndex
+
+
+def same_annoy():
+    """Upstream scrublet imports ``annoy`` lazily; give it the bundled Annoy build.
+
+    Annoy's approximate neighbours depend on the instruction set it was compiled for
+    (scalar/AVX/AVX-512 distance sums). Upstream and embedded Scrublet are compared
+    on the same Annoy binary, so the oracle checks Scrublet itself, not compiler flags.
+    """
+    import types
+    return patch.dict(sys.modules, {'annoy': types.SimpleNamespace(AnnoyIndex=EmbeddedAnnoyIndex)})
 
 
 class EmbeddedOracleTests(unittest.TestCase):
@@ -54,7 +66,8 @@ class EmbeddedOracleTests(unittest.TestCase):
                     old = upstream.Scrublet(x.copy(), random_state=12345)
                     new = Scrublet(x.copy(), random_state=12345)
                     try:
-                        old.scrub_doublets(n_prin_comps=10, verbose=False, **opts)
+                        with same_annoy():
+                            old.scrub_doublets(n_prin_comps=10, verbose=False, **opts)
                     except TypeError as exc:
                         # Preserve upstream's np.matrix incompatibility on this nondefault branch.
                         self.assertIn('np.matrix is not supported', str(exc))
@@ -87,7 +100,8 @@ class EmbeddedOracleTests(unittest.TestCase):
             for metric in ('euclidean', 'cosine', 'manhattan'):
                 for seed in (0, 12345):
                     opts = dict(k=20, approx=approx, dist_metric=metric, random_seed=seed)
-                    edges, old = get_knn_graph(x, **opts)
+                    with same_annoy():
+                        edges, old = get_knn_graph(x, **opts)
                     edges2, new = embedded_helpers.get_knn_graph(x, **opts)
                     self.assertEqual(edges, edges2)
                     np.testing.assert_array_equal(old, new)
@@ -103,7 +117,8 @@ class EmbeddedOracleTests(unittest.TestCase):
             for label, rate, threshold in [('A', .1, .2), ('B', .15, .3)]:
                 ids = a.obs_names[a.obs.library == label].sort_values()
                 old = upstream.Scrublet(a[ids].X, random_state=_library_seed(42, label), expected_doublet_rate=rate)
-                scores, _ = old.scrub_doublets(n_prin_comps=10)
+                with same_annoy():
+                    scores, _ = old.scrub_doublets(n_prin_comps=10)
                 calls = old.call_doublets(threshold)
                 np.testing.assert_array_equal(b.obs.loc[ids, 'scrublet_score'], scores)
                 np.testing.assert_array_equal(b.obs.loc[ids, 'scrublet_class'].eq('doublet'), calls)
@@ -117,6 +132,19 @@ class EmbeddedOracleTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('ISOLATED_CONTRACT_OK', result.stdout)
+
+    def test_annoy_build_variant_recorded(self):
+        # setup.py writes the build variant beside the extension; the audit carries it.
+        from importlib import resources
+        record = json.loads(resources.files('sctidy._vendor.scrublet._annoy')
+                            .joinpath('annoy_build.json').read_text(encoding='utf-8'))
+        self.assertIn(record['variant'], ('portable', 'native', 'custom'))
+        if record['variant'] == 'portable':
+            self.assertFalse(any(arg.startswith(('-march=', '-mcpu=')) for arg in record['compile_args']))
+        out = run_scrublet(synthetic(), source='X', library_column='library', n_prin_comps=10)
+        audit = out.uns['sctidy']['scrublet']['annoy_build']
+        self.assertEqual(audit['variant'], record['variant'])
+        self.assertEqual(audit['compile_args'], record['compile_args'])
 
 
 if __name__ == '__main__':

@@ -30,13 +30,13 @@ def java_random_state(seed):
     return np.array([(int(seed) % (1 << 64) ^ 0x5DEECE66D) & ((1 << 48) - 1)], dtype=np.uint64)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _next31(state):
     state[0] = (state[0] * _MULT + _ADD) & _MASK48
     return np.int64(state[0] >> np.uint64(17))
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _next_int(state, n):
     if (n & -n) == n:
         return np.int64((np.uint64(n) * np.uint64(_next31(state))) >> np.uint64(31))
@@ -47,7 +47,7 @@ def _next_int(state, n):
             return val
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _permutation(n, state):
     perm = np.arange(n, dtype=np.int64)
     for i in range(n):
@@ -58,7 +58,7 @@ def _permutation(n, state):
     return perm
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _local_moving(first, nbr, ew, node_weight, cluster, resolution, state):
     """VOSClusteringTechnique::runLocalMovingAlgorithm; mutates ``cluster``."""
     n = first.shape[0] - 1
@@ -130,7 +130,7 @@ def _local_moving(first, nbr, ew, node_weight, cluster, resolution, state):
     return update, n_clusters
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _reduced_network(first, nbr, ew, node_weight, self_links, cluster, n_clusters):
     """Network::createReducedNetwork."""
     n = first.shape[0] - 1
@@ -178,7 +178,7 @@ def _reduced_network(first, nbr, ew, node_weight, self_links, cluster, n_cluster
     return r_first, nbr1[:r_edges].copy(), ew1[:r_edges].copy(), r_node_weight, r_self
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _subnetwork(first, nbr, ew, node_weight, cluster, target, nodes, sub_node):
     """Network::createSubnetwork for one cluster (``nodes`` ascending)."""
     k_nodes = nodes.shape[0]
@@ -204,7 +204,7 @@ def _subnetwork(first, nbr, ew, node_weight, cluster, target, nodes, sub_node):
     return s_first, s_nbr[:e].copy(), s_ew[:e].copy(), s_w
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _quality(first, nbr, ew, node_weight, self_links, cluster, n_clusters, resolution):
     """VOSClusteringTechnique::calcQualityFunction (sequential sums)."""
     n = first.shape[0] - 1
@@ -227,7 +227,7 @@ def _quality(first, nbr, ew, node_weight, self_links, cluster, n_clusters, resol
     return q
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _node_weights(first, ew):
     n = first.shape[0] - 1
     w = np.zeros(n)

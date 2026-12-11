@@ -82,3 +82,6 @@ backups/
 # Machine-specific test paths and logs
 tests/local_paths.toml
 *.log
+
+# Scrublet Annoy build record written by setup.py build_ext
+sctidy/_vendor/scrublet/_annoy/annoy_build.json

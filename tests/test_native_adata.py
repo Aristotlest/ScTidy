@@ -296,3 +296,18 @@ def test_metadata_properties_keep_matrices_shared_but_edits_are_recorded():
     assert not _native.is_exposed(obj._adata)
     assert not obj._adata.layers['counts'].data.flags.writeable
     assert _functions(obj.set_idents('group'))[-2] == 'untracked_modification'
+
+
+@pytest.mark.parametrize('prop', ['meta', 'metadata', 'features'])
+def test_metadata_properties_from_user_code_record_edits(prop):
+    obj = _lognorm()
+    frame = getattr(obj, prop)
+    frame['edited'] = 1
+    assert _functions(obj.set_idents('group'))[-2] == 'untracked_modification'
+
+
+def test_native_on_a_view_works_on_a_copy():
+    obj = sctidy_object(_adata()[:10], validate=False)
+    out = obj.native(sc.pp.normalize_total, target_sum=10.0)
+    assert not out.adata.is_view and out.n_obs == 10
+    np.testing.assert_allclose(np.asarray(out.X.sum(axis=1)).ravel(), 10.0, rtol=1e-5)

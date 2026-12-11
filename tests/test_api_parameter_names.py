@@ -1,4 +1,5 @@
 """Bounded seven-parameter signature contract; no legacy keyword aliases."""
+import ast
 import importlib
 import inspect
 
@@ -247,3 +248,85 @@ def test_reexported_cellchat_selection_uses_project_names():
     params = set(inspect.signature(select_cellchat_resource).parameters)
     assert {'min_pct', 'log_fc_cutoff', 'p_value_cutoff'} <= params
     assert not params & RETIRED
+
+
+# Methods whose signature differs from the same-named function on purpose.
+METHOD_SIGNATURE_EXCEPTIONS = {
+    ('sctidy_object', 'predict_cell_labels'): 'the object is the query; reference is the argument',
+    ('sctidy_object', 'find_transfer_anchors'): 'the object is the query; reference is the argument',
+    ('sctidy_object', 'learn_monocle3_graph'): 'reduction is required for object input',
+    ('sctidy_object', 'plot_clustree_overlay'): 'prepare + plot; plot options via **plot_options',
+    ('sctidy_object', 'methods_text'): 'describes the object; session=True is function-only',
+    **{('sctidy_object', name): 'prepare + plot: the prepare parameters and the plot options'
+       for name in ('plot_umap', 'plot_dotplot', 'plot_sc_violin', 'plot_spatial',
+                    'plot_cell_type_percentage')},
+}
+
+
+def _constants(tree):
+    """Module-level names bound to constant expressions (e.g. ``_R_QC_COLUMNS = (...)``)."""
+    names = {'__builtins__': {}, 'float': float, 'np': np}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                names[node.targets[0].id] = eval(compile(ast.Expression(node.value), '<constant>', 'eval'),
+                                                 dict(names))
+            except Exception:
+                pass
+    return names
+
+
+def _signature(node, constants):
+    """{name: default text or None} for a FunctionDef (AST only; no imports)."""
+    def text(value):
+        try:                         # constant expressions such as ``1024 ** 3`` or module constants
+            return repr(eval(compile(ast.Expression(value), '<default>', 'eval'), dict(constants)))
+        except Exception:            # other names compare as source text
+            return ast.unparse(value)
+    args = node.args
+    positional = args.posonlyargs + args.args
+    defaults = [None] * (len(positional) - len(args.defaults)) + list(args.defaults)
+    names = {a.arg: (None if d is None else text(d)) for a, d in zip(positional, defaults)}
+    names.update({a.arg: (None if d is None else text(d))
+                  for a, d in zip(args.kwonlyargs, args.kw_defaults)})
+    return names
+
+
+def _forwarders():
+    """(class, method node, module, function name) for methods that import a same-named function."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / 'sctidy'
+    for module, cls in (('sc_tidy_object', 'sctidy_object'), ('sc_tidy_dict', 'sctidy_dict')):
+        tree = ast.parse((root / f'{module}.py').read_text(encoding='utf-8'))
+        constants = _constants(tree)
+        klass = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == cls)
+        for method in klass.body:
+            if not isinstance(method, ast.FunctionDef) or method.name.startswith('_'):
+                continue
+            for node in ast.walk(method):
+                if (isinstance(node, ast.ImportFrom) and node.module and node.module.startswith('sctidy.')
+                        and any(a.name == method.name and a.asname is None for a in node.names)):
+                    yield cls, method, constants, node.module, root
+
+
+def test_methods_match_their_functions():
+    # A method that forwards to the same-named function takes its parameters and defaults
+    # (the data argument is the object itself; ``inplace`` may be added).
+    drift, seen = [], set()
+    for cls, method, constants, module, root in _forwarders():
+        path = root.joinpath(*module.split('.')[1:]).with_suffix('.py')
+        if not path.exists():
+            path = root.joinpath(*module.split('.')[1:], '__init__.py')
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        function = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == method.name), None)
+        if function is None:            # re-exported from another module
+            continue
+        mine, theirs = _signature(method, constants), _signature(function, _constants(tree))
+        mine.pop(next(iter(mine))), theirs.pop(next(iter(theirs)))     # self / data
+        mine.pop('inplace', None), theirs.pop('inplace', None)
+        if mine != theirs:
+            seen.add((cls, method.name))
+            if (cls, method.name) not in METHOD_SIGNATURE_EXCEPTIONS:
+                drift.append(f'{cls}.{method.name}: {sorted(set(mine.items()) ^ set(theirs.items()))}')
+    assert not drift, drift
+    assert seen == set(METHOD_SIGNATURE_EXCEPTIONS), 'stale exception entries'

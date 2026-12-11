@@ -46,10 +46,10 @@ def test_joint_adjustment_and_branch_specific_genes():
     programs = {node: {int(g[1:]) // 15 for g in frame.gene_id} for node, frame in top.groupby('branch_point')}
     assert sorted(map(sorted, programs.values())) == [[1], [3, 4]]
 
-def test_independent_of_n_jobs_and_subset():
-    one, two = _beam(), _beam(n_jobs=2)
-    pd.testing.assert_frame_equal(one['statistics'], two['statistics'])
-    pd.testing.assert_frame_equal(one['branch_points'], two['branch_points'])
+def test_single_thread_and_subset():
+    one = _beam()
+    with pytest.raises(ValueError, match='n_jobs=2'):
+        _beam(n_jobs=2)   # only n_jobs=1 in this release
     node = one['branch_points'].index[1]
     sub = _beam(branch_points=[node])
     mine = one['statistics'][one['statistics'].branch_point == node].reset_index(drop=True)
@@ -88,6 +88,7 @@ def test_all_failed_raises(monkeypatch):
     (dict(branch_points='Y_1'), 'list of principal node IDs'),
     (dict(branch_points=['not_a_node']), 'unique principal branch nodes'),
     (dict(n_jobs=0), 'n_jobs'),
+    (dict(n_jobs=2), 'n_jobs'),
 ])
 def test_parameter_validation(kwargs, message):
     with pytest.raises(ValueError, match=message):

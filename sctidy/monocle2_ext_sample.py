@@ -34,6 +34,7 @@ from sctidy._vendor.limma import contrasts_fit, e_bayes, lm_fit, voom
 from sctidy._vendor.limma.squeeze_var import _natural_spline_basis
 from sctidy._vendor.tmm import tmm_normalization, validate_counts
 from sctidy._boundary import sctidy_io
+from sctidy._threads import single_threaded
 
 MODEL_NOTE = ('Units within a sample are assumed independent given the sample effect; '
               'sample-specific trend shapes (random slopes) are not modelled and, if '
@@ -105,6 +106,7 @@ def _cell_counts(counts, gene_ids, cell_ids, cells):
 
 
 @sctidy_io
+@single_threaded
 def run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_column, condition_column=None,
                                         states=None, gene_ids=None, cell_ids=None, n_bins=5,
                                         min_cells_per_unit=10, min_units_per_sample=2, spline_df=3,

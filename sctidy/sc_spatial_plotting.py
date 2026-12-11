@@ -6,6 +6,7 @@ metadata-coordinate fallback). See ``docs/SPATIAL_PLOTTING.md`` for the
 verified oracle scope; caller-registered images (``image_mapping`` /
 ``image`` + ``image_extent``) are Python extensions without an R counterpart.
 """
+import functools
 from collections.abc import Mapping
 import numbers
 import warnings
@@ -31,7 +32,15 @@ _R_INT_MAX = 2147483647
 # RColorBrewer "Spectral" (11) reversed: Seurat:::SpatialColors' colorRampPalette input.
 _SPATIAL_RAMP = ('#5E4FA2', '#3288BD', '#66C2A5', '#ABDDA4', '#E6F598', '#FFFFBF',
                  '#FEE08B', '#FDAE61', '#F46D43', '#D53E4F', '#9E0142')
-_SPATIAL_COLORS_100 = tuple(r_color_ramp_palette(_SPATIAL_RAMP, 100))   # Seurat:::SpatialColors(100)
+
+
+@functools.cache
+def _spatial_colors_100():
+    """Seurat:::SpatialColors(100); built on first use (the colour conversion needs matplotlib,
+    which ``prepare_spatial`` does not)."""
+    return tuple(r_color_ramp_palette(_SPATIAL_RAMP, 100))
+
+
 _R_GREY50 = '#7F7F7F'
 # R colors() names whose col2rgb() value equals matplotlib's definition. Other
 # names (e.g. green/grey/purple, which differ, or R-only grey50) are rejected.
@@ -928,7 +937,7 @@ def _plot_visium(prepared, panel, color_values, title, *, facet=False, limits=No
                                                name=name)
             else:
                 values = data['ColorValue'].to_numpy(dtype=float)
-                fill = _scale_fill_r_gradientn(_SPATIAL_COLORS_100, name=name,
+                fill = _scale_fill_r_gradientn(_spatial_colors_100(), name=name,
                                                limits=(float(values.min()), float(values.max())))
             legend = 'top'
         else:

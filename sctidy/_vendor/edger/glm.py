@@ -121,7 +121,7 @@ def fit_glm_mat(y, offset, disp, w, design, maxit=GLM_MAXIT, tol=GLM_TOL, coef_s
             'failed': failed, 'method': 1}
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _add_prior_count(y, offset, prior_count):
     """add_prior_count_mat/compute_offsets (log in, log out): prior counts
     scaled by library size relative to the mean, offsets augmented by twice
@@ -144,7 +144,7 @@ def _add_prior_count(y, offset, prior_count):
     return yy, off
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _ave_log_cpm_rows(yy, off, disp, w, maxit, tol):
     out = np.empty(yy.shape[0])
     lnmillion = math.log(1e6)
@@ -155,7 +155,7 @@ def _ave_log_cpm_rows(yy, off, disp, w, maxit, tol):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _log_vec(x):
     out = np.empty(x.shape[0])
     for i in range(x.shape[0]):

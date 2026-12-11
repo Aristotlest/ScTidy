@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **214** modules and **715** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **215** modules and **732** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -616,6 +616,30 @@ Class (not a top-level function): `MT19937_64`
   "methods": {},
   "props": []
 }
+```
+
+### `_native.py`
+
+Source: [_native.py](../sctidy/_native.py); private module (internal implementation).
+
+```python
+is_exposed(adata)
+expose(adata, release=True)
+adopt(adata)
+is_external(adata)
+fingerprint(adata)
+strip(adata)
+rebaseline(adata)
+refresh(adata)
+after_record(adata, own)
+detect(adata)
+carry(target, source, entry)
+saved(adata)
+pending(adata)
+public_name(function)
+run_native(obj, function, args, kwargs, inplace)
+native_sentence(entry)
+untracked_sentences(entry)
 ```
 
 ### `_numba_sum.py`
@@ -2330,6 +2354,7 @@ Class (not a top-level function): `sctidy_object`
     "set_group_order": "self, column, order, *, drop_unlisted=False, inplace=False",
     "join": "self, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
     "copy": "self",
+    "native": "self, function, /, *args, inplace=False, **kwargs",
     "write_h5ad": "self, filename, **kwargs",
     "validate": "self, strict=False",
     "expression": "self, source=None, obs_ids=None, feature_ids=None, copy=True",

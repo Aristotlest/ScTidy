@@ -3,7 +3,7 @@
 ``obj.adata`` (and the AnnData slot properties such as ``obj.X``) accessed from
 code outside the ``sctidy`` package hands the wrapped AnnData to the user:
 
-* :func:`expose` makes its matrices writable. Read-only slot aliases (0.5.0
+* :func:`expose` makes its matrices (and shared ``uns`` arrays) writable. Read-only slot aliases (0.5.0
   slot-level sharing, ``single_cell._shared_copy``) that no other object holds
   any more are made writable in place (no copy); a slot whose buffer another
   object still holds is copied, so a native in-place edit never reaches another
@@ -33,6 +33,7 @@ import gc
 import json
 import sys
 import types
+import weakref
 import zlib
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -44,6 +45,9 @@ from scipy import sparse
 BASELINE = 'native_baseline'
 UNTRACKED = 'untracked_modification'
 _EXPOSED = '_sctidy_exposed'
+# id -> weak reference of AnnData objects adopted by ``adopt`` (not stored in the object, so its
+# pickle, copy and attributes stay exactly as the user made them).
+_ADOPTED = {}
 _MAX_CHANGES = 40
 _SLOTS = ('layers', 'obsm', 'varm', 'obsp', 'varp')
 # Parameters that only control output/display of a native function.
@@ -125,7 +129,17 @@ def _free(holder, key, state):
                 _free_array(parts, part, state)
 
 
+def _uns_holders(mapping):
+    """Read-only array aliases in nested ``uns`` dicts (see ``single_cell._uns_copy``)."""
+    for key, value in list(mapping.items()):
+        if isinstance(value, Mapping):
+            yield from _uns_holders(value)
+        elif type(value) is np.ndarray and not value.flags.writeable and value.base is not None:
+            yield mapping, key
+
+
 def _holders(adata):
+    yield from _uns_holders(adata.uns)
     if vars(adata).get('_X') is not None:
         yield vars(adata), '_X'
     for name in _SLOTS:
@@ -173,6 +187,23 @@ def expose(adata, release=True):
             _set_baseline(adata, _dumps(fingerprint(adata)))
         except Exception as exc:
             history._last_error = exc
+
+
+def adopt(adata):
+    """Mark an AnnData the user passed to ``sctidy_object`` (and still holds) as externally held.
+
+    Nothing in it changes (no copy, no writability change, no ``uns`` entry). ``_shared_copy``
+    then copies rather than aliases its matrices, so an in-place edit through the user's handle
+    never reaches a derived object. The mark is kept here, not in ``adata``.
+    """
+    key = id(adata)
+    _ADOPTED[key] = weakref.ref(adata, lambda _, key=key: _ADOPTED.pop(key, None))
+
+
+def is_external(adata):
+    """True for an AnnData that user code can write through (exposed or adopted)."""
+    ref = _ADOPTED.get(id(adata))
+    return is_exposed(adata) or (ref is not None and ref() is adata)
 
 
 # ---------------------------------------------------------------- fingerprint
@@ -316,6 +347,19 @@ def strip(adata):
             adata.uns['sctidy'] = record
         else:
             del adata.uns['sctidy']
+
+
+def rebaseline(adata):
+    """New baseline for an exposed AnnData whose data scTidy replaced (no-op otherwise)."""
+    if not is_exposed(adata) or adata.is_view or adata.isbacked:
+        return
+    history = _history()
+    if not history._enabled:
+        return
+    try:
+        _set_baseline(adata, _dumps(fingerprint(adata)))
+    except Exception as exc:
+        history._last_error = exc
 
 
 def refresh(adata):
@@ -760,6 +804,8 @@ def run_native(obj, function, args, kwargs, inplace):
         raise TypeError(f'{name} returned {type(out).__name__}; native() needs a function that '
                         f'modifies the AnnData in place or returns one (read results from obj.adata '
                         f'directly)')
+    if out.is_view:                     # e.g. ``lambda a: a[:100]``: keep an actual AnnData
+        out = out.copy()
     if untracked is not None and history._enabled:
         try:
             history._write(out, base, untracked, shared=None)

@@ -549,7 +549,7 @@ def test_r_sampler_palettes_and_grid_dims(oracle):
              'e': (30, 20, 42)}
     for key, (n, size, seed) in calls.items():
         assert (ssp._r_sample(n, size, seed) + 1).tolist() == aux['samples'][key], key
-    assert list(ssp._SPATIAL_COLORS_100) == aux['spatial_colors']
+    assert list(ssp._spatial_colors_100()) == aux['spatial_colors']
     assert [c + 'FF' for c in ssp.R_VIRIDIS_256] == aux['viridis']
     for n, hue in enumerate(aux['hue'], start=1):
         assert ssp.r_hue_pal(n) == hue, n

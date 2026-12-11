@@ -47,13 +47,14 @@ def test_output_structure_and_flags():
     assert out['diagnostics']['extension'] == EXTENSION_NOTE
 
 
-def test_deterministic_and_independent_of_n_jobs():
-    one, again, two = _run(), _run(), _run(n_jobs=2)
-    for other in (again, two):
-        pd.testing.assert_frame_equal(one['cells'], other['cells'])
-        pd.testing.assert_frame_equal(one['runs'], other['runs'])
-        pd.testing.assert_frame_equal(one['pseudotime_samples'], other['pseudotime_samples'])
-    assert two['parameters']['n_jobs'] == 2
+def test_deterministic_and_single_thread():
+    one, again = _run(), _run()
+    pd.testing.assert_frame_equal(one['cells'], again['cells'])
+    pd.testing.assert_frame_equal(one['runs'], again['runs'])
+    pd.testing.assert_frame_equal(one['pseudotime_samples'], again['pseudotime_samples'])
+    assert one['parameters']['n_jobs'] == 1
+    with pytest.raises(ValueError, match='n_jobs=2'):
+        _run(n_jobs=2)   # only n_jobs=1 in this release
 
 
 def test_reference_not_mutated_and_fixed_seed_option():

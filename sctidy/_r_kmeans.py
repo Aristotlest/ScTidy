@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover
 _BIG = float(np.float32(1e30))
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _optra(a, c, ic1, ic2, nc, an1, an2, ncp, d, itran, live, indx):
     """AS 136.1 optimal-transfer stage. Cluster ids are 0-based, step ids 1-based."""
     m, n = a.shape
@@ -105,7 +105,7 @@ def _optra(a, c, ic1, ic2, nc, an1, an2, ncp, d, itran, live, indx):
     return indx
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _qtran(a, c, ic1, ic2, nc, an1, an2, ncp, d, itran, indx, imaxqtr):
     """AS 136.2 quick-transfer stage; returns ``(indx, imaxqtr)`` (``-1`` on step limit)."""
     m, n = a.shape
@@ -164,7 +164,7 @@ def _qtran(a, c, ic1, ic2, nc, an1, an2, ncp, d, itran, indx, imaxqtr):
                 return indx, imaxqtr
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _kmns(a, c, iter_max, imaxqtr):
     """AS 136 KMNS. ``c`` (k x n initial centres) is overwritten with the final centres.
 

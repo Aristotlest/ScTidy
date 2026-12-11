@@ -974,7 +974,11 @@
       "check_trajectory": "trajectory, *, need=('cells', 'nodes', 'edges', 'trajectory_graph')"
     },
     "private": [],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "_threads": [
+        "require_single_thread"
+      ]
+    },
     "top_level_functions": {
       "check_int": "check_int(value, name, low, high=None)",
       "check_fraction": "check_fraction(value, name, *, allow_one=True)",
@@ -1058,8 +1062,11 @@
     "public": {
       "is_exposed": "adata",
       "expose": "adata, release=True",
+      "adopt": "adata",
+      "is_external": "adata",
       "fingerprint": "adata",
       "strip": "adata",
+      "rebaseline": "adata",
       "refresh": "adata",
       "after_record": "adata, own",
       "detect": "adata",
@@ -1079,6 +1086,7 @@
       "_held_elsewhere",
       "_free_array",
       "_free",
+      "_uns_holders",
       "_holders",
       "_release",
       "_adler",
@@ -1125,8 +1133,11 @@
     "top_level_functions": {
       "is_exposed": "is_exposed(adata)",
       "expose": "expose(adata, release=True)",
+      "adopt": "adopt(adata)",
+      "is_external": "is_external(adata)",
       "fingerprint": "fingerprint(adata)",
       "strip": "strip(adata)",
+      "rebaseline": "rebaseline(adata)",
       "refresh": "refresh(adata)",
       "after_record": "after_record(adata, own)",
       "detect": "detect(adata)",
@@ -3403,6 +3414,9 @@
       "_r_stats": [
         "p_adjust_bh"
       ],
+      "_threads": [
+        "single_threaded"
+      ],
       "monocle2_beam": [
         "build_monocle2_branch_dataset",
         "run_monocle2_branch_test"
@@ -3429,6 +3443,9 @@
         "check_int",
         "check_nonnegative",
         "check_trajectory"
+      ],
+      "_threads": [
+        "single_threaded"
       ]
     },
     "top_level_functions": {
@@ -3457,6 +3474,9 @@
       ],
       "_r_stats": [
         "p_adjust_bh"
+      ],
+      "_threads": [
+        "single_threaded"
       ]
     },
     "top_level_functions": {
@@ -3485,6 +3505,9 @@
         "check_nonnegative",
         "check_trajectory",
         "parallel_map"
+      ],
+      "_threads": [
+        "single_threaded"
       ],
       "monocle2_trajectory": [
         "fit_monocle2_trajectory"
@@ -5618,7 +5641,8 @@
       "_object",
       "_library_seed",
       "_per_library",
-      "_column"
+      "_column",
+      "_annoy_build"
     ],
     "internal_from_imports": {
       "_api_utils": [
@@ -7540,6 +7564,7 @@
       "plot_spatial": "prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None"
     },
     "private": [
+      "_spatial_colors_100",
       "_r_color",
       "_colors",
       "_resolve_colors",
@@ -7682,7 +7707,9 @@
         ]
       }
     },
-    "private": [],
+    "private": [
+      "_commit"
+    ],
     "internal_from_imports": {
       "_boundary": [
         "to_sctidy"
@@ -7893,6 +7920,7 @@
       "_mapping",
       "_names",
       "_summary_rows",
+      "_temporary_refs",
       "_external_caller",
       "_forwarded"
     ],
@@ -8481,6 +8509,7 @@
       "_names",
       "_detach_target_metadata",
       "_readonly_alias",
+      "_uns_copy",
       "_shared_copy",
       "_table",
       "_check_format",
@@ -8500,7 +8529,7 @@
         "sctidy_io"
       ],
       "_native": [
-        "is_exposed",
+        "is_external",
         "strip"
       ],
       "_threads": [

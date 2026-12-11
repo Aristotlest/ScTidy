@@ -117,9 +117,9 @@ def test_targets_share_matrices_read_only(target):
 
 
 def test_main_line_chain_shares_unchanged_slots_and_keeps_the_input():
-    a = _adata()
-    before = a.copy()
-    o0 = sctidy_object(a)
+    before = _adata()
+    o0 = sctidy_object(before.copy())   # passed directly: later steps share its matrices
+    a = o0._adata                       # (a held AnnData is copied: test_tidy_verbs.py)
     o1 = o0.normalize_log1p(source='layer:counts')
     o2 = o1.select_highly_variable(source='layer:counts', n_top_genes=10)
     o3 = o2.scale_data(source='layer:lognorm', allow_dense=True)
@@ -253,3 +253,33 @@ def test_qc_doublet_and_scoring_writers_share_matrices(name, step):
     _assert_shared(b, a)
     pd.testing.assert_frame_equal(a.obs, before.obs)
     assert list(a.var.columns) == list(before.var.columns), name
+
+
+def test_large_uns_arrays_are_shared_read_only_and_released_on_exposure():
+    a = _adata()
+    image = np.zeros((600, 600, 3), dtype=np.float32)          # 4.3 MB, like a spatial image
+    a.uns['spatial'] = {'lib': {'images': {'hires': image}, 'small': np.arange(5.0)}}
+    b = _shared_copy(a)
+    shared = b.uns['spatial']['lib']['images']['hires']
+    assert np.shares_memory(shared, image) and not shared.flags.writeable and image.flags.writeable
+    small = b.uns['spatial']['lib']['small']
+    assert not np.shares_memory(small, a.uns['spatial']['lib']['small']) and small.flags.writeable
+    assert b.uns['spatial'] is not a.uns['spatial']
+    with pytest.raises(ValueError, match='read-only'):
+        shared[0, 0, 0] = 1.0
+    # A user-held AnnData is not shared; an exposed result gets writable, unshared images.
+    obj = sctidy_object(a)
+    out = obj.mutate(flag=1)
+    native = out.adata
+    hires = native.uns['spatial']['lib']['images']['hires']
+    assert hires.flags.writeable
+    hires[0, 0, 0] = 5.0
+    assert image[0, 0, 0] == 0.0
+    inner = sctidy_object(a.copy())
+    derived = inner.mutate(flag=1)
+    assert np.shares_memory(derived._adata.uns['spatial']['lib']['images']['hires'],
+                            inner._adata.uns['spatial']['lib']['images']['hires'])
+    hires = derived.adata.uns['spatial']['lib']['images']['hires']   # still held by ``inner``
+    assert hires.flags.writeable
+    hires[0, 0, 0] = 7.0
+    assert inner._adata.uns['spatial']['lib']['images']['hires'][0, 0, 0] == 0.0

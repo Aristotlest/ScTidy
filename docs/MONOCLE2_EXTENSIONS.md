@@ -14,10 +14,10 @@ The contract of the ported part is in [MONOCLE2_PYTHON_CORE.md](MONOCLE2_PYTHON_
 | `assess_monocle2_trajectory_stability` | `monocle2_ext_stability` | Resampling stability: pseudotime intervals, State agreement, topology agreement |
 | `diagnose_monocle2_trajectory` | `monocle2_ext_qc` | Trajectory QC report: DDRTree convergence, topology, local agreement in expression space, stability, per-gene fit failures |
 | `add_monocle2_trajectory_to_anndata` | `monocle2_ext_anndata` | Explicitly write trajectory results back to AnnData (does not modify the original object by default) |
-| `run_monocle2_beam_all_branch_points` | `monocle2_ext_beam` | Run the ported BEAM at every branch point, optionally in parallel, plus a joint BH across branch points |
+| `run_monocle2_beam_all_branch_points` | `monocle2_ext_beam` | Run the ported BEAM at every branch point, plus a joint BH across branch points |
 | `run_monocle2_sample_pseudotime_test` | `monocle2_ext_sample` | Pseudotime trend test with the biological sample as the replicate unit (pseudobulk limma-voom) |
 
-Every parallel parameter `n_jobs` must be an explicit positive integer, at most the number of visible CPUs; `-1` is not accepted. Parallel runs use joblib loky processes, each limited to 1 BLAS/OpenMP thread. With the same `random_seed`, results do not depend on `n_jobs` (compared element by element in tests). No function saves files automatically.
+These functions run single-threaded like the rest of this release (see [DESIGN.md](DESIGN.md) "Threading"): `n_jobs` accepts only 1, other values raise `ValueError`. With the same `random_seed`, repeated runs give identical results. No function saves files automatically.
 
 ## Resampling stability
 
@@ -29,7 +29,7 @@ ref = fit_monocle2_trajectory(counts, metadata, ordering_genes=genes, min_cells=
                               root_state='3')
 stab = assess_monocle2_trajectory_stability(
     counts, metadata, ref, n_resamples=20, cell_fraction=0.8,
-    trajectory_kwargs=dict(min_cells=5, dimensions=3), random_seed=0, n_jobs=4)
+    trajectory_kwargs=dict(min_cells=5, dimensions=3), random_seed=0)
 stab['summary']; stab['cells'].query('flagged')
 ```
 
@@ -102,7 +102,7 @@ Behavior:
 ```python
 from sctidy.monocle2_ext_beam import run_monocle2_beam_all_branch_points
 
-beam = run_monocle2_beam_all_branch_points(ref, counts, dispersion_function=disp, n_jobs=2)
+beam = run_monocle2_beam_all_branch_points(ref, counts, dispersion_function=disp)
 beam['branch_points']; beam['statistics']
 ```
 

@@ -234,7 +234,7 @@ def quick_search_tree(coords):
             np.ascontiguousarray(coords[index]))
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _find2_all(data, radius, index, left, right, node_data, best, second):
     """``QuickSearch::find2`` for every observation (``find_closest_two_centers``)."""
     nobs, ndim = data.shape
@@ -302,7 +302,7 @@ def _find2_all(data, radius, index, left, right, node_data, best, second):
 
 # ------------------------------------------------------------------ kmeans++ initialisation
 
-@njit(cache=False)
+@njit(cache=True)
 def _kmeanspp_update(data, last, mindist, first_round):
     nobs, ndim = data.shape
     for obs in range(nobs):
@@ -344,7 +344,7 @@ def initialize_kmeanspp(data, ncenters, seed=KMEANSPP_SEED):
 
 # ------------------------------------------------------------------ Hartigan-Wong
 
-@njit(cache=False)
+@njit(cache=True)
 def _compute_centroids(data, ncenters, centers, clusters, sizes):
     nobs, ndim = data.shape
     for c in range(ncenters):
@@ -361,7 +361,7 @@ def _compute_centroids(data, ncenters, centers, clusters, sizes):
                 centers[c, d] /= s
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _sqdist_cluster(data, obs, centers, c):
     out = 0.
     for d in range(data.shape[1]):
@@ -370,21 +370,21 @@ def _sqdist_cluster(data, obs, centers, c):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _changed_after(h_iter, h_obs, c, it, obs):
     if h_iter[c] == it:
         return h_obs[c] > obs
     return h_iter[c] > it
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _changed_after_or_at(h_iter, h_obs, c, it, obs):
     if h_iter[c] == it:
         return h_obs[c] >= obs
     return h_iter[c] > it
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _transfer_point(data, obs, l1, l2, centers, clusters, sizes, gain, loss, best_dest):
     al1 = float(sizes[l1])
     alw = al1 - 1
@@ -404,7 +404,7 @@ def _transfer_point(data, obs, l1, l2, centers, clusters, sizes, gain, loss, bes
     best_dest[obs] = l1
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _optimal_transfer(data, ncenters, centers, clusters, sizes, gain, loss, best_dest, wcss_loss,
                       h_iter, h_obs, steps, all_live):
     nobs = data.shape[0]
@@ -445,7 +445,7 @@ def _optimal_transfer(data, ncenters, centers, clusters, sizes, gain, loss, best
     return False
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _quick_transfer(data, centers, clusters, sizes, gain, loss, best_dest, wcss_loss, h_iter, h_obs,
                     quick_iterations):
     nobs = data.shape[0]
@@ -475,7 +475,7 @@ def _quick_transfer(data, centers, clusters, sizes, gain, loss, best_dest, wcss_
     return had_transfer, True
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _hartigan_wong_loop(data, ncenters, centers, clusters, best_dest, max_iterations, max_quick):
     nobs = data.shape[0]
     sizes = np.zeros(ncenters, dtype=np.int64)
@@ -633,7 +633,7 @@ class KmknnIndex:
         return index[keep].reshape(nobs, k), raw[keep].reshape(nobs, k)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _lower_bound(arr, first, last, value):
     while first < last:
         mid = first + (last - first) // 2
@@ -644,7 +644,7 @@ def _lower_bound(arr, first, last, value):
     return first
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _upper_bound(arr, first, last, value):
     while first < last:
         mid = first + (last - first) // 2
@@ -655,12 +655,12 @@ def _upper_bound(arr, first, last, value):
     return first
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _heap_greater(hd, hs, i, j):
     return hd[i] > hd[j] or (hd[i] == hd[j] and hs[i] > hs[j])
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _heap_sift_up(hd, hs, pos):
     while pos > 0:
         parent = (pos - 1) // 2
@@ -672,7 +672,7 @@ def _heap_sift_up(hd, hs, pos):
             break
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _heap_pop(hd, hs, size):
     """Remove the maximum of a max-heap of ``size`` entries; returns new size."""
     size -= 1
@@ -696,7 +696,7 @@ def _heap_pop(hd, hs, size):
     return size
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _kmknn_search(data, centers, sizes, offsets, d2c, query, k, out_index, out_raw):
     nq, ndim = query.shape
     ncenters = centers.shape[0]

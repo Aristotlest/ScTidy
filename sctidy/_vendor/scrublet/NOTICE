@@ -12,8 +12,9 @@ cannot silently take upstream's sklearn fallback on the default path.
 
 Annoy 1.17.3 (Spotify AB) is included as unmodified C++/Python source under
 _annoy/, licensed Apache-2.0; see _annoy/LICENSE and _annoy/NOTICE. Build uses
-upstream default compiler flags; wheels are platform/CPython-specific and
--march=native follows upstream (not a portable manylinux compatibility claim).
+upstream default compiler flags without upstream's -march/-mcpu=native (portable
+build; SCTIDY_ANNOY_NATIVE=1 restores it for a local source build, see setup.py).
+Wheels are platform/CPython-specific; the build variant is in annoy_build.json.
 NumPy, SciPy and sklearn remain external base dependencies. Matplotlib is
 only needed for explicit helper filter_genes(show_vscore_plot=True). UMAP,
 fa2, community and networkx occur only outside this scoring closure and are not

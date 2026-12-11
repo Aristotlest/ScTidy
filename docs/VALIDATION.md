@@ -146,7 +146,7 @@ _oracle.compare('norm_factors', got, res.outputs['nf'], rtol=1e-12)
 | scDblFinder `.optimThreshold` cost at the returned threshold | scDblFinder 1.28.0 cost formula with its defaults (`dbr.sd = 0.5*dbr + 0.025`, importance .25, stringency .7), hand-computed in the test; no R run (R's `optimize()` threshold is checked by `tests/test_scdblfinder_donorm.py`) | `tests/test_scdblfinder_stable_oracle.py` | cost abs 1e-14 at dbr 0, .05, .3; `sd_rate_fraction` exact |
 | scDblFinder full pipeline (synthetic, 5+5 seeds) | scDblFinder 1.28.0 | `benchmarks/scdblfinder/r128-comparison/` | Py-R Spearman/kappa within R-R spread; AUROC within 0.02 |
 | scDblFinder full pipeline (16 Xi & Li 2021 datasets with annotated doublets, 5+5 seeds) | scDblFinder 1.28.0 | `benchmarks/scdblfinder/r128-real/` | same A1-A4 criteria; 16/16 datasets pass |
-| Scrublet | scrublet 0.2.3 | `tests/test_scrublet_embedded.py` | exact |
+| Scrublet | scrublet 0.2.3 | `tests/test_scrublet_embedded.py` | exact (upstream run on the same bundled Annoy build; see [SCRUBLET.md](SCRUBLET.md)) |
 | Harmony | harmonypy 0.0.10 (pinned archive via `HARMONY_EVIDENCE_DIR`, else hash-checked installed package) | `tests/test_internal_harmony.py` | exact |
 | Harmony R port (`backend='harmony_r'`) | R harmony 2.1.0, R 4.6.2, RcppArmadillo 15.8.0.1 (`benchmarks/harmony_r/exporter.R`, committed fixture) | `tests/test_harmony_r_port.py` | k-means centres bitwise; embeddings rel. err. <1e-4 (observed ≤1.1e-5); Kang ifnb 20-NN Jaccard vs R 0.9998-1.0 |
 | Fuzzy c-means | scikit-fuzzy 0.5.0 | `tests/test_vendor_fcm.py` | exact |

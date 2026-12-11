@@ -1,5 +1,4 @@
 """Shared helpers for the scTidy Monocle 2 extensions (not Monocle 2 behaviour)."""
-import os
 from numbers import Integral, Real
 
 import numpy as np
@@ -35,12 +34,16 @@ def check_nonnegative(value, name):
 
 
 def check_n_jobs(n_jobs):
-    """Explicit worker count; never -1/'all cores'. Upper bound is the visible CPU count."""
-    return check_int(n_jobs, 'n_jobs', 1, max(1, os.cpu_count() or 1))
+    """Worker count; this release runs single-threaded, so only 1 is accepted (docs/DESIGN.md)."""
+    from sctidy._threads import require_single_thread
+    return require_single_thread(n_jobs, 'n_jobs')
 
 
 def parallel_map(function, items, n_jobs):
-    """Ordered map; n_jobs > 1 uses joblib loky processes with one BLAS/OpenMP thread each."""
+    """Ordered map; n_jobs > 1 uses joblib loky processes with one BLAS/OpenMP thread each.
+
+    Kept for a later parallel release; the public functions pass ``check_n_jobs`` (only 1).
+    """
     items = list(items)
     if n_jobs == 1 or len(items) < 2:
         return [function(item) for item in items]

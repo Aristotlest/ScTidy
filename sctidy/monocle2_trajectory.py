@@ -23,8 +23,8 @@ def _ids(values, name):
         raise ValueError(f"{name} must be a sequence of unique nonempty string IDs")
     index = pd.Index(values)
     if (not index.is_unique or index.hasnans or
-            any(not isinstance(v, str) or not v for v in index)):
-        raise ValueError(f"{name} must contain unique nonempty string IDs")
+            any(not isinstance(v, str) or not v.strip() for v in index)):
+        raise ValueError(f"{name} must contain unique non-blank string IDs")
     return index
 
 

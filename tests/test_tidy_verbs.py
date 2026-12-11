@@ -671,18 +671,34 @@ def test_row_matchers_follow_selector_rules():
 # ------------------------------------------------ review fixes (0.5.0) ---
 def test_metadata_verbs_keep_raw_and_share_matrices_read_only(a):
     a.raw = a.copy()
-    obj = sctidy_object(a)
-    before = a.X.copy()
+    obj = sctidy_object(a.copy())           # passed directly: no outside handle, so shared
+    source = obj._adata
+    before = source.X.copy()
     for result in (obj.mutate(z=1), obj.select('sample'), obj.rename({'sample': 'donor'}),
                    obj.unite('sc', 'sample', 'celltype', remove=False),
                    obj.set_group_order('sample', ['s2', 's1'])):
         out = result._adata                 # internal state: reading .adata unshares
         assert out.raw is not None and out.raw.shape == a.raw.shape
-        assert np.shares_memory(out.X, a.X) and not out.X.flags.writeable
+        assert np.shares_memory(out.X, source.X) and not out.X.flags.writeable
         assert not out.layers['counts'].data.flags.writeable
         with pytest.raises(ValueError, match='read-only'):
             out.X[0, 0] = -1
-    np.testing.assert_array_equal(a.X, before)
+    np.testing.assert_array_equal(source.X, before)
+    assert source.X.flags.writeable
+
+
+def test_verbs_on_a_held_anndata_do_not_share_its_matrices(a):
+    # sctidy_object(a) while the caller keeps ``a``: an in-place edit through ``a`` must not
+    # reach a derived object, so results copy instead of aliasing a's matrices.
+    import pickle
+    state = pickle.dumps(a)
+    obj = sctidy_object(a)
+    assert pickle.dumps(a) == state and not any('sctidy' in k for k in vars(a))   # a is untouched
+    result = obj.mutate(z=1)._adata
+    assert not np.shares_memory(result.X, a.X)
+    before = result.X.copy()
+    a.X[0, 0] = 999
+    np.testing.assert_array_equal(result.X, before)
     assert a.X.flags.writeable
 
 

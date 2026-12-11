@@ -246,3 +246,15 @@ def test_real_counts_to_ddrtree_order_and_plotnine():
     assert fig is not None
     import matplotlib.pyplot as plt
     plt.close(fig)
+
+
+@pytest.mark.parametrize('blank', ['', ' ', '\t'])
+def test_blank_ids_are_rejected(blank):
+    from sctidy.monocle2_trajectory import _ids as trajectory_ids
+    frame, meta = fixture_counts(10, 40)
+    bad = frame.copy()
+    bad.index = [blank] + list(frame.index[1:])
+    with pytest.raises(ValueError, match='non-blank'):
+        prepare(bad, meta)
+    with pytest.raises(ValueError, match='non-blank'):
+        trajectory_ids(['c0', blank], 'cell_ids')

@@ -16,7 +16,7 @@ from ._ql_weights_tables import (
 )
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _pois_alpha(mu):
     if mu < LOW_BOUND:
         return 0.0
@@ -52,7 +52,7 @@ def _pois_alpha(mu):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _pois_kappa(mu):
     if mu < LOW_BOUND:
         return 0.0
@@ -88,7 +88,7 @@ def _pois_kappa(mu):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _nb_case1(mu, phi, tab1, tab2, tab3, is_alpha):
     """anbinomdevc_1 (is_alpha) / knbinomdevc_1: phi < 0.736."""
     y = phi / 0.368 - 1
@@ -190,7 +190,7 @@ def _nb_case1(mu, phi, tab1, tab2, tab3, is_alpha):
     return out * _pois_kappa(mu)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _nb_case2(mu, phi, tab1, tab2, is_alpha):
     """anbinomdevc_2 (is_alpha) / knbinomdevc_2: phi >= 0.736 (capped at 4)."""
     y = phi / 2 - 1
@@ -282,7 +282,7 @@ def _nb_case2(mu, phi, tab1, tab2, is_alpha):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_weight_negbin(u, phi, prior):
     """compute_weight_negbin: (alpha, kappa) weights at mean u/prior."""
     mu = u / prior

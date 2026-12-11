@@ -18,7 +18,7 @@ _LOG_LOW_VALUE = math.log(1e-10)
 
 # ---------------------------------------------------------------------------
 # compute_nbdev.c
-@njit(cache=False)
+@njit(cache=True)
 def unit_nb_deviance(y, mu, phi):
     """compute_unit_nb_deviance."""
     y += 1e-8
@@ -40,7 +40,7 @@ def unit_nb_deviance(y, mu, phi):
     return out if out > 0.0 else 0.0
 
 
-@njit(cache=False)
+@njit(cache=True)
 def nb_deviance_sum(y, mu, disp, w):
     """nb_deviance_sum / one row of compute_nbdev_sum."""
     s = 0.0
@@ -49,7 +49,7 @@ def nb_deviance_sum(y, mu, disp, w):
     return s
 
 
-@njit(cache=False)
+@njit(cache=True)
 def nb_deviance_rows(y, mu, disp, w):
     out = np.empty(y.shape[0])
     for g in range(y.shape[0]):
@@ -62,7 +62,7 @@ def nb_deviance_rows(y, mu, disp, w):
 
 # ---------------------------------------------------------------------------
 # glm.c: one-group and one-way fits
-@njit(cache=False)
+@njit(cache=True)
 def glm_one_group_vec(y, offset, disp, w, maxit, tol):
     """glm_one_group_vec with an NA start. Returns (beta, converged).
 
@@ -97,7 +97,7 @@ def glm_one_group_vec(y, offset, disp, w, maxit, tol):
     return cur_beta, False
 
 
-@njit(cache=False)
+@njit(cache=True)
 def fit_one_way_rows(y, offset, disp, w, group, ngroups, maxit, tol):
     """fit_one_way_mat + get_one_way_fit + compute_nbdev_sum (fit_glm_oneway steps 1-5).
 
@@ -128,7 +128,7 @@ def fit_one_way_rows(y, offset, disp, w, group, ngroups, maxit, tol):
 
 # ---------------------------------------------------------------------------
 # glm.c: Levenberg-damped Fisher scoring
-@njit(cache=False)
+@njit(cache=True)
 def _autofill(beta, offset, design, mu):
     """fit_leven_autofill: mu = exp(offset + X beta) (dgemv accumulates column-wise)."""
     nlib, ncoef = design.shape
@@ -142,7 +142,7 @@ def _autofill(beta, offset, design, mu):
         mu[lib] = math.exp(mu[lib])
 
 
-@njit(cache=False)
+@njit(cache=True)
 def compute_xtwx(design, wt, out):
     """compute_xtwx (utils): upper triangle out[c2, c1] for c2 <= c1 (column-major U)."""
     nlib, nvar = design.shape
@@ -154,7 +154,7 @@ def compute_xtwx(design, wt, out):
             out[c2, c1] = s
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _cholesky_upper(a, n):
     """dpotrf('U') in place on the upper triangle; returns info (0 on success)."""
     for j in range(n):
@@ -175,7 +175,7 @@ def _cholesky_upper(a, n):
     return 0
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _cholesky_solve_upper(a, n, b):
     """dpotrs('U'): solve U'U x = b in place."""
     for i in range(n):
@@ -190,7 +190,7 @@ def _cholesky_solve_upper(a, n, b):
         b[i] = t / a[i, i]
 
 
-@njit(cache=False)
+@njit(cache=True)
 def fit_leven_vec(y, offset, disp, w, design, beta, maxit, tol):
     """fit_leven_vec. ``beta`` (start) is updated in place.
 
@@ -291,7 +291,7 @@ def fit_leven_vec(y, offset, disp, w, design, beta, maxit, tol):
     return mu, dev, it, failed
 
 
-@njit(cache=False)
+@njit(cache=True)
 def fit_leven_rows(y, offset, disp, w, design, beta, maxit, tol):
     """fit_leven over genes; ``beta`` (genes, coefficients) holds the start and is overwritten."""
     ntag, nlib = y.shape
@@ -310,7 +310,7 @@ def fit_leven_rows(y, offset, disp, w, design, beta, maxit, tol):
     return mu, dev, iters, failed
 
 
-@njit(cache=False)
+@njit(cache=True)
 def leven_null_constants(y, offset, disp, w):
     """get_leven_start (use_null): log(sum_exprs/sum_weight) per gene."""
     ntag, nlib = y.shape
@@ -329,7 +329,7 @@ def leven_null_constants(y, offset, disp, w):
 
 # ---------------------------------------------------------------------------
 # compute_apl.c with LAPACK dsytf2 (Bunch-Kaufman, UPLO='U')
-@njit(cache=False)
+@njit(cache=True)
 def _idamax(vals):
     best = 0
     bmax = -1.0
@@ -341,7 +341,7 @@ def _idamax(vals):
     return best
 
 
-@njit(cache=False)
+@njit(cache=True)
 def dsytf2_upper(a, n):
     """LAPACK DSYTF2 with UPLO='U' (unblocked Bunch-Kaufman, used by DSYTRF for n <= 64).
 
@@ -425,7 +425,7 @@ def dsytf2_upper(a, n):
     return info
 
 
-@njit(cache=False)
+@njit(cache=True)
 def adj_profile_ll_rows(y, mu, disp, w, design, do_adjust):
     """compute_adj_profile_ll. Returns the per-gene adjusted profile log-likelihood
     and an LDL failure flag (DSYTRF info < 0 cannot occur here)."""
@@ -477,7 +477,7 @@ def adj_profile_ll_rows(y, mu, disp, w, design, do_adjust):
 
 # ---------------------------------------------------------------------------
 # LINPACK dqrdc2 / dqrsl (R src/appl), as called by edgeR qr_hat (ql_glm.c)
-@njit(cache=False)
+@njit(cache=True)
 def _dnrm2(x):
     """Scaled two-norm as in reference BLAS DNRM2."""
     scale = 0.0
@@ -493,7 +493,7 @@ def _dnrm2(x):
     return scale * math.sqrt(ssq)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def dqrdc2(x, tol):
     """LINPACK dqrdc2 (R's limited-pivoting Householder QR). ``x`` (n, p) is
     overwritten. Returns (rank k, qraux, jpvt (0-based))."""
@@ -566,7 +566,7 @@ def dqrdc2(x, tol):
     return k, qraux, jpvt
 
 
-@njit(cache=False)
+@njit(cache=True)
 def qr_hat(x, tol=1e-7):
     """qr_hat (ql_glm.c): diagonal of the hat matrix from dqrdc2 + dqrqy.
 
@@ -600,7 +600,7 @@ def qr_hat(x, tol=1e-7):
 
 # ---------------------------------------------------------------------------
 # ql_glm.c: QL adjustment (negative binomial family)
-@njit(cache=False)
+@njit(cache=True)
 def adjust_vec_rows(y, mu, design, disp, prior, w):
     """compute_adjust_vec (ql_adjust_vec, QL_NB). Returns (df, deviance, s2)."""
     ntag, nlib = y.shape
@@ -719,7 +719,7 @@ def brent_fmin(ax, bx, f, tol):
 # glm.c: one-group / one-way fits from starting coefficients (fit_glm_oneway
 # with coef_start, as used by adjustedProfileLik(start=) in estimateDisp and
 # by glmFit(start=) in the Poisson bound of glmQLFTest)
-@njit(cache=False)
+@njit(cache=True)
 def glm_one_group_vec_start(y, offset, disp, w, maxit, tol, cur_beta):
     """glm_one_group_vec with a non-NA start ``cur_beta``. Returns (beta, converged).
 
@@ -749,7 +749,7 @@ def glm_one_group_vec_start(y, offset, disp, w, maxit, tol, cur_beta):
     return cur_beta, False
 
 
-@njit(cache=False)
+@njit(cache=True)
 def group_start(coef_start, designunique):
     """fit_glm_oneway step 2: coef_start %*% t(designunique), summed over coefficients in order."""
     ntag, ncoef = coef_start.shape
@@ -764,7 +764,7 @@ def group_start(coef_start, designunique):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def fit_one_way_rows_start(y, offset, disp, w, group, ngroups, maxit, tol, start):
     """fit_one_way_rows with group starting values ``start`` (genes, groups)."""
     ntag, nlib = y.shape
@@ -792,7 +792,7 @@ def fit_one_way_rows_start(y, offset, disp, w, group, ngroups, maxit, tol, start
 
 # ---------------------------------------------------------------------------
 # glm.c: check_poi_bound
-@njit(cache=False)
+@njit(cache=True)
 def check_poi_bound(mu, disp, s2):
     """check_poi_bound: True for genes with s2 * (1 + disp * mu) < 1 in any library."""
     ntag, nlib = mu.shape

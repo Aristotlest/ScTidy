@@ -62,6 +62,16 @@ def check(wheel):
             problems.append(f'missing {required}')
     if not any(n.startswith('sctidy/_vendor/scrublet/_annoy/annoylib') and n.endswith('.so') for n in names):
         problems.append('compiled Annoy extension (annoylib*.so) missing')
+    # A distributed wheel must not be tied to the build machine's CPU (setup.py, SCTIDY_ANNOY_NATIVE).
+    build_record = 'sctidy/_vendor/scrublet/_annoy/annoy_build.json'
+    if build_record not in names:
+        problems.append(f'missing {build_record}')
+    else:
+        import json
+        with zipfile.ZipFile(wheel) as archive:
+            variant = json.loads(archive.read(build_record)).get('variant')
+        if variant != 'portable':
+            problems.append(f'Scrublet Annoy build variant is {variant!r}, expected portable')
     summary = dict(files=len(names), python_modules=len(shipped_modules),
                    license_files=len(licence_files), core_requires=len(core), extras=sorted(extras))
     return problems, summary

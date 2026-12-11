@@ -14,6 +14,7 @@ from scipy.stats import kendalltau, spearmanr
 from sctidy._monocle2_ext_common import (EXTENSION_NOTE, check_fraction, check_int, check_n_jobs,
                                          check_nonnegative, check_trajectory, parallel_map)
 from sctidy._boundary import sctidy_io
+from sctidy._threads import single_threaded
 
 _RESERVED_KWARGS = {'ordering_genes', 'gene_ids', 'cell_ids', 'root_cell', 'root_state',
                     'reverse', 'random_seed'}
@@ -69,6 +70,7 @@ def _one_run(task):
 
 
 @sctidy_io
+@single_threaded
 def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_ids=None, cell_ids=None,
                                          n_resamples=20, cell_fraction=0.8, gene_fraction=1.0,
                                          vary_ddrtree_seed=True, random_seed=0, trajectory_kwargs=None,
@@ -97,7 +99,7 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
     branch-point count, DDRTree convergence), ``pseudotime_samples`` (cells x
     runs, NaN where not drawn or failed), ``summary``, ``parameters`` and
     ``diagnostics``. Failed resamples are reported with their reason; at least
-    one must succeed. Results do not depend on ``n_jobs``.
+    one must succeed.
 
     Parameters
     ----------
@@ -136,7 +138,8 @@ def assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_id
         Cells drawn fewer times are flagged ``insufficient_inclusions`` (integer in [1,
         ``n_resamples``]).
     n_jobs : default 1
-        Worker processes (integer from 1 to the visible CPU count).
+        Only 1 in this release (single-threaded, see docs/DESIGN.md "Threading"); other values
+        raise ``ValueError``.
 
     Returns
     -------

@@ -49,7 +49,7 @@ import numpy as np
 __all__ = ["binomial_null_deviance", "binomial_deviance", "irls_wls_binomial"]
 
 
-@numba.njit(cache=False)
+@numba.njit(cache=True)
 def binomial_null_deviance(y, w, intercept, pmin):
     """Deviance of the null model (intercept-only, or p = 0.5 without intercept)."""
     n = y.shape[0]
@@ -74,7 +74,7 @@ def binomial_null_deviance(y, w, intercept, pmin):
     return -2.0 * s
 
 
-@numba.njit(cache=False)
+@numba.njit(cache=True)
 def binomial_deviance(y, w, prob, pmin):
     """Binomial deviance for binary y with probabilities clipped to [pmin, 1-pmin]."""
     n = y.shape[0]
@@ -93,7 +93,7 @@ def binomial_deviance(y, w, prob, pmin):
     return -2.0 * s
 
 
-@numba.njit(cache=False)
+@numba.njit(cache=True)
 def _linear_predictor(x, beta, b0, exmx, eta):
     n, p = x.shape
     for i in range(n):
@@ -107,7 +107,7 @@ def _linear_predictor(x, beta, b0, exmx, eta):
         eta[i] = e
 
 
-@numba.njit(cache=False)
+@numba.njit(cache=True)
 def irls_wls_binomial(x, y, w, alpha, lam, penalty, cl_lower, cl_upper, intr,
                       thresh, max_irls, max_cd, exmx, pmin,
                       beta_init, intercept_init):

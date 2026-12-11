@@ -114,7 +114,7 @@ def label_medians(get_block, label_index, n_labels, n_genes, budget):
     return medians
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _scaled_ranks_into(values, out):
     """singlepp scaled_ranks_dense on one vector; returns has_nonzero."""
     n = values.shape[0]
@@ -147,7 +147,7 @@ def _scaled_ranks_into(values, out):
     return True
 
 
-@njit(cache=False)
+@njit(cache=True)
 def scaled_ranks_rows(x):
     """Scaled ranks of every row of a dense 2-D array."""
     out = np.empty_like(x)
@@ -156,7 +156,7 @@ def scaled_ranks_rows(x):
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def scaled_ranks_rows_subset(x, rows, cols):
     """Scaled ranks of ``x[rows][:, cols]`` (columns in the given order)."""
     m = cols.shape[0]
@@ -181,13 +181,13 @@ def quantile_details(num, quantile):
     return int(num_m1), False, 0.0
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _l2_to_corr(l2):
     v = 1.0 - 2.0 * l2
     return max(-1.0, min(1.0, v))
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _score_from_l2(l2, right_index, find_left, right_prop):
     """singlepp l2_to_score: interpolated order statistic of correlations."""
     s = np.sort(l2)
@@ -198,7 +198,7 @@ def _score_from_l2(l2, right_index, find_left, right_prop):
     return left + (right - left) * right_prop
 
 
-@njit(cache=False)
+@njit(cache=True)
 def initial_scores(query, ref, label_starts, label_order, right_index, find_left, right_prop):
     """All-label scores: query x labels.
 
@@ -227,7 +227,7 @@ def initial_scores(query, ref, label_starts, label_order, right_index, find_left
     return out
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _tune_label_score(qscaled, refscaled, right_index, find_left, right_prop):
     """scaled_ranks_dense_l2 over one label's cells: sum_d (r_d - q_d)^2."""
     n = refscaled.shape[0]
@@ -354,7 +354,7 @@ class FineTuner:
         return best, delta
 
 
-@njit(cache=False)
+@njit(cache=True)
 def aggregate_sums(x, groups, n_groups):
     """scran_aggregate sums: per group, add cells in cell order (gene-wise)."""
     out = np.zeros((n_groups, x.shape[1]), dtype=np.float64)

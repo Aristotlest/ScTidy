@@ -21,6 +21,7 @@ PACKAGE = ROOT / 'sctidy'
 CONFIG = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))
 # Build products that setuptools generates or that are never shipped as data.
 GENERATED_SUFFIXES = ('.pyc', '.so', '.pyd')
+GENERATED_NAMES = ('annoy_build.json',)   # written by setup.py build_ext beside the extension
 
 
 def _python_dirs():
@@ -70,7 +71,7 @@ class DataFilesTest(unittest.TestCase):
         uncovered = []
         for path in PACKAGE.rglob('*'):
             if (not path.is_file() or '__pycache__' in path.parts or path.suffix == '.py'
-                    or path.name.endswith(GENERATED_SUFFIXES)):
+                    or path.name.endswith(GENERATED_SUFFIXES) or path.name in GENERATED_NAMES):
                 continue
             covered = False
             for package, patterns in self.package_data.items():

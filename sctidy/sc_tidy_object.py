@@ -189,7 +189,11 @@ class sctidy_object:
         Native in-memory ``anndata.AnnData``.
     copy : default False
         Bool; ``True`` wraps a copy (including copied obs/var metadata) instead of the given
-        object.
+        object. With ``False`` and an AnnData the caller still holds (``sctidy_object(adata)``),
+        its matrices are not shared read-only with later results: the first non-inplace step copies
+        them, so an edit made later through that handle cannot reach a result. An AnnData passed
+        directly (``sctidy_object(sc.read_h5ad(path))``) and objects returned by scTidy share
+        unchanged matrices as usual.
     validate : default 'basic'
         ``'basic'`` (structural validation plus ``validate(strict=False)``), ``'strict'``
         (``validate(strict=True)``) or ``False`` (structural validation only).
@@ -200,7 +204,12 @@ class sctidy_object:
     >>> obj = sctidy_object(adata, validate='strict')
     """
     def __init__(self, adata, *, copy=False, validate='basic'):
-        if isinstance(adata, sctidy_object): adata = adata._adata   # re-wrapping shares the same AnnData
+        refs = sys.getrefcount(adata)    # first: no extra local references yet
+        raw = vars(adata).get('_raw') if isinstance(adata, ad.AnnData) else None
+        held = refs - (getattr(raw, '_adata', None) is adata) > _TEMPORARY_REFS   # Raw refers back
+        del raw
+        wrapped = isinstance(adata, sctidy_object)
+        if wrapped: adata = adata._adata   # re-wrapping shares the same AnnData
         if not isinstance(adata, ad.AnnData): raise TypeError('expected native AnnData or sctidy_object')
         if adata.isbacked: raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
         if not isinstance(copy, bool): raise TypeError('copy must be bool')
@@ -210,6 +219,8 @@ class sctidy_object:
         if copy:
             self._adata.obs = _copy_metadata(self._adata.obs); self._adata.var = _copy_metadata(self._adata.var)
         if validate is not False: self.validate(strict=validate == 'strict')
+        if not copy and not wrapped and held and _external_caller():
+            _native.adopt(self._adata)    # the caller still holds ``adata``: never alias its matrices
 
     @property
     def adata(self):
@@ -218,7 +229,9 @@ class sctidy_object:
         Accessed from user code, its matrices are writable and edits stay in this object; a
         matrix still shared with another scTidy object is copied first. The next scTidy step
         records such edits as an ``untracked_modification`` history step (``native()`` records
-        the function and its parameters instead).
+        the function and its parameters instead). An inplace step that replaces the wrapped
+        AnnData (``native(..., inplace=True)`` with a function returning a new AnnData) leaves
+        earlier handles on the old one.
         """
         if _external_caller():
             _native.expose(self._adata)
@@ -228,12 +241,22 @@ class sctidy_object:
         """Class name, ``'sctidy_object'`` (read only); see also ``shape``."""
         return type(self).__name__
     @property
-    def meta(self): return self._adata.obs
+    def meta(self):
+        """Cell metadata ``adata.obs`` (the native DataFrame; edits are recorded like ``obj.obs``)."""
+        if _external_caller():
+            _native.expose(self._adata, False)
+        return self._adata.obs
     @property
-    def features(self): return self._adata.var
+    def features(self):
+        """Feature metadata ``adata.var`` (the native DataFrame; edits are recorded like ``obj.var``)."""
+        if _external_caller():
+            _native.expose(self._adata, False)
+        return self._adata.var
     @property
     def metadata(self):
         """Alias of ``meta`` (cell metadata, like Seurat ``obj@meta.data``)."""
+        if _external_caller():
+            _native.expose(self._adata, False)
         return self._adata.obs
 
     def __getitem__(self, column):
@@ -773,7 +796,10 @@ class sctidy_object:
             Further positional arguments for ``function``.
         inplace : default False
             Bool; ``True`` runs on the wrapped AnnData and returns this object; ``False`` runs on a
-            copy (the matrices are duplicated for the call) and returns a new object.
+            copy (the matrices are duplicated for the call) and returns a new object. With
+            ``True``, a function that returns a new AnnData (``copy=True``, a subset) replaces the
+            wrapped AnnData: a handle taken earlier with ``obj.adata`` then refers to the old data,
+            so take ``obj.adata`` again. A returned view is copied into an actual AnnData.
         **kwargs
             Keyword arguments for ``function``.
 
@@ -7207,6 +7233,25 @@ class sctidy_object:
 _ANNDATA_SETTABLE = ('X', 'obs', 'var', 'layers', 'obsm', 'varm', 'obsp', 'varp', 'uns', 'raw',
                      'obs_names', 'var_names')
 _ANNDATA_READ_ONLY = ('n_obs', 'n_vars', 'shape', 'is_view')
+
+
+def _temporary_refs():
+    """Reference count, at the start of ``sctidy_object.__init__``, of an argument nobody else holds.
+
+    ``sctidy_object(sc.read_h5ad(path))`` passes a temporary the caller cannot write through
+    later; ``sctidy_object(adata)`` passes one the caller still holds (a higher count). A
+    probe class with the same signature calibrates the count for this interpreter; if a held
+    argument cannot be told apart, every argument counts as held (copies instead of shares).
+    """
+    class _Probe:
+        def __init__(self, adata, *, copy=False, validate='basic'):
+            self.count = sys.getrefcount(adata)
+    temporary = _Probe(object()).count
+    held = object()
+    return temporary if _Probe(held).count > temporary else -1
+
+
+_TEMPORARY_REFS = _temporary_refs()
 
 
 def _external_caller():

@@ -261,3 +261,22 @@ def test_highs_separation_still_certified_under_single_thread():
     run = subprocess.run([sys.executable, '-B', '-c', _HIGHS_UNDER_SINGLE_THREAD], cwd=here.parent, env=env,
                          capture_output=True, text=True, timeout=300)
     assert run.returncode == 0, run.stderr[-2000:]
+
+
+def test_public_functions_with_worker_parameters_are_single_threaded():
+    # AST scan: every public module-level function with an ``n_jobs`` parameter is wrapped,
+    # so its worker parameter cannot start a parallel pool outside the single-thread scope.
+    import ast
+    root = Path(__file__).resolve().parents[1] / 'sctidy'
+    missing = []
+    for path in sorted(root.glob('*.py')):
+        if path.name.startswith('_'):
+            continue
+        for node in ast.parse(path.read_text(encoding='utf-8')).body:
+            if not isinstance(node, ast.FunctionDef) or node.name.startswith('_'):
+                continue
+            names = {a.arg for a in node.args.args + node.args.kwonlyargs}
+            decorators = {ast.unparse(d).split('(')[0].split('.')[-1] for d in node.decorator_list}
+            if 'n_jobs' in names and 'single_threaded' not in decorators:
+                missing.append(f'{path.stem}.{node.name}')
+    assert not missing, missing

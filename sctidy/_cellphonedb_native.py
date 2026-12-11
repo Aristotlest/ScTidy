@@ -149,7 +149,7 @@ def map_complex_to_protein_row_ids(complex_composition, counts):
 
 # --- analysis helpers -----------------------------------------------------------
 
-@njit(cache=False)
+@njit(cache=True)
 def _group_sum_f32(values, codes, n_groups):
     n_rows, n_cols = values.shape
     sums = np.zeros((n_rows, n_groups), dtype=np.float32)

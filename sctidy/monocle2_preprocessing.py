@@ -18,8 +18,8 @@ def _ids(values, name):
     if values is None or isinstance(values, (str, bytes)):
         raise ValueError(f'{name} requires explicit unique string IDs')
     idx = pd.Index(values)
-    if not idx.is_unique or idx.hasnans or any(not isinstance(x, str) or not x for x in idx):
-        raise ValueError(f'{name} requires unique nonempty string IDs')
+    if not idx.is_unique or idx.hasnans or any(not isinstance(x, str) or not x.strip() for x in idx):
+        raise ValueError(f'{name} requires unique non-blank string IDs')
     return idx
 
 

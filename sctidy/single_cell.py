@@ -137,6 +137,28 @@ def _readonly_alias(value):
     return None
 
 
+# uns arrays at least this large (e.g. spatial images) are shared read-only; smaller ones are copied.
+_UNS_SHARE_BYTES = 1 << 20
+
+
+def _uns_copy(uns, share):
+    """``deepcopy(uns)``; with ``share``, large numeric NumPy arrays in nested dicts are read-only aliases."""
+    from copy import deepcopy
+    memo = {}
+
+    def walk(mapping):
+        for value in mapping.values():
+            if isinstance(value, Mapping):
+                walk(value)
+            elif (type(value) is np.ndarray and value.dtype != object
+                  and value.nbytes >= _UNS_SHARE_BYTES):
+                memo[id(value)] = _readonly_alias(value)
+
+    if share:
+        walk(uns)
+    return deepcopy(uns, memo)
+
+
 def _shared_copy(adata):
     """New AnnData that shares the matrices of ``adata`` read-only (slot-level sharing).
 
@@ -144,17 +166,18 @@ def _shared_copy(adata):
     aliases of the input's; a function then replaces whole slots instead of copying every
     matrix. Everything else is copied as ``AnnData.copy`` copies it: obs, var, raw.var and
     other slot values (e.g. DataFrame obsm entries) with ``.copy()``, uns with
-    ``deepcopy``. A view (whose arrays are subsets) is copied in full. An AnnData handed to user
-    code (``sctidy_object.adata``, see ``sctidy._native``) has every slot copied instead, since the
-    user can still write through it. The native-edit baseline is not carried over.
+    ``deepcopy``, except numeric arrays of at least 1 MiB in nested uns dicts (e.g. spatial
+    images), which are read-only aliases as well. A view (whose arrays are subsets) is copied in full. An AnnData handed to user
+    code (``sctidy_object.adata``, see ``sctidy._native``) or wrapped from the user's own AnnData
+    (``sctidy_object(adata)``) has every slot copied instead, since the user can still write
+    through it. The native-edit baseline is not carried over.
     """
-    from sctidy._native import is_exposed, strip
+    from sctidy._native import is_external, strip
     if adata.is_view:
         result = adata.copy()
         strip(result)
         return result
-    from copy import deepcopy
-    exposed = is_exposed(adata)
+    exposed = is_external(adata)
 
     def share(value):
         alias = None if exposed else _readonly_alias(value)
@@ -165,7 +188,7 @@ def _shared_copy(adata):
 
     result = ad.AnnData(
         X=None if adata.X is None else share(adata.X), obs=adata.obs.copy(), var=adata.var.copy(),
-        uns=deepcopy(adata.uns), obsm=slots(adata.obsm), varm=slots(adata.varm),
+        uns=_uns_copy(adata.uns, not exposed), obsm=slots(adata.obsm), varm=slots(adata.varm),
         obsp=slots(adata.obsp), varp=slots(adata.varp), layers=slots(adata.layers))
     if adata.raw is not None:
         raw = adata.raw

@@ -108,7 +108,7 @@ def resid_df(zero, design):
 
 # ---------------------------------------------------------------------------
 # interpolator.c / spline.f
-@njit(cache=False)
+@njit(cache=True)
 def _fmm_spline(n, x, y, b, c, d):
     """spline.f (Forsythe, Malcolm and Moler), 0-based."""
     nm1 = n - 1
@@ -155,7 +155,7 @@ def _fmm_spline(n, x, y, b, c, d):
     d[n - 1] = d[n - 2]
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _find_max(npts, x, y, b, c, d):
     """find_max (interpolator.c)."""
     maxed = -1.0
@@ -195,7 +195,7 @@ def _find_max(npts, x, y, b, c, d):
     return x_max
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _max_interpolant(spts, ll):
     ntag, npts = ll.shape
     out = np.empty(ntag)
@@ -224,7 +224,7 @@ def maximize_interpolant(x, y):
 
 # ---------------------------------------------------------------------------
 # locfit_lite.c (degree 0)
-@njit(cache=False)
+@njit(cache=True)
 def _rsort_with_index(x, indx):
     """R rsort_with_index (shell sort, increments h = 3h + 1)."""
     n = x.shape[0]
@@ -245,7 +245,7 @@ def _rsort_with_index(x, indx):
         h //= 3
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _tricube(d, h):
     if h == 0:
         return 1.0 if d == 0 else 0.0
@@ -256,7 +256,7 @@ def _tricube(d, h):
     return u * u * u
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _bandwidth(xs, n, k, t):
     """bandwidth (locfit_lite.c). Returns (h, lo, len)."""
     h = 0.0
@@ -297,7 +297,7 @@ def _bandwidth(xs, n, k, t):
     return h, lft, rgt - lft + 1
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _local_kernel0(xs, ws, lo, m, t, h, ker, koff):
     """local_kernel with deg = 0 (p = 1): dsyev of a 1 x 1 matrix returns the
     matrix itself with eigenvector 1. Returns 1, or 0 for an empty window."""
@@ -325,7 +325,7 @@ def _local_kernel0(xs, ws, lo, m, t, h, ker, koff):
     return 1
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _smooth_setup0(x, w, alpha):
     """smooth_setup with deg = 0. Returns (status, ord, xs, vx, pa, pb, lo,
     len, koff, ker, leaf, nv, nleaf, nfill); status 0 OK, 1 too many
@@ -423,7 +423,7 @@ def _smooth_setup0(x, w, alpha):
     return status, order, xs, vx, pa, pb, lo, ln, koff, ker, leaf, nv, nleaf, nfill
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _smooth_columns0(y, order, xs, vx, pa, pb, lo, ln, koff, ker, leaf, nv, nleaf):
     """smooth_column (deg = 0) for every column of ``y`` (n, ncol)."""
     n, ncol = y.shape

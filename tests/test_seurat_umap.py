@@ -157,3 +157,20 @@ def test_object_and_dict_methods_rerun_only_the_umap():
         sctidy_dict(ok=adata(x), bad='path.h5ad').run_seurat_umap(dims=10)
     with pytest.raises(ValueError, match='at least one sample'):
         sctidy_dict().run_seurat_umap()
+
+
+def test_dict_inplace_is_all_or_nothing():
+    # A sample that fails leaves every sample of the dict unchanged.
+    from sctidy.sc_tidy_dict import sctidy_dict
+    from sctidy.sc_tidy_object import sctidy_object
+    x, _ = embedding(n_per=40)
+    good, bad = sctidy_object(adata(x[:80])), sctidy_object(adata(x[80:, :5]))   # 5 < dims=10
+    samples = sctidy_dict(good=good, bad=bad)
+    with pytest.raises(ValueError):
+        samples.run_seurat_umap(dims=10, inplace=True)
+    assert samples['good'] is good and 'X_umap' not in good.obsm and 'X_umap' not in bad.obsm
+    samples = sctidy_dict(s1=sctidy_object(adata(x[:80])), s2=sctidy_object(adata(x[80:])))
+    pca = samples['s1'].obsm['X_pca'].copy()
+    assert samples.run_seurat_umap(dims=10, inplace=True) is samples
+    assert all('X_umap' in v.obsm for v in samples.values())
+    np.testing.assert_array_equal(samples['s1'].obsm['X_pca'], pca)

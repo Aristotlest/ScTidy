@@ -38,13 +38,17 @@ This release runs single-threaded. Each public function and each computing `scti
 
 The caller's settings are restored when the call returns or raises. Nested calls do not re-apply or restore limits; only the outermost call does. The tidy verbs (`verbs`, `_tidy_frame`, `tidy_table`), the pipeline compiler and simple accessors are not wrapped because they do no numerical work and must stay importable without scipy.
 
-Worker parameters that already existed (now all named `n_jobs` after naming batch 4; formerly also `num_workers`/`threads`, in scDblFinder, velocity, CellRank, UCell, pySCENIC GRN/AUCell/cisTarget, CellPhoneDB, preranked GSEA and GSVA) keep their default of 1 and reject any other value with `ValueError`. Third-party calls that take a worker or thread argument receive 1 explicitly. Default-path numerical results are the same as before.
+Worker parameters that already existed (now all named `n_jobs` after naming batch 4; formerly also `num_workers`/`threads`, in scDblFinder, velocity, CellRank, UCell, pySCENIC GRN/AUCell/cisTarget, CellPhoneDB, preranked GSEA, GSVA and the Monocle 2 extensions (multi-branch-point BEAM, trajectory stability; parallel in 0.5.0, single-threaded since 0.5.1)) keep their default of 1 and reject any other value with `ValueError`. A test checks that every public function with an `n_jobs` parameter is wrapped in the single-thread scope. Third-party calls that take a worker or thread argument receive 1 explicitly. Default-path numerical results are the same as before.
 
 `scipy.optimize.linprog(method='highs')` is called without a `threads` option. HiGHS fixes its thread configuration at the first LP call in a process, and passing a thread option later can make subsequent solves fail; the separation checks in the Monocle 2 and glmGamPoi-style models therefore rely on the solver default, and a regression test runs the first LP inside the single-thread scope.
 
 External vendor executables (Cell Ranger, STAR, Space Ranger, SAW) run as separate processes and keep their own core settings (`--localcores`, `--runThreadN`, `--threads-num`), resolved by `resolve_fastq_resources`; see [FASTQ_RESOURCES.md](FASTQ_RESOURCES.md).
 
-Parallel execution is planned for a later release. Internal parallel paths (joblib in the GRN and CellPhoneDB ports, the vendored pyUCell chunk executor) are kept but are not reachable from the public API in this release.
+Parallel execution is planned for a later release. Internal parallel paths (joblib in the GRN and CellPhoneDB ports and the Monocle 2 extensions, the vendored pyUCell chunk executor) are kept but are not reachable from the public API in this release.
+
+## Numba kernels
+
+Module-level numba kernels that use only Python and NumPy are compiled with `cache=True` (fGSEA, SingleR, knncolle KMKNN neighbour search, Seurat Louvain, R k-means, glmnet IRLS, scran markers, CellPhoneDB, edgeR): the first call in a new process loads the machine code from numba's cache instead of recompiling. Kernels built in factories or bound to C functions through ctypes (DESeq2, glmGamPoi-style overdispersion, R nmath RNG) cannot be cached by numba and are compiled once per process. Numba invalidates a cache entry when the file that defines the kernel changes, not when a kernel it calls from another file changes (e.g. edgeR `_kernels` calls `_ql_weights`): after editing a kernel, remove the `__pycache__/*.nbi`/`*.nbc` files or set `NUMBA_CACHE_DIR` to a new directory. Installed releases are not affected (every file is new).
 
 ## Data contracts that must not be broken
 

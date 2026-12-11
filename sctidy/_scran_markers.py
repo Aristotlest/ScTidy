@@ -3,7 +3,7 @@ import numpy as np
 from numba import njit
 
 
-@njit(cache=False)
+@njit(cache=True)
 def group_stats_and_auc(indptr, indices, data, codes, ncells, left, right):
     """Per gene (CSC column over cells): group sums, centred variances,
     detected counts and pairwise Mann-Whitney U (left > right, ties 0.5).

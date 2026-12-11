@@ -90,7 +90,7 @@
   ],
   "license_sha256": "542d94ae09d6d98b9aec48152a2189069b9b03ee4c7ef6206b82bccacb287417",
   "embedded_files": {
-    "_vendor/scrublet/NOTICE": "0fac48406b171b77191747ec661a82a63a1b8c0d2bd2fc5b1b6c18b36ec5f01b",
+    "_vendor/scrublet/NOTICE": "4ee411acc7a1137f226709638d6b26f3fe5d20e122a411ced7041f5cbd04d0e1",
     "_vendor/scrublet/__init__.py": "5c84e6d7920e8778e263618f157fe7cedcbcb14cd433c3c340dc97ec4b52b967",
     "_vendor/scrublet/LICENSE": "542d94ae09d6d98b9aec48152a2189069b9b03ee4c7ef6206b82bccacb287417",
     "_vendor/scrublet/scrublet.py": "77e64720f33ef3e682779b1ee7d23e675572259c50acb1e94a3ce60d506dda8c",

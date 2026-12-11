@@ -266,6 +266,7 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
                ('numpy', 'scipy', 'pandas', 'anndata', 'scikit-learn')},
             threshold_minimum='scikit-image 0.26.0 threshold_minimum (vendored)'),
         backend_implementation='sctidy._vendor.scrublet.Scrublet',
+        annoy_build=_annoy_build(),
         seed_derivation='SeedSequence([seed, *little-endian uint32 SHA256(type-prefix:label)]).generate_state(1)[0] % 2**31 (Annoy signed int32)',
         rng_policy='upstream legacy NumPy RNG state saved/restored under process-local lock',
         libraries=reports, cells=cells, audit_scope='all_scoring_input_cells',
@@ -290,6 +291,24 @@ def run_scrublet(data, *, source, library_column, n_prin_comps=30,
     return data if inplace else sctidy_object(target, validate=False) if wrapper else target
 
 
+
+
+def _annoy_build():
+    """Variant and flags of the built Scrublet Annoy extension (``annoy_build.json`` from setup.py).
+
+    Annoy's approximate neighbours depend on the instruction set it was compiled for
+    (scalar, AVX or AVX-512 distance sums), so the audit records the build:
+    ``variant`` is ``portable`` (default), ``native`` (``SCTIDY_ANNOY_NATIVE=1``),
+    ``custom`` (``ANNOY_COMPILER_ARGS``) or ``unknown`` (no record, e.g. an older build).
+    """
+    from importlib import resources
+    try:
+        text = resources.files('sctidy._vendor.scrublet._annoy').joinpath('annoy_build.json').read_text(encoding='utf-8')
+        record = json.loads(text)
+    except (FileNotFoundError, ValueError):
+        return {'variant': 'unknown'}
+    return {'variant': str(record.get('variant', 'unknown')),
+            'compile_args': [str(x) for x in record.get('compile_args', [])]}
 
 
 @sctidy_io
