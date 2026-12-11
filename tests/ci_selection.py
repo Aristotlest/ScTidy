@@ -121,6 +121,7 @@ CI_TEST_FILES = [
     'tests/test_monocle3_core.py',
     'tests/test_monocle3_model_extensions.py',
     'tests/test_monocle_trajectory_plotting.py',
+    'tests/test_native_adata.py',
     'tests/test_notebook_layout.py',
     'tests/test_numba_sum_isolation.py',
     'tests/test_object_chaining.py',

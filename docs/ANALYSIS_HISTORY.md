@@ -164,10 +164,93 @@ session log instead. Exactly one of the two sources must be given.
   study-specific design details (samples, replicates, analyst-chosen
   thresholds) that a call log cannot capture.
 
+## Native AnnData/Scanpy work
+
+`obj.adata` is the wrapped AnnData itself. Code can use it with AnnData or
+Scanpy directly, keep the edits in `obj`, and continue with scTidy:
+
+```python
+import scanpy as sc
+a = obj.adata
+sc.pp.scale(a, max_value=10)          # edits obj in place
+sc.pp.pca(a, n_comps=30)
+obj = obj.build_neighbors(reduction='pca', dims=30)   # continues from the edited data
+```
+
+- Writable matrices: accessed from code outside the `sctidy` package,
+  `obj.adata` and the matrix properties `obj.X`, `obj.layers`, `obj.obsm`,
+  `obj.varm`, `obj.obsp`, `obj.varp` and `obj.raw` make the object's matrices
+  writable. A read-only matrix shared with an earlier result (slot-level
+  sharing, see API_PARAMETER_DECISIONS.md) is made writable without a copy
+  when no other object still holds it, and is copied otherwise, so an edit
+  never reaches another object. Later results made from this object copy its
+  matrices instead of sharing them, because the user may still write through
+  `a`. Access from inside scTidy does none of this.
+- Detected edits: the same access stores a fingerprint of the data in
+  `uns['sctidy']['native_baseline']` (JSON: shapes, cell and feature names,
+  Adler-32 checksums of every matrix, hashes of the obs/var columns and of the
+  top-level `uns` entries). `obj.obs`, `obj.var` and `obj.uns` store it
+  without unsharing matrices. The next scTidy call on the object (and
+  `write_h5ad`, the metadata verbs, `obj.native`) compares the data with the
+  fingerprint and records any difference as one history step
+  `untracked_modification` before its own step. The step is stored in the
+  call's result (in the object itself only for an in-place call), so a
+  non-inplace call leaves its input unchanged; `get_history` and
+  `methods_text` show such a pending step without writing it, and
+  `write_h5ad` stores it in the file only. Views and backed objects get no
+  fingerprint (writing `uns` would turn a view into a copy). The step's
+  `params` lists the changes (`X changed`, `obsm['X_pca'] added`,
+  `obs column 'leiden' added`, `shape 300×80 -> 250×80`, ...) and the
+  parameter blocks that Scanpy wrote to `uns` since the fingerprint.
+- Scanpy parameters: blocks such as `uns['pca']['params']`,
+  `uns['neighbors']['params']`, `uns['leiden']['params']`,
+  `uns['umap']['params']`, `uns['rank_genes_groups']['params']`,
+  `uns['log1p']` and `uns['hvg']` are named after their Scanpy function and
+  checked against the data: the PCA width and the restriction of the loadings
+  to `mask_var`; the neighbour graphs, `use_rep`/`n_pcs` and the number of
+  stored neighbours per cell (`n_neighbors - 1`); the cluster column; the
+  embedding; the `groupby` column and tested groups. Each block is marked
+  consistent, inconsistent (with the reason) or not verifiable; parameters no
+  check covers (e.g. `resolution`, `random_state`) are listed as not
+  verifiable. The installed Scanpy version is reported as installed at
+  detection, not as the version that made the change.
+- Operations that store no parameters (`normalize_total`, `scale`,
+  `regress_out`, `combat`, `filter_cells`, ...) appear only through the
+  changed slots. Use `obj.native` to record them completely.
+- Re-wrapping keeps detection: `sctidy_object(sc.pp.scale(obj.adata, copy=True))`
+  carries the fingerprint in `uns`, and so does an `.h5ad` file written after
+  the access.
+- Steps made by scTidy itself are never reported: a result does not carry the
+  fingerprint of its input, and an in-place scTidy call takes a new one.
+
+`obj.native(function, *args, inplace=False, **kwargs)` records a native call
+instead:
+
+```python
+obj = obj.native(sc.pp.scale, max_value=10)
+obj = obj.native(sc.tl.umap, min_dist=0.3)
+```
+
+The function runs on a copy of the AnnData (the matrices are duplicated for
+the call) or, with `inplace=True`, on the wrapped AnnData. It may modify its
+input and return None or return an AnnData (`copy=True`); any other return
+value raises `TypeError`, and scTidy functions are rejected (they record
+themselves). The step stores the public name (`scanpy.pp.scale`), the
+explicitly passed parameters in `params`, every other parameter with a
+plain default in `defaults`, and the versions of scTidy, AnnData and the
+function's package. The Methods text names the function with all parameters,
+e.g. "The function scanpy.pp.scale (Scanpy 1.11.3) was applied through scTidy
+native() with max_value=10; the other parameters had their default values
+(mask_obs=None, obsm=None, zero_center=True)", and cites Scanpy.
+
 ## Limits
 
-- Only calls through public decorated entry points are recorded; direct calls
-  to Scanpy or edits of `adata` outside scTidy are not.
+- Only calls through public decorated entry points and `obj.native` are
+  recorded with their parameters. Edits through `obj.adata` are recorded as
+  `untracked_modification` steps (what changed, plus Scanpy parameter blocks);
+  edits of an AnnData that was never accessed through a `sctidy_object`, and
+  edits through `obj.meta`/`obj.features`, are not detected. Checksums detect
+  changes with very high probability, not with certainty.
 - The history describes how an object was produced; it does not prove that
   the object was not modified afterwards.
 - Objects produced by separate runs differ in their history (timestamps,

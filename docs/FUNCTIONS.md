@@ -1061,6 +1061,7 @@ Core methods:
 - `set_idents(column, *, levels=None, ordered=None, inplace=False)`: registers a categorical active identity column.
 - `set_default_source(source, *, inplace=False)`: registers `'X'`, `'raw'` or `'layer:<name>'` as the default expression source.
 - `get_history()`, `methods_text()`: recorded analysis history and Methods text (see `sctidy.history`).
+- `native(function, *args, inplace=False, **kwargs)`: runs an AnnData/Scanpy function and records its name and all parameters. Edits made directly through `obj.adata` stay in the object and are recorded at the next scTidy step as an `untracked_modification` step (see [ANALYSIS_HISTORY.md](ANALYSIS_HISTORY.md)).
 
 Analysis methods: each has the name of the function it delegates to, with the object as `data` (`obj.filter_qc(...)` is `filter_qc(obj, ...)`). The Seurat name of the corresponding R function is given in parentheses where it differs:
 - Input and QC: `check_sc_input`, `annotate_sc_features`, `calculate_qc`, `calculate_gene_qc`, `calculate_qc_metrics`, `preview_qc`, `filter_qc`, `flag_sc_qc`, `filter_flagged_cells`, `summarize_cell_retention`, `call_droplet_cells`, `run_scrublet`, `run_scdblfinder`, `remove_doublets`.
@@ -1538,6 +1539,29 @@ Independent deep copy (AnnData and metadata copied), as `sctidy_object(obj, copy
 
 ```python
 backup = obj.copy()
+```
+
+##### `sctidy_object.native`
+
+Runs an AnnData function (e.g. Scanpy) on this object and records it in the history.
+
+`function(adata, *args, **kwargs)` runs on a copy of the wrapped AnnData (or on the AnnData itself with `inplace=True`); a function that modifies its input in place and returns None (`sc.pp.scale`) and one that returns an AnnData (`copy=True`) both work. The history step stores the function's public name (`scanpy.pp.scale`), the explicit parameters, all other default parameter values and the package versions, and `methods_text()` describes it with every parameter. Prefer scTidy functions where they exist; they are rejected here because they record themselves.
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `function` | — | Callable whose first argument is an `AnnData`; not a scTidy function. |
+| `*args` | `()` | Further positional arguments for `function`. |
+| `inplace` | `False` | Bool; `True` runs on the wrapped AnnData and returns this object; `False` runs on a copy (the matrices are duplicated for the call) and returns a new object. |
+| `**kwargs` | `{}` | Keyword arguments for `function`. |
+
+**Returns:** `sctidy_object` (this object when `inplace=True`).
+
+**Example:**
+
+```python
+import scanpy as sc
+obj = obj.native(sc.pp.scale, max_value=10)
+obj = obj.native(sc.tl.umap, min_dist=0.3)
 ```
 
 ##### `sctidy_object.write_h5ad`
@@ -3778,7 +3802,7 @@ methods = obj.methods_text()
 sctidy_object.pipe(function, /, *args, **kwargs)
 ```
 
-`function(obj, *args, **kwargs)`: passes this object as the first argument of any function, so a chain can call a function that has no method form (a module function, Scanpy or your own code) and continue with the result. It returns exactly what `function` returns (a `sctidy_object` keeps the chain going; a table ends it). Nothing is recorded or converted by `pipe` itself: a scTidy function records its own history step and an `@name` in a verb condition resolves in the caller's scope, as with a direct call. Scanpy and other functions that check `isinstance(x, AnnData)` need `obj.adata` and return AnnData: wrap the step, e.g. `obj.pipe(lambda o: sctidy_object(sc.pp.pca(o.adata, copy=True)))`.
+`function(obj, *args, **kwargs)`: passes this object as the first argument of any function, so a chain can call a function that has no method form (a module function, Scanpy or your own code) and continue with the result. It returns exactly what `function` returns (a `sctidy_object` keeps the chain going; a table ends it). Nothing is recorded or converted by `pipe` itself: a scTidy function records its own history step and an `@name` in a verb condition resolves in the caller's scope, as with a direct call. Scanpy and other functions that check `isinstance(x, AnnData)` take `obj.adata`; `obj.native(sc.pp.pca, n_comps=30)` runs such a function and records it.
 
 | Parameter | Default | Description |
 | --- | --- | --- |

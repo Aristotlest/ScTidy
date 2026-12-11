@@ -127,26 +127,33 @@ def test_main_line_chain_shares_unchanged_slots_and_keeps_the_input():
     o5 = o4.build_neighbors(reduction='pca2', dims=5)
     o6 = o5.find_clusters(resolutions=[0.5])
     o7 = o6.run_seurat_umap(reduction='pca2', dims=5)
+    # Sharing is internal (``_adata``); ``obj.adata`` from user code unshares (tests/test_native_adata.py).
     for step in (o1, o2, o3, o4, o5, o6, o7):
-        assert np.shares_memory(step.adata.layers['counts'].data, a.layers['counts'].data)
-        assert not step.adata.layers['counts'].data.flags.writeable
-    assert np.shares_memory(o7.adata.layers['scaled'], o3.adata.layers['scaled'])
-    assert np.shares_memory(o7.adata.obsm['X_pca2'], o4.adata.obsm['X_pca2'])
+        assert np.shares_memory(step._adata.layers['counts'].data, a.layers['counts'].data)
+        assert not step._adata.layers['counts'].data.flags.writeable
+    assert np.shares_memory(o7._adata.layers['scaled'], o3._adata.layers['scaled'])
+    assert np.shares_memory(o7._adata.obsm['X_pca2'], o4._adata.obsm['X_pca2'])
     with pytest.raises(ValueError, match='read-only'):
-        o7.adata.layers['scaled'][0, 0] = 0.0
+        o7._adata.layers['scaled'][0, 0] = 0.0
     # The input object is unchanged and still writable.
     assert set(a.layers) == {'counts', 'dense'} and list(a.obsm) == ['X_pca', 'table']
     assert (a.layers['counts'] != before.layers['counts']).nnz == 0
     assert a.layers['counts'].data.flags.writeable
     pd.testing.assert_frame_equal(a.obs, before.obs)
     # obj.copy() is independent and writable.
-    value = o3.adata.layers['scaled'][0, 0]
+    value = o3._adata.layers['scaled'][0, 0]
     free = o7.copy()
     free.adata.layers['scaled'][0, 0] = value + 1.0
-    assert o3.adata.layers['scaled'][0, 0] == value == o7.adata.layers['scaled'][0, 0]
-
+    assert o3._adata.layers['scaled'][0, 0] == value == o7._adata.layers['scaled'][0, 0]
+    # A user-side edit of o7 through obj.adata never reaches o3 or o4.
+    o7.adata.layers['scaled'][0, 0] = value + 2.0
+    o7.adata.obsm['X_pca2'][0, 0] += 1.0
+    assert o3._adata.layers['scaled'][0, 0] == value
+    assert not np.shares_memory(o7._adata.obsm['X_pca2'], o4._adata.obsm['X_pca2'])
 
 def _assert_shared(result, a):
+    # internal storage: reading slots through the wrapper from user code unshares them
+    result = getattr(result, '_adata', result)
     mine = dict(_matrices(result))
     for name, theirs in _matrices(a):
         assert np.shares_memory(mine[name], theirs) and not mine[name].flags.writeable, name

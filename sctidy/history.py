@@ -92,13 +92,39 @@ def _leave_call():
     _local.depth -= 1
 
 
-def _record_call(function, args, kwargs, result):
-    """Record a successful outermost call; never raises, never alters ``result``."""
+def _native_pending(args, kwargs):
+    """``[(adata, entry)]``: native AnnData edits of the arguments since their baselines
+    (sctidy._native). Read before a call and stored with its recorded result; nothing is written."""
+    global _last_error
+    if not _enabled:
+        return []
+    try:
+        from sctidy import _native
+        types = _object_types()
+        seen, found = [], []
+        for value in (*args, *kwargs.values()):
+            adata = _adata_of(value, types)
+            if adata is not None and not any(adata is s for s in seen):
+                seen.append(adata)
+                entry = _native.detect(adata)
+                if entry is not None:
+                    found.append((adata, entry))
+        return found
+    except Exception as exc:  # history must never break an analysis call
+        _last_error = exc
+        return []
+
+
+def _record_call(function, args, kwargs, result, pending=()):
+    """Record a successful outermost call; never raises, never alters ``result``.
+
+    ``pending`` (``_native_pending`` before the call) is stored first in each result's history.
+    """
     global _last_error
     if not _enabled:
         return
     try:
-        _record(function, args, kwargs, result)
+        _record(function, args, kwargs, result, pending)
     except Exception as exc:  # history must never break an analysis call
         _last_error = exc
 
@@ -185,7 +211,7 @@ def _is_default(value, default):
     return False
 
 
-def _record(function, args, kwargs, result):
+def _record(function, args, kwargs, result, pending=()):
     global _session_counter
     signature = _signature(function)
     try:
@@ -265,12 +291,81 @@ def _record(function, args, kwargs, result):
     primary_adata = _adata_of(primary, types) if primary is not None else None
     if inplace is True and primary_adata is not None:
         add(primary_adata, True)
+    from sctidy import _native
     for adata, own in targets:
-        if own or primary_adata is None:
-            base = _history_of(adata)
+        source = adata if own or primary_adata is None else primary_adata
+        base, shared = _history_of(source), None if own else input_uns
+        untracked = next((e for a, e in pending if a is source), None)
+        if untracked is not None:  # native edits of the input made before this call
+            _write(adata, base, untracked, shared)
+            base, shared = _history_of(adata), None
+        _write(adata, base, entry, shared)
+        _native.after_record(adata, own)
+
+
+def _record_native(function, name, args, kwargs, source, result, base):
+    """Record ``sctidy_object.native(function, ...)``: ``function(source_copy, *args, **kwargs)``
+    gave ``result``, whose history is ``base`` plus this step. Explicit arguments go to
+    ``params``, the other defaults to ``defaults``."""
+    global _session_counter, _last_error
+    if not _enabled:
+        return
+    try:
+        params, defaults = {}, {}
+        try:
+            signature = inspect.signature(function)
+            bound = signature.bind(source, *args, **kwargs)
+        except (TypeError, ValueError):
+            signature = None
+        if signature is None:
+            if args:
+                params['args'] = _summarise(list(args))
+            params.update({str(k): _summarise(v) for k, v in kwargs.items()})
         else:
-            base = _history_of(primary_adata)
-        _write(adata, base, entry, shared=None if own else input_uns)
+            first = next(iter(signature.parameters))
+            for pname, parameter in signature.parameters.items():
+                if pname == first:
+                    continue
+                if parameter.kind is inspect.Parameter.VAR_KEYWORD:
+                    params.update({str(k): _summarise(v)
+                                   for k, v in bound.arguments.get(pname, {}).items()})
+                elif parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+                    if bound.arguments.get(pname):
+                        params[pname] = _summarise(list(bound.arguments[pname]))
+                elif pname in bound.arguments:
+                    params[pname] = _summarise(bound.arguments[pname])
+                elif parameter.default is not inspect.Parameter.empty:
+                    summary = _summarise(parameter.default)
+                    if _plain(summary) and not (isinstance(summary, str) and summary.startswith('<')):
+                        defaults[pname] = summary
+        from sctidy import __version__
+        versions = {'sctidy': __version__}
+        root = (getattr(function, '__module__', None) or '').split('.')[0]
+        for package in dict.fromkeys(('anndata', root)):
+            if not package:
+                continue
+            distribution = _BACKENDS.get(package, package)
+            version = _distribution_version(distribution) or getattr(sys.modules.get(package),
+                                                                     '__version__', None)
+            if version is not None:
+                versions[distribution] = str(version)
+        entry = {
+            'function': name,
+            'module': getattr(function, '__module__', None) or '',
+            'input': _summarise(source),
+            'output': _params_json(_summarise(result)),
+            'params': _params_json(params),
+            'defaults': _params_json(defaults),
+            'versions': json.dumps(versions, sort_keys=True),
+            'timestamp': datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z'),
+            'native': True,          # Methods text: sctidy._native.native_sentence
+        }
+        with _lock:
+            _session_counter += 1
+            _session.append({'step': _session_counter, **entry})
+        _write(result, base, entry, shared=None)
+    except Exception as exc:  # history must never break an analysis call
+        _last_error = exc
 
 
 def _history_of(adata):
@@ -585,7 +680,9 @@ def get_history(data):
     >>> from sctidy.history import get_history
     >>> history = get_history(obj)
     """
-    return _frame(_stored_entries(_require_adata(data)))
+    adata = _require_adata(data)
+    from sctidy._native import pending
+    return _frame(_stored_entries(adata) + pending(adata))
 
 
 def session_history():
@@ -658,7 +755,9 @@ def methods_text(data=None, *, session=False):
     else:
         if data is None:
             raise ValueError('data is required unless session=True')
-        rows = _stored_entries(_require_adata(data))
+        adata = _require_adata(data)
+        from sctidy._native import pending
+        rows = _stored_entries(adata) + pending(adata)
     from sctidy._methods_registry import compose
     return compose([{**row, 'call': _methods_name(row),
                      'params': _loads(row.get('params')),

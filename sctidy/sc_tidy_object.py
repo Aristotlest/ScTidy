@@ -1,10 +1,12 @@
 """Thin preference facade over native AnnData."""
+import sys
 from copy import deepcopy
 import anndata as ad
 import pandas as pd
 from sctidy.single_cell import _copy_metadata, _validate, get_embedding, get_expression
 from sctidy._species import DEFAULT_SPECIES
 from sctidy._threads import single_threaded
+from sctidy import _native
 from sctidy._pandas_methods import register as _register_pandas_methods
 
 
@@ -86,6 +88,15 @@ class sctidy_object:
     re-validation). ``copy()`` and ``write_h5ad(filename, **kwargs)`` behave as on AnnData. ``obj[...]`` stays a metadata column lookup (use ``subset`` or
     ``obj.adata[...]`` to slice), and functions that check ``isinstance(x, AnnData)`` (e.g.
     Scanpy) still need ``obj.adata``.
+
+    Native AnnData/Scanpy work: ``obj.adata`` is the wrapped AnnData itself, so in-place edits
+    (``sc.pp.scale(obj.adata)``) stay in ``obj`` and later scTidy calls continue from them. Its
+    matrices are writable from user code; a matrix still shared with another scTidy object is
+    copied first, so the edit never reaches that object. Edits made this way are detected at the
+    next scTidy step and recorded as an ``untracked_modification`` history step (what changed, plus
+    any Scanpy parameters found in ``uns``, checked against the data). ``obj.native(sc.pp.scale,
+    max_value=10)`` records the function and all its parameters instead (see
+    docs/ANALYSIS_HISTORY.md).
 
     Core methods:
 
@@ -201,7 +212,17 @@ class sctidy_object:
         if validate is not False: self.validate(strict=validate == 'strict')
 
     @property
-    def adata(self): return self._adata
+    def adata(self):
+        """The wrapped ``AnnData`` (the same object, not a copy).
+
+        Accessed from user code, its matrices are writable and edits stay in this object; a
+        matrix still shared with another scTidy object is copied first. The next scTidy step
+        records such edits as an ``untracked_modification`` history step (``native()`` records
+        the function and its parameters instead).
+        """
+        if _external_caller():
+            _native.expose(self._adata)
+        return self._adata
     @property
     def type(self):
         """Class name, ``'sctidy_object'`` (read only); see also ``shape``."""
@@ -733,6 +754,41 @@ class sctidy_object:
         """
         return sctidy_object(self._adata, copy=True, validate=False)
 
+    def native(self, function, /, *args, inplace=False, **kwargs) -> 'sctidy_object':
+        """Runs an AnnData function (e.g. Scanpy) on this object and records it in the history.
+
+        ``function(adata, *args, **kwargs)`` runs on a copy of the wrapped AnnData (or on the
+        AnnData itself with ``inplace=True``); a function that modifies its input in place and
+        returns None (``sc.pp.scale``) and one that returns an AnnData (``copy=True``) both work.
+        The history step stores the function's public name (``scanpy.pp.scale``), the explicit
+        parameters, all other default parameter values and the package versions, and
+        ``methods_text()`` describes it with every parameter. Prefer scTidy functions where they
+        exist; they are rejected here because they record themselves.
+
+        Parameters
+        ----------
+        function : required
+            Callable whose first argument is an ``AnnData``; not a scTidy function.
+        *args
+            Further positional arguments for ``function``.
+        inplace : default False
+            Bool; ``True`` runs on the wrapped AnnData and returns this object; ``False`` runs on a
+            copy (the matrices are duplicated for the call) and returns a new object.
+        **kwargs
+            Keyword arguments for ``function``.
+
+        Returns
+        -------
+        ``sctidy_object`` (this object when ``inplace=True``).
+
+        Examples
+        --------
+        >>> import scanpy as sc
+        >>> obj = obj.native(sc.pp.scale, max_value=10)
+        >>> obj = obj.native(sc.tl.umap, min_dist=0.3)
+        """
+        return _native.run_native(self, function, args, kwargs, inplace)
+
     def write_h5ad(self, filename, **kwargs):
         """Writes the wrapped AnnData to an ``.h5ad`` file (``AnnData.write_h5ad``); explicit save only.
 
@@ -753,12 +809,13 @@ class sctidy_object:
         """
         from sctidy._h5ad_io import plan_h5ad, warn_conversions, write_atomic
         adata = self._adata
-        plan = plan_h5ad(adata)              # TypeError before anything is written
-        if adata.is_view and plan.swaps:     # never turn the wrapped view into a copy
-            adata = adata.copy()
-            plan = plan_h5ad(adata)
-        warn_conversions(plan)
-        write_atomic(adata, filename, plan, **kwargs)
+        with _native.saved(adata):           # the file records native edits; the object is restored
+            plan = plan_h5ad(adata)          # TypeError before anything is written
+            if adata.is_view and plan.swaps:     # never turn the wrapped view into a copy
+                adata = adata.copy()
+                plan = plan_h5ad(adata)
+            warn_conversions(plan)
+            write_atomic(adata, filename, plan, **kwargs)
 
     def validate(self, strict=False):
         """Checks the AnnData and the ``uns['sctidy']`` registry.
@@ -806,7 +863,7 @@ class sctidy_object:
                 if not isinstance(ident,str) or ident not in self.meta: raise ValueError(f'active identities column {ident!r} is absent')
                 if not isinstance(self.meta[ident].dtype,pd.CategoricalDtype): raise ValueError('active identities must be categorical')
         # Analysis history alone is not a registration.
-        return {'cells':self._adata.n_obs,'features':self._adata.n_vars,'registered':any(k != 'history' for k in r)}
+        return {'cells':self._adata.n_obs,'features':self._adata.n_vars,'registered':any(k not in ('history', _native.BASELINE) for k in r)}
 
     def expression(self, source=None, obs_ids=None, feature_ids=None, copy=True):
         """Expression matrix from a registered source (see ``get_expression``); sparse storage is
@@ -4490,9 +4547,8 @@ class sctidy_object:
         returns (a ``sctidy_object`` keeps the chain going; a table ends it). Nothing is recorded
         or converted by ``pipe`` itself: a scTidy function records its own history step and an
         ``@name`` in a verb condition resolves in the caller's scope, as with a direct call. Scanpy
-        and other functions that check ``isinstance(x, AnnData)`` need ``obj.adata`` and return
-        AnnData: wrap the step, e.g. ``obj.pipe(lambda o: sctidy_object(sc.pp.pca(o.adata,
-        copy=True)))``.
+        and other functions that check ``isinstance(x, AnnData)`` take ``obj.adata``;
+        ``obj.native(sc.pp.pca, n_comps=30)`` runs such a function and records it.
 
         Parameters
         ----------
@@ -7153,11 +7209,27 @@ _ANNDATA_SETTABLE = ('X', 'obs', 'var', 'layers', 'obsm', 'varm', 'obsp', 'varp'
 _ANNDATA_READ_ONLY = ('n_obs', 'n_vars', 'shape', 'is_view')
 
 
+def _external_caller():
+    """True when the code accessing the property (two frames up) is outside the sctidy package."""
+    name = sys._getframe(2).f_globals.get('__name__', '')
+    return not (name == 'sctidy' or name.startswith('sctidy.'))
+
+
+# Forwarded matrix containers: user access makes them writable (sctidy._native.expose).
+_ANNDATA_MATRICES = frozenset({'X', 'layers', 'obsm', 'varm', 'obsp', 'varp', 'raw'})
+
+
 def _forwarded(name, settable):
+    release = name in _ANNDATA_MATRICES
+
     def get(self):
+        if settable and _external_caller():
+            _native.expose(self._adata, release)
         return getattr(self._adata, name)
 
     def put(self, value):
+        if _external_caller():
+            _native.expose(self._adata, release)
         setattr(self._adata, name, value)
 
     return property(get, put if settable else None,

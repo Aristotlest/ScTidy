@@ -631,12 +631,30 @@ def _check_idents(obj, frame, verb):
                          f"obj.set_idents('<other column>'), or keep {ident!r} categorical")
 
 
+def _native_pending(obj):
+    """``(adata, entry)``: native AnnData edits of ``obj`` before a metadata verb (these verbs are
+    not recorded themselves; the edits are stored with the verb's result, sctidy._native)."""
+    from sctidy._native import detect
+    return obj._adata, detect(obj._adata)
+
+
+def _native_commit(pending, target, inplace):
+    """Store the pending edits in ``target``; re-take the baseline after an inplace change."""
+    from sctidy._native import carry, refresh
+    source, entry = pending
+    carry(target._adata, source, entry)
+    if inplace:
+        refresh(target._adata)
+    return target
+
+
 def _commit_obs(obj, frame, inplace, verb='mutate'):
     _check_idents(obj, frame, verb)
+    pending = _native_pending(obj)
     if inplace:
         obj._adata.obs = frame
-        return obj
-    return _sc().sctidy_object(_metadata_copy(obj._adata, obs=frame))
+        return _native_commit(pending, obj, True)
+    return _native_commit(pending, _sc().sctidy_object(_metadata_copy(obj._adata, obs=frame)), False)
 
 
 def _select_frame(frame, columns, drop, label):
@@ -657,10 +675,11 @@ def _select_object(obj, columns, drop, inplace, axis):
     result = _copy_metadata(frame.loc[:, keep])
     if axis == 'obs':
         return _commit_obs(obj, result, inplace, 'select')
+    pending = _native_pending(obj)
     if inplace:
         obj._adata.var = result
-        return obj
-    return _sc().sctidy_object(_metadata_copy(obj._adata, var=result))
+        return _native_commit(pending, obj, True)
+    return _native_commit(pending, _sc().sctidy_object(_metadata_copy(obj._adata, var=result)), False)
 
 
 def _drop_levels_frame(frame):
@@ -749,6 +768,7 @@ def _distinct_object(obj, columns, keep, inplace):
 def _rename_object(obj, mapping, inplace):
     """Rename obs columns; the registered idents column and colour palettes follow."""
     inplace = _bool(inplace)
+    pending = _native_pending(obj)
     adata = obj._adata
     names = _renamed_columns(list(adata.obs.columns), mapping)
     frame = _copy_metadata(adata.obs)
@@ -766,7 +786,7 @@ def _rename_object(obj, mapping, inplace):
     palettes = {old: uns.pop(f'{old}_colors') for old in mapping if f'{old}_colors' in uns}
     for old, colors in palettes.items():
         uns[f'{mapping[old]}_colors'] = colors
-    return target
+    return _native_commit(pending, target, inplace)
 
 
 def _separate_object(obj, column, into, sep, too_few, too_many, remove, inplace):
@@ -794,6 +814,7 @@ def _join_object(obj, y, by, relationship, suffix, inplace):
 def _arrange_object(obj, keys, inplace, na_position='last'):
     from sctidy.single_cell import _detach_target_metadata, _restore_category_colors, _validate
     inplace = _bool(inplace)
+    pending = _native_pending(obj)
     adata = obj._adata
     _validate(adata)
     if adata.isbacked:
@@ -804,10 +825,12 @@ def _arrange_object(obj, keys, inplace, na_position='last'):
     result.obs = _copy_metadata(adata.obs.iloc[order])
     _detach_target_metadata(result)
     _restore_category_colors(adata, result)
+    from sctidy._native import strip
+    strip(result)                     # reordered data: the input's baseline does not apply
     if inplace:
         obj._adata = result
-        return obj
-    return _sc().sctidy_object(result)
+        return _native_commit(pending, obj, False)    # a new AnnData: no baseline to re-take
+    return _native_commit(pending, _sc().sctidy_object(result), False)
 
 
 def _ids_from(spec, index, frame, env, label):

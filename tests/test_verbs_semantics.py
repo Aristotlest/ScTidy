@@ -217,7 +217,7 @@ def test_metadata_verbs_share_matrices_and_detach_metadata():
     before_obs = a.obs.copy(deep=True)
     for result in (obj.select('x'), obj.mutate(y='x * 2'), tv.mutate(obj, y='x + 1'),
                    obj.select_features('g')):
-        out = result.adata
+        out = result._adata             # internal state: reading .adata unshares
         # Matrices are read-only aliases of the input's (slot-level sharing).
         for mine, theirs in ((out.X, a.X), (out.layers['counts'], a.layers['counts']),
                              (out.obsp['distances'], a.obsp['distances'])):

@@ -676,7 +676,7 @@ def test_metadata_verbs_keep_raw_and_share_matrices_read_only(a):
     for result in (obj.mutate(z=1), obj.select('sample'), obj.rename({'sample': 'donor'}),
                    obj.unite('sc', 'sample', 'celltype', remove=False),
                    obj.set_group_order('sample', ['s2', 's1'])):
-        out = result.adata
+        out = result._adata                 # internal state: reading .adata unshares
         assert out.raw is not None and out.raw.shape == a.raw.shape
         assert np.shares_memory(out.X, a.X) and not out.X.flags.writeable
         assert not out.layers['counts'].data.flags.writeable

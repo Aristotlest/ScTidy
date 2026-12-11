@@ -76,7 +76,7 @@ def test_facade_view_inplace_and_record_isolation():
     a = data()
     obj = sctidy_object(a)
     out = add_ucell_score(obj, signatures={'s': ['A']}, store_ranks=True)
-    assert isinstance(out, sctidy_object) and not obj.adata.uns
+    assert isinstance(out, sctidy_object) and not obj._adata.uns
     record = out.adata.uns['ucell_ranks']
     with pytest.warns(UserWarning):
         stored = add_ucell_score(a, signatures={'s': ['A']}, ranks=record, store_ranks=True)

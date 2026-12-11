@@ -1054,6 +1054,91 @@
       "standard_uniform": "standard_uniform(eng)"
     }
   },
+  "_native": {
+    "public": {
+      "is_exposed": "adata",
+      "expose": "adata, release=True",
+      "fingerprint": "adata",
+      "strip": "adata",
+      "refresh": "adata",
+      "after_record": "adata, own",
+      "detect": "adata",
+      "carry": "target, source, entry",
+      "saved": "adata",
+      "pending": "adata",
+      "public_name": "function",
+      "run_native": "obj, function, args, kwargs, inplace",
+      "native_sentence": "entry",
+      "untracked_sentences": "entry"
+    },
+    "private": [
+      "_history",
+      "_counts",
+      "_calibrate",
+      "_alone",
+      "_held_elsewhere",
+      "_free_array",
+      "_free",
+      "_holders",
+      "_release",
+      "_adler",
+      "_array_sum",
+      "_value_sum",
+      "_series_hash",
+      "_frame_hash",
+      "_index_hash",
+      "_canon",
+      "_uns_hash",
+      "_dumps",
+      "_record",
+      "_baseline_text",
+      "_set_baseline",
+      "_parse",
+      "_detect",
+      "_keyed_changes",
+      "_diff",
+      "_identify",
+      "_check_pca",
+      "_check_neighbors",
+      "_check_clusters",
+      "_check_embedding",
+      "_check_rank_genes",
+      "_check_hvg",
+      "_scanpy_block",
+      "_installed",
+      "_untracked_entry",
+      "_further",
+      "_now",
+      "_format",
+      "_join"
+    ],
+    "internal_from_imports": {
+      "_methods_registry": [
+        "PACKAGE_NAMES",
+        "_join",
+        "_value"
+      ],
+      "_threads": [
+        "single_thread"
+      ]
+    },
+    "top_level_functions": {
+      "is_exposed": "is_exposed(adata)",
+      "expose": "expose(adata, release=True)",
+      "fingerprint": "fingerprint(adata)",
+      "strip": "strip(adata)",
+      "refresh": "refresh(adata)",
+      "after_record": "after_record(adata, own)",
+      "detect": "detect(adata)",
+      "carry": "carry(target, source, entry)",
+      "saved": "saved(adata)",
+      "pending": "pending(adata)",
+      "public_name": "public_name(function)",
+      "run_native": "run_native(obj, function, args, kwargs, inplace)",
+      "native_sentence": "native_sentence(entry)",
+      "untracked_sentences": "untracked_sentences(entry)"
+    }
+  },
   "_numba_sum": {
     "public": {
       "sequential_sum": "a"
@@ -3024,6 +3109,7 @@
     "private": [
       "_enter_call",
       "_leave_call",
+      "_native_pending",
       "_record_call",
       "_record_aliases",
       "_canonical_value",
@@ -3032,6 +3118,7 @@
       "_signature",
       "_is_default",
       "_record",
+      "_record_native",
       "_history_of",
       "_next_step",
       "_write",
@@ -3058,6 +3145,9 @@
     "internal_from_imports": {
       "_methods_registry": [
         "compose"
+      ],
+      "_native": [
+        "pending"
       ]
     },
     "top_level_functions": {
@@ -7658,6 +7748,7 @@
           "set_group_order": "self, column, order, *, drop_unlisted=False, inplace=False",
           "join": "self, y, /, by, *, how='left', relationship='many-to-one', suffix=None, inplace=False",
           "copy": "self",
+          "native": "self, function, /, *args, inplace=False, **kwargs",
           "write_h5ad": "self, filename, **kwargs",
           "validate": "self, strict=False",
           "expression": "self, source=None, obs_ids=None, feature_ids=None, copy=True",
@@ -7802,6 +7893,7 @@
       "_mapping",
       "_names",
       "_summary_rows",
+      "_external_caller",
       "_forwarded"
     ],
     "internal_from_imports": {
@@ -8406,6 +8498,10 @@
     "internal_from_imports": {
       "_boundary": [
         "sctidy_io"
+      ],
+      "_native": [
+        "is_exposed",
+        "strip"
       ],
       "_threads": [
         "single_threaded"
@@ -9183,6 +9279,8 @@
       "_bool",
       "_metadata_copy",
       "_check_idents",
+      "_native_pending",
+      "_native_commit",
       "_commit_obs",
       "_select_frame",
       "_select_object",
@@ -9216,6 +9314,12 @@
     "internal_from_imports": {
       "_api_utils": [
         "reduction_names"
+      ],
+      "_native": [
+        "carry",
+        "detect",
+        "refresh",
+        "strip"
       ],
       "_tidy_frame": [
         "_ColumnExpression",

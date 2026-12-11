@@ -144,14 +144,20 @@ def _shared_copy(adata):
     aliases of the input's; a function then replaces whole slots instead of copying every
     matrix. Everything else is copied as ``AnnData.copy`` copies it: obs, var, raw.var and
     other slot values (e.g. DataFrame obsm entries) with ``.copy()``, uns with
-    ``deepcopy``. A view (whose arrays are subsets) is copied in full.
+    ``deepcopy``. A view (whose arrays are subsets) is copied in full. An AnnData handed to user
+    code (``sctidy_object.adata``, see ``sctidy._native``) has every slot copied instead, since the
+    user can still write through it. The native-edit baseline is not carried over.
     """
+    from sctidy._native import is_exposed, strip
     if adata.is_view:
-        return adata.copy()
+        result = adata.copy()
+        strip(result)
+        return result
     from copy import deepcopy
+    exposed = is_exposed(adata)
 
     def share(value):
-        alias = _readonly_alias(value)
+        alias = None if exposed else _readonly_alias(value)
         return value.copy() if alias is None else alias
 
     def slots(mapping):
@@ -165,6 +171,7 @@ def _shared_copy(adata):
         raw = adata.raw
         result.raw = ad.AnnData(X=share(raw.X), var=raw.var.copy(), varm=slots(raw.varm),
                                 obs=pd.DataFrame(index=adata.obs_names))
+    strip(result)
     return result
 
 

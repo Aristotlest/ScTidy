@@ -849,6 +849,23 @@ def compose(entries):
         function = str(entry.get('call') or called)
         if called in NOT_A_STEP or function in NOT_A_STEP:
             continue
+        if called == 'untracked_modification' or entry.get('native'):
+            # native AnnData edits and sctidy_object.native() calls (sctidy._native)
+            from sctidy import _native
+            if called == 'untracked_modification':
+                sentences, references = _native.untracked_sentences(entry)
+            else:
+                sentence, references = _native.native_sentence(entry)
+                sentences = [sentence + '.']
+            marks = []
+            for reference in references:
+                if reference not in cited:
+                    cited.append(reference)
+                marks.append(str(cited.index(reference) + 1))
+            if marks:
+                sentences[-1] = sentences[-1][:-1] + f' [{", ".join(marks)}].'
+            paragraphs.append(' '.join(sentences))
+            continue
         params = entry.get('params') if isinstance(entry.get('params'), dict) else {}
         defaults = entry.get('defaults') if isinstance(entry.get('defaults'), dict) else {}
         versions = entry.get('versions') if isinstance(entry.get('versions'), dict) else {}

@@ -37,9 +37,11 @@ def fixture():
 
 
 def without_history(adata):
-    """Copy without the analysis history, which records each run's call name and time."""
+    """Copy without the analysis history, which records each run's call name and time, and
+    without the native-edit baseline that reading ``obj.adata`` stores (sctidy._native)."""
     out = adata.copy()
     out.uns.get('sctidy', {}).pop('history', None)
+    out.uns.get('sctidy', {}).pop('native_baseline', None)
     return out
 
 

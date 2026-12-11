@@ -15,7 +15,8 @@ __all__ = ['tidy_records']
 _ROOT = 'sctidy'
 _SAMPLES = 'samples'
 # scTidy bookkeeping (registries, history): listed last
-_BOOKKEEPING = frozenset({'sources', 'defaults', 'schema_version', 'history', 'reductions'})
+_BOOKKEEPING = frozenset({'sources', 'defaults', 'schema_version', 'history', 'reductions',
+                          'native_baseline'})
 
 
 def tidy_records(data, path=None, *, keys=None):
@@ -270,8 +271,8 @@ def _listing(sources):
 
     def add(record, level):
         for k, v in record.items():
-            if level == 'object' and k == _SAMPLES:
-                continue
+            if (level == 'object' and k == _SAMPLES) or k == 'native_baseline':
+                continue             # native-edit fingerprint (sctidy._native): not a step record
             entries = [(k, v)]
             if _kind(v) == 'fields':     # entries (history steps, cluster columns) stay one row
                 entries += [(f'{k}.{kk}', vv) for kk, vv in v.items() if isinstance(vv, (dict, pd.DataFrame))]
