@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix='sctidy-spatial-') as temporary:
         obj = sctidy_object(a).calculate_qc(source='layer:counts')
         obj = obj.normalize_log1p(source='layer:counts')
         prepared = prepare_spatial(obj, coordinate_key='spatial',
-                                          features=['toy1'], source='layer:lognorm')
+                                          features=['ToyA'], source='layer:lognorm')
         plot = plot_spatial(prepared, y_direction='down')
         figure = plot.draw()
         destination = root / f'{a.obs.platform.iloc[0]}.png'

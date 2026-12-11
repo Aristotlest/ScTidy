@@ -63,3 +63,13 @@ Fixes and safety changes; no public function or parameter was removed or renamed
   build is `portable` (`scripts/check_wheel.py`).
 - README: the validation claim now points to `docs/VALIDATION.md`, which lists each
   comparison and its tolerance.
+- Example notebooks and scripts follow the 0.5.0 API. Ten notebooks and two scripts
+  under `examples/` and `notebooks/` still used the pre-0.5.0 `method=`/`flavor=`
+  arguments (now `route=`), the removed `run_subcluster_workflow` (now
+  `find_subclusters` / `rerun_subclustering`) or spatial gene IDs where the readers
+  now name features by gene symbol, and stopped with an error. Notebooks whose text
+  describes Louvain clustering pass `cluster_method='louvain'`, since the default
+  `sctidy` workflow clusters with Leiden. Every notebook that runs from bundled
+  synthetic data was re-executed with 0.5.1 and saved with its outputs (the FASTQ and
+  CellPhoneDB validation notebooks need local inputs and keep their saved outputs).
+  A new test checks every scTidy call in every notebook against the current signatures.

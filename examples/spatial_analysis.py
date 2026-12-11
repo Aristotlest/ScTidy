@@ -50,11 +50,11 @@ def main():
     obj = build_spatial_neighbors(obj, coordinate_key='spatial', library_column='library_id',
                                   key_added='spatial_local', units='input lattice coordinate', k=4)
     stats = spatial_autocorrelation(obj, source='layer:lognorm', graph_key='spatial_local_connectivities',
-        library_column='library_id', features=['toy00', 'toy12'], n_permutations=49, random_seed=7)
+        library_column='library_id', features=['Toy00', 'Toy12'], n_permutations=49, random_seed=7)
     neighborhoods = summarize_spatial_neighborhoods(obj, graph_key='spatial_local_connectivities',
         library_column='library_id', annotation_column='caller_label')
     p = plot_spatial(prepare_spatial(obj, coordinate_key='spatial',
-        features=['toy00'], source='layer:lognorm'), y_direction='down')
+        features=['Toy00'], source='layer:lognorm'), y_direction='down')
     figure = p.draw()
     assert figure.axes and (counts != obj.adata.layers['counts']).nnz == 0
     assert (counts != obj.adata.X).nnz == 0
