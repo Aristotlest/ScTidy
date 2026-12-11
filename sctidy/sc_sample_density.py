@@ -23,6 +23,7 @@ from scipy import sparse
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy._checks import _bool_flag as _flag  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 __all__ = ['normalize_chi_squared', 'sketch_data', 'sketch_data_by_group', 'quick_cor_test',
            'run_pls', 'project_cell_embeddings', 'find_sm_nn', 'find_mm_nn',
@@ -1097,8 +1098,8 @@ def _neighbor_result(neighbors):
 
 @sctidy_io(wrap='input')
 @single_threaded
-def generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared',
-                           scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None):
+def generate_sample_object(adata: Data, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared',
+                           scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None) -> Data:
     """Landmark x sample neighbour counts: port of Seurat 6.0.1 ``GenerateSampleObject``.
 
     Every non-landmark cell of ``neighbors['cells']`` (optionally restricted

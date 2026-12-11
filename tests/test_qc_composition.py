@@ -72,7 +72,7 @@ def test_hand_counts_and_children(csr, source):
 
 def test_alias_wrapper_signature_and_inplace():
     assert not hasattr(qc, 'CalculateQCMetrics')
-    assert str(inspect.signature(qc.calculate_qc_metrics)) == '(data, *, source, overwrite=False, inplace=False)'
+    assert str(inspect.signature(qc.calculate_qc_metrics)) == '(data: ~Data, *, source, overwrite=False, inplace=False) -> ~Data'
     for wrapped in (False, True):
         a = fixture(); obj = sctidy_object(a) if wrapped else a
         out = qc.calculate_qc_metrics(obj, source='X')

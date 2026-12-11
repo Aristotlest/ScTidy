@@ -43,6 +43,7 @@ from sctidy._api_utils import resolve_reduction, record_cluster_columns, SEURAT_
 from sctidy._api_utils import graph_reduction, snn_graph_type
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._checks import _python_bool as _bool  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 __all__ = ['run_seurat_umap']
 
@@ -406,11 +407,11 @@ def _real(value, name, minimum=None, positive=False):
 
 @single_threaded
 @single_cell_only
-def run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2,
+def run_seurat_umap(data: Data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2,
                     metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0,
                     set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0,
                     negative_sample_rate=5, a=None, b=None, random_seed=42,
-                    reduction_name='umap', overwrite=False, inplace=False):
+                    reduction_name='umap', overwrite=False, inplace=False) -> Data:
     """Seurat ``RunUMAP(reduction=, dims=)`` defaults (``umap.method='uwot'``) via umap-learn.
 
     Parameter names are Seurat's with ``.`` replaced by ``_``; defaults are

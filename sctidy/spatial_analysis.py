@@ -15,6 +15,7 @@ from sctidy.scanpy_workflow import _source, _positive_int, _positive_real, _bool
 from sctidy.single_cell import _ids, _copy_metadata
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._typing import Data
 
 __all__ = ['build_spatial_neighbors', 'spatial_autocorrelation',
            'summarize_spatial_neighborhoods']
@@ -28,8 +29,8 @@ def _libraries(a, column):
 
 
 @single_threaded
-def build_spatial_neighbors(data, *, coordinate_key, library_column, key_added,
-                            units, k=None, radius=None, overwrite=False, inplace=False):
+def build_spatial_neighbors(data: Data, *, coordinate_key, library_column, key_added,
+                            units, k=None, radius=None, overwrite=False, inplace=False) -> Data:
     """Build binary symmetric off-diagonal CSR graphs, independently per library.
 
     Exactly one of k/radius is required. k is capped at library size minus one;

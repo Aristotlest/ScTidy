@@ -26,6 +26,7 @@ from sctidy._api_utils import resolve_reduction
 from sctidy._threads import require_single_thread, single_threaded
 from sctidy._checks import _positive_integral as _positive_int, _python_bool as _bool, _source_spec as _source  # noqa: F401  (shared helper)
 from sctidy.single_cell import _finish_write as _finish, _writable_object as _object  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 _POSITION_COLUMNS = ('chromosome', 'start', 'end')
 _KEY = re.compile(r'[a-z][a-z0-9_]*')
@@ -86,10 +87,10 @@ def _positions(a, source, feature_ids, exclude):
 
 
 @single_threaded
-def run_infercnv(data, *, source='X', reference_column=None, reference_categories=None,
+def run_infercnv(data: Data, *, source='X', reference_column=None, reference_categories=None,
                  reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5,
                  exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv',
-                 calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False):
+                 calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False) -> Data:
     """Infer CNV profiles by smoothing expression along the genome (infercnvpy 0.6.1).
 
     Runs the vendored upstream ``infercnvpy.tl.infercnv`` on the explicitly
@@ -284,8 +285,8 @@ def _cnv_work(a, groups, reduction):
 
 
 @single_threaded
-def score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False,
-              inplace=False):
+def score_cnv(data: Data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False,
+              inplace=False) -> Data:
     """Per-group CNV score: mean absolute CNV value of each group (infercnvpy ``cnv_score``).
 
     Every cell receives the score of its ``obs[groupby]`` group (e.g. CNV
@@ -328,7 +329,7 @@ def score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrit
 
 
 @single_threaded
-def score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False):
+def score_ithgex(data: Data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False) -> Data:
     """Expression heterogeneity ITHGEX per group (infercnvpy ``ithgex``; Wu et al. 2021).
 
     The interquartile range of all cell-cell Pearson correlations of the
@@ -378,8 +379,8 @@ def score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=Fal
 
 
 @single_threaded
-def score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False,
-                 inplace=False):
+def score_ithcna(data: Data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False,
+                 inplace=False) -> Data:
     """CNV heterogeneity ITHCNA per group (infercnvpy ``ithcna``; Wu et al. 2021).
 
     The interquartile range of all cell-cell Pearson correlations of the CNV

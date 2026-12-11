@@ -21,6 +21,7 @@ from sctidy.sc_annotation_transfer import _candidate, _native
 from sctidy.sc_tidy_object import sctidy_object
 from sctidy.scanpy_workflow import _bool, _positive_int
 from sctidy.spatial_banksy import _coordinates  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 __all__ = ['build_niche_assay']
 
@@ -88,9 +89,9 @@ def _seurat_sparse_scale(counts):
 
 
 @single_threaded
-def build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_neighbors=20,
+def build_niche_assay(data: Data, *, coordinate_key, groupby, library_column=None, n_neighbors=20,
                       n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches',
-                      overwrite=False, inplace=False):
+                      overwrite=False, inplace=False) -> Data:
     """Cluster cells into spatial niches by their neighbourhood label composition.
 
     Port of Seurat 6.0.1 ``BuildNicheAssay(object, fov, group.by = groupby,

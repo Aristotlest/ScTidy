@@ -13,6 +13,7 @@ from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _ids, _s
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
+from sctidy._typing import Data
 
 __all__ = ['preprocess_monocle3_cds', 'reduce_monocle3_dimension']
 
@@ -89,10 +90,10 @@ def _source_matrix(a, source):
 
 @single_threaded
 @accepts_sctidy_object
-def preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50,
+def preprocess_monocle3_cds(data: Data, *, source, method='PCA', n_dims=50,
                    normalization_method='log', use_genes=None, scaling=True, random_seed=2016,
                    output_key=None, size_factor_column='monocle3_size_factor',
-                   result_key='monocle3_preprocessing', inplace=False):
+                   result_key='monocle3_preprocessing', inplace=False) -> Data:
     """Counts layer -> geometric-total SF -> log2(count/SF+1) -> PCA or LSI.
 
     Requires nonnegative integer counts and positive libraries. LSI follows the
@@ -201,9 +202,9 @@ def preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50,
 
 @single_threaded
 @accepts_sctidy_object
-def reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap',
+def reduce_monocle3_dimension(data: Data, *, reduction, output_key='X_monocle3_umap',
                      result_key='monocle3_umap', n_neighbors=15, min_dist=0.1,
-                     metric='cosine', n_dims=2, random_seed=2016, inplace=False):
+                     metric='cosine', n_dims=2, random_seed=2016, inplace=False) -> Data:
     """Explicit deterministic umap-learn reduction, not R uwot coordinate parity.
 
     Single-thread seeded execution; no global RNG reset or automatic alignment.

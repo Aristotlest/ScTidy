@@ -15,6 +15,9 @@ from sctidy._threads import single_threaded
 from sctidy.sc_annotation_transfer import _candidate, _native
 from sctidy.sc_label_prediction import _labels
 from sctidy.single_cell import _source
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_object import sctidy_object
 
 __all__ = ['run_scanpy_label_transfer']
 _EMBEDDINGS = ('pca', 'umap')
@@ -99,7 +102,7 @@ def _reference_view(a, label, neighbors_key, methods):
 def run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source,
                               neighbors_key='neighbors', embedding_method=('pca', 'umap'),
                               n_neighbors=None, metadata_prefix='Transfer_', overwrite=True,
-                              random_seed=0, inplace=False):
+                              random_seed=0, inplace=False) -> 'sctidy_object':
     """Scanpy ingest label transfer; the scanpy route next to ``run_seurat_label_transfer``.
 
     The query (``query_source``, same features in the same order as the reference, on the scale

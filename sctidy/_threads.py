@@ -18,9 +18,8 @@ import os
 import sys
 import threading
 from contextlib import contextmanager
-from typing import Callable, ParamSpec, TypeVar
-
 from sctidy import history as _history
+from sctidy._typing import Function
 
 # Warnings that address the caller use ``skip_file_prefixes`` so that the
 # wrapper frames added by ``single_threaded`` do not shift their location.
@@ -181,11 +180,7 @@ def single_thread():
         _exit()
 
 
-_P = ParamSpec('_P')
-_R = TypeVar('_R')
-
-
-def single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]:
+def single_threaded(function: Function) -> Function:
     """Decorator running ``function`` inside :func:`single_thread`.
 
     ``functools.wraps`` keeps the name, module, docstring, ``__wrapped__`` and
@@ -195,7 +190,7 @@ def single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]:
     IDEs (e.g. ``obj.run_pca(...)`` stays a ``sctidy_object``).
     """
     @functools.wraps(function)
-    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+    def wrapper(*args, **kwargs):
         outermost = _history._enter_call()
         pending = ()
         try:

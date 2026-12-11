@@ -19,6 +19,9 @@ from sctidy._boundary import sctidy_io
 from sctidy import _workflow
 from sctidy._api_utils import data_type_of as _data_type_of
 from sctidy._threads import SKIP_PACKAGE_FRAMES as _SKIP_PACKAGE_FRAMES
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 
 
@@ -121,7 +124,7 @@ def _warn_workflows(lines, reader):
 def read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts',
                     data_layer=None, scale_layer=None, x='counts', reductions=True,
                     feature_policy='strict', rscript=None, timeout=120, rename_columns=True,
-                    workflow=None):
+                    workflow=None) -> 'sctidy_dict':
     """Read trusted Seurat collections sequentially into one dict of independent objects.
 
     A single path uses internal object names (a single RDS uses its file stem).

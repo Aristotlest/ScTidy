@@ -11,6 +11,7 @@ import pandas as pd
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._species import DEFAULT_SPECIES, check_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._typing import Data
 
 POSITION_COLUMNS = ('chromosome', 'start', 'end', 'strand')
 _GTF_KEYS = ('gene_id', 'gene_name')
@@ -87,7 +88,7 @@ def _read_gtf_genes(path, gtf_key, extra=()):
 
 @single_threaded
 @accepts_sctidy_object
-def add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False):
+def add_gene_positions(data: Data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False) -> Data:
     """Add each gene's chromosome, start, end and strand from a local GTF to ``var``.
 
     The ``gene`` records of ``gtf`` (plain or gzip; for Cell Ranger data use the

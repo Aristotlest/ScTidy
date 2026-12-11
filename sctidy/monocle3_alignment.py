@@ -11,6 +11,7 @@ from sctidy._monocle3_mnn import reduced_mnn
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
+from sctidy._typing import Data
 
 __all__ = ['align_monocle3_cds', 'reduced_mnn']
 
@@ -51,10 +52,10 @@ def _residual_subtract(coords, metadata, formula):
 
 @single_threaded
 @accepts_sctidy_object
-def align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20,
+def align_monocle3_cds(data: Data, *, reduction, alignment_group=None, alignment_k=20,
               residual_model_formula_str=None, batch_order=None,
               output_key='X_monocle3_aligned', result_key='monocle3_alignment',
-              inplace=False):
+              inplace=False) -> Data:
     """Residual regression then exact sequential batchelor-style reducedMNN.
 
     At least one operation must be explicit. Original X/layers/PCA/metadata

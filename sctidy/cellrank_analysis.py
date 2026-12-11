@@ -8,6 +8,7 @@ from sctidy.velocity_analysis import (_model_input, _model_copy, _model_return, 
                                _preparation_source)
 from sctidy._threads import require_single_thread, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._typing import Data
 
 
 def _key(value, name):
@@ -32,9 +33,9 @@ def _matrix(matrix, shape, label, stochastic=False):
 
 
 @single_threaded
-def run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity',
+def run_cellrank_transition(data: Data, *, expression_source='layer:Ms', velocity_source='layer:velocity',
                             neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42,
-                            transition_key='cellrank_transition', overwrite=False, inplace=False):
+                            transition_key='cellrank_transition', overwrite=False, inplace=False) -> Data:
     """Compute deterministic correlation VelocityKernel; seed is not Monte Carlo.
 
     ``n_jobs``: only 1 is supported in this release.
@@ -144,8 +145,8 @@ def run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_sour
 
 
 @single_threaded
-def run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition',
-                      n_jobs=1, overwrite=False, inplace=False):
+def run_cellrank_fate(data: Data, *, terminal_states, transition_key='cellrank_transition',
+                      n_jobs=1, overwrite=False, inplace=False) -> Data:
     """Direct GPCCA absorption probabilities for explicit disjoint barcode sets.
 
     No automatic terminal inference, fitting, plotting, saving or graph repair.

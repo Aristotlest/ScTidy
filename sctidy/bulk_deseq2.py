@@ -8,6 +8,9 @@ from sctidy._threads import single_threaded
 from sctidy.bulk_limma import (_bulk_frames, _check_deg_options, _check_label_cutoffs,
                                _expression_volcano, _ids)
 from sctidy._boundary import sctidy_io
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ['run_bulk_deseq2']
 
@@ -58,7 +61,7 @@ def _parse_comparisons(comparisons, levels):
 @single_threaded
 def run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit,
                     log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr',
-                    label_log2_fc_up=None, label_log2_fc_down=None):
+                    label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict':
     """DESeq2 Wald group comparisons on raw bulk counts, as in run_bulk_deseq2.R.
 
     Parameters

@@ -20,6 +20,7 @@ from sctidy._api_utils import accepts_sctidy_object
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._typing import Data
 
 __all__ = ['cluster_monocle3_cells', 'compute_monocle3_partitions']
 
@@ -125,11 +126,11 @@ def _neighbors(x, k, metric):
 
 @single_threaded
 @accepts_sctidy_object
-def cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden',
+def cluster_monocle3_cells(data: Data, *, reduction, k=20, cluster_method='leiden',
                   n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False,
                   metric='euclidean', random_seed=42, cluster_column='monocle3_clusters',
                   partition_column='monocle3_partitions', result_key='monocle3_clustering',
-                  max_memory_bytes=1024**3, inplace=False):
+                  max_memory_bytes=1024**3, inplace=False) -> Data:
     """Exact kNN (self excluded by ID), source Jaccard multigraph, CPM or Louvain.
 
     Leiden intentionally uses unweighted CPM/unit node sizes (source semantics).

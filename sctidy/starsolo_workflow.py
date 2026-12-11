@@ -15,6 +15,10 @@ from sctidy.fastq_resources import resolve_fastq_resources
 from sctidy._threads import single_threaded
 from sctidy import _vendor_env
 from sctidy._boundary import sctidy_io
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 
 def _destination(path, overwrite=False):
@@ -47,7 +51,7 @@ def plan_starsolo_workflow(
     memory_gb=None,
     bam_sort_memory_gb=None,
     total_memory_gb=None,
-):
+) -> 'sctidy_dict':
     """Validate explicit inputs and return a command plan without writes or tool probes.
 
     Parameters
@@ -463,7 +467,7 @@ def _matrix(path, shape):
 
 
 @single_threaded
-def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False):
+def read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False) -> 'sctidy_object':
     """Read Gene filtered counts and strictly ID-align filtered (else raw) splice layers.
 
     Parameters

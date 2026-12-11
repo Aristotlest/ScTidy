@@ -11,6 +11,7 @@ from sctidy.scanpy_workflow import _bool, _positive_int, _target
 from sctidy.single_cell import _copy_metadata, _writable
 from sctidy.sc_tidy_object import sctidy_object
 from sctidy._threads import single_threaded
+from sctidy._typing import Data
 
 _RESERVED = {'pca', 'neighbors', 'umap', 'log1p', 'hvg', 'sctidy'}
 
@@ -85,7 +86,7 @@ def _commit(data, adata, wrapper, key, operation, config, native, outputs, inpla
 
 
 @single_threaded
-def run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False):
+def run_paga(data: Data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False) -> Data:
     """Compute native undirected Scanpy PAGA connectivity among observed groups.
 
     Parameters
@@ -163,8 +164,8 @@ def run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inpla
 
 
 @single_threaded
-def run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
-            random_seed=42, key_added='trajectory_dpt', inplace=False):
+def run_dpt(data: Data, *, root_cell, neighbors_key, n_components=10, n_dcs=10,
+            random_seed=42, key_added='trajectory_dpt', inplace=False) -> Data:
     """Compute root-relative Scanpy diffusion pseudotime on an explicit graph.
 
     Parameters

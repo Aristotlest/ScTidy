@@ -12,6 +12,9 @@ from sctidy._threads import single_threaded, SKIP_PACKAGE_FRAMES
 from sctidy import _vendor_env
 from sctidy._boundary import sctidy_io
 from sctidy.fastq_resources import _reference_bytes  # noqa: F401  (shared helper)
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 
 _SAFE = re.compile(r'^[A-Za-z0-9_-]+$')
@@ -553,7 +556,7 @@ def plan_cellranger_workflow(
     include_introns=True,
     chemistry='auto',
     total_memory_gb=None,
-):
+) -> 'sctidy_dict':
     """Plan Cell Ranger count only: gene-expression counts with the retained BAM.
 
     No splice counts are planned here; spliced/unspliced/ambiguous layers come
@@ -843,7 +846,7 @@ def run_cellranger_workflow(
     chemistry='auto',
     total_memory_gb=None,
     run=False,
-):
+) -> 'sctidy_dict':
     """Plan or run Cell Ranger count only; keep the native H5, MTX and BAM outputs.
 
     Parameters

@@ -15,6 +15,7 @@ from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy._checks import _is_source_name as _source_name  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 _SETS = ('mt', 'ribo', 'hb')
 # Seurat-style obs names; the count columns carry the assay (RNA or Spatial).
@@ -104,7 +105,7 @@ def _flag_masks(var, key):
 
 @single_threaded
 @single_cell_only
-def calculate_qc(data, *, source, overwrite=False, inplace=False):
+def calculate_qc(data: Data, *, source, overwrite=False, inplace=False) -> Data:
     """Write eight obs metrics and latest qc config; preserve missing flag semantics.
 
     Columns: ``nCount_<assay>``, ``nFeature_<assay>``, ``pct_mt``, ``pct_rb``,
@@ -210,7 +211,7 @@ def calculate_qc(data, *, source, overwrite=False, inplace=False):
 
 
 @single_threaded
-def calculate_gene_qc(data, *, source, overwrite=False, inplace=False):
+def calculate_gene_qc(data: Data, *, source, overwrite=False, inplace=False) -> Data:
     """Write per-feature detection/count summaries without filtering features.
 
     Counts are read from the explicit source; X/layers/raw are never rewritten and
@@ -314,7 +315,7 @@ def _copy_qc_metadata(value):
 
 @single_threaded
 @single_cell_only
-def calculate_qc_metrics(data, *, source, overwrite=False, inplace=False):
+def calculate_qc_metrics(data: Data, *, source, overwrite=False, inplace=False) -> Data:
     """Compose cell- and gene-level QC without changing counts or filtering.
 
     Parameters

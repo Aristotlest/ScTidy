@@ -17,6 +17,9 @@ from scipy import sparse
 from sctidy.object_io import create_sc_object, _validated_ids, _validate_count_values
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_object import sctidy_object
 
 __all__ = ['read_visium', 'read_visium_hd', 'read_stereoseq']
 _POSITION_COLUMNS = ['barcode', 'in_tissue', 'array_row', 'array_col',
@@ -192,7 +195,7 @@ def _read_10x_spatial(root, *, sample_id, library_id, platform, bin_size,
 @sctidy_io
 @single_threaded
 def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None,
-                positions_file=None, load_images=False, image_resolution='hires'):
+                positions_file=None, load_images=False, image_resolution='hires') -> 'sctidy_object':
     """Read one Space Ranger outs directory; keep all matrix spots by default.
 
     Select H5 or MTX explicitly if both exist. Images are opt-in; coordinates
@@ -243,7 +246,7 @@ def read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_f
 @sctidy_io
 @single_threaded
 def read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False,
-                   matrix_file=None, positions_file=None, load_images=False, image_resolution='hires'):
+                   matrix_file=None, positions_file=None, load_images=False, image_resolution='hires') -> 'sctidy_object':
     """Read exactly one square_002um/008um/016um directory, or select from outs.
 
     bin_size is in micrometers. CSV fallback requires positions_file explicitly.
@@ -656,7 +659,7 @@ def _finish_square_bins(matrix, bin_x, bin_y, var, *, sample_id, library_id, bin
 @sctidy_io
 @single_threaded
 def read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None,
-                   lattice_pitch_unit=None, origin='unknown', y_direction='unknown'):
+                   lattice_pitch_unit=None, origin='unknown', y_direction='unknown') -> 'sctidy_object':
     """Aggregate a Stereo-seq square-bin GEF or molecule GEM[.gz] into sparse integer bins.
 
     Inputs: SAW 8 square-bin GEF (``*.raw.gef``/``*.tissue.gef``/``*.gef``;

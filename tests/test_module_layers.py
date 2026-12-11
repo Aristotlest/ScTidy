@@ -6,6 +6,7 @@ Layers, lowest first: ``core`` (types, tables, IO, shared R numerics) -> ``analy
 Modules not listed below are ``sc``. Function-level (lazy) imports follow the same rule except
 for the entries of ``ALLOWED_UPWARD``: methods of the shared ``sctidy_object``/``sctidy_dict``
 object and the unified read/FASTQ entry points, which dispatch to higher layers on demand.
+Imports under ``if TYPE_CHECKING:`` never run and are not counted.
 See docs/MODULE_LAYERS.md.
 """
 import ast
@@ -19,7 +20,7 @@ CORE = set('''
     _methods_registry column_names pipeline pipeline_interactive _icu_han_order _vendor_env
     fastq_resources _r_stats _r_random _r_hclust _r_kmeans _r_nlminb _smooth_spline _mt19937_64
     _qvalue _rds_reader r_object_bridge object_io gene_annotation_db gene_positions _sex_genes_data
-    _mgi_homology feature_statistics _checks plot_data records _workflow function_params _native
+    _mgi_homology feature_statistics _checks plot_data records _workflow function_params _native _typing
 '''.split())
 ANALYSIS = set('''
     bulk_deseq2 bulk_limma _deseq2_dispersion _deseq2_size_factors differential_expression
@@ -66,6 +67,8 @@ def _imports(path, modules):
 
     def walk(node, lazy):
         for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.If) and getattr(child.test, 'id', None) == 'TYPE_CHECKING':
+                continue                     # read by type checkers only, never executed
             inner = lazy or isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
             if isinstance(child, ast.ImportFrom) and child.level == 0 and child.module:
                 parts = child.module.split('.')

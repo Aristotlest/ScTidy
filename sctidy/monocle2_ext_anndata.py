@@ -10,6 +10,7 @@ import pandas as pd
 from sctidy._monocle2_ext_common import EXTENSION_NOTE, check_trajectory
 from sctidy._threads import single_threaded
 from sctidy.sc_trajectory import _bool, _check_outputs, _commit, _data, _key, _writable
+from sctidy._typing import Data
 
 
 def _axes(cells):
@@ -20,8 +21,8 @@ def _axes(cells):
 
 
 @single_threaded
-def add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2', stability=None,
-                                       inplace=False):
+def add_monocle2_trajectory_to_anndata(data: Data, trajectory, *, key_added='monocle2', stability=None,
+                                       inplace=False) -> Data:
     """Write pseudotime, State, branch, DDRTree coordinates and tree into AnnData.
 
     scTidy extension, not Monocle 2 behaviour. ``data`` is AnnData or a

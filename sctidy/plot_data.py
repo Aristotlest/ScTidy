@@ -23,6 +23,7 @@ from importlib import import_module
 import pandas as pd
 
 from sctidy._boundary import PASSTHROUGH_CODES, _TRANSPARENT_CODE
+from sctidy._typing import Function
 from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ['sctidy_plot_dict', 'sctidy_plot_table']
@@ -257,7 +258,7 @@ def _from_package(frame):
     return name == 'sctidy' or name.startswith('sctidy.')
 
 
-def _plot_data_decorator(function):
+def _plot_data_decorator(function: Function) -> Function:
     """Decorator for a function listed in _PLOTS: user calls receive plot data.
 
     Apply it outermost (above ``sctidy_io``). A call from inside the package gets the

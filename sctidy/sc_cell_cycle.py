@@ -36,6 +36,7 @@ from sctidy._species import DEFAULT_SPECIES, check_species, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_quantile7
 from sctidy._r_random import _RRandom  # noqa: F401  (moved; re-exported)
+from sctidy._typing import Data
 
 __all__ = ['add_module_score', 'score_cell_cycle',
            'CC_GENES_2019']
@@ -292,8 +293,8 @@ def _write(data, adata, wrapped, inplace, frame, operation, config, controls):
 # public API
 # --------------------------------------------------------------------------
 @single_threaded
-def add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1,
-                     split_column=None, overwrite=False, inplace=False):
+def add_module_score(data: Data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1,
+                     split_column=None, overwrite=False, inplace=False) -> Data:
     """Seurat ``AddModuleScore`` on an explicit expression source.
 
     Parameters
@@ -347,9 +348,9 @@ def add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100
 
 
 @single_threaded
-def score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None,
+def score_cell_cycle(data: Data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None,
                      n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False,
-                     inplace=False):
+                     inplace=False) -> Data:
     """Seurat ``CellCycleScoring``: ``S_Score``, ``G2M_Score`` and ``Phase`` obs columns.
 
     ``s_genes``/``g2m_genes`` default to ``CC_GENES_2019`` (Seurat

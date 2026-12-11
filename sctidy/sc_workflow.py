@@ -28,6 +28,7 @@ from sctidy.sc_integration import _copy_uns, _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 from sctidy._boundary import sctidy_io
+from sctidy._typing import Data
 
 __all__ = ['set_workflow', 'get_workflow', 'run_samples_integration', 'run_samples_clustering', 'rerun_umap']
 
@@ -161,7 +162,7 @@ def _set_workflow_on(adata, workflow):
 
 
 @single_threaded
-def set_workflow(data, workflow, *, inplace=False):
+def set_workflow(data: Data, workflow, *, inplace=False) -> Data:
     """Choose the analysis workflow that routed functions follow when their route arguments are None.
 
     The workflow is stored in ``uns['sctidy']['defaults']['workflow']``. Routed
@@ -961,8 +962,8 @@ def _umap_spec(adata, rows, key, before):
 
 @sctidy_io(wrap='input')
 @single_threaded
-def rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None,
-               spread=None, overwrite=False, inplace=False):
+def rerun_umap(data: Data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None,
+               spread=None, overwrite=False, inplace=False) -> Data:
     """Recompute an existing UMAP from its recorded input and arguments, changing only the seed
     (and optionally ``min_dist``/``spread``); graphs and cluster labels are not touched.
 

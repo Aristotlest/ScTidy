@@ -32,6 +32,7 @@ from sctidy._api_utils import neighbors_graph_type
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy import _workflow
+from sctidy._typing import Data
 
 _OPERATIONS = {'run_pca': 'pca', 'build_neighbors': 'neighbors',
                'run_umap': 'umap', 'cluster_leiden': 'leiden',
@@ -356,8 +357,8 @@ def _finish(adata, operation, key, config, native, outputs, copy):
 
 @single_threaded
 @accepts_sctidy_object
-def run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca',
-            random_seed=0, overwrite=False, inplace=False):
+def run_pca(data: Data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca',
+            random_seed=0, overwrite=False, inplace=False) -> Data:
     """Centered PCA (Scanpy ``pp.pca``) on explicit source; mask_var=None means ALL features.
 
     ``route='seurat'`` uses Scanpy's ``svd_solver='covariance_eigh'`` (exact
@@ -562,8 +563,8 @@ def _build_scanpy_neighbors(data, *, reduction, n_neighbors=15, n_pcs=None,
 @single_threaded
 @accepts_sctidy_object
 @single_cell_only
-def run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
-             n_components=2, random_seed=0, overwrite=False, inplace=False):
+def run_scanpy_umap(data: Data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0,
+             n_components=2, random_seed=0, overwrite=False, inplace=False) -> Data:
     """Exploratory UMAP only; fixed random initialization and 200 epochs.
 
     Parameters
@@ -1038,9 +1039,9 @@ def _route_only(function, route, **given):
 
 
 @single_threaded
-def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None,
+def build_neighbors(data: Data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None,
                     prune_snn=None, nn_method=None, random_seed=None, overwrite=False,
-                    inplace=False):
+                    inplace=False) -> Data:
     """Neighbour graph from an explicit reduction, Scanpy or Seurat route (never from X).
 
     ``route='scanpy'`` is Scanpy ``pp.neighbors`` (``method='umap'``, Euclidean
@@ -1117,10 +1118,10 @@ def build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None,
 
 
 @single_threaded
-def find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resolutions=None,
+def find_clusters(data: Data, *, route=None, cluster_method=None, graph_key=None, resolutions=None,
                   random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None,
                   n_iter=None, group_singletons=None, leiden_method=None, overwrite=False,
-                  inplace=False):
+                  inplace=False) -> Data:
     """Graph clustering at one or more resolutions, Scanpy or Seurat route; no annotation.
 
     ``route='scanpy'`` runs the Scanpy partition on a ``build_neighbors(route='scanpy')``
@@ -1255,9 +1256,9 @@ def find_clusters(data, *, route=None, cluster_method=None, graph_key=None, reso
 
 @single_threaded
 @accepts_sctidy_object
-def run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine',
+def run_diffusion_map(data: Data, *, source, mask_var=None, n_comps=20, metric='cosine',
                       distance_matrix=None, weight_by_var=True, key_added='diffmap',
-                      random_seed=101, overwrite=False, inplace=False):
+                      random_seed=101, overwrite=False, inplace=False) -> Data:
     """Native port of Seurat 6.0.1 ``RunDiffusionMap`` (destiny 3.28.0 ``DiffusionMap``).
 
     Not scanpy ``tl.diffmap``: destiny's local-sigma Gaussian kernel with

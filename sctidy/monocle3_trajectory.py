@@ -14,6 +14,7 @@ from sctidy._monocle3_core import (_calc_principal_graph, _kmeans_with_init,
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data
+from typing import Any
 
 __all__ = ['fit_monocle3_simpleppt', 'learn_monocle3_graph', 'order_monocle3_cells',
            'plot_monocle3_graph']
@@ -365,7 +366,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
                          close_loop=True, prune_graph=True, minimal_branch_len=10,
                          euclidean_distance_ratio=1., geodesic_distance_ratio=1/3,
                          adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False,
-                         inplace=False, overwrite=False):
+                         inplace=False, overwrite=False) -> Any:
     """Learn partition-specific Monocle3 SimplePPT principal graphs, then project all cells.
 
     ``data`` is either a barcode-indexed embedding DataFrame (returns the graph
@@ -497,7 +498,7 @@ def learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None
 @sctidy_io
 @single_threaded
 def order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False,
-                         overwrite=False):
+                         overwrite=False) -> Any:
     """Order cells along a learned Monocle3 graph (multi-source shortest paths).
 
     ``data`` is either the graph dict from :func:`learn_monocle3_graph`

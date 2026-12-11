@@ -12,6 +12,10 @@ from sctidy._threads import single_threaded
 from sctidy import _vendor_env
 from sctidy._boundary import sctidy_io
 from sctidy.fastq_resources import _reference_bytes  # noqa: F401  (shared helper)
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_object import sctidy_object
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 _SAFE = re.compile(r'^[A-Za-z0-9_-]+$')
 _FASTQ = re.compile(r'(?P<sample>.+)_S\d+_L\d{3}_R(?P<read>[12])_\d{3}\.fastq(?:\.gz)?$', re.I)
@@ -113,7 +117,7 @@ def _space_plan(sample_id, fastq_dir, output_dir, *, assay, transcriptome, slide
 @single_threaded
 def plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image,
                          spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None,
-                         slidefile=None):
+                         slidefile=None) -> 'sctidy_dict':
     """Plan Visium fresh-frozen polyA (not FFPE/probe-based).
 
     ``n_jobs``/``memory_gb``/``total_memory_gb`` follow ``resolve_fastq_resources``
@@ -173,7 +177,7 @@ def plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, sli
 @single_threaded
 def plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set,
                             cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None,
-                            total_memory_gb=None, slidefile=None):
+                            total_memory_gb=None, slidefile=None) -> 'sctidy_dict':
     """Plan Visium HD probe-based count; resources as in ``plan_visium_workflow``.
 
     Parameters
@@ -289,7 +293,7 @@ def _run_space(plan, *, hd=False, run=False, matrix_file=None, positions_file=No
 
 @sctidy_io
 @single_threaded
-def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
+def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs) -> 'sctidy_object':
     """Explicit in-memory import after raw processing; no H5AD save.
 
     Parameters
@@ -319,7 +323,7 @@ def import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs):
 
 @sctidy_io
 @single_threaded
-def import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs):
+def import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs) -> 'sctidy_object':
     """Explicit in-memory import of one Visium HD square-bin output via ``read_visium_hd``; nothing is
     saved.
 
@@ -405,7 +409,7 @@ def execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, posi
 
 @sctidy_io
 @single_threaded
-def run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs):
+def run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs) -> 'sctidy_dict':
     """``plan_visium_workflow`` followed by the execution step of ``execute_visium_workflow``
     (platform ``'visium'``).
 
@@ -438,7 +442,7 @@ def run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None,
 
 @sctidy_io
 @single_threaded
-def run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs):
+def run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs) -> 'sctidy_dict':
     """``plan_visium_hd_workflow`` followed by the execution step of ``execute_visium_workflow``
     (platform ``'visium_hd'``).
 
@@ -553,7 +557,7 @@ def plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, f
                             kit_version, sequencing_type, organism, tissue, reference,
                             n_jobs=None, memory_gb=None, total_memory_gb=None, rrna_remove=False,
                             uniquely_mapped_only=False, no_bam=False, image=None, skip_cellbin=True,
-                            create_gem=False, read_matrix='tissue', bin_size=1):
+                            create_gem=False, read_matrix='tissue', bin_size=1) -> 'sctidy_dict':
     """Plan one SAW 8.3 ``saw count`` transcriptomics run (no files are written).
 
     All inputs are explicit; nothing is globbed or inferred. ``saw`` is the SAW
@@ -879,7 +883,7 @@ def execute_stereoseq_workflow(plan, *, run=False, return_result=False):
 
 @sctidy_io
 @single_threaded
-def run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs):
+def run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs) -> 'sctidy_dict':
     """``plan_stereoseq_workflow`` followed by ``execute_stereoseq_workflow``.
 
     Parameters
@@ -909,7 +913,7 @@ def run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs):
 
 @sctidy_io
 @single_threaded
-def import_stereoseq_result(path, *, sample_id, bin_size, **kwargs):
+def import_stereoseq_result(path, *, sample_id, bin_size, **kwargs) -> 'sctidy_object':
     """Read an explicitly named SAW GEF (square-bin ``geneExp``) or GEM file.
 
     The path is never inferred from a SAW output folder; ``kwargs`` are passed

@@ -36,6 +36,7 @@ from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy._checks import _python_bool as _bool  # noqa: F401  (shared helper)
 from sctidy.single_cell import _finish_write as _finish  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 __all__ = ['build_milo_nhoods', 'run_milo_da', 'annotate_milo_nhoods',
            'annotate_milo_nhoods_continuous']
@@ -149,8 +150,8 @@ def _nhood_ids(n):
 # ------------------------------------------------------------ public API
 
 @single_threaded
-def build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0,
-                      key_added='nhoods', overwrite=False, inplace=False):
+def build_milo_nhoods(data: Data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0,
+                      key_added='nhoods', overwrite=False, inplace=False) -> Data:
     """Define Milo neighbourhoods on an existing kNN graph (pertpy 1.4.0 ``make_nhoods``).
 
     A fraction ``prop`` of cells is sampled at random as candidate index

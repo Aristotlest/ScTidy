@@ -5,10 +5,10 @@
       "resolve_reduction": "adata, reduction, *, param='reduction'",
       "data_type_of": "data",
       "require_single_cell": "data, function",
-      "single_cell_only": "function",
+      "single_cell_only": "function: Function",
       "require_cells": "data, function",
-      "cells_only": "function",
-      "accepts_sctidy_object": "function",
+      "cells_only": "function: Function",
+      "accepts_sctidy_object": "function: Function",
       "format_resolution": "resolution",
       "cluster_column": "source, algorithm, resolution, prefix=None",
       "reduction_name_of": "adata, obsm_key",
@@ -34,6 +34,9 @@
       "_renamed_names"
     ],
     "internal_from_imports": {
+      "_typing": [
+        "Function"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ]
@@ -43,10 +46,10 @@
       "resolve_reduction": "resolve_reduction(adata, reduction, *, param='reduction')",
       "data_type_of": "data_type_of(data)",
       "require_single_cell": "require_single_cell(data, function)",
-      "single_cell_only": "single_cell_only(function)",
+      "single_cell_only": "single_cell_only(function: Function) -> Function",
       "require_cells": "require_cells(data, function)",
-      "cells_only": "cells_only(function)",
-      "accepts_sctidy_object": "accepts_sctidy_object(function)",
+      "cells_only": "cells_only(function: Function) -> Function",
+      "accepts_sctidy_object": "accepts_sctidy_object(function: Function) -> Function",
       "format_resolution": "format_resolution(resolution)",
       "cluster_column": "cluster_column(source, algorithm, resolution, prefix=None)",
       "reduction_name_of": "reduction_name_of(adata, obsm_key)",
@@ -80,6 +83,9 @@
       "_boundary_args"
     ],
     "internal_from_imports": {
+      "_typing": [
+        "Function"
+      ],
       "sc_tidy_dict": [
         "sctidy_dict"
       ],
@@ -2029,7 +2035,7 @@
   "_threads": {
     "public": {
       "single_thread": "",
-      "single_threaded": "function: Callable[_P, _R]",
+      "single_threaded": "function: Function",
       "require_single_thread": "value, name"
     },
     "private": [
@@ -2040,10 +2046,14 @@
       "_enter",
       "_exit"
     ],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "_typing": [
+        "Function"
+      ]
+    },
     "top_level_functions": {
       "single_thread": "single_thread()",
-      "single_threaded": "single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]",
+      "single_threaded": "single_threaded(function: Function) -> Function",
       "require_single_thread": "require_single_thread(value, name)"
     }
   },
@@ -2156,6 +2166,12 @@
     },
     "top_level_functions": {}
   },
+  "_typing": {
+    "public": {},
+    "private": [],
+    "internal_from_imports": {},
+    "top_level_functions": {}
+  },
   "_vendor_env": {
     "public": {
       "vendor_env": "*, martian=False, threads=None",
@@ -2243,10 +2259,13 @@
         "_check_label_cutoffs",
         "_expression_volcano",
         "_ids"
+      ],
+      "sc_tidy_dict": [
+        "sctidy_dict"
       ]
     },
     "top_level_functions": {
-      "run_bulk_deseq2": "run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)"
+      "run_bulk_deseq2": "run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'"
     }
   },
   "bulk_limma": {
@@ -2273,19 +2292,22 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "sc_tidy_dict": [
+        "sctidy_dict"
       ]
     },
     "top_level_functions": {
       "as_expression_matrix": "as_expression_matrix(expression_data, gene_column=0, log_transform=False)",
-      "run_bulk_limma": "run_bulk_limma(counts, samples=None, comparisons=None, *, condition, biological_unit, tmm_reference_sample=None, filter_method='filter_by_expr', min_cpm=None, min_samples=None, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40, trim_lfc=0.3, trim_sum=0.05, tmm_method='TMM', log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)",
-      "run_bulk_limma_expression": "run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons=None, *, gene_column=None, sample_column='sample_id', groupby='groups_', log_transform=True, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)",
-      "run_bulk_limma_design": "run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)"
+      "run_bulk_limma": "run_bulk_limma(counts, samples=None, comparisons=None, *, condition, biological_unit, tmm_reference_sample=None, filter_method='filter_by_expr', min_cpm=None, min_samples=None, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40, trim_lfc=0.3, trim_sum=0.05, tmm_method='TMM', log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'",
+      "run_bulk_limma_expression": "run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons=None, *, gene_column=None, sample_column='sample_id', groupby='groups_', log_transform=True, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'",
+      "run_bulk_limma_design": "run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'"
     }
   },
   "cellrank_analysis": {
     "public": {
-      "run_cellrank_transition": "data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False",
-      "run_cellrank_fate": "data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False",
+      "run_cellrank_transition": "data: Data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False",
+      "run_cellrank_fate": "data: Data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False",
       "plot_cellrank_result": "data"
     },
     "private": [
@@ -2301,6 +2323,9 @@
         "require_single_thread",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "velocity_analysis": [
         "_model_copy",
         "_model_inherited",
@@ -2314,8 +2339,8 @@
       ]
     },
     "top_level_functions": {
-      "run_cellrank_transition": "run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)",
-      "run_cellrank_fate": "run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)",
+      "run_cellrank_transition": "run_cellrank_transition(data: Data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False) -> Data",
+      "run_cellrank_fate": "run_cellrank_fate(data: Data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False) -> Data",
       "plot_cellrank_result": "plot_cellrank_result(data)"
     }
   },
@@ -2327,7 +2352,7 @@
         "methods": {},
         "props": []
       },
-      "standardize_column_names": "data, *, default_assay=None"
+      "standardize_column_names": "data: Data, *, default_assay=None"
     },
     "private": [
       "_Plan",
@@ -2370,12 +2395,15 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ]
     },
     "top_level_functions": {
-      "standardize_column_names": "standardize_column_names(data, *, default_assay=None)"
+      "standardize_column_names": "standardize_column_names(data: Data, *, default_assay=None) -> Data"
     }
   },
   "ddrtree": {
@@ -2451,11 +2479,11 @@
   },
   "dimensionality": {
     "public": {
-      "run_pca": "data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
-      "run_scanpy_umap": "data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
-      "build_neighbors": "data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False",
-      "find_clusters": "data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False",
-      "run_diffusion_map": "data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False"
+      "run_pca": "data: Data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False",
+      "run_scanpy_umap": "data: Data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False",
+      "build_neighbors": "data: Data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False",
+      "find_clusters": "data: Data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False",
+      "run_diffusion_map": "data: Data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False"
     },
     "private": [
       "_start",
@@ -2505,6 +2533,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sc_snn_clustering": [
         "_build_snn_graph",
         "_find_snn_clusters"
@@ -2530,11 +2561,11 @@
       ]
     },
     "top_level_functions": {
-      "run_pca": "run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)",
-      "run_scanpy_umap": "run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)",
-      "build_neighbors": "build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False)",
-      "find_clusters": "find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)",
-      "run_diffusion_map": "run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)"
+      "run_pca": "run_pca(data: Data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False) -> Data",
+      "run_scanpy_umap": "run_scanpy_umap(data: Data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False) -> Data",
+      "build_neighbors": "build_neighbors(data: Data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False) -> Data",
+      "find_clusters": "find_clusters(data: Data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False) -> Data",
+      "run_diffusion_map": "run_diffusion_map(data: Data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False) -> Data"
     }
   },
   "emt_scoring": {
@@ -2750,10 +2781,10 @@
       "run_omics_workflow": "run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)",
       "find_fastq_paths": "find_fastq_paths(fastq_directory, *, platform, pattern=None)",
       "run_omics_workflow_batch": "run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)",
-      "plan_cellranger_workflow": "plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)",
+      "plan_cellranger_workflow": "plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None) -> 'sctidy_dict'",
       "execute_cellranger_workflow": "execute_cellranger_workflow(plan, *, run=False)",
       "fastq_to_h5ad": "fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)",
-      "run_cellranger_workflow": "run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)",
+      "run_cellranger_workflow": "run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False) -> 'sctidy_dict'",
       "fastq_to_object": "fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)"
     }
   },
@@ -2913,13 +2944,13 @@
       "build_gene_annotation_db": "build_gene_annotation_db(source_path, db_path, *, species, source_version, overwrite=False, uniprot_path=None, uniprot_reviewed_path=None, uniprot_version=None)",
       "convert_gene_ids": "convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, target_species=None, orthology_db_path=None)",
       "map_gene_ids": "map_gene_ids(ids, *, from_type, to_type, species=DEFAULT_SPECIES, db_path=None)",
-      "convert_gene_ids_to_symbol": "convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, from_type='auto', ambiguous='keep', db_path=None, inplace=False, reference_policy='error')",
+      "convert_gene_ids_to_symbol": "convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, from_type='auto', ambiguous='keep', db_path=None, inplace=False, reference_policy='error') -> Any",
       "build_gene_homology_db": "build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)"
     }
   },
   "gene_positions": {
     "public": {
-      "add_gene_positions": "data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False",
+      "add_gene_positions": "data: Data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False",
       "genes_on_chromosomes": "data, chromosomes, *, column='chromosome'",
       "sex_genes": "*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name'"
     },
@@ -2945,12 +2976,15 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "single_cell": [
         "_shared_copy"
       ]
     },
     "top_level_functions": {
-      "add_gene_positions": "add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)",
+      "add_gene_positions": "add_gene_positions(data: Data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False) -> Data",
       "genes_on_chromosomes": "genes_on_chromosomes(data, chromosomes, *, column='chromosome')",
       "sex_genes": "sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')"
     }
@@ -3368,7 +3402,7 @@
   },
   "monocle2_ext_anndata": {
     "public": {
-      "add_monocle2_trajectory_to_anndata": "data, trajectory, *, key_added='monocle2', stability=None, inplace=False"
+      "add_monocle2_trajectory_to_anndata": "data: Data, trajectory, *, key_added='monocle2', stability=None, inplace=False"
     },
     "private": [
       "_axes"
@@ -3381,6 +3415,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sc_trajectory": [
         "_bool",
         "_check_outputs",
@@ -3391,7 +3428,7 @@
       ]
     },
     "top_level_functions": {
-      "add_monocle2_trajectory_to_anndata": "add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2', stability=None, inplace=False)"
+      "add_monocle2_trajectory_to_anndata": "add_monocle2_trajectory_to_anndata(data: Data, trajectory, *, key_added='monocle2', stability=None, inplace=False) -> Data"
     }
   },
   "monocle2_ext_beam": {
@@ -3857,7 +3894,7 @@
   },
   "monocle3_alignment": {
     "public": {
-      "align_monocle3_cds": "data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False"
+      "align_monocle3_cds": "data: Data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False"
     },
     "private": [
       "_residual_subtract"
@@ -3873,6 +3910,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "monocle2_models": [
         "_formula"
       ],
@@ -3884,13 +3924,13 @@
       ]
     },
     "top_level_functions": {
-      "align_monocle3_cds": "align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False)"
+      "align_monocle3_cds": "align_monocle3_cds(data: Data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False) -> Data"
     }
   },
   "monocle3_clustering": {
     "public": {
       "compute_monocle3_partitions": "graph, membership, *, adjusted_p_value_cutoff=0.05",
-      "cluster_monocle3_cells": "data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False"
+      "cluster_monocle3_cells": "data: Data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False"
     },
     "private": [
       "_neighbors"
@@ -3905,6 +3945,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "monocle2_clustering": [
         "_links"
@@ -3922,7 +3965,7 @@
     },
     "top_level_functions": {
       "compute_monocle3_partitions": "compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.05)",
-      "cluster_monocle3_cells": "cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False)"
+      "cluster_monocle3_cells": "cluster_monocle3_cells(data: Data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False) -> Data"
     }
   },
   "monocle3_gene_modules": {
@@ -4039,8 +4082,8 @@
   },
   "monocle3_preprocessing": {
     "public": {
-      "preprocess_monocle3_cds": "data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False",
-      "reduce_monocle3_dimension": "data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False"
+      "preprocess_monocle3_cds": "data: Data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False",
+      "reduce_monocle3_dimension": "data: Data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False"
     },
     "private": [
       "_prepare",
@@ -4058,6 +4101,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "monocle2_preprocessing": [
         "_flag",
         "_integer"
@@ -4074,8 +4120,8 @@
       ]
     },
     "top_level_functions": {
-      "preprocess_monocle3_cds": "preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)",
-      "reduce_monocle3_dimension": "reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)"
+      "preprocess_monocle3_cds": "preprocess_monocle3_cds(data: Data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False) -> Data",
+      "reduce_monocle3_dimension": "reduce_monocle3_dimension(data: Data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False) -> Data"
     }
   },
   "monocle3_trajectory": {
@@ -4149,8 +4195,8 @@
     "top_level_functions": {
       "fit_monocle3_simpleppt": "fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01)",
       "map_umap_to_monocle3": "map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)",
-      "learn_monocle3_graph": "learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)",
-      "order_monocle3_cells": "order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)",
+      "learn_monocle3_graph": "learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False) -> Any",
+      "order_monocle3_cells": "order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False) -> Any",
       "run_monocle3_trajectory": "run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)",
       "plot_monocle3_graph": "plot_monocle3_graph(graph, ordering=None)"
     }
@@ -4384,7 +4430,7 @@
       ]
     },
     "top_level_functions": {
-      "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None)",
+      "read_sc_objects": "read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None) -> 'sctidy_dict'",
       "find_sample_paths": "find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)",
       "load_samples": "load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')",
       "create_sc_object": "create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)",
@@ -4515,6 +4561,9 @@
         "PASSTHROUGH_CODES",
         "_TRANSPARENT_CODE"
       ],
+      "_typing": [
+        "Function"
+      ],
       "sc_tidy_dict": [
         "sctidy_dict"
       ]
@@ -4587,6 +4636,9 @@
         "_counts",
         "_strings"
       ],
+      "sc_tidy_dict": [
+        "sctidy_dict"
+      ],
       "single_cell": [
         "_columns",
         "_copy_metadata",
@@ -4596,7 +4648,7 @@
       ]
     },
     "top_level_functions": {
-      "build_pseudobulk_design": "build_pseudobulk_design(samples, *, condition, biological_unit, design_mode, categorical_references, numeric_terms=None, interactions=None, subject_reference=None, sample_column='sample_id', groupby='group')",
+      "build_pseudobulk_design": "build_pseudobulk_design(samples, *, condition, biological_unit, design_mode, categorical_references, numeric_terms=None, interactions=None, subject_reference=None, sample_column='sample_id', groupby='group') -> 'sctidy_dict'",
       "run_pseudobulk_design_de": "run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit, design_mode, design, contrast, sample_column='sample_id', groupby='group', min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)"
     }
   },
@@ -4747,7 +4799,7 @@
   "sample_analysis": {
     "public": {
       "summarize_composition": "adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas'",
-      "aggregate_pseudobulk": "adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error'",
+      "aggregate_pseudobulk": "adata: Data, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error'",
       "check_sample_design": "samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None"
     },
     "private": [
@@ -4768,6 +4820,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "plot_data": [
         "_plot_data_decorator"
       ],
@@ -4783,7 +4838,7 @@
     },
     "top_level_functions": {
       "summarize_composition": "summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')",
-      "aggregate_pseudobulk": "aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')",
+      "aggregate_pseudobulk": "aggregate_pseudobulk(adata: Data, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error') -> Data",
       "check_sample_design": "check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)"
     }
   },
@@ -5215,8 +5270,8 @@
   },
   "sc_cell_cycle": {
     "public": {
-      "add_module_score": "data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
-      "score_cell_cycle": "data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False"
+      "add_module_score": "data: Data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False",
+      "score_cell_cycle": "data: Data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False"
     },
     "private": [
       "_r_probs",
@@ -5249,6 +5304,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
@@ -5265,8 +5323,8 @@
       ]
     },
     "top_level_functions": {
-      "add_module_score": "add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False)",
-      "score_cell_cycle": "score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False)"
+      "add_module_score": "add_module_score(data: Data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False) -> Data",
+      "score_cell_cycle": "score_cell_cycle(data: Data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False) -> Data"
     }
   },
   "sc_cellchat": {
@@ -5493,10 +5551,10 @@
   },
   "sc_cnv": {
     "public": {
-      "run_infercnv": "data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False",
-      "score_cnv": "data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False",
-      "score_ithgex": "data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False",
-      "score_ithcna": "data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False"
+      "run_infercnv": "data: Data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False",
+      "score_cnv": "data: Data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False",
+      "score_ithgex": "data: Data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False",
+      "score_ithcna": "data: Data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False"
     },
     "private": [
       "_nonnegative_real",
@@ -5522,6 +5580,9 @@
         "require_single_thread",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "single_cell": [
         "_finish_write",
         "_writable_object",
@@ -5529,10 +5590,10 @@
       ]
     },
     "top_level_functions": {
-      "run_infercnv": "run_infercnv(data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False)",
-      "score_cnv": "score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False)",
-      "score_ithgex": "score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False)",
-      "score_ithcna": "score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False)"
+      "run_infercnv": "run_infercnv(data: Data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False) -> Data",
+      "score_cnv": "score_cnv(data: Data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False) -> Data",
+      "score_ithgex": "score_ithgex(data: Data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False) -> Data",
+      "score_ithcna": "score_ithcna(data: Data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False) -> Data"
     }
   },
   "sc_composition_plotting": {
@@ -5689,7 +5750,7 @@
     "top_level_functions": {
       "run_scrublet": "run_scrublet(data, *, source, library_column, n_prin_comps=30, n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1, threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False)",
       "run_scdblfinder": "run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, n_jobs=1, overwrite=False, inplace=False)",
-      "remove_doublets": "remove_doublets(data, *, method='auto', unassessed='keep', inplace=False)",
+      "remove_doublets": "remove_doublets(data, *, method='auto', unassessed='keep', inplace=False) -> 'sctidy_object'",
       "remove_doublets_scdblfinder": "remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)"
     }
   },
@@ -5830,7 +5891,7 @@
   },
   "sc_features": {
     "public": {
-      "annotate_sc_features": "data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False"
+      "annotate_sc_features": "data: Data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False"
     },
     "private": [
       "_symbols",
@@ -5844,6 +5905,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "gene_annotation_db": [
         "convert_gene_ids"
@@ -5860,7 +5924,7 @@
       ]
     },
     "top_level_functions": {
-      "annotate_sc_features": "annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)"
+      "annotate_sc_features": "annotate_sc_features(data: Data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False) -> Data"
     }
   },
   "sc_ingest_transfer": {
@@ -5899,7 +5963,7 @@
       ]
     },
     "top_level_functions": {
-      "run_scanpy_label_transfer": "run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False)"
+      "run_scanpy_label_transfer": "run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False) -> 'sctidy_object'"
     }
   },
   "sc_input": {
@@ -6135,7 +6199,7 @@
   },
   "sc_milo": {
     "public": {
-      "build_milo_nhoods": "data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False",
+      "build_milo_nhoods": "data: Data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False",
       "run_milo_da": "data, *, sample_column, design, nhoods_key='nhoods', model_contrasts=None, solver='pydeseq2', reml=True, max_iter=50, tol=1e-05",
       "annotate_milo_nhoods": "data, *, groupby, nhoods_key='nhoods'",
       "annotate_milo_nhoods_continuous": "data, *, value_column, nhoods_key='nhoods'"
@@ -6165,6 +6229,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "dimensionality": [
         "_graphs"
       ],
@@ -6178,7 +6245,7 @@
       ]
     },
     "top_level_functions": {
-      "build_milo_nhoods": "build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False)",
+      "build_milo_nhoods": "build_milo_nhoods(data: Data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False) -> Data",
       "run_milo_da": "run_milo_da(data, *, sample_column, design, nhoods_key='nhoods', model_contrasts=None, solver='pydeseq2', reml=True, max_iter=50, tol=1e-05)",
       "annotate_milo_nhoods": "annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods')",
       "annotate_milo_nhoods_continuous": "annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')"
@@ -6333,9 +6400,9 @@
   },
   "sc_qc": {
     "public": {
-      "calculate_qc": "data, *, source, overwrite=False, inplace=False",
-      "calculate_gene_qc": "data, *, source, overwrite=False, inplace=False",
-      "calculate_qc_metrics": "data, *, source, overwrite=False, inplace=False",
+      "calculate_qc": "data: Data, *, source, overwrite=False, inplace=False",
+      "calculate_gene_qc": "data: Data, *, source, overwrite=False, inplace=False",
+      "calculate_qc_metrics": "data: Data, *, source, overwrite=False, inplace=False",
       "preview_qc": "data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop'",
       "add_qc_metrics": "data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False"
     },
@@ -6365,6 +6432,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "sample_analysis": [
         "_counts"
@@ -6396,9 +6466,9 @@
       ]
     },
     "top_level_functions": {
-      "calculate_qc": "calculate_qc(data, *, source, overwrite=False, inplace=False)",
-      "calculate_gene_qc": "calculate_gene_qc(data, *, source, overwrite=False, inplace=False)",
-      "calculate_qc_metrics": "calculate_qc_metrics(data, *, source, overwrite=False, inplace=False)",
+      "calculate_qc": "calculate_qc(data: Data, *, source, overwrite=False, inplace=False) -> Data",
+      "calculate_gene_qc": "calculate_gene_qc(data: Data, *, source, overwrite=False, inplace=False) -> Data",
+      "calculate_qc_metrics": "calculate_qc_metrics(data: Data, *, source, overwrite=False, inplace=False) -> Data",
       "preview_qc": "preview_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop')",
       "add_qc_metrics": "add_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)"
     }
@@ -6497,7 +6567,7 @@
   "sc_qc_flags": {
     "public": {
       "flag_sc_qc": "data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='error', review_metrics=None, overwrite=False, inplace=False",
-      "filter_flagged_cells": "data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False",
+      "filter_flagged_cells": "data: Data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False",
       "summarize_cell_retention": "data, *, sample_column=None"
     },
     "private": [
@@ -6523,6 +6593,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "sc_features": [
         "_memory_only"
@@ -6550,7 +6623,7 @@
     },
     "top_level_functions": {
       "flag_sc_qc": "flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='error', review_metrics=None, overwrite=False, inplace=False)",
-      "filter_flagged_cells": "filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False)",
+      "filter_flagged_cells": "filter_flagged_cells(data: Data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False) -> Data",
       "summarize_cell_retention": "summarize_cell_retention(data, *, sample_column=None)"
     }
   },
@@ -7164,7 +7237,7 @@
       "project_cell_embeddings": "query, reference, *, query_source, reference_source, loadings, n_comps=None",
       "find_sm_nn": "adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True",
       "find_mm_nn": "adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=200, l2_norm=True, fix_wnn_weights=None",
-      "generate_sample_object": "adata, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None",
+      "generate_sample_object": "adata: Data, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None",
       "prepare_sample_object": "adata, *, source, response, variable_features, modality='multi', reduction='pca', n_dims=30, add_hvg=True, groupby_cor_test=None, sketch_training=True, groupby_sketch=None, n_cells_per_group=1000, training_sketch_method='Uniform', n_cells_landmark=2000, landmark_sketch_method='LeverageScore', n_comps=10, k_nn=5, knn_range=200, l2_norm=True, fix_wnn_weights=(0.5, 0.5), training_cells=None, landmark_cells=None"
     },
     "private": [
@@ -7223,6 +7296,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "scanpy_workflow": [
         "_same_axis",
         "_selected_csr_columns",
@@ -7243,15 +7319,15 @@
       "project_cell_embeddings": "project_cell_embeddings(query, reference, *, query_source, reference_source, loadings, n_comps=None)",
       "find_sm_nn": "find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True)",
       "find_mm_nn": "find_mm_nn(adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=200, l2_norm=True, fix_wnn_weights=None)",
-      "generate_sample_object": "generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None)",
+      "generate_sample_object": "generate_sample_object(adata: Data, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None) -> Data",
       "prepare_sample_object": "prepare_sample_object(adata, *, source, response, variable_features, modality='multi', reduction='pca', n_dims=30, add_hvg=True, groupby_cor_test=None, sketch_training=True, groupby_sketch=None, n_cells_per_group=1000, training_sketch_method='Uniform', n_cells_landmark=2000, landmark_sketch_method='LeverageScore', n_comps=10, k_nn=5, knn_range=200, l2_norm=True, fix_wnn_weights=(0.5, 0.5), training_cells=None, landmark_cells=None)"
     }
   },
   "sc_sample_split": {
     "public": {
       "split_by_sample": "data, *, sample_column, missing='error', keep_metadata_columns=None",
-      "rename_cells_to_barcode": "data",
-      "remove_cell_prefix": "data, *, prefix=None, identity_column='sample_id'",
+      "rename_cells_to_barcode": "data: Data",
+      "remove_cell_prefix": "data: Data, *, prefix=None, identity_column='sample_id'",
       "split_by_ident": "data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False",
       "subtract_cells_from_samples": "samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True"
     },
@@ -7272,6 +7348,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "sample_analysis": [
         "_counts"
@@ -7301,8 +7380,8 @@
     },
     "top_level_functions": {
       "split_by_sample": "split_by_sample(data, *, sample_column, missing='error', keep_metadata_columns=None)",
-      "rename_cells_to_barcode": "rename_cells_to_barcode(data)",
-      "remove_cell_prefix": "remove_cell_prefix(data, *, prefix=None, identity_column='sample_id')",
+      "rename_cells_to_barcode": "rename_cells_to_barcode(data: Data) -> Data",
+      "remove_cell_prefix": "remove_cell_prefix(data: Data, *, prefix=None, identity_column='sample_id') -> Data",
       "split_by_ident": "split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)",
       "subtract_cells_from_samples": "subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)"
     }
@@ -7506,7 +7585,7 @@
   },
   "sc_snn_clustering": {
     "public": {
-      "run_seurat_umap": "data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False"
+      "run_seurat_umap": "data: Data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False"
     },
     "private": [
       "_key",
@@ -7538,6 +7617,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sc_cell_cycle": [
         "_int",
         "_object"
@@ -7555,7 +7637,7 @@
       ]
     },
     "top_level_functions": {
-      "run_seurat_umap": "run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)"
+      "run_seurat_umap": "run_seurat_umap(data: Data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False) -> Data"
     }
   },
   "sc_spatial_plotting": {
@@ -7637,7 +7719,7 @@
   },
   "sc_subcluster": {
     "public": {
-      "find_subclusters": "data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False",
+      "find_subclusters": "data: Data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False",
       "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy'"
     },
     "private": [
@@ -7655,6 +7737,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "sample_analysis": [
         "_counts"
@@ -7678,7 +7763,7 @@
       ]
     },
     "top_level_functions": {
-      "find_subclusters": "find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)",
+      "find_subclusters": "find_subclusters(data: Data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False) -> Data",
       "rerun_subclustering": "rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')"
     }
   },
@@ -8230,8 +8315,8 @@
   },
   "sc_trajectory": {
     "public": {
-      "run_paga": "data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False",
-      "run_dpt": "data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False"
+      "run_paga": "data: Data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False",
+      "run_dpt": "data: Data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False"
     },
     "private": [
       "_data",
@@ -8243,6 +8328,9 @@
     "internal_from_imports": {
       "_threads": [
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "dimensionality": [
         "_graphs"
@@ -8261,8 +8349,8 @@
       ]
     },
     "top_level_functions": {
-      "run_paga": "run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False)",
-      "run_dpt": "run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False)"
+      "run_paga": "run_paga(data: Data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False) -> Data",
+      "run_dpt": "run_dpt(data: Data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False) -> Data"
     }
   },
   "sc_trajectory_input": {
@@ -8310,11 +8398,11 @@
   },
   "sc_workflow": {
     "public": {
-      "set_workflow": "data, workflow, *, inplace=False",
+      "set_workflow": "data: Data, workflow, *, inplace=False",
       "get_workflow": "data",
       "run_samples_integration": "data, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed",
       "run_samples_clustering": "data, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False",
-      "rerun_umap": "data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False"
+      "rerun_umap": "data: Data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False"
     },
     "private": [
       "_flag",
@@ -8350,6 +8438,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "dimensionality": [
         "run_pca",
@@ -8393,19 +8484,19 @@
       ]
     },
     "top_level_functions": {
-      "set_workflow": "set_workflow(data, workflow, *, inplace=False)",
+      "set_workflow": "set_workflow(data: Data, workflow, *, inplace=False) -> Data",
       "get_workflow": "get_workflow(data)",
       "run_samples_integration": "run_samples_integration(data, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed)",
       "run_samples_clustering": "run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)",
-      "rerun_umap": "rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)"
+      "rerun_umap": "rerun_umap(data: Data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False) -> Data"
     }
   },
   "scanpy_workflow": {
     "public": {
-      "normalize_log1p": "data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False",
-      "mark_low_expression": "data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
-      "scale_data": "data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False",
-      "select_highly_variable": "data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False"
+      "normalize_log1p": "data: Data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False",
+      "mark_low_expression": "data: Data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False",
+      "scale_data": "data: Data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False",
+      "select_highly_variable": "data: Data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False"
     },
     "private": [
       "_bool",
@@ -8444,6 +8535,9 @@
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sample_analysis": [
         "_column",
         "_count_source",
@@ -8461,10 +8555,10 @@
       ]
     },
     "top_level_functions": {
-      "normalize_log1p": "normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False)",
-      "mark_low_expression": "mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)",
-      "scale_data": "scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False)",
-      "select_highly_variable": "select_highly_variable(data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)"
+      "normalize_log1p": "normalize_log1p(data: Data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False) -> Data",
+      "mark_low_expression": "mark_low_expression(data: Data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False) -> Data",
+      "scale_data": "scale_data(data: Data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False) -> Data",
+      "select_highly_variable": "select_highly_variable(data: Data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False) -> Data"
     }
   },
   "session_io": {
@@ -8557,7 +8651,7 @@
   },
   "spatial_analysis": {
     "public": {
-      "build_spatial_neighbors": "data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False",
+      "build_spatial_neighbors": "data: Data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False",
       "spatial_autocorrelation": "data, *, source, graph_key, library_column, features, n_permutations, random_seed",
       "summarize_spatial_neighborhoods": "data, *, graph_key, library_column, annotation_column"
     },
@@ -8572,6 +8666,9 @@
       ],
       "_threads": [
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "sc_annotation_transfer": [
         "_candidate",
@@ -8592,14 +8689,14 @@
       ]
     },
     "top_level_functions": {
-      "build_spatial_neighbors": "build_spatial_neighbors(data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False)",
+      "build_spatial_neighbors": "build_spatial_neighbors(data: Data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False) -> Data",
       "spatial_autocorrelation": "spatial_autocorrelation(data, *, source, graph_key, library_column, features, n_permutations, random_seed)",
       "summarize_spatial_neighborhoods": "summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotation_column)"
     }
   },
   "spatial_banksy": {
     "public": {
-      "build_banksy_matrix": "data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1"
+      "build_banksy_matrix": "data: Data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1"
     },
     "private": [
       "_native",
@@ -8615,6 +8712,9 @@
       "_threads": [
         "single_threaded"
       ],
+      "_typing": [
+        "Data"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
@@ -8625,7 +8725,7 @@
       ]
     },
     "top_level_functions": {
-      "build_banksy_matrix": "build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1)"
+      "build_banksy_matrix": "build_banksy_matrix(data: Data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1) -> Data"
     }
   },
   "spatial_deconvolution": {
@@ -8710,6 +8810,12 @@
         "_reject_renamed_plan_fields",
         "resolve_fastq_resources"
       ],
+      "sc_tidy_dict": [
+        "sctidy_dict"
+      ],
+      "sc_tidy_object": [
+        "sctidy_object"
+      ],
       "spatial_io": [
         "read_stereoseq",
         "read_visium",
@@ -8717,17 +8823,17 @@
       ]
     },
     "top_level_functions": {
-      "plan_visium_workflow": "plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None)",
-      "plan_visium_hd_workflow": "plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set, cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None)",
-      "import_visium_result": "import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs)",
-      "import_visium_hd_result": "import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs)",
+      "plan_visium_workflow": "plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None) -> 'sctidy_dict'",
+      "plan_visium_hd_workflow": "plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set, cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None) -> 'sctidy_dict'",
+      "import_visium_result": "import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs) -> 'sctidy_object'",
+      "import_visium_hd_result": "import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs) -> 'sctidy_object'",
       "execute_visium_workflow": "execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, positions_file=None, load_images=True)",
-      "run_visium_workflow": "run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs)",
-      "run_visium_hd_workflow": "run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs)",
-      "plan_stereoseq_workflow": "plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, fastq_r1, fastq_r2, kit_version, sequencing_type, organism, tissue, reference, n_jobs=None, memory_gb=None, total_memory_gb=None, rrna_remove=False, uniquely_mapped_only=False, no_bam=False, image=None, skip_cellbin=True, create_gem=False, read_matrix='tissue', bin_size=1)",
+      "run_visium_workflow": "run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs) -> 'sctidy_dict'",
+      "run_visium_hd_workflow": "run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs) -> 'sctidy_dict'",
+      "plan_stereoseq_workflow": "plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, fastq_r1, fastq_r2, kit_version, sequencing_type, organism, tissue, reference, n_jobs=None, memory_gb=None, total_memory_gb=None, rrna_remove=False, uniquely_mapped_only=False, no_bam=False, image=None, skip_cellbin=True, create_gem=False, read_matrix='tissue', bin_size=1) -> 'sctidy_dict'",
       "execute_stereoseq_workflow": "execute_stereoseq_workflow(plan, *, run=False, return_result=False)",
-      "run_stereoseq_workflow": "run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs)",
-      "import_stereoseq_result": "import_stereoseq_result(path, *, sample_id, bin_size, **kwargs)"
+      "run_stereoseq_workflow": "run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs) -> 'sctidy_dict'",
+      "import_stereoseq_result": "import_stereoseq_result(path, *, sample_id, bin_size, **kwargs) -> 'sctidy_object'"
     }
   },
   "spatial_io": {
@@ -8769,12 +8875,15 @@
         "_validate_count_values",
         "_validated_ids",
         "create_sc_object"
+      ],
+      "sc_tidy_object": [
+        "sctidy_object"
       ]
     },
     "top_level_functions": {
-      "read_visium": "read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')",
-      "read_visium_hd": "read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')",
-      "read_stereoseq": "read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')"
+      "read_visium": "read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires') -> 'sctidy_object'",
+      "read_visium_hd": "read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires') -> 'sctidy_object'",
+      "read_stereoseq": "read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown') -> 'sctidy_object'"
     }
   },
   "spatial_neighborhood_statistics": {
@@ -8809,7 +8918,7 @@
   },
   "spatial_niche": {
     "public": {
-      "build_niche_assay": "data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False"
+      "build_niche_assay": "data: Data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False"
     },
     "private": [
       "_labels",
@@ -8823,6 +8932,9 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
+      ],
+      "_typing": [
+        "Data"
       ],
       "sc_annotation_transfer": [
         "_candidate",
@@ -8840,7 +8952,7 @@
       ]
     },
     "top_level_functions": {
-      "build_niche_assay": "build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False)"
+      "build_niche_assay": "build_niche_assay(data: Data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False) -> Data"
     }
   },
   "spatial_sct": {
@@ -8959,14 +9071,17 @@
       "object_io": [
         "_read_10x_sample"
       ],
+      "sc_tidy_dict": [
+        "sctidy_dict"
+      ],
       "sc_tidy_object": [
         "sctidy_object"
       ]
     },
     "top_level_functions": {
-      "plan_starsolo_workflow": "plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None)",
+      "plan_starsolo_workflow": "plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None) -> 'sctidy_dict'",
       "run_starsolo": "run_starsolo(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None, run=False)",
-      "read_starsolo_velocity": "read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)"
+      "read_starsolo_velocity": "read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False) -> 'sctidy_object'"
     }
   },
   "tidy_table": {

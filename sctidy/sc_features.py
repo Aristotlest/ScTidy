@@ -10,6 +10,7 @@ from scipy import sparse
 from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import single_threaded
+from sctidy._typing import Data
 
 _OUTPUTS = ('gene_symbol', 'gene_label', 'qc_mt', 'qc_ribo', 'qc_hb')
 _RULES_VERSION = 'symbol-heuristics-2'
@@ -75,8 +76,8 @@ def _custom_sets(value, ids):
 
 
 @single_threaded
-def annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True,
-                         qc_feature_sets=None, overwrite=False, inplace=False):
+def annotate_sc_features(data: Data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True,
+                         qc_feature_sets=None, overwrite=False, inplace=False) -> Data:
     """Annotate original feature IDs using only the internal species SQLite snapshot.
 
     Return the same type; expression, IDs and raw annotation remain untouched.

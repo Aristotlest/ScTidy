@@ -12,7 +12,8 @@ the per-module documents in this directory; reference implementations and tolera
 [VALIDATION.md](VALIDATION.md).
 
 In the parameter tables, `—` marks a required parameter. Parameters after `*` in a signature are
-keyword-only.
+keyword-only. A first parameter annotated `Data` marks a function whose result has the type of that
+argument: a `sctidy_object` input gives a `sctidy_object`, an AnnData input an AnnData.
 
 ## Contents
 
@@ -6228,7 +6229,7 @@ warnings.simplefilter('ignore', ColumnsRenamedWarning)
 #### `standardize_column_names`
 
 ```python
-standardize_column_names(data, *, default_assay=None)
+standardize_column_names(data: Data, *, default_assay=None)
 ```
 
 Returns a copy of the input with obs/var (or DataFrame) columns renamed by the rules above; the input is not modified. Bulk objects use only the `'.'` -> `'_'` rule, plus the fixed QC names (`percent.mt` -> `pct_mt`, `percent.rb`/`percent.ribo` -> `pct_rb`, `percent.hb` -> `pct_hb`). A rename whose target already exists raises `ValueError`, except QC pairs (e.g. `percent.mt` + `pct_counts_mt`) whose values agree (`rtol=1e-5`, `atol=1e-6`), which are merged. One `ColumnsRenamedWarning` lists the changes; none is issued when nothing changes, except that for AnnData input columns left unrenamed by a failed check (scanpy `leiden`/`louvain` without a recorded resolution, QC values differing from counts) are still reported (without an uns record).
@@ -6740,7 +6741,7 @@ Gene chromosome, start, end and strand from a local reference GTF, gene lists by
 #### `add_gene_positions`
 
 ```python
-add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
+add_gene_positions(data: Data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
 ```
 
 Matches the `gene` records of a GTF exactly to `var_names` (or `var[gene_column]`) by the `gene_id` or `gene_name` attribute and writes `var['chromosome']`, `var['start']`, `var['end']` and `var['strand']`, the columns read by `run_infercnv` and `genes_on_chromosomes`. Ensembl IDs are compared without a version suffix. Genes matching no record, or whose key occurs in several records (duplicated gene names), stay without a position and are counted in one warning. Coordinates are kept as in the GTF (1-based, inclusive).
@@ -6818,7 +6819,7 @@ Per-cell and per-gene QC metrics computed from an explicitly selected counts sou
 #### `calculate_qc`
 
 ```python
-calculate_qc(data, *, source, overwrite=False, inplace=False)
+calculate_qc(data: Data, *, source, overwrite=False, inplace=False)
 ```
 
 Writes eight per-cell obs columns: `nCount_<assay>`, `nFeature_<assay>`, `pct_mt`, `pct_rb`, `pct_hb` and `pct_mt_unknown`/`pct_rb_unknown`/`pct_hb_unknown` (`<assay>` is `Spatial` when `uns['sctidy']['assay'] == 'Spatial'`, else `RNA`). Percentages are on a 0-100 scale and use the `qc_mt`/`qc_ribo`/`qc_hb` feature flags of the source feature axis (written by `annotate_sc_features`); with partially unknown flags the confirmed percentage is a lower bound, and zero-total cells get NaN. The QC configuration is stored in `uns['sctidy']['qc']`. Bulk objects are rejected.
@@ -6842,7 +6843,7 @@ adata = calculate_qc(adata, source='layer:counts')
 #### `calculate_gene_qc`
 
 ```python
-calculate_gene_qc(data, *, source, overwrite=False, inplace=False)
+calculate_gene_qc(data: Data, *, source, overwrite=False, inplace=False)
 ```
 
 Writes per-feature detection and count summaries to `var` without filtering features: `gene_qc_n_cells_detected`, `gene_qc_pct_cells_detected` (0-100), `gene_qc_total_counts` and `gene_qc_mean_counts`. Zero-total features get valid zeros. The configuration is stored in `uns['sctidy']['gene_qc']`.
@@ -6866,7 +6867,7 @@ adata = calculate_gene_qc(adata, source='layer:counts')
 #### `calculate_qc_metrics`
 
 ```python
-calculate_qc_metrics(data, *, source, overwrite=False, inplace=False)
+calculate_qc_metrics(data: Data, *, source, overwrite=False, inplace=False)
 ```
 
 Runs `calculate_qc` and `calculate_gene_qc` on an isolated candidate and commits both results together, so a failure in either leaves the input unchanged. Counts are not changed and nothing is filtered.
@@ -7144,7 +7145,7 @@ adata = flag_sc_qc(adata, method='mad', batch_column='sample', missing='flag')
 #### `filter_flagged_cells`
 
 ```python
-filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False)
+filter_flagged_cells(data: Data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False)
 ```
 
 Subsets cells using only the explicitly named boolean flag columns; review-only cells are kept by default. A per-sample audit is stored in `uns['sctidy']['qc_flag_filter']` and a warning notes that inherited graphs and representations require reassessment. Nothing is saved automatically.
@@ -7671,7 +7672,7 @@ Seurat-compatible module scores and cell-cycle phase on an explicitly selected e
 #### `add_module_score`
 
 ```python
-add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False)
+add_module_score(data: Data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False)
 ```
 
 For each module, the pool genes are binned by mean expression; each module gene draws `n_ctrl` control genes without replacement from its own bin, and the score is mean(module genes) - mean(control genes) per cell. Missing module genes are dropped with a warning. Score columns are written to `obs` and the drawn controls to `uns['sctidy']['module_score']['add_module_score']`.
@@ -7701,7 +7702,7 @@ adata = add_module_score(adata, source='layer:lognorm', features={'t_cell_score'
 #### `score_cell_cycle`
 
 ```python
-score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False)
+score_cell_cycle(data: Data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False)
 ```
 
 Computes `S_Score` and `G2M_Score` with the module-score procedure and assigns `Phase`: `G1` when both scores are negative, `Undecided` on a tie, otherwise the larger of `S`/`G2M`. Controls are recorded in `uns['sctidy']['module_score']['score_cell_cycle']`.
@@ -7736,7 +7737,7 @@ Explicit adapters around Scanpy normalisation, low-expression marking, scaling a
 #### `normalize_log1p`
 
 ```python
-normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False)
+normalize_log1p(data: Data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False)
 ```
 
 Library-size normalisation followed by natural `log1p`, written as a float CSR layer; counts are never replaced. Zero-library cells stay zero with a warning.
@@ -7764,7 +7765,7 @@ adata = normalize_log1p(adata, source='layer:counts', target_sum=10000.0, layer=
 #### `mark_low_expression`
 
 ```python
-mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)
+mark_low_expression(data: Data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)
 ```
 
 Adds a boolean `var` column marking features detected (`count > min_counts`) in fewer than `min_cells` cells. Features are not removed and the matrix is unchanged.
@@ -7791,7 +7792,7 @@ adata = mark_low_expression(adata, source='layer:counts', min_cells=3)
 #### `scale_data`
 
 ```python
-scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, route=None, vars_to_regress=None, overwrite=False, inplace=False)
+scale_data(data: Data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000, route=None, vars_to_regress=None, overwrite=False, inplace=False)
 ```
 
 Per-feature scaling into a separate layer; the source is unchanged. Without `mask_var` the layer is dense float64 over all features; with `mask_var` only the selected features are scaled and stored in a CSR layer (zeros for unselected features). Non-finite scaled values raise an error.
@@ -7823,7 +7824,7 @@ adata = scale_data(adata, source='layer:lognorm', mask_var='highly_variable', ma
 #### `select_highly_variable`
 
 ```python
-select_highly_variable(data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)
+select_highly_variable(data: Data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)
 ```
 
 Marks (never subsets) highly variable genes with `scanpy.pp.highly_variable_genes`, writing the Scanpy HVG columns (`highly_variable`, `means`, ...) to `var` and settings to `uns['hvg']`. Existing HVG columns are reserved and cleared only with `overwrite=True`; downstream graphs and representations are not recomputed.
@@ -8157,7 +8158,7 @@ Scanpy-backed PCA, kNN graph, UMAP and graph clustering, plus a native port of S
 #### `run_pca`
 
 ```python
-run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
+run_pca(data: Data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
 ```
 
 Centred PCA (Scanpy `pp.pca`) on an explicit source matrix: `route='seurat'` uses `svd_solver='covariance_eigh'` (exact eigendecomposition of the feature covariance; Seurat `RunPCA` itself uses irlba), `route='scanpy'` uses `svd_solver='arpack'`; both are exact and agree to rounding error. `route=None` follows the object's workflow (`set_workflow`). Only `mask_var` features enter PCA; loadings of unselected features are exact zeros. Degenerate or constant data raise instead of being repaired.
@@ -8186,7 +8187,7 @@ adata = run_pca(adata, source='layer:scaled', n_comps=30, mask_var='highly_varia
 #### `build_neighbors`
 
 ```python
-build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False)
+build_neighbors(data: Data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False)
 ```
 
 `route='scanpy'` is Scanpy `pp.neighbors` (`method='umap'`, Euclidean kNN): `obsp['distances']`/`obsp['connectivities']` and `uns[key_added]` (graph keys prefixed `<key_added>_` when `key_added` is not `'neighbors'`). `route='seurat'` mirrors Seurat `FindNeighbors`: kNN by Seurat's Annoy search (`nn_method='annoy'`, the default; the same neighbours as Seurat) or exact Euclidean search (`'rann'`), shared-neighbour weights `v / (2k - v)` pruned below `prune_snn`; the SNN graph is written to `obsp[key_added]` and the binary kNN graph to `obsp[key_added + '_nn']`. In both routes `n_neighbors` counts the cell itself. Arguments of one route only raise for the other route. `route=None` follows the object's workflow (`set_workflow`; Seurat route unless `'scanpy_default'`). Single-cell data only.
@@ -8217,7 +8218,7 @@ adata = build_neighbors(adata, route='seurat', reduction='pca', dims=30)
 #### `run_scanpy_umap`
 
 ```python
-run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
+run_scanpy_umap(data: Data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
 ```
 
 Exploratory UMAP (Scanpy `tl.umap`) on an existing neighbors graph, with random initialisation and 200 epochs. Single-cell data only.
@@ -8246,7 +8247,7 @@ adata = run_scanpy_umap(adata, neighbors_key='neighbors', min_dist=0.3)
 #### `find_clusters`
 
 ```python
-find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
+find_clusters(data: Data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
 ```
 
 `route='scanpy'` runs the Scanpy partition on a `build_neighbors(route='scanpy')` graph; `route='seurat'` is a port of Seurat `FindClusters` on a `build_neighbors(route='seurat')` SNN graph (algorithms 1-3 are an exact port of Seurat's ModularityOptimizer, labels equal Seurat's for the same graph and seed; `'leiden'` follows Seurat `RunLeiden`: with `leiden_method='igraph'` igraph `cluster_leiden` on the weighted undirected SNN graph, replaying R's random stream so labels equal Seurat `FindClusters(algorithm = 4, leiden_method = "igraph")` for the same graph and seed, columns `seurat_leiden_igraph_res_<r>`; `'leidenbase'` (Seurat's own default) runs leidenalg on the directed, unweighted graph), followed by `GroupSingletons`. One categorical obs column per resolution, named `[<cluster_prefix>_]<method>_<cluster_method>_res_<r>` (0.8 gives `seurat_louvain_res_0_8`). An existing column of the same name raises unless `overwrite=True`. Arguments of one route only raise for the other route. Arguments left `None` follow the object's workflow (`set_workflow`): `'sctidy'` (default) runs the Seurat route with `cluster_method='leiden'`, `leiden_method='igraph'`; `'seurat_default'` the Seurat route with Seurat's defaults (`'louvain'`; `'leiden'` with `'leidenbase'`); `'scanpy_default'` the Scanpy route. Single-cell data only.
@@ -8280,7 +8281,7 @@ adata = find_clusters(adata, route='seurat', resolutions=[0.5, 0.8])
 #### `run_diffusion_map`
 
 ```python
-run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
+run_diffusion_map(data: Data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
 ```
 
 Native port of Seurat 6.0.1 `RunDiffusionMap` (destiny 3.28.0 `DiffusionMap`, local-sigma Gaussian kernel with density normalisation); not Scanpy `tl.diffmap`. Duplicate cells are rejected and eigenvector signs are normalised.
@@ -8450,7 +8451,7 @@ Seurat `RunUMAP` defaults. The Seurat `FindNeighbors`/`FindClusters` ports are r
 #### `run_seurat_umap`
 
 ```python
-run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
+run_seurat_umap(data: Data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
 ```
 
 Seurat 5.4.0 `RunUMAP` arguments and defaults (uwot method, spectral init) computed with umap-learn directly from the embedding. Coordinates are not bitwise uwot output; compare neighbourhoods or layout, not coordinates. Single-cell data only.
@@ -8494,7 +8495,7 @@ Sample integration with a Seurat route (Seurat 6.0.1, mirroring the R script `ru
 #### `set_workflow`
 
 ```python
-set_workflow(data, workflow, *, inplace=False)
+set_workflow(data: Data, workflow, *, inplace=False)
 ```
 
 Choose the analysis workflow that routed functions follow when their route arguments are None. The workflow is stored in `uns['sctidy']['defaults']['workflow']`; `normalize_log1p`, `select_highly_variable`, `scale_data`, `run_pca`, `build_neighbors`, `find_clusters`, `find_all_markers`, `find_subclusters`, `run_samples_integration` and `run_samples_clustering` read it for every route argument left `None`. An argument passed explicitly always wins, and an object without a workflow uses `'sctidy'`.
@@ -8628,7 +8629,7 @@ adata = run_samples_clustering(adata, route='seurat', reduction='pca_harmony', d
 #### `rerun_umap`
 
 ```python
-rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
+rerun_umap(data: Data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
 ```
 
 Recomputes an existing UMAP without reclustering, for another layout of the same result. The call that wrote `obsm['X_<umap_key>']` is found in the analysis history (`run_samples_clustering` of either route, `run_seurat_umap`, `run_scanpy_umap` or an earlier `rerun_umap`) and repeated with its recorded arguments on the same input: the reduction for a Seurat-route UMAP (`run_seurat_umap`), the neighbour graph for a Scanpy-route UMAP (`run_scanpy_umap`). Only `random_seed` and, when given, `min_dist` and `spread` change; graphs and cluster labels are not touched. With the recorded values it reproduces the UMAP, and a new seed gives the UMAP `run_samples_clustering` would give with that seed. Raises when no recorded call wrote the UMAP (e.g. one imported with the object), when another function (`map_umap_to_monocle3`, `reduce_monocle3_dimension`, `rerun_subclustering`, `run_scanpy_label_transfer`) wrote it last, or when the reduction (Seurat route) or graph (Scanpy route) was rebuilt after it; call `run_seurat_umap` or `run_scanpy_umap` with explicit arguments then. Also available as `sctidy.rerun_umap`.
@@ -8660,7 +8661,7 @@ Subclustering of selected groups, two functions with fixed result shapes. `find_
 #### `find_subclusters`
 
 ```python
-find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
+find_subclusters(data: Data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
 ```
 
 Port of Seurat `FindSubCluster`. The selected groups (one joint target population) are clustered with `find_clusters` on the exact induced subgraph of an existing graph; no graph, reduction or UMAP is recomputed. Each label column covers all cells: selected cells get `<target>_<k>`, where `<target>` is the group label (several groups: the labels joined by `'+'`) and `<k>` the subcluster label, and all other cells keep their `groupby` label. Categories follow the `groupby` order with the subclusters in place of the target groups. With `route='seurat'` the subcluster labels equal `find_clusters(route='seurat')` on the induced SNN subgraph, as `FindSubCluster` runs `FindClusters` on `graph[cells, cells]` (tested).
@@ -8984,7 +8985,7 @@ Feature annotation of the main var axis from the internal species SQLite gene da
 #### `annotate_sc_features`
 
 ```python
-annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
+annotate_sc_features(data: Data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
 ```
 
 Maps original feature IDs to gene symbols and derives mitochondrial, ribosomal and haemoglobin QC flags from symbol rules (regex for mt/ribo, a fixed symbol list for hb) or from explicit feature sets. Expression, IDs and raw annotation are untouched; ambiguous mappings give no symbol and a combined label. Lazy or backed arrays are rejected.
@@ -9803,7 +9804,7 @@ Copy-number variation inference and heterogeneity scores through a vendored infe
 #### `run_infercnv`
 
 ```python
-run_infercnv(data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False)
+run_infercnv(data: Data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False)
 ```
 
 Infers CNV profiles by smoothing expression (expected log-normalised) along the genome relative to a reference. Requires `chromosome`, `start`, `end` columns in the selected source's var table; only `chr*` chromosomes other than `chrM` are smoothed, and no annotation is downloaded. Writes `obsm['X_<key_added>']` (cells x windows CSR), `uns[key_added]['chr_pos']` and optionally `layers['<key_added>_gene_values']`.
@@ -9839,7 +9840,7 @@ adata = run_infercnv(adata, source='layer:lognorm', reference_column='celltype',
 #### `score_cnv`
 
 ```python
-score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False)
+score_cnv(data: Data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False)
 ```
 
 Per-group CNV score (mean absolute CNV value of each group, infercnvpy `cnv_score`), written to every cell of the group in `obs[key_added]` (float64).
@@ -9865,7 +9866,7 @@ adata = score_cnv(adata, groupby='seurat_louvain_res_0_5')
 #### `score_ithgex`
 
 ```python
-score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False)
+score_ithgex(data: Data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False)
 ```
 
 Expression heterogeneity ITHGEX per group (infercnvpy `ithgex`; Wu et al. 2021): interquartile range of all cell-cell Pearson correlations of the selected expression within each group. Each group is densified and a cells x cells correlation matrix is formed; groups with fewer than two cells get NaN.
@@ -9891,7 +9892,7 @@ adata = score_ithgex(adata, groupby='sample', source='layer:lognorm')
 #### `score_ithcna`
 
 ```python
-score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False)
+score_ithcna(data: Data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False)
 ```
 
 CNV heterogeneity ITHCNA per group (infercnvpy `ithcna`; Wu et al. 2021): interquartile range of all cell-cell Pearson correlations of the CNV profiles within each group. Groups with fewer than two cells get NaN.
@@ -12172,7 +12173,7 @@ scTidy extension (not Monocle 2 behaviour): explicit write-back of an existing M
 #### `add_monocle2_trajectory_to_anndata`
 
 ```python
-add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2', stability=None, inplace=False)
+add_monocle2_trajectory_to_anndata(data: Data, trajectory, *, key_added='monocle2', stability=None, inplace=False)
 ```
 
 Writes `obs['<key>_pseudotime']`, `obs['<key>_State']` and `obs['<key>_branch']` (categorical), `obsm['X_<key>']` (DDRTree coordinates) and `uns['<key>']` (principal nodes/edges tables, root, terminal and branch node IDs); optionally stability columns. Cells absent from the trajectory get missing values. Existing keys are never overwritten. Returns a modified copy unless `inplace=True`.
@@ -12476,7 +12477,7 @@ Native Monocle3-style preprocessing (derived from the Bio-Babel Monocle3 Python 
 #### `preprocess_monocle3_cds`
 
 ```python
-preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
+preprocess_monocle3_cds(data: Data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
 ```
 
 Computes geometric-mean-scaled library size factors from a raw counts layer, normalizes (default `log2(count/SF + 1)`) and reduces with PCA (centered, implicit sparse operator) or LSI (log TF-IDF with scale factor 1e5, uncentered SVD). Counts must be finite nonnegative integers and every cell needs a positive library; `X`, the counts layer and existing results are not modified. Output keys must not already exist (no overwrite).
@@ -12508,7 +12509,7 @@ preprocessed = preprocess_monocle3_cds(adata, source='layer:counts', method='PCA
 #### `reduce_monocle3_dimension`
 
 ```python
-reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)
+reduce_monocle3_dimension(data: Data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)
 ```
 
 Runs a seeded, single-threaded umap-learn UMAP (random initialization) on an existing reduction. It does not aim for R `uwot` coordinate equality. Output keys must not already exist.
@@ -12542,7 +12543,7 @@ Monocle3 `align_cds`-style batch handling on an existing embedding: optional res
 #### `align_monocle3_cds`
 
 ```python
-align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False)
+align_monocle3_cds(data: Data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False)
 ```
 
 Optionally subtracts the non-intercept OLS effects of a formula from the embedding, then applies exact sequential reduced MNN correction between batches (n_dist=3). At least one of `alignment_group` and `residual_model_formula_str` is required; regression runs before MNN. The method is deterministic (no seed); the original embedding, layers and metadata are preserved and output keys must be new. MNN correction can remove biology correlated with batch.
@@ -12598,7 +12599,7 @@ partitions = compute_monocle3_partitions(cell_graph, cluster_labels)
 #### `cluster_monocle3_cells`
 
 ```python
-cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False)
+cluster_monocle3_cells(data: Data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False)
 ```
 
 Builds an exact kNN graph (self excluded, ties broken by distance then row ID) on an existing reduction, clusters it in an isolated igraph worker subprocess, and computes partitions with `compute_monocle3_partitions`. Output keys must not already exist.
@@ -13122,7 +13123,7 @@ Scanpy PAGA topology and diffusion pseudotime (DPT) adapters on an explicit exis
 #### `run_paga`
 
 ```python
-run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False)
+run_paga(data: Data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False)
 ```
 
 Runs Scanpy `tl.paga` (model `v1.2`, no RNA velocity) on an isolated copy of the neighbors graph and stores the undirected group connectivity. Returns a detached object by default; output keys must be new.
@@ -13147,7 +13148,7 @@ paga_adata = run_paga(adata, groupby='celltype', neighbors_key='neighbors')
 #### `run_dpt`
 
 ```python
-run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False)
+run_dpt(data: Data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False)
 ```
 
 Runs Scanpy `tl.diffmap` and `tl.dpt` (no branchings) from an explicit root cell. Pseudotime is in [0, 1] within the root's connected graph component (at least three cells) and missing (NaN) elsewhere. Returns a detached object by default; output keys must be new.
@@ -13803,7 +13804,7 @@ Copy-only CPU CellRank adapters: a deterministic correlation `VelocityKernel` tr
 #### `run_cellrank_transition`
 
 ```python
-run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)
+run_cellrank_transition(data: Data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)
 ```
 
 Computes a CellRank `VelocityKernel` transition matrix (`model='deterministic'`, `similarity='correlation'`) on a detached copy and checks that it is row-stochastic and supported by the neighbor graph. Requires at least 3 cells and 2 features; velocity rows with zero variance are rejected.
@@ -13833,7 +13834,7 @@ transition_adata = run_cellrank_transition(velocity_adata, expression_source='la
 #### `run_cellrank_fate`
 
 ```python
-run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)
+run_cellrank_fate(data: Data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)
 ```
 
 Sets user-supplied terminal states on a GPCCA estimator over the precomputed transition matrix and computes absorption probabilities with the direct solver (no PETSc). Every cell must be able to reach a terminal state; probabilities must be finite and sum to 1 per cell.
@@ -15322,7 +15323,7 @@ Library-local spatial coordinate graphs and descriptive spatial summaries (Moran
 #### `build_spatial_neighbors`
 
 ```python
-build_spatial_neighbors(data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False)
+build_spatial_neighbors(data: Data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False)
 ```
 
 Builds a binary, symmetric, off-diagonal CSR connectivity graph and a matching Euclidean distance graph independently within each library (no cross-library edges), using either k nearest neighbours or a fixed radius; the kNN union is symmetrised. Accepts AnnData or `sctidy_object`; by default returns a detached object of the input type and does not modify the input.
@@ -15506,7 +15507,7 @@ Spatial niches from local cell-type composition; ports Seurat 6.0.1 `BuildNicheA
 #### `build_niche_assay`
 
 ```python
-build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False)
+build_niche_assay(data: Data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False)
 ```
 
 For each cell, counts the labels of its `n_neighbors` nearest cells in physical space (exact Euclidean kNN, the cell itself included), scales each label column as Seurat sparse `ScaleData` (clipped at 10), and clusters cells with R-compatible `kmeans` (Hartigan-Wong) after `set.seed(random_seed)`. By default returns a detached object of the input type; the input is not modified.
@@ -15542,7 +15543,7 @@ BANKSY neighbourhood-augmented spatial feature construction through a vendored p
 #### `build_banksy_matrix`
 
 ```python
-build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1)
+build_banksy_matrix(data: Data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1)
 ```
 
 Runs upstream `initialize_banksy` and `generate_banksy_matrix` on the selected expression and 2D coordinates, producing own-expression, neighbour-mean and azimuthal Gabor filter (AGF) blocks with per-feature z-scoring and lambda mixing. Upstream expects normalized expression of pre-selected (e.g. highly variable) features; nothing is transformed or selected here, and the selected matrix is densified. The input is never modified.
@@ -15752,7 +15753,7 @@ composition = summarize_composition(adata, sample_column='sample', groupby='cell
 #### `aggregate_pseudobulk`
 
 ```python
-aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')
+aggregate_pseudobulk(adata: Data, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')
 ```
 
 Sums raw counts of the cells in each sample x group into a pseudobulk AnnData with CSR int64 `X`; values are never averaged or normalized. Combinations with fewer than `min_cells` cells are not created. Read-only.
@@ -15836,7 +15837,7 @@ per_sample = split_by_sample(adata, sample_column='sample')
 #### `rename_cells_to_barcode`
 
 ```python
-rename_cells_to_barcode(data)
+rename_cells_to_barcode(data: Data)
 ```
 
 Ports R `rename_seurat_cells_to_barcode`: renames each cell to the terminal barcode matched by `(?:^|_)([ACGT]+-[0-9]+)$` (e.g. `CC_2_AAACGAATCGGCTCTT-1` -> `AAACGAATCGGCTCTT-1`). Unmatched names or duplicated extracted barcodes raise; no cells are removed. Returns a renamed copy.
@@ -15857,7 +15858,7 @@ renamed = rename_cells_to_barcode(adata)
 #### `remove_cell_prefix`
 
 ```python
-remove_cell_prefix(data, *, prefix=None, identity_column='sample_id')
+remove_cell_prefix(data: Data, *, prefix=None, identity_column='sample_id')
 ```
 
 Ports R `remove_seurat_cell_prefix`: strips a sample prefix from cell names, matched literally. Duplicated or empty resulting names raise. Returns a renamed copy.
@@ -16154,7 +16155,7 @@ neighbors = find_mm_nn(adata, reductions=['pca', 'pls'], landmarks=landmark_sket
 #### `generate_sample_object`
 
 ```python
-generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None)
+generate_sample_object(adata: Data, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None)
 ```
 
 Ports Seurat `GenerateSampleObject`: every non-landmark cell adds one count to each of its first `k_nn` landmarks, summed within its sample; the landmark x sample counts are then normalized. Landmark cells never count toward their own sample; samples without counting cells are zero-filled. `adata` is not modified.
@@ -16269,7 +16270,7 @@ Milo neighbourhood differential abundance through a vendored pertpy 1.4.0 `Milo`
 #### `build_milo_nhoods`
 
 ```python
-build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False)
+build_milo_nhoods(data: Data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False)
 ```
 
 Defines Milo neighbourhoods on an existing kNN graph (pertpy `make_nhoods`): samples a fraction of cells as candidate index cells, refines each to the neighbour closest to the median position of its graph neighbours in `reduction`, and defines each neighbourhood as the index cell plus its graph neighbours. By default returns a new object; the input is not modified.

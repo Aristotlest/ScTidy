@@ -20,6 +20,9 @@ from sctidy._threads import single_threaded
 from sctidy.history import _record_aliases
 from sctidy._deseq2_size_factors import RULE as POSCOUNTS_RULE
 from sctidy._boundary import sctidy_io
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 
 def _numeric(frame, label):
@@ -129,7 +132,7 @@ def _verify_units(frame, x, vector, biological_unit, design_mode):
 @single_threaded
 def build_pseudobulk_design(samples, *, condition, biological_unit, design_mode,
                             categorical_references, numeric_terms=None, interactions=None,
-                            subject_reference=None, sample_column='sample_id', groupby='group'):
+                            subject_reference=None, sample_column='sample_id', groupby='group') -> 'sctidy_dict':
     """Return {'design_matrix': DataFrame, 'column_mapping': DataFrame}.
 
     categorical_references maps each categorical term (including condition) to

@@ -66,6 +66,7 @@ from sctidy._api_utils import neighbors_graph_type, graph_reduction
 from sctidy._threads import SKIP_PACKAGE_FRAMES
 from sctidy._boundary import sctidy_io
 from sctidy import _workflow
+from sctidy._typing import Data
 
 __all__ = ['standardize_column_names', 'ColumnsRenamedWarning']
 
@@ -508,7 +509,7 @@ def _warn(reports, semantic=True):
 
 
 @sctidy_io(wrap='input')
-def standardize_column_names(data, *, default_assay=None):
+def standardize_column_names(data: Data, *, default_assay=None) -> Data:
     """Return a copy of ``data`` with metadata columns renamed to scTidy names.
 
     ``data`` is an AnnData, sctidy_object or pandas DataFrame; the input is not

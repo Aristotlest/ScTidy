@@ -8,6 +8,9 @@ from sctidy._vendor.tmm import tmm_normalization, filter_by_cpm
 from sctidy._vendor.expression_filter import filter_by_expr, required_sample_support
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ["as_expression_matrix", "run_bulk_limma", "run_bulk_limma_expression",
            "run_bulk_limma_design"]
@@ -155,7 +158,7 @@ def run_bulk_limma(counts, samples=None, comparisons=None, *, condition,
                    trim_sum=0.05, tmm_method='TMM',
                    log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05,
                    p_value_column='fdr', label_log2_fc_up=None,
-                   label_log2_fc_down=None):
+                   label_log2_fc_down=None) -> 'sctidy_dict':
     """Raw-count TMM/voom limma with one or more linear contrasts in one shared model.
 
     ``counts`` is a genes x samples DataFrame of finite non-negative integer
@@ -522,7 +525,7 @@ def run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons
                               groupby='groups_', log_transform=True,
                               log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05,
                               p_value_column='fdr', label_log2_fc_up=None,
-                              label_log2_fc_down=None):
+                              label_log2_fc_down=None) -> 'sctidy_dict':
     """Fit continuous genes x samples expression, not a raw-count dispatch.
 
     Callers assert samples are independent biological units (>=2 per group).
@@ -699,7 +702,7 @@ def _expression_tables(fit, genes, names, p_value_column, p_value_cutoff, log2_f
 def run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False,
                           log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05,
                           p_value_column='fdr', label_log2_fc_up=None,
-                          label_log2_fc_down=None):
+                          label_log2_fc_down=None) -> 'sctidy_dict':
     """Fit caller-specified continuous-expression OLS models and named contrasts.
 
     Labelled DataFrames: genes x samples, samples x coefficients, coefficients x

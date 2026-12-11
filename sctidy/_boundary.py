@@ -20,7 +20,9 @@ plain dicts.
 import sys
 import warnings
 from functools import wraps
+from typing import Callable, overload
 
+from sctidy._typing import Function
 from sctidy.sc_tidy_dict import sctidy_dict
 
 __all__ = ['plain_dicts', 'sctidy_io', 'to_sctidy', 'unwrap_sctidy']
@@ -132,6 +134,13 @@ def _convert(value, adata_cls, wrapper_cls, wrappers):
 
 
 _WRAP_MODES = ('always', 'input')
+
+
+@overload
+def sctidy_io(function: Function, *, unwrap: bool = ..., wrap: str = ...) -> Function: ...
+@overload
+def sctidy_io(function: None = None, *, unwrap: bool = ...,
+              wrap: str = ...) -> Callable[[Function], Function]: ...
 
 
 def sctidy_io(function=None, *, unwrap=True, wrap='always'):

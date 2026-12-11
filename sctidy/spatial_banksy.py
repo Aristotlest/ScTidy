@@ -31,6 +31,7 @@ from scipy import sparse
 from sctidy.single_cell import _copy_metadata, _validate, get_expression
 from sctidy._threads import single_threaded
 from sctidy._checks import _source_spec as _source  # noqa: F401  (shared helper)
+from sctidy._typing import Data
 
 __all__ = ['build_banksy_matrix']
 
@@ -92,8 +93,8 @@ def _expression(a, source):
 
 
 @single_threaded
-def build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15,
-                        nbr_weight_decay='scaled_gaussian', max_m=1):
+def build_banksy_matrix(data: Data, *, source, coordinate_key, lambda_value, n_neighbors=15,
+                        nbr_weight_decay='scaled_gaussian', max_m=1) -> Data:
     """Build the BANKSY neighbourhood-augmented feature matrix (pybanksy 1.3.5).
 
     Runs the vendored upstream ``initialize_banksy`` and

@@ -1,6 +1,8 @@
 """Internal helpers for a transitional, inspectable scientific Python API."""
 from functools import wraps
 
+from sctidy._typing import Function
+
 
 def reduction_names(adata):
     """User-facing reduction name -> obsm key.
@@ -69,7 +71,7 @@ def require_single_cell(data, function):
             'Use the bulk functions (e.g. run_bulk_limma) or the tidy verbs instead.')
 
 
-def single_cell_only(function):
+def single_cell_only(function: Function) -> Function:
     """Decorator: the first argument (or ``adata=``/``data=``) must not be bulk."""
     @wraps(function)
     def wrapper(*args, **kwargs):
@@ -98,7 +100,7 @@ def require_cells(data, function):
             'removal do not apply. Skip this step for spatial data (docs/ROUTES.md).')
 
 
-def cells_only(function):
+def cells_only(function: Function) -> Function:
     """Decorator: the first argument (or ``adata=``/``data=``) must hold cells, not spots/bins."""
     @wraps(function)
     def wrapper(*args, **kwargs):
@@ -109,7 +111,7 @@ def cells_only(function):
     return wrapper
 
 
-def accepts_sctidy_object(function):
+def accepts_sctidy_object(function: Function) -> Function:
     """Decorator: an AnnData-native function also takes a sctidy_object ``data``.
 
     The wrapped AnnData is processed. An AnnData result comes back wrapped: the

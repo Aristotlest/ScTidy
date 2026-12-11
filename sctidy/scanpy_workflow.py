@@ -21,6 +21,7 @@ from sctidy.single_cell import _csr_index_dtype, _csr_selected  # moved to core 
 from sctidy.sample_analysis import _counts, _count_source, _column, _strings
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
+from sctidy._typing import Data
 
 # Reserved Scanpy HVG family: even columns absent from the current flavor
 # conflict, and are removed on explicit overwrite. Other metadata is retained.
@@ -195,8 +196,8 @@ def _copy_uns_for_target(target, uns):
 
 @single_threaded
 @accepts_sctidy_object
-def normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm',
-                    set_x=False, route=None, overwrite=False, inplace=False):
+def normalize_log1p(data: Data, *, source, target_sum=10000.0, layer='lognorm',
+                    set_x=False, route=None, overwrite=False, inplace=False) -> Data:
     """Library-size normalization then natural log1p, output float CSR layer.
 
     ``route='seurat'`` (the Seurat route) reproduces Seurat 6.0.1
@@ -547,8 +548,8 @@ def _seurat_consensus_order(names, positions, n_top):
 
 @single_threaded
 @accepts_sctidy_object
-def mark_low_expression(data, *, source, min_cells=3, min_counts=0,
-                        key_added='low_expression', overwrite=False, inplace=False):
+def mark_low_expression(data: Data, *, source, min_cells=3, min_counts=0,
+                        key_added='low_expression', overwrite=False, inplace=False) -> Data:
     """Mark features detected in fewer than ``min_cells`` cells; never subset.
 
     Detection uses the explicit counts source and a strict ``count > min_counts``
@@ -725,10 +726,10 @@ def _selected_csr_dense(matrix, columns, features, order='C'):
 
 @single_threaded
 @accepts_sctidy_object
-def scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None,
+def scale_data(data: Data, *, source, layer='scaled', zero_center=True, max_value=None,
                mask_var=None, allow_dense=False, max_dense_bytes=20_000_000_000,
                route=None, vars_to_regress=None,
-               overwrite=False, inplace=False):
+               overwrite=False, inplace=False) -> Data:
     """Optional per-feature scaling into a separate layer; counts remain intact.
 
     Sparse input is densified only with explicit ``allow_dense=True`` and within
@@ -962,9 +963,9 @@ def _log_matrix(adata, source):
 
 @single_threaded
 @accepts_sctidy_object
-def select_highly_variable(data, *, source, route=None, n_top_genes, batch_column=None,
+def select_highly_variable(data: Data, *, source, route=None, n_top_genes, batch_column=None,
                            n_bins=20, span=0.3, batch_combine=None, exclude_genes=None,
-                           overwrite=False, inplace=False):
+                           overwrite=False, inplace=False) -> Data:
     """Mark (never subset) HVG with the Seurat route (vst) or the scanpy route (dispersion).
 
     ``route='seurat'`` runs Scanpy's ``flavor='seurat_v3'`` (Seurat

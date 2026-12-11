@@ -11,6 +11,7 @@ from sctidy.sc_integration import _copy_uns
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._typing import Data
 
 
 def _detach_split(child, source, positions):
@@ -155,7 +156,7 @@ def _cell_names(a):
 
 
 @single_threaded
-def rename_cells_to_barcode(data):
+def rename_cells_to_barcode(data: Data) -> Data:
     """R rename_seurat_cells_to_barcode: keep the terminal ``[ACGT]+-[0-9]+``.
 
     Matches ``(?:^|_)([ACGT]+-[0-9]+)$`` (CC_2_AAACGAATCGGCTCTT-1 ->
@@ -196,7 +197,7 @@ def rename_cells_to_barcode(data):
 
 
 @single_threaded
-def remove_cell_prefix(data, *, prefix=None, identity_column='sample_id'):
+def remove_cell_prefix(data: Data, *, prefix=None, identity_column='sample_id') -> Data:
     """R remove_seurat_cell_prefix: strip a sample prefix from cell names.
 
     With ``prefix=None`` each cell drops ``^<its identity label>_+``; otherwise

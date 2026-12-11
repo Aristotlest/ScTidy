@@ -214,8 +214,10 @@ def _workflow_values(name):
 
 
 def _signature_text(name, entries):
+    # Type annotations serve editors; the table shows names and defaults only.
     import inspect
-    return f'{name}{inspect.Signature(entries)}'
+    plain = [entry.replace(annotation=inspect.Parameter.empty) for entry in entries]
+    return f'{name}{inspect.Signature(plain)}'
 
 
 def _table_class():

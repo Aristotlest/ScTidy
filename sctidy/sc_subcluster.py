@@ -17,6 +17,7 @@ from sctidy.sc_integration import _copy_uns, _mapping, run_harmony as _harmony
 from sctidy.sc_clustering import _name
 from sctidy.single_cell import subset, _shared_copy, _writable
 from sctidy._threads import single_threaded
+from sctidy._typing import Data
 
 
 def _detach(a):
@@ -111,9 +112,9 @@ def _finish(child, wrapped, *, mode, groupby, groups, parent_n_obs, seed, **conf
 
 
 @single_threaded
-def find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None,
+def find_subclusters(data: Data, *, groupby, groups, resolutions, route=None, cluster_method=None,
                      leiden_method=None, graph_key=None, cluster_prefix='subcluster',
-                     random_seed=0, overwrite=False, inplace=False):
+                     random_seed=0, overwrite=False, inplace=False) -> Data:
     """Subcluster selected groups on the existing graph and label them in the whole object.
 
     Port of Seurat ``FindSubCluster``: the selected groups (one joint target

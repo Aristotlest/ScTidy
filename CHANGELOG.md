@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.5.2
+
+Editor support; no function, parameter or result changed at runtime.
+
+### IDEs and type checkers
+
+- `import sctidy as st` also exports the entry points that have no object method: the
+  spatial readers (`read_visium`, `read_visium_hd`, `read_stereoseq`), the FASTQ and
+  spatial `plan_*`/`run_*_workflow`/`import_*_result` functions, `read_sc_objects`,
+  `read_starsolo_velocity`, pseudobulk and bulk differential expression
+  (`aggregate_pseudobulk`, `run_pseudobulk_de`, `build_pseudobulk_design`,
+  `run_pseudobulk_design_de`, `run_bulk_deseq2`, `run_bulk_limma*`), gene ID conversion
+  (`convert_gene_ids`, `convert_gene_ids_to_symbol`) and the session history
+  (`session_history`, `clear_session_history`, `set_history_recording`). They load lazily
+  like the other top-level names.
+- Editors now see the top-level names (`st.normalize_log1p`, `from sctidy import
+  sctidy_object`): `sctidy/__init__.py` lists them in a `TYPE_CHECKING` block, which
+  static tools read and the runtime skips, so `import sctidy` stays light.
+- Decorated functions keep their parameters in editors that use jedi (Spyder,
+  pylsp-based editors): `@sctidy_io` and the other decorators are typed to return the
+  function they wrap.
+- Results are typed as what a call from user code returns. Functions that return their
+  input's type (`normalize_log1p`, `run_pca`, `build_neighbors`, `find_clusters`,
+  `calculate_qc` and 38 more) take and return the same type variable: a `sctidy_object`
+  input gives a `sctidy_object`, an AnnData input an AnnData. Readers and importers
+  return `sctidy_object`; `plan_*`/`run_*_workflow`, `read_sc_objects`, bulk DE and
+  `build_pseudobulk_design` return `sctidy_dict`. Before, VS Code (Pylance) typed many of
+  these results as AnnData and marked valid calls such as
+  `st.normalize_log1p(obj, source='counts').find_clusters()` as errors.
+  `convert_gene_ids_to_symbol`, `learn_monocle3_graph` and `order_monocle3_cells`, whose
+  result type depends on the input, are typed `Any`. `docs/FUNCTIONS.md` shows the
+  `Data` annotation in the signatures of the same-type functions; `help()` and
+  `inspect.signature` show the annotations, while `st.<function>.params()` tables show
+  names and defaults as before.
+- New test `tests/test_static_typing.py`: jedi completes every top-level name and shows
+  each public function's runtime parameters; pyright (if installed) types no public
+  result as AnnData and reports no error in a typical session.
+
 ## 0.5.1
 
 Fixes and safety changes; no public function or parameter was removed or renamed.

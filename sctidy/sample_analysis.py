@@ -13,6 +13,7 @@ from sctidy.single_cell import _validate, _ids, _columns, _input_table, _table, 
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data
+from sctidy._typing import Data
 
 _RESERVED = {'group', 'n_cells', 'n_total', 'n_labeled', 'n_missing',
              'denominator_n', 'proportion', 'included', 'pseudobulk_id'}
@@ -243,8 +244,8 @@ def _counts(adata, source, *, copy=True):
 
 @sctidy_io(wrap='input')
 @single_threaded
-def aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None,
-                         groups=None, min_cells=1, missing='error'):
+def aggregate_pseudobulk(adata: Data, *, sample_column, groupby, source, samples=None,
+                         groups=None, min_cells=1, missing='error') -> Data:
     """Sum declared counts into CSR int64 X; never average or normalize.
 
     Audit path: pb.uns['sctidy']['pseudobulk']['support'] (pandas DataFrame).

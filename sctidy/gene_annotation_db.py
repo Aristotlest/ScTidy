@@ -17,6 +17,7 @@ import pandas as pd
 from sctidy._species import DEFAULT_SPECIES, check_species, kegg_code, resolve_species, species_from_code
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from typing import Any
 
 _SPECIES = {'hsa': ('9606', 'HUMAN_DB', 'ENSG'), 'mmu': ('10090', 'MOUSE_DB', 'ENSMUSG')}
 _TYPES = ('auto', 'ENSEMBL', 'ENTREZID', 'SYMBOL')
@@ -841,7 +842,7 @@ def _rename_anndata(adata, *, species, from_type='auto', ambiguous='keep', db_pa
 @single_threaded
 def convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None,
                                from_type='auto', ambiguous='keep', db_path=None, inplace=False,
-                               reference_policy='error'):
+                               reference_policy='error') -> Any:
     """Rename feature IDs to gene symbols offline (R convert_gene_ids_to_symbol).
 
     ``data`` is either a pandas DataFrame (features in rows: the index, or the

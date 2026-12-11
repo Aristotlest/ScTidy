@@ -21,6 +21,7 @@ from sctidy.sc_qc_filter import (_batches, _candidate, _log10p1, _mad_bounds, _n
 from sctidy._api_utils import single_cell_only
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._typing import Data
 
 _FLAG = 'qc_flag'
 _REVIEW = 'qc_review'
@@ -262,9 +263,9 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
 
 @single_threaded
 @single_cell_only
-def filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_review',
+def filter_flagged_cells(data: Data, *, flag_column='qc_flag', review_column='qc_review',
                          exclude_review=False, sample_column=None, overwrite=False,
-                         inplace=False):
+                         inplace=False) -> Data:
     """Subset only the explicitly requested flag columns; never auto-save.
 
     Default keeps review-only cells. ``exclude_review=True`` removes review

@@ -20,6 +20,9 @@ from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadat
 from sctidy._api_utils import cells_only, require_cells, single_cell_only
 from sctidy._boundary import sctidy_io
 from sctidy._threads import require_single_thread, single_threaded
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from sctidy.sc_tidy_object import sctidy_object
 
 VERSION = 'scrublet-0.2.3-schema-1'
 _SCORE = 'scrublet_score'
@@ -538,7 +541,7 @@ def run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None,
 @sctidy_io
 @single_threaded
 @single_cell_only
-def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False):
+def remove_doublets(data, *, method='auto', unassessed='keep', inplace=False) -> 'sctidy_object':
     """Remove only own aligned doublet calls; keep/drop/error for unassessed.
 
     method selects the backend record: 'scrublet', 'scdblfinder', or 'auto'.
