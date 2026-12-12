@@ -3840,7 +3840,8 @@ class sctidy_object:
             ``None`` uses the ``nCount_*``/``nFeature_*`` metrics among them.
         overwrite : default False
             Python bool. Must be ``True`` when flag output columns or a ``qc_flags`` record already
-            exist (existing flag columns are then dropped first).
+            exist (this run's flag columns and the per-metric columns of the recorded previous run
+            are then dropped first; other ``qc_flag_*`` columns are kept).
         inplace : default False
             Python bool. ``True`` writes into the input and returns it.
 

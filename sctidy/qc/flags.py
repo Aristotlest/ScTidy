@@ -121,7 +121,8 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
         ``None`` uses the ``nCount_*``/``nFeature_*`` metrics among them.
     overwrite : default False
         Python bool. Must be ``True`` when flag output columns or a ``qc_flags`` record already
-        exist (existing flag columns are then dropped first).
+        exist (this run's flag columns and the per-metric columns of the recorded previous run are
+        then dropped first; other ``qc_flag_*`` columns are kept).
     inplace : default False
         Python bool. ``True`` writes into the input and returns it.
 
@@ -209,8 +210,13 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
         status[m][upper & ~na] = 'review' if m in review else 'high'
     obs = a.obs.copy(deep=True) if inplace else _copy_metadata(a.obs)
     if overwrite:
-        reserved = {_FLAG, _REVIEW, _MISSING, _SEVERITY, _REASONS}
-        obs = obs.drop(columns=[c for c in obs if c in reserved or c.startswith(_PREFIX)])
+        # Drop this run's outputs and the per-metric columns of the recorded previous run only;
+        # other obs columns that merely share the prefix are user data.
+        config = root.get('qc_flags', {}).get('config', {})
+        previous = config.get('qc_columns', []) if isinstance(config, dict) else []
+        previous = [] if isinstance(previous, str) else previous
+        owned = set(outputs) | {_PREFIX + m for m in previous if isinstance(m, str)}
+        obs = obs.drop(columns=[c for c in obs if c in owned])
     fail = np.zeros(a.n_obs, dtype=bool)
     review_flag = np.zeros(a.n_obs, dtype=bool)
     missing_flag = np.zeros(a.n_obs, dtype=bool)

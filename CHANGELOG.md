@@ -27,9 +27,15 @@
   size as the input.
 - `sctidy_object.expression` returns cells and features in the requested order, as
   documented.
+- `flag_sc_qc(overwrite=True)` drops only its own flag columns and those of the recorded
+  previous run; other `qc_flag_*` columns, such as user annotations, are kept.
+- The `select_highly_variable` docstring describes `exclude_genes` as implemented: genes are
+  masked before the computation and the `n_top_genes` are refilled from the remaining genes.
 
 ### Internal
 
+- `scripts/source_inventory.py` shows module paths (`stats/overrepresentation.py`) in
+  `docs/PYTHON_R_API_INVENTORY.md`, which is regenerated for the subpackage layout.
 - The DESeq2 numerical helpers moved from `sctidy.stats` to `sctidy._kernels`; vendored code
   imports only the numerical layers, checked by `tests/test_module_layers.py`.
 

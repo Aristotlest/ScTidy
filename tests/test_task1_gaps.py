@@ -142,6 +142,16 @@ class QCFlagTests(unittest.TestCase):
                                           'pct_mt': (None, 20)},
                               missing=missing, **kwargs)
 
+    def test_overwrite_drops_only_flag_columns_it_owns(self):
+        # A rerun removes the previous run's per-metric columns, not user columns sharing the prefix.
+        out = self.fixed(flag_fixture())
+        out.obs['qc_flag_manual'] = True
+        again = self.run_flags(out, method='fixed', thresholds={'pct_mt': (None, 20)},
+                               missing='flag', overwrite=True)
+        flags = [c for c in again.obs if c.startswith('qc_flag_')]
+        self.assertEqual(sorted(flags), ['qc_flag_manual', 'qc_flag_pct_mt', 'qc_flag_reasons',
+                                         'qc_flag_severity'])
+
     def test_high_counts_review_not_fail_or_doublet(self):
         a = flag_fixture()
         out = self.fixed(a)

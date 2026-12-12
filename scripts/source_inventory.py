@@ -275,18 +275,18 @@ def markdown(modules, r_files, r_root):
         '| --- | --- | --- | --- |',
     ]
     for item in r_files:
-        links = ', '.join(f'[{name}.py](../sctidy/{_path(name)})' for name in item['modules']) or '—'
+        links = ', '.join(f'[{_path(name)}](../sctidy/{_path(name)})' for name in item['modules']) or '—'
         lines.append(f"| `{item['file']}` | {links} | {item['status']} | {item['note']} |")
     lines += ['', '## Five most recent R files', '',
               '“Most recent” uses the file-system mtime at scan time (not the Git commit time); equal mtimes are sorted by file name.', '',
               '| R file | mtime (UTC) | Mapped module / gap |', '| --- | --- | --- |']
     for item in sorted(r_files, key=lambda item: (-item['mtime_ns'], item['file']))[:5]:
         timestamp = datetime.fromtimestamp(item['mtime_ns'] / 1e9, timezone.utc).isoformat()
-        names = ', '.join(f"`{name}.py`" for name in item['modules']) or item['status']
+        names = ', '.join(f"`{_path(name)}`" for name in item['modules']) or item['status']
         lines.append(f"| `{item['file']}` | {timestamp} | {names} |")
     lines += ['', '## All Python modules, top-level functions and signatures', '']
     for name, entry in modules.items():
-        lines += [f'### `{name}.py`', '', f'Source: [{name}.py](../sctidy/{_path(name)}); '
+        lines += [f'### `{_path(name)}`', '', f'Source: [{_path(name)}](../sctidy/{_path(name)}); '
                   + ('private module (internal implementation).' if _private(name) else 'package module.'), '']
         if entry['top_level_functions']:
             lines += ['```python', *entry['top_level_functions'].values(), '```', '']

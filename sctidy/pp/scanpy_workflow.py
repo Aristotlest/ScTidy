@@ -812,12 +812,14 @@ def select_highly_variable(data: Data, *, source, route=None, n_top_genes, batch
     Scanpy's batch summaries.
 
     ``exclude_genes`` (for example sex-chromosome genes in a mixed-sex
-    integration) are unmarked after the selection, as ``run_samples_integration``
-    does: the variable genes are not refilled, so fewer than ``n_top_genes``
-    remain, and ``highly_variable_rank`` of an excluded gene becomes NaN (other
-    ranks are kept). The statistics columns are unchanged. Genes absent from
-    ``var_names`` are ignored with a warning; fewer than two remaining variable
-    genes raise.
+    integration) are masked before the computation, as if removed from the
+    matrix: the ``n_top_genes`` are chosen among the remaining genes, and mean
+    bins, vst ranks and per-batch counts are computed without them. Masked genes
+    get ``highly_variable=False``, NaN statistics and ranks, and
+    ``highly_variable_nbatches=0``. Genes absent from ``var_names`` are ignored
+    with a warning; ``n_top_genes`` larger than the remaining genes raises. This
+    differs from ``run_samples_integration``, which unmarks the genes after the
+    selection without refilling.
 
     Parameters
     ----------

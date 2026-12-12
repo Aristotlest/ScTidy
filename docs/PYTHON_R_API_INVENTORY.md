@@ -4,7 +4,7 @@
 
 ## Scope and how to regenerate
 
-- Python: `*.py` files in the `sctidy/` package (excluding `__init__.py`): **215** modules and **732** top-level function definitions without a leading underscore.
+- Python: `*.py` files in the `sctidy/` package and its subpackages (excluding `__init__.py` and `_vendor`): **221** modules and **734** top-level function definitions without a leading underscore.
 - build, benchmarks, tests, examples, docs and scripts are not scanned; no scientific module is imported.
 - Public definitions are taken from the AST `module.body`; nested helpers, class methods and imported names are not counted as top-level functions.
 - Private modules are listed for completeness; their names without an underscore are not a stable, supported public API.
@@ -61,7 +61,7 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 | `plot_pyscenic_modules_ggplot.R` | [regulon/module_plotting.py](../sctidy/regulon/module_plotting.py) | mapped (with limits) | sc_regulon_module_plotting.prepare_pyscenic_modules_heatmap + plot_pyscenic_modules_ggplot compared against the original R script (sourced unmodified, ggplot2 4.0.1, LC_ALL=C) in 16 cases (tests/regulon/test_pyscenic_plots_r_oracle.py: drawn df=prepare(...).loc[selected], tile layer data, row/column levels, column clustering with _r_hclust for all methods (undrawn groups placed last), HCL/vector palettes and Lab gradient, warning/error text); native column names mean_auc/mean_auc_z/... correspond to R hc_*; the two-step API is kept; pixels and rotated-label alignment are not compared. |
 | `plot_pyscenic_sample_diagnostics.R` | [regulon/plotting.py](../sctidy/regulon/plotting.py) | mapped (with limits) | sc_regulon_plotting.plot_pyscenic_sample_diagnostics (input: summarize_pyscenic_auc(level='sample', min_cells_per_sample_group=1)) compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 4 cases (tests/regulon/test_pyscenic_plots_r_oracle.py: p$data row order/means, hline/point layer data, facet layout, sample axis and legend sorted in C locale order, hue_pal colors and pch 16/17/15/3/7/8 shapes, title/subtitle); group combinations with no valid cells are not drawn; R still writes the "dashed line" subtitle when show_mean_line=FALSE (L304; an R defect, not copied); the pch 7 glyph and text placement are rendering boundaries. |
 | `plot_spatial.R` | [spatial/spatial_plots.py](../sctidy/spatial/spatial_plots.py) | mapped (with limits) | sc_spatial_plotting.prepare_spatial/plot_spatial compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 28 cases (tests/spatial/test_seurat_spatial_r_oracle.py: 13 cases on the metadata-coordinate branch without images (missing/blank categories, factors, named/unnamed palettes, gene/score, order, expression_range + custom gradient, multi-feature ncol, facet/split with NA); 15 cases on the native Seurat image branch (synthetic VisiumV2 lowres/hires, pt.size.factor, constant features, split, multiple features)): for each patchwork subplot, ggplot_build x/y/colour/fill/alpha/PANEL, scale limits and mapped colors, titles/legend titles, facet layout and labels, coord ratio, y reversal, panel ranges, legend position, blank theme elements, and on the native branch the spot npc size, crop, image size and viewport match; strings/order/NA/colors are exact, floating-point rtol 1e-10; R set.seed/sample subsampling, SpatialColors, viridis, hue and wrap_dims are compared directly; 14 error branches raise errors as well. The native branch is entered through the new parameter visium= (a single AnnData Visium library); options that R silently ignores or draws incorrectly (point_size/point_alpha/expression_range/expression_colors/order, facet_column causing crop=FALSE, the title landing on an undrawn patchwork filler when split_by is used, ''/NA character categories drawn as levels) raise errors instead of being reproduced. Not covered: scattermore rendering (Python takes the geom_point branch), non-Visium images, multiple images, pixels. |
-| `plot_umap.R` | [plotting/embedding_plotting.py](../sctidy/plotting/embedding_plotting.py) | mapped (with limits) | sc_embedding_plotting.prepare_umap/plot_umap compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 13 cases (tests/plotting/test_seurat_umap_dotplot_r_oracle.py: default categorical; Chinese categorical labels + named palette; filter_unassigned + partial named palette; split + unnamed palette; split_levels + axis_labels=FALSE; facet_column; facet_column panels with non-overlapping Dim_2 ranges; reduction='spatial'; continuous gene/metadata values + split/facet; expression_range + expression_colors + order=FALSE; multi-feature patchwork with facet): in ggplot_build, the plotted cells and their order, x/y, colors (hex exact), size/alpha, median-label and count-label layers, PANEL layout, legend levels/limits, and axis/legend titles match, floating-point rtol 1e-10; 6 error branches raise errors as well. Intentional deviation from R (2026-11-22; test_documented_umap_deviations asserts the R value, the Python value and the reason for each item): with multiple features + facet_column, R recursively drops facet_column and orders panels by first appearance, while Python keeps facet_column and orders panels by the facet column levels (non-categorical columns follow the same first-appearance rule as a single feature). The count label draws one multi-line text block in each facet panel (one line per category, in category level order), at x = whole-plot max(Dim_1)-count_position, y = whole-plot max(Dim_2), consistent with the current R script. stringr::str_sort(numeric=TRUE) is reproduced exactly and compared with R for printable ASCII and CJK Unified Ideographs (basic block + Extension A, using the radical-stroke order table _utils/icu_han_order.py generated from R); other characters (full-width, accented Latin, Greek, etc.) fall back to code-point order with a single warning, and their order may differ from R; cells with non-finite coordinates or values are not drawn, with a warning that gives the number removed; final ggrepel positions, theme font sizes and pixels are not compared; with multiple features, Python takes one source per call (R FetchData tells genes and metadata apart automatically); assay/layer selection and the colors alias are not implemented. |
+| `plot_umap.R` | [plotting/embedding_plotting.py](../sctidy/plotting/embedding_plotting.py) | mapped (with limits) | sc_embedding_plotting.prepare_umap/plot_umap compared against the original R script (sourced unmodified, Seurat 5.4.0/ggplot2 4.0.1, LC_ALL=C) in 13 cases (tests/plotting/test_seurat_umap_dotplot_r_oracle.py: default categorical; Chinese categorical labels + named palette; filter_unassigned + partial named palette; split + unnamed palette; split_levels + axis_labels=FALSE; facet_column; facet_column panels with non-overlapping Dim_2 ranges; reduction='spatial'; continuous gene/metadata values + split/facet; expression_range + expression_colors + order=FALSE; multi-feature patchwork with facet): in ggplot_build, the plotted cells and their order, x/y, colors (hex exact), size/alpha, median-label and count-label layers, PANEL layout, legend levels/limits, and axis/legend titles match, floating-point rtol 1e-10; 6 error branches raise errors as well. Intentional deviation from R (2026-11-22; test_documented_umap_deviations asserts the R value, the Python value and the reason for each item): with multiple features + facet_column, R recursively drops facet_column and orders panels by first appearance, while Python keeps facet_column and orders panels by the facet column levels (non-categorical columns follow the same first-appearance rule as a single feature). The count label draws one multi-line text block in each facet panel (one line per category, in category level order), at x = whole-plot max(Dim_1)-count_position, y = whole-plot max(Dim_2), consistent with the current R script. stringr::str_sort(numeric=TRUE) is reproduced exactly and compared with R for printable ASCII and CJK Unified Ideographs (basic block + Extension A, using the radical-stroke order table _icu_han_order.py generated from R); other characters (full-width, accented Latin, Greek, etc.) fall back to code-point order with a single warning, and their order may differ from R; cells with non-finite coordinates or values are not drawn, with a warning that gives the number removed; final ggrepel positions, theme font sizes and pixels are not compared; with multiple features, Python takes one source per call (R FetchData tells genes and metadata apart automatically); assay/layer selection and the colors alias are not implemented. |
 | `read_pyscenic_regulon_activity.R` | [regulon/regulon_io.py](../sctidy/regulon/regulon_io.py), [annotation/aucell_thresholds.py](../sctidy/annotation/aucell_thresholds.py), [regulon/group_plotting.py](../sctidy/regulon/group_plotting.py) | not applicable | Not applicable: loom input has been dropped entirely; the former sc_regulon_io.read_pyscenic_regulon_activity (reading pySCENIC aucell.loom with h5py) was removed and has no replacement reader. Use sc_regulon_inference.run_pyscenic_aucell to compute AUC natively, or pass a cells x regulons AUC DataFrame directly (for example an external pySCENIC CSV read with pandas). The same R file still has parts with counterparts: AUCell_exploreThresholds with method="binary" is reproduced by sc_aucell_thresholds.explore_aucell_thresholds (AUCell 1.28 + mixtools 2.0: ks.test, hist, density, normalmixEM k=2/3 and the R RNG stream; after set.seed, 3 fixture sets match in the selected method/threshold/candidate table, and the final RNG position matches; the threshold is NA for all-zero regulons), and sc_regulon_io.binarize_pyscenic_activity binarizes with strict >; plot_pyscenic_auc_by_group maps to sc_regulon_group_plotting.prepare_pyscenic_auc_by_group/plot_pyscenic_auc_by_group. |
 | `remove_ambient_rna_soupx.R` | [qc/ambient_rna.py](../sctidy/qc/ambient_rna.py), [workflows/ambient_workflow.py](../sctidy/workflows/ambient_workflow.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
 | `rerun_seurat_umap.R` | [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py), [pp/snn_graph.py](../sctidy/pp/snn_graph.py), [pp/dimensionality.py](../sctidy/pp/dimensionality.py) | mapped (with limits) | Documentation mapping; no claim of full-parameter, numerical or plot-pixel equivalence. |
@@ -102,157 +102,6 @@ Without arguments, the module dictionary is printed to stdout as JSON; `--output
 
 ## All Python modules, top-level functions and signatures
 
-### `core/_api_utils.py`
-
-Source: [core/_api_utils.py](../sctidy/core/_api_utils.py); private module (internal implementation).
-
-```python
-reduction_names(adata)
-resolve_reduction(adata, reduction, *, param='reduction')
-data_type_of(data)
-require_single_cell(data, function)
-single_cell_only(function)
-require_cells(data, function)
-cells_only(function)
-accepts_sctidy_object(function)
-format_resolution(resolution)
-cluster_column(source, algorithm, resolution, prefix=None)
-reduction_name_of(adata, obsm_key)
-graph_reduction(adata, graph_key)
-snn_graph_type(adata, graph_key)
-neighbors_graph_type(adata, neighbors_key)
-cluster_collision_error(adata, column, *, graph_key, use_rep, prefix=None)
-record_cluster_columns(root, entries)
-parse_resolution(token)
-qc_assay(data)
-renamed_column_error(name, assay='RNA', where='obs')
-check_retired_stat_columns(table, where, retired=None)
-check_renamed(names, assay='RNA', where='obs')
-nonempty_strings(values, name, *, unique=False)
-```
-
-Class (not a top-level function): `RenamedColumnError`
-
-```text
-{
-  "kind": "class",
-  "constructor": null,
-  "methods": {},
-  "props": []
-}
-```
-
-### `core/_boundary.py`
-
-Source: [core/_boundary.py](../sctidy/core/_boundary.py); private module (internal implementation).
-
-```python
-unwrap_sctidy(value, wrappers=None)
-plain_dicts(value)
-to_sctidy(value, wrappers=None)
-sctidy_io(function=None, *, unwrap=True, wrap='always')
-```
-
-### `communication/_cellchat_native.py`
-
-Source: [communication/_cellchat_native.py](../sctidy/communication/_cellchat_native.py); private module (internal implementation).
-
-```python
-import_cellchat_db(*, species=DEFAULT_SPECIES, metadata, tables=None, directory=None)
-select_cellchat_resource(data, *, database, source, groupby, species=DEFAULT_SPECIES, min_pct=0, log_fc_cutoff=0, p_value_cutoff=0.05, only_pos=True, variable_both=True, do_fast=False, design='one-versus-rest', memory_budget_mb=512)
-```
-
-### `communication/_cellphonedb_native.py`
-
-Source: [communication/_cellphonedb_native.py](../sctidy/communication/_cellphonedb_native.py); private module (internal implementation).
-
-```python
-extract_dataframes_from_db(cpdb_file_path)
-get_interactions_genes_complex(cpdb_file_path)
-counts_preprocessor(counts, meta)
-get_involved_complex_composition_from_protein(proteins, complex_compositions)
-map_complex_to_protein_row_ids(complex_composition, counts)
-get_significant_means(real_mean_analysis, result_percent, min_significant_mean=None)
-shuffle_meta(meta)
-build_clusters(meta, counts, complex_to_protein_row_ids, skip_percent)
-filter_counts_by_interactions(counts, interactions)
-filter_empty_cluster_counts(counts)
-get_cluster_combinations(cluster_names)
-build_result_matrix(interactions, cluster_combinations, separator)
-mean_analysis(interactions, clusters, cluster_combinations, separator)
-percent_analysis(clusters, threshold, interactions, cluster_combinations, separator)
-shuffled_greater_than_real(shuffled_mean_analysis, real_mean_analysis)
-shuffled_analysis(iterations, meta, counts, interactions, cluster_combinations, complex_to_protein_ids, real_mean_analysis, threads, separator)
-build_percent_result(real_mean_analysis, real_percents_analysis, statistical_mean_analysis, interactions, cluster_combinations, base_result, separator)
-interacting_pair_build(interactions)
-build_significant_means(real_mean_analysis, result_percent, min_significant_mean=None)
-filter_interactions_by_counts(interactions, counts, complex_composition)
-get_involved_complex_from_counts(counts, complex_composition)
-prefilters(interactions, counts, complexes, complex_compositions)
-add_multidata_and_means_to_counts(counts, genes, counts_data)
-deconvolute_interaction_component(interactions, suffix, counts_data)
-deconvolute_complex_interaction_component(complex_compositions, genes_filtered, interactions, suffix, counts_data)
-deconvoluted_complex_result_build(clusters_means, clusters_percents, interactions, complex_compositions, counts, genes, counts_data)
-build_results(interactions, interactions_original, counts_relations, real_mean_analysis, result_percent, clusters_means, clusters_percents, complex_compositions, counts, genes, result_precision, pvalue, counts_data, separator)
-call(*, cpdb_file_path, meta, counts, counts_data, iterations=1000, threshold=0.1, threads=1, debug_seed=-1, result_precision=3, pvalue=0.05, separator='|')
-```
-
-### `_utils/checks.py`
-
-Source: [_utils/checks.py](../sctidy/_utils/checks.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `regulon/_ctxcore_native.py`
-
-Source: [regulon/_ctxcore_native.py](../sctidy/regulon/_ctxcore_native.py); private module (internal implementation).
-
-```python
-derive_rank_cutoff(auc_threshold: float, total_genes: int, rank_threshold: Optional[int]=None) -> int
-rcc2d(rankings, weights, rank_threshold)
-recovery(rnk, total_genes, weights, rank_threshold, auc_threshold, no_auc=False)
-weighted_auc1d(ranking, weights, rank_cutoff, max_auc)
-auc2d(rankings, weights, rank_cutoff, max_auc)
-aucs(rnk, total_genes, weights, auc_threshold)
-leading_edge(rcc, avg2stdrcc, ranking, genes, weights=None)
-is_feather_v1_or_v2(path)
-get_ct_db_type_from_ct_db_filename(path)
-```
-
-Class (not a top-level function): `Regulon`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, name, gene2weight, transcription_factor, context=frozenset(), score=0.0",
-  "methods": {
-    "copy": "self, **kwargs",
-    "add": "self, gene_symbol, weight=1.0",
-    "noweights": "self",
-    "union": "self, other"
-  },
-  "props": [
-    "genes",
-    "weights"
-  ]
-}
-```
-
-Class (not a top-level function): `FeatherRankingDatabase`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, fname, name",
-  "methods": {
-    "load": "self, gs"
-  },
-  "props": [
-    "geneset"
-  ]
-}
-```
-
 ### `_kernels/deseq2_dispersion.py`
 
 Source: [_kernels/deseq2_dispersion.py](../sctidy/_kernels/deseq2_dispersion.py); private module (internal implementation).
@@ -270,111 +119,6 @@ Source: [_kernels/deseq2_size_factors.py](../sctidy/_kernels/deseq2_size_factors
 
 ```python
 deseq2_poscounts_size_factors(counts)
-```
-
-### `pp/_destiny_diffmap.py`
-
-Source: [pp/_destiny_diffmap.py](../sctidy/pp/_destiny_diffmap.py); private module (internal implementation).
-
-```python
-find_dm_k(n, min_k=100, small=1000, big=10000)
-n_local_columns(k)
-knn_graph(x, metric, k)
-diffusion_map(x=None, *, metric='cosine', distance=None, n_eigs=20, random_state=101)
-```
-
-### `_utils/exact_kernels.py`
-
-Source: [_utils/exact_kernels.py](../sctidy/_utils/exact_kernels.py); private module (internal implementation).
-
-```python
-split_columns(indptr, indices, data, side, n1, n2)
-count_columns(indptr, indices, side)
-gather_rows(indptr, indices, data, columns, position, nnz)
-count_selected(indptr, indices, columns, position)
-gather_pairs(indptr, indices, weights, first, last, offsets)
-block_topk(gram, xx, yy, start, k, out_dist, out_idx)
-```
-
-### `integration/_fastmnn_core.py`
-
-Source: [integration/_fastmnn_core.py](../sctidy/integration/_fastmnn_core.py); private module (internal implementation).
-
-```python
-query_knn(data, query, k, *, distances=False, nn_method='exhaustive')
-choose_k(k, prop_k, n)
-find_mutual_nns(left, right, k, prop_k, nn_method='exhaustive')
-average_correction(refdata, mnn1, curdata, mnn2)
-center_along_batch_vector(mat, batch_vec)
-orthogonalize_other(data, vectors)
-compute_tricube_average(vals, indices, distances, ndist)
-tricube_weighted_correction(curdata, correction, in_mnn, k, ndist, nn_method='exhaustive')
-compute_perbatch_var(data, index, origin)
-get_batch_magnitude(correction, ave)
-binarize_tree(tree)
-tree_leaves(tree)
-fast_mnn(batches, cells, *, k=20, prop_k=None, ndist=3.0, merge_tree=None, auto_merge=False, min_batch_skip=0.0, nn_method='exhaustive')
-batch_weights(levels, ncells, weights)
-multi_batch_pca(x, codes, nbatches, d, weights, *, get_variance=False, leftovers=None)
-```
-
-### `stats/_fgsea_core.py`
-
-Source: [stats/_fgsea_core.py](../sctidy/stats/_fgsea_core.py); private module (internal implementation).
-
-```python
-mt_new(seed)
-mt_next(st)
-combination(a, b, k, st, kind=0)
-gsea_stat_cumulative(stats, selected, score_type)
-gsea_stat_cumulative_batch(stats, scores, sizes, iterations, seed, score_type)
-es_ruler_extend(ranks, sample_size, k, es, seed, eps, kind=KIND_FGSEA, moves_scale=1.0)
-es_ruler_pvalue(ruler, es, sign)
-fgsea_multilevel_cpp(enrichment_scores, ranks, pathway_size, sample_size, seed, eps, sign)
-enrichit_signed_es(ranks, sample)
-enrichit_gsea_multilevel_cpp(ranks, gene_sets, sample_size, seed, eps, n_perm_simple=1000, score_type=SCORE_STD)
-```
-
-### `_r/gam_cs.py`
-
-Source: [_r/gam_cs.py](../sctidy/_r/gam_cs.py); private module (internal implementation).
-
-```python
-fit_cs(x, y, *, k=10, weights=None)
-fma(x, y, z)
-short_dot(x, y)
-eigen(a)
-short_symv(alpha, a, x, lower=1)
-daxpy(x, y, a=1.0)
-dsyr2(alpha, x, y, a, lower=1)
-reduction(a, *, block_size=32)
-```
-
-Class (not a top-level function): `CardinalCS`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, x, k=10",
-  "methods": {
-    "basis": "self, x, event_onset=None, nk=None, **kwargs"
-  },
-  "props": []
-}
-```
-
-Class (not a top-level function): `GaussianCSREML`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, cs, x, y, weights=None",
-  "methods": {
-    "get_reml": "self",
-    "predict": "self, use_terms, n_dat, alpha=0.05, ci=False"
-  },
-  "props": []
-}
 ```
 
 ### `_kernels/glmgampoi_122.py`
@@ -420,476 +164,6 @@ loc_median_fit(x, y, npoints)
 glm_gp_offset_first_fit(Y, off, backend=None)
 glm_gp_offset_refit(Y, off, thetas, beta_start, backend=None)
 ```
-
-### `_r/glmnet_binomial.py`
-
-Source: [_r/glmnet_binomial.py](../sctidy/_r/glmnet_binomial.py); private module (internal implementation).
-
-```python
-fit_glmnet_binomial(x, y, w=None, alpha=1.0, nlam=100, lambda_user=None, flmin=None, thresh=1e-10, intr=True, isd=True, max_passes=100000, cl_lower=None, cl_upper=None, penalty_factor=None)
-cv_glmnet_binomial(x, y, w=None, foldid=None, nfolds=10, seed=1, prob_min=1e-05, **kwargs)
-```
-
-Class (not a top-level function): `GlmnetConvergenceWarning`
-
-```text
-{
-  "kind": "class",
-  "constructor": null,
-  "methods": {},
-  "props": []
-}
-```
-
-### `_r/glmnet_irls.py`
-
-Source: [_r/glmnet_irls.py](../sctidy/_r/glmnet_irls.py); private module (internal implementation).
-
-```python
-binomial_null_deviance(y, w, intercept, pmin)
-binomial_deviance(y, w, prob, pmin)
-irls_wls_binomial(x, y, w, alpha, lam, penalty, cl_lower, cl_upper, intr, thresh, max_irls, max_cd, exmx, pmin, beta_init, intercept_init)
-```
-
-### `regulon/_grn_native.py`
-
-Source: [regulon/_grn_native.py](../sctidy/regulon/_grn_native.py); private module (internal implementation).
-
-```python
-to_tf_matrix(expression_matrix, gene_names, tf_names)
-clean(tf_matrix, tf_matrix_gene_names, target_gene_name)
-fit_model(regressor_type, regressor_kwargs, tf_matrix, target_gene_expression, early_stop_window_length=EARLY_STOP_WINDOW_LENGTH, seed=None)
-to_feature_importances(regressor_type, regressor_kwargs, trained_regressor)
-infer_partial_network(regressor_type, regressor_kwargs, tf_matrix, tf_matrix_gene_names, target_gene_name, target_gene_expression, early_stop_window_length=EARLY_STOP_WINDOW_LENGTH, seed=None, max_retries=10)
-infer_network(expression_matrix, gene_names, tf_names, *, method, seed, n_jobs=1)
-```
-
-Class (not a top-level function): `EarlyStopMonitor`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, window_length=EARLY_STOP_WINDOW_LENGTH",
-  "methods": {
-    "window_boundaries": "self, current_round"
-  },
-  "props": []
-}
-```
-
-### `core/_h5ad_io.py`
-
-Source: [core/_h5ad_io.py](../sctidy/core/_h5ad_io.py); private module (internal implementation).
-
-```python
-registered()
-register()
-plan_h5ad(adata, label='')
-warn_conversions(plan, stacklevel=3)
-write_atomic(adata, filename, plan, **kwargs)
-write_dict(objects, directory, *, overwrite=False, **kwargs)
-read_dict_manifest(directory)
-```
-
-Class (not a top-level function): `H5adPlan`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self",
-  "methods": {
-    "applied": "self"
-  },
-  "props": []
-}
-```
-
-### `integration/_harmony_r.py`
-
-Source: [integration/_harmony_r.py](../sctidy/integration/_harmony_r.py); private module (internal implementation).
-
-```python
-run_harmony_r(Z, batches, *, random_seed=None, unif=None, theta=None, sigma=0.1, lambda_=None, nclust=None, max_iter=10, early_stop=True, alpha=0.2, tau=0.0, block_size=0.05, max_iter_cluster=4, epsilon_cluster=0.001, epsilon_harmony=0.01, batch_prop_cutoff=1e-05)
-```
-
-### `_utils/icu_han_order.py`
-
-Source: [_utils/icu_han_order.py](../sctidy/_utils/icu_han_order.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `_r/kernel_pls.py`
-
-Source: [_r/kernel_pls.py](../sctidy/_r/kernel_pls.py); private module (internal implementation).
-
-```python
-kernel_pls(x, y, ncomp)
-pls_r2_rmsep(y, fitted)
-```
-
-### `_r/knncolle_kmknn.py`
-
-Source: [_r/knncolle_kmknn.py](../sctidy/_r/knncolle_kmknn.py); private module (internal implementation).
-
-```python
-nth_element(a, first, nth, last)
-quick_search_tree(coords)
-initialize_kmeanspp(data, ncenters, seed=KMEANSPP_SEED)
-refine_hartigan_wong(data, ncenters, centers, clusters)
-kmeans_compute(data, ncenters, seed=KMEANSPP_SEED)
-query_knn(data, query, k)
-```
-
-Class (not a top-level function): `KmknnIndex`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, data",
-  "methods": {
-    "query": "self, query, k",
-    "find": "self, k"
-  },
-  "props": []
-}
-```
-
-### `core/_methods_registry.py`
-
-Source: [core/_methods_registry.py](../sctidy/core/_methods_registry.py); private module (internal implementation).
-
-```python
-is_plumbing(name)
-compose(entries)
-```
-
-### `core/_mgi_homology.py`
-
-Source: [core/_mgi_homology.py](../sctidy/core/_mgi_homology.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `trajectory/_monocle2_ext_common.py`
-
-Source: [trajectory/_monocle2_ext_common.py](../sctidy/trajectory/_monocle2_ext_common.py); private module (internal implementation).
-
-```python
-check_int(value, name, low, high=None)
-check_fraction(value, name, *, allow_one=True)
-check_nonnegative(value, name)
-check_n_jobs(n_jobs)
-parallel_map(function, items, n_jobs)
-check_trajectory(trajectory, *, need=('cells', 'nodes', 'edges', 'trajectory_graph'))
-```
-
-### `trajectory/_monocle3_core.py`
-
-Source: [trajectory/_monocle3_core.py](../sctidy/trajectory/_monocle3_core.py); private module (internal implementation).
-
-```python
-search_nn_matrix(data, query, k, nn_control=None)
-pnorm_over_mat(num, var)
-```
-
-### `trajectory/_monocle3_mnn.py`
-
-Source: [trajectory/_monocle3_mnn.py](../sctidy/trajectory/_monocle3_mnn.py); private module (internal implementation).
-
-```python
-reduced_mnn(x, batch, *, k=20, ndist=3.0, batch_order=None)
-```
-
-### `_r/mt19937_64.py`
-
-Source: [_r/mt19937_64.py](../sctidy/_r/mt19937_64.py); private module (internal implementation).
-
-```python
-standard_uniform(eng)
-```
-
-Class (not a top-level function): `MT19937_64`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, seed=DEFAULT_SEED",
-  "methods": {},
-  "props": []
-}
-```
-
-### `core/_native.py`
-
-Source: [core/_native.py](../sctidy/core/_native.py); private module (internal implementation).
-
-```python
-is_exposed(adata)
-expose(adata, release=True)
-adopt(adata)
-is_external(adata)
-fingerprint(adata)
-strip(adata)
-rebaseline(adata)
-refresh(adata)
-after_record(adata, own)
-detect(adata)
-carry(target, source, entry)
-saved(adata)
-pending(adata)
-public_name(function)
-run_native(obj, function, args, kwargs, inplace)
-native_sentence(entry)
-untracked_sentences(entry)
-```
-
-### `_utils/numba_sum.py`
-
-Source: [_utils/numba_sum.py](../sctidy/_utils/numba_sum.py); private module (internal implementation).
-
-```python
-sequential_sum(a)
-```
-
-### `stats/_ora_data.py`
-
-Source: [stats/_ora_data.py](../sctidy/stats/_ora_data.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `stats/_ora_go.py`
-
-Source: [stats/_ora_go.py](../sctidy/stats/_ora_go.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `stats/_ora_stats.py`
-
-Source: [stats/_ora_stats.py](../sctidy/stats/_ora_stats.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `core/_pandas_methods.py`
-
-Source: [core/_pandas_methods.py](../sctidy/core/_pandas_methods.py); private module (internal implementation).
-
-```python
-method_name(verb)
-register()
-```
-
-### `plotting/_plotnine_compat.py`
-
-Source: [plotting/_plotnine_compat.py](../sctidy/plotting/_plotnine_compat.py); private module (internal implementation).
-
-```python
-stacked_plots(plots)
-free_facet_wrap(*args, **kwargs)
-free_facet_grid(*args, **kwargs)
-theme_sctidy(base_size=11, *, frame=True, grid=False)
-```
-
-### `regulon/_pyscenic_native.py`
-
-Source: [regulon/_pyscenic_native.py](../sctidy/regulon/_pyscenic_native.py); private module (internal implementation).
-
-```python
-empty_enrichment()
-create_rankings(ex_mtx, seed=None)
-aucell(exp_mtx, signatures, auc_threshold=0.05, noweights=False, normalize=False, seed=None)
-load_motif_annotations(fname, motif_similarity_fdr=0.001, orthologous_identity_threshold=0.0)
-masked_rho(x, y, mask=0.0)
-masked_rho4pairs(mtx, col_idx_pairs, mask=0.0)
-add_correlation(adjacencies, ex_mtx, rho_threshold=0.03, mask_dropouts=False)
-modules4thr(adjacencies, threshold, context=frozenset(), pattern='weight>{:.3f}')
-modules4top_targets(adjacencies, n, context=frozenset())
-modules4top_factors(adjacencies, n, context=frozenset())
-modules_from_adjacencies(adjacencies, ex_mtx, thresholds=(0.75, 0.9), top_n_targets=(50,), top_n_regulators=(5, 10, 50), min_genes=20, keep_only_activating=True, rho_threshold=0.03, rho_mask_dropouts=False)
-module2df(db, module, motif_annotations, *, rank_threshold, auc_threshold, nes_threshold, weighted_recovery=False, filter_for_annotation=True)
-prune2df(dbs, modules, motif_annotations, *, rank_threshold, auc_threshold, nes_threshold, weighted_recovery=False, filter_for_annotation=True)
-df2regulons(df)
-```
-
-### `_r/qvalue.py`
-
-Source: [_r/qvalue.py](../sctidy/_r/qvalue.py); private module (internal implementation).
-
-```python
-r_seq(from_, to, by)
-pi0est(p, lambda_=None, pi0_method='smoother', smooth_df=3)
-qvalue(p, lambda_=None, pi0_method='smoother')
-calculate_qvalue(p)
-```
-
-Class (not a top-level function): `QvalueError`
-
-```text
-{
-  "kind": "class",
-  "constructor": null,
-  "methods": {},
-  "props": []
-}
-```
-
-### `_r/hclust.py`
-
-Source: [_r/hclust.py](../sctidy/_r/hclust.py); private module (internal implementation).
-
-```python
-r_linkage_name(method)
-r_dist(x, method='euclidean', p=2.0, allow_na=False)
-r_hclust(distance, method='complete')
-r_cutree(merge, k)
-```
-
-### `_r/kmeans.py`
-
-Source: [_r/kmeans.py](../sctidy/_r/kmeans.py); private module (internal implementation).
-
-```python
-r_kmeans(x, k, *, nstart=1, iter_max=10, seed)
-```
-
-### `_r/nlminb.py`
-
-Source: [_r/nlminb.py](../sctidy/_r/nlminb.py); private module (internal implementation).
-
-```python
-nlminb(start, objective, gradient, hessian=None, lower=-math.inf, upper=math.inf, control=None, scale=1.0)
-```
-
-### `_r/random.py`
-
-Source: [_r/random.py](../sctidy/_r/random.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `_r/stats.py`
-
-Source: [_r/stats.py](../sctidy/_r/stats.py); private module (internal implementation).
-
-```python
-r_sum(values)
-r_mean(values)
-r_quantile7(values, probs)
-p_adjust(p, method='BH', n=None)
-p_adjust_bh(p, n=None)
-r_wilcox_test_p(x, y, *, exact=None, correct=True)
-```
-
-### `io/_rds_reader.py`
-
-Source: [io/_rds_reader.py](../sctidy/io/_rds_reader.py); private module (internal implementation).
-
-```python
-read_rds(path)
-real_is_na(values)
-column_to_numpy(obj)
-to_pandas(obj)
-```
-
-Class (not a top-level function): `RObject`
-
-```text
-{
-  "kind": "class",
-  "constructor": null,
-  "methods": {
-    "attr": "self, name, default=None"
-  },
-  "props": [
-    "r_class",
-    "type_name"
-  ]
-}
-```
-
-Class (not a top-level function): `RdsError`
-
-```text
-{
-  "kind": "class",
-  "constructor": null,
-  "methods": {},
-  "props": []
-}
-```
-
-### `regulon/_memory.py`
-
-Source: [regulon/_memory.py](../sctidy/regulon/_memory.py); private module (internal implementation).
-
-```python
-dense_bytes(shape, itemsize)
-expression_preflight(expression, stage, memory_budget_mb, *, edges=0, regulons=0, mask_dropouts=True)
-```
-
-### `plotting/_rplot_scales.py`
-
-Source: [plotting/_rplot_scales.py](../sctidy/plotting/_rplot_scales.py); private module (internal implementation).
-
-```python
-r_rescale(x, to=(0, 1), _from=None)
-scale_color_r_gradientn(colors, **kwargs)
-r_hue_pal(n)
-r_hcl_colors(n, palette='Dark 3')
-r_color_ramp_palette(colors, n)
-icu_numeric_sort(labels)
-r_hcl_pal_colors(n, palette='viridis', rev=False)
-r_gradient_n_pal(colors, values=None)
-scale_fill_r_gradientn(colors, values=None, **kwargs)
-r_col2hex(value)
-r_seq_length_out(start, stop, n)
-r_hue_pal_cl(n, c=100.0, l=65.0)
-r_alpha(colours, alpha)
-```
-
-Class (not a top-level function): `r_colour_ramp`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, colors",
-  "methods": {},
-  "props": []
-}
-```
-
-### `qc/_scdblfinder.py`
-
-Source: [qc/_scdblfinder.py](../sctidy/qc/_scdblfinder.py); private module (internal implementation).
-
-No public top-level function definitions.
-
-### `qc/_scdblfinder_cluster.py`
-
-Source: [qc/_scdblfinder_cluster.py](../sctidy/qc/_scdblfinder_cluster.py); private module (internal implementation).
-
-```python
-trim_pools(x, clusters)
-draw_pairs(pools, n, rng)
-create_pairs(x, parents, clusters, rng, *, adjust=0.25, half=0.25, resamp=0.25, fixed_draws=None)
-metacells(x, pools, rng, number=2, cap=30, *, fixed_members=None)
-simulate(x, n, rng, clusters, *, fixed_members=None)
-origin_exclusions(scores, nreal, clusters, origins)
-infer_origins(indices, distances, known)
-difficulty(values, nreal, origins, *, postfit=False, active=None)
-expected_fn(artificial_ids, clusters)
-```
-
-### `annotation/_scran_markers.py`
-
-Source: [annotation/_scran_markers.py](../sctidy/annotation/_scran_markers.py); private module (internal implementation).
-
-```python
-group_stats_and_auc(indptr, indices, data, codes, ncells, left, right)
-```
-
-### `stats/_scslide_core.py`
-
-Source: [stats/_scslide_core.py](../sctidy/stats/_scslide_core.py); private module (internal implementation).
-
-No public top-level function definitions.
 
 ### `_kernels/sct_glmgampoi_design.py`
 
@@ -944,11 +218,308 @@ run_leiden_igraph(graph, weights, *, resolution=0.8, n_iter=10, random_seed=0)
 group_singletons(ids, snn, *, group_singletons=True)
 ```
 
-### `core/_sex_genes_data.py`
+### `_r/gam_cs.py`
 
-Source: [core/_sex_genes_data.py](../sctidy/core/_sex_genes_data.py); private module (internal implementation).
+Source: [_r/gam_cs.py](../sctidy/_r/gam_cs.py); private module (internal implementation).
+
+```python
+fit_cs(x, y, *, k=10, weights=None)
+fma(x, y, z)
+short_dot(x, y)
+eigen(a)
+short_symv(alpha, a, x, lower=1)
+daxpy(x, y, a=1.0)
+dsyr2(alpha, x, y, a, lower=1)
+reduction(a, *, block_size=32)
+```
+
+Class (not a top-level function): `CardinalCS`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, x, k=10",
+  "methods": {
+    "basis": "self, x, event_onset=None, nk=None, **kwargs"
+  },
+  "props": []
+}
+```
+
+Class (not a top-level function): `GaussianCSREML`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, cs, x, y, weights=None",
+  "methods": {
+    "get_reml": "self",
+    "predict": "self, use_terms, n_dat, alpha=0.05, ci=False"
+  },
+  "props": []
+}
+```
+
+### `_r/glmnet_binomial.py`
+
+Source: [_r/glmnet_binomial.py](../sctidy/_r/glmnet_binomial.py); private module (internal implementation).
+
+```python
+fit_glmnet_binomial(x, y, w=None, alpha=1.0, nlam=100, lambda_user=None, flmin=None, thresh=1e-10, intr=True, isd=True, max_passes=100000, cl_lower=None, cl_upper=None, penalty_factor=None)
+cv_glmnet_binomial(x, y, w=None, foldid=None, nfolds=10, seed=1, prob_min=1e-05, **kwargs)
+```
+
+Class (not a top-level function): `GlmnetConvergenceWarning`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {},
+  "props": []
+}
+```
+
+### `_r/glmnet_irls.py`
+
+Source: [_r/glmnet_irls.py](../sctidy/_r/glmnet_irls.py); private module (internal implementation).
+
+```python
+binomial_null_deviance(y, w, intercept, pmin)
+binomial_deviance(y, w, prob, pmin)
+irls_wls_binomial(x, y, w, alpha, lam, penalty, cl_lower, cl_upper, intr, thresh, max_irls, max_cd, exmx, pmin, beta_init, intercept_init)
+```
+
+### `_r/hclust.py`
+
+Source: [_r/hclust.py](../sctidy/_r/hclust.py); private module (internal implementation).
+
+```python
+r_linkage_name(method)
+r_dist(x, method='euclidean', p=2.0, allow_na=False)
+r_hclust(distance, method='complete')
+r_cutree(merge, k)
+```
+
+### `_r/kernel_pls.py`
+
+Source: [_r/kernel_pls.py](../sctidy/_r/kernel_pls.py); private module (internal implementation).
+
+```python
+kernel_pls(x, y, ncomp)
+pls_r2_rmsep(y, fitted)
+```
+
+### `_r/kmeans.py`
+
+Source: [_r/kmeans.py](../sctidy/_r/kmeans.py); private module (internal implementation).
+
+```python
+r_kmeans(x, k, *, nstart=1, iter_max=10, seed)
+```
+
+### `_r/knncolle_kmknn.py`
+
+Source: [_r/knncolle_kmknn.py](../sctidy/_r/knncolle_kmknn.py); private module (internal implementation).
+
+```python
+nth_element(a, first, nth, last)
+quick_search_tree(coords)
+initialize_kmeanspp(data, ncenters, seed=KMEANSPP_SEED)
+refine_hartigan_wong(data, ncenters, centers, clusters)
+kmeans_compute(data, ncenters, seed=KMEANSPP_SEED)
+query_knn(data, query, k)
+```
+
+Class (not a top-level function): `KmknnIndex`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, data",
+  "methods": {
+    "query": "self, query, k",
+    "find": "self, k"
+  },
+  "props": []
+}
+```
+
+### `_r/mt19937_64.py`
+
+Source: [_r/mt19937_64.py](../sctidy/_r/mt19937_64.py); private module (internal implementation).
+
+```python
+standard_uniform(eng)
+```
+
+Class (not a top-level function): `MT19937_64`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, seed=DEFAULT_SEED",
+  "methods": {},
+  "props": []
+}
+```
+
+### `_r/nlminb.py`
+
+Source: [_r/nlminb.py](../sctidy/_r/nlminb.py); private module (internal implementation).
+
+```python
+nlminb(start, objective, gradient, hessian=None, lower=-math.inf, upper=math.inf, control=None, scale=1.0)
+```
+
+### `_r/qvalue.py`
+
+Source: [_r/qvalue.py](../sctidy/_r/qvalue.py); private module (internal implementation).
+
+```python
+r_seq(from_, to, by)
+pi0est(p, lambda_=None, pi0_method='smoother', smooth_df=3)
+qvalue(p, lambda_=None, pi0_method='smoother')
+calculate_qvalue(p)
+```
+
+Class (not a top-level function): `QvalueError`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {},
+  "props": []
+}
+```
+
+### `_r/random.py`
+
+Source: [_r/random.py](../sctidy/_r/random.py); private module (internal implementation).
 
 No public top-level function definitions.
+
+### `_r/smooth_spline.py`
+
+Source: [_r/smooth_spline.py](../sctidy/_r/smooth_spline.py); private module (internal implementation).
+
+```python
+smooth_spline_df(x, y, df)
+predict_fitted(spline, x=None)
+```
+
+Class (not a top-level function): `SmoothSplineError`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {},
+  "props": []
+}
+```
+
+Class (not a top-level function): `SmoothSplineUnsupported`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {},
+  "props": []
+}
+```
+
+### `_r/stats.py`
+
+Source: [_r/stats.py](../sctidy/_r/stats.py); private module (internal implementation).
+
+```python
+r_sum(values)
+r_mean(values)
+r_quantile7(values, probs)
+p_adjust(p, method='BH', n=None)
+p_adjust_bh(p, n=None)
+r_wilcox_test_p(x, y, *, exact=None, correct=True)
+```
+
+### `_utils/checks.py`
+
+Source: [_utils/checks.py](../sctidy/_utils/checks.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_utils/exact_kernels.py`
+
+Source: [_utils/exact_kernels.py](../sctidy/_utils/exact_kernels.py); private module (internal implementation).
+
+```python
+split_columns(indptr, indices, data, side, n1, n2)
+count_columns(indptr, indices, side)
+gather_rows(indptr, indices, data, columns, position, nnz)
+count_selected(indptr, indices, columns, position)
+gather_pairs(indptr, indices, weights, first, last, offsets)
+block_topk(gram, xx, yy, start, k, out_dist, out_idx)
+```
+
+### `_utils/facets.py`
+
+Source: [_utils/facets.py](../sctidy/_utils/facets.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_utils/icu_han_order.py`
+
+Source: [_utils/icu_han_order.py](../sctidy/_utils/icu_han_order.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_utils/numba_sum.py`
+
+Source: [_utils/numba_sum.py](../sctidy/_utils/numba_sum.py); private module (internal implementation).
+
+```python
+sequential_sum(a)
+```
+
+### `_utils/paths.py`
+
+Source: [_utils/paths.py](../sctidy/_utils/paths.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_utils/tidy_table.py`
+
+Source: [_utils/tidy_table.py](../sctidy/_utils/tidy_table.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_utils/typing.py`
+
+Source: [_utils/typing.py](../sctidy/_utils/typing.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `_utils/vendor_env.py`
+
+Source: [_utils/vendor_env.py](../sctidy/_utils/vendor_env.py); private module (internal implementation).
+
+```python
+vendor_env(*, martian=False, threads=None)
+pinned_threads(value='1')
+redact_environ_log(path, *, secrets=None)
+redact_martian_logs(run_dir, sample_id)
+total_redacted(records)
+```
+
+### `annotation/_scran_markers.py`
+
+Source: [annotation/_scran_markers.py](../sctidy/annotation/_scran_markers.py); private module (internal implementation).
+
+```python
+group_stats_and_auc(indptr, indices, data, codes, ncells, left, right)
+```
 
 ### `annotation/_singler_core.py`
 
@@ -983,16 +554,313 @@ Class (not a top-level function): `FineTuner`
 }
 ```
 
-### `_r/smooth_spline.py`
+### `annotation/anchor_transfer.py`
 
-Source: [_r/smooth_spline.py](../sctidy/_r/smooth_spline.py); private module (internal implementation).
+Source: [annotation/anchor_transfer.py](../sctidy/annotation/anchor_transfer.py); package module.
 
 ```python
-smooth_spline_df(x, y, df)
-predict_fitted(spline, x=None)
+find_transfer_anchors(reference, query, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456)
+run_seurat_label_transfer(reference, reference_label_column, query, *, features=None, reference_source, query_source, expression_scale, return_type='query', metadata_prefix='Transfer_', overwrite=True, min_prediction_score=None, min_score_margin=None, rejection_label='Unassigned', inplace=False, n_pcs=30, k_anchor=5, k_score=30, k_filter=200, k_weight=50, sd_weight=1.0, max_dense_bytes=268435456, reduction='pcaproject', weight_reduction=None)
+transfer_anchor_labels(anchor_set, reference_labels, *, k_weight=50, sd_weight=1.0, weight_reduction='pcaproject', l2_norm=False, max_dense_bytes=268435456)
 ```
 
-Class (not a top-level function): `SmoothSplineError`
+### `annotation/annotated_heatmap.py`
+
+Source: [annotation/annotated_heatmap.py](../sctidy/annotation/annotated_heatmap.py); package module.
+
+```python
+plot_annotated_heatmap(adata, *, features, sort_by, source, annotation_columns=None, annotation_colors=None, limits=(-2, 0, 2), colors=('#4575b4', 'white', '#d73027'), cluster_rows=False, cluster_columns=False, show_column_names=False, row_font_size=12)
+```
+
+### `annotation/aucell_thresholds.py`
+
+Source: [annotation/aucell_thresholds.py](../sctidy/annotation/aucell_thresholds.py); package module.
+
+```python
+explore_aucell_thresholds(auc, *, random_seed=1, threshold_p_value=0.01, smallest_pop_percent=0.25, dens_adjust=2.0)
+```
+
+### `annotation/cnv.py`
+
+Source: [annotation/cnv.py](../sctidy/annotation/cnv.py); package module.
+
+```python
+run_infercnv(data: Data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False) -> Data
+score_cnv(data: Data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False) -> Data
+score_ithgex(data: Data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False) -> Data
+score_ithcna(data: Data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False) -> Data
+```
+
+### `annotation/ingest_transfer.py`
+
+Source: [annotation/ingest_transfer.py](../sctidy/annotation/ingest_transfer.py); package module.
+
+```python
+run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False) -> 'sctidy_object'
+```
+
+### `annotation/label_prediction.py`
+
+Source: [annotation/label_prediction.py](../sctidy/annotation/label_prediction.py); package module.
+
+```python
+predict_cell_labels(reference, query, *, label_column, reference_source, query_source, same_scale, scale_description, features=None, n_components=30, n_neighbors=15, min_support=None, max_dense_bytes=268435456, random_seed=42, min_score_margin=None)
+apply_cell_label_prediction(data, predictions, *, prefix='label_prediction_', overwrite=False, inplace=False)
+fit_reference_mapping(reference, *, label_column, source, genes, expression_scale, n_components=20, random_seed=0, max_dense_bytes=268435456)
+map_query_labels(query, *, reference_model, source, expression_scale, k=15, min_support=None, max_distance=None, batch_size=256, max_dense_bytes=268435456)
+```
+
+### `annotation/label_transfer.py`
+
+Source: [annotation/label_transfer.py](../sctidy/annotation/label_transfer.py); package module.
+
+```python
+transfer_cell_labels(data, source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None)
+```
+
+### `annotation/manual_labels.py`
+
+Source: [annotation/manual_labels.py](../sctidy/annotation/manual_labels.py); package module.
+
+```python
+annotate_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)
+annotate_cells_manual(data, *, groupby, mapping, column, evidence=None, unmapped='uncertain', uncertain_label='Uncertain', overwrite=True, inplace=False)
+summarize_celltype_qc(data, *, sample_column, cell_type_column, qc_flag_column='qc_flag', qc_review_column='qc_review', qc_missing_column='qc_missing', doublet_column='scrublet_class', missing='error')
+```
+
+### `annotation/marker_similarity.py`
+
+Source: [annotation/marker_similarity.py](../sctidy/annotation/marker_similarity.py); package module.
+
+```python
+compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3)
+```
+
+### `annotation/markers.py`
+
+Source: [annotation/markers.py](../sctidy/annotation/markers.py); package module.
+
+```python
+find_all_markers(data, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
+find_conserved_markers(data, *, source, groupby, group, grouping_column, reference=None, test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01, min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None, random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0, gene_symbol_column=None)
+filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_ensembl=True, exclude_qc_genes=True, qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',), top_n=None)
+score_markers(data, *, source, groupby, features=None)
+summarize_marker_consistency(data, *, source, groupby, sample_column, markers, min_cells=3)
+find_all_cluster_markers(data, *, source, groupby, logfc_threshold=0.1, min_pct=0.1, max_cells_per_ident=2000, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_qc_genes=True, exclude_ensembl=True, qc_gene_pattern='^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$', top_n=50, plot_top_n=10, compute_score_markers=False, score_source=None, top_score_n=None, compute_sample_consistency=False, sample_column=None, min_cells_per_sample_group=3, min_positive_sample_fraction=None, scaled_source=None, facet_column=None)
+```
+
+### `annotation/reference_mapping_validation.py`
+
+Source: [annotation/reference_mapping_validation.py](../sctidy/annotation/reference_mapping_validation.py); package module.
+
+```python
+apply_reference_mapping_rule(predictions, *, rule)
+summarize_reference_mapping(predictions)
+evaluate_reference_mapping(data, *, donor_column, label_column, genes, source, expression_scale, n_components, k, random_seed, max_dense_bytes, train_donors, calibration_donors, evaluation_donors, thresholds, max_empirical_error, withheld_label=None, batch_size=256)
+```
+
+### `annotation/singler.py`
+
+Source: [annotation/singler.py](../sctidy/annotation/singler.py); package module.
+
+```python
+run_singler(data, reference, *, label_column, source, reference_source, groupby=None, de_method='classic', de_n=None, quantile=0.8, fine_tune=True, tune_threshold=0.05, prune=True, aggr_ref=False, features=None, return_type='query', key_added='singler', overwrite=False, inplace=False, max_dense_bytes=268435456)
+```
+
+### `clustering/cluster_plots.py`
+
+Source: [clustering/cluster_plots.py](../sctidy/clustering/cluster_plots.py); package module.
+
+```python
+summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1))
+```
+
+Class (not a top-level function): `ClusterTransitions`
+
+```text
+{
+  "kind": "NamedTuple",
+  "fields": {
+    "nodes": "pd.DataFrame",
+    "edges": "pd.DataFrame"
+  }
+}
+```
+
+### `clustering/clustree_plotting.py`
+
+Source: [clustering/clustree_plotting.py](../sctidy/clustering/clustree_plotting.py); package module.
+
+```python
+prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduction='umap', components=(0, 1), library_column=None)
+plot_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)
+```
+
+### `clustering/graph_clusters.py`
+
+Source: [clustering/graph_clusters.py](../sctidy/clustering/graph_clusters.py); package module.
+
+```python
+find_clusters(data: Data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False) -> Data
+```
+
+### `clustering/scanpy_clustering.py`
+
+Source: [clustering/scanpy_clustering.py](../sctidy/clustering/scanpy_clustering.py); package module.
+
+No public top-level function definitions.
+
+### `clustering/snn_clusters.py`
+
+Source: [clustering/snn_clusters.py](../sctidy/clustering/snn_clusters.py); package module.
+
+No public top-level function definitions.
+
+### `clustering/subcluster.py`
+
+Source: [clustering/subcluster.py](../sctidy/clustering/subcluster.py); package module.
+
+```python
+find_subclusters(data: Data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False) -> Data
+rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')
+```
+
+### `communication/_cellchat_native.py`
+
+Source: [communication/_cellchat_native.py](../sctidy/communication/_cellchat_native.py); private module (internal implementation).
+
+```python
+import_cellchat_db(*, species=DEFAULT_SPECIES, metadata, tables=None, directory=None)
+select_cellchat_resource(data, *, database, source, groupby, species=DEFAULT_SPECIES, min_pct=0, log_fc_cutoff=0, p_value_cutoff=0.05, only_pos=True, variable_both=True, do_fast=False, design='one-versus-rest', memory_budget_mb=512)
+```
+
+### `communication/_cellphonedb_native.py`
+
+Source: [communication/_cellphonedb_native.py](../sctidy/communication/_cellphonedb_native.py); private module (internal implementation).
+
+```python
+extract_dataframes_from_db(cpdb_file_path)
+get_interactions_genes_complex(cpdb_file_path)
+counts_preprocessor(counts, meta)
+get_involved_complex_composition_from_protein(proteins, complex_compositions)
+map_complex_to_protein_row_ids(complex_composition, counts)
+get_significant_means(real_mean_analysis, result_percent, min_significant_mean=None)
+shuffle_meta(meta)
+build_clusters(meta, counts, complex_to_protein_row_ids, skip_percent)
+filter_counts_by_interactions(counts, interactions)
+filter_empty_cluster_counts(counts)
+get_cluster_combinations(cluster_names)
+build_result_matrix(interactions, cluster_combinations, separator)
+mean_analysis(interactions, clusters, cluster_combinations, separator)
+percent_analysis(clusters, threshold, interactions, cluster_combinations, separator)
+shuffled_greater_than_real(shuffled_mean_analysis, real_mean_analysis)
+shuffled_analysis(iterations, meta, counts, interactions, cluster_combinations, complex_to_protein_ids, real_mean_analysis, threads, separator)
+build_percent_result(real_mean_analysis, real_percents_analysis, statistical_mean_analysis, interactions, cluster_combinations, base_result, separator)
+interacting_pair_build(interactions)
+build_significant_means(real_mean_analysis, result_percent, min_significant_mean=None)
+filter_interactions_by_counts(interactions, counts, complex_composition)
+get_involved_complex_from_counts(counts, complex_composition)
+prefilters(interactions, counts, complexes, complex_compositions)
+add_multidata_and_means_to_counts(counts, genes, counts_data)
+deconvolute_interaction_component(interactions, suffix, counts_data)
+deconvolute_complex_interaction_component(complex_compositions, genes_filtered, interactions, suffix, counts_data)
+deconvoluted_complex_result_build(clusters_means, clusters_percents, interactions, complex_compositions, counts, genes, counts_data)
+build_results(interactions, interactions_original, counts_relations, real_mean_analysis, result_percent, clusters_means, clusters_percents, complex_compositions, counts, genes, result_precision, pvalue, counts_data, separator)
+call(*, cpdb_file_path, meta, counts, counts_data, iterations=1000, threshold=0.1, threads=1, debug_seed=-1, result_precision=3, pvalue=0.05, separator='|')
+```
+
+### `communication/cellchat.py`
+
+Source: [communication/cellchat.py](../sctidy/communication/cellchat.py); package module.
+
+```python
+validate_resource(resource)
+infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator='triMean', kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None)
+infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_SPECIES, **kwargs)
+summarize_cellchat_pathways(result)
+summarize_cellchat_network(result)
+```
+
+### `communication/cellchat_plotting.py`
+
+Source: [communication/cellchat_plotting.py](../sctidy/communication/cellchat_plotting.py); package module.
+
+```python
+plot_cellchat_communication_dotplot(communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8)
+```
+
+### `communication/cellphonedb.py`
+
+Source: [communication/cellphonedb.py](../sctidy/communication/cellphonedb.py); package module.
+
+```python
+run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIES, counts_data, database_zip, n_permutations=1000, threshold=0.1, p_value_cutoff=0.05, n_jobs=1, random_seed=42, memory_budget_mb=None)
+tidy_cellphonedb_interactions(significant_means, *, separator='|')
+plot_cellphonedb_interactions(interactions, *, top_n=20, ax=None)
+```
+
+### `communication/nichenet.py`
+
+Source: [communication/nichenet.py](../sctidy/communication/nichenet.py); package module.
+
+```python
+predict_ligand_activities(gene_set, *, background_expressed_genes, ligand_target_matrix, potential_ligands)
+get_weighted_ligand_target_links(ligand, *, gene_set, ligand_target_matrix, n=250)
+prepare_ligand_target_visualization(ligand_target_df, *, ligand_target_matrix, cutoff=0.25)
+get_weighted_ligand_receptor_links(best_upstream_ligands, *, expressed_receptors, lr_network, weighted_networks_lr_sig)
+get_expressed_genes(data, *, source, groupby, cell_type, pct=0.1)
+run_nichenet(data, *, source, groupby, receiver, condition_column, condition_oi, condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None, cache_dir=None, expression_pct=0.1, log2_fc_cutoff=0.25, regulation='DE', filter_top_ligands=True, top_n_ligands=30, top_n_targets=200, cutoff_visualization=0.33)
+process_table_to_ic(table, *, table_type='expression', lr_network, senders_oi=None, receivers_oi=None)
+generate_info_tables(data, *, source, groupby, senders_oi, receivers_oi, lr_network_filtered, condition_column=None, condition_oi=None, condition_reference=None, scenario='case_control')
+generate_prioritization_tables(sender_receiver_info, *, sender_receiver_de, ligand_activities, lr_condition_de=None, prioritizing_weights=None, scenario='case_control')
+plot_nichenet_ligand_target_heatmap(result_or_tables, *, color='purple', legend_title='Regulatory potential', x_label='Predicted target genes', y_label='Prioritized ligands')
+```
+
+### `communication/nichenet_prior.py`
+
+Source: [communication/nichenet_prior.py](../sctidy/communication/nichenet_prior.py); package module.
+
+```python
+download_nichenet_prior(*, species='human', cache_dir=None, source_dir=None, overwrite=False)
+load_nichenet_prior(*, species='human', cache_dir=None)
+```
+
+### `core/_adata_utils.py`
+
+Source: [core/_adata_utils.py](../sctidy/core/_adata_utils.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `core/_api_utils.py`
+
+Source: [core/_api_utils.py](../sctidy/core/_api_utils.py); private module (internal implementation).
+
+```python
+reduction_names(adata)
+resolve_reduction(adata, reduction, *, param='reduction')
+data_type_of(data)
+require_single_cell(data, function)
+single_cell_only(function: Function) -> Function
+require_cells(data, function)
+cells_only(function: Function) -> Function
+accepts_sctidy_object(function: Function) -> Function
+format_resolution(resolution)
+cluster_column(source, algorithm, resolution, prefix=None)
+reduction_name_of(adata, obsm_key)
+graph_reduction(adata, graph_key)
+snn_graph_type(adata, graph_key)
+neighbors_graph_type(adata, neighbors_key)
+cluster_collision_error(adata, column, *, graph_key, use_rep, prefix=None)
+record_cluster_columns(root, entries)
+parse_resolution(token)
+qc_assay(data)
+renamed_column_error(name, assay='RNA', where='obs')
+check_retired_stat_columns(table, where, retired=None)
+check_renamed(names, assay='RNA', where='obs')
+nonempty_strings(values, name, *, unique=False)
+```
+
+Class (not a top-level function): `RenamedColumnError`
 
 ```text
 {
@@ -1003,16 +871,99 @@ Class (not a top-level function): `SmoothSplineError`
 }
 ```
 
-Class (not a top-level function): `SmoothSplineUnsupported`
+### `core/_boundary.py`
+
+Source: [core/_boundary.py](../sctidy/core/_boundary.py); private module (internal implementation).
+
+```python
+unwrap_sctidy(value, wrappers=None)
+plain_dicts(value)
+to_sctidy(value, wrappers=None)
+sctidy_io(function=None, *, unwrap=True, wrap='always')
+```
+
+### `core/_h5ad_io.py`
+
+Source: [core/_h5ad_io.py](../sctidy/core/_h5ad_io.py); private module (internal implementation).
+
+```python
+registered()
+register()
+plan_h5ad(adata, label='')
+warn_conversions(plan, stacklevel=3)
+write_atomic(adata, filename, plan, **kwargs)
+write_dict(objects, directory, *, overwrite=False, **kwargs)
+read_dict_manifest(directory)
+```
+
+Class (not a top-level function): `H5adPlan`
 
 ```text
 {
   "kind": "class",
-  "constructor": null,
-  "methods": {},
+  "constructor": "self",
+  "methods": {
+    "applied": "self"
+  },
   "props": []
 }
 ```
+
+### `core/_methods_registry.py`
+
+Source: [core/_methods_registry.py](../sctidy/core/_methods_registry.py); private module (internal implementation).
+
+```python
+is_plumbing(name)
+compose(entries)
+```
+
+### `core/_mgi_homology.py`
+
+Source: [core/_mgi_homology.py](../sctidy/core/_mgi_homology.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `core/_native.py`
+
+Source: [core/_native.py](../sctidy/core/_native.py); private module (internal implementation).
+
+```python
+is_exposed(adata)
+expose(adata, release=True)
+is_uns_exposed(adata)
+expose_uns(adata)
+adopt(adata)
+is_external(adata)
+fingerprint(adata)
+strip(adata)
+rebaseline(adata)
+refresh(adata)
+after_record(adata, own)
+detect(adata)
+carry(target, source, entry)
+saved(adata)
+pending(adata)
+public_name(function)
+run_native(obj, function, args, kwargs, inplace)
+native_sentence(entry)
+untracked_sentences(entry)
+```
+
+### `core/_pandas_methods.py`
+
+Source: [core/_pandas_methods.py](../sctidy/core/_pandas_methods.py); private module (internal implementation).
+
+```python
+method_name(verb)
+register()
+```
+
+### `core/_sex_genes_data.py`
+
+Source: [core/_sex_genes_data.py](../sctidy/core/_sex_genes_data.py); private module (internal implementation).
+
+No public top-level function definitions.
 
 ### `core/_species.py`
 
@@ -1034,7 +985,7 @@ Source: [core/_threads.py](../sctidy/core/_threads.py); private module (internal
 
 ```python
 single_thread()
-single_threaded(function: Callable[_P, _R]) -> Callable[_P, _R]
+single_threaded(function: Function) -> Function
 require_single_thread(value, name)
 ```
 
@@ -1043,18 +994,6 @@ require_single_thread(value, name)
 Source: [core/_tidy_frame.py](../sctidy/core/_tidy_frame.py); private module (internal implementation).
 
 No public top-level function definitions.
-
-### `_utils/vendor_env.py`
-
-Source: [_utils/vendor_env.py](../sctidy/_utils/vendor_env.py); private module (internal implementation).
-
-```python
-vendor_env(*, martian=False, threads=None)
-pinned_threads(value='1')
-redact_environ_log(path, *, secrets=None)
-redact_martian_logs(run_dir, sample_id)
-total_redacted(records)
-```
 
 ### `core/_workflow.py`
 
@@ -1072,41 +1011,12 @@ seurat_algorithm(params)
 infer_workflow(adata)
 ```
 
-### `stats/bulk_deseq2.py`
-
-Source: [stats/bulk_deseq2.py](../sctidy/stats/bulk_deseq2.py); package module.
-
-```python
-run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
-```
-
-### `stats/bulk_limma.py`
-
-Source: [stats/bulk_limma.py](../sctidy/stats/bulk_limma.py); package module.
-
-```python
-as_expression_matrix(expression_data, gene_column=0, log_transform=False)
-run_bulk_limma(counts, samples=None, comparisons=None, *, condition, biological_unit, tmm_reference_sample=None, filter_method='filter_by_expr', min_cpm=None, min_samples=None, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40, trim_lfc=0.3, trim_sum=0.05, tmm_method='TMM', log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
-run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons=None, *, gene_column=None, sample_column='sample_id', groupby='groups_', log_transform=True, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
-run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None)
-```
-
-### `trajectory/cellrank_analysis.py`
-
-Source: [trajectory/cellrank_analysis.py](../sctidy/trajectory/cellrank_analysis.py); package module.
-
-```python
-run_cellrank_transition(data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False)
-run_cellrank_fate(data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False)
-plot_cellrank_result(data)
-```
-
 ### `core/column_names.py`
 
 Source: [core/column_names.py](../sctidy/core/column_names.py); package module.
 
 ```python
-standardize_column_names(data, *, default_assay=None)
+standardize_column_names(data: Data, *, default_assay=None) -> Data
 ```
 
 Class (not a top-level function): `ColumnsRenamedWarning`
@@ -1118,96 +1028,6 @@ Class (not a top-level function): `ColumnsRenamedWarning`
   "methods": {},
   "props": []
 }
-```
-
-### `trajectory/ddrtree.py`
-
-Source: [trajectory/ddrtree.py](../sctidy/trajectory/ddrtree.py); package module.
-
-```python
-ddrtree(x, *, dimensions=2, n_centers=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, initial_centers=None, max_memory_bytes=1024 ** 3)
-```
-
-### `stats/differential_expression.py`
-
-Source: [stats/differential_expression.py](../sctidy/stats/differential_expression.py); package module.
-
-```python
-run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='independent', sample_column='sample_id', groupby='group', categorical_covariates=None, numeric_covariates=None, min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
-```
-
-### `pp/dimensionality.py`
-
-Source: [pp/dimensionality.py](../sctidy/pp/dimensionality.py); package module.
-
-```python
-run_pca(data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False)
-run_scanpy_umap(data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False)
-build_neighbors(data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False)
-find_clusters(data, *, route=None, cluster_method=None, graph_key=None, resolutions=None, random_seed=0, cluster_prefix=None, modularity_function=None, n_start=None, n_iter=None, group_singletons=None, leiden_method=None, overwrite=False, inplace=False)
-run_diffusion_map(data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False)
-```
-
-### `pp/emt_scoring.py`
-
-Source: [pp/emt_scoring.py](../sctidy/pp/emt_scoring.py); package module.
-
-```python
-score_emt_signed_z(expression, signature, *, expression_scale, memory_budget_mb=512)
-score_emt_ks(expression, signature, *, observation_unit, expression_scale, ks_method, memory_budget_mb=512)
-```
-
-### `plotting/expression_violin.py`
-
-Source: [plotting/expression_violin.py](../sctidy/plotting/expression_violin.py); package module.
-
-```python
-prepare_bulk_violin(expression_data, sample_metadata, features, comparisons, *, gene_column=0, sample_column='sample_id', groupby='groups_', log_transform=True, feature_aliases=None, point_size=1.0, plot_n_columns=5, p_value_label_offset=0.12, random_seed=42, color_values=None, row_names=None, sample_names=None, group_order=None, facet_column=None, facet_n_columns=None)
-plot_bulk_violin(prepared)
-prepare_sc_violin(data, *, source, features, groupby, group_order=None, facet_column=None)
-compare_sc_violin_groups(table, *, comparisons)
-plot_sc_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)
-plot_expression_violin(data, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None)
-```
-
-### `fastq/resources.py`
-
-Source: [fastq/resources.py](../sctidy/fastq/resources.py); package module.
-
-```python
-resolve_fastq_resources(*, memory_gb=None, total_memory_gb=None, n_jobs=None, bam_sort_memory_gb=None, reference_index_bytes=0)
-```
-
-### `fastq/omics_workflow.py`
-
-Source: [fastq/omics_workflow.py](../sctidy/fastq/omics_workflow.py); package module.
-
-```python
-run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)
-find_fastq_paths(fastq_directory, *, platform, pattern=None)
-run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)
-plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None)
-execute_cellranger_workflow(plan, *, run=False)
-fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)
-run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False)
-fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)
-```
-
-### `pp/feature_statistics.py`
-
-Source: [pp/feature_statistics.py](../sctidy/pp/feature_statistics.py); package module.
-
-```python
-feature_cv(data, *, source, feature_ids=None, max_values=1000000)
-```
-
-### `stats/fgsea_gsea.py`
-
-Source: [stats/fgsea_gsea.py](../sctidy/stats/fgsea_gsea.py); package module.
-
-```python
-fgsea_multilevel(stats, gene_sets, *, sample_size=101, min_gene_set_size=1, max_gene_set_size=None, eps=1e-50, score_type='std', gsea_param=1.0, n_perm_simple=1000, random_seed=1)
-run_fgsea_gsea(ranking, *, gene_sets, term_names=None, exponent=1.0, min_gene_set_size=10, max_gene_set_size=500, eps=1e-10, p_value_cutoff=0.05, p_adjust_method='BH', random_seed=1, enrichit_seed=False, sample_size=101, n_perm_simple=1000, score_type='std', report_na=False)
 ```
 
 ### `core/function_params.py`
@@ -1226,7 +1046,7 @@ Source: [core/gene_annotation_db.py](../sctidy/core/gene_annotation_db.py); pack
 build_gene_annotation_db(source_path, db_path, *, species, source_version, overwrite=False, uniprot_path=None, uniprot_reviewed_path=None, uniprot_version=None)
 convert_gene_ids(ids, *, db_path=None, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, target_species=None, orthology_db_path=None)
 map_gene_ids(ids, *, from_type, to_type, species=DEFAULT_SPECIES, db_path=None)
-convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, from_type='auto', ambiguous='keep', db_path=None, inplace=False, reference_policy='error')
+convert_gene_ids_to_symbol(data, *, species=DEFAULT_SPECIES, gene_column=None, from_type='auto', ambiguous='keep', db_path=None, inplace=False, reference_policy='error') -> Any
 build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *, manifest_path, overwrite=False)
 ```
 
@@ -1235,45 +1055,9 @@ build_gene_homology_db(homology_path, crossrefs_path, phenotype_path, db_path, *
 Source: [core/gene_positions.py](../sctidy/core/gene_positions.py); package module.
 
 ```python
-add_gene_positions(data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False)
+add_gene_positions(data: Data, *, gtf, gtf_key, gene_column=None, overwrite=False, inplace=False) -> Data
 genes_on_chromosomes(data, chromosomes, *, column='chromosome')
 sex_genes(*, species=DEFAULT_SPECIES, gtf=None, gene_key='gene_name')
-```
-
-### `stats/gene_score_correlation.py`
-
-Source: [stats/gene_score_correlation.py](../sctidy/stats/gene_score_correlation.py); package module.
-
-```python
-correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), groupby=None, sample_column=None, correlation_method='spearman', facet_column=None)
-calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'), source='X', groupby=None, sample_column=None, correlation_method='spearman', max_rank=1500, facet_column=None)
-```
-
-### `stats/gene_score_correlation_plotting.py`
-
-Source: [stats/gene_score_correlation_plotting.py](../sctidy/stats/gene_score_correlation_plotting.py); package module.
-
-```python
-plot_gene_score_correlation(result, *, sample_level=False, plot_n_columns=None)
-```
-
-### `stats/gsea_plotting.py`
-
-Source: [stats/gsea_plotting.py](../sctidy/stats/gsea_plotting.py); package module.
-
-```python
-prepare_preranked_gsea_curve(ranking, *, gene_sets, gene_set_id, weight=1.0, gsea_result=None, result_format='gseapy')
-plot_preranked_gsea_gene(curve, *, gene_set_id, gene_id=None, gene_label=None, gene_symbol=None, species=DEFAULT_SPECIES, show_pvalue=False, symbol_map=None)
-```
-
-### `stats/gsva_analysis.py`
-
-Source: [stats/gsva_analysis.py](../sctidy/stats/gsva_analysis.py); package module.
-
-```python
-run_gsva(expression, *, gene_sets, kcdf='Gaussian', weight=1.0, mx_diff=True, abs_rnk=False, min_gene_set_size=15, max_gene_set_size=1000, random_seed=42, n_jobs=1, duplicate_genes='error')
-compare_gsva_groups(gsva_scores, sample_metadata, comparisons, *, adjusted_p_value_cutoff=0.05, sample_column='sample_id', groupby='groups_', pathway_column=0)
-compare_score_conditions(scores, *, sample_metadata, condition, biological_unit, reference, contrast, design, descriptive=False, memory_budget_mb=512)
 ```
 
 ### `core/history.py`
@@ -1288,285 +1072,6 @@ clear_session_history()
 methods_text(data=None, *, session=False)
 ```
 
-### `annotation/marker_similarity.py`
-
-Source: [annotation/marker_similarity.py](../sctidy/annotation/marker_similarity.py); package module.
-
-```python
-compare_marker_sets(query, reference, *, background, adjusted_p_value_cutoff=0.01, min_fraction=0.25, top_n=10, min_shared_genes=3)
-```
-
-### `trajectory/monocle2_beam.py`
-
-Source: [trajectory/monocle2_beam.py](../sctidy/trajectory/monocle2_beam.py); package module.
-
-```python
-build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None, gene_ids=None, cell_ids=None, branch_point=None, branch_states=None, branch_labels=None, progenitor_method='duplicate', stretch=True, count_mode='integer')
-run_monocle2_branch_test(branch_dataset, *, dispersion_function, df=3, grid_points=80, max_iter=100, tol=1e-09)
-identify_monocle2_branch_genes(trajectory, counts=None, *, state_values, dispersion_function, size_factors=None, gene_ids=None, cell_ids=None, branch_point=1, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.01, pseudocount=0.1, group_names=None, count_mode='integer', genes=None, state_column='State', gene_detection_minimum_expression=0.2)
-```
-
-### `trajectory/monocle2_branch_metrics.py`
-
-Source: [trajectory/monocle2_branch_metrics.py](../sctidy/trajectory/monocle2_branch_metrics.py); package module.
-
-```python
-calculate_monocle2_abcs(source, *, n_grid_points=5000, grid=None, mode='observed', branches=None, dispersion_function=None)
-calculate_monocle2_ilrs(source, *, n_grid_points=100, grid=None, limit=3.0, mode='observed', branches=None, output_type='all', ancestor_anchor=None, dispersion_function=None)
-detect_monocle2_bifurcation_points(ilrs, *, threshold=0.1, detect_all=True, return_cross_point=True, ancestor_anchor=None)
-```
-
-### `trajectory/monocle2_clustering.py`
-
-Source: [trajectory/monocle2_clustering.py](../sctidy/trajectory/monocle2_clustering.py); package module.
-
-```python
-prepare_monocle2_knn_graph(embedding, metadata=None, *, cell_ids=None, k=50, weight=False, neighbors=None, max_memory_bytes=1024 ** 3)
-cluster_monocle2_cells(embedding=None, metadata=None, *, method='leiden', cell_ids=None, k=50, weight=False, louvain_iter=1, resolution=0.1, random_seed=0, explicit_cluster=False, principal_result=None, counts=None, ordering_genes=None, n_clusters=None, max_memory_bytes=1024 ** 3, ddrtree_options=None, graph_result=None)
-```
-
-### `trajectory/monocle2_differential.py`
-
-Source: [trajectory/monocle2_differential.py](../sctidy/trajectory/monocle2_differential.py); package module.
-
-```python
-run_monocle2_differential_gene_test(counts, metadata, *, cell_type_column='celltype', size_factors, dispersion_function, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
-compare_monocle2_groups(counts, metadata, *, group_1, group_2, size_factors, dispersion_function, cell_type_column='celltype', state_column='State', group_1_name=None, group_2_name=None, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.05, pseudocount=0.1, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
-compare_monocle2_states(counts, metadata, *, state_values, size_factors, dispersion_function, genes=None, state_column='State', fold_change_cutoff=1.5, gene_detection_minimum_expression=0.2, adjusted_p_value_cutoff=0.01, group_1_name=None, group_2_name=None, pseudocount=0.1, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
-add_monocle2_custom_group(data, state_to_group, *, output_column='custom_group', default_group_label=None, state_column='State', overwrite=True, inplace=False)
-select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, relative_expression=True, count_mode='integer')
-```
-
-### `trajectory/monocle2_ext_anndata.py`
-
-Source: [trajectory/monocle2_ext_anndata.py](../sctidy/trajectory/monocle2_ext_anndata.py); package module.
-
-```python
-add_monocle2_trajectory_to_anndata(data, trajectory, *, key_added='monocle2', stability=None, inplace=False)
-```
-
-### `trajectory/monocle2_ext_beam.py`
-
-Source: [trajectory/monocle2_ext_beam.py](../sctidy/trajectory/monocle2_ext_beam.py); package module.
-
-```python
-run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_function, branch_points=None, size_factors=None, gene_ids=None, cell_ids=None, progenitor_method='duplicate', stretch=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09, n_jobs=1)
-```
-
-### `trajectory/monocle2_ext_qc.py`
-
-Source: [trajectory/monocle2_ext_qc.py](../sctidy/trajectory/monocle2_ext_qc.py); package module.
-
-```python
-diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None, n_neighbors=15, min_state_cells=10, projection_error_mad_multiplier=3.0, min_neighbor_state_agreement=0.7, max_local_pseudotime_deviation=0.1, min_stability_spearman=0.8, min_stability_same_topology=0.8)
-```
-
-### `trajectory/monocle2_ext_sample.py`
-
-Source: [trajectory/monocle2_ext_sample.py](../sctidy/trajectory/monocle2_ext_sample.py); package module.
-
-```python
-run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_column, condition_column=None, states=None, gene_ids=None, cell_ids=None, n_bins=5, min_cells_per_unit=10, min_units_per_sample=2, spline_df=3, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40)
-```
-
-### `trajectory/monocle2_ext_stability.py`
-
-Source: [trajectory/monocle2_ext_stability.py](../sctidy/trajectory/monocle2_ext_stability.py); package module.
-
-```python
-assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_ids=None, cell_ids=None, n_resamples=20, cell_fraction=0.8, gene_fraction=1.0, vary_ddrtree_seed=True, random_seed=0, trajectory_kwargs=None, max_pseudotime_iqr=0.1, min_state_agreement=0.8, min_inclusions=5, n_jobs=1)
-```
-
-### `trajectory/monocle2_heatmap.py`
-
-Source: [trajectory/monocle2_heatmap.py](../sctidy/trajectory/monocle2_heatmap.py); package module.
-
-```python
-prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes, size_factors=None, dispersion_function=None, gene_ids=None, cell_ids=None, n_grid_points=100, grid=None, df=3, relative_expression=True, count_mode='integer', pseudocount=1.0, scale_min=-3.0, scale_max=3.0, cluster_rows=True, n_clusters=6, hclust_method='ward', symbols=None)
-prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None, n_grid_points=100, grid=None, mode='observed', branches=None, ancestor_anchor=None, pseudocount=1.0, scale_min=-3.0, scale_max=3.0, cluster_rows=True, n_clusters=6, hclust_method='ward', symbols=None)
-plot_monocle2_heatmap(prepared, *, show_gene_names=True)
-```
-
-### `trajectory/monocle2_ica_ordering.py`
-
-Source: [trajectory/monocle2_ica_ordering.py](../sctidy/trajectory/monocle2_ica_ordering.py); package module.
-
-```python
-order_monocle2_ica_cells(embedding, metadata=None, *, n_paths=1, root_cell=None, root_state=None, previous=None, reverse=False, max_permutations=100000, max_nodes=2000, max_memory_bytes=1024 ** 3)
-```
-
-### `trajectory/monocle2_models.py`
-
-Source: [trajectory/monocle2_models.py](../sctidy/trajectory/monocle2_models.py); package module.
-
-```python
-fit_monocle2_models(expression, metadata, formula='~ ns(Pseudotime, df=3)', *, family='nb_fixed', size=None, dispersion_function=None, size_factors=None, relative_expression=True, trials=None, censor_limit=None, gene_ids=None, cell_ids=None, allow_extrapolation=False, max_iter=200, tol=1e-09, max_dense_bytes=256 * 1024 ** 2)
-predict_monocle2_models(result, newdata=None, *, response_type='response', max_dense_bytes=None)
-run_monocle2_model_tests(expression, metadata, full_formula, reduced_formula, *, return_detail=False, fdr_cutoff=None, **kwargs)
-```
-
-### `trajectory/monocle2_plotting.py`
-
-Source: [trajectory/monocle2_plotting.py](../sctidy/trajectory/monocle2_plotting.py); package module.
-
-```python
-plot_monocle2_gene_trends(expression, cell_metadata, feature_metadata, gene_ids, state_values, *, color_column='State', trend_mode='overall', free_y_scale=True, point_size=1.2, point_alpha=0.8, smooth_method='loess', gam_k=10, line_width=1.3, show_curve_outline=True, show_point_legend=True, point_colors=None, line_colors=None, overall_curve_color='red', cell_id_column='cell_id', pseudotime_column='Pseudotime', state_column='State', gene_name_column='gene_short_name', gam_weight_column=None, facet_column=None)
-```
-
-### `trajectory/monocle2_preprocessing.py`
-
-Source: [trajectory/monocle2_preprocessing.py](../sctidy/trajectory/monocle2_preprocessing.py); package module.
-
-```python
-calculate_monocle2_n_centers(n_cells)
-select_monocle2_hvgs(feature_stats, *, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, relax_if_fewer_than=None)
-prepare_monocle2(counts, metadata, *, ordering_genes, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, max_memory_bytes=1024 ** 3)
-```
-
-### `trajectory/monocle2_reduction.py`
-
-Source: [trajectory/monocle2_reduction.py](../sctidy/trajectory/monocle2_reduction.py); package module.
-
-```python
-variance_stabilize_monocle2_expression(expression, *, asympt_disp, extra_pois, size_factors=None, expression_matrix=False, round_vals=True, genes=None, gene_ids=None, cell_ids=None, max_memory_bytes=1024 ** 3)
-prepare_monocle2_expression(expression, metadata, *, size_factors=None, normalization_method='log', asympt_disp=None, extra_pois=None, relative_expression=True, pseudo_expression=1.0, residual_formula=None, scaling=True, round_vals=False, genes=None, gene_ids=None, cell_ids=None, max_memory_bytes=1024 ** 3)
-reduce_monocle2_dimension(prepared, *, method='ICA', n_components=2, random_seed=42, n_dims=50, algorithm='parallel', fun='logcosh', alpha=1.0, row_norm=True, max_iter=200, tol=0.0001, perplexity=30.0, tsne_init='random', learning_rate=200.0, early_exaggeration=12.0, max_memory_bytes=1024 ** 3)
-```
-
-### `trajectory/monocle2_smooth.py`
-
-Source: [trajectory/monocle2_smooth.py](../sctidy/trajectory/monocle2_smooth.py); package module.
-
-```python
-fit_monocle2_fixed_size_nb_glm(design, response, size, *, max_iter=100, tol=1e-09)
-run_monocle2_design_test(counts, metadata, *, condition_column, size_factors, dispersion_function, test='condition', batch_column=None, numeric_covariates=(), pseudotime_column='Pseudotime', df=3, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer', max_iter=100, tol=1e-09, max_memory_bytes=512 * 1024 ** 2)
-fit_monocle2_gene_trends(counts, metadata, *, size_factors, dispersion_function, gene_ids=None, cell_ids=None, pseudotime_column='Pseudotime', relative_expression=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09)
-compare_monocle2_smooth_groups(counts, metadata, *, groupby, size_factors, dispersion_function, test='overall', gene_ids=None, cell_ids=None, pseudotime_column='Pseudotime', relative_expression=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09)
-```
-
-Class (not a top-level function): `NaturalSplineBasis`
-
-```text
-{
-  "kind": "class",
-  "constructor": "self, x, df=3",
-  "methods": {
-    "transform": "self, x",
-    "parameters": "self"
-  },
-  "props": []
-}
-```
-
-### `trajectory/monocle2_trajectory.py`
-
-Source: [trajectory/monocle2_trajectory.py](../sctidy/trajectory/monocle2_trajectory.py); package module.
-
-```python
-fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
-run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None, balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20, min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
-order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3)
-```
-
-### `trajectory/monocle2_volcano_plotting.py`
-
-Source: [trajectory/monocle2_volcano_plotting.py](../sctidy/trajectory/monocle2_volcano_plotting.py); package module.
-
-```python
-prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_name, *, highlighted_genes=None, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.01, facet_column=None)
-plot_monocle2_branch_volcano(table)
-```
-
-### `trajectory/monocle3_alignment.py`
-
-Source: [trajectory/monocle3_alignment.py](../sctidy/trajectory/monocle3_alignment.py); package module.
-
-```python
-align_monocle3_cds(data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False)
-```
-
-### `trajectory/monocle3_clustering.py`
-
-Source: [trajectory/monocle3_clustering.py](../sctidy/trajectory/monocle3_clustering.py); package module.
-
-```python
-compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.05)
-cluster_monocle3_cells(data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False)
-```
-
-### `trajectory/monocle3_gene_modules.py`
-
-Source: [trajectory/monocle3_gene_modules.py](../sctidy/trajectory/monocle3_gene_modules.py); package module.
-
-```python
-find_monocle3_gene_modules(data, *, preprocessing_key='monocle3_preprocessing', k=20, umap_n_neighbors=15, umap_metric='cosine', umap_min_dist=0.1, resolution=None, leiden_iter=1, partition_adjusted_p_value_cutoff=0.05, random_seed=2016, inplace=False, result_key='monocle3_gene_modules')
-aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
-```
-
-### `trajectory/monocle3_graph_test.py`
-
-Source: [trajectory/monocle3_graph_test.py](../sctidy/trajectory/monocle3_graph_test.py); package module.
-
-```python
-compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=25)
-compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alternative='greater')
-run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
-```
-
-### `trajectory/monocle3_models.py`
-
-Source: [trajectory/monocle3_models.py](../sctidy/trajectory/monocle3_models.py); package module.
-
-```python
-fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
-get_monocle3_coefficient_table(result)
-evaluate_monocle3_fits(result)
-compare_monocle3_models(full, reduced)
-predict_monocle3_models(result, newdata=None, *, offset=None, response_type='response')
-```
-
-### `trajectory/monocle3_preprocessing.py`
-
-Source: [trajectory/monocle3_preprocessing.py](../sctidy/trajectory/monocle3_preprocessing.py); package module.
-
-```python
-preprocess_monocle3_cds(data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False)
-reduce_monocle3_dimension(data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False)
-```
-
-### `trajectory/monocle3_trajectory.py`
-
-Source: [trajectory/monocle3_trajectory.py](../sctidy/trajectory/monocle3_trajectory.py); package module.
-
-```python
-fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01)
-map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)
-learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False)
-order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False)
-run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
-plot_monocle3_graph(graph, ordering=None)
-```
-
-### `trajectory/monocle_trajectory_plotting.py`
-
-Source: [trajectory/monocle_trajectory_plotting.py](../sctidy/trajectory/monocle_trajectory_plotting.py); package module.
-
-```python
-prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None)
-plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_values=None, facet_column=None, facet_order=None, point_order=None, facet_by_color_column=True)
-plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=None, facet_n_columns=2, color_order=None, color_values=None, reduction_method='UMAP', point_size=0.8, show_trajectory_graph=None, trajectory_graph_color='grey40', trajectory_graph_segment_size=0.8, label_cell_groups=False, label_leaves=False, label_branch_points=False, label_principal_points=False, graph_label_size=2, cluster_column=None)
-plot_monocle_trajectory(prepared, *, method='monocle2', color_column='celltype', **kwargs)
-```
-
-### `communication/nichenet_prior.py`
-
-Source: [communication/nichenet_prior.py](../sctidy/communication/nichenet_prior.py); package module.
-
-```python
-download_nichenet_prior(*, species='human', cache_dir=None, source_dir=None, overwrite=False)
-load_nichenet_prior(*, species='human', cache_dir=None)
-```
-
 ### `core/object_display.py`
 
 Source: [core/object_display.py](../sctidy/core/object_display.py); package module.
@@ -1574,29 +1079,6 @@ Source: [core/object_display.py](../sctidy/core/object_display.py); package modu
 ```python
 glimpse(obj, *, max_items=5, max_columns=20, width=100)
 peek(obj, n=10, *, max_columns=20, width=100)
-```
-
-### `io/object_io.py`
-
-Source: [io/object_io.py](../sctidy/io/object_io.py); package module.
-
-```python
-read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None)
-find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)
-load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')
-create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)
-read_h5ad_dict(directory)
-read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, workflow=None, **platform_options)
-```
-
-### `stats/overrepresentation.py`
-
-Source: [stats/overrepresentation.py](../sctidy/stats/overrepresentation.py); package module.
-
-```python
-add_enrichment_gene_symbols(enrichment_table, *, species='human', gene_id_column='genes', gene_symbol_column='gene_symbols') -> pd.DataFrame
-enrich_gene_sets(gene_list, *, gene_sets, background, min_gene_set_size: int=10, max_gene_set_size: int=500) -> pd.DataFrame
-run_overrepresentation_analysis(marker_table, *, pathway_database='kegg', species=DEFAULT_SPECIES, log2_fc_cutoff=0.5849625007211562, adjusted_p_value_cutoff=0.05, top_n=None, ontology='BP', simplify_go=True, simplify_cutoff=0.7, cluster_column='cluster', gene_column='gene_id', adjusted_p_value_column='adjusted_p_value', log2_fc_column='avg_log2_fc', p_value_cutoff=0.05, q_value_cutoff=0.05, min_gene_set_size=10, max_gene_set_size=500, universe_genes=None) -> pd.DataFrame
 ```
 
 ### `core/pipeline.py`
@@ -1653,37 +1135,6 @@ Class (not a top-level function): `sctidy_plot_table`
 }
 ```
 
-### `stats/preranked_gsea.py`
-
-Source: [stats/preranked_gsea.py](../sctidy/stats/preranked_gsea.py); package module.
-
-```python
-run_preranked_gsea(ranking, *, gene_sets, min_gene_set_size=15, max_gene_set_size=500, n_permutations=1000, weight=1.0, random_seed=42, n_jobs=1)
-```
-
-### `stats/pseudobulk_design.py`
-
-Source: [stats/pseudobulk_design.py](../sctidy/stats/pseudobulk_design.py); package module.
-
-```python
-build_pseudobulk_design(samples, *, condition, biological_unit, design_mode, categorical_references, numeric_terms=None, interactions=None, subject_reference=None, sample_column='sample_id', groupby='group')
-run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit, design_mode, design, contrast, sample_column='sample_id', groupby='group', min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
-```
-
-### `trajectory/pseudotime_composition_plotting.py`
-
-Source: [trajectory/pseudotime_composition_plotting.py](../sctidy/trajectory/pseudotime_composition_plotting.py); package module.
-
-```python
-plot_monocle2_pseudotime_composition_breakpoints(prepared, *, color_column='celltype', pseudotime_column='Pseudotime', max_bins=40, color_order=None, color_values=None, facet_column=None, point_order=None, facet_by_color_column=False, mark_boundary_cells=True, marker_merge_distance=0.03, state_column='State', binning=None, auto_merge=True, bin_candidates=None, min_cells_candidates=None, sample_column=None)
-```
-
-### `io/r_object_bridge.py`
-
-Source: [io/r_object_bridge.py](../sctidy/io/r_object_bridge.py); package module.
-
-No public top-level function definitions.
-
 ### `core/records.py`
 
 Source: [core/records.py](../sctidy/core/records.py); package module.
@@ -1692,595 +1143,33 @@ Source: [core/records.py](../sctidy/core/records.py); package module.
 tidy_records(data, path=None, *, keys=None)
 ```
 
-### `annotation/reference_mapping_validation.py`
+### `core/single_cell.py`
 
-Source: [annotation/reference_mapping_validation.py](../sctidy/annotation/reference_mapping_validation.py); package module.
-
-```python
-apply_reference_mapping_rule(predictions, *, rule)
-summarize_reference_mapping(predictions)
-evaluate_reference_mapping(data, *, donor_column, label_column, genes, source, expression_scale, n_components, k, random_seed, max_dense_bytes, train_donors, calibration_donors, evaluation_donors, thresholds, max_empirical_error, withheld_label=None, batch_size=256)
-```
-
-### `stats/sample_analysis.py`
-
-Source: [stats/sample_analysis.py](../sctidy/stats/sample_analysis.py); package module.
+Source: [core/single_cell.py](../sctidy/core/single_cell.py); package module.
 
 ```python
-summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')
-aggregate_pseudobulk(adata, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error')
-check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)
+get_metadata(adata, *, columns=None)
+get_features(adata, *, columns=None)
+get_embedding(adata, key)
+get_expression(adata, *, source, obs_ids=None, feature_ids=None, order='original', copy=True)
+fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None, embeddings=None, max_values=1000000, format='pandas')
+subset(adata, *, obs_ids=None, feature_ids=None)
+set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False, allow_partial=False, inplace=False)
+map_annotations(adata, *, groupby, mapping, column, overwrite=False, unmapped='error', inplace=False)
+transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)
 ```
 
-### `stats/sample_differential_abundance.py`
-
-Source: [stats/sample_differential_abundance.py](../sctidy/stats/sample_differential_abundance.py); package module.
-
-```python
-run_sample_differential_abundance(adata, *, sample_column, groupby, samples, condition, biological_unit, reference, contrast, pair_column=None, categorical_covariates=None, numeric_covariates=None, groups=None, denominator='all', missing='error', alpha=0.05)
-```
-
-### `qc/ambient_rna.py`
-
-Source: [qc/ambient_rna.py](../sctidy/qc/ambient_rna.py); package module.
-
-```python
-estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, counts_source=False, called_cells=None, soup_range=(0, 100))
-estimate_ambient_contamination(cells, *, profile, negative_gene_sets, cell_mask, source, capture_column, counts_source=False)
-auto_estimate_ambient_contamination(cells, *, profile, source, capture_column, cluster_column, counts_source=False, tfidf_min=1.0, soup_quantile=0.9, max_markers=100, marker_fdr_cutoff=0.01, expression_cut=0.9, maximum_contamination=0.8, rho_fdr_cutoff=0.2, prior_rho=0.05, prior_sd=0.1, credible_level=0.95, min_cluster_cells=1, min_expected=1.0, min_evidence=1, max_dense_bytes=64 * 2 ** 20)
-correct_ambient_counts(cells, *, profile, contamination, source, capture_column, counts_source=False, cluster_column=None, round_to_int=False, random_seed=0, max_dense_bytes=64 * 2 ** 20)
-```
-
-### `workflows/ambient_workflow.py`
-
-Source: [workflows/ambient_workflow.py](../sctidy/workflows/ambient_workflow.py); package module.
-
-```python
-remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, decontx_arguments=None, overwrite=False)
-```
-
-### `annotation/anchor_transfer.py`
-
-Source: [annotation/anchor_transfer.py](../sctidy/annotation/anchor_transfer.py); package module.
-
-```python
-find_transfer_anchors(reference, query, *, features=None, reference_source, query_source, normalization_method='LogNormalize', reduction='pcaproject', expression_scale, n_pcs=30, k_anchor=5, k_score=30, k_filter=None, l2_norm=True, nn_method='exact', approx_pca=False, max_dense_bytes=268435456)
-run_seurat_label_transfer(reference, reference_label_column, query, *, features=None, reference_source, query_source, expression_scale, return_type='query', metadata_prefix='Transfer_', overwrite=True, min_prediction_score=None, min_score_margin=None, rejection_label='Unassigned', inplace=False, n_pcs=30, k_anchor=5, k_score=30, k_filter=200, k_weight=50, sd_weight=1.0, max_dense_bytes=268435456, reduction='pcaproject', weight_reduction=None)
-transfer_anchor_labels(anchor_set, reference_labels, *, k_weight=50, sd_weight=1.0, weight_reduction='pcaproject', l2_norm=False, max_dense_bytes=268435456)
-```
-
-### `annotation/annotated_heatmap.py`
-
-Source: [annotation/annotated_heatmap.py](../sctidy/annotation/annotated_heatmap.py); package module.
-
-```python
-plot_annotated_heatmap(adata, *, features, sort_by, source, annotation_columns=None, annotation_colors=None, limits=(-2, 0, 2), colors=('#4575b4', 'white', '#d73027'), cluster_rows=False, cluster_columns=False, show_column_names=False, row_font_size=12)
-```
-
-### `annotation/manual_labels.py`
-
-Source: [annotation/manual_labels.py](../sctidy/annotation/manual_labels.py); package module.
-
-```python
-annotate_clusters(data, cluster_column, cluster_annotations, *, annotation_column='cell_type', unmatched_value='original', overwrite=True, inplace=False)
-annotate_cells_manual(data, *, groupby, mapping, column, evidence=None, unmapped='uncertain', uncertain_label='Uncertain', overwrite=True, inplace=False)
-summarize_celltype_qc(data, *, sample_column, cell_type_column, qc_flag_column='qc_flag', qc_review_column='qc_review', qc_missing_column='qc_missing', doublet_column='scrublet_class', missing='error')
-```
-
-### `annotation/label_transfer.py`
-
-Source: [annotation/label_transfer.py](../sctidy/annotation/label_transfer.py); package module.
-
-```python
-transfer_cell_labels(data, source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None)
-```
-
-### `annotation/aucell_thresholds.py`
-
-Source: [annotation/aucell_thresholds.py](../sctidy/annotation/aucell_thresholds.py); package module.
-
-```python
-explore_aucell_thresholds(auc, *, random_seed=1, threshold_p_value=0.01, smallest_pop_percent=0.25, dens_adjust=2.0)
-```
-
-### `qc/cell_calling.py`
-
-Source: [qc/cell_calling.py](../sctidy/qc/cell_calling.py); package module.
-
-```python
-call_droplet_cells(data, *, raw_droplets, source, library_column, lower=100, retain=np.inf, null_model='multinomial', n_iter=10000, random_seed=42, batch_size=256, test_ambient=False)
-select_droplet_cells(result, *, fdr_cutoff=0.001)
-```
-
-### `pp/cell_cycle.py`
-
-Source: [pp/cell_cycle.py](../sctidy/pp/cell_cycle.py); package module.
-
-```python
-add_module_score(data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False)
-score_cell_cycle(data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False)
-```
-
-### `communication/cellchat.py`
-
-Source: [communication/cellchat.py](../sctidy/communication/cellchat.py); package module.
-
-```python
-validate_resource(resource)
-infer_cellchat_communication(data, *, source, groupby, species=DEFAULT_SPECIES, resource, n_boot=100, random_seed=1, aggregator='triMean', kh=0.5, hill_n=1, threshold=0.05, memory_budget_mb=512, population_size=True, min_cells_per_group=None)
-infer_cellchat_native(data, *, selection, source, groupby, species=DEFAULT_SPECIES, **kwargs)
-summarize_cellchat_pathways(result)
-summarize_cellchat_network(result)
-```
-
-### `communication/cellchat_plotting.py`
-
-Source: [communication/cellchat_plotting.py](../sctidy/communication/cellchat_plotting.py); package module.
-
-```python
-plot_cellchat_communication_dotplot(communication_table, *, source_column='source', target_column='target', interaction_column='interaction_name', probability_column='prob', p_value_column='pval', color_low='blue', color_mid='white', color_high='red', color_midpoint=0, max_neg_log10_p=100, point_alpha=0.8)
-```
-
-### `communication/cellphonedb.py`
-
-Source: [communication/cellphonedb.py](../sctidy/communication/cellphonedb.py); package module.
-
-```python
-run_cellphonedb_statistical(data, *, source, groupby, species=DEFAULT_SPECIES, counts_data, database_zip, n_permutations=1000, threshold=0.1, p_value_cutoff=0.05, n_jobs=1, random_seed=42, memory_budget_mb=None)
-tidy_cellphonedb_interactions(significant_means, *, separator='|')
-plot_cellphonedb_interactions(interactions, *, top_n=20, ax=None)
-```
-
-### `clustering/cluster_plots.py`
-
-Source: [clustering/cluster_plots.py](../sctidy/clustering/cluster_plots.py); package module.
-
-```python
-summarize_cluster_transitions(data, *, prefix='scanpy_leiden_res_', reduction='umap', dims=(0, 1))
-```
-
-Class (not a top-level function): `ClusterTransitions`
+Class (not a top-level function): `Expression`
 
 ```text
 {
   "kind": "NamedTuple",
   "fields": {
-    "nodes": "pd.DataFrame",
-    "edges": "pd.DataFrame"
+    "matrix": "Any",
+    "obs_ids": "pd.Index",
+    "feature_ids": "pd.Index"
   }
 }
-```
-
-### `clustering/scanpy_clustering.py`
-
-Source: [clustering/scanpy_clustering.py](../sctidy/clustering/scanpy_clustering.py); package module.
-
-No public top-level function definitions.
-
-### `clustering/clustree_plotting.py`
-
-Source: [clustering/clustree_plotting.py](../sctidy/clustering/clustree_plotting.py); package module.
-
-```python
-prepare_clustree_overlay(data, *, prefix='seurat_leiden_igraph_res_', reduction='umap', components=(0, 1), library_column=None)
-plot_clustree_overlay(prepared, *, point_alpha=0.5, point_size=1, prop_filter=0.05, label_nodes=True, label_size=3, node_size_range=(3, 9), edge_width=0.5, title='Clustering resolution overlay', base_size=12, stretch=True)
-```
-
-### `annotation/cnv.py`
-
-Source: [annotation/cnv.py](../sctidy/annotation/cnv.py); package module.
-
-```python
-run_infercnv(data, *, source='X', reference_column=None, reference_categories=None, reference=None, lfc_clip=3, window_size=100, step=10, dynamic_threshold=1.5, exclude_chromosomes=('chrX', 'chrY'), chunk_size=5000, key_added='cnv', calculate_gene_values=False, n_jobs=1, overwrite=False, inplace=False)
-score_cnv(data, *, groupby, reduction='cnv', key_added='cnv_score', overwrite=False, inplace=False)
-score_ithgex(data, *, groupby, source='X', key_added='ithgex', overwrite=False, inplace=False)
-score_ithcna(data, *, groupby, reduction='cnv', key_added='ithcna', overwrite=False, inplace=False)
-```
-
-### `stats/composition_plotting.py`
-
-Source: [stats/composition_plotting.py](../sctidy/stats/composition_plotting.py); package module.
-
-```python
-prepare_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
-plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)
-```
-
-### `plotting/dotplot.py`
-
-Source: [plotting/dotplot.py](../sctidy/plotting/dotplot.py); package module.
-
-```python
-prepare_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
-plot_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))
-```
-
-### `qc/doublets.py`
-
-Source: [qc/doublets.py](../sctidy/qc/doublets.py); package module.
-
-```python
-run_scrublet(data, *, source, library_column, n_prin_comps=30, n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1, threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False)
-run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, n_jobs=1, overwrite=False, inplace=False)
-remove_doublets(data, *, method='auto', unassessed='keep', inplace=False)
-remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)
-```
-
-### `plotting/embedding_plotting.py`
-
-Source: [plotting/embedding_plotting.py](../sctidy/plotting/embedding_plotting.py); package module.
-
-```python
-prepare_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
-plot_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)
-```
-
-### `stats/expression_comparison.py`
-
-Source: [stats/expression_comparison.py](../sctidy/stats/expression_comparison.py); package module.
-
-```python
-summarize_celltype_state_expression(data, *, source, group_1, group_2, cell_type_column, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
-summarize_state_expression(data, *, source, state_values, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
-```
-
-### `integration/fastmnn.py`
-
-Source: [integration/fastmnn.py](../sctidy/integration/fastmnn.py); package module.
-
-```python
-run_fastmnn(data, *, batch_column, source=None, reduction=None, features=None, k=20, prop_k=None, cos_norm=True, n_dist=3, n_comps=50, weights=None, merge_order=None, auto_merge=False, min_batch_skip=0, correct_all=False, get_variance=False, nn_method='kmknn', key_added='X_fastmnn', overwrite=False, inplace=False, max_dense_bytes=4294967296)
-```
-
-### `pp/features.py`
-
-Source: [pp/features.py](../sctidy/pp/features.py); package module.
-
-```python
-annotate_sc_features(data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False)
-```
-
-### `annotation/ingest_transfer.py`
-
-Source: [annotation/ingest_transfer.py](../sctidy/annotation/ingest_transfer.py); package module.
-
-```python
-run_scanpy_label_transfer(reference, reference_label_column, query, *, query_source, neighbors_key='neighbors', embedding_method=('pca', 'umap'), n_neighbors=None, metadata_prefix='Transfer_', overwrite=True, random_seed=0, inplace=False)
-```
-
-### `io/input_checks.py`
-
-Source: [io/input_checks.py](../sctidy/io/input_checks.py); package module.
-
-```python
-check_sc_input(data, *, source=None, sample_column=None, library_column=None, gene_symbol_column=None, species=None, cell_calling='unknown')
-```
-
-### `integration/harmony.py`
-
-Source: [integration/harmony.py](../sctidy/integration/harmony.py); package module.
-
-```python
-run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False)
-```
-
-### `annotation/label_prediction.py`
-
-Source: [annotation/label_prediction.py](../sctidy/annotation/label_prediction.py); package module.
-
-```python
-predict_cell_labels(reference, query, *, label_column, reference_source, query_source, same_scale, scale_description, features=None, n_components=30, n_neighbors=15, min_support=None, max_dense_bytes=268435456, random_seed=42, min_score_margin=None)
-apply_cell_label_prediction(data, predictions, *, prefix='label_prediction_', overwrite=False, inplace=False)
-fit_reference_mapping(reference, *, label_column, source, genes, expression_scale, n_components=20, random_seed=0, max_dense_bytes=268435456)
-map_query_labels(query, *, reference_model, source, expression_scale, k=15, min_support=None, max_distance=None, batch_size=256, max_dense_bytes=268435456)
-```
-
-### `annotation/markers.py`
-
-Source: [annotation/markers.py](../sctidy/annotation/markers.py); package module.
-
-```python
-find_all_markers(data, *, source, groupby, route=None, features=None, groups=None, logfc_threshold=0.1, min_pct=None, min_diff_pct=None, only_pos=None, max_cells_per_ident=None, random_seed=None, min_cells_group=3, return_thresh=None, pseudocount=None, base=None, test=None, adjusted_p_value_cutoff=None, final_min_log2_fc=None, final_min_pct_in_group=None, final_min_pct_difference=None, exclude_qc_genes=None, exclude_ensembl=None, top_n=None, sample_column=None, gene_symbol_column=None)
-find_conserved_markers(data, *, source, groupby, group, grouping_column, reference=None, test='wilcox', features=None, logfc_threshold=0.1, min_pct=0.01, min_diff_pct=-np.inf, only_pos=False, max_cells_per_ident=None, random_seed=1, min_cells_group=3, pseudocount=1.0, base=2.0, gene_symbol_column=None)
-filter_all_markers(markers, *, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_ensembl=True, exclude_qc_genes=True, qc_gene_pattern=_R_QC_GENE, qc_gene_names=('MALAT1',), top_n=None)
-score_markers(data, *, source, groupby, features=None)
-summarize_marker_consistency(data, *, source, groupby, sample_column, markers, min_cells=3)
-find_all_cluster_markers(data, *, source, groupby, logfc_threshold=0.1, min_pct=0.1, max_cells_per_ident=2000, random_seed=42, adjusted_p_value_cutoff=0.05, final_min_log2_fc=0.25, final_min_pct_in_group=0.1, final_min_pct_difference=0.1, exclude_qc_genes=True, exclude_ensembl=True, qc_gene_pattern='^(?:MT-|RPL|RPS|HSP(?!G))|^MALAT1$', top_n=50, plot_top_n=10, compute_score_markers=False, score_source=None, top_score_n=None, compute_sample_consistency=False, sample_column=None, min_cells_per_sample_group=3, min_positive_sample_fraction=None, scaled_source=None, facet_column=None)
-```
-
-### `stats/milo.py`
-
-Source: [stats/milo.py](../sctidy/stats/milo.py); package module.
-
-```python
-build_milo_nhoods(data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False)
-run_milo_da(data, *, sample_column, design, nhoods_key='nhoods', model_contrasts=None, solver='pydeseq2', reml=True, max_iter=50, tol=1e-05)
-annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods')
-annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')
-```
-
-### `communication/nichenet.py`
-
-Source: [communication/nichenet.py](../sctidy/communication/nichenet.py); package module.
-
-```python
-predict_ligand_activities(gene_set, *, background_expressed_genes, ligand_target_matrix, potential_ligands)
-get_weighted_ligand_target_links(ligand, *, gene_set, ligand_target_matrix, n=250)
-prepare_ligand_target_visualization(ligand_target_df, *, ligand_target_matrix, cutoff=0.25)
-get_weighted_ligand_receptor_links(best_upstream_ligands, *, expressed_receptors, lr_network, weighted_networks_lr_sig)
-get_expressed_genes(data, *, source, groupby, cell_type, pct=0.1)
-run_nichenet(data, *, source, groupby, receiver, condition_column, condition_oi, condition_reference, sender='all', species=DEFAULT_SPECIES, prior=None, cache_dir=None, expression_pct=0.1, log2_fc_cutoff=0.25, regulation='DE', filter_top_ligands=True, top_n_ligands=30, top_n_targets=200, cutoff_visualization=0.33)
-process_table_to_ic(table, *, table_type='expression', lr_network, senders_oi=None, receivers_oi=None)
-generate_info_tables(data, *, source, groupby, senders_oi, receivers_oi, lr_network_filtered, condition_column=None, condition_oi=None, condition_reference=None, scenario='case_control')
-generate_prioritization_tables(sender_receiver_info, *, sender_receiver_de, ligand_activities, lr_condition_de=None, prioritizing_weights=None, scenario='case_control')
-plot_nichenet_ligand_target_heatmap(result_or_tables, *, color='purple', legend_title='Regulatory potential', x_label='Predicted target genes', y_label='Prioritized ligands')
-```
-
-### `trajectory/pseudotime_composition.py`
-
-Source: [trajectory/pseudotime_composition.py](../sctidy/trajectory/pseudotime_composition.py); package module.
-
-```python
-select_pseudotime_composition_bins(data, *, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_candidates=None, max_bins=40, auto_merge=True, group_order=None)
-compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_values=(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40), max_bins=40, auto_merge=True, group_order=None)
-apply_pseudotime_composition_bins(data, *, binning, pseudotime_column, groupby, sample_column=None, group_order=None)
-```
-
-### `qc/metrics.py`
-
-Source: [qc/metrics.py](../sctidy/qc/metrics.py); package module.
-
-```python
-calculate_qc(data, *, source, overwrite=False, inplace=False)
-calculate_gene_qc(data, *, source, overwrite=False, inplace=False)
-calculate_qc_metrics(data, *, source, overwrite=False, inplace=False)
-preview_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop')
-add_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)
-```
-
-### `qc/filtering.py`
-
-Source: [qc/filtering.py](../sctidy/qc/filtering.py); package module.
-
-```python
-filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')
-preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)
-filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
-run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
-run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False)
-```
-
-### `qc/flags.py`
-
-Source: [qc/flags.py](../sctidy/qc/flags.py); package module.
-
-```python
-flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='error', review_metrics=None, overwrite=False, inplace=False)
-filter_flagged_cells(data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False)
-summarize_cell_retention(data, *, sample_column=None)
-```
-
-### `qc/plotting.py`
-
-Source: [qc/plotting.py](../sctidy/qc/plotting.py); package module.
-
-```python
-prepare_qc_plots(metadata, qc_table=None)
-plot_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)
-plot_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)
-plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, raw_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
-```
-
-### `regulon/annotation.py`
-
-Source: [regulon/annotation.py](../sctidy/regulon/annotation.py); package module.
-
-```python
-read_pyscenic_regulons(path, *, format='ctx', max_file_bytes=67108864, max_field_bytes=4194304, max_ast_nodes=200000, max_ast_depth=16, max_edges=1000000)
-annotate_pyscenic_regulons(targets, *, gene_sets, background, regulon_names=None, min_target_genes=5, min_gene_set_size=10, max_gene_set_size=500)
-annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=True)
-```
-
-### `regulon/auc_plotting.py`
-
-Source: [regulon/auc_plotting.py](../sctidy/regulon/auc_plotting.py); package module.
-
-```python
-prepare_pyscenic_auc(activity_result, data, *, cell_type_column, top_n=None, regulon_names=None, group_order=None, scale_rows=True, cluster_rows=True, row_cluster_k=None, cluster_number=None, row_distance_method='euclidean', row_hclust_method='complete', max_plot_entries=2000000, facet_column=None)
-plot_pyscenic_auc(prepared, *, legend_limits=(-2, 2), color_palette='coolwarm', show_row_names=False, row_name_size=8, group_label_size=8)
-```
-
-### `regulon/cistarget.py`
-
-Source: [regulon/cistarget.py](../sctidy/regulon/cistarget.py); package module.
-
-```python
-run_pyscenic_cistarget(expression, adjacency, *, ranking_paths, motif_annotations_path, expression_scale, rank_threshold=5000, auc_threshold=0.01, nes_threshold=3.0, min_genes=5, thresholds=(0.75, 0.9), top_n_targets=(50,), top_n_regulators=(5, 10, 50), rho_threshold=0.03, mask_dropouts=True, keep_only_activating=True, motif_similarity_fdr_cutoff=0.001, orthologous_identity_threshold=0.0, weighted_recovery=False, n_jobs=1, memory_budget_mb=None)
-finalize_pyscenic_regulons(motif_enrichment)
-```
-
-### `regulon/conditions.py`
-
-Source: [regulon/conditions.py](../sctidy/regulon/conditions.py); package module.
-
-```python
-analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels, treatment_levels, cell_type_column='celltype', sample_column='sample_id', min_cells_per_sample_group=1, module_table=None, cell_policy='exact')
-```
-
-### `regulon/elastic_net.py`
-
-Source: [regulon/elastic_net.py](../sctidy/regulon/elastic_net.py); package module.
-
-```python
-select_pyscenic_elastic_net(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', alpha=0.5, n_folds=3, n_repeats=5, cs=(0.01, 0.1, 1.0, 10.0), selection_rule='1se', min_selection_frequency=0.5, random_seed=123, class_balance=True, max_iter=5000, tol=1e-05, cell_policy='exact', backend='sklearn')
-```
-
-### `regulon/evidence.py`
-
-Source: [regulon/evidence.py](../sctidy/regulon/evidence.py); package module.
-
-```python
-integrate_pyscenic_evidence(table, pseudotime=None, *, hc_min_gap=0, hc_require_candidate=True, hc_require_module=True, pseudotime_require_dynamic=True)
-```
-
-### `regulon/group_plotting.py`
-
-Source: [regulon/group_plotting.py](../sctidy/regulon/group_plotting.py); package module.
-
-```python
-prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names, *, thresholds=None, group_order=None, facet_column=None)
-plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distribution')
-```
-
-### `regulon/inference.py`
-
-Source: [regulon/inference.py](../sctidy/regulon/inference.py); package module.
-
-```python
-run_pyscenic_aucell(expression, regulons, *, expression_scale, auc_threshold=0.05, noweights=False, normalize=False, random_seed=42, n_jobs=1, memory_budget_mb=None)
-run_pyscenic_grn(expression, *, tf_names, expression_scale, method='grnboost2', random_seed=42, n_jobs=1, memory_budget_mb=None)
-```
-
-### `regulon/regulon_io.py`
-
-Source: [regulon/regulon_io.py](../sctidy/regulon/regulon_io.py); package module.
-
-```python
-binarize_pyscenic_activity(auc, thresholds, *, missing_threshold='error')
-```
-
-### `regulon/module_plotting.py`
-
-Source: [regulon/module_plotting.py](../sctidy/regulon/module_plotting.py); package module.
-
-```python
-prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None, group_order=None, cluster_number=None, cluster_columns=False, column_distance_method='euclidean', column_hclust_method='complete', max_plot_entries=2000000)
-plot_pyscenic_modules(table, *, show_row_names=False, legend_limits=(-2, 2), color_palette='coolwarm', row_name_size=8, group_label_size=8)
-```
-
-### `regulon/plotting.py`
-
-Source: [regulon/plotting.py](../sctidy/regulon/plotting.py); package module.
-
-```python
-plot_pyscenic_sample_diagnostics(sample_summary, *, regulon_names=None, cell_groups=None, sample_order=None, sample_metadata=None, condition_columns=None, show_mean_line=True, point_size=3, facet_scales='free_y', facet_column=None)
-```
-
-### `regulon/pseudotime.py`
-
-Source: [regulon/pseudotime.py](../sctidy/regulon/pseudotime.py); package module.
-
-```python
-analyze_pyscenic_pseudotime_by_sample(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='state', min_cells_for_association=20, min_abs_rho=0.3, min_samples=2, min_pt_coverage=0.5, n_coverage_bins=4, min_covered_bins=3, min_shared_pt_coverage=0.5, min_shared_bins=3, cell_policy='exact')
-summarize_pyscenic_pseudotime(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='sample', binning='equal_width', n_bins=4, min_cells_per_bin=20, group_weighting='sample_balanced', cell_policy='exact')
-analyze_pyscenic_pseudotime_by_cell(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', min_cells_for_association=20, min_cells_per_bin=20, min_pt_range=0.0, min_abs_rho=0.3, fdr_cutoff=0.05, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact')
-```
-
-### `regulon/resources.py`
-
-Source: [regulon/resources.py](../sctidy/regulon/resources.py); package module.
-
-```python
-create_resource_db(db_path)
-register_resources(db_path, resources)
-query_resources(db_path, *, species=None, assembly=None, resource_kind=None, verify_hash=False, limit=None)
-```
-
-### `regulon/specificity.py`
-
-Source: [regulon/specificity.py](../sctidy/regulon/specificity.py); package module.
-
-```python
-summarize_pyscenic_auc(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', level='group', min_cells_per_sample_group=1, cell_policy='exact')
-analyze_pyscenic_modules(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', min_cells_per_sample_group=1, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact', leaf_order='lexical')
-select_pyscenic_candidates(table, *, min_delta_auc=0, min_rss=None, min_consistency=None, min_comparable_samples=2, min_nearest_group_gap=None, group_specificity='above_rest')
-```
-
-### `stats/sample_density.py`
-
-Source: [stats/sample_density.py](../sctidy/stats/sample_density.py); package module.
-
-```python
-normalize_chi_squared(counts)
-sketch_data(adata, *, source, n_cells=5000, method='LeverageScore', features=None, layer_column=None, random_seed=123)
-sketch_data_by_group(adata, *, source, groupby=None, n_cells=1000, method='Uniform', features=None, layer_column=None, min_cells_per_group=10, random_seed=123)
-quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, top_prop=0.01, min_pct=0.1, min_cells=100)
-run_pls(adata, *, source, response, features=None, n_comps=20, method='plsr')
-project_cell_embeddings(query, reference, *, query_source, reference_source, loadings, n_comps=None)
-find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True)
-find_mm_nn(adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=200, l2_norm=True, fix_wnn_weights=None)
-generate_sample_object(adata, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None)
-prepare_sample_object(adata, *, source, response, variable_features, modality='multi', reduction='pca', n_dims=30, add_hvg=True, groupby_cor_test=None, sketch_training=True, groupby_sketch=None, n_cells_per_group=1000, training_sketch_method='Uniform', n_cells_landmark=2000, landmark_sketch_method='LeverageScore', n_comps=10, k_nn=5, knn_range=200, l2_norm=True, fix_wnn_weights=(0.5, 0.5), training_cells=None, landmark_cells=None)
-```
-
-### `qc/sample_split.py`
-
-Source: [qc/sample_split.py](../sctidy/qc/sample_split.py); package module.
-
-```python
-split_by_sample(data, *, sample_column, missing='error', keep_metadata_columns=None)
-rename_cells_to_barcode(data)
-remove_cell_prefix(data, *, prefix=None, identity_column='sample_id')
-split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)
-subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)
-```
-
-### `pp/sctransform.py`
-
-Source: [pp/sctransform.py](../sctidy/pp/sctransform.py); package module.
-
-```python
-run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False)
-```
-
-### `integration/seurat_integration.py`
-
-Source: [integration/seurat_integration.py](../sctidy/integration/seurat_integration.py); package module.
-
-```python
-run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
-```
-
-### `annotation/singler.py`
-
-Source: [annotation/singler.py](../sctidy/annotation/singler.py); package module.
-
-```python
-run_singler(data, reference, *, label_column, source, reference_source, groupby=None, de_method='classic', de_n=None, quantile=0.8, fine_tune=True, tune_threshold=0.05, prune=True, aggr_ref=False, features=None, return_type='query', key_added='singler', overwrite=False, inplace=False, max_dense_bytes=268435456)
-```
-
-### `trajectory/slingshot.py`
-
-Source: [trajectory/slingshot.py](../sctidy/trajectory/slingshot.py); package module.
-
-```python
-run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=None, n_epochs=10, approx_points=None, key_added='slingshot', overwrite=False, inplace=False)
-```
-
-### `pp/snn_graph.py`
-
-Source: [pp/snn_graph.py](../sctidy/pp/snn_graph.py); package module.
-
-```python
-run_seurat_umap(data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False)
-```
-
-### `spatial/spatial_plots.py`
-
-Source: [spatial/spatial_plots.py](../sctidy/spatial/spatial_plots.py); package module.
-
-```python
-prepare_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
-plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)
-```
-
-### `clustering/subcluster.py`
-
-Source: [clustering/subcluster.py](../sctidy/clustering/subcluster.py); package module.
-
-```python
-find_subclusters(data, *, groupby, groups, resolutions, route=None, cluster_method=None, leiden_method=None, graph_key=None, cluster_prefix='subcluster', random_seed=0, overwrite=False, inplace=False)
-rerun_subclustering(data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy')
 ```
 
 ### `core/tidy_dict.py`
@@ -2489,259 +1378,6 @@ Class (not a top-level function): `sctidy_object`
 }
 ```
 
-### `trajectory/paga.py`
-
-Source: [trajectory/paga.py](../sctidy/trajectory/paga.py); package module.
-
-```python
-run_paga(data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False)
-run_dpt(data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False)
-```
-
-### `trajectory/inputs.py`
-
-Source: [trajectory/inputs.py](../sctidy/trajectory/inputs.py); package module.
-
-```python
-downsample_cells(data, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy')
-build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1)
-prepare_trajectory_input(data, *, source, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, min_cells_expressed=20, min_mean_counts=0.1, rng='numpy')
-```
-
-### `workflows/samples_workflow.py`
-
-Source: [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py); package module.
-
-```python
-set_workflow(data, workflow, *, inplace=False)
-get_workflow(data)
-run_samples_integration(data, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed)
-run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
-rerun_umap(data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False)
-```
-
-### `pp/scanpy_workflow.py`
-
-Source: [pp/scanpy_workflow.py](../sctidy/pp/scanpy_workflow.py); package module.
-
-```python
-normalize_log1p(data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False)
-mark_low_expression(data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False)
-scale_data(data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False)
-select_highly_variable(data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False)
-```
-
-### `io/session_io.py`
-
-Source: [io/session_io.py](../sctidy/io/session_io.py); package module.
-
-```python
-save_session(objects, path, *, overwrite=False, compress=True)
-load_session(path)
-```
-
-### `core/single_cell.py`
-
-Source: [core/single_cell.py](../sctidy/core/single_cell.py); package module.
-
-```python
-get_metadata(adata, *, columns=None)
-get_features(adata, *, columns=None)
-get_embedding(adata, key)
-get_expression(adata, *, source, obs_ids=None, feature_ids=None, order='original', copy=True)
-fetch_data(adata, *, obs_columns=None, feature_ids=None, source=None, embeddings=None, max_values=1000000, format='pandas')
-subset(adata, *, obs_ids=None, feature_ids=None)
-set_metadata(adata, table, *, columns=None, id_column='obs_id', overwrite=False, allow_partial=False, inplace=False)
-map_annotations(adata, *, groupby, mapping, column, overwrite=False, unmapped='error', inplace=False)
-transfer_annotations(parent, child, *, columns, overwrite=False, inplace=False)
-```
-
-Class (not a top-level function): `Expression`
-
-```text
-{
-  "kind": "NamedTuple",
-  "fields": {
-    "matrix": "Any",
-    "obs_ids": "pd.Index",
-    "feature_ids": "pd.Index"
-  }
-}
-```
-
-### `spatial/analysis.py`
-
-Source: [spatial/analysis.py](../sctidy/spatial/analysis.py); package module.
-
-```python
-build_spatial_neighbors(data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False)
-spatial_autocorrelation(data, *, source, graph_key, library_column, features, n_permutations, random_seed)
-summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotation_column)
-```
-
-### `spatial/banksy.py`
-
-Source: [spatial/banksy.py](../sctidy/spatial/banksy.py); package module.
-
-```python
-build_banksy_matrix(data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1)
-```
-
-### `spatial/deconvolution.py`
-
-Source: [spatial/deconvolution.py](../sctidy/spatial/deconvolution.py); package module.
-
-```python
-run_rctd(reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False)
-run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects, spatial_source, coordinate_key, library_column, units, libraries=None, genes=None, random_seed=42, **kwargs)
-```
-
-### `fastq/spatial_fastq.py`
-
-Source: [fastq/spatial_fastq.py](../sctidy/fastq/spatial_fastq.py); package module.
-
-```python
-plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None)
-plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set, cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None)
-import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs)
-import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs)
-execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, positions_file=None, load_images=True)
-run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs)
-run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs)
-plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, fastq_r1, fastq_r2, kit_version, sequencing_type, organism, tissue, reference, n_jobs=None, memory_gb=None, total_memory_gb=None, rrna_remove=False, uniquely_mapped_only=False, no_bam=False, image=None, skip_cellbin=True, create_gem=False, read_matrix='tissue', bin_size=1)
-execute_stereoseq_workflow(plan, *, run=False, return_result=False)
-run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs)
-import_stereoseq_result(path, *, sample_id, bin_size, **kwargs)
-```
-
-### `io/spatial_io.py`
-
-Source: [io/spatial_io.py](../sctidy/io/spatial_io.py); package module.
-
-```python
-read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
-read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires')
-read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown')
-```
-
-### `spatial/neighborhood_statistics.py`
-
-Source: [spatial/neighborhood_statistics.py](../sctidy/spatial/neighborhood_statistics.py); package module.
-
-```python
-spatial_neighborhood_enrichment(data, *, graph_key, library_column, annotation_column, n_permutations, random_seed, exchangeability_strata=None, type_pairs=None, missing='fixed', max_working_bytes=268435456)
-compare_spatial_neighborhoods(library_statistics, *, libraries, patient_column, sample_column, condition_column, reference, contrast, design, library_replicates='error', categorical_covariates=None, numeric_covariates=None, alpha=0.05)
-```
-
-### `spatial/niche.py`
-
-Source: [spatial/niche.py](../sctidy/spatial/niche.py); package module.
-
-```python
-build_niche_assay(data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False)
-```
-
-### `spatial/sct.py`
-
-Source: [spatial/sct.py](../sctidy/spatial/sct.py); package module.
-
-```python
-sctransform_glmgampoi(adata, *, source, library_column, predictors, covariates, random_seed, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
-sctransform_v2(adata, *, source, library_column, covariates, random_seed, min_cells=5, sctransform_version='0.4.3', n_cells=2000, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
-sctransform_glmgampoi_offset(adata, *, source, library_column, covariates, random_seed, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
-sctransform_nb_offset(adata, *, source, library_column, covariates, random_seed, min_cells=5)
-sctransform_nb(adata, *, source, library_column, covariates, random_seed, min_cells=5)
-sctransform_nb_theta_given(adata, *, source, library_column, predictors, covariates, random_seed, theta_given, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
-```
-
-### `spatial/variable_features.py`
-
-Source: [spatial/variable_features.py](../sctidy/spatial/variable_features.py); package module.
-
-```python
-find_spatially_variable_features(data, *, source, features, coordinate_key, library_column, library, units, r_metric=5.0, n_features=2000, max_pairs=2000000)
-```
-
-### `fastq/starsolo_workflow.py`
-
-Source: [fastq/starsolo_workflow.py](../sctidy/fastq/starsolo_workflow.py); package module.
-
-```python
-plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None)
-run_starsolo(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None, run=False)
-read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False)
-```
-
-### `_utils/tidy_table.py`
-
-Source: [_utils/tidy_table.py](../sctidy/_utils/tidy_table.py); package module.
-
-No public top-level function definitions.
-
-### `stats/timecourse_analysis.py`
-
-Source: [stats/timecourse_analysis.py](../sctidy/stats/timecourse_analysis.py); package module.
-
-```python
-run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
-calculate_fpc(membership)
-```
-
-### `stats/timecourse_plotting.py`
-
-Source: [stats/timecourse_plotting.py](../sctidy/stats/timecourse_plotting.py); package module.
-
-```python
-plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5)
-plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123)
-```
-
-### `trajectory/differential_expression.py`
-
-Source: [trajectory/differential_expression.py](../sctidy/trajectory/differential_expression.py); package module.
-
-```python
-run_trajectory_de(adata, *, trajectory_column, counts_source, data_source, latent_columns=None, cells=None, features=None, log2_fc_cutoff=0.0, quantile_breaks=(1 / 3, 2 / 3), min_pct=0.1, min_count=10, pseudocount=1.0, complete_results=False)
-```
-
-### `trajectory/sample_statistics.py`
-
-Source: [trajectory/sample_statistics.py](../sctidy/trajectory/sample_statistics.py); package module.
-
-```python
-trajectory_sample_statistics(data, metadata=None, *, source, response_scale, pseudotime_column, donor_column, sample_column, features=None, numeric_covariates=(), categorical_covariates=(), branch_column=None, branches=None, group_column=None, group_value=None, spline_df=3, min_donors=6, min_cells=20, min_cells_per_donor=5, exploratory=False, max_dense_bytes=67108864)
-```
-
-### `pp/ucell_scoring.py`
-
-Source: [pp/ucell_scoring.py](../sctidy/pp/ucell_scoring.py); package module.
-
-```python
-add_ucell_score(data, *, signatures, source='X', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, overwrite=True, inplace=False, store_ranks=False, ranks=None)
-score_ucell_bulk(expression, *, signatures, gene_column=None, sample_metadata=None, sample_column='sample_id', groupby='groups_', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, store_ranks=False, ranks=None, overwrite=True)
-```
-
-### `trajectory/velocity_analysis.py`
-
-Source: [trajectory/velocity_analysis.py](../sctidy/trajectory/velocity_analysis.py); package module.
-
-```python
-run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', velocity_data=None, spliced_source=None, unspliced_source=None, barcode_map=None, cell_policy='exact', gene_policy='exact', add_metrics=True, overwrite=False, inplace=False)
-prepare_velocity_input(data, velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False)
-plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0)
-plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.0, time_cmap='coolwarm')
-run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', add_metrics=True, overwrite=False, output_h5ad=None)
-```
-
-### `trajectory/velocity_loom.py`
-
-Source: [trajectory/velocity_loom.py](../sctidy/trajectory/velocity_loom.py); package module.
-
-```python
-find_loom_paths(data_directory, *, pattern=None)
-add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced'), min_cell_fraction=0.9, overwrite=False)
-```
-
 ### `core/verbs.py`
 
 Source: [core/verbs.py](../sctidy/core/verbs.py); package module.
@@ -2819,6 +1455,274 @@ Class (not a top-level function): `GroupedFrame`
 }
 ```
 
+### `fastq/omics_workflow.py`
+
+Source: [fastq/omics_workflow.py](../sctidy/fastq/omics_workflow.py); package module.
+
+```python
+run_omics_workflow(*, platform, sample_id, output_dir, run=False, return_result=False, reader_options=None, **kwargs)
+find_fastq_paths(fastq_directory, *, platform, pattern=None)
+run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)
+plan_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None) -> 'sctidy_dict'
+execute_cellranger_workflow(plan, *, run=False)
+fastq_to_h5ad(sample_id, fastq_dir, transcriptome, output_dir, *, output_h5ad, backend=None, run=False, **kwargs)
+run_cellranger_workflow(sample_id, fastq_dir, transcriptome, output_dir, *, cellranger='cellranger', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', total_memory_gb=None, run=False) -> 'sctidy_dict'
+fastq_to_object(sample_id, fastq_dir, transcriptome, output_dir, *, backend=None, cellranger='cellranger', samtools='samtools', n_jobs=None, memory_gb=None, include_introns=True, chemistry='auto', output_h5ad=None, run=False, star='STAR', starsolo_genome_dir=None, starsolo_whitelist=None, starsolo_chemistry=None, starsolo_strand='Forward', bam_sort_memory_gb=None, total_memory_gb=None)
+```
+
+### `fastq/resources.py`
+
+Source: [fastq/resources.py](../sctidy/fastq/resources.py); package module.
+
+```python
+resolve_fastq_resources(*, memory_gb=None, total_memory_gb=None, n_jobs=None, bam_sort_memory_gb=None, reference_index_bytes=0)
+```
+
+### `fastq/spatial_fastq.py`
+
+Source: [fastq/spatial_fastq.py](../sctidy/fastq/spatial_fastq.py); package module.
+
+```python
+plan_visium_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None) -> 'sctidy_dict'
+plan_visium_hd_workflow(sample_id, fastq_dir, output_dir, *, transcriptome, slide, area, image, probe_set, cytaimage, bin_size, spaceranger='spaceranger', n_jobs=None, memory_gb=None, total_memory_gb=None, slidefile=None) -> 'sctidy_dict'
+import_visium_result(outs_dir, *, sample_id, matrix_file, **kwargs) -> 'sctidy_object'
+import_visium_hd_result(outs_dir, *, sample_id, bin_size, matrix_file, **kwargs) -> 'sctidy_object'
+execute_visium_workflow(plan, *, platform, run=False, matrix_file=None, positions_file=None, load_images=True)
+run_visium_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs) -> 'sctidy_dict'
+run_visium_hd_workflow(*args, run=False, matrix_file=None, positions_file=None, load_images=True, **kwargs) -> 'sctidy_dict'
+plan_stereoseq_workflow(sample_id, output_dir, *, saw, chip_sn, chip_mask, fastq_r1, fastq_r2, kit_version, sequencing_type, organism, tissue, reference, n_jobs=None, memory_gb=None, total_memory_gb=None, rrna_remove=False, uniquely_mapped_only=False, no_bam=False, image=None, skip_cellbin=True, create_gem=False, read_matrix='tissue', bin_size=1) -> 'sctidy_dict'
+execute_stereoseq_workflow(plan, *, run=False, return_result=False)
+run_stereoseq_workflow(*args, run=False, return_result=False, **kwargs) -> 'sctidy_dict'
+import_stereoseq_result(path, *, sample_id, bin_size, **kwargs) -> 'sctidy_object'
+```
+
+### `fastq/starsolo_workflow.py`
+
+Source: [fastq/starsolo_workflow.py](../sctidy/fastq/starsolo_workflow.py); package module.
+
+```python
+plan_starsolo_workflow(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None) -> 'sctidy_dict'
+run_starsolo(sample_id, fastq_dir, genome_dir, whitelist, output_dir, *, chemistry=None, strand='Forward', star='STAR', samtools='samtools', n_jobs=None, memory_gb=None, bam_sort_memory_gb=None, total_memory_gb=None, run=False)
+read_starsolo_velocity(run_dir, *, sample_id, output_h5ad=None, overwrite=False) -> 'sctidy_object'
+```
+
+### `integration/_fastmnn_core.py`
+
+Source: [integration/_fastmnn_core.py](../sctidy/integration/_fastmnn_core.py); private module (internal implementation).
+
+```python
+query_knn(data, query, k, *, distances=False, nn_method='exhaustive')
+choose_k(k, prop_k, n)
+find_mutual_nns(left, right, k, prop_k, nn_method='exhaustive')
+average_correction(refdata, mnn1, curdata, mnn2)
+center_along_batch_vector(mat, batch_vec)
+orthogonalize_other(data, vectors)
+compute_tricube_average(vals, indices, distances, ndist)
+tricube_weighted_correction(curdata, correction, in_mnn, k, ndist, nn_method='exhaustive')
+compute_perbatch_var(data, index, origin)
+get_batch_magnitude(correction, ave)
+binarize_tree(tree)
+tree_leaves(tree)
+fast_mnn(batches, cells, *, k=20, prop_k=None, ndist=3.0, merge_tree=None, auto_merge=False, min_batch_skip=0.0, nn_method='exhaustive')
+batch_weights(levels, ncells, weights)
+multi_batch_pca(x, codes, nbatches, d, weights, *, get_variance=False, leftovers=None)
+```
+
+### `integration/_harmony_r.py`
+
+Source: [integration/_harmony_r.py](../sctidy/integration/_harmony_r.py); private module (internal implementation).
+
+```python
+run_harmony_r(Z, batches, *, random_seed=None, unif=None, theta=None, sigma=0.1, lambda_=None, nclust=None, max_iter=10, early_stop=True, alpha=0.2, tau=0.0, block_size=0.05, max_iter_cluster=4, epsilon_cluster=0.001, epsilon_harmony=0.01, batch_prop_cutoff=1e-05)
+```
+
+### `integration/fastmnn.py`
+
+Source: [integration/fastmnn.py](../sctidy/integration/fastmnn.py); package module.
+
+```python
+run_fastmnn(data, *, batch_column, source=None, reduction=None, features=None, k=20, prop_k=None, cos_norm=True, n_dist=3, n_comps=50, weights=None, merge_order=None, auto_merge=False, min_batch_skip=0, correct_all=False, get_variance=False, nn_method='kmknn', key_added='X_fastmnn', overwrite=False, inplace=False, max_dense_bytes=4294967296)
+```
+
+### `integration/harmony.py`
+
+Source: [integration/harmony.py](../sctidy/integration/harmony.py); package module.
+
+```python
+run_harmony(data, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False)
+```
+
+### `integration/seurat_integration.py`
+
+Source: [integration/seurat_integration.py](../sctidy/integration/seurat_integration.py); package module.
+
+```python
+run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
+```
+
+### `io/_former_paths.py`
+
+Source: [io/_former_paths.py](../sctidy/io/_former_paths.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `io/_rds_reader.py`
+
+Source: [io/_rds_reader.py](../sctidy/io/_rds_reader.py); private module (internal implementation).
+
+```python
+read_rds(path)
+real_is_na(values)
+column_to_numpy(obj)
+to_pandas(obj)
+```
+
+Class (not a top-level function): `RObject`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {
+    "attr": "self, name, default=None"
+  },
+  "props": [
+    "r_class",
+    "type_name"
+  ]
+}
+```
+
+Class (not a top-level function): `RdsError`
+
+```text
+{
+  "kind": "class",
+  "constructor": null,
+  "methods": {},
+  "props": []
+}
+```
+
+### `io/input_checks.py`
+
+Source: [io/input_checks.py](../sctidy/io/input_checks.py); package module.
+
+```python
+check_sc_input(data, *, source=None, sample_column=None, library_column=None, gene_symbol_column=None, species=None, cell_calling='unknown')
+```
+
+### `io/object_io.py`
+
+Source: [io/object_io.py](../sctidy/io/object_io.py); package module.
+
+```python
+read_sc_objects(paths, *, object_names=None, assay=None, counts_layer='counts', data_layer=None, scale_layer=None, x='counts', reductions=True, feature_policy='strict', rscript=None, timeout=120, rename_columns=True, workflow=None) -> 'sctidy_dict'
+find_sample_paths(data_directory, *, platform, matrix='filtered', layout='auto', matrix_subdirectory=None, link_directory=None, pattern=None)
+load_samples(sample_paths, *, platform, matrix='filtered', species=DEFAULT_SPECIES, min_cells=None, min_features=None, gene_expression_name='Gene Expression', sample_column='sample_id', add_qc_metrics=True, reader_options=None, return_type='object')
+create_sc_object(counts, *, obs=None, var=None, obs_ids=None, feature_ids=None, data_type='single_cell', value_type=None)
+read_h5ad_dict(directory)
+read_sc_object(path, *, platform='auto', format='auto', object_name=None, assay=None, source_kind=None, rscript=None, timeout=None, matrix_file=None, feature_file=None, barcode_file=None, metadata_file=None, orientation=None, metadata_id_column='obs_id', counts_layer=None, data_layer=None, scale_layer=None, x=None, reductions=None, feature_policy=None, value_type=None, samples=None, gene_column=None, rename_columns=True, cache_h5ad=True, workflow=None, **platform_options)
+```
+
+### `io/r_object_bridge.py`
+
+Source: [io/r_object_bridge.py](../sctidy/io/r_object_bridge.py); package module.
+
+No public top-level function definitions.
+
+### `io/session_io.py`
+
+Source: [io/session_io.py](../sctidy/io/session_io.py); package module.
+
+```python
+save_session(objects, path, *, overwrite=False, compress=True)
+load_session(path)
+```
+
+### `io/spatial_io.py`
+
+Source: [io/spatial_io.py](../sctidy/io/spatial_io.py); package module.
+
+```python
+read_visium(path, *, sample_id, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires') -> 'sctidy_object'
+read_visium_hd(path, *, sample_id, bin_size=None, library_id=None, tissue_only=False, matrix_file=None, positions_file=None, load_images=False, image_resolution='hires') -> 'sctidy_object'
+read_stereoseq(path, *, sample_id, bin_size, library_id=None, lattice_pitch=None, lattice_pitch_unit=None, origin='unknown', y_direction='unknown') -> 'sctidy_object'
+```
+
+### `plotting/_plotnine_compat.py`
+
+Source: [plotting/_plotnine_compat.py](../sctidy/plotting/_plotnine_compat.py); private module (internal implementation).
+
+```python
+stacked_plots(plots)
+free_facet_wrap(*args, **kwargs)
+free_facet_grid(*args, **kwargs)
+theme_sctidy(base_size=11, *, frame=True, grid=False)
+```
+
+### `plotting/_rplot_scales.py`
+
+Source: [plotting/_rplot_scales.py](../sctidy/plotting/_rplot_scales.py); private module (internal implementation).
+
+```python
+r_rescale(x, to=(0, 1), _from=None)
+scale_color_r_gradientn(colors, **kwargs)
+r_hue_pal(n)
+r_hcl_colors(n, palette='Dark 3')
+r_color_ramp_palette(colors, n)
+icu_numeric_sort(labels)
+r_hcl_pal_colors(n, palette='viridis', rev=False)
+r_gradient_n_pal(colors, values=None)
+scale_fill_r_gradientn(colors, values=None, **kwargs)
+r_col2hex(value)
+r_seq_length_out(start, stop, n)
+r_hue_pal_cl(n, c=100.0, l=65.0)
+r_alpha(colours, alpha)
+```
+
+Class (not a top-level function): `r_colour_ramp`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, colors",
+  "methods": {},
+  "props": []
+}
+```
+
+### `plotting/dotplot.py`
+
+Source: [plotting/dotplot.py](../sctidy/plotting/dotplot.py); package module.
+
+```python
+prepare_dotplot(data, *, source, cell_type_column, features=None, additional_features=None, group_order=None, input_scale='log1p', scale=True, scale_min=0, scale_max=2.5, sort_by_percent=True, facet_column=None, feature_label=None)
+plot_dotplot(table, *, point_size=10, legend_position='right', x_axis_text_angle=45, title=None, color_values=('#D3D3D3', '#0000FF'))
+```
+
+### `plotting/embedding_plotting.py`
+
+Source: [plotting/embedding_plotting.py](../sctidy/plotting/embedding_plotting.py); package module.
+
+```python
+prepare_umap(adata, *, reduction='umap', cell_type_column=None, features=None, source=None, split_by=None, split_levels=None, filter_unassigned=False, order=True, facet_column=None)
+plot_umap(prepared, *, point_size=0.5, point_alpha=0.6, color_values=None, expression_range=None, expression_colors=None, label_repel=True, show_counts=True, count_position=25, axis_labels=True, facet_n_columns=None, legend_position='top', plot_n_columns=None)
+```
+
+### `plotting/expression_violin.py`
+
+Source: [plotting/expression_violin.py](../sctidy/plotting/expression_violin.py); package module.
+
+```python
+prepare_bulk_violin(expression_data, sample_metadata, features, comparisons, *, gene_column=0, sample_column='sample_id', groupby='groups_', log_transform=True, feature_aliases=None, point_size=1.0, plot_n_columns=5, p_value_label_offset=0.12, random_seed=42, color_values=None, row_names=None, sample_names=None, group_order=None, facet_column=None, facet_n_columns=None)
+plot_bulk_violin(prepared)
+prepare_sc_violin(data, *, source, features, groupby, group_order=None, facet_column=None)
+compare_sc_violin_groups(table, *, comparisons)
+plot_sc_violin(table, *, stats=None, point_size=0.02, plot_n_columns=None, p_value_label_offset=0.03, random_seed=42, color_values=None, facet_n_columns=None)
+plot_expression_violin(data, features, groupby='groups_', comparisons=None, *, sample_metadata=None, source=None, group_order=None, plot_n_columns=None, point_size=None, p_value_label_offset=None, random_seed=42, color_values=None, gene_column=0, sample_column='sample_id', log_transform=True, feature_aliases=None, row_names=None, sample_names=None, facet_column=None, facet_n_columns=None)
+```
+
 ### `plotting/visualization.py`
 
 Source: [plotting/visualization.py](../sctidy/plotting/visualization.py); package module.
@@ -2829,5 +1733,1146 @@ plot_embedding(adata, *, reduction, color=None, components=(0, 1), palette=None,
 plot_feature(adata, *, reduction, source, feature, components=(0, 1), cmap='viridis', na_color='#bdbdbd', point_size=8.0, alpha=0.8, ax=None, feature_label=None)
 plot_expression_summary(summary, *, feature, groupby=None)
 plot_composition(summary, *, sample_order=None, group_order=None, color_values=None, title=None, legend_position='right')
+```
+
+### `pp/_destiny_diffmap.py`
+
+Source: [pp/_destiny_diffmap.py](../sctidy/pp/_destiny_diffmap.py); private module (internal implementation).
+
+```python
+find_dm_k(n, min_k=100, small=1000, big=10000)
+n_local_columns(k)
+knn_graph(x, metric, k)
+diffusion_map(x=None, *, metric='cosine', distance=None, n_eigs=20, random_state=101)
+```
+
+### `pp/cell_cycle.py`
+
+Source: [pp/cell_cycle.py](../sctidy/pp/cell_cycle.py); package module.
+
+```python
+add_module_score(data: Data, *, source, features, pool=None, n_bins=24, n_ctrl=100, random_seed=1, split_column=None, overwrite=False, inplace=False) -> Data
+score_cell_cycle(data: Data, *, source, species=DEFAULT_SPECIES, s_genes=None, g2m_genes=None, n_ctrl=None, n_bins=24, random_seed=1, split_column=None, overwrite=False, inplace=False) -> Data
+```
+
+### `pp/dimensionality.py`
+
+Source: [pp/dimensionality.py](../sctidy/pp/dimensionality.py); package module.
+
+```python
+run_pca(data: Data, *, source, route=None, n_comps=30, mask_var=None, key_added='pca', random_seed=0, overwrite=False, inplace=False) -> Data
+run_scanpy_umap(data: Data, *, neighbors_key, key_added='umap', min_dist=0.5, spread=1.0, n_components=2, random_seed=0, overwrite=False, inplace=False) -> Data
+build_neighbors(data: Data, *, route=None, reduction, dims=None, n_neighbors=None, key_added=None, prune_snn=None, nn_method=None, random_seed=None, overwrite=False, inplace=False) -> Data
+run_diffusion_map(data: Data, *, source, mask_var=None, n_comps=20, metric='cosine', distance_matrix=None, weight_by_var=True, key_added='diffmap', random_seed=101, overwrite=False, inplace=False) -> Data
+```
+
+### `pp/emt_scoring.py`
+
+Source: [pp/emt_scoring.py](../sctidy/pp/emt_scoring.py); package module.
+
+```python
+score_emt_signed_z(expression, signature, *, expression_scale, memory_budget_mb=512)
+score_emt_ks(expression, signature, *, observation_unit, expression_scale, ks_method, memory_budget_mb=512)
+```
+
+### `pp/feature_statistics.py`
+
+Source: [pp/feature_statistics.py](../sctidy/pp/feature_statistics.py); package module.
+
+```python
+feature_cv(data, *, source, feature_ids=None, max_values=1000000)
+```
+
+### `pp/features.py`
+
+Source: [pp/features.py](../sctidy/pp/features.py); package module.
+
+```python
+annotate_sc_features(data: Data, *, species=DEFAULT_SPECIES, from_type='auto', strip_ensembl_version=True, qc_feature_sets=None, overwrite=False, inplace=False) -> Data
+```
+
+### `pp/scanpy_workflow.py`
+
+Source: [pp/scanpy_workflow.py](../sctidy/pp/scanpy_workflow.py); package module.
+
+```python
+normalize_log1p(data: Data, *, source, target_sum=10000.0, layer='lognorm', set_x=False, route=None, overwrite=False, inplace=False) -> Data
+mark_low_expression(data: Data, *, source, min_cells=3, min_counts=0, key_added='low_expression', overwrite=False, inplace=False) -> Data
+scale_data(data: Data, *, source, layer='scaled', zero_center=True, max_value=None, mask_var=None, allow_dense=False, max_dense_bytes=20000000000, route=None, vars_to_regress=None, overwrite=False, inplace=False) -> Data
+select_highly_variable(data: Data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False) -> Data
+```
+
+### `pp/sctransform.py`
+
+Source: [pp/sctransform.py](../sctidy/pp/sctransform.py); package module.
+
+```python
+run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=2000, min_cells=5, variable_features_n=3000, variable_features_rv_th=1.3, clip_range=None, do_correct_umi=True, do_center=True, do_scale=False, vars_to_regress=None, conserve_memory=False, residual_features=None, return_only_var_genes=True, random_seed=1448145, key_added='sct', max_dense_bytes=4294967296, chunk_size=None, inplace=False, overwrite=False)
+```
+
+### `pp/snn_graph.py`
+
+Source: [pp/snn_graph.py](../sctidy/pp/snn_graph.py); package module.
+
+```python
+run_seurat_umap(data: Data, *, reduction='pca', dims=None, n_neighbors=30, n_components=2, metric='cosine', n_epochs=None, learning_rate=1.0, min_dist=0.3, spread=1.0, set_op_mix_ratio=1.0, local_connectivity=1, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, random_seed=42, reduction_name='umap', overwrite=False, inplace=False) -> Data
+```
+
+### `pp/ucell_scoring.py`
+
+Source: [pp/ucell_scoring.py](../sctidy/pp/ucell_scoring.py); package module.
+
+```python
+add_ucell_score(data, *, signatures, source='X', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, overwrite=True, inplace=False, store_ranks=False, ranks=None)
+score_ucell_bulk(expression, *, signatures, gene_column=None, sample_metadata=None, sample_column='sample_id', groupby='groups_', max_rank=1500, ties_method='average', missing_genes='impute', chunk_size=500, w_neg=1.0, suffix='_UCell', n_jobs=1, store_ranks=False, ranks=None, overwrite=True)
+```
+
+### `qc/_scdblfinder.py`
+
+Source: [qc/_scdblfinder.py](../sctidy/qc/_scdblfinder.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `qc/_scdblfinder_cluster.py`
+
+Source: [qc/_scdblfinder_cluster.py](../sctidy/qc/_scdblfinder_cluster.py); private module (internal implementation).
+
+```python
+trim_pools(x, clusters)
+draw_pairs(pools, n, rng)
+create_pairs(x, parents, clusters, rng, *, adjust=0.25, half=0.25, resamp=0.25, fixed_draws=None)
+metacells(x, pools, rng, number=2, cap=30, *, fixed_members=None)
+simulate(x, n, rng, clusters, *, fixed_members=None)
+origin_exclusions(scores, nreal, clusters, origins)
+infer_origins(indices, distances, known)
+difficulty(values, nreal, origins, *, postfit=False, active=None)
+expected_fn(artificial_ids, clusters)
+```
+
+### `qc/ambient_rna.py`
+
+Source: [qc/ambient_rna.py](../sctidy/qc/ambient_rna.py); package module.
+
+```python
+estimate_ambient_profile(raw, *, source, capture_column, raw_unfiltered, counts_source=False, called_cells=None, soup_range=(0, 100))
+estimate_ambient_contamination(cells, *, profile, negative_gene_sets, cell_mask, source, capture_column, counts_source=False)
+auto_estimate_ambient_contamination(cells, *, profile, source, capture_column, cluster_column, counts_source=False, tfidf_min=1.0, soup_quantile=0.9, max_markers=100, marker_fdr_cutoff=0.01, expression_cut=0.9, maximum_contamination=0.8, rho_fdr_cutoff=0.2, prior_rho=0.05, prior_sd=0.1, credible_level=0.95, min_cluster_cells=1, min_expected=1.0, min_evidence=1, max_dense_bytes=64 * 2 ** 20)
+correct_ambient_counts(cells, *, profile, contamination, source, capture_column, counts_source=False, cluster_column=None, round_to_int=False, random_seed=0, max_dense_bytes=64 * 2 ** 20)
+```
+
+### `qc/cell_calling.py`
+
+Source: [qc/cell_calling.py](../sctidy/qc/cell_calling.py); package module.
+
+```python
+call_droplet_cells(data, *, raw_droplets, source, library_column, lower=100, retain=np.inf, null_model='multinomial', n_iter=10000, random_seed=42, batch_size=256, test_ambient=False)
+select_droplet_cells(result, *, fdr_cutoff=0.001)
+```
+
+### `qc/doublets.py`
+
+Source: [qc/doublets.py](../sctidy/qc/doublets.py); package module.
+
+```python
+run_scrublet(data, *, source, library_column, n_prin_comps=30, n_neighbors=None, sim_doublet_ratio=2.0, expected_doublet_rate=0.1, threshold=None, min_cells=30, random_seed=42, overwrite=False, inplace=False)
+run_scdblfinder(data, *, source, library_column, expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, n_jobs=1, overwrite=False, inplace=False)
+remove_doublets(data, *, method='auto', unassessed='keep', inplace=False) -> 'sctidy_object'
+remove_doublets_scdblfinder(data, *, source='layer:counts', library_column='sample_id', unassessed='keep', expected_doublet_rate=None, cluster_column=None, n_features=1352, n_components=20, n_artificial=None, n_iter=3, min_cells=30, random_seed=42, overwrite=False)
+```
+
+### `qc/filtering.py`
+
+Source: [qc/filtering.py](../sctidy/qc/filtering.py); package module.
+
+```python
+filter_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop', overwrite=False, inplace=False, return_type='object')
+preview_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS)
+filter_qc_mad(data, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, return_table=True, fixed_thresholds=None, overwrite=False, inplace=False)
+run_qc_report(data, *, sample_name='sample', qc_columns=_R_QC_COLUMNS, batch_column='sample_id', n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', facet_column=None, fixed_thresholds=None, overwrite=False)
+run_qc_list(datasets, *, qc_columns=_R_QC_COLUMNS, batch_column=None, n_mads=4, directions=_R_DIRECTIONS, log_columns=_R_LOG_COLUMNS, fixed_thresholds=None, overwrite=False, return_table=False)
+```
+
+### `qc/flags.py`
+
+Source: [qc/flags.py](../sctidy/qc/flags.py); package module.
+
+```python
+flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='error', review_metrics=None, overwrite=False, inplace=False)
+filter_flagged_cells(data: Data, *, flag_column='qc_flag', review_column='qc_review', exclude_review=False, sample_column=None, overwrite=False, inplace=False) -> Data
+summarize_cell_retention(data, *, sample_column=None)
+```
+
+### `qc/metrics.py`
+
+Source: [qc/metrics.py](../sctidy/qc/metrics.py); package module.
+
+```python
+calculate_qc(data: Data, *, source, overwrite=False, inplace=False) -> Data
+calculate_gene_qc(data: Data, *, source, overwrite=False, inplace=False) -> Data
+calculate_qc_metrics(data: Data, *, source, overwrite=False, inplace=False) -> Data
+preview_qc(data, *, method='mad', thresholds=None, qc_columns=None, batch_column=None, n_mads=4, directions=None, log_columns=None, min_cells=3, missing='drop')
+add_qc_metrics(data, *, source, species=DEFAULT_SPECIES, mitochondrial_column='pct_mt', hemoglobin_column='pct_hb', ribosomal_column='pct_rb', preserve_existing_mitochondrial=False, overwrite=True, inplace=False)
+```
+
+### `qc/plotting.py`
+
+Source: [qc/plotting.py](../sctidy/qc/plotting.py); package module.
+
+```python
+prepare_qc_plots(metadata, qc_table=None)
+plot_qc_scatter(table, *, x='nCount_RNA', y='nFeature_RNA', point_size=0.8, point_alpha=0.7, facet_column=None)
+plot_qc_metrics(table, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), batch_column=None, plot_type='violin', facet_n_columns=None, point_size=0.2, point_alpha=0.7, random_seed=0, facet_column=None)
+plot_qc_overview(data, *, qc_columns=('nFeature_RNA', 'nCount_RNA', 'pct_mt'), log_columns=('nFeature_RNA', 'nCount_RNA'), sqrt_columns=('pct_mt',), thresholds=None, batch_column=None, scatter_x='nCount_RNA', scatter_y='nFeature_RNA', color_column='pct_mt', title=None, metric_limits=None, raw_limits=None, bins=50, point_size=0.3, point_alpha=0.5)
+```
+
+### `qc/sample_split.py`
+
+Source: [qc/sample_split.py](../sctidy/qc/sample_split.py); package module.
+
+```python
+split_by_sample(data, *, sample_column, missing='error', keep_metadata_columns=None)
+rename_cells_to_barcode(data: Data) -> Data
+remove_cell_prefix(data: Data, *, prefix=None, identity_column='sample_id') -> Data
+split_by_ident(data, *, source, identity_column='sample_id', species=DEFAULT_SPECIES, keep_metadata_columns=None, preserve_existing_mitochondrial=False, run_qc=False, qc_columns=_R_QC_COLUMNS, n_mads=4, directions=('both', 'both', 'higher'), log_columns=('nFeature_RNA', 'nCount_RNA'), return_qc_report=False)
+subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', separator='_', source='layer:counts', rebuild_from_counts=True, drop_empty=True)
+```
+
+### `regulon/_ctxcore_native.py`
+
+Source: [regulon/_ctxcore_native.py](../sctidy/regulon/_ctxcore_native.py); private module (internal implementation).
+
+```python
+derive_rank_cutoff(auc_threshold: float, total_genes: int, rank_threshold: Optional[int]=None) -> int
+rcc2d(rankings, weights, rank_threshold)
+recovery(rnk, total_genes, weights, rank_threshold, auc_threshold, no_auc=False)
+weighted_auc1d(ranking, weights, rank_cutoff, max_auc)
+auc2d(rankings, weights, rank_cutoff, max_auc)
+aucs(rnk, total_genes, weights, auc_threshold)
+leading_edge(rcc, avg2stdrcc, ranking, genes, weights=None)
+is_feather_v1_or_v2(path)
+get_ct_db_type_from_ct_db_filename(path)
+```
+
+Class (not a top-level function): `Regulon`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, name, gene2weight, transcription_factor, context=frozenset(), score=0.0",
+  "methods": {
+    "copy": "self, **kwargs",
+    "add": "self, gene_symbol, weight=1.0",
+    "noweights": "self",
+    "union": "self, other"
+  },
+  "props": [
+    "genes",
+    "weights"
+  ]
+}
+```
+
+Class (not a top-level function): `FeatherRankingDatabase`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, fname, name",
+  "methods": {
+    "load": "self, gs"
+  },
+  "props": [
+    "geneset"
+  ]
+}
+```
+
+### `regulon/_grn_native.py`
+
+Source: [regulon/_grn_native.py](../sctidy/regulon/_grn_native.py); private module (internal implementation).
+
+```python
+to_tf_matrix(expression_matrix, gene_names, tf_names)
+clean(tf_matrix, tf_matrix_gene_names, target_gene_name)
+fit_model(regressor_type, regressor_kwargs, tf_matrix, target_gene_expression, early_stop_window_length=EARLY_STOP_WINDOW_LENGTH, seed=None)
+to_feature_importances(regressor_type, regressor_kwargs, trained_regressor)
+infer_partial_network(regressor_type, regressor_kwargs, tf_matrix, tf_matrix_gene_names, target_gene_name, target_gene_expression, early_stop_window_length=EARLY_STOP_WINDOW_LENGTH, seed=None, max_retries=10)
+infer_network(expression_matrix, gene_names, tf_names, *, method, seed, n_jobs=1)
+```
+
+Class (not a top-level function): `EarlyStopMonitor`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, window_length=EARLY_STOP_WINDOW_LENGTH",
+  "methods": {
+    "window_boundaries": "self, current_round"
+  },
+  "props": []
+}
+```
+
+### `regulon/_memory.py`
+
+Source: [regulon/_memory.py](../sctidy/regulon/_memory.py); private module (internal implementation).
+
+```python
+dense_bytes(shape, itemsize)
+expression_preflight(expression, stage, memory_budget_mb, *, edges=0, regulons=0, mask_dropouts=True)
+```
+
+### `regulon/_pyscenic_native.py`
+
+Source: [regulon/_pyscenic_native.py](../sctidy/regulon/_pyscenic_native.py); private module (internal implementation).
+
+```python
+empty_enrichment()
+create_rankings(ex_mtx, seed=None)
+aucell(exp_mtx, signatures, auc_threshold=0.05, noweights=False, normalize=False, seed=None)
+load_motif_annotations(fname, motif_similarity_fdr=0.001, orthologous_identity_threshold=0.0)
+masked_rho(x, y, mask=0.0)
+masked_rho4pairs(mtx, col_idx_pairs, mask=0.0)
+add_correlation(adjacencies, ex_mtx, rho_threshold=0.03, mask_dropouts=False)
+modules4thr(adjacencies, threshold, context=frozenset(), pattern='weight>{:.3f}')
+modules4top_targets(adjacencies, n, context=frozenset())
+modules4top_factors(adjacencies, n, context=frozenset())
+modules_from_adjacencies(adjacencies, ex_mtx, thresholds=(0.75, 0.9), top_n_targets=(50,), top_n_regulators=(5, 10, 50), min_genes=20, keep_only_activating=True, rho_threshold=0.03, rho_mask_dropouts=False)
+module2df(db, module, motif_annotations, *, rank_threshold, auc_threshold, nes_threshold, weighted_recovery=False, filter_for_annotation=True)
+prune2df(dbs, modules, motif_annotations, *, rank_threshold, auc_threshold, nes_threshold, weighted_recovery=False, filter_for_annotation=True)
+df2regulons(df)
+```
+
+### `regulon/annotation.py`
+
+Source: [regulon/annotation.py](../sctidy/regulon/annotation.py); package module.
+
+```python
+read_pyscenic_regulons(path, *, format='ctx', max_file_bytes=67108864, max_field_bytes=4194304, max_ast_nodes=200000, max_ast_depth=16, max_edges=1000000)
+annotate_pyscenic_regulons(targets, *, gene_sets, background, regulon_names=None, min_target_genes=5, min_gene_set_size=10, max_gene_set_size=500)
+annotate_pyscenic_regulons_go_kegg(regulons, *, regulon_names=None, species=DEFAULT_SPECIES, enrichment_type=('GO_BP', 'KEGG'), p_value_cutoff=0.05, q_value_cutoff=0.2, top_n_terms=3, min_target_genes=5, gene_id_type='SYMBOL', apply_cutoffs=True)
+```
+
+### `regulon/auc_plotting.py`
+
+Source: [regulon/auc_plotting.py](../sctidy/regulon/auc_plotting.py); package module.
+
+```python
+prepare_pyscenic_auc(activity_result, data, *, cell_type_column, top_n=None, regulon_names=None, group_order=None, scale_rows=True, cluster_rows=True, row_cluster_k=None, cluster_number=None, row_distance_method='euclidean', row_hclust_method='complete', max_plot_entries=2000000, facet_column=None)
+plot_pyscenic_auc(prepared, *, legend_limits=(-2, 2), color_palette='coolwarm', show_row_names=False, row_name_size=8, group_label_size=8)
+```
+
+### `regulon/cistarget.py`
+
+Source: [regulon/cistarget.py](../sctidy/regulon/cistarget.py); package module.
+
+```python
+run_pyscenic_cistarget(expression, adjacency, *, ranking_paths, motif_annotations_path, expression_scale, rank_threshold=5000, auc_threshold=0.01, nes_threshold=3.0, min_genes=5, thresholds=(0.75, 0.9), top_n_targets=(50,), top_n_regulators=(5, 10, 50), rho_threshold=0.03, mask_dropouts=True, keep_only_activating=True, motif_similarity_fdr_cutoff=0.001, orthologous_identity_threshold=0.0, weighted_recovery=False, n_jobs=1, memory_budget_mb=None)
+finalize_pyscenic_regulons(motif_enrichment)
+```
+
+### `regulon/conditions.py`
+
+Source: [regulon/conditions.py](../sctidy/regulon/conditions.py); package module.
+
+```python
+analyze_pyscenic_conditions(auc, metadata, *, sample_design, genotype_levels, treatment_levels, cell_type_column='celltype', sample_column='sample_id', min_cells_per_sample_group=1, module_table=None, cell_policy='exact')
+```
+
+### `regulon/elastic_net.py`
+
+Source: [regulon/elastic_net.py](../sctidy/regulon/elastic_net.py); package module.
+
+```python
+select_pyscenic_elastic_net(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', alpha=0.5, n_folds=3, n_repeats=5, cs=(0.01, 0.1, 1.0, 10.0), selection_rule='1se', min_selection_frequency=0.5, random_seed=123, class_balance=True, max_iter=5000, tol=1e-05, cell_policy='exact', backend='sklearn')
+```
+
+### `regulon/evidence.py`
+
+Source: [regulon/evidence.py](../sctidy/regulon/evidence.py); package module.
+
+```python
+integrate_pyscenic_evidence(table, pseudotime=None, *, hc_min_gap=0, hc_require_candidate=True, hc_require_module=True, pseudotime_require_dynamic=True)
+```
+
+### `regulon/group_plotting.py`
+
+Source: [regulon/group_plotting.py](../sctidy/regulon/group_plotting.py); package module.
+
+```python
+prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names, *, thresholds=None, group_order=None, facet_column=None)
+plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distribution')
+```
+
+### `regulon/inference.py`
+
+Source: [regulon/inference.py](../sctidy/regulon/inference.py); package module.
+
+```python
+run_pyscenic_aucell(expression, regulons, *, expression_scale, auc_threshold=0.05, noweights=False, normalize=False, random_seed=42, n_jobs=1, memory_budget_mb=None)
+run_pyscenic_grn(expression, *, tf_names, expression_scale, method='grnboost2', random_seed=42, n_jobs=1, memory_budget_mb=None)
+```
+
+### `regulon/module_plotting.py`
+
+Source: [regulon/module_plotting.py](../sctidy/regulon/module_plotting.py); package module.
+
+```python
+prepare_pyscenic_modules_heatmap(module_result, *, regulon_names=None, group_order=None, cluster_number=None, cluster_columns=False, column_distance_method='euclidean', column_hclust_method='complete', max_plot_entries=2000000)
+plot_pyscenic_modules(table, *, show_row_names=False, legend_limits=(-2, 2), color_palette='coolwarm', row_name_size=8, group_label_size=8)
+```
+
+### `regulon/plotting.py`
+
+Source: [regulon/plotting.py](../sctidy/regulon/plotting.py); package module.
+
+```python
+plot_pyscenic_sample_diagnostics(sample_summary, *, regulon_names=None, cell_groups=None, sample_order=None, sample_metadata=None, condition_columns=None, show_mean_line=True, point_size=3, facet_scales='free_y', facet_column=None)
+```
+
+### `regulon/pseudotime.py`
+
+Source: [regulon/pseudotime.py](../sctidy/regulon/pseudotime.py); package module.
+
+```python
+analyze_pyscenic_pseudotime_by_sample(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='state', min_cells_for_association=20, min_abs_rho=0.3, min_samples=2, min_pt_coverage=0.5, n_coverage_bins=4, min_covered_bins=3, min_shared_pt_coverage=0.5, min_shared_bins=3, cell_policy='exact')
+summarize_pyscenic_pseudotime(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', level='sample', binning='equal_width', n_bins=4, min_cells_per_bin=20, group_weighting='sample_balanced', cell_policy='exact')
+analyze_pyscenic_pseudotime_by_cell(auc, metadata, *, cell_type_column='celltype', state_column='State', pseudotime_column='Pseudotime', sample_column='sample_id', min_cells_for_association=20, min_cells_per_bin=20, min_pt_range=0.0, min_abs_rho=0.3, fdr_cutoff=0.05, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact')
+```
+
+### `regulon/regulon_io.py`
+
+Source: [regulon/regulon_io.py](../sctidy/regulon/regulon_io.py); package module.
+
+```python
+binarize_pyscenic_activity(auc, thresholds, *, missing_threshold='error')
+```
+
+### `regulon/resources.py`
+
+Source: [regulon/resources.py](../sctidy/regulon/resources.py); package module.
+
+```python
+create_resource_db(db_path)
+register_resources(db_path, resources)
+query_resources(db_path, *, species=None, assembly=None, resource_kind=None, verify_hash=False, limit=None)
+```
+
+### `regulon/specificity.py`
+
+Source: [regulon/specificity.py](../sctidy/regulon/specificity.py); package module.
+
+```python
+summarize_pyscenic_auc(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', level='group', min_cells_per_sample_group=1, cell_policy='exact')
+analyze_pyscenic_modules(auc, metadata, *, cell_type_column='celltype', sample_column='sample_id', min_cells_per_sample_group=1, row_cluster_k=None, row_distance_method='euclidean', row_hclust_method='complete', cell_policy='exact', leaf_order='lexical')
+select_pyscenic_candidates(table, *, min_delta_auc=0, min_rss=None, min_consistency=None, min_comparable_samples=2, min_nearest_group_gap=None, group_specificity='above_rest')
+```
+
+### `spatial/analysis.py`
+
+Source: [spatial/analysis.py](../sctidy/spatial/analysis.py); package module.
+
+```python
+build_spatial_neighbors(data: Data, *, coordinate_key, library_column, key_added, units, k=None, radius=None, overwrite=False, inplace=False) -> Data
+spatial_autocorrelation(data, *, source, graph_key, library_column, features, n_permutations, random_seed)
+summarize_spatial_neighborhoods(data, *, graph_key, library_column, annotation_column)
+```
+
+### `spatial/banksy.py`
+
+Source: [spatial/banksy.py](../sctidy/spatial/banksy.py); package module.
+
+```python
+build_banksy_matrix(data: Data, *, source, coordinate_key, lambda_value, n_neighbors=15, nbr_weight_decay='scaled_gaussian', max_m=1) -> Data
+```
+
+### `spatial/deconvolution.py`
+
+Source: [spatial/deconvolution.py](../sctidy/spatial/deconvolution.py); package module.
+
+```python
+run_rctd(reference, spatial, *, cell_type_column, reference_source, spatial_source, coordinate_key, library_column, library, units, mode='full', genes=None, gene_cutoff=0.000125, fc_cutoff=0.5, gene_cutoff_reg=0.0002, fc_cutoff_reg=0.75, random_seed=0, max_dense_bytes=800000000, max_multi_types=4, confidence_threshold=5.0, doublet_threshold=20.0, cell_type_classes=None, return_type='rctd', metadata_prefix='RCTD_', overwrite=True, inplace=False)
+run_rctd_list(reference, *, cell_type_column, reference_source, spatial_objects, spatial_source, coordinate_key, library_column, units, libraries=None, genes=None, random_seed=42, **kwargs)
+```
+
+### `spatial/neighborhood_statistics.py`
+
+Source: [spatial/neighborhood_statistics.py](../sctidy/spatial/neighborhood_statistics.py); package module.
+
+```python
+spatial_neighborhood_enrichment(data, *, graph_key, library_column, annotation_column, n_permutations, random_seed, exchangeability_strata=None, type_pairs=None, missing='fixed', max_working_bytes=268435456)
+compare_spatial_neighborhoods(library_statistics, *, libraries, patient_column, sample_column, condition_column, reference, contrast, design, library_replicates='error', categorical_covariates=None, numeric_covariates=None, alpha=0.05)
+```
+
+### `spatial/niche.py`
+
+Source: [spatial/niche.py](../sctidy/spatial/niche.py); package module.
+
+```python
+build_niche_assay(data: Data, *, coordinate_key, groupby, library_column=None, n_neighbors=20, n_niches=4, n_start=30, max_iter=10, random_seed=1, key_added='niches', overwrite=False, inplace=False) -> Data
+```
+
+### `spatial/sct.py`
+
+Source: [spatial/sct.py](../sctidy/spatial/sct.py); package module.
+
+```python
+sctransform_glmgampoi(adata, *, source, library_column, predictors, covariates, random_seed, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
+sctransform_v2(adata, *, source, library_column, covariates, random_seed, min_cells=5, sctransform_version='0.4.3', n_cells=2000, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
+sctransform_glmgampoi_offset(adata, *, source, library_column, covariates, random_seed, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
+sctransform_nb_offset(adata, *, source, library_column, covariates, random_seed, min_cells=5)
+sctransform_nb(adata, *, source, library_column, covariates, random_seed, min_cells=5)
+sctransform_nb_theta_given(adata, *, source, library_column, predictors, covariates, random_seed, theta_given, min_cells=5, n_cells=None, n_genes=2000, theta_regularization='od_factor', bw_adjust=3, min_variance='umi_median', res_clip_range=None, scale_factor=None, nonreg_predictors=(), do_regularize=True, exclude_poisson=True, residual_type='pearson', return_corrected_umi=True, as_is=False, do_round=True, do_pos=True, gmean_eps=1, use_geometric_mean=True, use_geometric_mean_offset=False, fix_intercept=False, fix_slope=False, batch_column=None, max_dense_bytes=4294967296)
+```
+
+### `spatial/spatial_plots.py`
+
+Source: [spatial/spatial_plots.py](../sctidy/spatial/spatial_plots.py); package module.
+
+```python
+prepare_spatial(data, *, coordinate_key=None, coordinate_columns=None, cell_type_column=None, features=None, source=None, split_by=None, max_cell_count=200000, random_seed=42, order=False, library_column=None, image_mapping=None, facet_column=None, visium=None)
+plot_spatial(prepared, *, y_direction=None, point_size=1, point_alpha=0.8, color_values=None, expression_range=None, expression_colors=None, plot_n_columns=None, title=None, image=None, image_extent=None)
+```
+
+### `spatial/variable_features.py`
+
+Source: [spatial/variable_features.py](../sctidy/spatial/variable_features.py); package module.
+
+```python
+find_spatially_variable_features(data, *, source, features, coordinate_key, library_column, library, units, r_metric=5.0, n_features=2000, max_pairs=2000000)
+```
+
+### `stats/_fgsea_core.py`
+
+Source: [stats/_fgsea_core.py](../sctidy/stats/_fgsea_core.py); private module (internal implementation).
+
+```python
+mt_new(seed)
+mt_next(st)
+combination(a, b, k, st, kind=0)
+gsea_stat_cumulative(stats, selected, score_type)
+gsea_stat_cumulative_batch(stats, scores, sizes, iterations, seed, score_type)
+es_ruler_extend(ranks, sample_size, k, es, seed, eps, kind=KIND_FGSEA, moves_scale=1.0)
+es_ruler_pvalue(ruler, es, sign)
+fgsea_multilevel_cpp(enrichment_scores, ranks, pathway_size, sample_size, seed, eps, sign)
+enrichit_signed_es(ranks, sample)
+enrichit_gsea_multilevel_cpp(ranks, gene_sets, sample_size, seed, eps, n_perm_simple=1000, score_type=SCORE_STD)
+```
+
+### `stats/_ora_data.py`
+
+Source: [stats/_ora_data.py](../sctidy/stats/_ora_data.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `stats/_ora_go.py`
+
+Source: [stats/_ora_go.py](../sctidy/stats/_ora_go.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `stats/_ora_stats.py`
+
+Source: [stats/_ora_stats.py](../sctidy/stats/_ora_stats.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `stats/_scslide_core.py`
+
+Source: [stats/_scslide_core.py](../sctidy/stats/_scslide_core.py); private module (internal implementation).
+
+No public top-level function definitions.
+
+### `stats/bulk_deseq2.py`
+
+Source: [stats/bulk_deseq2.py](../sctidy/stats/bulk_deseq2.py); package module.
+
+```python
+run_bulk_deseq2(counts, samples=None, comparisons=None, *, condition, biological_unit, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'
+```
+
+### `stats/bulk_limma.py`
+
+Source: [stats/bulk_limma.py](../sctidy/stats/bulk_limma.py); package module.
+
+```python
+as_expression_matrix(expression_data, gene_column=0, log_transform=False)
+run_bulk_limma(counts, samples=None, comparisons=None, *, condition, biological_unit, tmm_reference_sample=None, filter_method='filter_by_expr', min_cpm=None, min_samples=None, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40, trim_lfc=0.3, trim_sum=0.05, tmm_method='TMM', log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'
+run_bulk_limma_expression(expression_data, sample_metadata=None, comparisons=None, *, gene_column=None, sample_column='sample_id', groupby='groups_', log_transform=True, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'
+run_bulk_limma_design(expression_data, design, contrasts, *, log_transform=False, log2_fc_cutoff=np.log2(1.5), p_value_cutoff=0.05, p_value_column='fdr', label_log2_fc_up=None, label_log2_fc_down=None) -> 'sctidy_dict'
+```
+
+### `stats/composition_plotting.py`
+
+Source: [stats/composition_plotting.py](../sctidy/stats/composition_plotting.py); package module.
+
+```python
+prepare_cell_type_percentage(metadata, groupby='sample_id', cell_type_column='celltype', *, group_order=None, cell_type_order=None, facet_column=None)
+plot_cell_type_percentage(prepared, *, color_values=None, show_value=True, show_line=True, bar_width=0.6, legend_position='right', title=None)
+```
+
+### `stats/differential_expression.py`
+
+Source: [stats/differential_expression.py](../sctidy/stats/differential_expression.py); package module.
+
+```python
+run_pseudobulk_de(adata, *, source, group, condition, biological_unit, reference, contrast, design_mode='independent', sample_column='sample_id', groupby='group', categorical_covariates=None, numeric_covariates=None, min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
+```
+
+### `stats/expression_comparison.py`
+
+Source: [stats/expression_comparison.py](../sctidy/stats/expression_comparison.py); package module.
+
+```python
+summarize_celltype_state_expression(data, *, source, group_1, group_2, cell_type_column, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
+summarize_state_expression(data, *, source, state_values, state_column, sample_column, expression_scale, normalization_method, size_factor_column, pseudocount, feature_ids=None, max_values=1000000)
+```
+
+### `stats/fgsea_gsea.py`
+
+Source: [stats/fgsea_gsea.py](../sctidy/stats/fgsea_gsea.py); package module.
+
+```python
+fgsea_multilevel(stats, gene_sets, *, sample_size=101, min_gene_set_size=1, max_gene_set_size=None, eps=1e-50, score_type='std', gsea_param=1.0, n_perm_simple=1000, random_seed=1)
+run_fgsea_gsea(ranking, *, gene_sets, term_names=None, exponent=1.0, min_gene_set_size=10, max_gene_set_size=500, eps=1e-10, p_value_cutoff=0.05, p_adjust_method='BH', random_seed=1, enrichit_seed=False, sample_size=101, n_perm_simple=1000, score_type='std', report_na=False)
+```
+
+### `stats/gene_score_correlation.py`
+
+Source: [stats/gene_score_correlation.py](../sctidy/stats/gene_score_correlation.py); package module.
+
+```python
+correlate_gene_scores(cell_scores, *, score_names=('score1', 'score2'), groupby=None, sample_column=None, correlation_method='spearman', facet_column=None)
+calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=('score1', 'score2'), source='X', groupby=None, sample_column=None, correlation_method='spearman', max_rank=1500, facet_column=None)
+```
+
+### `stats/gene_score_correlation_plotting.py`
+
+Source: [stats/gene_score_correlation_plotting.py](../sctidy/stats/gene_score_correlation_plotting.py); package module.
+
+```python
+plot_gene_score_correlation(result, *, sample_level=False, plot_n_columns=None)
+```
+
+### `stats/gsea_plotting.py`
+
+Source: [stats/gsea_plotting.py](../sctidy/stats/gsea_plotting.py); package module.
+
+```python
+prepare_preranked_gsea_curve(ranking, *, gene_sets, gene_set_id, weight=1.0, gsea_result=None, result_format='gseapy')
+plot_preranked_gsea_gene(curve, *, gene_set_id, gene_id=None, gene_label=None, gene_symbol=None, species=DEFAULT_SPECIES, show_pvalue=False, symbol_map=None)
+```
+
+### `stats/gsva_analysis.py`
+
+Source: [stats/gsva_analysis.py](../sctidy/stats/gsva_analysis.py); package module.
+
+```python
+run_gsva(expression, *, gene_sets, kcdf='Gaussian', weight=1.0, mx_diff=True, abs_rnk=False, min_gene_set_size=15, max_gene_set_size=1000, random_seed=42, n_jobs=1, duplicate_genes='error')
+compare_gsva_groups(gsva_scores, sample_metadata, comparisons, *, adjusted_p_value_cutoff=0.05, sample_column='sample_id', groupby='groups_', pathway_column=0)
+compare_score_conditions(scores, *, sample_metadata, condition, biological_unit, reference, contrast, design, descriptive=False, memory_budget_mb=512)
+```
+
+### `stats/milo.py`
+
+Source: [stats/milo.py](../sctidy/stats/milo.py); package module.
+
+```python
+build_milo_nhoods(data: Data, *, neighbors_key, reduction=None, prop=0.1, random_seed=0, key_added='nhoods', overwrite=False, inplace=False) -> Data
+run_milo_da(data, *, sample_column, design, nhoods_key='nhoods', model_contrasts=None, solver='pydeseq2', reml=True, max_iter=50, tol=1e-05)
+annotate_milo_nhoods(data, *, groupby, nhoods_key='nhoods')
+annotate_milo_nhoods_continuous(data, *, value_column, nhoods_key='nhoods')
+```
+
+### `stats/overrepresentation.py`
+
+Source: [stats/overrepresentation.py](../sctidy/stats/overrepresentation.py); package module.
+
+```python
+add_enrichment_gene_symbols(enrichment_table, *, species='human', gene_id_column='genes', gene_symbol_column='gene_symbols') -> pd.DataFrame
+enrich_gene_sets(gene_list, *, gene_sets, background, min_gene_set_size: int=10, max_gene_set_size: int=500) -> pd.DataFrame
+run_overrepresentation_analysis(marker_table, *, pathway_database='kegg', species=DEFAULT_SPECIES, log2_fc_cutoff=0.5849625007211562, adjusted_p_value_cutoff=0.05, top_n=None, ontology='BP', simplify_go=True, simplify_cutoff=0.7, cluster_column='cluster', gene_column='gene_id', adjusted_p_value_column='adjusted_p_value', log2_fc_column='avg_log2_fc', p_value_cutoff=0.05, q_value_cutoff=0.05, min_gene_set_size=10, max_gene_set_size=500, universe_genes=None) -> pd.DataFrame
+```
+
+### `stats/preranked_gsea.py`
+
+Source: [stats/preranked_gsea.py](../sctidy/stats/preranked_gsea.py); package module.
+
+```python
+run_preranked_gsea(ranking, *, gene_sets, min_gene_set_size=15, max_gene_set_size=500, n_permutations=1000, weight=1.0, random_seed=42, n_jobs=1)
+```
+
+### `stats/pseudobulk_design.py`
+
+Source: [stats/pseudobulk_design.py](../sctidy/stats/pseudobulk_design.py); package module.
+
+```python
+build_pseudobulk_design(samples, *, condition, biological_unit, design_mode, categorical_references, numeric_terms=None, interactions=None, subject_reference=None, sample_column='sample_id', groupby='group') -> 'sctidy_dict'
+run_pseudobulk_design_de(adata, *, source, group, condition, biological_unit, design_mode, design, contrast, sample_column='sample_id', groupby='group', min_count=10, min_samples=2, alpha=0.05, max_values=1000000, method='deseq2', robust=False)
+```
+
+### `stats/sample_analysis.py`
+
+Source: [stats/sample_analysis.py](../sctidy/stats/sample_analysis.py); package module.
+
+```python
+summarize_composition(adata, *, sample_column, groupby, samples=None, groups=None, denominator='all', missing='error', format='pandas')
+aggregate_pseudobulk(adata: Data, *, sample_column, groupby, source, samples=None, groups=None, min_cells=1, missing='error') -> Data
+check_sample_design(samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None)
+```
+
+### `stats/sample_density.py`
+
+Source: [stats/sample_density.py](../sctidy/stats/sample_density.py); package module.
+
+```python
+normalize_chi_squared(counts)
+sketch_data(adata, *, source, n_cells=5000, method='LeverageScore', features=None, layer_column=None, random_seed=123)
+sketch_data_by_group(adata, *, source, groupby=None, n_cells=1000, method='Uniform', features=None, layer_column=None, min_cells_per_group=10, random_seed=123)
+quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, top_prop=0.01, min_pct=0.1, min_cells=100)
+run_pls(adata, *, source, response, features=None, n_comps=20, method='plsr')
+project_cell_embeddings(query, reference, *, query_source, reference_source, loadings, n_comps=None)
+find_sm_nn(adata, *, reduction, landmarks, dims=None, k_nn=20, l2_norm=True)
+find_mm_nn(adata, *, reductions, landmarks, dims=None, k_nn=20, knn_range=200, l2_norm=True, fix_wnn_weights=None)
+generate_sample_object(adata: Data, *, neighbors, groupby, k_nn=5, normalization_method='ChiSquared', scale_factor=10000.0, rename_column=None, add_metadata=True, cells=None) -> Data
+prepare_sample_object(adata, *, source, response, variable_features, modality='multi', reduction='pca', n_dims=30, add_hvg=True, groupby_cor_test=None, sketch_training=True, groupby_sketch=None, n_cells_per_group=1000, training_sketch_method='Uniform', n_cells_landmark=2000, landmark_sketch_method='LeverageScore', n_comps=10, k_nn=5, knn_range=200, l2_norm=True, fix_wnn_weights=(0.5, 0.5), training_cells=None, landmark_cells=None)
+```
+
+### `stats/sample_differential_abundance.py`
+
+Source: [stats/sample_differential_abundance.py](../sctidy/stats/sample_differential_abundance.py); package module.
+
+```python
+run_sample_differential_abundance(adata, *, sample_column, groupby, samples, condition, biological_unit, reference, contrast, pair_column=None, categorical_covariates=None, numeric_covariates=None, groups=None, denominator='all', missing='error', alpha=0.05)
+```
+
+### `stats/timecourse_analysis.py`
+
+Source: [stats/timecourse_analysis.py](../sctidy/stats/timecourse_analysis.py); package module.
+
+```python
+run_mfuzz(expression, *, n_clusters, m=None, min_membership=0.6, min_std=0.0, random_seed=123, error=1e-05, max_iter=1000, memory_budget_mb=512)
+calculate_fpc(membership)
+```
+
+### `stats/timecourse_plotting.py`
+
+Source: [stats/timecourse_plotting.py](../sctidy/stats/timecourse_plotting.py); package module.
+
+```python
+plot_mfuzz_clusters(result, *, facet_n_columns=5, colors=('#1ABC9C', '#457B9D', '#FCD581', '#E63946'), line_width=0.5)
+plot_mfuzz_fpc(expression, *, max_cluster_count, m=None, min_std=0.0, random_seed=123)
+```
+
+### `trajectory/_monocle2_ext_common.py`
+
+Source: [trajectory/_monocle2_ext_common.py](../sctidy/trajectory/_monocle2_ext_common.py); private module (internal implementation).
+
+```python
+check_int(value, name, low, high=None)
+check_fraction(value, name, *, allow_one=True)
+check_nonnegative(value, name)
+check_n_jobs(n_jobs)
+parallel_map(function, items, n_jobs)
+check_trajectory(trajectory, *, need=('cells', 'nodes', 'edges', 'trajectory_graph'))
+```
+
+### `trajectory/_monocle3_core.py`
+
+Source: [trajectory/_monocle3_core.py](../sctidy/trajectory/_monocle3_core.py); private module (internal implementation).
+
+```python
+search_nn_matrix(data, query, k, nn_control=None)
+pnorm_over_mat(num, var)
+```
+
+### `trajectory/_monocle3_mnn.py`
+
+Source: [trajectory/_monocle3_mnn.py](../sctidy/trajectory/_monocle3_mnn.py); private module (internal implementation).
+
+```python
+reduced_mnn(x, batch, *, k=20, ndist=3.0, batch_order=None)
+```
+
+### `trajectory/cellrank_analysis.py`
+
+Source: [trajectory/cellrank_analysis.py](../sctidy/trajectory/cellrank_analysis.py); package module.
+
+```python
+run_cellrank_transition(data: Data, *, expression_source='layer:Ms', velocity_source='layer:velocity', neighbors_key='neighbors', backward=False, n_jobs=1, random_seed=42, transition_key='cellrank_transition', overwrite=False, inplace=False) -> Data
+run_cellrank_fate(data: Data, *, terminal_states, transition_key='cellrank_transition', n_jobs=1, overwrite=False, inplace=False) -> Data
+plot_cellrank_result(data)
+```
+
+### `trajectory/ddrtree.py`
+
+Source: [trajectory/ddrtree.py](../sctidy/trajectory/ddrtree.py); package module.
+
+```python
+ddrtree(x, *, dimensions=2, n_centers=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, initial_centers=None, max_memory_bytes=1024 ** 3)
+```
+
+### `trajectory/differential_expression.py`
+
+Source: [trajectory/differential_expression.py](../sctidy/trajectory/differential_expression.py); package module.
+
+```python
+run_trajectory_de(adata, *, trajectory_column, counts_source, data_source, latent_columns=None, cells=None, features=None, log2_fc_cutoff=0.0, quantile_breaks=(1 / 3, 2 / 3), min_pct=0.1, min_count=10, pseudocount=1.0, complete_results=False)
+```
+
+### `trajectory/inputs.py`
+
+Source: [trajectory/inputs.py](../sctidy/trajectory/inputs.py); package module.
+
+```python
+downsample_cells(data, *, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, rng='numpy')
+build_trajectory_input(data, *, source, groupby, min_cells_expressed=20, min_mean_counts=0.1)
+prepare_trajectory_input(data, *, source, groupby, target_cells=None, fraction=None, balance_samples=False, sample_column=None, random_seed=42, min_cells_expressed=20, min_mean_counts=0.1, rng='numpy')
+```
+
+### `trajectory/monocle2_beam.py`
+
+Source: [trajectory/monocle2_beam.py](../sctidy/trajectory/monocle2_beam.py); package module.
+
+```python
+build_monocle2_branch_dataset(trajectory, counts=None, *, size_factors=None, gene_ids=None, cell_ids=None, branch_point=None, branch_states=None, branch_labels=None, progenitor_method='duplicate', stretch=True, count_mode='integer')
+run_monocle2_branch_test(branch_dataset, *, dispersion_function, df=3, grid_points=80, max_iter=100, tol=1e-09)
+identify_monocle2_branch_genes(trajectory, counts=None, *, state_values, dispersion_function, size_factors=None, gene_ids=None, cell_ids=None, branch_point=1, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.01, pseudocount=0.1, group_names=None, count_mode='integer', genes=None, state_column='State', gene_detection_minimum_expression=0.2)
+```
+
+### `trajectory/monocle2_branch_metrics.py`
+
+Source: [trajectory/monocle2_branch_metrics.py](../sctidy/trajectory/monocle2_branch_metrics.py); package module.
+
+```python
+calculate_monocle2_abcs(source, *, n_grid_points=5000, grid=None, mode='observed', branches=None, dispersion_function=None)
+calculate_monocle2_ilrs(source, *, n_grid_points=100, grid=None, limit=3.0, mode='observed', branches=None, output_type='all', ancestor_anchor=None, dispersion_function=None)
+detect_monocle2_bifurcation_points(ilrs, *, threshold=0.1, detect_all=True, return_cross_point=True, ancestor_anchor=None)
+```
+
+### `trajectory/monocle2_clustering.py`
+
+Source: [trajectory/monocle2_clustering.py](../sctidy/trajectory/monocle2_clustering.py); package module.
+
+```python
+prepare_monocle2_knn_graph(embedding, metadata=None, *, cell_ids=None, k=50, weight=False, neighbors=None, max_memory_bytes=1024 ** 3)
+cluster_monocle2_cells(embedding=None, metadata=None, *, method='leiden', cell_ids=None, k=50, weight=False, louvain_iter=1, resolution=0.1, random_seed=0, explicit_cluster=False, principal_result=None, counts=None, ordering_genes=None, n_clusters=None, max_memory_bytes=1024 ** 3, ddrtree_options=None, graph_result=None)
+```
+
+### `trajectory/monocle2_differential.py`
+
+Source: [trajectory/monocle2_differential.py](../sctidy/trajectory/monocle2_differential.py); package module.
+
+```python
+run_monocle2_differential_gene_test(counts, metadata, *, cell_type_column='celltype', size_factors, dispersion_function, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
+compare_monocle2_groups(counts, metadata, *, group_1, group_2, size_factors, dispersion_function, cell_type_column='celltype', state_column='State', group_1_name=None, group_2_name=None, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.05, pseudocount=0.1, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
+compare_monocle2_states(counts, metadata, *, state_values, size_factors, dispersion_function, genes=None, state_column='State', fold_change_cutoff=1.5, gene_detection_minimum_expression=0.2, adjusted_p_value_cutoff=0.01, group_1_name=None, group_2_name=None, pseudocount=0.1, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer')
+add_monocle2_custom_group(data, state_to_group, *, output_column='custom_group', default_group_label=None, state_column='State', overwrite=True, inplace=False)
+select_monocle2_ordering_genes(prepared, *, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, relative_expression=True, count_mode='integer')
+```
+
+### `trajectory/monocle2_ext_anndata.py`
+
+Source: [trajectory/monocle2_ext_anndata.py](../sctidy/trajectory/monocle2_ext_anndata.py); package module.
+
+```python
+add_monocle2_trajectory_to_anndata(data: Data, trajectory, *, key_added='monocle2', stability=None, inplace=False) -> Data
+```
+
+### `trajectory/monocle2_ext_beam.py`
+
+Source: [trajectory/monocle2_ext_beam.py](../sctidy/trajectory/monocle2_ext_beam.py); package module.
+
+```python
+run_monocle2_beam_all_branch_points(trajectory, counts=None, *, dispersion_function, branch_points=None, size_factors=None, gene_ids=None, cell_ids=None, progenitor_method='duplicate', stretch=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09, n_jobs=1)
+```
+
+### `trajectory/monocle2_ext_qc.py`
+
+Source: [trajectory/monocle2_ext_qc.py](../sctidy/trajectory/monocle2_ext_qc.py); package module.
+
+```python
+diagnose_monocle2_trajectory(trajectory, *, stability=None, gene_tests=None, n_neighbors=15, min_state_cells=10, projection_error_mad_multiplier=3.0, min_neighbor_state_agreement=0.7, max_local_pseudotime_deviation=0.1, min_stability_spearman=0.8, min_stability_same_topology=0.8)
+```
+
+### `trajectory/monocle2_ext_sample.py`
+
+Source: [trajectory/monocle2_ext_sample.py](../sctidy/trajectory/monocle2_ext_sample.py); package module.
+
+```python
+run_monocle2_sample_pseudotime_test(trajectory, counts, metadata, *, sample_column, condition_column=None, states=None, gene_ids=None, cell_ids=None, n_bins=5, min_cells_per_unit=10, min_units_per_sample=2, spline_df=3, min_count=10, min_total_count=15, large_n=10, min_prop=0.7, max_n_samples=40)
+```
+
+### `trajectory/monocle2_ext_stability.py`
+
+Source: [trajectory/monocle2_ext_stability.py](../sctidy/trajectory/monocle2_ext_stability.py); package module.
+
+```python
+assess_monocle2_trajectory_stability(counts, metadata, reference, *, gene_ids=None, cell_ids=None, n_resamples=20, cell_fraction=0.8, gene_fraction=1.0, vary_ddrtree_seed=True, random_seed=0, trajectory_kwargs=None, max_pseudotime_iqr=0.1, min_state_agreement=0.8, min_inclusions=5, n_jobs=1)
+```
+
+### `trajectory/monocle2_heatmap.py`
+
+Source: [trajectory/monocle2_heatmap.py](../sctidy/trajectory/monocle2_heatmap.py); package module.
+
+```python
+prepare_monocle2_pseudotime_heatmap(source, metadata=None, *, genes, size_factors=None, dispersion_function=None, gene_ids=None, cell_ids=None, n_grid_points=100, grid=None, df=3, relative_expression=True, count_mode='integer', pseudocount=1.0, scale_min=-3.0, scale_max=3.0, cluster_rows=True, n_clusters=6, hclust_method='ward', symbols=None)
+prepare_monocle2_branched_heatmap(source, *, genes, dispersion_function=None, n_grid_points=100, grid=None, mode='observed', branches=None, ancestor_anchor=None, pseudocount=1.0, scale_min=-3.0, scale_max=3.0, cluster_rows=True, n_clusters=6, hclust_method='ward', symbols=None)
+plot_monocle2_heatmap(prepared, *, show_gene_names=True)
+```
+
+### `trajectory/monocle2_ica_ordering.py`
+
+Source: [trajectory/monocle2_ica_ordering.py](../sctidy/trajectory/monocle2_ica_ordering.py); package module.
+
+```python
+order_monocle2_ica_cells(embedding, metadata=None, *, n_paths=1, root_cell=None, root_state=None, previous=None, reverse=False, max_permutations=100000, max_nodes=2000, max_memory_bytes=1024 ** 3)
+```
+
+### `trajectory/monocle2_models.py`
+
+Source: [trajectory/monocle2_models.py](../sctidy/trajectory/monocle2_models.py); package module.
+
+```python
+fit_monocle2_models(expression, metadata, formula='~ ns(Pseudotime, df=3)', *, family='nb_fixed', size=None, dispersion_function=None, size_factors=None, relative_expression=True, trials=None, censor_limit=None, gene_ids=None, cell_ids=None, allow_extrapolation=False, max_iter=200, tol=1e-09, max_dense_bytes=256 * 1024 ** 2)
+predict_monocle2_models(result, newdata=None, *, response_type='response', max_dense_bytes=None)
+run_monocle2_model_tests(expression, metadata, full_formula, reduced_formula, *, return_detail=False, fdr_cutoff=None, **kwargs)
+```
+
+### `trajectory/monocle2_plotting.py`
+
+Source: [trajectory/monocle2_plotting.py](../sctidy/trajectory/monocle2_plotting.py); package module.
+
+```python
+plot_monocle2_gene_trends(expression, cell_metadata, feature_metadata, gene_ids, state_values, *, color_column='State', trend_mode='overall', free_y_scale=True, point_size=1.2, point_alpha=0.8, smooth_method='loess', gam_k=10, line_width=1.3, show_curve_outline=True, show_point_legend=True, point_colors=None, line_colors=None, overall_curve_color='red', cell_id_column='cell_id', pseudotime_column='Pseudotime', state_column='State', gene_name_column='gene_short_name', gam_weight_column=None, facet_column=None)
+```
+
+### `trajectory/monocle2_preprocessing.py`
+
+Source: [trajectory/monocle2_preprocessing.py](../sctidy/trajectory/monocle2_preprocessing.py); package module.
+
+```python
+calculate_monocle2_n_centers(n_cells)
+select_monocle2_hvgs(feature_stats, *, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, relax_if_fewer_than=None)
+prepare_monocle2(counts, metadata, *, ordering_genes, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, max_memory_bytes=1024 ** 3)
+```
+
+### `trajectory/monocle2_reduction.py`
+
+Source: [trajectory/monocle2_reduction.py](../sctidy/trajectory/monocle2_reduction.py); package module.
+
+```python
+variance_stabilize_monocle2_expression(expression, *, asympt_disp, extra_pois, size_factors=None, expression_matrix=False, round_vals=True, genes=None, gene_ids=None, cell_ids=None, max_memory_bytes=1024 ** 3)
+prepare_monocle2_expression(expression, metadata, *, size_factors=None, normalization_method='log', asympt_disp=None, extra_pois=None, relative_expression=True, pseudo_expression=1.0, residual_formula=None, scaling=True, round_vals=False, genes=None, gene_ids=None, cell_ids=None, max_memory_bytes=1024 ** 3)
+reduce_monocle2_dimension(prepared, *, method='ICA', n_components=2, random_seed=42, n_dims=50, algorithm='parallel', fun='logcosh', alpha=1.0, row_norm=True, max_iter=200, tol=0.0001, perplexity=30.0, tsne_init='random', learning_rate=200.0, early_exaggeration=12.0, max_memory_bytes=1024 ** 3)
+```
+
+### `trajectory/monocle2_smooth.py`
+
+Source: [trajectory/monocle2_smooth.py](../sctidy/trajectory/monocle2_smooth.py); package module.
+
+```python
+fit_monocle2_fixed_size_nb_glm(design, response, size, *, max_iter=100, tol=1e-09)
+run_monocle2_design_test(counts, metadata, *, condition_column, size_factors, dispersion_function, test='condition', batch_column=None, numeric_covariates=(), pseudotime_column='Pseudotime', df=3, gene_ids=None, cell_ids=None, relative_expression=True, count_mode='integer', max_iter=100, tol=1e-09, max_memory_bytes=512 * 1024 ** 2)
+fit_monocle2_gene_trends(counts, metadata, *, size_factors, dispersion_function, gene_ids=None, cell_ids=None, pseudotime_column='Pseudotime', relative_expression=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09)
+compare_monocle2_smooth_groups(counts, metadata, *, groupby, size_factors, dispersion_function, test='overall', gene_ids=None, cell_ids=None, pseudotime_column='Pseudotime', relative_expression=True, count_mode='integer', df=3, grid_points=80, max_iter=100, tol=1e-09)
+```
+
+Class (not a top-level function): `NaturalSplineBasis`
+
+```text
+{
+  "kind": "class",
+  "constructor": "self, x, df=3",
+  "methods": {
+    "transform": "self, x",
+    "parameters": "self"
+  },
+  "props": []
+}
+```
+
+### `trajectory/monocle2_trajectory.py`
+
+Source: [trajectory/monocle2_trajectory.py](../sctidy/trajectory/monocle2_trajectory.py); package module.
+
+```python
+fit_monocle2_trajectory(counts, metadata, *, ordering_genes=None, gene_ids=None, cell_ids=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, cell_type_column='celltype', mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
+run_monocle2_trajectory(data, *, source, cell_type_column='celltype', target_cells=None, fraction=None, balance_samples=False, sample_column=None, rng='numpy', min_cells_expressed=20, min_mean_counts=0.1, ordering_genes=None, min_expression=0.1, min_cells=10, lower_detection_limit=0.5, dispersion_min_cells=1, remove_outliers=True, count_mode='integer', relative_expression=True, pseudo_expression=1.0, scaling=True, dimensions=2, n_principal_points=None, max_iter=20, sigma=0.001, lambda_value=None, gamma=10.0, tol=0.001, random_seed=42, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3, mean_expression_cutoff=0.1, dispersion_threshold_multiplier=1.0, max_variable_genes_for_de_test=2000, adjusted_p_value_cutoff=0.05, normalization_method='log', residual_formula=None, asympt_disp=None, extra_pois=None)
+order_monocle2_cells(ddrtree_result, metadata, *, cell_ids=None, root_cell=None, root_state=None, reverse=False, max_memory_bytes=1024 ** 3)
+```
+
+### `trajectory/monocle2_volcano_plotting.py`
+
+Source: [trajectory/monocle2_volcano_plotting.py](../sctidy/trajectory/monocle2_volcano_plotting.py); package module.
+
+```python
+prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_name, *, highlighted_genes=None, fold_change_cutoff=1.5, adjusted_p_value_cutoff=0.01, facet_column=None)
+plot_monocle2_branch_volcano(table)
+```
+
+### `trajectory/monocle3_alignment.py`
+
+Source: [trajectory/monocle3_alignment.py](../sctidy/trajectory/monocle3_alignment.py); package module.
+
+```python
+align_monocle3_cds(data: Data, *, reduction, alignment_group=None, alignment_k=20, residual_model_formula_str=None, batch_order=None, output_key='X_monocle3_aligned', result_key='monocle3_alignment', inplace=False) -> Data
+```
+
+### `trajectory/monocle3_clustering.py`
+
+Source: [trajectory/monocle3_clustering.py](../sctidy/trajectory/monocle3_clustering.py); package module.
+
+```python
+compute_monocle3_partitions(graph, membership, *, adjusted_p_value_cutoff=0.05)
+cluster_monocle3_cells(data: Data, *, reduction, k=20, cluster_method='leiden', n_iter=2, resolution=None, partition_adjusted_p_value_cutoff=0.05, weight=False, metric='euclidean', random_seed=42, cluster_column='monocle3_clusters', partition_column='monocle3_partitions', result_key='monocle3_clustering', max_memory_bytes=1024 ** 3, inplace=False) -> Data
+```
+
+### `trajectory/monocle3_gene_modules.py`
+
+Source: [trajectory/monocle3_gene_modules.py](../sctidy/trajectory/monocle3_gene_modules.py); package module.
+
+```python
+find_monocle3_gene_modules(data, *, preprocessing_key='monocle3_preprocessing', k=20, umap_n_neighbors=15, umap_metric='cosine', umap_min_dist=0.1, resolution=None, leiden_iter=1, partition_adjusted_p_value_cutoff=0.05, random_seed=2016, inplace=False, result_key='monocle3_gene_modules')
+aggregate_monocle3_gene_expression(data, gene_groups, cell_groups, *, source, size_factor_column='monocle3_size_factor', normalization_method='log', pseudocount=1.0, gene_agg_fun='sum', cell_agg_fun='mean', scale_agg_values=True, min_agg_value=-3.0, max_agg_value=3.0, max_dense_bytes=256 * 1024 ** 2)
+```
+
+### `trajectory/monocle3_graph_test.py`
+
+Source: [trajectory/monocle3_graph_test.py](../sctidy/trajectory/monocle3_graph_test.py); package module.
+
+```python
+compute_monocle3_graph_weights(data, *, reduction, neighbor_graph='knn', k=25)
+compute_monocle3_spatial_statistic(values, weights, *, method='Moran_I', alternative='greater')
+run_monocle3_graph_test(data, *, source, reduction, neighbor_graph='knn', k=25, method='Moran_I', alternative='greater', size_factor_column='monocle3_size_factor', expression_transform='log10')
+```
+
+### `trajectory/monocle3_models.py`
+
+Source: [trajectory/monocle3_models.py](../sctidy/trajectory/monocle3_models.py); package module.
+
+```python
+fit_monocle3_models(data, model_formula_str, *, source, expression_family='quasipoisson', size_factor_column='monocle3_size_factor', use_size_factors=None, offset=None, nb_size=None, inflation_formula_str='~ 1', max_iter=300, tol=1e-08)
+get_monocle3_coefficient_table(result)
+evaluate_monocle3_fits(result)
+compare_monocle3_models(full, reduced)
+predict_monocle3_models(result, newdata=None, *, offset=None, response_type='response')
+```
+
+### `trajectory/monocle3_preprocessing.py`
+
+Source: [trajectory/monocle3_preprocessing.py](../sctidy/trajectory/monocle3_preprocessing.py); package module.
+
+```python
+preprocess_monocle3_cds(data: Data, *, source, method='PCA', n_dims=50, normalization_method='log', use_genes=None, scaling=True, random_seed=2016, output_key=None, size_factor_column='monocle3_size_factor', result_key='monocle3_preprocessing', inplace=False) -> Data
+reduce_monocle3_dimension(data: Data, *, reduction, output_key='X_monocle3_umap', result_key='monocle3_umap', n_neighbors=15, min_dist=0.1, metric='cosine', n_dims=2, random_seed=2016, inplace=False) -> Data
+```
+
+### `trajectory/monocle3_trajectory.py`
+
+Source: [trajectory/monocle3_trajectory.py](../sctidy/trajectory/monocle3_trajectory.py); package module.
+
+```python
+fit_monocle3_simpleppt(embedding, initial_centers, *, max_iter=100, tolerance=1e-05, gamma=0.5, sigma=0.01)
+map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True, inplace=False)
+learn_monocle3_graph(data, *, reduction=None, partitions=None, clusters=None, n_centers=None, random_seed=2016, max_iter=10, tolerance=1e-05, gamma=0.5, sigma=0.01, close_loop=True, prune_graph=True, minimal_branch_len=10, euclidean_distance_ratio=1.0, geodesic_distance_ratio=1 / 3, adjusted_p_value_cutoff=0.05, nn_k=25, orthogonal_proj_tip=False, inplace=False, overwrite=False) -> Any
+order_monocle3_cells(data, *, root_cells=None, root_pr_nodes=None, inplace=False, overwrite=False) -> Any
+run_monocle3_trajectory(data, *, source, cell_type_column='celltype', root_cell_type_label=None, root_cell_ids=None, umap_coordinates_file=None, n_dims=50, n_centers=None, n_neighbors=15, k=20, resolution=0.001, graph_test_k=25, adjusted_p_value_cutoff=0.05, add_pseudotime=True, random_seed=42, inplace=False, overwrite=False)
+plot_monocle3_graph(graph, ordering=None)
+```
+
+### `trajectory/monocle_trajectory_plotting.py`
+
+Source: [trajectory/monocle_trajectory_plotting.py](../sctidy/trajectory/monocle_trajectory_plotting.py); package module.
+
+```python
+prepare_monocle_trajectory(coordinates, metadata=None, *, nodes=None, edges=None, root_nodes=None)
+plot_monocle2_trajectory(prepared, color_column, *, color_order=None, color_values=None, facet_column=None, facet_order=None, point_order=None, facet_by_color_column=True)
+plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=None, facet_n_columns=2, color_order=None, color_values=None, reduction_method='UMAP', point_size=0.8, show_trajectory_graph=None, trajectory_graph_color='grey40', trajectory_graph_segment_size=0.8, label_cell_groups=False, label_leaves=False, label_branch_points=False, label_principal_points=False, graph_label_size=2, cluster_column=None)
+plot_monocle_trajectory(prepared, *, method='monocle2', color_column='celltype', **kwargs)
+```
+
+### `trajectory/paga.py`
+
+Source: [trajectory/paga.py](../sctidy/trajectory/paga.py); package module.
+
+```python
+run_paga(data: Data, *, groupby, neighbors_key, key_added='trajectory_paga', inplace=False) -> Data
+run_dpt(data: Data, *, root_cell, neighbors_key, n_components=10, n_dcs=10, random_seed=42, key_added='trajectory_dpt', inplace=False) -> Data
+```
+
+### `trajectory/pseudotime_composition.py`
+
+Source: [trajectory/pseudotime_composition.py](../sctidy/trajectory/pseudotime_composition.py); package module.
+
+```python
+select_pseudotime_composition_bins(data, *, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_candidates=None, max_bins=40, auto_merge=True, group_order=None)
+compare_pseudotime_composition_bin_sensitivity(data, *, pseudotime_column, groupby, sample_column=None, bin_candidates=None, min_cells_values=(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40), max_bins=40, auto_merge=True, group_order=None)
+apply_pseudotime_composition_bins(data, *, binning, pseudotime_column, groupby, sample_column=None, group_order=None)
+```
+
+### `trajectory/pseudotime_composition_plotting.py`
+
+Source: [trajectory/pseudotime_composition_plotting.py](../sctidy/trajectory/pseudotime_composition_plotting.py); package module.
+
+```python
+plot_monocle2_pseudotime_composition_breakpoints(prepared, *, color_column='celltype', pseudotime_column='Pseudotime', max_bins=40, color_order=None, color_values=None, facet_column=None, point_order=None, facet_by_color_column=False, mark_boundary_cells=True, marker_merge_distance=0.03, state_column='State', binning=None, auto_merge=True, bin_candidates=None, min_cells_candidates=None, sample_column=None)
+```
+
+### `trajectory/sample_statistics.py`
+
+Source: [trajectory/sample_statistics.py](../sctidy/trajectory/sample_statistics.py); package module.
+
+```python
+trajectory_sample_statistics(data, metadata=None, *, source, response_scale, pseudotime_column, donor_column, sample_column, features=None, numeric_covariates=(), categorical_covariates=(), branch_column=None, branches=None, group_column=None, group_value=None, spline_df=3, min_donors=6, min_cells=20, min_cells_per_donor=5, exploratory=False, max_dense_bytes=67108864)
+```
+
+### `trajectory/slingshot.py`
+
+Source: [trajectory/slingshot.py](../sctidy/trajectory/slingshot.py); package module.
+
+```python
+run_slingshot(data, *, groupby, reduction, start_cluster=None, end_clusters=None, n_epochs=10, approx_points=None, key_added='slingshot', overwrite=False, inplace=False)
+```
+
+### `trajectory/velocity_analysis.py`
+
+Source: [trajectory/velocity_analysis.py](../sctidy/trajectory/velocity_analysis.py); package module.
+
+```python
+run_velocity(data, *, method='scvelo', n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', velocity_data=None, spliced_source=None, unspliced_source=None, barcode_map=None, cell_policy='exact', gene_policy='exact', add_metrics=True, overwrite=False, inplace=False)
+prepare_velocity_input(data, velocity_data, *, source, spliced_source, unspliced_source, obs_ids=None, feature_ids=None, barcode_map=None, cell_policy='exact', gene_policy='exact', overwrite=False, inplace=False)
+plot_rna_velocity(data, *, color, plot='stream', reduction='umap', smooth=0.8, min_mass=1.0)
+plot_velocity_result(data, *, method, annotation_column, smooth=0.8, min_mass=1.0, time_cmap='coolwarm')
+run_velocity_batch(datasets, *, method='scvelo', annotation_column=None, n_jobs=1, random_seed=42, min_shared_counts=20, n_top_genes=2000, n_pcs=30, n_neighbors=30, dynamical=False, counts_source='layer:counts', add_metrics=True, overwrite=False, output_h5ad=None)
+```
+
+### `trajectory/velocity_loom.py`
+
+Source: [trajectory/velocity_loom.py](../sctidy/trajectory/velocity_loom.py); package module.
+
+```python
+find_loom_paths(data_directory, *, pattern=None)
+add_velocity_layers_from_loom(data, loom_files, *, sample_column='sample_id', gene_attribute='Gene', var_column=None, layers=('spliced', 'unspliced'), min_cell_fraction=0.9, overwrite=False)
+```
+
+### `workflows/ambient_workflow.py`
+
+Source: [workflows/ambient_workflow.py](../sctidy/workflows/ambient_workflow.py); package module.
+
+```python
+remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts', counts_source=False, cluster_column=None, contamination=None, cluster_resolution=0.5, cluster_dims=30, n_variable_features=2000, round_to_int=True, random_seed=42, soup_range=(0, 100), recompute_qc=True, species=DEFAULT_SPECIES, estimate_arguments=None, decontx_arguments=None, overwrite=False)
+```
+
+### `workflows/samples_workflow.py`
+
+Source: [workflows/samples_workflow.py](../sctidy/workflows/samples_workflow.py); package module.
+
+```python
+set_workflow(data: Data, workflow, *, inplace=False) -> Data
+get_workflow(data)
+run_samples_integration(data, *, source, route=None, batch_column='sample_id', mitochondrial_pattern='^MT-', variable_feature_count=2000, exclude_genes=None, run_cell_cycle=False, s_genes=None, g2m_genes=None, regress_variables=None, harmony_lambda=1.0, random_seed=42, max_dense_bytes=20000000000, overwrite=False, inplace=False, **removed)
+run_samples_clustering(data, *, route=None, reduction='pca_harmony', dims=30, resolutions=None, resolution_start=0.1, resolution_end=0.9, resolution_step=0.1, random_seed=42, cluster_prefix=None, default_resolution=None, umap_min_dist=None, n_neighbors=None, spread=None, cluster_method=None, leiden_method=None, overwrite=False, inplace=False)
+rerun_umap(data: Data, *, random_seed=None, umap_key='umap', key_added=None, min_dist=None, spread=None, overwrite=False, inplace=False) -> Data
 ```
 

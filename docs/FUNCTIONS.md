@@ -3347,7 +3347,7 @@ Delegates to `sctidy.qc.flags.flag_sc_qc`.
 | `min_cells` | `3` | Integer >= 1 (MAD only): minimum non-missing values per batch and metric; fewer raises. |
 | `missing` | `'error'` | `'error'` (raise if any selected metric is missing) or `'flag'` (mark the value `missing` and set `qc_missing`). |
 | `review_metrics` | `None` | Subset of the selected metrics whose high outliers are review-only instead of failures. `None` uses the `nCount_*`/`nFeature_*` metrics among them. |
-| `overwrite` | `False` | Python bool. Must be `True` when flag output columns or a `qc_flags` record already exist (existing flag columns are then dropped first). |
+| `overwrite` | `False` | Python bool. Must be `True` when flag output columns or a `qc_flags` record already exist (this run's flag columns and the per-metric columns of the recorded previous run are then dropped first; other `qc_flag_*` columns are kept). |
 | `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
 
 **Returns:** Same type as `data` with the flag columns in `obs` and `uns['sctidy']['qc_flags']` (keys `config`, `thresholds`, `summary`).
@@ -7130,7 +7130,7 @@ Marks each cell's QC status from existing obs metrics without subsetting. For ea
 | `min_cells` | `3` | Integer >= 1 (MAD only): minimum non-missing values per batch and metric; fewer raises. |
 | `missing` | `'error'` | `'error'` (raise if any selected metric is missing) or `'flag'` (mark the value `missing` and set `qc_missing`). |
 | `review_metrics` | `None` | Subset of the selected metrics whose high outliers are review-only instead of failures. `None` uses the `nCount_*`/`nFeature_*` metrics among them. |
-| `overwrite` | `False` | Python bool. Must be `True` when flag output columns or a `qc_flags` record already exist (existing flag columns are then dropped first). |
+| `overwrite` | `False` | Python bool. Must be `True` when flag output columns or a `qc_flags` record already exist (this run's flag columns and the per-metric columns of the recorded previous run are then dropped first; other `qc_flag_*` columns are kept). |
 | `inplace` | `False` | Python bool. `True` writes into the input and returns it. |
 
 **Returns:** Same type as `data` with the flag columns in `obs` and `uns['sctidy']['qc_flags']` (keys `config`, `thresholds`, `summary`).
