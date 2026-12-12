@@ -5,7 +5,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
-from sctidy.single_cell import subset, _writable
+from sctidy.single_cell import subset, _shared_copy, _writable
 from sctidy.sc_subcluster import _detach
 from sctidy.sc_integration import _copy_uns
 from sctidy._species import DEFAULT_SPECIES, resolve_species
@@ -142,7 +142,7 @@ def _renamed(data, new_names):
     from sctidy.sc_tidy_object import sctidy_object
     wrapped = isinstance(data, sctidy_object)
     a = data.adata if wrapped else data
-    out = a.copy()
+    out = _shared_copy(a)               # matrices shared read-only
     out.obs_names = pd.Index(new_names, dtype=object)
     return sctidy_object(out) if wrapped else out
 

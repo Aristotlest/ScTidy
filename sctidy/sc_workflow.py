@@ -25,7 +25,7 @@ import pandas as pd
 from sctidy import _workflow
 from sctidy._threads import single_threaded
 from sctidy.sc_integration import _copy_uns, _mapping
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _writable
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, _writable
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 from sctidy._boundary import sctidy_io
 from sctidy._typing import Data
@@ -229,7 +229,7 @@ def set_workflow(data: Data, workflow, *, inplace=False) -> Data:
     if inplace:
         _set_workflow_on(adata, workflow)
         return data
-    target = adata.copy()
+    target = _shared_copy(adata)        # writes uns only; matrices shared read-only
     _set_workflow_on(target, workflow)
     return sctidy_object(target, validate=False) if wrapped else target
 

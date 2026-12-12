@@ -2400,6 +2400,9 @@
       ],
       "sc_tidy_object": [
         "sctidy_object"
+      ],
+      "single_cell": [
+        "_shared_copy"
       ]
     },
     "top_level_functions": {
@@ -7374,6 +7377,7 @@
       ],
       "single_cell": [
         "_ids",
+        "_shared_copy",
         "_writable",
         "subset"
       ]
@@ -8006,6 +8010,7 @@
       "_names",
       "_summary_rows",
       "_temporary_refs",
+      "_metadata_copy",
       "_external_caller",
       "_forwarded"
     ],
@@ -8252,6 +8257,7 @@
       ],
       "single_cell": [
         "_copy_metadata",
+        "_shared_copy",
         "_validate",
         "get_embedding",
         "get_expression",
@@ -8480,6 +8486,7 @@
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
+        "_shared_copy",
         "_writable"
       ]
     },

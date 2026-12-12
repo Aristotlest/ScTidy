@@ -3,7 +3,7 @@ import sys
 from copy import deepcopy
 import anndata as ad
 import pandas as pd
-from sctidy.single_cell import _copy_metadata, _validate, get_embedding, get_expression
+from sctidy.single_cell import _copy_metadata, _shared_copy, _validate, get_embedding, get_expression
 from sctidy._species import DEFAULT_SPECIES
 from sctidy._threads import single_threaded
 from sctidy import _native
@@ -1342,7 +1342,7 @@ class sctidy_object:
         isord=ordered if ordered is not None else (s.cat.ordered if isinstance(s.dtype,pd.CategoricalDtype) else False)
         result=pd.Series(pd.Categorical(s,categories=cats,ordered=isord),index=s.index,name=s.name)
         if result.isna().sum() > s.isna().sum(): raise ValueError('identity levels would discard observed labels')
-        target = self if inplace else sctidy_object(self._adata, copy=True)
+        target = self if inplace else _metadata_copy(self._adata)   # matrices shared read-only
         r = _record(target._adata)
         if not r:
             r = {'schema_version':'1.0', 'sources':{}, 'reductions':{}, 'defaults':{}}
@@ -1421,7 +1421,7 @@ class sctidy_object:
         if not exists: raise ValueError(f'source {source!r} has no physical matrix')
         r=_record(self._adata); sources=_mapping(r,'sources'); _mapping(r,'defaults')
         if source in sources and not isinstance(sources[source],dict): raise ValueError(f'invalid source registration for {source!r}')
-        target = self if inplace else sctidy_object(self._adata, copy=True)
+        target = self if inplace else _metadata_copy(self._adata)   # matrices shared read-only
         q = _record(target._adata)
         if not q:
             q = {'schema_version':'1.0', 'sources':{}, 'reductions':{}, 'defaults':{}}
@@ -7252,6 +7252,15 @@ def _temporary_refs():
 
 
 _TEMPORARY_REFS = _temporary_refs()
+
+
+def _metadata_copy(adata):
+    """New object for a step that writes only metadata and uns: the matrices of ``adata`` are
+    shared read-only (``single_cell._shared_copy``), and obs and var object cells are detached
+    as with ``sctidy_object(adata, copy=True)``."""
+    result = _shared_copy(adata)
+    result.obs = _copy_metadata(result.obs); result.var = _copy_metadata(result.var)
+    return sctidy_object(result)
 
 
 def _external_caller():

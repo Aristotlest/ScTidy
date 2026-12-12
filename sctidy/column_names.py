@@ -570,7 +570,8 @@ def standardize_column_names(data: Data, *, default_assay=None) -> Data:
     adata = data.adata if wrapped else data
     if not isinstance(adata, ad.AnnData):
         raise TypeError('data must be an AnnData, sctidy_object or pandas DataFrame')
-    out = adata.copy()
+    from sctidy.single_cell import _shared_copy
+    out = _shared_copy(adata)           # renames obs/var/uns only; matrices shared read-only
     _warn({None: _standardize_adata(out, default_assay)})
     return sctidy_object(out) if wrapped else out
 

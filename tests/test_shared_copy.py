@@ -283,3 +283,44 @@ def test_large_uns_arrays_are_shared_read_only_and_released_on_exposure():
     assert hires.flags.writeable
     hires[0, 0, 0] = 7.0
     assert inner._adata.uns['spatial']['lib']['images']['hires'][0, 0, 0] == 0.0
+
+
+def _barcoded():
+    a = _adata()
+    a.obs_names = [f'S1_AAAC-{i}' for i in range(a.n_obs)]
+    a.obs['seurat_clusters'] = (np.arange(a.n_obs) % 2).astype(str)
+    a.obs['cells'] = [[i] for i in range(a.n_obs)]          # object cells
+    return a
+
+
+@pytest.mark.parametrize('name, step', [
+    ('set_idents', lambda o: o.set_idents('s')),
+    ('set_default_source', lambda o: o.set_default_source('layer:counts')),
+    ('set_workflow', lambda o: __import__('sctidy.sc_workflow', fromlist=['x']).set_workflow(
+        o, 'seurat_default')),
+    ('standardize_column_names', lambda o: __import__(
+        'sctidy.column_names', fromlist=['x']).standardize_column_names(o)),
+    ('rename_cells_to_barcode', lambda o: __import__(
+        'sctidy.sc_sample_split', fromlist=['x']).rename_cells_to_barcode(o)),
+])
+def test_metadata_steps_share_matrices(name, step):
+    from sctidy.history import get_history
+    obj = sctidy_object(_barcoded())         # not held by this test: its matrices may be shared
+    a = obj._adata
+    before = a.copy()
+    b = step(obj)
+    _assert_shared(b, a)
+    assert list(a.obs.columns) == list(before.obs.columns) and a.obs_names.equals(before.obs_names)
+    assert b._adata.obs['cells'].iloc[0] == [0]
+    if name.startswith('set_'):              # recorded steps
+        assert get_history(b)['function'].iloc[-1].endswith(name)
+    if name in ('set_idents', 'set_default_source'):    # object cells detached as with copy=True
+        assert b._adata.obs['cells'].iloc[0] is not a.obs['cells'].iloc[0]
+    # A write through the result's .adata (user code) unshares the slot and leaves the input.
+    b.adata.X.data[0] = -1.0
+    assert a.X.data[0] == before.X.data[0]
+    # A user-held input is never aliased.
+    held = _barcoded()
+    c = step(sctidy_object(held))
+    for slot, theirs in _matrices(held):
+        assert not np.shares_memory(dict(_matrices(c._adata))[slot], theirs), (name, slot)
