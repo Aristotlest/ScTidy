@@ -132,7 +132,7 @@ input; an existing key needs `overwrite=True`. Nothing is saved.
 
 ## Validation
 
-`tests/test_seurat_integration_r_oracle.py` runs the real `IntegrateLayers` in
+`tests/integration/test_seurat_integration_r_oracle.py` runs the real `IntegrateLayers` in
 R 4.6.2 / Seurat 6.0.1 / SeuratObject 5.4.0 on a fixed-seed synthetic dataset
 (4 batches of 150/125/110/104 cells, 200 features, 40-column PCA). Exact mode is
 forced in R with `trace()`: `irlba`/`EigenGramPCA` replaced by base `svd` in

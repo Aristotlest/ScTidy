@@ -26,7 +26,7 @@ Modifications: the Dask/multiprocessing schedulers are replaced by an ordered lo
 (database, module) that concatenates the non-empty partial tables in the order Dask
 produced; `modules4top_factors` uses an explicit per-group concat instead of
 `groupby.apply`; regulon score/annotation slots, progress output and loom I/O are not
-ported; `masked_rho4pairs` runs serially. Oracle: `tests/test_regulon_native_oracle.py`
+ported; `masked_rho4pairs` runs serially. Oracle: `tests/regulon/test_regulon_native_oracle.py`
 (AUCell, modules, motif enrichment tables and regulons equal to the installed pySCENIC;
 max numeric difference 0).
 

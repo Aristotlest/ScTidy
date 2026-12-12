@@ -46,7 +46,7 @@ stab['summary']; stab['cells'].query('flagged')
 - A single failed run is recorded with its reason and the rest are summarized as usual; if all runs fail an error is raised.
 - Interpretation limit: these values show sensitivity to subsets of cells (and genes). They are not confidence intervals for a "true biological ordering".
 
-On synthetic data (6 resamples, `tests/test_monocle2_ext_stability.py`):
+On synthetic data (6 resamples, `tests/trajectory/test_monocle2_ext_stability.py`):
 - Clean two-bifurcation tree: median Spearman about 0.94, median State ARI about 0.79, 2 branch points recovered in every run.
 - Signal-free noise data: median Spearman about 0.05, median State ARI about 0.20, about 99% of cells flagged.
 
@@ -139,7 +139,7 @@ The Monocle 2 pseudotime test treats each cell as an independent observation. Ce
 - `statistics` has one row per gene: `passed_filter`, `ave_expr`, `f_statistic` (limma `F`), `p_value`, `fdr`, and a shift-invariant effect size. Without a condition it is `trend_range_log2`, the maximum minus the minimum of the fitted log2-CPM trend over the observed pseudotime range; with a condition it is `trend_difference_range_log2_<level>`, the range of the trend difference of that level relative to the reference level. Filtered genes are NaN.
 - `diagnostics['biological_replicates']` is True and records the number of samples, number of units, residual degrees of freedom, `df_prior` and the model assumption.
 
-Synthetic-data calibration (`tests/test_monocle2_ext_sample.py`): 8 samples, staggered along pseudotime, each with its own gene-level offset, and independent biological noise for each unit; 240 null genes and 60 signal genes. Across 5 seeds:
+Synthetic-data calibration (`tests/trajectory/test_monocle2_ext_sample.py`): 8 samples, staggered along pseudotime, each with its own gene-level offset, and independent biological noise for each unit; 240 null genes and 60 signal genes. Across 5 seeds:
 
 | Metric | Result |
 |---|---|

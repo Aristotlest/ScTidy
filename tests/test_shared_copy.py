@@ -128,7 +128,7 @@ def test_main_line_chain_shares_unchanged_slots_and_keeps_the_input():
     o5 = o4.build_neighbors(reduction='pca2', dims=5)
     o6 = o5.find_clusters(resolutions=[0.5])
     o7 = o6.run_seurat_umap(reduction='pca2', dims=5)
-    # Sharing is internal (``_adata``); ``obj.adata`` from user code unshares (tests/test_native_adata.py).
+    # Sharing is internal (``_adata``); ``obj.adata`` from user code unshares (tests/core/test_native_adata.py).
     for step in (o1, o2, o3, o4, o5, o6, o7):
         assert np.shares_memory(step._adata.layers['counts'].data, a.layers['counts'].data)
         assert not step._adata.layers['counts'].data.flags.writeable

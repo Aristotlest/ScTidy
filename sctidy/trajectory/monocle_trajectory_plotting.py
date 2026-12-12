@@ -6,7 +6,7 @@ Edges: source/target node IDs. No arbitrary MST/nearest-neighbor substitute.
 The plot functions reproduce the ggplot objects of
 r_scripts/run_monocle_trajectory.R (monocle ``plot_cell_trajectory`` for
 Monocle2, monocle3 ``plot_cells`` for Monocle3) layer by layer; the R oracle
-tests/test_monocle_trajectory_r_oracle.py compares the built layer data,
+tests/trajectory/test_monocle_trajectory_r_oracle.py compares the built layer data,
 scales, facets and labels. Sizes follow ggplot units: point sizes and line
 widths are passed unchanged, text sizes (mm in ggplot) are converted to points.
 """

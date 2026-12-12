@@ -424,7 +424,7 @@ central configuration framework and does not use external study data.
 Run with the approved interpreter:
 
 ```sh
-python -B -m pytest -q tests/test_spatial_io.py
+python -B -m pytest -q tests/io/test_spatial_io.py
 python -B examples/spatial_platforms.py
 ```
 

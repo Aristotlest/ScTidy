@@ -106,7 +106,7 @@ parity failure from partition 1 is resolved or reclassified by this smoothing te
 
 The public batch integration above supersedes historical nonbatch-only exclusions
 below. Three small synthetic compositions are now tested by the portable
-`tests/test_spatial_sct_combinations.py` (fresh fixtures and installed-version R
+`tests/spatial/test_spatial_sct_combinations.py` (fresh fixtures and installed-version R
 oracles created in `tmp_path`, no pre-exported reference dependencies):
 
 | Composition | Actual controls |
@@ -646,7 +646,7 @@ fused multiply-add per entry (R's BLAS `tcrossprod`) and the C library `exp`.
 
 Every stage is bitwise equal to R 4.6.2 / glmGamPoi 1.26.0 / matrixStats 1.5.0 on the
 validation data (27 `nlminb` cases, 240 synthetic genes, a two-bin 600-gene
-`glm_gp` fit, and all 2,000 Visium step-1 genes; `tests/test_glmgampoi_overdisp_exact.py`).
+`glm_gp` fit, and all 2,000 Visium step-1 genes; `tests/_kernels/test_glmgampoi_overdisp_exact.py`).
 Exactness depends on the C library (`exp`, `log`, `pow`, `lgamma`, `fma`) and the
 BLAS `dgemv` used for the Cox-Reid sums rounding as R's do; this holds on the
 validation machine (glibc, OpenBLAS) and is not claimed for other platforms. The
@@ -655,7 +655,7 @@ not ported; that case raises.
 
 glmGamPoi is not invariant to cell order (sequential sums, Newton and `nlminb`
 stopping rules). On the 16 x 20 synthetic fixture of
-`tests/test_spatial_sct_glmgampoi.py`, R's overdispersions move by up to 1.4e-7
+`tests/spatial/test_spatial_sct_glmgampoi.py`, R's overdispersions move by up to 1.4e-7
 (relative) under a cell permutation; the port reproduces both orders bitwise. Gene
 order within a bin does not change the result. scTidy SCT results therefore depend
 on cell order, as R's do: on that fixture the Pearson residuals of the two orders
@@ -764,7 +764,7 @@ libraries also raise. Multi-layer Seurat ranks VariableFeatures by `table()` and
 median rank, with locale-dependent tie order, so `library_column` may name only a
 single library. Zero-total cells raise (log10(0) in R).
 
-Validation (live R 4.6.2 oracle, `tests/test_sc_sctransform_r_oracle.py`, opt-in):
+Validation (live R 4.6.2 oracle, `tests/pp/test_sc_sctransform_r_oracle.py`, opt-in):
 seven fixed-seed synthetic configurations: ncol < ncells; ncol > ncells; gene
 sampling; `variable.features.n = NULL` with rv.th; exact residual-variance ties;
 sparse input with `return.only.var.genes = FALSE`; and 150 x 800 (beyond the old

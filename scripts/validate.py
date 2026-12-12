@@ -88,7 +88,10 @@ def full_run(command, pattern, test_dir, stages_ok, suite_full):
 def tests(output, pattern, test_dir, require_no_skips):
     test_dir = test_dir.resolve()
     sys.path.insert(0, str(ROOT))
-    suite = unittest.defaultTestLoader.discover(str(test_dir), pattern=pattern)
+    # tests/ is a package: discover from the repository root so modules import as tests.<pkg>.test_x.
+    top = ROOT if (test_dir / '__init__.py').is_file() and test_dir.is_relative_to(ROOT) else None
+    suite = unittest.defaultTestLoader.discover(str(test_dir), pattern=pattern,
+                                                top_level_dir=None if top is None else str(top))
     with (output / 'suite.log').open('w') as stream:
         result = unittest.TextTestRunner(stream=stream, verbosity=2,
                                         resultclass=EvidenceResult).run(suite)

@@ -32,3 +32,7 @@ A module or subpackage whose name starts with an underscore is private (implemen
 `core.tidy_object` and `core.tidy_dict` define the methods of `sctidy_object` and `sctidy_dict`, which forward to the analysis functions in every subpackage. These two modules may import any subpackage, but only inside a method body (lazily); at module level they import nothing above `core`.
 
 Any other upward import means code sits in the wrong subpackage: move it down to the lowest level that all its users can import.
+
+## Tests
+
+Tests mirror the package: the tests of a module in `sctidy/<subpackage>/` live in `tests/<subpackage>/` (for example `tests/qc/test_sc_doublets.py`). Tests that check a contract across the whole package (import levels, naming, public exports, packaging, notebooks) and cross-module regression tests stay in `tests/`. `tests` is a package, so shared helpers and fixtures import absolutely: `from tests import _paths`, `from tests.qc.test_ambient_rna_auto import synthetic`.

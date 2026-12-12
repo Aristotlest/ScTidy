@@ -29,7 +29,7 @@ Software Foundation lists the Artistic License 2.0 as compatible with the GPL; q
 unversioned LGPL permits use under LGPL-3, which is compatible with GPL-3. The
 modules are conveyed as part of scTidy under the terms in the top-level NOTICE.md.
 
-Validation: `tests/test_overrepresentation_oracle.py`,
-`tests/test_regulon_clusterprofiler_oracle.py`, `tests/test_cp_gsea_r_oracle.py`,
-`tests/test_gsea_plotting.py`, and the opt-in live KEGG oracle
-`tests/test_kegg_online_oracle.py`. This notice is not a legal opinion.
+Validation: `tests/stats/test_overrepresentation_oracle.py`,
+`tests/regulon/test_regulon_clusterprofiler_oracle.py`, `tests/stats/test_cp_gsea_r_oracle.py`,
+`tests/stats/test_gsea_plotting.py`, and the opt-in live KEGG oracle
+`tests/stats/test_kegg_online_oracle.py`. This notice is not a legal opinion.

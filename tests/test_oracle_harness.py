@@ -13,8 +13,8 @@ import pandas as pd
 import pytest
 import scipy.sparse as sp
 
-import _oracle
-import conftest
+from tests import _oracle
+from tests import conftest
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
@@ -309,12 +309,12 @@ def test_oracle_report_script_summarises(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------
 @pytest.mark.parametrize('text, uses_r', [
     ('subprocess.run(["Rscript", "-e", "1"])', True),
-    ('import _paths\nR = _paths.RSCRIPT\n', True),
+    ('from tests import _paths\nR = _paths.RSCRIPT\n', True),
     ('src = _paths.r_script("run_gsva.R")\n', True),
-    ('import _oracle\n', True),
-    ('from _oracle import run_r\n', True),
+    ('from tests import _oracle\n', True),
+    ('from tests._oracle import run_r\n', True),
     ('import numpy as np\n# rscript in lower case and _oracle_like names do not count\nx = 1\n', False),
-    ('import _oracle_tools\n', False),
+    ('from tests import _oracle_tools\n', False),
 ])
 def test_marker_detection(tmp_path, text, uses_r):
     path = tmp_path / 'test_module.py'
@@ -324,6 +324,6 @@ def test_marker_detection(tmp_path, text, uses_r):
 
 def test_pilot_and_rscript_constant_modules_are_marked():
     for name in PILOTS + ['test_oracle_harness.py']:
-        assert conftest._module_calls_r(TESTS / name), name
+        assert conftest._module_calls_r(next(TESTS.rglob(name))), name
     # Uses only _paths.RSCRIPT (no literal 'Rscript'); missed before the robust detection.
-    assert 'Rscript' not in (TESTS / 'test_gsva_r_oracle.py').read_text()
+    assert 'Rscript' not in (TESTS / 'stats' / 'test_gsva_r_oracle.py').read_text()

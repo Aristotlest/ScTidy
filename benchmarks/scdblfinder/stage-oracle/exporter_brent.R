@@ -39,7 +39,7 @@ res <- lapply(names(fns), function(nm) {
        evaluations = hx(trace_x))
 })
 # scDblFinder 1.28.0 .optimThreshold on the hand-computed toy table of
-# tests/test_scdblfinder_stable_oracle.py (4 reals then 4 artificials).
+# tests/qc/test_scdblfinder_stable_oracle.py (4 reals then 4 artificials).
 suppressPackageStartupMessages(library(scDblFinder))
 stopifnot(as.character(packageVersion("scDblFinder")) == "1.28.0")
 opt <- get(".optimThreshold", asNamespace("scDblFinder"))

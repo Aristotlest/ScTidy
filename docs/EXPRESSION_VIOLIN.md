@@ -82,7 +82,7 @@ only uses supplied stats. The unified entry runs AnnData tests only if
 
 Plot data and specification follow the unchanged `plot_expression_violin.R`
 (ggplot2 4.0.1) and are checked against `ggplot2::ggplot_build()` in
-`tests/test_expression_violin_r_oracle.py` (13 plot cases, 18 error cases;
+`tests/plotting/test_expression_violin_r_oracle.py` (13 plot cases, 18 error cases;
 strings/order/NA/colours exact, floats rtol 1e-10, densities also absolute
 1e-12 × group max; jitter excluded). Pixels are not compared.
 

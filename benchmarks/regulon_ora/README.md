@@ -6,7 +6,7 @@ enrichit 0.2.7, org.Mm.eg.db/org.Hs.eg.db 3.24.6, GO.db 3.24.0). Synthetic regul
 gene names; no research data. Mode `go` keeps the GO enrichment types of every case and
 runs offline; its output is the committed fixture directory. Mode `kegg` keeps only KEGG
 and lets clusterProfiler download live KEGG data and its YuLab category table; it is run
-by the opt-in online test `tests/test_kegg_online_oracle.py` (`SCTIDY_RUN_NETWORK_TESTS=1`)
+by the opt-in online test `tests/stats/test_kegg_online_oracle.py` (`SCTIDY_RUN_NETWORK_TESTS=1`)
 into a temporary directory. No KEGG data are committed.
 
 ```bash

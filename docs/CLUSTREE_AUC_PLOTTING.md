@@ -79,7 +79,7 @@ plotting entry: the older duplicate `sc_regulon_heatmap.plot_pyscenic_auc_ggplot
   the exact ports in `_r/hclust.py`: all R distances (euclidean, maximum,
   manhattan, canberra, binary, minkowski) and linkages (`ward_d` = R ward.D, `ward` = R ward.D2,
   single, complete, average, mcquitty, median, centroid), with R's leaf order
-  and tie handling (oracle: tests/test_pyscenic_plots_r_oracle.py).
+  and tie handling (oracle: tests/regulon/test_pyscenic_plots_r_oracle.py).
 - `row_cluster_k` defaults to the observed group count and must be within the
   selected regulon count (R messages). Use an explicit k if fewer regulons are
   selected. Clusters are numbered by first occurrence along `hclust$order`.

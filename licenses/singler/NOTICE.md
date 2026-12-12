@@ -5,7 +5,7 @@ They are a native Python port of the single-reference path of the Bioconductor
 package SingleR 2.16.0 (`SingleR`, `trainSingleR`, `classifySingleR`,
 `getClassicMarkers`, `pruneScores`, `getDeltaFromMedian`) and of the C++ header
 libraries that SingleR calls through assorthead 1.8.0. No R runtime is used; R
-is only the test oracle (`tests/test_singler_r_oracle.py`). See docs/SINGLER.md.
+is only the test oracle (`tests/annotation/test_singler_r_oracle.py`). See docs/SINGLER.md.
 
 ## Upstream sources and licences
 

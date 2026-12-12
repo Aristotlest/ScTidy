@@ -78,7 +78,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-import _paths
+from tests import _paths
 
 REPORT_ENV = 'SCTIDY_ORACLE_REPORT'
 CACHE_ENV = 'SCTIDY_ORACLE_CACHE'

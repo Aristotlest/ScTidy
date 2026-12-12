@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-import _paths
+from tests import _paths
 
 
 @pytest.fixture

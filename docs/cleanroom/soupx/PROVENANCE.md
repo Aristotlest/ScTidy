@@ -9,7 +9,7 @@ written from scratch from `../SPEC.md` and `../DECISIONS.md` (decisions override
 | Path / source | How | Purpose |
 |---|---|---|
 | `<cleanroom>/soupx/SPEC.md`, `DECISIONS.md` | full | method specification and decisions |
-| `tests/test_sc_ambient_rna.py`, `tests/test_ambient_rna_auto.py` | full | black-box contract |
+| `tests/qc/test_sc_ambient_rna.py`, `tests/qc/test_ambient_rna_auto.py` | full | black-box contract |
 | `examples/ambient_rna_correction.py`, `examples/ambient_rna_auto.py` | full | black-box contract |
 | `sctidy/__init__.py`, `sctidy/core/_api_utils.py` | full | package conventions (lazy import; so a stub package can be used) |
 | `sctidy/core/tidy_object.py` | grep of `def`/`class`/`adata` lines only | how a ScTidyObject exposes its AnnData (`.adata`) |
@@ -39,7 +39,7 @@ on the baseline legacy env, R 4.4.3 with SoupX 1.6.2). Exported functions only.
 
 1. Contract tests (verbatim copies, sha256 identical to the scTidy originals; only
    `tests/conftest.py` redirects `sctidy.qc.ambient_rna` to this module):
-   `python -B -m pytest -p no:cacheprovider tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py -q`
+   `python -B -m pytest -p no:cacheprovider tests/qc/test_sc_ambient_rna.py tests/qc/test_ambient_rna_auto.py -q`
 2. Examples (unmodified, executed from `examples/` via `tests/run_examples.py`).
 3. Deviation + SPEC §3.3 property tests: `tests/test_deviations_properties.py`.
 4. Black-box oracle: `test_r_blackbox.py` (fixtures `oracle/fixtures.py`, R driver

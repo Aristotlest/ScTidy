@@ -186,23 +186,23 @@ Identical cluster labels in different captures never share observations or prior
 
 ### Deliberate deviations and black-box findings
 
-Each item is asserted by the listed test (`tests/test_ambient_rna_cleanroom.py`
-unless noted; R-backed checks are in `tests/test_ambient_rna_soupx_r_oracle.py`).
+Each item is asserted by the listed test (`tests/qc/test_ambient_rna_cleanroom.py`
+unless noted; R-backed checks are in `tests/qc/test_ambient_rna_soupx_r_oracle.py`).
 Decision numbers refer to [DECISIONS.md](cleanroom/soupx/DECISIONS.md).
 
 | # | Behaviour | SoupX (help/paper/black-box R) | Test |
 |---|---|---|---|
 | 1 | `prior_rho` is the prior **mode** (D8). | The autoEstCont help describes `priorRho` as the mode of the Gamma prior; the paper and vignette describe it as the mean. scTidy follows the help. | `test_prior_is_parametrised_by_mode_not_mean` |
 | 2 | Mode search on `[0, maximum_contamination]`; exact 0 and exact upper boundary are possible (D9). | R reports rho on a 0.001 grid starting at 0.01. | `test_mode_search_has_no_lower_bound_and_boundary_is_exact`; R: `test_rho_grid_and_mode_floor` |
-| 3 | Interval is the equal-tailed interval of the truncated posterior mixture (D9). | R summarises the posterior differently (FWHM-type range); not labelled a CI here. | `tests/test_ambient_rna_auto.py::test_analytical_gamma_poisson`, `::test_equal_weight_mixture_analytic_cdf` |
+| 3 | Interval is the equal-tailed interval of the truncated posterior mixture (D9). | R summarises the posterior differently (FWHM-type range); not labelled a CI here. | `tests/qc/test_ambient_rna_auto.py::test_analytical_gamma_poisson`, `::test_equal_weight_mixture_analytic_cdf` |
 | 4 | tf-idf filter strict `tfidf > tfidf_min` (D10 revised). | Help: "greater than"; black-box R drops a gene whose tf-idf equals `tfidfMin` and keeps it just below. | `test_tfidf_and_quantile_filters_are_strict`; R: `test_tfidf_filter_strict_like_r` |
-| 5 | Soup-quantile filter strict `ambient_prob > quantile`. | The help says "at or above". A direct black-box probe of SoupX 1.6.2 (fixture with soup fractions `.001`×4, `.996`, `0`, so every quantile in `[.2,.8]` equals `.001` exactly) gives "no plausible marker genes" for `soupQuantile` .2, .5, .8 and a fit for .19; scTidy agrees on all settings. This **overrides** the DECISIONS #10 revision (`>=`), which rested on an earlier probe in which the tied gene was also a tf-idf marker of other clusters; the blocking contract test (`soup_quantile=1 -> no_markers`) is therefore unchanged. | `test_tfidf_and_quantile_filters_are_strict`; `tests/test_ambient_rna_auto.py::test_endogenous_poisson_exclusion_and_strict_quantile`; R: `test_soup_quantile_filter_strict_like_r` |
+| 5 | Soup-quantile filter strict `ambient_prob > quantile`. | The help says "at or above". A direct black-box probe of SoupX 1.6.2 (fixture with soup fractions `.001`×4, `.996`, `0`, so every quantile in `[.2,.8]` equals `.001` exactly) gives "no plausible marker genes" for `soupQuantile` .2, .5, .8 and a fit for .19; scTidy agrees on all settings. This **overrides** the DECISIONS #10 revision (`>=`), which rested on an earlier probe in which the tied gene was also a tf-idf marker of other clusters; the blocking contract test (`soup_quantile=1 -> no_markers`) is therefore unchanged. | `test_tfidf_and_quantile_filters_are_strict`; `tests/qc/test_ambient_rna_auto.py::test_endogenous_poisson_exclusion_and_strict_quantile`; R: `test_soup_quantile_filter_strict_like_r` |
 | 6 | `max_markers` caps the quantile-filtered markers by tf-idf rank; the `markers` table is not truncated. | Black-box R: `fit$markersUsed` lists every gene with tf-idf > `tfidfMin`, independent of `maxMarkers` and `soupQuantile` (120 genes on the oracle fixture at every setting, which explains the earlier "120 > maxMarkers=100" observation), while R's rho changes with `maxMarkers`. Capping the filtered set by rank reproduces R's rho within 0.0012 over `maxMarkers` ∈ {5,20,100,1000} × `soupQuantile` ∈ {0,.9}. | `test_max_markers_caps_selection_by_rank_not_the_marker_table`; R: `test_max_markers_rule` |
 | 7 | A marker's own cluster never contributes evidence (D11). | Extra conservative safeguard, not in the help or paper. | `test_own_marker_cluster_excluded` |
 | 8 | `low_support` flags fewer than `LOW_SUPPORT_EVIDENCE = 10` eligible pairs (D6). | Not a SoupX concept. | `test_low_support_constant` |
 | 9 | `round_to_int=True` uses a local `numpy.random.default_rng(random_seed)` in CSR order (D13). | R's random stream is not reproduced; only the distribution is compared (O7). | `test_rounding_uses_local_generator_in_csr_order`; R: `test_o7_rounding` |
 | 10 | `called_cells` are excluded from the ambient pool. | estimateSoup does not exclude them. | `test_called_cells_are_excluded_from_profile_pool` |
-| 11 | Removal that positive-weight genes/cells cannot absorb is reported as `unallocated`, never spread to zero-profile genes. | SoupX's allocation may produce NaN in this edge case. | `test_unsupported_removal_is_unallocated_not_redistributed`, `test_alloc_properties`; `tests/test_sc_ambient_rna.py::test_zero_cells_and_expansion_exhaustion` |
+| 11 | Removal that positive-weight genes/cells cannot absorb is reported as `unallocated`, never spread to zero-profile genes. | SoupX's allocation may produce NaN in this edge case. | `test_unsupported_removal_is_unallocated_not_redistributed`, `test_alloc_properties`; `tests/qc/test_sc_ambient_rna.py::test_zero_cells_and_expansion_exhaustion` |
 
 Interface changes from the earlier (removed) port, following the clean-room
 specification: `raw_unfiltered` has no default and must be `True`;
@@ -322,7 +322,7 @@ corrected = filtered.remove_ambient_rna(raw)  # or a dict / path template 'data/
 corrected.tidy_records('ambient_rna', keys=['rho', 'rho_low', 'rho_high', 'low_support'])
 ```
 
-Synthetic check only (tests/test_sc_ambient_workflow.py, two samples with 6 cell
+Synthetic check only (tests/workflows/test_sc_ambient_workflow.py, two samples with 6 cell
 types and true contamination 0.05 and 0.15): the quick clustering recovers the six
 types, the true value lies inside `[rho_low, rho_high]`, the corrected counts never
 exceed the input counts, and the removed fraction equals `rho`. The point estimate is
@@ -372,7 +372,7 @@ follows (from the author's benchmarking study, as stated there):
 | DecontX | ~90% | Medium-High | Balanced |
 | CellBender | ~90% | Medium | More aggressive |
 
-scTidy checks (`tests/test_decontx_vendor.py`, synthetic data from the upstream
+scTidy checks (`tests/qc/test_decontx_vendor.py`, synthetic data from the upstream
 simulator): the vendored model reproduces the upstream golden per-cell result
 (max difference 4e-16 single-threaded; asserted at the upstream tolerance, max
 2e-3, mean 2e-4), including through `remove_ambient_rna` with the upstream seed,
@@ -390,17 +390,17 @@ their expression, it overestimates: on the six-type data of the SoupX tests
 0.28 without raw droplets and about 0.46 with them, and the overestimate shrinks
 as the markers grow (0.06/0.15 without raw at 40%). With samples of closely related
 cell states, use SoupX, which estimates one fraction per sample from marker genes
-and reports its interval. `tests/test_decontx_vendor.py` checks the distinct-type
+and reports its interval. `tests/qc/test_decontx_vendor.py` checks the distinct-type
 case with raw droplets (mean within 0.03, correlation > 0.95).
 
 ## Validation
 
 Local tests (approved Python, no R):
-`python -B -m pytest tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py tests/test_ambient_rna_cleanroom.py -q`.
+`python -B -m pytest tests/qc/test_sc_ambient_rna.py tests/qc/test_ambient_rna_auto.py tests/qc/test_ambient_rna_cleanroom.py -q`.
 The first two files are the scTidy contract; the third asserts every deviation
 above plus correction and allocation property tests.
 
-Black-box R oracle (opt-in): `tests/test_ambient_rna_soupx_r_oracle.py` runs
+Black-box R oracle (opt-in): `tests/qc/test_ambient_rna_soupx_r_oracle.py` runs
 exported SoupX 1.6.2 functions (`SoupChannel`, `setSoupProfile`,
 `setClusters`, `calculateContaminationFraction`, `autoEstCont`, `adjustCounts`,
 `quickMarkers`) through the driver scripts in `tests/fixtures/soupx_oracle/` on

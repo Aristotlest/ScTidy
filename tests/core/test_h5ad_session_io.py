@@ -1,0 +1,317 @@
+"""h5ad gap filling (sctidy_object/sctidy_dict.write_h5ad, read_h5ad_dict) and session files.
+
+Synthetic data only.
+"""
+import datetime
+import gzip
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import warnings
+from pathlib import Path
+
+import anndata as ad
+import numpy as np
+import pandas as pd
+import pytest
+
+import sctidy as st
+from sctidy.core.tidy_dict import sctidy_dict
+from sctidy.core.tidy_object import sctidy_object
+
+
+def _adata(n=4, prefix='c'):
+    a = ad.AnnData(np.arange(n * 3, dtype=float).reshape(n, 3),
+                   obs=pd.DataFrame({'sample_id': ['s1'] * n}, index=[f'{prefix}{i}' for i in range(n)]),
+                   var=pd.DataFrame(index=['g1', 'g2', 'g3']))
+    a.layers['counts'] = a.X.copy()
+    return a
+
+
+def _obj(**kw):
+    return sctidy_object(_adata(**kw), validate=False)
+
+
+def _write_quiet(target, path, **kw):
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        target.write_h5ad(path, **kw)
+
+
+# --------------------------------------------------------------------------- sctidy_object.write_h5ad
+def test_plain_object_writes_without_warnings_and_round_trips(tmp_path):
+    obj = _obj()
+    obj.uns['note'] = {'a': 1, 'b': [1, 2], 'c': 'x'}
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        obj.write_h5ad(tmp_path / 'o.h5ad')
+    back = st.read_sc_object(tmp_path / 'o.h5ad')
+    assert type(back) is sctidy_object
+    np.testing.assert_array_equal(back.adata.X, obj.adata.X)
+    assert back.uns['note']['a'] == 1 and list(back.uns['note']['b']) == [1, 2]
+
+
+def test_convertible_uns_values_are_written_and_the_object_is_unchanged(tmp_path):
+    obj = _obj()
+    child = _obj(n=2, prefix='k')
+    child.uns['inner'] = (1, 2)
+    values = {
+        'tup': (1, 2), 'ints': {1: 'a', 2: 'b'}, 'with_none': [1, None], 'nested': [[1], {'k': 2}],
+        'series': pd.Series([1.0, 2.0], name='x'), 'date': datetime.date(2026, 12, 8),
+        'stamp': pd.Timestamp('2026-12-08 10:00'), 'path': pathlib.Path('/a/b'), 'set': {'b', 'a'},
+        'qc': sctidy_dict(x=sctidy_dict(y=1)), 'child': child,
+        'table': pd.DataFrame({0: ['x', None], 'flag': [True, None]}),
+    }
+    for key, value in values.items():
+        obj.uns[key] = value
+    before = dict(obj.uns)
+    with pytest.warns(UserWarning, match='converted form') as record:
+        obj.write_h5ad(tmp_path / 'o.h5ad')
+    message = ' '.join(str(w.message) for w in record)
+    assert "uns['tup']: tuple -> list" in message
+    assert all(obj.uns[k] is v for k, v in before.items())          # object untouched
+    assert obj.uns['child'] is child and child.uns['inner'] == (1, 2)
+
+    got = ad.read_h5ad(tmp_path / 'o.h5ad').uns
+    assert list(got['tup']) == [1, 2]
+    assert got['ints'] == {'1': 'a', '2': 'b'}
+    assert set(got['with_none']) == {'0', '1'} and got['with_none']['0'] == 1 and got['with_none']['1'] is None
+    assert list(got['nested']['0']) == [1] and got['nested']['1'] == {'k': 2}
+    assert list(got['series'].columns) == ['x'] and got['series']['x'].tolist() == [1.0, 2.0]
+    assert got['date'] == '2026-12-08' and got['stamp'] == '2026-12-08T10:00:00'
+    assert got['path'] == '/a/b' and list(got['set']) == ['a', 'b']
+    assert got['qc'] == {'x': {'y': 1}}
+    assert isinstance(got['child'], ad.AnnData) and list(got['child'].uns['inner']) == [1, 2]
+    table = got['table']
+    assert list(table.columns) == ['0', 'flag']
+    assert table['0'].tolist()[0] == 'x' and pd.isna(table['0'].tolist()[1])
+    assert str(table['flag'].dtype) == 'boolean' and pd.isna(table['flag'].iloc[1])
+
+
+def test_obs_columns_with_mixed_values_are_written_as_strings(tmp_path):
+    obj = _obj()
+    obj.obs['mixed'] = ['x', 1, None, 'y']
+    obj.obs['when'] = pd.to_datetime(['2020-01-01', None, '2021-01-01', '2022-01-01'])
+    original = obj.obs.copy()
+    with pytest.warns(UserWarning, match=r"obs\['mixed'\]"):
+        obj.write_h5ad(tmp_path / 'o.h5ad')
+    assert obj.obs.equals(original) and obj.obs['mixed'].dtype == object
+    back = ad.read_h5ad(tmp_path / 'o.h5ad').obs
+    assert back['mixed'].tolist()[:2] == ['x', '1'] and pd.isna(back['mixed'].iloc[2])
+    assert back['when'].iloc[0].startswith('2020-01-01') and pd.isna(back['when'].iloc[1])
+
+
+def test_unwritable_values_raise_once_and_leave_no_file(tmp_path):
+    from plotnine import ggplot
+    obj = _obj()
+    obj.uns['qc'] = {'plots': {'scatter': ggplot()}, 'raw': b'x'}
+    target = tmp_path / 'bad.h5ad'
+    with pytest.raises(TypeError) as err:
+        obj.write_h5ad(target)
+    text = str(err.value)
+    assert "uns['qc']['plots']['scatter']: plotnine.ggplot.ggplot" in text
+    assert "uns['qc']['raw']: bytes" in text and 'save_session' in text
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_failed_write_keeps_the_previous_file(tmp_path, monkeypatch):
+    obj = _obj()
+    target = tmp_path / 'o.h5ad'
+    obj.write_h5ad(target)
+    before = target.read_bytes()
+
+    def broken(self, filename, **kwargs):
+        Path(filename).write_bytes(b'partial')
+        raise OSError('disk full')
+    monkeypatch.setattr(ad.AnnData, 'write_h5ad', broken)
+    with pytest.raises(OSError, match='disk full'):
+        obj.write_h5ad(target)
+    assert target.read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == ['o.h5ad']
+
+
+def test_slash_and_colliding_keys_are_reported(tmp_path):
+    obj = _obj()
+    obj.uns['res'] = {'a/b': 1, 1: 'x', '1': 'y'}
+    with pytest.raises(TypeError) as err:
+        obj.write_h5ad(tmp_path / 'o.h5ad')
+    assert 'contains "/"' in str(err.value) and "collide as '1'" in str(err.value)
+
+
+def test_view_is_written_without_becoming_a_copy(tmp_path):
+    base = _adata()
+    base.uns['t'] = (1, 2)
+    view = base[:2]
+    obj = sctidy_object(view, validate=False)
+    _write_quiet(obj, tmp_path / 'v.h5ad')
+    assert obj.adata.is_view
+    back = ad.read_h5ad(tmp_path / 'v.h5ad')
+    assert back.n_obs == 2 and list(back.uns['t']) == [1, 2]
+
+
+# --------------------------------------------------------------------------- sctidy_dict.write_h5ad
+def test_dict_round_trip_keeps_keys_order_and_types(tmp_path):
+    samples = sctidy_dict({'S 2': _obj(prefix='a'), 's/1': _adata(prefix='b'), 'S_2': _obj(prefix='c')})
+    samples['S 2'].uns['t'] = (1, 2)
+    out = tmp_path / 'samples'
+    _write_quiet(samples, out)
+    manifest = json.loads((out / 'sctidy_dict.json').read_text())
+    assert manifest['format'] == 'sctidy-dict-h5ad' and manifest['keys'] == ['S 2', 's/1', 'S_2']
+    assert manifest['files'] == {'S 2': 'S_2.h5ad', 's/1': 's_1.h5ad', 'S_2': 'S_2_2.h5ad'}
+    back = st.read_h5ad_dict(out)
+    assert type(back) is sctidy_dict and list(back) == ['S 2', 's/1', 'S_2']
+    assert all(type(v) is sctidy_object for v in back.values())
+    assert list(back['s/1'].obs_names) == ['b0', 'b1', 'b2', 'b3']
+    assert list(back['S 2'].uns['t']) == [1, 2]
+
+
+def test_dict_refuses_to_overwrite_unless_asked(tmp_path):
+    samples = sctidy_dict(a=_obj())
+    out = tmp_path / 'samples'
+    samples.write_h5ad(out)
+    (out / 'keep.txt').write_text('mine')
+    with pytest.raises(FileExistsError, match='overwrite=True'):
+        samples.write_h5ad(out)
+    sctidy_dict(a=_obj(n=2)).write_h5ad(out, overwrite=True)
+    assert st.read_h5ad_dict(out)['a'].n_obs == 2 and (out / 'keep.txt').read_text() == 'mine'
+
+
+def test_dict_with_other_values_or_unwritable_objects_writes_nothing(tmp_path):
+    with pytest.raises(TypeError, match='save_session'):
+        sctidy_dict(a=_obj(), plots={'x': 1}).write_h5ad(tmp_path / 'd1')
+    with pytest.raises(TypeError, match='keys must be strings'):
+        sctidy_dict({1: _obj()}).write_h5ad(tmp_path / 'd2')
+    bad = _obj()
+    bad.uns['f'] = lambda x: x
+    with pytest.raises(TypeError, match=r"\['b'\]\.uns\['f'\]"):
+        sctidy_dict(a=_obj(), b=bad).write_h5ad(tmp_path / 'd3')
+    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(FileNotFoundError):
+        sctidy_dict(a=_obj()).write_h5ad(tmp_path / 'missing' / 'd4')
+
+
+def test_read_h5ad_dict_rejects_bad_manifests(tmp_path):
+    with pytest.raises(FileNotFoundError, match='read_sc_object'):
+        st.read_h5ad_dict(tmp_path)
+    out = tmp_path / 'd'
+    sctidy_dict(a=_obj()).write_h5ad(out)
+    manifest = json.loads((out / 'sctidy_dict.json').read_text())
+    for files in ({'a': '../a.h5ad'}, {'a': 'b.h5ad'}):
+        (out / 'sctidy_dict.json').write_text(json.dumps({**manifest, 'files': files}))
+        with pytest.raises((ValueError, FileNotFoundError)):
+            st.read_h5ad_dict(out)
+    (out / 'sctidy_dict.json').write_text(json.dumps({**manifest, 'format_version': 99}))
+    with pytest.raises(ValueError, match='update sctidy'):
+        st.read_h5ad_dict(out)
+
+
+# --------------------------------------------------------------------------- save_session / load_session
+def _session_objects():
+    from plotnine import aes, geom_point, ggplot
+    obj = _obj()
+    plot = ggplot(obj.obs.assign(x=range(4)), aes('x', 'x')) + geom_point()
+    return {'obj': obj, 'qc': sctidy_dict(plots=sctidy_dict(scatter=plot), table=obj.obs.copy()),
+            'func': lambda x: x + 1}
+
+
+@pytest.mark.parametrize('compress', [True, False])
+def test_session_round_trip_keeps_types(tmp_path, compress):
+    saved = _session_objects()
+    path = tmp_path / 'analysis.session'
+    st.save_session(saved, path, compress=compress)
+    assert (path.read_bytes()[:2] == b'\x1f\x8b') is compress
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        back = st.load_session(path)
+    assert type(back['obj']) is sctidy_object and type(back['qc']) is sctidy_dict
+    assert type(back['qc']['plots']) is sctidy_dict and back['func'](1) == 2
+    np.testing.assert_array_equal(back['obj'].adata.X, saved['obj'].adata.X)
+    pd.testing.assert_frame_equal(back['qc']['table'], saved['qc']['table'])
+    back['qc']['plots']['scatter'].save(tmp_path / 'p.png', verbose=False)
+    assert (tmp_path / 'p.png').stat().st_size > 0
+
+
+def test_session_loads_in_a_new_process(tmp_path):
+    path = tmp_path / 's.session.gz'
+    st.save_session(_session_objects(), path)
+    code = ('import sys, sctidy as st\n'
+            's = st.load_session(sys.argv[1])\n'
+            "s['qc']['plots']['scatter'].save(sys.argv[2], verbose=False)\n"
+            "print(type(s['obj']).__name__, s['func'](2))")
+    # PYTHONPATH: the new process imports this checkout, not an installed sctidy.
+    env = {**os.environ, 'MPLBACKEND': 'Agg', 'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1',
+           'PYTHONPATH': str(Path(__file__).resolve().parents[2])}
+    done = subprocess.run([sys.executable, '-B', '-c', code, str(path), str(tmp_path / 'p.png')],
+                          capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == ['sctidy_object', '3']
+
+
+def test_session_overwrite_and_path_checks(tmp_path):
+    path = tmp_path / 's.session.gz'
+    st.save_session([1], path)
+    with pytest.raises(FileExistsError, match='overwrite=True'):
+        st.save_session([2], path)
+    assert st.load_session(path) == [1]
+    st.save_session([2], path, overwrite=True)
+    assert st.load_session(path) == [2]
+    with pytest.raises(FileNotFoundError):
+        st.save_session(1, tmp_path / 'no' / 'x.gz')
+    with pytest.raises(IsADirectoryError):
+        st.save_session(1, tmp_path)
+    with pytest.raises(TypeError):
+        st.save_session(1, tmp_path / 'y.gz', overwrite='yes')
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['s.session.gz']
+
+
+def test_session_without_hard_links_still_refuses_to_overwrite(tmp_path, monkeypatch):
+    def no_link(*args):
+        raise PermissionError(1, 'hard links not supported')
+    monkeypatch.setattr(os, 'link', no_link)
+    path = tmp_path / 's.session.gz'
+    st.save_session([1], path)
+    assert st.load_session(path) == [1]
+    with pytest.raises(FileExistsError):
+        st.save_session([2], path)
+    assert st.load_session(path) == [1]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['s.session.gz']
+
+
+def test_session_save_failure_leaves_no_file(tmp_path):
+    import threading
+    path = tmp_path / 's.session.gz'
+    with pytest.raises(Exception):
+        st.save_session({'lock': threading.Lock()}, path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_load_session_rejects_other_files_and_warns_on_version_change(tmp_path):
+    import pickle
+    h5 = tmp_path / 'o.h5ad'
+    _obj().write_h5ad(h5)
+    with pytest.raises(ValueError, match='not a sctidy session'):
+        st.load_session(h5)
+    plain = tmp_path / 'plain.pkl'
+    plain.write_bytes(pickle.dumps({'a': 1}))
+    with pytest.raises(ValueError, match='not a sctidy session'):
+        st.load_session(plain)
+
+    path = tmp_path / 's.session.gz'
+    st.save_session({'a': 1}, path)
+    with gzip.open(path, 'rb') as stream:
+        header = pickle.load(stream)
+        payload = stream.read()
+    header['versions'] = {**header['versions'], 'anndata': '0.0.1'}
+    with gzip.open(path, 'wb') as stream:
+        stream.write(pickle.dumps(header))
+        stream.write(payload)
+    with pytest.warns(UserWarning, match=r'anndata 0\.0\.1 -> '):
+        assert st.load_session(path) == {'a': 1}
+    header['format_version'] = 99
+    with gzip.open(path, 'wb') as stream:
+        stream.write(pickle.dumps(header))
+        stream.write(payload)
+    with pytest.raises(ValueError, match='update sctidy'):
+        st.load_session(path)

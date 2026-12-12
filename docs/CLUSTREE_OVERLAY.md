@@ -98,7 +98,7 @@ R `dims` is one-based; `reduction='umap'` reads `obsm['X_umap']`).
   restyled `theme_classic` (white panel/plot, grey70 axis lines/ticks, plain
   title, legend right).
 
-R oracle: `tests/test_clustree_overlay_r_oracle.py` sources the unchanged
+R oracle: `tests/clustering/test_clustree_overlay_r_oracle.py` sources the unchanged
 script in the legacy R environment (Seurat 5.4.0, clustree 0.5.1, ggplot2 4.0.1, `LC_ALL=C`)
 on fixed-seed synthetic data with a stored embedding. Six cases (default;
 all display options + dims; numeric columns with exponent suffixes; mixed

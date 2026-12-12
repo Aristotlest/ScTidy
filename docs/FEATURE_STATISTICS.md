@@ -20,4 +20,4 @@ Before reading values, slicing or copying the matrix, the function checks that t
 
 The function does not normalize, log-transform, aggregate, save, plot or write back to the object automatically, and adds no facade/pipeline method. The source matrix, metadata, raw and layers are not modified. When cells are the obs, the results describe cell heterogeneity, and `n_observations` **is not the number of biological replicates**. No condition effects are inferred, and no bulk or spatial analysis is done.
 
-Synthetic validation is in `tests/test_feature_statistics.py` and the linearly executed `notebooks/feature_cv_validation.ipynb`; no real data is used.
+Synthetic validation is in `tests/pp/test_feature_statistics.py` and the linearly executed `notebooks/feature_cv_validation.ipynb`; no real data is used.

@@ -27,6 +27,6 @@ ordering and merge semantics; only the pyarrow engine is retained; polars, score
 databases, GMT/YAML I/O and caching are not ported. Numba kernels are kept verbatim except that
 `weighted_auc1d` sums with `sctidy._numba_sum.sequential_sum` instead of `np.sum` (same value
 as a clean `np.sum`, independent of fastmath code compiled earlier in the process).
-Oracle: `tests/test_regulon_native_oracle.py`.
+Oracle: `tests/regulon/test_regulon_native_oracle.py`.
 
 This notice is not a legal opinion.

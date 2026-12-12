@@ -39,7 +39,7 @@ Batch levels are ordered like R factor levels in the C locale: numeric labels
 numerically, all other labels by code point. `random_seed` must be in
 0..2**31-1 for `harmony_r` (R `set.seed` integer range).
 
-Validation (`tests/test_harmony_r_port.py`, fixture from
+Validation (`tests/integration/test_harmony_r_port.py`, fixture from
 `benchmarks/harmony_r/exporter.R`, R 4.6.2 / harmony 2.1.0 / RcppArmadillo
 15.8.0.1): initial k-means centres are bitwise identical; corrected embeddings
 agree to max relative error 1e-5 or better in three configurations (Seurat call,

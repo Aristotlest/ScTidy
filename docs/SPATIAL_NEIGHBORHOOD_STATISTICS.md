@@ -122,6 +122,6 @@ This implementation does not provide spatial causality, random effects, complex 
 
 ## Validation
 
-`tests/test_spatial_neighborhood_statistics.py`: hand-computed path/triangle/disconnected cases, independent direct-loop
+`tests/spatial/test_spatial_neighborhood_statistics.py`: hand-computed path/triangle/disconnected cases, independent direct-loop
 MC tails, an exhaustive triangle, NA/0/unused/strata/graph, sparse budget and reordering, an independent HC3 sandwich/t oracle,
 patient slice duplication, independent/paired/covariates/confounding/undefined, and more.

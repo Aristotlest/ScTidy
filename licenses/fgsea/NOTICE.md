@@ -17,5 +17,5 @@ sources; inner loops use numba. No R runtime is used.
   notice must be retained with the ports.
 
 The clusterProfiler `GSEA` port in the same files (enrichit 0.2.7 multilevel engine)
-is recorded in `licenses/clusterprofiler/`. Validation: `tests/test_fgsea_gsea_oracle.py`
-(fgsea 1.40.0) and `tests/test_cp_gsea_r_oracle.py` (clusterProfiler `GSEA`). This notice is not a legal opinion.
+is recorded in `licenses/clusterprofiler/`. Validation: `tests/stats/test_fgsea_gsea_oracle.py`
+(fgsea 1.40.0) and `tests/stats/test_cp_gsea_r_oracle.py` (clusterProfiler `GSEA`). This notice is not a legal opinion.

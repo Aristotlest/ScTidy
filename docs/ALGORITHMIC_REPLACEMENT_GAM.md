@@ -99,8 +99,8 @@ tests/data/gam_cs_r_reference.json
 Routine tests use these frozen outputs without requiring an R installation. The production-import verification and plotting tests are in:
 
 ```text
-tests/test_gam_cs.py
-tests/test_monocle2_plotting.py
+tests/_r/test_gam_cs.py
+tests/trajectory/test_monocle2_plotting.py
 ```
 
 The recorded focused regression result from the integration run is 43 passed and 10 subtests passed. The example also performs actual plot rendering. Counts are historical scoped evidence, not a guarantee about future versions or a whole-project test result.
@@ -111,7 +111,7 @@ From a source checkout with the plotting requirements and pytest installed:
 
 ```sh
 MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B -m pytest -q \
-  -p no:cacheprovider tests/test_gam_cs.py tests/test_monocle2_plotting.py
+  -p no:cacheprovider tests/_r/test_gam_cs.py tests/trajectory/test_monocle2_plotting.py
 ```
 
 This checks frozen **original R outputs**, basis/input guards, group alignment and real draw/save. It does not generate new R evidence.

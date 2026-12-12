@@ -3,7 +3,7 @@
 Ports the structure of R's distance.c, hclust.f (Murtagh NN-list
 Lance-Williams update with first-minimum tie handling) and hcass2 (merge sign
 convention and leaf ``order``). Validated against R 4.4 in
-tests/test_r_hclust_oracle.py, including tied distances; not a scipy wrapper,
+tests/_r/test_r_hclust_oracle.py, including tied distances; not a scipy wrapper,
 because scipy's linkage/leaves_list order and tie choices differ from R.
 """
 import numpy as np

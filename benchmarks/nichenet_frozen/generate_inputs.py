@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Write the synthetic NicheNet inputs for exporter.R (no real data).
 
-Same inputs as the live oracle tests/test_sc_nichenet_r_oracle.py: the
+Same inputs as the live oracle tests/communication/test_sc_nichenet_r_oracle.py: the
 synthetic expression of tests/_nichenet_data.py (data.mtx genes x cells,
 log1p-normalized, 17 significant digits; genes.txt; obs.csv) and the bundled
 synthetic prior CSVs of tests/fixtures/nichenet (ligand_target_matrix.csv,

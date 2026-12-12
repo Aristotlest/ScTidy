@@ -40,4 +40,4 @@
 
 Not included: copykat, `tl.pca/umap/tsne/leiden`, `pp.neighbors`, plotting, `io` and datasets.
 
-Validation: `tests/test_infercnv_vendor.py` compares every output with the installed infercnvpy 0.6.1 on synthetic data (dense/CSR/CSC, single/multiple/array/mean reference, chunk sizes below the cell count, gene values, `layer`/`raw` sources); synthetic only, not a biological validation.
+Validation: `tests/annotation/test_infercnv_vendor.py` compares every output with the installed infercnvpy 0.6.1 on synthetic data (dense/CSR/CSC, single/multiple/array/mean reference, chunk sizes below the cell count, gene values, `layer`/`raw` sources); synthetic only, not a biological validation.

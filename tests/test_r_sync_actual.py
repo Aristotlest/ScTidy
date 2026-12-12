@@ -60,7 +60,7 @@ def test_manual_original_preserves_na():
 
 
 def test_rctd_metadata_copy_and_collision():
-    from test_spatial_deconvolution import fixture, run
+    from tests.spatial.test_spatial_deconvolution import fixture, run
     r, a = fixture()
     result = run(r, a, return_type='both')
     assert set(result) == {'spatial', 'rctd'}

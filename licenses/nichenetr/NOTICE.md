@@ -47,5 +47,5 @@ Modifications (details in `docs/NICHENET.md`):
   bottom.
 - Additional returned tables (sender/receiver DE, ligand LFC matrix, inputs, provenance).
 
-Oracle: `tests/test_sc_nichenet_r_oracle.py` runs nichenetr 2.2.1.1 with Seurat 6.0.0 on
+Oracle: `tests/communication/test_sc_nichenet_r_oracle.py` runs nichenetr 2.2.1.1 with Seurat 6.0.0 on
 synthetic inputs (opt-in, absolute tolerance 1e-10). This notice is not a legal opinion.

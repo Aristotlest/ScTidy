@@ -4,7 +4,7 @@
 #         (tests/fixtures/ora/fixture).
 # * kegg: KEGG cases, live: clusterProfiler downloads KEGG membership/names from
 #         rest.kegg.jp and its category table from the YuLab server at call time. Used by
-#         the opt-in online test tests/test_kegg_online_oracle.py; also writes the category
+#         the opt-in online test tests/stats/test_kegg_online_oracle.py; also writes the category
 #         table R used (kegg_category.tsv). KEGG data are not committed.
 # Usage (repository root): Rscript --vanilla run_oracle.R <out dir> <R wrapper> <go|kegg>
 args <- commandArgs(trailingOnly=TRUE)

@@ -7,7 +7,7 @@ from sctidy.core import single_cell as s
 from sctidy.pp import scanpy_workflow as w
 from sctidy.pp import dimensionality as d
 from sctidy.clustering import graph_clusters as gc
-from test_scanpy_workflow import fixture
+from tests.pp.test_scanpy_workflow import fixture
 from sctidy.core.tidy_object import sctidy_object
 
 CASES = [

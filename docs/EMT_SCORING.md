@@ -68,7 +68,7 @@ exact is a computation under the null hypothesis of continuous distributions; it
 
 ## Validation and interpretation
 
-`tests/test_emt_scoring.py` uses artificial IDs/values. It covers hand-computed log2 and ddof=1, the shared denominator, no support/constant/0, invariance of input and signature, reordering and rejection paths. The six KS fields are compared directly with SciPy (a wiring oracle, not a proof of an independent p algorithm), and D is checked independently with the empirical CDF. It also tests unequal signature sizes, real non-significant small-sample vectors, artificial statistics for strict .05/priority/positive tie, and **narrow mock warning pass-through** (it does not claim that a real fallback has happened).
+`tests/pp/test_emt_scoring.py` uses artificial IDs/values. It covers hand-computed log2 and ddof=1, the shared denominator, no support/constant/0, invariance of input and signature, reordering and rejection paths. The six KS fields are compared directly with SciPy (a wiring oracle, not a proof of an independent p algorithm), and D is checked independently with the empirical CDF. It also tests unequal signature sizes, real non-significant small-sample vectors, artificial statistics for strict .05/priority/positive tie, and **narrow mock warning pass-through** (it does not claim that a real fallback has happened).
 
 `notebooks/emt_scoring_validation.ipynb` is an executed linear synthetic example. Its signature table contains only algorithm demonstration labels, not a real EMT signature. It includes both functions, how to read support/contributions, and invariance checks. No real data is used and there are no research conclusions.
 

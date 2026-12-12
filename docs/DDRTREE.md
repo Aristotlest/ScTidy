@@ -59,7 +59,7 @@ reconstruction loss. Python deliberately retains the full objective, checks
 `abs(delta)/max(1,abs(previous)) < tol` after a completed update, and rebuilds
 the final tree. Thus iteration/history counts and stopping can legitimately differ.
 
-End-to-end R evidence (2026-11-22, `tests/test_monocle_trajectory_r_oracle.py`):
+End-to-end R evidence (2026-11-22, `tests/trajectory/test_monocle_trajectory_r_oracle.py`):
 on a 90-cell / 160-gene branched synthetic fixture, R `run_monocle_trajectory(
 trajectory_method = "monocle2")` (monocle 2.34.0, DDRTree 0.1.5, K = N) stops after
 3 updates, while the Python default converges after more. With
@@ -125,13 +125,13 @@ Thus completion of this primitive does not establish Monocle2 business equivalen
 
 ## Validation
 
-`tests/test_ddrtree.py` checks the full objective independently, compares the
+`tests/trajectory/test_ddrtree.py` checks the full objective independently, compares the
 optimized solve against a separately constructed dense Schur system, tests
 orthogonality, soft-assignment normalization, input immutability, sparse/dense
 agreement, seed reproducibility, explicit centers, duplicates/zero-weight tree
 edges, invalid inputs and max-iteration status. Synthetic linear and bifurcating
 fixtures check topology (two versus three leaves, zero versus one branch point)
-and linear ordering. `tests/test_ddrtree_reference.py` additionally checks direct
+and linear ordering. `tests/trajectory/test_ddrtree_reference.py` additionally checks direct
 (N+K)-block equations with independently constructed incidence Laplacian,
 large-offset distances/assignments, pre-densification budgets and overrides,
 pathological gamma and KMeans failure diagnostics. Four-arm synthetic fixtures

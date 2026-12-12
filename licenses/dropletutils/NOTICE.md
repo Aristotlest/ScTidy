@@ -46,6 +46,6 @@ The likelihood, +1 correction, zero-hit Limited flag, ambient exclusion from BH,
 and high-total retention (Total >= retain, following source rather than the
 prose's strict 'above') follow the upstream algorithmic contract.
 NumPy draws/RNG and conservative floating tie handling are not bitwise R parity.
-`tests/test_sc_cell_calling_r_oracle.py` compares against DropletUtils 1.26.0 /
+`tests/qc/test_sc_cell_calling_r_oracle.py` compares against DropletUtils 1.26.0 /
 edgeR 4.4.2 on synthetic counts (deterministic quantities rtol 1e-12; Monte Carlo
 p-values within a predeclared binomial bound).

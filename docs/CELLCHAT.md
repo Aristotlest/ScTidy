@@ -81,7 +81,7 @@ nonzero observed scores can have p=0. Resolution is `1/nboot`; zero means no
 exceedances among the sampled permutations, not a true null probability of zero.
 With default n_boot=100 the resolution is 0.01; Monte Carlo uncertainty remains.
 NumPy RNG differs from R, so matching an R seed does **not** reproduce R's
-permutations. The live R oracle (`tests/test_sc_cellchat_r_oracle.py`, CellChat
+permutations. The live R oracle (`tests/communication/test_sc_cellchat_r_oracle.py`, CellChat
 2.2.0) checks probabilities, averages, pathway sums and network summaries at rtol
 1e-12; with R's permutation matrix injected in place of NumPy's generator the
 p-values are identical, and with NumPy's own stream they agree within a predeclared

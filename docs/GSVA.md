@@ -62,7 +62,7 @@ All oracle data are synthetic. R runs in the `SCTIDY_RSCRIPT` environment (R 4.6
   - Poisson kernel, without ties;
   - Gaussian kernel with exact ties (5–6 samples with outliers);
   - Gaussian and Poisson kernels with a constant and an all-zero row (discarded on both sides);
-  - `duplicate_genes='first'` (`tests/test_gsva_r_oracle.py`, `tests/test_gsva_groups_r_oracle.py`).
+  - `duplicate_genes='first'` (`tests/stats/test_gsva_r_oracle.py`, `tests/stats/test_gsva_groups_r_oracle.py`).
 - GSVA 3.0.0 rewrote the R and C layers. On these dense inputs its scores equal GSVA 2.0.7 within the same 1e-12 tolerance; `rowNorm='auto'` selects ECDF for dense input, the previous behaviour. Sparse input, missing values, PLAGE and CLR row normalization changed in 3.0.0 but are outside this adapter.
 - Boundary: under the Poisson kernel, *near* ties (gaps below 1e-12, caused by summation-order and `ppois` last-digit differences) can rank differently. In the diagnostic cases ES then differed by 0.006–0.015. This cannot be removed from the adapter.
 - GSEApy excludes a term that covers the entire background, and so does this adapter. R behaviour for such terms was not compared.

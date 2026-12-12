@@ -11,7 +11,7 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 $R --vanilla benchmarks/scdblfinder/cluster-oracle/exporter.R $F
 $R --vanilla benchmarks/scdblfinder/cluster-oracle/exporter_create.R $F
 cp -a $F/. tests/fixtures/scdblfinder/cluster-oracle/fixture/
-python -B -m pytest tests/test_scdblfinder_cluster_oracle.py -q
+python -B -m pytest tests/qc/test_scdblfinder_cluster_oracle.py -q
 ```
 
 Provenance: reuses the verified exporter and verify_native_capture method from `/tmp/scdbl-cluster-oracle-67721/`. `.getMetaCells` captures the real local members at at=5 in the same trace, recomputes mu on exit and enforces max_abs_diff==0. getCellPairs/getArtificialDoublets use exit capture; on.exit untraces all three functions, including on error paths. Members were not re-sampled and the installed package was not modified. The JSON stores the native mu, local cell ID/cluster, 1-based member/pair indices and deterministic triplet i<j<k ancestors; the CSV stores the full synthetic input and the member table.

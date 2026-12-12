@@ -15,7 +15,7 @@ the port does.
 import numpy as np
 import pandas as pd
 
-import _oracle
+from tests import _oracle
 
 PKG = {'DESeq2': '1.54.0'}
 STATS = ['base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr']

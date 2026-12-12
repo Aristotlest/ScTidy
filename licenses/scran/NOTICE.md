@@ -9,7 +9,7 @@ summaries and `computeMinRank`). No R runtime is used.
   maintainer Aaron Lun; https://bioconductor.org/packages/scran. Installed
   DESCRIPTION reproduced as `scran-DESCRIPTION`; `License: GPL-3`.
 - Validation reference: scran 1.42.0 / scuttle 1.24.0 in the R 4.6.2 environment
-  (`tests/test_score_markers_oracle.py`, rtol 1e-12; values identical to the 1.34.0
+  (`tests/annotation/test_score_markers_oracle.py`, rtol 1e-12; values identical to the 1.34.0
   fixture). scran 1.42.0 also declares `License: GPL-3`.
 
 The GPL version 3 text is the scTidy `LICENSE`. As with the other GPL-3 (version 3 only)

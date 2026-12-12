@@ -5,7 +5,7 @@
 # scater::calculatePCA(e, ncomponents=dims, subset_row=all, ntop=nrow(e),
 # BSPARAM=IrlbaParam()) (centred, unscaled). Two deterministic genes x cells
 # count matrices (50001 and 50000 columns, built from integer arithmetic that
-# tests/test_scdblfinder_donorm.py reproduces exactly) are passed to the
+# tests/qc/test_scdblfinder_donorm.py reproduces exactly) are passed to the
 # installed .defaultProcessing. The traced branch (scDblFinder logNormCounts
 # call count and calculatePCA input), PC standard deviations and the PCs of the
 # first 300 cells are recorded. Read-only use of the installed packages.

@@ -145,7 +145,7 @@ are descriptive, not replicate-aware DE or regulon dynamic inference.
 
 ## Validation and plotting
 
-`tests/test_monocle3_statistics.py` covers synthetic failures, BH, masks, model
+`tests/trajectory/test_monocle3_statistics.py` covers synthetic failures, BH, masks, model
 families, nesting, frozen predictions, aggregation and end-to-end
 counts -> preprocess -> reduce -> cluster -> learn -> order -> graph statistics /
 modules / models -> plotnine draw. `examples/monocle3_statistics.py` is synthetic

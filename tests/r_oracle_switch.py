@@ -19,7 +19,7 @@ directory variables ``SCT_PUBLIC_DESIGN_ORACLE``, ``SCT_SAMPLING_ORACLE``,
 ``SCT_GLMGAMPOI_ORACLE``, ``SCT_1B_REFERENCE_DIR``).  With no variable set the
 behaviour is unchanged: opt-in oracles are skipped.
 """
-import _paths
+from tests import _paths
 import os
 from pathlib import Path
 

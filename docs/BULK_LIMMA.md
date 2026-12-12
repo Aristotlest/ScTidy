@@ -26,7 +26,7 @@ Choices made in the merge:
 - **The expression entry delegates to the design entry.** For the same group
   design and contrast matrix, `run_bulk_limma_expression` and
   `run_bulk_limma_design` return identical tables and coefficients
-  (`tests/test_bulk_objects.py::test_expression_entry_is_identical_to_explicit_design`).
+  (`tests/stats/test_bulk_objects.py::test_expression_entry_is_identical_to_explicit_design`).
   Only the expression entry applies `log2(x+1)` by default
   (`log_transform=True`); the design entry defaults to no transformation.
 - **Identifiers and keys.** Samples are matched by exact ID (metadata index for
@@ -126,9 +126,9 @@ Run backend import-isolation tests first or in a separate fresh process:
 
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg \
-python -B -m pytest -q tests/test_vendor_limma.py
+python -B -m pytest -q tests/stats/test_vendor_limma.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg \
-python -B -m pytest -q tests/test_bulk_limma_design.py
+python -B -m pytest -q tests/stats/test_bulk_limma_design.py
 env -u PYTHONPATH OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg \
 python -B examples/bulk_limma_design_example.py
 ```
@@ -140,7 +140,7 @@ ports r_scripts `as_expression_matrix.R` (same validation and log2(x+1)). It
 returns a new genes × samples float DataFrame; `gene_column` is a name or
 **0-based** position (R uses 1-based, default first column in both). Gene IDs
 must be strings or integers (stringified); float/bool IDs are rejected instead
-of relying on R `as.character` formatting. Tests: `tests/test_as_expression_matrix.py`
+of relying on R `as.character` formatting. Tests: `tests/stats/test_as_expression_matrix.py`
 (R oracle sources the original script; relative error ≤4e-16).
 
 ## Continuous expression / TPM (independent samples)
@@ -242,7 +242,7 @@ has never been imported), or run the suites in separate fresh processes:
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg \
 python -B -m pytest -q \
-  tests/test_vendor_limma.py tests/test_bulk_limma.py tests/test_bulk_limma_expression.py
+  tests/stats/test_vendor_limma.py tests/stats/test_bulk_limma.py tests/stats/test_bulk_limma_expression.py
 ```
 
 ## Raw counts: one shared model
@@ -323,9 +323,9 @@ validity. Backend import-isolation tests run before plot-drawing suites:
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MPLBACKEND=Agg \
 python -B -m pytest -q \
-  tests/test_vendor_limma.py tests/test_bulk_limma_counts.py \
-  tests/test_bulk_limma.py tests/test_expression_filter.py \
-  tests/test_gam_tmm_extensions.py tests/test_bulk_limma_expression.py
+  tests/stats/test_vendor_limma.py tests/stats/test_bulk_limma_counts.py \
+  tests/stats/test_bulk_limma.py tests/stats/test_expression_filter.py \
+  tests/_r/test_gam_tmm_extensions.py tests/stats/test_bulk_limma_expression.py
 ```
 
 ## Raw counts: expression filtering and internal TMM
@@ -447,7 +447,7 @@ on the independently authored TMM implementation or establish full-chain parity.
 
 ## Full-chain R oracle (run_bulk_limma.R; R 4.6.2 / limma 4.0.0 / edgeR 5.0.0, 2026-11-27)
 
-`tests/test_bulk_limma_r_oracle.py` sources `r_scripts/run_bulk_limma.R` in the reference R environment (R 4.6.2, limma 4.0.0, edgeR 5.0.0) on synthetic data. The data have three groups (4/4/3 samples), metadata in a different order from the counts, and extra metadata rows. The contrasts are `trtA - ctrl`, `trtB - ctrl` and `(trtA + trtB)/2 - ctrl`. The R and Python results agree as follows:
+`tests/stats/test_bulk_limma_r_oracle.py` sources `r_scripts/run_bulk_limma.R` in the reference R environment (R 4.6.2, limma 4.0.0, edgeR 5.0.0) on synthetic data. The data have three groups (4/4/3 samples), metadata in a different order from the counts, and extra metadata rows. The contrasts are `trtA - ctrl`, `trtB - ctrl` and `(trtA + trtB)/2 - ctrl`. The R and Python results agree as follows:
 
 - `run_bulk_limma_expression` with `log_transform=True` and `False` (the latter on signed, already-transformed input):
   - log_fc, ave_expr, t, p_value, fdr, log_odds and fold_change within rtol 1e-10;

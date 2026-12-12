@@ -4,7 +4,7 @@ Python port of r_scripts/plot_expression_violin.R (seurat_violin_impl,
 bulk_violin_impl, faceted_violin and the public wrapper). Computed plot data
 (ggplot2 4.0.1 StatYdensity/StatBoxplot layers, brackets, labels, scales,
 facets, titles and theme sizes) are checked against ggplot2::ggplot_build() in
-tests/test_expression_violin_r_oracle.py. AnnData sources are explicit; bulk
+tests/plotting/test_expression_violin_r_oracle.py. AnnData sources are explicit; bulk
 values get log2(x+1) by default (log_transform=True, as in R), so bulk input is
 expected on a linear scale such as TPM; already-log data must pass
 log_transform=False. No automatic saving, normalization or

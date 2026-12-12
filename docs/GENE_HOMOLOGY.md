@@ -56,7 +56,7 @@ The SQLite `metadata` table records schema version 1, taxids 9606/10090, source 
 Actual regression command:
 
 ```sh
-env -u PYTHONPATH PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 python -B -m pytest -q tests/test_gene_annotation_db.py tests/test_gene_homology.py tests/test_sc_features.py tests/test_validation_tools.py
+env -u PYTHONPATH PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 python -B -m pytest -q tests/core/test_gene_annotation_db.py tests/core/test_gene_homology.py tests/pp/test_sc_features.py tests/test_validation_tools.py
 ```
 
 Synthetic fixtures cover one-to-one, one-to-many, many-to-many, duplicate occurrences, ambiguous snapshot candidates, missing source vs missing homolog, direct current MGI IDs, both directions, options, tampering and atomic failure. Delivered SQLite tests query real TP53/Trp53 Entrez and Ensembl identifiers and compare an actual multi-mapping class against SQL member combinations.

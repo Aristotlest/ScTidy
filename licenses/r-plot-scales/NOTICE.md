@@ -3,7 +3,7 @@
 `sctidy/_rplot_scales.py` reproduces, without an R runtime, the colour and label rules
 that ggplot2 plots use through scales, so the Seurat/monocle/enrichplot plot ports match
 R colours byte for byte. It is checked against R by
-`tests/test_seurat_umap_dotplot_r_oracle.py` and the plot oracles of its callers.
+`tests/plotting/test_seurat_umap_dotplot_r_oracle.py` and the plot oracles of its callers.
 
 | Upstream (version) | Licence (installed DESCRIPTION) | Used in `plotting/_rplot_scales.py` | Files here |
 | --- | --- | --- | --- |

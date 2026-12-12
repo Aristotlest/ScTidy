@@ -111,7 +111,7 @@ no network) match in row order, IDs, descriptions, ratios, counts, denominators 
 ordered `geneID`; p, adjusted p, q, z-score and odds ratio agree to a maximum relative
 error of 3e-14 (the fixture's 15 significant digits). The Wang similarity matrix of
 40 terms is identical. KEGG is checked only by the opt-in online test
-`tests/test_kegg_online_oracle.py` (`SCTIDY_RUN_NETWORK_TESTS=1`): R and Python
+`tests/stats/test_kegg_online_oracle.py` (`SCTIDY_RUN_NETWORK_TESTS=1`): R and Python
 each download live KEGG in the same session (human/mouse all and significant, human
 explicit universe) and are compared with the same rules; categories are compared
 where R's YuLab table has the map number. A KEGG release between the two downloads

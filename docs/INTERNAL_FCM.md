@@ -28,7 +28,7 @@ The code actually runs from the internal `_vendor.fcm.cmeans`; this must not be 
 The only validation interpreter: `python`.
 
 ```bash
-python -B -m pytest -q -p no:cacheprovider tests/test_vendor_fcm.py tests/test_timecourse_analysis.py
+python -B -m pytest -q -p no:cacheprovider tests/stats/test_vendor_fcm.py tests/stats/test_timecourse_analysis.py
 ```
 
 The new tests cover 18 exact direct-upstream seven-slot oracles; the full adapter dict, DataFrame order and dtype/NA, and unchanged RNG/input under multiple seeds/default m/fixed m/

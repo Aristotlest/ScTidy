@@ -48,7 +48,7 @@ Seurat builds niches for one FOV at a time. With `library_column`:
 
 ## Validation
 
-`tests/test_spatial_niche_r_oracle.py` runs unmodified Seurat 6.0.1 / R 4.6.2 on synthetic data. It covers four `BuildNicheAssay` configurations (default; `k = 10` with 6 niches; a factor with an unused level; 15 cells with `k = 20`), both with Seurat's Annoy search and with an exact RANN search swapped in for the test.
+`tests/spatial/test_spatial_niche_r_oracle.py` runs unmodified Seurat 6.0.1 / R 4.6.2 on synthetic data. It covers four `BuildNicheAssay` configurations (default; `k = 10` with 6 niches; a factor with an unused level; 15 cells with `k = 20`), both with Seurat's Annoy search and with an exact RANN search swapped in for the test.
 
 The following are identical, with maximum difference 0:
 
@@ -59,7 +59,7 @@ The following are identical, with maximum difference 0:
 
 `r_kmeans` is compared with R `kmeans` in seven configurations: `nstart` 1/5/8/10/30, `k = 2`, duplicate rows, and `iter.max = 1` with non-convergence warnings. Clusters, sizes, iterations, `ifault` and warnings are identical. Centres, `withinss`, `tot.withinss`, `totss` and `betweenss` match with maximum difference 0.
 
-Contract tests: `tests/test_seurat_marker_tests_niche_contract.py`.
+Contract tests: `tests/annotation/test_seurat_marker_tests_niche_contract.py`.
 
 ## Reference
 

@@ -151,7 +151,7 @@ de = run_monocle2_differential_gene_test(counts, metadata, cell_type_column='cel
   An unavailable trend is an explicit failure; no usable genes after the transform or too few dimensions still raise clear errors in the original entry point.
 - The `fit_monocle2_trajectory` result also contains `summary`, named as in R: `n_cells`, `n_genes`, `n_cell_types`
   (R `length(unique())`, NA counts as one type), `n_ordering_genes`. The R oracle
-  (`tests/test_monocle_trajectory_r_oracle.py`, monocle `diff_test_helper` epsilon 0.1->1e-12)
+  (`tests/trajectory/test_monocle_trajectory_r_oracle.py`, monocle `diff_test_helper` epsilon 0.1->1e-12)
   checks HVG order, DE gene order, q values (rtol 1e-10), the ordering gene set and summary;
   the q differences at the R default epsilon=0.1 remain a documented limit and are not emulated.
 - The runner returns the full original feature_stats, the full candidate differential_test, highly_variable_genes,
@@ -183,7 +183,7 @@ while the comparison run in isolation used the original functions of monocle **2
 The LICENSE URL of the public repository returns 404; the license statement was read from DESCRIPTION, and the full license text was read from the local R share/licenses/Artistic-2.0
 with the evidence saved; no dependencies were installed or modified because of this.
 
-`tests/test_monocle2_preprocessing.py` covers independent hand calculations, sparse agreement, unchanged input, detection and filter alignment,
+`tests/trajectory/test_monocle2_preprocessing.py` covers independent hand calculations, sparse agreement, unchanged input, detection and filter alignment,
 gene/cell permutations, invalid counts/IDs, real NA/0, explicit non-integers, budgets, HVG thresholds and real DDRTree/plotnine.draw.
 An R synthetic fixture compared the original size factors, empirical values, Gamma/Cook, the final estimateDispersions trend and
 summaries of log2/sample-SD scaling; no expression matrix files were saved. This is not a full R/VGAM equivalence validation.
@@ -257,7 +257,7 @@ without vendoring or translating large blocks of the R implementation. The sourc
 - Undirected edge endpoints/row order are normalized; DFS neighbor indices are sorted; the cell MST directly calls python-igraph Prim
   (`Graph.Full(n).spanning_tree`, the same C routine as monocle `minimum.spanning.tree(graph.adjacency(...))`).
   Equal weights (for example projections onto the same principal point, all with the min-nonzero offset) are decided by the igraph heap; explicit zero-weight edges are kept as real edges.
-  The R oracle (`tests/test_monocle_trajectory_r_oracle.py`, 2026-11-22) feeds the R Z/Y/MST into
+  The R oracle (`tests/trajectory/test_monocle_trajectory_r_oracle.py`, 2026-11-22) feeds the R Z/Y/MST into
   `order_monocle2_cells`; Pseudotime (rtol 1e-10), State, root cell and branch points agree fully with R;
   end to end they also agree at the R number of DDRTree iterations (see DDRTREE.md). Renumbering nodes/cells at **equal-distance boundaries** can change projections, the MST and
   State boundaries, so unconditional permutation invariance is not promised; non-tie fixtures are compared by partition rather than by number.
@@ -295,8 +295,8 @@ not a reason to "fix" PT by changing it to principal-point shortest paths; a sep
 
 ## Validation and downstream use
 
-`tests/test_monocle2_trajectory.py` rewrites the old four invalid tests; there is also a separate analytic fixture
-`tests/test_monocle2_ordering_reference.py`. Coverage: straight line/bifurcation/multifurcation, leaf extension/internal segments/incident limits,
+`tests/trajectory/test_monocle2_trajectory.py` rewrites the old four invalid tests; there is also a separate analytic fixture
+`tests/trajectory/test_monocle2_ordering_reference.py`. Coverage: straight line/bifurcation/multifurcation, leaf extension/internal segments/incident limits,
 duplicate nodes and projections, explicit root/initial State reroot, direction/non-tie node transforms, metadata reordering/conflicts and unchanged input,
 invalid trees and values, memory budget, a real independent DDRTree synthetic end-to-end run and one existing plot.draw().
 
@@ -968,7 +968,7 @@ The default max_memory_bytes=512 MiB is an **incremental working-array estimate*
 workspace, metadata and result rows; it is not a hard RSS limit. A pre-check over budget raises MemoryError; sparse counts stay CSR,
 are densified gene by gene only, and no genes×cells dense table or all-gene observation/prediction long table is built. The input is unchanged and nothing is saved automatically.
 
-The self-contained `tests/test_monocle2_design.py` uses seed=404; the R oracle is generated inside pytest tmp_path
+The self-contained `tests/trajectory/test_monocle2_design.py` uses seed=404; the R oracle is generated inside pytest tmp_path
 and does not read fixtures exported for validation. Real legacy R environment monocle 2.34.0 / VGAM 1.1.14: checks the actual helper
 response/hint, sm.ns, model matrices, fixed-size nested fits, coordinate-identical beta, predictions and
 LL/LR/df/p/BH. tight epsilon=1e-12 and the original epsilon=.1 are listed separately; the optimizer tolerance is not changed to accommodate early stopping.
@@ -1011,7 +1011,7 @@ The five functions of the source R script `compare_monocle2_groups.R` are ported
 - custom group: State is mapped with `as.character`; unmapped States keep the original State label when `default_group_label=None`, otherwise take `default_group_label` (same as the original R script); keys and labels must be non-empty strings.
 - Unsupported R options (verbose messages, cores, the sparse S4 input path) are not exposed; invalid input raises ValueError.
 
-**R oracle**: `tests/test_monocle2_groups_r_oracle.py` (skipped when Rscript is missing) **sources the original script unmodified** in the legacy R environment
+**R oracle**: `tests/trajectory/test_monocle2_groups_r_oracle.py` (skipped when Rscript is missing) **sources the original script unmodified** in the legacy R environment
 monocle 2.34.0 / VGAM 1.1.14, with only an in-session `.nei` adaptation for igraph `nei`
 (needed by buildBranchCellDataSet). Synthetic 56 cells × 8 genes, fixed seed, sf, `DISPERSION=.15+1.2/q`;
 the Python side shuffles metadata rows to test barcode alignment. The tight run changes the 8 occurrences of `epsilon = 0.1` in `diff_test_helper`
@@ -1019,5 +1019,5 @@ to 1e-12 (asserting 8 replacements and 0 remaining): p/q tolerance abs 2e-7 + re
 3.6e-12), means/FC rel 1e-12, strings/order/NA/logicals exact. The source default epsilon=.1 only records the gap
 (maximum q .0458) and is not asserted; at that default the order of `significant_genes` for g_cross differs from R (with cutoff=1,
 q sorting is affected by early-stopping error). Volcano layers (labels, highlight, hline, x labels, palette, facet levels),
-custom group and 31 R error branches (all ValueError in Python) are compared exactly (`tests/test_monocle2_groups_r_oracle.py`).
+custom group and 31 R error branches (all ValueError in Python) are compared exactly (`tests/trajectory/test_monocle2_groups_r_oracle.py`).
 Not covered: ggrepel pixel layout, verbose output, multiple cores, the R sparse matrix path.

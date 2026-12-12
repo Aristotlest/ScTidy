@@ -88,7 +88,7 @@ this is purely a caller-side choice; the inner solver is unchanged.
 1. D2 applied: `irls_wls_binomial` uses `thresh` as the absolute tolerance;
    SPEC section 5's internal `thresh * binomial_null_deviance(...)` is the
    caller's job (done in the test driver).
-2. Gate (a) of DECISIONS D1 (tests/test_regulon_elastic_net_glmnet_oracle.py
+2. Gate (a) of DECISIONS D1 (tests/regulon/test_regulon_elastic_net_glmnet_oracle.py
    unchanged) was NOT run: it requires installing this module into scTidy
    and the caller `fit_glmnet_binomial`, which lives in a file this
    implementer may not open or modify. Left to the maintainer.
@@ -103,8 +103,8 @@ this is purely a caller-side choice; the inner solver is unchanged.
   displayed those bodies; no code was written from it (the solver is this
   unmodified clean-room module, and the caller change is the tolerance line).
 - D7 decided at integration: the caller scales the absolute tolerance as
-  `0.5 * thresh * nulldev`. Gate (a) (`tests/test_glmnet_binomial_oracle.py`,
-  `tests/test_regulon_elastic_net_glmnet_oracle.py`, unchanged) passed with
+  `0.5 * thresh * nulldev`. Gate (a) (`tests/_r/test_glmnet_binomial_oracle.py`,
+  `tests/regulon/test_regulon_elastic_net_glmnet_oracle.py`, unchanged) passed with
   factor 1.0 and 0.5 (13 passed each); regulon metrics were identical for both.
 
 ## Path driver clean room (2026-12-05)
@@ -126,11 +126,11 @@ The integration of 2026-11-24 replaced only the solver. The lambda-path driver, 
   - The input check on `thresh` was relaxed to accept 0, because an unchanged test uses it to force non-convergence.
 
   The following tests passed unchanged, 78 in all, with the R oracle enabled:
-  - `tests/test_glmnet_binomial_oracle.py`;
-  - `tests/test_glmnet_irls.py`;
-  - `tests/test_glmnet_irls_r_oracle.py`;
-  - `tests/test_regulon_elastic_net_glmnet_oracle.py`;
-  - `tests/test_sc_regulon_elastic_net.py`;
+  - `tests/_r/test_glmnet_binomial_oracle.py`;
+  - `tests/_r/test_glmnet_irls.py`;
+  - `tests/_r/test_glmnet_irls_r_oracle.py`;
+  - `tests/regulon/test_regulon_elastic_net_glmnet_oracle.py`;
+  - `tests/regulon/test_sc_regulon_elastic_net.py`;
   - `tests/test_api_parameter_names.py`;
   - `tests/test_wheel_packaging.py`.
 

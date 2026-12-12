@@ -161,7 +161,7 @@ numeric/algorithmic, not sampling:
 - **Threshold cost**: the cost `importance*prop.dev^2 + 2(1-stringency)FNR +
   2 stringency FPR` matches R `.optimThreshold` pointwise to `1e-12` across a
   common threshold grid, for five `(dbr, stringency, importance)` cases.
-- **Threshold search** (`exporter_brent.R`, `tests/test_scdblfinder_donorm.py`):
+- **Threshold search** (`exporter_brent.R`, `tests/qc/test_scdblfinder_donorm.py`):
   `_brent_fmin` reproduces every abscissa R `optimize()` evaluates, bitwise,
   for unimodal, multimodal, piecewise-constant, constant and NaN-valued
   functions. The product `_threshold` returns R's `optimize()` threshold
@@ -174,7 +174,7 @@ numeric/algorithmic, not sampling:
   takes the same branch, and its PC standard deviations and scores agree with
   irlba to about `1e-13` relative.
 - **Pipeline stages** (`exporter_pipeline.R`,
-  `tests/test_scdblfinder_pipeline_oracle.py`): one native random-mode
+  `tests/qc/test_scdblfinder_pipeline_oracle.py`): one native random-mode
   `scDblFinder()` run, traced in memory, feeds each Python stage R's own
   input. Feature selection (random and explicit clusters) is identical;
   logNormCounts is equal to 1e-12, and lsizes/nfeatures/nAbove2 exactly;
@@ -187,8 +187,8 @@ numeric/algorithmic, not sampling:
 - **createDoublets** (`cluster-oracle/exporter_create.R`): see the recycling
   note above.
 
-`tests/test_scdblfinder_stage_oracle.py` and
-`tests/test_scdblfinder_pipeline_oracle.py` run these checks and skip cleanly
+`tests/qc/test_scdblfinder_stage_oracle.py` and
+`tests/qc/test_scdblfinder_pipeline_oracle.py` run these checks and skip cleanly
 when the fixture has not been generated. The regeneration commands are in that
 benchmark's `README.md`.
 

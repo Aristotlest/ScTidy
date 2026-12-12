@@ -170,7 +170,7 @@ pairs and corrections (every non-tie oracle configuration; ifnb probe below).
 The arithmetic follows the C++ (double precision, no FMA: the installed
 `BiocNeighbors.so` was built by gcc 16.2.0 with `-O2 -march=nocona`), so the
 k-means centres, the index order and every reported distance are bit-identical
-to R (`tests/test_knncolle_kmknn.py`, via `saveIndex()`).
+to R (`tests/_r/test_knncolle_kmknn.py`, via `saveIndex()`).
 
 ### Singular-vector signs
 
@@ -200,7 +200,7 @@ clustering or UMAP is computed.
 
 ## Precision and validation
 
-`tests/test_fastmnn_r_oracle.py` runs live R 4.6.2 / batchelor 1.30.0 with
+`tests/integration/test_fastmnn_r_oracle.py` runs live R 4.6.2 / batchelor 1.30.0 with
 `BSPARAM = ExactParam()` on fixed-seed synthetic log-expression (630 cells,
 5 batches, 300 genes, 250 features) passed as raw float64. Exact mode is
 enforced with `trace()`: every SVD goes through `runExactSVD`, `runIrlbaSVD`
@@ -225,7 +225,7 @@ embeddings differ by up to 0.069, 0.91 and 0.66) and scTidy matches each
 (maximum corrected difference 5.3e-15); on the duplicated-cell fixture both R
 methods agree, as expected for exact duplicates.
 
-`tests/test_knncolle_kmknn.py` checks the components against R `buildIndex(x,
+`tests/_r/test_knncolle_kmknn.py` checks the components against R `buildIndex(x,
 KmknnParam())` + `saveIndex()` and `queryKNN` / `findKNN`: centres, cluster
 sizes, offsets, observation order and distances to centroids bit-exact, and
 neighbour indices (order included) and distances bit-exact for k in {1, 3, 10,

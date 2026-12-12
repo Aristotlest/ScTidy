@@ -2,7 +2,7 @@
 
 Python port of r_scripts/plot_cell_type_percentage.R
 (plot_cell_type_percentage); plot data and specification are checked
-against ggplot2::ggplot_build() in tests/test_cell_type_percentage_r_oracle.py.
+against ggplot2::ggplot_build() in tests/stats/test_cell_type_percentage_r_oracle.py.
 """
 import warnings
 

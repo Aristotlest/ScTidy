@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-import _package
+from tests import _package
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / 'scripts/validate.py'

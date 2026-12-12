@@ -198,7 +198,7 @@ or composition, respectively. Neither function draws/saves automatically.
 
 ## R oracle and remaining limits
 
-`tests/test_seurat_spatial_r_oracle.py` sources the unchanged
+`tests/spatial/test_seurat_spatial_r_oracle.py` sources the unchanged
 `plot_spatial.R` in the R 4.6.2 reference environment (Seurat 6.0.1,
 `LC_ALL=C`) on fixed-seed synthetic data: a metadata-only Seurat object, and
 VisiumV2 slices read with `Read10X_Image` from synthetic lowres/hires PNGs

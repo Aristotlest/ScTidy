@@ -3,7 +3,7 @@ import ast
 import importlib
 import inspect
 
-import _package
+from tests import _package
 
 import numpy as np
 import pytest
@@ -126,7 +126,7 @@ RETIRED_OUTPUT_NAMES = {'p_val', 'p_val_adj', 'p_adjust', 'pvalue', 'qvalue', 'p
                         'avg_log2FC', 'avg_logFC', 'enrichmentScore', 'RichFactor',
                         'FoldEnrichment', 'oddsRatio', 'zScore',
                         # naming batch 5, follow-up (scran stems are f-string built, checked
-                        # in tests/test_score_markers_oracle.py)
+                        # in tests/annotation/test_score_markers_oracle.py)
                         'beta_Traj', 'Pathway', 'pvalue_cutoff', 'qvalue_cutoff', 'min_gs_size',
                         'max_gs_size', 'ligand_receptor_lfc_avg', 'p_val_ligand', 'p_adj_ligand',
                         'p_val_receptor', 'p_adj_receptor',
@@ -135,17 +135,17 @@ RETIRED_OUTPUT_NAMES = {'p_val', 'p_val_adj', 'p_adjust', 'pvalue', 'qvalue', 'p
 # gsea_plotting keeps ``fdr`` and ``nes``.
 # (module, literal) pairs allowed to keep a retired name:
 # - sc_ambient_rna: cleanroom SoupX SPEC names used inside the port; renamed to
-#   fdr/min_cell_fdr at the public return by _PUBLIC_COLUMNS (tests/test_ambient_rna_auto.py).
+#   fdr/min_cell_fdr at the public return by _PUBLIC_COLUMNS (tests/qc/test_ambient_rna_auto.py).
 # - fgsea_gsea: the clusterProfiler GSEA port builds its table under gseaResult names;
-#   renamed at the public return by GSEA_PUBLIC_COLUMNS (tests/test_cp_gsea_r_oracle.py).
+#   renamed at the public return by GSEA_PUBLIC_COLUMNS (tests/stats/test_cp_gsea_r_oracle.py).
 RETIRED_NAME_EXCEPTIONS = {('qc/ambient_rna.py', 'qval'), ('qc/ambient_rna.py', 'min_cell_q'),
                            ('stats/fgsea_gsea.py', 'enrichmentScore')}
 # - sc_nichenet: the nichenetr port computes under nichenetr names; renamed at the public
-#   return by _PUBLIC_COLUMNS (tests/test_sc_nichenet_r_oracle.py maps them back).
+#   return by _PUBLIC_COLUMNS (tests/communication/test_sc_nichenet_r_oracle.py maps them back).
 RETIRED_NAME_EXCEPTIONS |= {('communication/nichenet.py', name) for name in (
     'p_val_ligand', 'p_adj_ligand', 'p_val_receptor', 'p_adj_receptor', 'ligand_receptor_lfc_avg')}
 # - fastq_resources: _RENAMED_PLAN_FIELDS lists the retired plan fields only to reject old plans
-#   with a clear error (tests/test_fastq_resource_limits.py::test_renamed_plan_fields_give_clear_error).
+#   with a clear error (tests/fastq/test_fastq_resource_limits.py::test_renamed_plan_fields_give_clear_error).
 RETIRED_NAME_EXCEPTIONS |= {('fastq/resources.py', 'cores'), ('fastq/resources.py', 'threads')}
 
 

@@ -2,7 +2,7 @@
 import ast
 from pathlib import Path
 
-import _package
+from tests import _package
 
 import anndata as ad
 import numpy as np

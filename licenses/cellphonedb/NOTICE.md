@@ -45,7 +45,7 @@ Modifications:
   RNG state.
 - An input with no usable interaction raises `ValueError` (upstream: `KeyError`).
 
-Oracle: `tests/test_cellphonedb_native_oracle.py` runs the installed CellPhoneDB 5.0.1
+Oracle: `tests/communication/test_cellphonedb_native_oracle.py` runs the installed CellPhoneDB 5.0.1
 in a subprocess (`NUMBA_NUM_THREADS=1`, `threads=1`) on synthetic data over the real
 v5.0.0 database; means, p-values, significant means and both deconvoluted tables are
 equal (`check_exact=True`) for `threads=1` and `threads=2`.

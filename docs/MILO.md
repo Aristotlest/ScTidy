@@ -131,7 +131,7 @@ The oracle tests give the installed pertpy the same shim. Equality with the batc
 
 ## Validation
 
-`tests/test_milo_vendor.py` compares the vendored path with the installed pertpy 1.4.0, using the unmodified `pertpy/tools/_milo.py` imported directly, on identical synthetic data (eight samples, two conditions, four donors). The comparison checks:
+`tests/stats/test_milo_vendor.py` compares the vendored path with the installed pertpy 1.4.0, using the unmodified `pertpy/tools/_milo.py` imported directly, on identical synthetic data (eight samples, two conditions, four donors). The comparison checks:
 - neighbourhood matrices, index cells, sampled cells and kth distances, which are identical for several `prop`/seed pairs;
 - count matrices;
 - DA results:
@@ -147,7 +147,7 @@ The tests also check:
 - vendored file hashes;
 - non-mutation, validation errors, overwrite and inplace, sctidy_object passthrough, h5ad round-trip, history and Methods text.
 
-`tests/test_milo_edger_oracle.py` compares `solver='edger'` with R miloR 2.10.0 `testNhoods` (edgeR 5.0.0, limma 4.0.0; R oracle environment from `tests/_paths.py`). The same counts, neighbourhood membership, index cells and kth distances are loaded into an R `Milo` object (`nhoodDistances` holds, per index cell, a 1 x k matrix whose kth smallest positive entry is the scTidy kth distance, `x@.k = k`), and `testNhoods(design, design.df)` runs with its defaults. Designs: `~ condition`, `~ batch + condition`, `~ age + condition`, and with `model_contrasts` `~ condition` (`conditionB - conditionA`) and `~ batch + condition` (`batchb2 - batchb1`); for contrasts the R design is the intercept-free formula that pertpy fits (`+ 0`). `logFC`, `logCPM`, `F`, `PValue`, `FDR` and `SpatialFDR` agree within relative 1e-6; the largest relative difference is 3.0e-11 (F, `~ age + condition`), all others are below 1.3e-11. The edgeR internals are validated separately in `tests/test_edger_estimate_disp.py` (docs/EDGER_QL.md).
+`tests/stats/test_milo_edger_oracle.py` compares `solver='edger'` with R miloR 2.10.0 `testNhoods` (edgeR 5.0.0, limma 4.0.0; R oracle environment from `tests/_paths.py`). The same counts, neighbourhood membership, index cells and kth distances are loaded into an R `Milo` object (`nhoodDistances` holds, per index cell, a 1 x k matrix whose kth smallest positive entry is the scTidy kth distance, `x@.k = k`), and `testNhoods(design, design.df)` runs with its defaults. Designs: `~ condition`, `~ batch + condition`, `~ age + condition`, and with `model_contrasts` `~ condition` (`conditionB - conditionA`) and `~ batch + condition` (`batchb2 - batchb1`); for contrasts the R design is the intercept-free formula that pertpy fits (`+ 0`). `logFC`, `logCPM`, `F`, `PValue`, `FDR` and `SpatialFDR` agree within relative 1e-6; the largest relative difference is 3.0e-11 (F, `~ age + condition`), all others are below 1.3e-11. The edgeR internals are validated separately in `tests/stats/test_edger_estimate_disp.py` (docs/EDGER_QL.md).
 
 All of this is synthetic; it is not a biological validation. Only the edgeR solver is compared with R miloR; the PyDESeq2 path and the mixed model are compared with pertpy.
 

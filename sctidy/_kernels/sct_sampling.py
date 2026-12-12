@@ -152,7 +152,7 @@ def _select(counts, min_cells, n_cells, n_genes, rng, *,
 # The helpers below follow R 4.6 / sctransform 0.4.3 arithmetic: seq.int with
 # length.out, quantile type 7, var (long double two-pass mean, long double
 # accumulation), bw.nrd (powl), BinDist, dnorm, approx. They are verified
-# bit-for-bit against R in tests/test_sc_sctransform_r_oracle.py; only the FFT
+# bit-for-bit against R in tests/pp/test_sc_sctransform_r_oracle.py; only the FFT
 # (R Singleton fft vs NumPy pocketfft) is not bitwise, so the inverse-density
 # weights agree to ~1e-13 relative and gene draws carry a perturbation
 # certificate (sctidy._r.random._sample_prob_certified).

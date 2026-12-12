@@ -56,8 +56,8 @@ change the fitted values, so R's "Estimated rdf < 1.0" warning is not reproduced
 recent fit; the port uses the box of the same fit, which is identical when no other
 locfit fit runs between DESeq2's fit and prediction.
 
-Validation: `tests/test_deseq2_locfit.py` compares tree vertices, vertex values and
+Validation: `tests/stats/test_deseq2_locfit.py` compares tree vertices, vertex values and
 derivatives, bandwidths, cell structure, the parametric component and predictions
-bitwise with R 4.6.2 / locfit 1.5-9.12 on synthetic data. `tests/test_deseq2_dispersion_trend.py`
-and `tests/test_pseudobulk_design.py` compare the DESeq2 local-trend route end to end
+bitwise with R 4.6.2 / locfit 1.5-9.12 on synthetic data. `tests/stats/test_deseq2_dispersion_trend.py`
+and `tests/stats/test_pseudobulk_design.py` compare the DESeq2 local-trend route end to end
 (rtol 1e-10).

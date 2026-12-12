@@ -42,7 +42,7 @@ of Waltman & van Eck's ModularityOptimizer (`src/ModularityOptimizer.cpp`: Java
 `sctidy/sc_snn_clustering.py` (`FindNeighbors` / `FindClusters`, Louvain, Louvain with
 multilevel refinement and SLM). The port was written from the Seurat 5.x sources (the
 `sc_snn_clustering` docstring cites 5.4.0) and is validated against Seurat 6.0.1
-(`tests/test_sc_snn_clustering_oracle.py`). These C++ files are part of the Seurat
+(`tests/clustering/test_sc_snn_clustering_oracle.py`). These C++ files are part of the Seurat
 package and are covered by its `MIT + file LICENSE` (YEAR 2021, COPYRIGHT HOLDER
 Seurat authors; Seurat 6.0.1 declares the same, see `licenses/seurat6/`); the
 complete permission text is `MIT.txt` in this directory.

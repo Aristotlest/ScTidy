@@ -130,9 +130,9 @@ knee is outside this bounded scope, and no total-count heuristic impersonates it
 No `by.rank`, known-empty overrides, ignore threshold, rounding, DM, automatic
 filtering, ambient correction or saving is implemented.
 
-`tests/test_sc_cell_calling.py` uses synthetic counts, independent factorial
+`tests/qc/test_sc_cell_calling.py` uses synthetic counts, independent factorial
 multinomial exact enumeration and BH/retention oracles.
-`tests/test_sc_cell_calling_r_oracle.py` runs DropletUtils 1.34.0 / edgeR 5.0.0
+`tests/qc/test_sc_cell_calling_r_oracle.py` runs DropletUtils 1.34.0 / edgeR 5.0.0
 (Bioconductor 3.24, R 4.6.2; `emptyDrops(..., alpha=Inf)`, whose default is still
 `alpha=NULL`) on synthetic counts.
 Good-Turing proportions, the ambient profile, `Total`, `LogProb`, the NA pattern

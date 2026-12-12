@@ -165,7 +165,7 @@ def pytest_runtest_makereport(item, call):
 _R_MODULE_CACHE = {}
 # R use: an Rscript launch or path (incl. _paths.RSCRIPT), an original R script
 # (_paths.r_script(...)), or the shared R-oracle harness tests/_oracle.py.
-_R_USE = re.compile(r'Rscript|RSCRIPT|r_script\(|^\s*(?:import\s+_oracle\b|from\s+_oracle\s+import\b)',
+_R_USE = re.compile(r'Rscript|RSCRIPT|r_script\(|^\s*(?:from\s+tests\s+import\s+_oracle\b|from\s+tests\._oracle\s+import\b)',
                     re.MULTILINE)
 
 
@@ -180,7 +180,7 @@ def _module_calls_r(path):
 
 
 def pytest_collection_modifyitems(config, items):
-    from ci_selection import CI_TEST_FILES
+    from tests.ci_selection import CI_TEST_FILES
     ci_files = set(CI_TEST_FILES)
     offline = pytest.mark.skip(reason='online test: set SCTIDY_RUN_NETWORK_TESTS=1 to run')
     run_network = network_tests_enabled()

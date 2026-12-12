@@ -20,7 +20,7 @@
 | Output extras | With `filter_all_markers`: `marker_score` | `score` (Wilcoxon z), `pct_difference`, `marker_score`, `n_cells_group`, `n_cells_out_group` |
 | Sample support (`sample_column`) | `n_samples_group`/`n_samples_out_group` over all cells of each side | Same columns over the retained cells (after optional subsampling) |
 | `gene_symbol_column` | Appends `gene_symbol` | Appends `gene_symbol` and matches QC names on symbols |
-| Validation | Wilcoxon: pinned Seurat 6.0.1 / presto 1.1.0 fixture (R 4.6.2; `tests/test_sc_find_all_markers_oracle.py`); `t`/`LR`: live Seurat 6.0.1 oracle (`tests/test_seurat_marker_tests_r_oracle.py`); R post-filter oracle (`tests/test_marker_post_filter_r_oracle.py`) | Synthetic behaviour tests; not a Seurat port |
+| Validation | Wilcoxon: pinned Seurat 6.0.1 / presto 1.1.0 fixture (R 4.6.2; `tests/annotation/test_sc_find_all_markers_oracle.py`); `t`/`LR`: live Seurat 6.0.1 oracle (`tests/annotation/test_seurat_marker_tests_r_oracle.py`); R post-filter oracle (`tests/annotation/test_marker_post_filter_r_oracle.py`) | Synthetic behaviour tests; not a Seurat port |
 | When to use | Reproducing Seurat `FindAllMarkers` / `find_all_cluster_markers.R`, or comparing with Seurat analyses | Python-native exploratory ranking with built-in post-ranking filters and symbol-aware QC exclusion |
 
 Defaults shown are what `None` resolves to for each method; `logfc_threshold` and `min_cells_group` have the same default for both. Passing a parameter that belongs only to the other method raises `ValueError`. Shared parameters: `source`, `groupby`, `logfc_threshold`, `min_pct`, `max_cells_per_ident`, `random_seed`, `min_cells_group`, `sample_column`, `gene_symbol_column`.
@@ -33,7 +33,7 @@ Defaults shown are what `None` resolves to for each method; `logfc_threshold` an
 
 Both methods require an explicitly declared natural-log1p normalized `source`, never modify the input, and are cell-level tests. Cells are not independent biological replicates; neither method is a sample-level condition DE test.
 
-`tests/test_marker_methods.py` checks both methods value for value against the implementations that existed before they were merged into one function (`tests/data/marker_methods_reference.json`).
+`tests/annotation/test_marker_methods.py` checks both methods value for value against the implementations that existed before they were merged into one function (`tests/data/marker_methods_reference.json`).
 
 ## Seurat `t` and `LR` tests
 

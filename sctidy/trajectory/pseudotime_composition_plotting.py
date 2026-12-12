@@ -3,7 +3,7 @@
 Follows r_scripts/run_monocle_trajectory.R: automatic or replayed composition
 segmentation, a trajectory plot with boundary-cell markers, a composition line
 plot and the joined composition / boundary / cell-group tables. The R oracle
-tests/test_monocle_trajectory_r_oracle.py compares tables and built layers.
+tests/trajectory/test_monocle_trajectory_r_oracle.py compares tables and built layers.
 """
 import warnings
 import numpy as np

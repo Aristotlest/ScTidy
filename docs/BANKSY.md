@@ -77,7 +77,7 @@ labelled = transfer_cell_labels(adata, b, columns=['banksy_scanpy_leiden_res_0_5
 
 ## Validation
 
-`tests/test_banksy_vendor.py` compares the vendored path with the installed pybanksy 1.3.5 on identical synthetic data: neighbour weight graphs (all decays, `max_m` 0-2) are exactly equal, and BANKSY matrices (dense/CSR/CSC/float32 input, AGF on and off, lambda 0, 0.2, 0.5, 0.8, 1) have maximum absolute difference 0. It also checks the runtime import closure, vendored file hashes, non-mutation, validation errors, h5ad round-trip, history/methods text and the chain into scTidy PCA/Leiden. Synthetic only, not a biological validation.
+`tests/spatial/test_banksy_vendor.py` compares the vendored path with the installed pybanksy 1.3.5 on identical synthetic data: neighbour weight graphs (all decays, `max_m` 0-2) are exactly equal, and BANKSY matrices (dense/CSR/CSC/float32 input, AGF on and off, lambda 0, 0.2, 0.5, 0.8, 1) have maximum absolute difference 0. It also checks the runtime import closure, vendored file hashes, non-mutation, validation errors, h5ad round-trip, history/methods text and the chain into scTidy PCA/Leiden. Synthetic only, not a biological validation.
 
 ## Reference
 

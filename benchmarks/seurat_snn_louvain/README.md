@@ -19,4 +19,4 @@ cd benchmarks/seurat_snn_louvain   # from the repository root
 "$SCTIDY_RSCRIPT" --vanilla leiden_exporter.R fixture
 ```
 
-Checked by `tests/test_sc_snn_clustering_oracle.py`, which skips when the fixture is absent. Versions are recorded in `fixture/versions.json`. The ModularityOptimizer port was transcribed from the Seurat 5.3.0 C++ source. Its identity with the installed Seurat 6.0.1 binary rests on this fixture (regenerated 2026-11-30 under R 4.6.2; every data file is identical to the earlier Seurat 5.4.0 export).
+Checked by `tests/clustering/test_sc_snn_clustering_oracle.py`, which skips when the fixture is absent. Versions are recorded in `fixture/versions.json`. The ModularityOptimizer port was transcribed from the Seurat 5.3.0 C++ source. Its identity with the installed Seurat 6.0.1 binary rests on this fixture (regenerated 2026-11-30 under R 4.6.2; every data file is identical to the earlier Seurat 5.4.0 export).

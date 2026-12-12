@@ -1,7 +1,7 @@
 # Maintainer decisions on glmnet_irls SPEC open items (2026-11-23)
 
 - D1: There are two gates and both block.
-  - (a) The existing project oracle test `tests/test_regulon_elastic_net_glmnet_oracle.py` must still pass unchanged. It checks selected sets, signs and frequencies, and the selected-lambda relative error.
+  - (a) The existing project oracle test `tests/regulon/test_regulon_elastic_net_glmnet_oracle.py` must still pass unchanged. It checks selected sets, signs and frequencies, and the selected-lambda relative error.
   - (b) The SPEC tight-threshold gate: thresh=1e-16 on both sides, coefficient relative error <=1e-5. The default-thresh coefficient difference is a reported metric with the SPEC 3E/4E rule.
   - If (a)'s coefficient tolerance (4.5e-3) fails while (b) passes, report it to the maintainer. Do not loosen tests.
 - D2: The caller `fit_glmnet_binomial` is kept and already passes an ABSOLUTE threshold (`thresh * nulldev`). So the `irls_wls_binomial` `thresh` argument is absolute, and the inner function must not multiply it again.

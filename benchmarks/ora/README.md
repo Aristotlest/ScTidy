@@ -9,11 +9,11 @@ Reference: R 4.6.2, clusterProfiler 4.22.0, enrichit 0.2.7, GOSemSim 2.40.0, qva
 OrgDb 3.24.6, GO.db 3.24.0. `run_oracle.R` has two modes:
 
 - `go`: the five GO cases, Wang matrix, warnings and versions, offline; output is the
-  committed `tests/fixtures/ora/fixture`, checked by `tests/test_overrepresentation_oracle.py`.
+  committed `tests/fixtures/ora/fixture`, checked by `tests/stats/test_overrepresentation_oracle.py`.
 - `kegg`: the five KEGG cases (human/mouse all and significant, human explicit universe)
   against live downloads; clusterProfiler fetches KEGG from rest.kegg.jp and its category
   table from the YuLab server. Run by the opt-in online test
-  `tests/test_kegg_online_oracle.py` (`SCTIDY_RUN_NETWORK_TESTS=1`) into a temporary
+  `tests/stats/test_kegg_online_oracle.py` (`SCTIDY_RUN_NETWORK_TESTS=1`) into a temporary
   directory. No KEGG data are committed.
 
 ```bash
@@ -96,7 +96,7 @@ the network marker is registered in the pytest invocation's existing config over
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 CONDA_NO_PLUGINS=true \
   python -B -m pytest \
-  tests/test_overrepresentation*.py tests/test_enrichment_gene_symbols.py \
+  tests/test_overrepresentation*.py tests/stats/test_enrichment_gene_symbols.py \
   tests/test_wheel_packaging.py -q -o 'markers=network: live KEGG REST integration'
 ```
 

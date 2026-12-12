@@ -357,7 +357,7 @@ cannot and need not reproduce R's random stream. Diagnostics: `actual_removed` a
 ### 3.1 Existing scTidy tests (blocking)
 Both test files must pass unmodified with
 `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -B -m pytest
-tests/test_sc_ambient_rna.py tests/test_ambient_rna_auto.py -q`, and both example scripts must
+tests/qc/test_sc_ambient_rna.py tests/qc/test_ambient_rna_auto.py -q`, and both example scripts must
 run. Key numeric anchors: profile `[[.5,.5],[.5,.5],[0,0]]`; manual rho `[.1,.2]`; cell-level rho
 `[.1,.1,.2,.2]`; cluster correction `[[0,18],[5,7]]`; synthetic auto recovery `rho≈[.05,.2]`
 within 0.035 and correctly ordered (B:test_recovery_direction_correction_and_nonmutation);

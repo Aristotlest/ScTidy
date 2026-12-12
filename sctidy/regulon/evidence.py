@@ -2,7 +2,7 @@
 
 Python port of ``integrate_pyscenic_evidence`` in
 ``r_scripts/integrate_pyscenic_evidence.R`` (R oracle:
-tests/test_regulon_evidence_r_oracle.py). HC evidence, the any-State
+tests/regulon/test_regulon_evidence_r_oracle.py). HC evidence, the any-State
 pseudotime summary, tiers, sources, tier subset ordering and settings follow
 the R code.
 

@@ -29,23 +29,23 @@ $R --vanilla benchmarks/scdblfinder/stage-oracle/exporter_brent.R $F
 $R --vanilla benchmarks/scdblfinder/stage-oracle/exporter_donorm.R $F
 cp -a $F/. tests/fixtures/scdblfinder/stage-oracle/fixture/
 python -B -m pytest -q \
-  tests/test_scdblfinder_stage_oracle.py tests/test_scdblfinder_pipeline_oracle.py \
-  tests/test_scdblfinder_donorm.py tests/test_scdblfinder_stable_oracle.py
+  tests/qc/test_scdblfinder_stage_oracle.py tests/qc/test_scdblfinder_pipeline_oracle.py \
+  tests/qc/test_scdblfinder_donorm.py tests/qc/test_scdblfinder_stable_oracle.py
 ```
 
 ## Assertions
 
-`tests/test_scdblfinder_stage_oracle.py`:
+`tests/qc/test_scdblfinder_stage_oracle.py`:
 - `_cxds` ↔ `cxds2`: `rtol=atol=1e-9`.
 - Cost function ↔ `.optimThreshold`: five cases × full grid, `FNR/FPR/cost` point by point at `abs=1e-12`; the value returned by the production `_threshold` (an exact port of R `optimize()`/`Brent_fmin`) is bitwise equal to R `brent_threshold`, and FNR/FPR/cost at that point equal the matching plateau value on the R grid.
 - eFN>0: `expected_fn` relative error 1e-12, threshold bitwise equal to R, FNR/FPR/cost at the threshold `abs=1e-12`.
 
-`tests/test_scdblfinder_donorm.py`:
+`tests/qc/test_scdblfinder_donorm.py`:
 - The evaluation sequence and minimum of `_brent_fmin` are bitwise equal to R `optimize()` (default `tol = .Machine$double.eps^0.25 = 2^-13`); on step functions it stops on a local plateau, as R does.
 - Size branch: 50000 merged rows → `logNormCounts`, 50001 → raw counts (matching the R trace); PC standard deviations `rtol=1e-10`, |correlation| of the PCs of the first 300 cells ≥ 1-1e-10 (irlba vs ARPACK, measured about 1e-13).
 - `_score_library` sends raw counts into PCA with 40000 real + 10001 artificial cells.
 
-`tests/test_scdblfinder_pipeline_oracle.py`:
+`tests/qc/test_scdblfinder_pipeline_oracle.py`:
 - selFeatures random/cluster order is exactly the same; logNormCounts `≤1e-12` (relative), lsizes/nfeatures/nAbove2 exact, cxds `1e-9`.
 - kNN features computed from R's PCA `rtol=1e-10` (including R's column-major vector recycling for `weighted`, see `docs/SCDBLFINDER.md`); |correlation| of the first 10 PCA components with irlba ≥ 0.999.
 - Per round: importance, dbr.sd, xgboost parameters, first-round starting scores, corrected dbr, and the exclusion set given R scores and threshold are exactly the same; given R scores, the Python threshold is bitwise equal to R.

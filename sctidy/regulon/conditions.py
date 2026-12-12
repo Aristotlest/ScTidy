@@ -2,7 +2,7 @@
 
 Python port of ``analyze_pyscenic_conditions`` in
 ``r_scripts/analyze_pyscenic_conditions.R`` (R oracle:
-tests/test_regulon_conditions_r_oracle.py). Row order, group levels, NA
+tests/regulon/test_regulon_conditions_r_oracle.py). Row order, group levels, NA
 handling, comparability flags, module summaries, diagnostics and settings
 follow the R code. Cells use the native exact-barcode policy: AUC and metadata
 must share the same barcode set, and group/sample labels must be nonblank

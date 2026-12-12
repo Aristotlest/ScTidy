@@ -92,3 +92,9 @@ def test_facade_does_not_import_upward_at_module_level():
         upward = {t for t, lazy in _imports(path)
                   if not lazy and t in LEVELS and LEVELS[t] > LEVELS['core']}
         assert not upward, f'{module} imports {sorted(upward)} at module level'
+
+
+def test_test_directories_mirror_the_subpackages():
+    tests = Path(__file__).resolve().parent
+    directories = sorted(p.name for p in tests.iterdir() if (p / '__init__.py').is_file())
+    assert set(directories) <= set(LEVELS), sorted(set(directories) - set(LEVELS))

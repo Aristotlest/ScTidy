@@ -44,7 +44,7 @@ This entry point reproduces `r_scripts/split_seurat_by_ident.R` with `run_qc = F
 - `remove_cell_prefix` with `prefix=None` removes each cell's own `^<identity>_+`. With an explicit `prefix` it removes `^<prefix>_*` from every cell. The R original has a defect in the explicit-prefix mode: it builds only one pattern but indexes `patterns[[cell]]`, so any object with more than one cell fails with "subscript out of bounds". Python follows the documented intent instead of reproducing that crash.
 - Difference from R: Seurat `PercentageFeatureSet` divides by the stored `nCount_<assay>`, whereas Python divides by the actual totals of the `source` counts. The two agree when nCount is current.
 - Embeddings and graphs keep the parent's global context, and one warning is issued per call. The function does not mutate its input or write to disk.
-- R oracle: `tests/test_split_by_ident_r_oracle.py` runs in the legacy R environment and covers:
+- R oracle: `tests/qc/test_split_by_ident_r_oracle.py` runs in the legacy R environment and covers:
   - orig.ident (Python `orig_ident`) with kept columns;
   - numeric identities with `pct_mt` preserved;
   - `run_qc = TRUE` with defaults, with custom columns/`nmads`/directions (including `pct_rb`), and with a recycled scalar direction and no log columns; cell sets per sample are identical and QC removes cells in every case;

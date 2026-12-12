@@ -13,8 +13,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sctidy._utils import vendor_env as ve
 from sctidy.fastq import spatial_fastq as sf
-from test_spatial_fastq import inputs, FAKE_SECRET, PYTHON
-from test_spatial_io import fixture_10x
+from tests.fastq.test_spatial_fastq import inputs, FAKE_SECRET, PYTHON
+from tests.io.test_spatial_io import fixture_10x
 
 STAMP = '2026-11-29 10:00:00 '
 SPACE_HELP = ('--id --fastqs --sample --transcriptome --slide --area --image --localcores --localmem '
@@ -213,7 +213,7 @@ REAL_PROBES = {
 def test_real_binary_probes_with_minimal_env(name):
     """Read-only --version / count --help probes of installed vendor tools under the minimal environment."""
     import re
-    import _paths
+    from tests import _paths
     exe = _paths.setting(f'SCTIDY_{name.upper()}_EXE', f'{name}_exe') or shutil.which('STAR' if name == 'star' else name)
     if not exe or not (os.path.isfile(exe) and os.access(exe, os.X_OK)): pytest.skip(f'{name} executable not configured')
     probes, pattern = REAL_PROBES[name]

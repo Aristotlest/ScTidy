@@ -1,7 +1,7 @@
 """R ggplot2/scales colour and label-ordering rules for the Seurat plot ports.
 
 Private, pure-Python helpers (no R at runtime), checked against R by
-tests/test_seurat_umap_dotplot_r_oracle.py:
+tests/plotting/test_seurat_umap_dotplot_r_oracle.py:
 
 - ``r_colour_ramp``: ``scales::colour_ramp`` (used by ``pal_gradient_n`` /
   ``pal_seq_gradient``, i.e. ggplot2 ``scale_colour_gradient(n)``): linear
@@ -23,13 +23,13 @@ tests/test_seurat_umap_dotplot_r_oracle.py:
   grDevices' own polar-Luv C conversion, not farver's) and
   ``r_color_ramp_palette``: ``grDevices::colorRampPalette(colors)(n)``
   (linear RGB interpolation); both checked by
-  tests/test_expression_violin_r_oracle.py.
+  tests/plotting/test_expression_violin_r_oracle.py.
 - ``r_hcl_pal_colors``: ``grDevices::hcl.colors(n, palette)`` for every
   ``hcl.pals()`` palette (``R_HCL_PALS``), ``r_gradient_n_pal`` /
   ``scale_fill_r_gradientn``: ``scales::pal_gradient_n(colours, values)`` as
   used by ggplot2 ``scale_fill_gradientn``; ``r_col2hex``: ``col2rgb`` colour
   parsing with the full ``grDevices::colors()`` table (``R_COLOURS_HEX``);
-  checked by tests/test_pyscenic_plots_r_oracle.py.
+  checked by tests/regulon/test_pyscenic_plots_r_oracle.py.
 """
 import numpy as np
 
@@ -566,7 +566,7 @@ def r_hcl_pal_colors(n, palette='viridis', rev=False):
     Ports the qualitative / sequential / diverging / divergingx trajectories of
     R 4.4 grDevices with the parameter table above and grDevices' own polar
     Luv conversion (``fixup = TRUE``). Checked against R for all palettes by
-    tests/test_pyscenic_plots_r_oracle.py.
+    tests/regulon/test_pyscenic_plots_r_oracle.py.
     """
     n = int(n)
     if n < 1:

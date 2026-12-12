@@ -29,7 +29,7 @@ copied): matrixStats 1.5.0 (`Artistic-2.0`) `rowMeans2`/`colMeans2`/`rowVars` wi
 `refine = TRUE` and base R `mean`/`rowMeans` long-double accumulation, used by the
 glmGamPoi `glm_gp(~ 1, offset)` path in `_kernels/glmgampoi_overdisp.py`.
 
-Validation: `tests/test_glmgampoi_overdisp_exact.py` (27 `nlminb` cases against live
+Validation: `tests/_kernels/test_glmgampoi_overdisp_exact.py` (27 `nlminb` cases against live
 R 4.6.2, bitwise).
 
 ## Other R base/stats ports
@@ -50,5 +50,5 @@ Licence: as above, these R sources are distributed under GPL-2 | GPL-3; scTidy
 conveys the ports under GPL-3 (`LICENSE`). The AS 136 routine is distributed with R
 under R's licence and carries no separate licence statement in R's copy; the same
 holds for the MT19937 code in `RNG.c`. Validation is through the R oracle tests of
-the calling modules (e.g. `tests/test_r_hclust_oracle.py`, the qvalue/ORA oracles for
+the calling modules (e.g. `tests/_r/test_r_hclust_oracle.py`, the qvalue/ORA oracles for
 `_r/smooth_spline.py`). This notice is not a legal opinion.

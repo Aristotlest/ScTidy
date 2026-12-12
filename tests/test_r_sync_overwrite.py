@@ -97,7 +97,7 @@ def test_custom_trajectory_dict_preserves_other_entries():
 
 
 def test_rctd_exact_owned_fields_and_copy(monkeypatch):
-    from test_spatial_deconvolution import fixture, run
+    from tests.spatial.test_spatial_deconvolution import fixture, run
     from sctidy.spatial import deconvolution as module
     r, a = fixture()
     prefix = 'R.+_'

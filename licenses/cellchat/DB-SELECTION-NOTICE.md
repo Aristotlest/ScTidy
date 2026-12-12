@@ -19,7 +19,7 @@ at both commits; triMean's wrapper differs (75253cd collapse::fquantile versus
 623f48f stats::quantile) and the core follows 623f48f. No full-version equivalence
 is claimed. A real installed R computeCommunProb synthetic TGFB complex/multi-gene
 cofactor oracle validates the bounded native bridge; the live CellChat 2.2.0 oracle
-in tests/test_sc_cellchat_r_oracle.py covers the flattened core.
+in tests/communication/test_sc_cellchat_r_oracle.py covers the flattened core.
 
 Validation reference (2026-11-27): the R 4.6.2 / Bioconductor 3.24 reference
 environment installs CellChat 2.2.0.9001 from the 75253cd tarball. Its

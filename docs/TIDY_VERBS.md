@@ -331,7 +331,7 @@ Reorder cells by keys, like dplyr `arrange`. A key is a column name, a
 [`col` expression](#column-expressions-col) (for example `tv.col.label.str.len()`
 or `-tv.col.score`) or `desc(key)`; earlier keys take precedence and no keys
 keeps the order. Rules follow dplyr 1.1+ (checked against dplyr 1.2.1 in
-`tests/test_verbs_semantics.py`):
+`tests/core/test_verbs_semantics.py`):
 
 - the sort is stable: ties keep their current order;
 - missing values (NA, NaN, NaT; NaN and NA are not distinguished) go last,
@@ -674,4 +674,4 @@ depth = (obj >>> tv.mutate(log_umi="log10(nCount_RNA)")
 ''', {'obj': obj})
 ```
 
-Tests: [tests/test_tidy_verbs.py](../tests/test_tidy_verbs.py) (synthetic data only).
+Tests: [tests/core/test_tidy_verbs.py](../tests/test_tidy_verbs.py) (synthetic data only).

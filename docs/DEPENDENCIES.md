@@ -74,21 +74,21 @@ upstream sources: [NOTICE.md](../NOTICE.md), [licenses/](../licenses/) and
 
 | Capability | Compared against | Test |
 | --- | --- | --- |
-| pySCENIC GRN, AUCell, cisTarget | pyscenic / arboreto / ctxcore | `tests/test_regulon_native_oracle.py` |
-| CellPhoneDB statistics | cellphonedb 5.0.1 | `tests/test_cellphonedb_native_oracle.py` |
-| GSVA | limma 4.0.0 | `tests/test_gsva_score_comparison.py` |
-| Scrublet threshold | scikit-image | `tests/test_vendor_threshold_minimum.py` |
-| inferCNV scores | infercnvpy 0.6.1 | `tests/test_infercnv_vendor.py` |
-| BANKSY spatial features | pybanksy 1.3.5 | `tests/test_banksy_vendor.py` |
-| Milo neighbourhoods and DA | pertpy 1.4.0; miloR 2.10.0 | `tests/test_milo_vendor.py` |
-| edgeR quasi-likelihood pseudobulk DE | edgeR 5.0.0, limma 4.0.0 | `tests/test_edger_ql_port.py` |
-| Seurat CCA/RPCA integration | Seurat 6.0.1 | `tests/test_seurat_integration_r_oracle.py` |
-| SCTransform v2 | Seurat 6.0.1, sctransform 0.4.3, glmGamPoi 1.26.0 | `tests/test_sc_sctransform_r_oracle.py` |
-| SingleR annotation | SingleR 2.16.0, assorthead 1.8.0 | `tests/test_singler_r_oracle.py` |
-| fastMNN integration | batchelor 1.30.0, BiocNeighbors 2.8.0 | `tests/test_fastmnn_r_oracle.py` |
-| Slingshot trajectories | pyslingshot 0.2.0, pcurvepy2 0.2.1 | `tests/test_slingshot_vendor.py` |
-| Seurat FindConservedMarkers min-p | R metap 1.14 | `tests/test_seurat_marker_tests_r_oracle.py` |
-| KEGG download for ORA | requests (standard-library `urllib` now) | `tests/test_overrepresentation_clusterprofiler.py` |
+| pySCENIC GRN, AUCell, cisTarget | pyscenic / arboreto / ctxcore | `tests/regulon/test_regulon_native_oracle.py` |
+| CellPhoneDB statistics | cellphonedb 5.0.1 | `tests/communication/test_cellphonedb_native_oracle.py` |
+| GSVA | limma 4.0.0 | `tests/stats/test_gsva_score_comparison.py` |
+| Scrublet threshold | scikit-image | `tests/qc/test_vendor_threshold_minimum.py` |
+| inferCNV scores | infercnvpy 0.6.1 | `tests/annotation/test_infercnv_vendor.py` |
+| BANKSY spatial features | pybanksy 1.3.5 | `tests/spatial/test_banksy_vendor.py` |
+| Milo neighbourhoods and DA | pertpy 1.4.0; miloR 2.10.0 | `tests/stats/test_milo_vendor.py` |
+| edgeR quasi-likelihood pseudobulk DE | edgeR 5.0.0, limma 4.0.0 | `tests/stats/test_edger_ql_port.py` |
+| Seurat CCA/RPCA integration | Seurat 6.0.1 | `tests/integration/test_seurat_integration_r_oracle.py` |
+| SCTransform v2 | Seurat 6.0.1, sctransform 0.4.3, glmGamPoi 1.26.0 | `tests/pp/test_sc_sctransform_r_oracle.py` |
+| SingleR annotation | SingleR 2.16.0, assorthead 1.8.0 | `tests/annotation/test_singler_r_oracle.py` |
+| fastMNN integration | batchelor 1.30.0, BiocNeighbors 2.8.0 | `tests/integration/test_fastmnn_r_oracle.py` |
+| Slingshot trajectories | pyslingshot 0.2.0, pcurvepy2 0.2.1 | `tests/trajectory/test_slingshot_vendor.py` |
+| Seurat FindConservedMarkers min-p | R metap 1.14 | `tests/annotation/test_seurat_marker_tests_r_oracle.py` |
+| KEGG download for ORA | requests (standard-library `urllib` now) | `tests/stats/test_overrepresentation_clusterprofiler.py` |
 
 ## R for comparison tests only
 
@@ -149,5 +149,5 @@ states). That run does not establish behaviour on real data, other versions,
 GPU/PETSc/SLEPc or large-scale performance.
 
 ```sh
-python -B -m pytest -p no:cacheprovider -q tests/test_velocity_analysis.py tests/test_cellrank_analysis.py -rs
+python -B -m pytest -p no:cacheprovider -q tests/trajectory/test_velocity_analysis.py tests/trajectory/test_cellrank_analysis.py -rs
 ```

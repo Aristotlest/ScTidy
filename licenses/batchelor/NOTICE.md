@@ -8,7 +8,7 @@ They are a native Python port of the single-object `fastMNN(x, batch = ...)` and
 including the parts of BiocNeighbors 2.8.0, BiocSingular 1.30.0 and the knncolle,
 knncolle_kmknn, kmeans and aarand headers (assorthead 1.8.0) that these paths
 reach in exact mode with the default `KmknnParam()` or with `ExhaustiveParam()`. No R runtime is
-used; R is only the test oracle (`tests/test_fastmnn_r_oracle.py`). See
+used; R is only the test oracle (`tests/integration/test_fastmnn_r_oracle.py`). See
 docs/FASTMNN.md.
 
 This port is independent of the Monocle3-derived `reduced_mnn`

@@ -1,13 +1,13 @@
 """Every test file is either run in CI or excluded with a stated reason (tests/ci_selection.py)."""
 from pathlib import Path
 
-from ci_selection import CI_EXCLUDED, CI_TEST_FILES, NETWORK, OPTIONAL_BACKEND, R_ONLY, SLOW
+from tests.ci_selection import CI_EXCLUDED, CI_TEST_FILES, NETWORK, OPTIONAL_BACKEND, R_ONLY, SLOW
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_every_test_file_is_selected_or_excluded_with_reason():
-    files = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'tests').glob('test_*.py')}
+    files = {p.relative_to(ROOT).as_posix() for p in (ROOT / 'tests').rglob('test_*.py')}
     selected, excluded = set(CI_TEST_FILES), set(CI_EXCLUDED)
     assert len(selected) == len(CI_TEST_FILES), 'duplicate entries in CI_TEST_FILES'
     assert not selected & excluded, sorted(selected & excluded)

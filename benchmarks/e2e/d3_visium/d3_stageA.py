@@ -4,7 +4,7 @@
 usage: python -I -B d3_stageA.py R_RUN_DIR PY_RUN_DIR OUT_DIR
 Fixed before results were read. Criterion A items (VALIDATION.md rows; D3_CONTRACT_v2: exact sets + SCT tolerances):
   A0 spot set/order and feature names after input (exact);
-  A1 SCTransform, as tests/test_sc_sctransform_r_oracle.py / VALIDATION.md "Seurat SCTransform facade" row:
+  A1 SCTransform, as tests/pp/test_sc_sctransform_r_oracle.py / VALIDATION.md "Seurat SCTransform facade" row:
      step-1 sampled cells and genes (exact sets), model genes (exact list), log_umi coef rtol 1e-12,
      intercept rtol 0.03, theta finite pattern exact + rtol 0.03, residual variance rtol 0.03,
      residual mean rtol 0.03 atol 1e-8, detection_rate / gmean / variance rtol 1e-15,

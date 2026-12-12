@@ -37,7 +37,7 @@ SCTIDY_VALIDATION_DIR
     Directory with pinned validation artefacts (synthetic inputs only).
 SCTIDY_LIMMA_REFERENCE_ROOT
     External pylimma 0.3.0 vendoring prototype (``limma_reference_root``);
-    only the source-identity checks of tests/test_vendor_limma.py use it.
+    only the source-identity checks of tests/stats/test_vendor_limma.py use it.
 SCTIDY_NICHENET_SOURCE_DIR
     Directory with the six published NicheNet v2 ``.rds`` files of Zenodo
     record 7074291 (``nichenet_source_dir``); the full-prior conversion and
@@ -46,7 +46,7 @@ SCTIDY_NICHENET_SOURCE_DIR
 Other optional keys read through :func:`setting`/:func:`directory` by single
 tests (e.g. ``cellphonedb_zip``) follow the same rule: ``SCTIDY_<KEY>``.
 
-HARMONY_EVIDENCE_DIR is read directly by tests/test_internal_harmony.py, not
+HARMONY_EVIDENCE_DIR is read directly by tests/integration/test_internal_harmony.py, not
 through this module: it holds the sha256-pinned harmonypy 0.0.10 archive.
 When it is unset the test falls back to an installed harmonypy 0.0.10 whose
 ``harmony.py`` matches the pinned wheel RECORD hash, and skips otherwise.

@@ -1,8 +1,8 @@
-# Frozen NicheNet tables for tests/test_sc_nichenet.py: nichenetr 2.2.1.1
+# Frozen NicheNet tables for tests/communication/test_sc_nichenet.py: nichenetr 2.2.1.1
 # nichenet_seuratobj_aggregate() defaults (receiver Tcell, condition stim vs
 # ctrl) and generate_info_tables() + generate_prioritization_tables()
 # (case_control, default weights, senders Bcell/Mono), with the code and
-# settings of the live oracle tests/test_sc_nichenet_r_oracle.py.
+# settings of the live oracle tests/communication/test_sc_nichenet_r_oracle.py.
 # Run with the reference Rscript (SCTIDY_RSCRIPT; R 4.6.2, Seurat 6.0.1):
 #   python -B generate_inputs.py <input_dir>
 #   Rscript --vanilla exporter.R <input_dir> <fixture_dir>

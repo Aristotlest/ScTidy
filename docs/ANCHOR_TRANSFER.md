@@ -136,7 +136,7 @@ These are not silently mapped to another estimator.
 
 ## Synthetic validation
 
-`tests/test_sc_anchor_transfer.py` requires the prescribed R environment with
+`tests/annotation/test_sc_anchor_transfer.py` requires the prescribed R environment with
 Seurat **6.0.1**, RANN **2.6.3** and RcppAnnoy **0.0.23** under R 4.6.2 (all asserted, no
 skip; both oracle tests set `R_LIBS_USER` to the reference R library). It invokes actual high-level
 FindTransferAnchors, compares scaling, reference loadings/PCs, projected PCs,
@@ -156,7 +156,7 @@ missing genes, rank, exact ties, uncovered queries and unsupported branches.
 Only synthetic data are used. Lower-level calls do not write metadata;
 the wrapper applies metadata to an independent query by default.
 
-`tests/test_sc_anchor_transfer_rpca_cca.py` (100 reference / 120 query cells
+`tests/annotation/test_sc_anchor_transfer_rpca_cca.py` (100 reference / 120 query cells
 with unsorted names, 60 genes) runs the actual R wrapper and FindTransferAnchors
 for rpca (default and `rpca_ref` weights) and cca (`weight_reduction='cca'`),
 with and without k.filter=20 and l2.norm. Exact mode in R: a trace sets
@@ -169,7 +169,7 @@ error texts for cca with default weighting and for jpca are asserted. Diagnostic
 only: R's default irlba CCA gives the same anchors on this fixture and differs
 from the exact SVD by 1.5e-6 in the embeddings.
 
-`tests/test_sc_anchor_transfer_filter.py` adds two 240-reference/630-query,
+`tests/annotation/test_sc_anchor_transfer_filter.py` adds two 240-reference/630-query,
 260-gene synthetic scenarios: k.filter=200 with explicit features and with
 features=NULL. Both actually remove anchors and exercise max.features=200.
 It compares TopDimFeatures sets, filtered-anchor Jaccard, anchor scores,

@@ -208,7 +208,7 @@ the former SciPy SLSQP QP with L2 stopping). Official spline value/first/second
 derivative max errors on supported boundary probes were 4.45e-14, 7.11e-15, 2.35e-12.
 These are synthetic numerical checks, not all-input equivalence.
 
-Exact QP and stopping (batch 20, `tests/test_spatial_rctd_exact_r_oracle.py`,
+Exact QP and stopping (batch 20, `tests/spatial/test_spatial_rctd_exact_r_oracle.py`,
 installed spacexr 2.2.1 under R 4.6.2): at fixed sigma 0.21 and 0.60, 30 synthetic
 four-type spots give per-spot full weights (`solveIRWLS.weights`) and
 `process_bead_doublet` weights within 1e-9 with identical classes and pairs, and
@@ -229,7 +229,7 @@ in the same order and the same 1e6 entries in all eight epochs (2,448,000 entrie
 each). The opt-in synthetic end-to-end oracle additionally compares sigma history,
 final sigma, profiles and weights, with and without `Reference` downsampling.
 
-Reference population (batch 22, `tests/test_spatial_rctd_reference_umi_r_oracle.py`,
+Reference population (batch 22, `tests/spatial/test_spatial_rctd_reference_umi_r_oracle.py`,
 installed spacexr 2.2.1 under R 4.6.2): a synthetic reference with 11 cells below
 100 UMI (three zero-UMI cells; one cell at exactly 100 is kept; one type left with
 exactly 25 cells) gives the same `Reference` size and per-type counts and raw
@@ -284,7 +284,7 @@ spline values and both derivatives at eight representative lambda values for all
 five high-count probes. This grid-compatibility check is not an independent oracle
 at every sigma. Public synthetic full/doublet/multi exercise actual fits with 30
 high entries per input, containing 101/200/500/999/1000; 1001 is fitted as 1000 in
-every mode without input mutation. Truncation tests (`tests/test_spatial_rctd_truncation.py`)
+every mode without input mutation. Truncation tests (`tests/spatial/test_spatial_rctd_truncation.py`)
 show that internal truncation equals explicit clipping of every non-bulk kernel
 input, bit for bit, in full/doublet/multi; that the bulk fit receives the raw
 excess (bulk weights and platform factors differ from a fully pre-clipped input);

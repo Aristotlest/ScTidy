@@ -22,7 +22,7 @@ Modifications: the Dask graph and scheduler (`create_graph`, client scatter,
 `from_delayed`, repartition) are replaced by an ordered per-target loop that may be
 dispatched with joblib; each target uses `random_state=seed`, so results do not depend
 on the worker count. Sparse input, the xgboost/ExtraTrees regressors, `limit` and the
-meta output are not ported. Oracle: `tests/test_regulon_native_oracle.py` (max
+meta output are not ported. Oracle: `tests/regulon/test_regulon_native_oracle.py` (max
 importance difference 0 against the installed arboreto for both methods).
 
 This notice is not a legal opinion.

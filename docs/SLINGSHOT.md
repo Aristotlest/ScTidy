@@ -114,7 +114,7 @@ networkx is used only by upstream `plotter.py`, which is not vendored, so no rep
 
 ## Validation
 
-`tests/test_slingshot_vendor.py` compares `run_slingshot` with the installed pyslingshot 0.2.0 / pcurvepy2 0.2.1 on synthetic embeddings, using the adapter's float64 inputs and cluster numbering:
+`tests/trajectory/test_slingshot_vendor.py` compares `run_slingshot` with the installed pyslingshot 0.2.0 / pcurvepy2 0.2.1 on synthetic embeddings, using the adapter's float64 inputs and cluster numbering:
 - linear (default start, start at the other end), bifurcating (without and with end clusters) and a two-branch tree with end clusters inside the category order, also with a 3-D float32 embedding and an unused category;
 - `approx_points` `None` with more and fewer than 150 cells, `0`, `20` and `60`;
 - upstream's own AnnData entry point;

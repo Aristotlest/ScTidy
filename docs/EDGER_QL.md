@@ -56,7 +56,7 @@ The DESeq2-route-only attrs `size_factors_fit_type`, `size_factors_rule`, `alpha
 
 ## Agreement with R edgeR 5.0.0
 
-`tests/test_edger_ql_port.py` runs R edgeR 5.0.0 (limma 4.0.0, R oracle environment from `tests/_paths.py`) on synthetic negative binomial counts. It compares every quantity of the pipeline:
+`tests/stats/test_edger_ql_port.py` runs R edgeR 5.0.0 (limma 4.0.0, R oracle environment from `tests/_paths.py`) on synthetic negative binomial counts. It compares every quantity of the pipeline:
 - the filter mask;
 - `norm.factors`, `AveLogCPM`, `dispersion` and `average.ql.dispersion`;
 - `coefficients`, `unshrunk.coefficients`, `fitted.values` and `deviance`;
@@ -93,7 +93,7 @@ The same package also ports the classic edgeR quasi-likelihood path that R miloR
 - `edger.glm_ql_fit_legacy` (`R/glmQLFTest.R`, `legacy=TRUE` branch): `glmFit` at the trended dispersion (prior.count 0.125), `df.residual.zeros = .residDF(fitted < 1e-4 & counts < 1e-4, design)`, `s2 = deviance / df` (0 where df is 0) and `squeezeVar(legacy=TRUE)` with AveLogCPM as covariate.
 - `edger.glm_ql_ftest` on a legacy fit uses the NB dispersion unscaled and `df.residual.zeros`, and applies the Poisson bound: genes with `s2.post * (1 + disp * mu) < 1` in any library (`.isBelowPoissonBound`, `check_poisson_bound`) are refitted with dispersion 0 from the unshrunk coefficients and tested with `glmLRT` (`edger.glm_lrt`, including the `qr.Q(complete=TRUE, Dvec)` reparametrisation for contrasts); their p-value is the larger of the two.
 
-`tests/test_edger_estimate_disp.py` compares with R edgeR 5.0.0:
+`tests/stats/test_edger_estimate_disp.py` compares with R edgeR 5.0.0:
 - the helpers `maximizeInterpolant`, `locfitByCol` (spans 0.3, 0.7 and the default, a covariate with ties), `movingAverageByCol` (odd and even widths), `chooseLowessSpan` and `.residDF`: identical (difference 0);
 - the full pipeline `DGEList` → [`filterByExpr`] → `normLibSizes` → `estimateDisp(robust)` → `glmQLFit(legacy=TRUE, robust)` → `glmQLFTest`, on ten scenarios (two groups, three groups with a contrast, paired subjects and a batch design; filtered and unfiltered with all-zero, low-count and one-sided genes; robust and non-robust; Poisson counts where the Poisson bound is active).
 

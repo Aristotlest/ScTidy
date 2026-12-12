@@ -22,7 +22,7 @@ the `computeCommunProb` bootstrap loop (`my.sapply` replaced by `sapply`, an
 execution-only change); the port follows 623f48f.
 
 Validation reference: the R 4.6.2 / Bioconductor 3.24 reference environment
-installs CellChat 2.2.0.9001 from the 75253cd tarball; `tests/test_sc_cellchat_r_oracle.py`
+installs CellChat 2.2.0.9001 from the 75253cd tarball; `tests/communication/test_sc_cellchat_r_oracle.py`
 runs against it (both triMean variants are quantile type 7 and agree to rounding).
 
 Adapted functions: `computeCommunProb`, `computeCommunProbPathway`, `aggregateNet`,

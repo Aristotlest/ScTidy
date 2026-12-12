@@ -14,7 +14,7 @@ internal ``Seurat:::NNHelper`` with a RANN (exact kd-tree) version via
 is compared statistically.  Measured errors are printed as ``ORACLE`` lines
 (run pytest with ``-s`` to log them).
 """
-import _paths
+from tests import _paths
 import functools
 import os
 import subprocess

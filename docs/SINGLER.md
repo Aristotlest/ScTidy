@@ -133,7 +133,7 @@ otherwise modified and nothing is saved.
 
 ## Precision and validation
 
-`tests/test_singler_r_oracle.py` runs the real `SingleR()` (R 4.6.2,
+`tests/annotation/test_singler_r_oracle.py` runs the real `SingleR()` (R 4.6.2,
 SingleR 2.16.0, `LC_COLLATE=C`) on fixed-seed synthetic data with seven
 labels (one with three cells, one with a single cell) in 13 configurations:
 default, `de_n=7`, no fine-tuning, character and factor `clusters`, tied

@@ -7,7 +7,7 @@ import pytest
 
 def test_umap_plot_and_facet_columns_are_independent():
     import matplotlib.pyplot as plt
-    from test_r_sync_overwrite import data
+    from tests.test_r_sync_overwrite import data
     from sctidy.plotting.embedding_plotting import prepare_umap, plot_umap
     a = data(); a.obs['split'] = ['A', 'B', 'C']
     prepared = prepare_umap(a, features=['g', 'MT-A'], source='X', split_by='split')
@@ -35,7 +35,7 @@ def test_layout_public_names_no_old_aliases():
 
 def test_spatial_composition_columns_do_not_override_split_facets():
     import matplotlib.pyplot as plt
-    from test_r_sync_overwrite import data
+    from tests.test_r_sync_overwrite import data
     from sctidy.spatial.spatial_plots import prepare_spatial, plot_spatial
     a = data(); a.obsm['spatial'] = np.array([[0., 0.], [1., 1.], [2., 2.]])
     a.obs['split'] = ['A', 'B', 'C']
@@ -89,7 +89,7 @@ def test_volcano_header_threshold_and_actual_counts():
 
 @pytest.mark.parametrize('categorical', [False, True])
 def test_cluster_annotation_unassigned_and_original(categorical):
-    from test_r_sync_overwrite import data
+    from tests.test_r_sync_overwrite import data
     from sctidy.annotation.manual_labels import annotate_clusters
     import anndata as ad
     a = ad.concat([data(), data()], index_unique='-')
@@ -114,7 +114,7 @@ def test_cluster_annotation_unassigned_and_original(categorical):
 
 
 def test_anchor_reserved_class_name_rejected_before_computation(monkeypatch):
-    from test_r_sync_overwrite import data
+    from tests.test_r_sync_overwrite import data
     from sctidy.annotation import anchor_transfer as module
     a = data(); a.obs['label'] = ['max', 'T', 'T']
     def forbidden(*args, **kwargs):
@@ -126,7 +126,7 @@ def test_anchor_reserved_class_name_rejected_before_computation(monkeypatch):
 
 
 def test_native_anchor_wrapper_matches_existing_backend():
-    from test_sc_anchor_transfer import fixture, find
+    from tests.annotation.test_sc_anchor_transfer import fixture, find
     from sctidy.annotation.anchor_transfer import transfer_anchor_labels, run_seurat_label_transfer
     a, b, labels = fixture(); a.obs['label'] = labels
     expected = transfer_anchor_labels(find(a, b), labels, k_weight=10)

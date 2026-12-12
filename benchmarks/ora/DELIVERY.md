@@ -40,13 +40,13 @@ The full per-item absolute/relative errors are recorded in the local `comparison
 ## Verification commands and actual results
 
 Command before the change (same thread environment, the specified sctidy Python with -B):
-`-m pytest tests/test_overrepresentation.py -q`: exit code 0, 7 passed, 11 subtests passed, 14 warnings.
+`-m pytest tests/stats/test_overrepresentation.py -q`: exit code 0, 7 passed, 11 subtests passed, 14 warnings.
 Final bounded command:
 
 ```bash
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 CONDA_NO_PLUGINS=true \
 python -B -m pytest \
-  tests/test_overrepresentation*.py tests/test_enrichment_gene_symbols.py \
+  tests/test_overrepresentation*.py tests/stats/test_enrichment_gene_symbols.py \
   tests/test_wheel_packaging.py -q \
   -o 'markers=network: live KEGG REST integration'
 ```
@@ -112,10 +112,10 @@ This report itself is also a new file; the complete final count is recorded in t
 | `pyproject.toml` | +3 / −2 |
 | `requirements/ora.txt` | +3 / −1 |
 | `sc_regulon_annotation.py` | +2 / −2 |
-| `tests/test_enrichment_gene_symbols.py` | +1 / −1 |
-| `tests/test_overrepresentation.py` | +18 / −18 |
-| `tests/test_overrepresentation_clusterprofiler.py` | +136 / −0 |
-| `tests/test_overrepresentation_oracle.py` | +66 / −0 |
+| `tests/stats/test_enrichment_gene_symbols.py` | +1 / −1 |
+| `tests/stats/test_overrepresentation.py` | +18 / −18 |
+| `tests/stats/test_overrepresentation_clusterprofiler.py` | +136 / −0 |
+| `tests/stats/test_overrepresentation_oracle.py` | +66 / −0 |
 
 | `benchmarks/ora/DELIVERY.md` | new, this report |
 

@@ -7,7 +7,7 @@ import sys
 import threading
 from pathlib import Path
 
-import _package
+from tests import _package
 
 import numpy as np
 import pandas as pd
@@ -246,7 +246,7 @@ from sctidy.trajectory.monocle2_models import _separated
 x = np.linspace(-1, 1, 8); X = np.c_[np.ones(8), x]
 assert _separated(X, (x > 0).astype(float), np.ones(8))
 assert not _separated(X, np.array([0., 1., 0., 1., 1., 0., 1., 0.]), np.ones(8))
-import test_monocle3_statistics as t
+from tests.trajectory import test_monocle3_statistics as t
 from sctidy.trajectory.monocle3_models import fit_monocle3_models
 binary = fit_monocle3_models(t._binary_separation_fixture(), '~ x', source='layer:binary',
                              expression_family='binomial')

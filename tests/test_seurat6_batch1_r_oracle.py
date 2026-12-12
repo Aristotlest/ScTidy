@@ -7,7 +7,7 @@ fixed-seed synthetic data written to ``tmp_path``.  Tests skip only when that
 Rscript or Seurat >= 6 is unavailable.  R is a test oracle only; production
 code never calls R.
 """
-import _paths
+from tests import _paths
 import functools
 import json
 import os

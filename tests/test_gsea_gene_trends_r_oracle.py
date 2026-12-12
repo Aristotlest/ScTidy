@@ -31,8 +31,8 @@ Strings, order, NA and colours are exact; other floats rtol 1e-10 (the
 running ES line adds an absolute floor of 1e-12 x max|ES| because its last
 point is analytically 0 and both cumulative sums leave ~1e-15 there).
 """
-import _paths
-from _monocle2_dplyr_shim import MONOCLE2_DPLYR_SHIM
+from tests import _paths
+from tests._monocle2_dplyr_shim import MONOCLE2_DPLYR_SHIM
 import copy
 import json
 import os

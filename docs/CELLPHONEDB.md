@@ -93,10 +93,10 @@ The synthetic smoke test and the oracle can only support that the ported statist
 Use only the main environment:
 
 ```bash
-python -m pytest tests/test_sc_cellphonedb.py tests/test_cellphonedb_native_oracle.py -q
+python -m pytest tests/communication/test_sc_cellphonedb.py tests/communication/test_cellphonedb_native_oracle.py -q
 ```
 
-`tests/test_cellphonedb_native_oracle.py` runs the installed CellPhoneDB 5.0.1 in a subprocess
+`tests/communication/test_cellphonedb_native_oracle.py` runs the installed CellPhoneDB 5.0.1 in a subprocess
 (`NUMBA_NUM_THREADS=1`, `threads=1`, used only as a test oracle) and compares it with the port on the same synthetic input:
 45 interactions from the real v5.0.0 database (≥10 involve complexes, one of which is missing a subunit), one all-zero gene and two decoy genes.
 Two cases, `symbols_4groups` (hgnc_symbol, 120 permutations) and `ensembl_3groups` (ensembl, 77 permutations,
@@ -123,4 +123,4 @@ ax = plot_cellphonedb_interactions(long, top_n=20, ax=None)
 
 `plot_cellphonedb_interactions` ports `plot_cpdb_interactions`. For each interacting_pair it takes the maximum significant mean across cell pairs, applies pandas `nlargest(top_n)` and draws a horizontal bar plot (largest at the top). It returns only a Matplotlib `Axes` (the old function returned `(figure, ax)`; the figure is available as `ax.figure`), and an existing `ax` can be passed in. It does not show or save. When no `ax` is given, the figure height follows the number of pairs (width 9 inches, height `max(3, 0.35 × number of pairs)`); override it afterwards with `ax.figure.set_size_inches(w, h)`, or pass an `ax` of your own size. Bar length is a descriptive mean expression, not a test statistic or FDR.
 
-`validate_cpdb_adata` is not ported: `run_cellphonedb_statistical` already covers all of its checks (unique non-empty IDs, non-missing labels, at least two groups, finite non-negative not-all-zero expression, counts_data values) and is stricter (explicit source scale registration, TSV fidelity). The synthetic validation `tests/test_sc_cellphonedb_tidy.py` imports the original py_scripts functions by path and compares the long table (equal column by column and row by row) and the bar labels, widths and figure size on the same synthetic wide table.
+`validate_cpdb_adata` is not ported: `run_cellphonedb_statistical` already covers all of its checks (unique non-empty IDs, non-missing labels, at least two groups, finite non-negative not-all-zero expression, counts_data values) and is stricter (explicit source scale registration, TSV fidelity). The synthetic validation `tests/communication/test_sc_cellphonedb_tidy.py` imports the original py_scripts functions by path and compares the long table (equal column by column and row by row) and the bar labels, widths and figure size on the same synthetic wide table.

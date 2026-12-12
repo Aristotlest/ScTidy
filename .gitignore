@@ -40,7 +40,7 @@ data/
 !tests/data/
 *.h5ad
 *.rds
-# synthetic NicheNet rds fixtures (no Zenodo data) read by tests/test_sc_nichenet.py
+# synthetic NicheNet rds fixtures (no Zenodo data) read by tests/communication/test_sc_nichenet.py
 !tests/fixtures/nichenet/*.rds
 *.RData
 *.loom
