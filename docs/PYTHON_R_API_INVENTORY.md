@@ -2132,12 +2132,6 @@ prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names, *,
 plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distribution')
 ```
 
-### `regulon/heatmap.py`
-
-Source: [regulon/heatmap.py](../sctidy/regulon/heatmap.py); package module.
-
-No public top-level function definitions.
-
 ### `regulon/inference.py`
 
 Source: [regulon/inference.py](../sctidy/regulon/inference.py); package module.

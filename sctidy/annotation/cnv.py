@@ -24,12 +24,12 @@ from scipy import sparse
 from sctidy.core.single_cell import get_expression
 from sctidy.core._api_utils import resolve_reduction
 from sctidy.core._threads import require_single_thread, single_threaded
-from sctidy._utils.checks import (  # noqa: F401  (shared helper)
+from sctidy._utils.checks import (
     _positive_integral as _positive_int,
     _python_bool as _bool,
     _source_spec as _source,
 )
-from sctidy.core.single_cell import (  # noqa: F401  (shared helper)
+from sctidy.core.single_cell import (
     _finish_write as _finish,
     _writable_object as _object,
 )

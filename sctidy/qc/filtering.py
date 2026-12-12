@@ -10,12 +10,13 @@ import numpy as np
 import pandas as pd
 
 from sctidy.core._adata_utils import _memory_only
-from sctidy.core.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata
+from sctidy.core.single_cell import _validate, _ids, _detach_target_metadata
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._api_utils import single_cell_only, qc_assay, check_renamed, require_single_cell
 from sctidy.core._boundary import sctidy_io
 from sctidy.core._threads import single_threaded
 from sctidy._r.stats import r_mean
-from sctidy._utils.facets import _r_levels  # noqa: F401  (shared helper; moved)
+from sctidy._utils.facets import _r_levels
 
 # Defaults follow the object's assay: nFeature_<assay>, nCount_<assay>, pct_mt.
 _COUNTS = ('nFeature_RNA', 'nCount_RNA', 'nFeature_Spatial', 'nCount_Spatial')

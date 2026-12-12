@@ -2232,10 +2232,6 @@ No top-level public (non-underscore) functions (since 2026-12-09; `run_clusterin
 | `sc_regulon_group_plotting.prepare_pyscenic_auc_by_group` | `auc` [K], `metadata` [K], `cell_type_column` [K], `regulon_names` [K], `*`, `thresholds` [K], `group_order` [K], `facet_column` [K] |
 | `sc_regulon_group_plotting.plot_pyscenic_auc_by_group` | `prepared` [K], `*`, `warning_label` [K] |
 
-### `regulon/heatmap.py`
-
-No top-level public (non-underscore) functions.
-
 ### `regulon/inference.py`
 
 | Top-level function | All current parameters (status per parameter) |

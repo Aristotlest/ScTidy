@@ -3,7 +3,8 @@ import warnings
 from collections.abc import Mapping
 import numpy as np
 import pandas as pd
-from sctidy.regulon.regulon_io import _auc, _ids
+from sctidy.regulon.regulon_io import _auc
+from sctidy._utils.tidy_table import _table_ids as _ids
 from sctidy._utils.facets import _facet_factor
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io

@@ -11,7 +11,7 @@ from sctidy.fastq.resources import resolve_fastq_resources, _reject_renamed_plan
 from sctidy.core._threads import single_threaded
 from sctidy._utils import vendor_env as _vendor_env
 from sctidy.core._boundary import sctidy_io
-from sctidy.fastq.resources import _reference_bytes  # noqa: F401  (shared helper)
+from sctidy.fastq.resources import _reference_bytes
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sctidy.core.tidy_object import sctidy_object

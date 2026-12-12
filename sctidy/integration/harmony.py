@@ -5,13 +5,14 @@ import numbers
 import numpy as np
 import pandas as pd
 
-from sctidy.core.single_cell import _writable, _columns
+from sctidy.core.single_cell import _writable
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 from sctidy.core._api_utils import resolve_reduction
 from sctidy._utils.checks import _bool_flag as _bool, _positive_int, _positive_real
 from sctidy.core._adata_utils import _target
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _mapping  # noqa: F401  (shared helper; moved)
-from sctidy.core._adata_utils import _copy_uns  # noqa: F401  (shared helper; moved)
+from sctidy._utils.checks import _mapping
+from sctidy.core._adata_utils import _copy_uns
 
 
 def _protected(adata, root):

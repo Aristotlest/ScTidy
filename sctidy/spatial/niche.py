@@ -21,7 +21,7 @@ from sctidy.core._threads import single_threaded
 from sctidy.core._adata_utils import _candidate, _native_adata as _native
 from sctidy.core.tidy_object import sctidy_object
 from sctidy._utils.checks import _bool_flag as _bool, _positive_int
-from sctidy.spatial.banksy import _coordinates  # noqa: F401  (shared helper)
+from sctidy.spatial.banksy import _coordinates
 from sctidy._utils.typing import Data
 
 __all__ = ['build_niche_assay']

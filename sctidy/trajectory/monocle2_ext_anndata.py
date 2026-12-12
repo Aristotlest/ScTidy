@@ -9,7 +9,8 @@ import pandas as pd
 
 from sctidy.trajectory._monocle2_ext_common import EXTENSION_NOTE, check_trajectory
 from sctidy.core._threads import single_threaded
-from sctidy.trajectory.paga import _check_outputs, _commit, _data, _key, _writable
+from sctidy.trajectory.paga import _check_outputs, _commit, _data, _key
+from sctidy.core.single_cell import _writable
 from sctidy._utils.checks import _bool_flag as _bool
 from sctidy._utils.typing import Data
 

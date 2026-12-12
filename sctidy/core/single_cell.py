@@ -14,8 +14,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy._utils.tidy_table import _copy_metadata  # noqa: F401  (shared pandas-only helper)
-from sctidy._utils.tidy_table import _metadata_columns as _columns  # noqa: F401  (shared; re-exported)
+from sctidy._utils.tidy_table import _copy_metadata
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
 

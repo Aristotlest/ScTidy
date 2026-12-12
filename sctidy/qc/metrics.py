@@ -8,14 +8,15 @@ import numpy as np
 import pandas as pd
 
 from sctidy.core._adata_utils import _counts
-from sctidy.core.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
+from sctidy.core.single_cell import _validate, _detach_target_metadata, _shared_copy
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._adata_utils import _memory_only
 from sctidy.core._api_utils import single_cell_only, qc_assay
 from sctidy.core._species import DEFAULT_SPECIES, resolve_species
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _is_source_name as _source_name  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _is_source_name as _source_name
 from sctidy._utils.typing import Data
 
 _SETS = ('mt', 'ribo', 'hb')

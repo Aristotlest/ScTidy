@@ -11,9 +11,9 @@ from scipy.spatial import cKDTree
 
 from sctidy.core._adata_utils import _native_adata as _native, _candidate
 from sctidy.core.tidy_object import sctidy_object
-from sctidy.pp.scanpy_workflow import _source
+from sctidy.core.single_cell import _source, _ids
 from sctidy._utils.checks import _positive_int, _positive_real, _bool_flag as _bool
-from sctidy.core.single_cell import _ids, _copy_metadata
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
 from sctidy._utils.typing import Data

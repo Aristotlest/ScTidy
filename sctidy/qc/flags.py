@@ -15,7 +15,8 @@ import numpy as np
 import pandas as pd
 
 from sctidy.core._adata_utils import _memory_only
-from sctidy.core.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
+from sctidy.core.single_cell import _validate, _detach_target_metadata, _shared_copy
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.qc.filtering import (
     _batches,
     _candidate,

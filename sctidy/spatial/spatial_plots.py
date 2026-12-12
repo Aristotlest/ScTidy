@@ -17,9 +17,8 @@ from scipy import sparse
 
 from sctidy.plotting.visualization import _start, _requests, _obs_column, _labels
 from sctidy._utils.checks import _real
-from sctidy.pp.scanpy_workflow import _source
+from sctidy.core.single_cell import _source, _select
 from sctidy._utils.checks import _positive_int
-from sctidy.core.single_cell import _select
 from sctidy.core._adata_utils import _copy_uns
 from sctidy.plotting._rplot_scales import (
     R_VIRIDIS_256,
@@ -29,7 +28,7 @@ from sctidy.plotting._rplot_scales import (
     r_rescale,
     scale_color_r_gradientn,
 )
-from sctidy._r.random import _RUnif, _r_sample  # noqa: F401  (shared R RNG port; tests use ssp._r_sample)
+from sctidy._r.random import _r_sample
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io

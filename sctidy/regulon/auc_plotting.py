@@ -7,11 +7,11 @@ import pandas as pd
 from sctidy.core._adata_utils import _native_adata as _native
 from sctidy._r.hclust import DIST_METHODS, LINKAGE_METHODS, r_cutree, r_dist, r_hclust, r_linkage_name
 from sctidy.regulon.module_plotting import _names
-from sctidy.regulon.heatmap import _positive_int
+from sctidy._utils.checks import _positive_integral as _positive_int
 from sctidy._utils.facets import _facet_factor
 from sctidy._utils.checks import _real
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _whole_number as _whole  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _whole_number as _whole
 from sctidy.core.plot_data import _plot_data_decorator as plot_data
 
 __all__ = ['prepare_pyscenic_auc', 'plot_pyscenic_auc']

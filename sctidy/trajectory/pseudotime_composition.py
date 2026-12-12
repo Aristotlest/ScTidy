@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import xlogy
 
-from sctidy.core.single_cell import _copy_metadata
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
 

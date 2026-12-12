@@ -26,8 +26,9 @@ from sctidy.core import _workflow
 from sctidy.core._threads import single_threaded
 from sctidy.core._adata_utils import _copy_uns
 from sctidy._utils.checks import _mapping
-from sctidy.core.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, _writable
-from sctidy._utils.checks import _warn_user as _warn  # noqa: F401  (shared helper)
+from sctidy.core.single_cell import _detach_target_metadata, _shared_copy, _writable
+from sctidy._utils.tidy_table import _copy_metadata
+from sctidy._utils.checks import _warn_user as _warn
 from sctidy.core._boundary import sctidy_io
 from sctidy._utils.typing import Data
 

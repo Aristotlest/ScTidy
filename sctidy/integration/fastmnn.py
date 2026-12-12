@@ -29,7 +29,8 @@ from sctidy._utils.checks import _mapping
 from sctidy.core._adata_utils import _dense, _source_axis as _source
 from sctidy._utils.checks import _bool_flag as _bool
 from sctidy.core._adata_utils import _target
-from sctidy.core.single_cell import _columns, _ids, _writable
+from sctidy.core.single_cell import _ids, _writable
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 
 __all__ = ['run_fastmnn']
 BATCHELOR_VERSION = core.BATCHELOR_VERSION

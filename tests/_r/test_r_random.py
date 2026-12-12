@@ -40,7 +40,7 @@ def test_r_sample_constants():
 
 
 def test_r_rng_shared_with_spatial_module():
-    assert ssp._r_sample is _r_sample and ssp._RUnif is _RUnif
+    assert ssp._r_sample is _r_sample
 
 
 def test_revsort_and_sampler_errors():

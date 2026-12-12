@@ -19,7 +19,7 @@ from sctidy.core._api_utils import require_cells
 from sctidy.core._boundary import sctidy_io
 from sctidy.core._species import DEFAULT_SPECIES
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _python_bool as _bool, _warn_user as _warn  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _python_bool as _bool, _warn_user as _warn
 
 __all__ = ['remove_ambient_rna']
 

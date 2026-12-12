@@ -3,7 +3,8 @@ import sys
 from copy import deepcopy
 import anndata as ad
 import pandas as pd
-from sctidy.core.single_cell import _copy_metadata, _shared_copy, _validate, get_embedding, get_expression
+from sctidy.core.single_cell import _shared_copy, _validate, get_embedding, get_expression
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._species import DEFAULT_SPECIES
 from sctidy.core._threads import single_threaded
 from sctidy.core import _native
@@ -261,7 +262,7 @@ class sctidy_object:
 
     def __getitem__(self, column):
         """``obj['col']``: detached metadata column Series (like Seurat ``obj$col``)."""
-        from sctidy.core.verbs import _column
+        from sctidy.core._tidy_frame import _column
         return _column(self._adata.obs, column)
 
     # __getitem__ must not make the wrapper iterable through the legacy protocol.
@@ -293,7 +294,8 @@ class sctidy_object:
         --------
         >>> obj = obj.filter("pct_mt < 5", "nCount_RNA > 500")
         """
-        from sctidy.core.verbs import _caller_env, _filter_object
+        from sctidy.core._tidy_frame import _caller_env
+        from sctidy.core.verbs import _filter_object
         return _filter_object(self, conditions, _caller_env(1), inplace, drop_levels)
 
     def arrange(self, *keys, na_position='last', inplace=False) -> 'sctidy_object':
@@ -392,7 +394,8 @@ class sctidy_object:
         --------
         >>> obj = obj.mutate(high_mt='pct_mt > 10')
         """
-        from sctidy.core.verbs import _bool, _caller_env, _commit_obs, _mutated
+        from sctidy.core._tidy_frame import _caller_env, _mutated
+        from sctidy.core.verbs import _bool, _commit_obs
         env = _caller_env(1); inplace = _bool(inplace)
         return _commit_obs(self, _mutated(self._adata.obs, columns, env, by), inplace)
 
@@ -419,7 +422,8 @@ class sctidy_object:
         --------
         >>> obj = obj.subset(cells="celltype == 'T cell'", features=['CD3E', 'CD3D', 'CD8A'])
         """
-        from sctidy.core.verbs import _bool, _caller_env, _ids_from, _subset_object
+        from sctidy.core._tidy_frame import _caller_env
+        from sctidy.core.verbs import _bool, _ids_from, _subset_object
         env = _caller_env(1); inplace = _bool(inplace)
         drop_levels = _bool(drop_levels, 'drop_levels')
         obs_ids = _ids_from(cells, self._adata.obs_names, self._adata.obs, env, 'cell')
@@ -451,7 +455,8 @@ class sctidy_object:
         --------
         >>> df = obj.fetch(['celltype', 'CD3E', 'MS4A1'], layer='lognorm')
         """
-        from sctidy.core.verbs import _fetch_object, _spec_list
+        from sctidy.core._tidy_frame import _spec_list
+        from sctidy.core.verbs import _fetch_object
         return _fetch_object(self, _spec_list(variables, 'fetch() variables'), source, layer,
                              max_values)
 
@@ -480,7 +485,7 @@ class sctidy_object:
         --------
         >>> counts = obj.count('sample', 'celltype', prop=True)
         """
-        from sctidy.core.verbs import _count
+        from sctidy.core._tidy_frame import _count
         return _count(self._adata.obs, columns, prop, sort, name, drop_unused)
 
     def group_by(self, *columns, drop_unused=True):
@@ -526,7 +531,7 @@ class sctidy_object:
         --------
         >>> summary = obj.summarise(by='celltype', mean_pct_mt=('pct_mt', 'mean'))
         """
-        from sctidy.core.verbs import _caller_env, _group_columns, _summarise
+        from sctidy.core._tidy_frame import _caller_env, _group_columns, _summarise
         frame = self._adata.obs
         columns = [] if by is None else _group_columns(frame, [by])
         return _summarise(frame, columns, True, aggregations, _caller_env(1))

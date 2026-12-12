@@ -79,7 +79,7 @@ def test_filter_200_r_oracle(tmp_path, default_features):
     anchors = s['anchors']
     assert len(anchors) < len(unfiltered['anchors'])
     # Direct source oracle also catches a wrong Top rounding or feature cap.
-    from sctidy.annotation.anchor_transfer import _top_dim_features
+    from sctidy.integration.seurat_integration import _top_dim_features
     chosen = s['loadings'].index[_top_dim_features(s['loadings'].to_numpy())]
     assert set(chosen) == set((tmp_path/'top.txt').read_text().splitlines())
     assert len(chosen) < 200

@@ -5,7 +5,7 @@ from scipy import sparse
 from sctidy.core._adata_utils import _counts
 from sctidy.core.single_cell import _validate
 from sctidy._kernels.sct_kernels import _fit_library
-from sctidy._kernels.sct_glmgampoi_design import (  # noqa: F401  (moved; re-exported)
+from sctidy._kernels.sct_glmgampoi_design import (
     _batch_design,
     _predictor_matrix,
 )

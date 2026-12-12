@@ -30,12 +30,12 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _copy_metadata, _validate
+from sctidy.core.single_cell import _validate, _finish_write as _finish
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._api_utils import resolve_reduction
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _python_bool as _bool  # noqa: F401  (shared helper)
-from sctidy.core.single_cell import _finish_write as _finish  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _python_bool as _bool
 from sctidy._utils.typing import Data
 
 __all__ = ['build_milo_nhoods', 'run_milo_da', 'annotate_milo_nhoods',

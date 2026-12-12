@@ -6,7 +6,8 @@ import pandas as pd
 from scipy.cluster.hierarchy import linkage
 from scipy.stats import spearmanr, false_discovery_control
 
-from sctidy.regulon.regulon_io import _auc, _ids, _numeric
+from sctidy.regulon.regulon_io import _auc
+from sctidy._utils.tidy_table import _table_ids as _ids, _real_values as _numeric
 from sctidy._utils.checks import _positive_integral as _positive_int
 from sctidy.regulon.specificity import _mean
 from sctidy.core._threads import single_threaded

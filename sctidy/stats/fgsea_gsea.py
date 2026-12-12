@@ -35,7 +35,7 @@ from sctidy._r.qvalue import calculate_qvalue
 from sctidy._r.random import _RRandom
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _integral_at_least as _int  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _integral_at_least as _int
 
 __all__ = ['fgsea_multilevel', 'run_fgsea_gsea']
 

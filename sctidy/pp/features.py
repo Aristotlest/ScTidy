@@ -6,11 +6,12 @@ from collections.abc import Sequence
 import anndata as ad
 import numpy as np
 import pandas as pd
-from sctidy.core.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata, _shared_copy
+from sctidy.core.single_cell import _validate, _ids, _detach_target_metadata, _shared_copy
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._species import DEFAULT_SPECIES, resolve_species
 from sctidy.core._threads import single_threaded
 from sctidy._utils.typing import Data
-from sctidy.core._adata_utils import _memory_only  # noqa: F401  (shared helper; moved)
+from sctidy.core._adata_utils import _memory_only
 
 _OUTPUTS = ('gene_symbol', 'gene_label', 'qc_mt', 'qc_ribo', 'qc_hb')
 _RULES_VERSION = 'symbol-heuristics-2'

@@ -22,7 +22,7 @@ from sctidy.trajectory.monocle_trajectory_plotting import (
 from sctidy.plotting._plotnine_compat import stacked_plots
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _r_logical_flag as _flag  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _r_logical_flag as _flag
 
 _REASONS = {   # R select_monocle2_composition_bins reason strings
     'unassessable_zero_pseudotime_span': 'Usable pseudotime has zero span; no region recommendation is available.',

@@ -18,7 +18,7 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy._kernels import glmgampoi_122 as _ggp
-from sctidy.pp.scanpy_workflow import _source
+from sctidy.core.single_cell import _source
 from sctidy.core._threads import single_threaded
 
 __all__ = ['run_trajectory_de']

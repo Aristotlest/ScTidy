@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.spatial.sct import _predictor_matrix
+from sctidy._kernels.sct_glmgampoi_design import _predictor_matrix
 from tests.spatial.test_spatial_sct_fixed_controls import fixture, call, meta
 
 

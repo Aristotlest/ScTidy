@@ -15,8 +15,10 @@ import pandas as pd
 
 from sctidy.core._adata_utils import _counts
 from sctidy.core._adata_utils import _memory_only
-from sctidy.qc.metrics import _source_name, _registry as _qc_registry
-from sctidy.core.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
+from sctidy.qc.metrics import _registry as _qc_registry
+from sctidy._utils.checks import _is_source_name as _source_name
+from sctidy.core.single_cell import _validate, _detach_target_metadata, _shared_copy
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._api_utils import cells_only, require_cells, single_cell_only
 from sctidy.core._boundary import sctidy_io
 from sctidy.core._threads import require_single_thread, single_threaded

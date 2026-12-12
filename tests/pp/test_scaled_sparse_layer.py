@@ -20,7 +20,9 @@ from scipy import sparse
 from sctidy.pp.dimensionality import _numeric, run_pca
 from sctidy.pp.cell_cycle import add_module_score
 from sctidy.stats.sample_density import run_pls
-from sctidy.pp.scanpy_workflow import _csr_selected, _selected_csr_columns, _selected_csr_dense, scale_data
+from sctidy.core._adata_utils import _selected_csr_columns, _selected_csr_dense
+from sctidy.pp.scanpy_workflow import scale_data
+from sctidy.core.single_cell import _csr_selected
 
 
 def _bits(x):

@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 from scipy import sparse
 
-from sctidy.spatial.sct import _batch_design
+from sctidy._kernels.sct_glmgampoi_design import _batch_design
 from sctidy._kernels.sct_glmgampoi_pipeline import _fit_batch_raw
 
 

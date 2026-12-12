@@ -28,9 +28,10 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _copy_metadata, _validate, get_expression
+from sctidy.core.single_cell import _validate, get_expression
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _source_spec as _source  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _source_spec as _source
 from sctidy._utils.typing import Data
 
 __all__ = ['build_banksy_matrix']

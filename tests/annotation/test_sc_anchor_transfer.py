@@ -78,7 +78,7 @@ def test_default_features_invalid_or_empty(values):
 
 
 def test_top_dim_features_r_balanced_rounding():
-    from sctidy.annotation.anchor_transfer import _top_dim_features
+    from sctidy.integration.seurat_integration import _top_dim_features
     # Five available genes: R round(5/2)=2, so the middle gene is excluded.
     # Four extremes first appear at nfeatures=3 (round(3/2)=2).
     np.testing.assert_array_equal(_top_dim_features(np.array([[-4.],[-1.],[0.],[2.],[3.]])),

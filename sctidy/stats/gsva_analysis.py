@@ -11,7 +11,6 @@ from sctidy.stats.overrepresentation import _gene_sets, _size_bounds
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import require_single_thread, single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _positive_python_int as _positive_int  # noqa: F401  (shared helper)
 
 
 class _ExactIdGSVA:

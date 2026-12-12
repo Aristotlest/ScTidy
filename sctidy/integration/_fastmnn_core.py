@@ -34,7 +34,7 @@ import numpy as np
 from scipy import linalg
 
 from sctidy._r import knncolle_kmknn as _knncolle_kmknn
-from sctidy._utils.checks import _warn_user as _warn  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _warn_user as _warn
 
 BATCHELOR_VERSION = '1.30.0'
 BIOCNEIGHBORS_VERSION = '2.8.0'

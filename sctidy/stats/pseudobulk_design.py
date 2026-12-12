@@ -23,7 +23,8 @@ from sctidy.stats.differential_expression import (
 )
 from sctidy._utils.checks import _column, _strings
 from sctidy.core._adata_utils import _counts
-from sctidy.core.single_cell import _validate, _ids, _columns, _copy_metadata, get_expression
+from sctidy.core.single_cell import _validate, _ids, get_expression
+from sctidy._utils.tidy_table import _metadata_columns as _columns, _copy_metadata
 from sctidy.core._threads import single_threaded
 from sctidy.core.history import _record_aliases
 from sctidy.stats._deseq2_size_factors import RULE as POSCOUNTS_RULE

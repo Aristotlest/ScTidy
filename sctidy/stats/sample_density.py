@@ -23,7 +23,7 @@ from scipy import sparse
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _bool_flag as _flag  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _bool_flag as _flag
 from sctidy._utils.typing import Data
 
 __all__ = ['normalize_chi_squared', 'sketch_data', 'sketch_data_by_group', 'quick_cor_test',
@@ -120,7 +120,7 @@ def _adata(adata):
 
 def _matrix(adata, source):
     """Cells x features matrix of ``source`` on the main var axis (never copied)."""
-    from sctidy.pp.scanpy_workflow import _source
+    from sctidy.core.single_cell import _source
     from sctidy.core._adata_utils import _same_axis
     _same_axis(adata, source)
     matrix = _source(adata, source)[0]

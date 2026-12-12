@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 
-from sctidy.core.single_cell import _copy_metadata
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy._r.stats import r_mean
@@ -267,7 +267,8 @@ def calculate_gene_score_correlation(data, gene_vec1, gene_vec2, *, score_names=
     import anndata as ad
     from sctidy.core.tidy_object import sctidy_object
     from sctidy.core.single_cell import _validate, get_expression
-    from sctidy.pp.ucell_scoring import add_ucell_score, _positive_int
+    from sctidy.pp.ucell_scoring import add_ucell_score
+    from sctidy._utils.checks import _positive_integral as _positive_int
 
     a = data.adata if isinstance(data, sctidy_object) else data
     _validate(a)

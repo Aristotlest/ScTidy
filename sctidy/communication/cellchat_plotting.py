@@ -2,7 +2,7 @@
 import warnings
 import numpy as np
 import pandas as pd
-from sctidy.regulon.regulon_io import _numeric
+from sctidy._utils.tidy_table import _real_values as _numeric
 from sctidy._utils.checks import _real
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded

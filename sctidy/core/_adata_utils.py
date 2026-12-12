@@ -1,8 +1,7 @@
 """Private AnnData helpers shared by analysis modules of several domains (core layer).
 
-Each helper was moved here verbatim from the domain module that first defined it; that
-module still re-exports it under its old private name. Error types and messages are
-unchanged.
+Each helper was moved here verbatim from the domain module that first defined it; callers
+import it from here. Error types and messages are unchanged.
 """
 from copy import deepcopy
 import warnings
@@ -13,8 +12,6 @@ from scipy import sparse
 
 from sctidy.core.tidy_object import sctidy_object
 from sctidy.core.single_cell import (
-    _columns,
-    _copy_metadata,
     _detach_target_metadata,
     _ids,
     _shared_copy,
@@ -22,6 +19,7 @@ from sctidy.core.single_cell import (
     _validate,
     get_expression,
 )
+from sctidy._utils.tidy_table import _metadata_columns as _columns, _copy_metadata
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 
 

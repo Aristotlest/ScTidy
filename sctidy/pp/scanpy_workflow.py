@@ -14,8 +14,8 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.core import _workflow
-from sctidy.core.single_cell import _writable, _copy_metadata
-from sctidy.core.single_cell import _source  # noqa: F401  (moved; re-exported)
+from sctidy.core.single_cell import _writable, _source
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core.single_cell import _csr_index_dtype, _csr_selected  # moved to core for the R bridge
 from sctidy.core._adata_utils import _counts, _count_source
 from sctidy._utils.checks import _column, _strings
@@ -23,19 +23,16 @@ from sctidy.core._api_utils import accepts_sctidy_object
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy._utils.typing import Data
-from sctidy._utils.checks import (  # noqa: F401  (shared helper; moved)
+from sctidy._utils.checks import (
     _positive_int,
     _positive_real,
     _require_backend,
     _bool_flag as _bool,
 )
-from sctidy.core._adata_utils import (  # noqa: F401  (shared helper; moved)
+from sctidy.core._adata_utils import (
     _same_axis,
     _log_matrix,
-    _selected_csr_columns,
-    _selected_csr_dense,
     _target,
-    _downstream_keys,
     _warn_downstream,
 )
 

@@ -98,3 +98,42 @@ def test_test_directories_mirror_the_subpackages():
     tests = Path(__file__).resolve().parent
     directories = sorted(p.name for p in tests.iterdir() if (p / '__init__.py').is_file())
     assert set(directories) <= set(LEVELS), sorted(set(directories) - set(LEVELS))
+
+
+# Documented public entry points that keep a name defined in a private module.
+PUBLIC_REEXPORTS = {
+    ('communication.cellchat', 'import_cellchat_db'),
+    ('communication.cellchat', 'select_cellchat_resource'),
+    ('io.object_io', 'standardize_column_names'),
+    ('io.object_io', 'ColumnsRenamedWarning'),
+}
+
+
+def _module_level_imports(path):
+    """{bound name: source module below sctidy} of the module-level `from sctidy... import`s."""
+    bound = {}
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.ImportFrom) and (node.module or '').startswith('sctidy.'):
+            for alias in node.names:
+                bound[alias.asname or alias.name] = node.module.removeprefix('sctidy.')
+    return bound
+
+
+def test_names_are_imported_from_the_module_that_defines_them():
+    """No import reaches a helper through a module that only imported it (no re-export chains)."""
+    modules = _modules()
+    bound = {name: _module_level_imports(path) for name, path in modules.items()}
+    roots = [PACKAGE, PACKAGE.parent / 'tests', PACKAGE.parent / 'scripts', PACKAGE.parent / 'examples']
+    chained = []
+    for path in (p for root in roots for p in sorted(root.rglob('*.py')) if '__pycache__' not in p.parts):
+        if '_vendor' in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.ImportFrom) and (node.module or '').startswith('sctidy.'):
+                source = node.module.removeprefix('sctidy.')
+                for alias in node.names:
+                    if alias.name in bound.get(source, {}) and (source, alias.name) not in PUBLIC_REEXPORTS:
+                        chained.append(f'{path.relative_to(PACKAGE.parent)}:{node.lineno} {source}.{alias.name}'
+                                       f' -> {bound[source][alias.name]}')
+    assert not chained, chained
+

@@ -9,19 +9,14 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _validate, _ids, _input_table, _table, _check_format, _copy_metadata
+from sctidy.core.single_cell import _validate, _ids, _input_table, _table, _check_format
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
 from sctidy.core.plot_data import _plot_data_decorator as plot_data
 from sctidy._utils.typing import Data
-from sctidy._utils.checks import _column, _strings  # noqa: F401  (shared helper; moved)
-from sctidy.core._adata_utils import (  # noqa: F401  (shared helper; moved)
-    _COUNT_KERNEL,
-    _float_count_kernel,
-    _count_values_bad_and_max,
-    _count_source,
-    _counts,
-)
+from sctidy._utils.checks import _column, _strings
+from sctidy.core._adata_utils import _counts
 
 _RESERVED = {'group', 'n_cells', 'n_total', 'n_labeled', 'n_missing',
              'denominator_n', 'proportion', 'included', 'pseudobulk_id'}

@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _is_source_name as _source_name  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _is_source_name as _source_name
 
 
 def _string(value, name, optional=True):

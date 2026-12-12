@@ -10,7 +10,7 @@ import pytest
 from scipy import sparse
 
 from sctidy.spatial.spatial_plots import prepare_spatial as prepare, plot_spatial as plot
-from sctidy.integration.harmony import _copy_uns
+from sctidy.core._adata_utils import _copy_uns
 from sctidy.core.tidy_object import sctidy_object
 
 

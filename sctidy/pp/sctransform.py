@@ -23,7 +23,7 @@ import numpy as np
 from scipy import sparse
 
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import (  # noqa: F401  (shared helper)
+from sctidy._utils.checks import (
     _bool_flag as _flag,
     _integral_at_least as _int,
 )

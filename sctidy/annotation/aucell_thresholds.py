@@ -23,7 +23,7 @@ from scipy.special import ndtri
 
 from sctidy._r.random import _RRandom
 from sctidy._r.stats import r_mean
-from sctidy._r.stats import (  # noqa: F401  (moved; re-exported)
+from sctidy._r.stats import (
     _approx,
     _bin_dist,
     _bw_nrd0,

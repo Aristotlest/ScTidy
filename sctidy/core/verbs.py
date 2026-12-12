@@ -34,8 +34,7 @@ import numpy as np
 import pandas as pd
 
 from sctidy._utils.tidy_table import _copy_metadata
-from sctidy.core._tidy_frame import (  # noqa: F401  (re-exported for sctidy_object)
-    _ColumnExpression,
+from sctidy.core._tidy_frame import (
     _ColumnReference,
     _Descending,
     _Selector,
@@ -43,7 +42,6 @@ from sctidy.core._tidy_frame import (  # noqa: F401  (re-exported for sctidy_obj
     _as_mask,
     _caller_env,
     _check_sort_key,
-    _column,
     _condition,
     _conditions,
     _count,

@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _r_logical_flag as _flag  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _r_logical_flag as _flag
 
 
 _HC_REQUIRED = ['regulon', 'cell_group', 'hc_tree_eligible', 'mean_auc', 'delta_auc', 'rss', 'module',

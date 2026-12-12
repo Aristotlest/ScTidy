@@ -12,8 +12,8 @@ import pandas as pd
 from scipy.special import gammaln
 
 from sctidy.core._adata_utils import _counts
-from sctidy._utils.checks import _column, _strings
-from sctidy.qc.metrics import _source_name, _registry
+from sctidy._utils.checks import _column, _strings, _is_source_name as _source_name
+from sctidy.qc.metrics import _registry
 from sctidy.core.single_cell import _validate
 from sctidy._r.stats import p_adjust_bh
 from sctidy.core._api_utils import single_cell_only

@@ -8,7 +8,7 @@ from sctidy.core._adata_utils import _copy_uns
 from sctidy.core.tidy_object import sctidy_object
 from sctidy.core.single_cell import _ids, transfer_annotations
 from sctidy.core._threads import single_threaded
-from sctidy.core._adata_utils import (  # noqa: F401  (shared helper; moved)
+from sctidy.core._adata_utils import (
     _native_adata as _native,
     _candidate,
 )

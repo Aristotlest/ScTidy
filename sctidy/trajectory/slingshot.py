@@ -34,7 +34,7 @@ from scipy import sparse
 from sctidy.core.single_cell import _validate
 from sctidy.core._api_utils import resolve_reduction
 from sctidy.core._threads import single_threaded
-from sctidy.core.single_cell import _finish_write as _finish  # noqa: F401  (shared helper)
+from sctidy.core.single_cell import _finish_write as _finish
 
 __all__ = ['run_slingshot']
 

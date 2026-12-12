@@ -11,12 +11,13 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _validate, _ids, _columns, _select, _source
+from sctidy.core.single_cell import _validate, _ids, _select, _source
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 from sctidy.core._boundary import sctidy_io
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy.core.plot_data import _plot_data_decorator as plot_data
-from sctidy._utils.checks import _real  # noqa: F401  (shared helper; moved)
+from sctidy._utils.checks import _real
 
 __all__ = ['summarize_expression', 'plot_embedding', 'plot_feature',
            'plot_expression_summary',

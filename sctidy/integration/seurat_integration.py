@@ -27,8 +27,9 @@ from sctidy.core._adata_utils import _dense, _source_axis as _source
 from sctidy._utils.checks import _positive_int as _integer
 from sctidy._utils.checks import _bool_flag as _bool, _positive_real
 from sctidy.core._adata_utils import _target
-from sctidy.core.single_cell import _columns, _ids, _writable
-from sctidy._utils.checks import _warn_user as _warn  # noqa: F401  (shared helper)
+from sctidy.core.single_cell import _ids, _writable
+from sctidy._utils.tidy_table import _metadata_columns as _columns
+from sctidy._utils.checks import _warn_user as _warn
 
 __all__ = ['run_seurat_integration']
 SEURAT_VERSION = '6.0.1'

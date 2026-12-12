@@ -25,7 +25,8 @@ def _model_int(value, name, minimum=1, maximum=None):
 
 def _model_input(data, overwrite, inplace):
     from sctidy.core.tidy_object import sctidy_object
-    from sctidy.core.single_cell import _validate, _ids, _columns
+    from sctidy.core.single_cell import _validate, _ids
+    from sctidy._utils.tidy_table import _metadata_columns as _columns
     for name, flag in (('overwrite', overwrite), ('inplace', inplace)):
         if not isinstance(flag, (bool, np.bool_)):
             raise TypeError(f'{name} must be bool')
@@ -59,7 +60,7 @@ def _model_input(data, overwrite, inplace):
 
 
 def _model_copy(a, features=None):
-    from sctidy.core.single_cell import _copy_metadata
+    from sctidy._utils.tidy_table import _copy_metadata
     b = a.copy() if features is None else a[:, features].copy()
     b.obs, b.var = _copy_metadata(b.obs), _copy_metadata(b.var)
     b.uns = _preparation_metadata(a.uns)
@@ -413,7 +414,7 @@ def _preparation_counts(matrix, rows, columns, label):
 def _preparation_metadata(value):
     """Detach ordinary nested metadata, including object cells inside uns frames."""
     from copy import deepcopy
-    from sctidy.core.single_cell import _copy_metadata
+    from sctidy._utils.tidy_table import _copy_metadata
     if isinstance(value, pd.DataFrame):
         return _copy_metadata(value)
     if isinstance(value, dict):
@@ -499,7 +500,8 @@ def prepare_velocity_input(data, velocity_data, *, source, spliced_source,
     >>> from sctidy.trajectory.velocity_analysis import prepare_velocity_input
     >>> velocity_input = prepare_velocity_input(adata, loom_adata, source='layer:counts', spliced_source='layer:spliced', unspliced_source='layer:unspliced')
     """
-    from sctidy.core.single_cell import _validate, _ids, _columns, _select, subset
+    from sctidy.core.single_cell import _validate, _ids, _select, subset
+    from sctidy._utils.tidy_table import _metadata_columns as _columns
     from sctidy.core.tidy_object import sctidy_object
     for label, flag in (('overwrite', overwrite), ('inplace', inplace)):
         if not isinstance(flag, (bool, np.bool_)):

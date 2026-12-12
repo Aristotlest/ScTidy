@@ -1,7 +1,7 @@
 """Private facet and group-order helpers shared by plots of several domains (core layer).
 
 Pure pandas, no plotting backend. Each helper was moved here verbatim from the module that
-first defined it; that module still re-exports it under its old private name.
+first defined it; callers import it from here.
 """
 import numbers
 

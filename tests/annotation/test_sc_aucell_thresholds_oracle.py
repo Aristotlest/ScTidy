@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from sctidy.annotation import aucell_thresholds as aut
-from sctidy.pp.cell_cycle import _RRandom
+from sctidy._r.random import _RRandom
 
 FIX = Path(__file__).resolve().parents[2] / 'tests' / 'fixtures' / 'aucell_thresholds' / 'fixture'
 CASES = {'large': 123, 'small': 42, 'mid': 7}

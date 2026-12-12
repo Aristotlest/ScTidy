@@ -33,7 +33,7 @@ import numpy as np
 
 from sctidy._r.random import _RUnif
 from sctidy._r.stats import r_mean, r_sum
-from sctidy.stats._deseq2_size_factors import _libm  # noqa: F401  (shared helper)
+from sctidy.stats._deseq2_size_factors import _libm
 
 __all__ = []
 

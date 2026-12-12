@@ -4,7 +4,6 @@ import pytest
 
 from sctidy._utils import checks as _checks
 import sctidy.stats.fgsea_gsea as fgsea_gsea
-import sctidy.stats.gsva_analysis as gsva_analysis
 import sctidy.stats.preranked_gsea as preranked_gsea
 import sctidy.annotation.cnv as sc_cnv
 import sctidy.io.input_checks as sc_input
@@ -49,7 +48,7 @@ def test_positive_integer_checks(value):
     assert got == (('ok', int(value)) if integral and value >= 2
                    else (ValueError, 'n must be an integer >= 2'))
     assert ucell_scoring._positive_int is _checks._positive_integral
-    assert gsva_analysis._positive_int is preranked_gsea._positive_int is _checks._positive_python_int
+    assert preranked_gsea._positive_int is _checks._positive_python_int
     assert fgsea_gsea._int is sc_sctransform._int is _checks._integral_at_least
 
 

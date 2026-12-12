@@ -9,7 +9,8 @@ from scipy import sparse
 from scipy.sparse.linalg import LinearOperator, svds
 from sctidy.trajectory.monocle2_preprocessing import _integer, _flag
 from sctidy.trajectory.monocle3_trajectory import _adata
-from sctidy.core.single_cell import _copy_metadata, _detach_target_metadata, _ids, _shared_copy
+from sctidy.core.single_cell import _detach_target_metadata, _ids, _shared_copy
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._api_utils import accepts_sctidy_object
 from sctidy.core._api_utils import resolve_reduction
 from sctidy.core._threads import single_threaded

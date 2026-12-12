@@ -31,15 +31,16 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, get_expression
+from sctidy.core.single_cell import _detach_target_metadata, _shared_copy, get_expression
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._species import DEFAULT_SPECIES, check_species, resolve_species
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy._r.stats import r_quantile7
-from sctidy._r.random import _RRandom  # noqa: F401  (moved; re-exported)
+from sctidy._r.random import _RRandom
 from sctidy._utils.typing import Data
-from sctidy.core._adata_utils import _object  # noqa: F401  (shared helper; moved)
-from sctidy._utils.checks import _integral_at_least as _int  # noqa: F401  (shared helper; moved)
+from sctidy.core._adata_utils import _object
+from sctidy._utils.checks import _integral_at_least as _int
 
 __all__ = ['add_module_score', 'score_cell_cycle',
            'CC_GENES_2019']

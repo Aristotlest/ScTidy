@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import io, sparse
 from sctidy.core.tidy_object import sctidy_object
-from sctidy.core.single_cell import _copy_metadata
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._threads import single_threaded
 from sctidy.core._species import DEFAULT_SPECIES
 # Public re-exports: column renaming applied by the readers (rename_columns=True).

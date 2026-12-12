@@ -21,7 +21,7 @@ from sctidy.clustering.scanpy_clustering import _name
 from sctidy.core.single_cell import subset, _shared_copy, _writable
 from sctidy.core._threads import single_threaded
 from sctidy._utils.typing import Data
-from sctidy.core._adata_utils import _detach  # noqa: F401  (shared helper; moved)
+from sctidy.core._adata_utils import _detach
 
 
 def _label(value):

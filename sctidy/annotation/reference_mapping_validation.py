@@ -13,7 +13,8 @@ from sctidy.annotation.label_prediction import (
     _mapping_guard,
 )
 from sctidy.core.tidy_object import sctidy_object
-from sctidy.core.single_cell import _validate, _columns, _ids
+from sctidy.core.single_cell import _validate, _ids
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
 

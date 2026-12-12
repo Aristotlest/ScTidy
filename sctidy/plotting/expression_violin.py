@@ -22,7 +22,7 @@ from sctidy._r.stats import p_adjust_bh, r_wilcox_test_p
 from sctidy.core._api_utils import nonempty_strings
 from sctidy.core._boundary import sctidy_io
 from sctidy.core.plot_data import _plot_data_decorator as plot_data
-from sctidy._utils.facets import (  # noqa: F401  (shared helper; moved)
+from sctidy._utils.facets import (
     _facet_name,
     _facet_labels,
     _facet_levels,

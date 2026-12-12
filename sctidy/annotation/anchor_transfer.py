@@ -20,7 +20,7 @@ from sctidy.core.single_cell import _ids
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy.integration.seurat_integration import _top_dim_features  # noqa: F401  (shared helper; moved)
+from sctidy.integration.seurat_integration import _top_dim_features
 
 __all__ = ['find_transfer_anchors', 'transfer_anchor_labels', 'run_seurat_label_transfer']
 _REDUCTIONS = ('pcaproject', 'rpca', 'cca')

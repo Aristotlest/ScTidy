@@ -7,11 +7,10 @@ AUC input is an in-memory cells x regulons DataFrame (e.g. from
 import numpy as np
 import pandas as pd
 from sctidy.core._threads import single_threaded
-from sctidy._utils.tidy_table import (  # noqa: F401  (moved; re-exported)
+from sctidy._utils.tidy_table import (
     _table_ids as _ids,
     _real_values as _numeric,
 )
-from sctidy._utils.checks import _positive_integral as _positive_int  # noqa: F401  (shared helper; moved)
 
 
 def _auc(auc):

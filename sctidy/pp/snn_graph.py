@@ -22,12 +22,13 @@ from scipy import sparse
 from sctidy._kernels import seurat_louvain as _core
 from sctidy._utils.checks import _integral_at_least as _int
 from sctidy.core._adata_utils import _object
-from sctidy.core.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy
+from sctidy.core.single_cell import _detach_target_metadata, _shared_copy
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._api_utils import single_cell_only
 from sctidy.core._api_utils import resolve_reduction
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _python_bool as _bool  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _python_bool as _bool
 from sctidy._utils.typing import Data
 
 __all__ = ['run_seurat_umap']

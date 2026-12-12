@@ -19,8 +19,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _writable, _columns, _copy_metadata
-from sctidy.pp.scanpy_workflow import _source
+from sctidy.core.single_cell import _writable, _source
+from sctidy._utils.tidy_table import _metadata_columns as _columns, _copy_metadata
 from sctidy._utils.checks import _bool_flag as _bool, _positive_int, _positive_real, _require_backend
 from sctidy.core._adata_utils import (
     _same_axis,

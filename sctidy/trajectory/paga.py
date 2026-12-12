@@ -9,7 +9,8 @@ from scipy import sparse
 from sctidy.pp.dimensionality import _graphs
 from sctidy._utils.checks import _bool_flag as _bool, _positive_int
 from sctidy.core._adata_utils import _target
-from sctidy.core.single_cell import _copy_metadata, _writable
+from sctidy.core.single_cell import _writable
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core.tidy_object import sctidy_object
 from sctidy.core._threads import single_threaded
 from sctidy._utils.typing import Data

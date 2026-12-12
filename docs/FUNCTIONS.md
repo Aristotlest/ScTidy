@@ -14737,10 +14737,6 @@ from sctidy.regulon.module_plotting import plot_pyscenic_modules
 fig = plot_pyscenic_modules(module_table, show_row_names=True)
 ```
 
-### `sctidy.regulon.heatmap`
-
-This module has no public functions (internal support module holding shared validators for the regulon and Monocle2 plots).
-
 ### `sctidy.communication.nichenet_prior`
 
 One-time download, MD5 verification and conversion of the NicheNet v2 prior models (Zenodo DOI 10.5281/zenodo.7074291, CC-BY 4.0; ligand-target matrix, ligand-receptor network, weighted networks) to a local HDF5 cache, and loading of that cache. The prior is not redistributed with scTidy. Cache directory: `cache_dir`, else `$SCTIDY_NICHENET_DIR`, else `~/.cache/sctidy/nichenet`.

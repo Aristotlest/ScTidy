@@ -8,11 +8,16 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.core.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, get_expression
+from sctidy.core.single_cell import (
+    _detach_target_metadata,
+    _shared_copy,
+    get_expression,
+    _writable_object as _object,
+)
+from sctidy._utils.tidy_table import _copy_metadata
 from sctidy.core._threads import require_single_thread, single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
-from sctidy.core.single_cell import _writable_object as _object  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _positive_integral as _positive_int
 
 
 def _signatures(signatures):

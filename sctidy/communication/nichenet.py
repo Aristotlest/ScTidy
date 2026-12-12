@@ -34,7 +34,7 @@ from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy._r.stats import r_mean, r_quantile7
 from sctidy.core._boundary import sctidy_io
-from sctidy._utils.checks import _positive_integral as _positive_int  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _positive_integral as _positive_int
 from sctidy.core.plot_data import _plot_data_decorator as plot_data
 
 NICHENETR_VERSION = '2.2.1.1'
@@ -543,7 +543,7 @@ def _adata(data, function):
 
 def _log1p_source(a, source):
     """CSR log1p-normalized matrix and its gene names (no stored zeros)."""
-    from sctidy.pp.scanpy_workflow import _source
+    from sctidy.core.single_cell import _source
     from sctidy.core._adata_utils import _log_matrix
     if not isinstance(source, str):
         raise ValueError("source must be 'X', 'raw' or 'layer:<key>'")

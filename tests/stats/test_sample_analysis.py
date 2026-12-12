@@ -266,7 +266,7 @@ class PseudobulkTests(unittest.TestCase):
         self.assertEqual(int(self.pb(a, source='X').X.sum()), 2**62 + 1)
 
     def test_count_value_checks_match_elementwise_reference(self):
-        from sctidy.stats import sample_analysis as sa
+        from sctidy.core import _adata_utils as sa
 
         def reference(v):
             return bool(not np.isfinite(v).all() or (v < 0).any()
@@ -287,7 +287,7 @@ class PseudobulkTests(unittest.TestCase):
                     self.assertEqual(top, int(v.max()) if v.size else 0)
 
     def test_counts_copy_flag_and_stored_entry_validation(self):
-        from sctidy.stats.sample_analysis import _counts
+        from sctidy.core._adata_utils import _counts
         a = fixture()
         m = sparse.csr_matrix(np.arange(10, dtype=np.int64).reshape(5, 2))
         a.layers['c'] = m

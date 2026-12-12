@@ -13,9 +13,8 @@ from scipy import sparse
 from scipy.spatial import cKDTree
 
 from sctidy.core._adata_utils import _native_adata as _native
-from sctidy.pp.scanpy_workflow import _source
+from sctidy.core.single_cell import _source, _ids
 from sctidy._utils.checks import _positive_int, _positive_real
-from sctidy.core.single_cell import _ids
 from sctidy.core._threads import single_threaded
 
 __all__ = ['find_spatially_variable_features']

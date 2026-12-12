@@ -1037,12 +1037,12 @@
       "core._threads": [
         "single_threaded"
       ],
+      "core.single_cell": [
+        "_source"
+      ],
       "plotting._rplot_scales": [
         "r_col2hex",
         "r_hue_pal"
-      ],
-      "pp.scanpy_workflow": [
-        "_source"
       ]
     },
     "top_level_functions": {
@@ -1211,6 +1211,9 @@
       "_utils.checks": [
         "_positive_int"
       ],
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "core._adata_utils": [
         "_candidate",
         "_copy_uns",
@@ -1225,7 +1228,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
         "_ids",
         "_validate",
         "set_metadata"
@@ -1463,6 +1465,9 @@
       "_select"
     ],
     "internal_from_imports": {
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "annotation.label_prediction": [
         "_mapping_guard",
         "_mapping_integer",
@@ -1477,7 +1482,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
         "_ids",
         "_validate"
       ],
@@ -1964,15 +1968,15 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_real_values"
+      ],
       "core._threads": [
         "single_threaded"
       ],
       "plotting._plotnine_compat": [
         "INK",
         "theme_sctidy"
-      ],
-      "regulon.regulon_io": [
-        "_numeric"
       ]
     },
     "top_level_functions": {
@@ -2109,11 +2113,11 @@
       "core.plot_data": [
         "_plot_data_decorator"
       ],
+      "core.single_cell": [
+        "_source"
+      ],
       "core.tidy_object": [
         "sctidy_object"
-      ],
-      "pp.scanpy_workflow": [
-        "_source"
       ]
     },
     "top_level_functions": {
@@ -2196,9 +2200,11 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
-      "core.single_cell": [
-        "_columns",
+      "_utils.tidy_table": [
         "_copy_metadata",
+        "_metadata_columns"
+      ],
+      "core.single_cell": [
         "_detach_target_metadata",
         "_ids",
         "_shared_copy",
@@ -3455,6 +3461,9 @@
       "_forwarded"
     ],
     "internal_from_imports": {
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "annotation.anchor_transfer": [
         "find_transfer_anchors"
       ],
@@ -3521,6 +3530,15 @@
       "core._threads": [
         "single_threaded"
       ],
+      "core._tidy_frame": [
+        "_caller_env",
+        "_column",
+        "_count",
+        "_group_columns",
+        "_mutated",
+        "_spec_list",
+        "_summarise"
+      ],
       "core.column_names": [
         "standardize_column_names"
       ],
@@ -3542,7 +3560,6 @@
         "tidy_records"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_shared_copy",
         "_validate",
         "get_embedding",
@@ -3557,24 +3574,17 @@
         "GroupedFrame",
         "_arrange_object",
         "_bool",
-        "_caller_env",
-        "_column",
         "_commit_obs",
-        "_count",
         "_distinct_object",
         "_fetch_object",
         "_filter_object",
-        "_group_columns",
         "_ids_from",
-        "_mutated",
         "_rename_object",
         "_select_object",
         "_separate_object",
         "_slice_head_object",
         "_slice_sample_object",
-        "_spec_list",
         "_subset_object",
-        "_summarise",
         "_unite_object",
         "join",
         "set_group_order"
@@ -3875,7 +3885,6 @@
         "strip"
       ],
       "core._tidy_frame": [
-        "_ColumnExpression",
         "_ColumnReference",
         "_Descending",
         "_Selector",
@@ -3886,7 +3895,6 @@
         "_case_when",
         "_check_sort_key",
         "_coalesce",
-        "_column",
         "_condition",
         "_conditions",
         "_count",
@@ -4280,6 +4288,9 @@
         "_bool_flag",
         "_mapping"
       ],
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "core._adata_utils": [
         "_copy_uns",
         "_dense",
@@ -4294,7 +4305,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
         "_ids",
         "_writable"
       ],
@@ -4325,6 +4335,9 @@
         "_positive_int",
         "_positive_real"
       ],
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "core._adata_utils": [
         "_copy_uns",
         "_target"
@@ -4336,7 +4349,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
         "_writable"
       ],
       "core.tidy_object": [
@@ -4384,6 +4396,9 @@
         "_positive_real",
         "_warn_user"
       ],
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "core._adata_utils": [
         "_copy_uns",
         "_dense",
@@ -4398,7 +4413,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
         "_ids",
         "_writable"
       ],
@@ -4538,6 +4552,9 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "core._api_utils": [
         "data_type_of"
       ],
@@ -4558,9 +4575,6 @@
         "_rename_read",
         "_rename_reads",
         "standardize_column_names"
-      ],
-      "core.single_cell": [
-        "_copy_metadata"
       ],
       "core.tidy_dict": [
         "sctidy_dict"
@@ -5014,6 +5028,9 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "core._api_utils": [
         "resolve_reduction"
       ],
@@ -5027,7 +5044,6 @@
         "_plot_data_decorator"
       ],
       "core.single_cell": [
-        "_columns",
         "_ids",
         "_select",
         "_source",
@@ -5093,6 +5109,9 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -5110,7 +5129,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy",
         "get_expression"
@@ -5161,6 +5179,10 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata",
+        "_metadata_columns"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -5183,16 +5205,12 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
-        "_copy_metadata",
+        "_source",
         "_writable"
       ],
       "pp._destiny_diffmap": [
         "METRICS",
         "diffusion_map"
-      ],
-      "pp.scanpy_workflow": [
-        "_source"
       ],
       "pp.snn_graph": [
         "_build_snn_graph"
@@ -5259,6 +5277,9 @@
       "_custom_sets"
     ],
     "internal_from_imports": {
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -5276,7 +5297,6 @@
         "convert_gene_ids"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_ids",
         "_shared_copy",
@@ -5327,17 +5347,17 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
       "core._adata_utils": [
         "_count_source",
         "_counts",
-        "_downstream_keys",
         "_log_matrix",
         "_same_axis",
-        "_selected_csr_columns",
-        "_selected_csr_dense",
         "_target",
         "_warn_downstream"
       ],
@@ -5348,7 +5368,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_csr_index_dtype",
         "_csr_selected",
         "_source",
@@ -5432,6 +5451,9 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -5446,7 +5468,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy"
       ],
@@ -5472,6 +5493,9 @@
       "_utils.checks": [
         "_positive_integral"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "core._boundary": [
         "sctidy_io"
       ],
@@ -5480,7 +5504,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy",
         "_writable_object",
@@ -5629,6 +5652,7 @@
       ],
       "_utils.checks": [
         "_column",
+        "_is_source_name",
         "_strings"
       ],
       "core._adata_utils": [
@@ -5650,8 +5674,7 @@
         "sctidy_object"
       ],
       "qc.metrics": [
-        "_registry",
-        "_source_name"
+        "_registry"
       ]
     },
     "top_level_functions": {
@@ -5675,6 +5698,12 @@
       "_annoy_build"
     ],
     "internal_from_imports": {
+      "_utils.checks": [
+        "_is_source_name"
+      ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "core._adata_utils": [
         "_counts",
         "_memory_only"
@@ -5692,7 +5721,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy",
         "_validate"
@@ -5710,8 +5738,7 @@
         "_candidate"
       ],
       "qc.metrics": [
-        "_registry",
-        "_source_name"
+        "_registry"
       ]
     },
     "top_level_functions": {
@@ -5769,6 +5796,9 @@
       "_utils.facets": [
         "_r_levels"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "core._adata_utils": [
         "_memory_only",
         "_warn_downstream"
@@ -5786,7 +5816,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_ids",
         "_validate"
@@ -5834,6 +5863,9 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -5851,7 +5883,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy",
         "_validate"
@@ -5900,6 +5931,9 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -5925,7 +5959,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_ids",
         "_shared_copy",
@@ -6298,6 +6331,7 @@
         "r_linkage_name"
       ],
       "_utils.checks": [
+        "_positive_integral",
         "_real",
         "_whole_number"
       ],
@@ -6319,9 +6353,6 @@
         "r_col2hex",
         "r_hcl_pal_colors",
         "scale_fill_r_gradientn"
-      ],
-      "regulon.heatmap": [
-        "_positive_int"
       ],
       "regulon.module_plotting": [
         "_names"
@@ -6388,15 +6419,15 @@
       "_module_summary"
     ],
     "internal_from_imports": {
+      "_utils.tidy_table": [
+        "_real_values",
+        "_table_ids"
+      ],
       "core._boundary": [
         "sctidy_io"
       ],
       "core._threads": [
         "single_threaded"
-      ],
-      "regulon.regulon_io": [
-        "_ids",
-        "_numeric"
       ],
       "regulon.specificity": [
         "_analysis_table",
@@ -6486,6 +6517,9 @@
       "_utils.facets": [
         "_facet_factor"
       ],
+      "_utils.tidy_table": [
+        "_table_ids"
+      ],
       "core._boundary": [
         "sctidy_io"
       ],
@@ -6496,29 +6530,13 @@
         "_plot_data_decorator"
       ],
       "regulon.regulon_io": [
-        "_auc",
-        "_ids"
+        "_auc"
       ]
     },
     "top_level_functions": {
       "prepare_pyscenic_auc_by_group": "prepare_pyscenic_auc_by_group(auc, metadata, cell_type_column, regulon_names, *, thresholds=None, group_order=None, facet_column=None)",
       "plot_pyscenic_auc_by_group": "plot_pyscenic_auc_by_group(prepared, *, warning_label='Narrow activity distribution')"
     }
-  },
-  "regulon.heatmap": {
-    "public": {},
-    "private": [],
-    "internal_from_imports": {
-      "_utils.checks": [
-        "_positive_integral"
-      ],
-      "_utils.facets": [
-        "_FACET_LABEL_ERROR",
-        "_FACET_NAME_ERROR",
-        "_facet_factor"
-      ]
-    },
-    "top_level_functions": {}
   },
   "regulon.inference": {
     "public": {
@@ -6607,16 +6625,16 @@
         "_facet_factor",
         "_r_levels"
       ],
+      "_utils.tidy_table": [
+        "_real_values",
+        "_table_ids"
+      ],
       "core._threads": [
         "single_threaded"
       ],
       "plotting._rplot_scales": [
         "R_GREY50",
         "r_hue_pal"
-      ],
-      "regulon.regulon_io": [
-        "_ids",
-        "_numeric"
       ]
     },
     "top_level_functions": {
@@ -6655,6 +6673,10 @@
       "_utils.checks": [
         "_positive_integral"
       ],
+      "_utils.tidy_table": [
+        "_real_values",
+        "_table_ids"
+      ],
       "core._boundary": [
         "sctidy_io"
       ],
@@ -6662,9 +6684,7 @@
         "single_threaded"
       ],
       "regulon.regulon_io": [
-        "_auc",
-        "_ids",
-        "_numeric"
+        "_auc"
       ],
       "regulon.specificity": [
         "_mean"
@@ -6684,9 +6704,6 @@
       "_auc"
     ],
     "internal_from_imports": {
-      "_utils.checks": [
-        "_positive_integral"
-      ],
       "_utils.tidy_table": [
         "_real_values",
         "_table_ids"
@@ -6754,6 +6771,10 @@
       "_utils.checks": [
         "_positive_integral"
       ],
+      "_utils.tidy_table": [
+        "_real_values",
+        "_table_ids"
+      ],
       "core._threads": [
         "single_threaded"
       ],
@@ -6761,9 +6782,7 @@
         "_plot_data_decorator"
       ],
       "regulon.regulon_io": [
-        "_auc",
-        "_ids",
-        "_numeric"
+        "_auc"
       ]
     },
     "top_level_functions": {
@@ -6789,6 +6808,9 @@
         "_positive_int",
         "_positive_real"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -6803,14 +6825,11 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
-        "_ids"
+        "_ids",
+        "_source"
       ],
       "core.tidy_object": [
         "sctidy_object"
-      ],
-      "pp.scanpy_workflow": [
-        "_source"
       ]
     },
     "top_level_functions": {
@@ -6834,6 +6853,9 @@
       "_utils.checks": [
         "_source_spec"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -6841,7 +6863,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_validate",
         "get_expression"
       ],
@@ -7048,7 +7069,6 @@
     ],
     "internal_from_imports": {
       "_r.random": [
-        "_RUnif",
         "_r_sample"
       ],
       "_utils.checks": [
@@ -7071,7 +7091,8 @@
         "_plot_data_decorator"
       ],
       "core.single_cell": [
-        "_select"
+        "_select",
+        "_source"
       ],
       "core.tidy_object": [
         "sctidy_object"
@@ -7092,9 +7113,6 @@
         "_obs_column",
         "_requests",
         "_start"
-      ],
-      "pp.scanpy_workflow": [
-        "_source"
       ]
     },
     "top_level_functions": {
@@ -7122,9 +7140,7 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_ids"
-      ],
-      "pp.scanpy_workflow": [
+        "_ids",
         "_source"
       ]
     },
@@ -7479,6 +7495,10 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata",
+        "_metadata_columns"
+      ],
       "core._adata_utils": [
         "_counts"
       ],
@@ -7492,8 +7512,6 @@
         "_record_aliases"
       ],
       "core.single_cell": [
-        "_columns",
-        "_copy_metadata",
         "_ids",
         "_validate",
         "get_expression"
@@ -7613,12 +7631,18 @@
       "_r.stats": [
         "r_mean"
       ],
+      "_utils.checks": [
+        "_positive_integral"
+      ],
       "_utils.facets": [
         "_facet_labels",
         "_facet_levels"
       ],
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
+      ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
       ],
       "core._api_utils": [
         "RenamedColumnError"
@@ -7633,7 +7657,6 @@
         "_plot_data_decorator"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_validate",
         "get_expression"
       ],
@@ -7641,7 +7664,6 @@
         "sctidy_object"
       ],
       "pp.ucell_scoring": [
-        "_positive_int",
         "add_ucell_score"
       ]
     },
@@ -7728,9 +7750,6 @@
       "_score_design"
     ],
     "internal_from_imports": {
-      "_utils.checks": [
-        "_positive_python_int"
-      ],
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
@@ -7778,6 +7797,9 @@
       "_utils.checks": [
         "_python_bool"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -7791,7 +7813,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_finish_write",
         "_validate"
       ],
@@ -7906,6 +7927,10 @@
         "_column",
         "_strings"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata",
+        "_metadata_columns"
+      ],
       "core._adata_utils": [
         "_counts"
       ],
@@ -7919,8 +7944,6 @@
         "_record_aliases"
       ],
       "core.single_cell": [
-        "_columns",
-        "_copy_metadata",
         "_ids",
         "_validate",
         "get_expression"
@@ -7962,15 +7985,14 @@
         "_column",
         "_strings"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
       "core._adata_utils": [
-        "_COUNT_KERNEL",
-        "_count_source",
-        "_count_values_bad_and_max",
-        "_counts",
-        "_float_count_kernel"
+        "_counts"
       ],
       "core._boundary": [
         "sctidy_io"
@@ -7983,7 +8005,6 @@
       ],
       "core.single_cell": [
         "_check_format",
-        "_copy_metadata",
         "_ids",
         "_input_table",
         "_table",
@@ -8067,10 +8088,8 @@
       ],
       "core.single_cell": [
         "_ids",
+        "_source",
         "_validate"
-      ],
-      "pp.scanpy_workflow": [
-        "_source"
       ],
       "stats._scslide_core": [
         "_knn",
@@ -8106,11 +8125,13 @@
         "_column",
         "_strings"
       ],
+      "_utils.tidy_table": [
+        "_metadata_columns"
+      ],
       "core._threads": [
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
         "_ids",
         "_input_table"
       ],
@@ -8344,7 +8365,7 @@
       "core._threads": [
         "single_threaded"
       ],
-      "pp.scanpy_workflow": [
+      "core.single_cell": [
         "_source"
       ]
     },
@@ -8592,6 +8613,9 @@
       "core._threads": [
         "single_threaded"
       ],
+      "core.single_cell": [
+        "_writable"
+      ],
       "trajectory._monocle2_ext_common": [
         "EXTENSION_NOTE",
         "check_trajectory"
@@ -8600,8 +8624,7 @@
         "_check_outputs",
         "_commit",
         "_data",
-        "_key",
-        "_writable"
+        "_key"
       ]
     },
     "top_level_functions": {
@@ -9276,6 +9299,9 @@
       "_source_matrix"
     ],
     "internal_from_imports": {
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -9287,7 +9313,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_embedding",
         "_ids",
@@ -9460,6 +9485,9 @@
         "_bool_flag",
         "_positive_int"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -9470,7 +9498,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_writable"
       ],
       "core.tidy_object": [
@@ -9504,14 +9531,14 @@
       "_spec"
     ],
     "internal_from_imports": {
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "core._boundary": [
         "sctidy_io"
       ],
       "core._threads": [
         "single_threaded"
-      ],
-      "core.single_cell": [
-        "_copy_metadata"
       ],
       "core.tidy_object": [
         "sctidy_object"
@@ -9651,6 +9678,10 @@
       "_utils.paths": [
         "SKIP_PACKAGE_FRAMES"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata",
+        "_metadata_columns"
+      ],
       "core._api_utils": [
         "resolve_reduction",
         "single_cell_only"
@@ -9663,8 +9694,6 @@
         "single_threaded"
       ],
       "core.single_cell": [
-        "_columns",
-        "_copy_metadata",
         "_ids",
         "_select",
         "_validate",
@@ -9846,6 +9875,9 @@
         "_mapping",
         "_warn_user"
       ],
+      "_utils.tidy_table": [
+        "_copy_metadata"
+      ],
       "_utils.typing": [
         "Data"
       ],
@@ -9873,7 +9905,6 @@
         "get_history"
       ],
       "core.single_cell": [
-        "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy",
         "_writable"

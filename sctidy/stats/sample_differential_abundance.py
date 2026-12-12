@@ -6,7 +6,8 @@ from statsmodels.stats.multitest import multipletests
 
 from sctidy.stats.sample_analysis import summarize_composition
 from sctidy._utils.checks import _column, _strings
-from sctidy.core.single_cell import _input_table, _ids, _columns
+from sctidy.core.single_cell import _input_table, _ids
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 from sctidy.core._threads import single_threaded
 
 

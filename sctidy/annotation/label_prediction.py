@@ -12,11 +12,12 @@ from sklearn.neighbors import NearestNeighbors
 from sctidy.core._adata_utils import _native_adata as _native, _candidate
 from sctidy.core._adata_utils import _copy_uns
 from sctidy.core.tidy_object import sctidy_object, _record, _mapping
-from sctidy.core.single_cell import _ids, _validate, _columns, set_metadata
+from sctidy.core.single_cell import _ids, _validate, set_metadata
+from sctidy._utils.tidy_table import _metadata_columns as _columns
 from sctidy.core._threads import single_threaded
 from sctidy.core._boundary import sctidy_io
-from sctidy.core._adata_utils import _source_axis as _source, _dense  # noqa: F401  (shared helper; moved)
-from sctidy._utils.checks import _positive_int as _integer  # noqa: F401  (shared helper; moved)
+from sctidy.core._adata_utils import _source_axis as _source, _dense
+from sctidy._utils.checks import _positive_int as _integer
 
 _FIELDS = ['winning_label', 'predicted_label', 'vote_support', 'vote_margin', 'assigned']
 _KEY = 'sctidy_label_prediction'

@@ -22,7 +22,7 @@ from scipy import sparse
 
 from sctidy._r.hclust import r_dist, r_hclust
 from sctidy.plotting._rplot_scales import r_col2hex, r_hue_pal
-from sctidy.pp.scanpy_workflow import _source
+from sctidy.core.single_cell import _source
 from sctidy.core._adata_utils import _selected_csr_columns, _selected_csr_dense
 from sctidy.core._boundary import sctidy_io
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES

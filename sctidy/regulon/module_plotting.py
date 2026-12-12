@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from sctidy._r.hclust import DIST_METHODS, LINKAGE_METHODS, r_dist, r_hclust, r_linkage_name
 from sctidy.core._threads import single_threaded
-from sctidy._utils.checks import _whole_number as _whole  # noqa: F401  (shared helper)
+from sctidy._utils.checks import _whole_number as _whole
 from sctidy.core.plot_data import _plot_data_decorator as plot_data
 
 
