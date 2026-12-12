@@ -7,7 +7,8 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.dimensionality import _graphs
-from sctidy.scanpy_workflow import _bool, _positive_int, _target
+from sctidy._checks import _bool_flag as _bool, _positive_int
+from sctidy._adata_utils import _target
 from sctidy.single_cell import _copy_metadata, _writable
 from sctidy.sc_tidy_object import sctidy_object
 from sctidy._threads import single_threaded

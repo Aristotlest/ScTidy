@@ -93,7 +93,7 @@ def run_omics_workflow(
     args = dict(kwargs, sample_id=sample_id, output_dir=output_dir)
     if platform == '10x_chromium':
         if run:
-            from sctidy.scanpy_workflow import _require_backend
+            from sctidy._checks import _require_backend
 
             _require_backend('scanpy', 'h5py')
         workflow = run_cellranger_workflow(**args, run=run)

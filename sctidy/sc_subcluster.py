@@ -13,26 +13,14 @@ import pandas as pd
 import anndata as ad
 from sctidy import dimensionality as _dim
 from sctidy import scanpy_workflow as _prep
-from sctidy.sc_integration import _copy_uns, _mapping, run_harmony as _harmony
+from sctidy.sc_integration import run_harmony as _harmony
+from sctidy._adata_utils import _copy_uns
+from sctidy._checks import _mapping
 from sctidy.sc_clustering import _name
 from sctidy.single_cell import subset, _shared_copy, _writable
 from sctidy._threads import single_threaded
 from sctidy._typing import Data
-
-
-def _detach(a):
-    a.obs = _copy_uns(a.obs)
-    a.var = _copy_uns(a.var)
-    if a.raw is not None:
-        frame = _copy_uns(a.raw.var)
-        for key in frame:
-            a.raw.var[key] = frame[key]
-    for axis in ('obsm', 'varm'):
-        for key, value in list(getattr(a, axis).items()):
-            if isinstance(value, pd.DataFrame):
-                getattr(a, axis)[key] = _copy_uns(value)
-    a.uns = _copy_uns(a.uns)
-    return a
+from sctidy._adata_utils import _detach  # noqa: F401  (shared helper; moved)
 
 
 def _label(value):
@@ -354,7 +342,7 @@ def rerun_subclustering(data, *, groupby, groups, counts_source, resolutions,
     _prep._positive_int(n_comps, 'n_comps', maximum=min(len(ids), n_top_genes)-1)
     _prep._positive_int(n_neighbors, 'n_neighbors', minimum=2, maximum=len(ids)-1)
     _prep._same_axis(a, counts_source)
-    from sctidy.sample_analysis import _counts
+    from sctidy._adata_utils import _counts
     _counts(a, counts_source)
     # Reject declared non-count sources even if their numeric values are integers.
     source_info = a.uns.get('sctidy', {}).get('sources', {}).get(counts_source, {})

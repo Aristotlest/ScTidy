@@ -11,8 +11,9 @@ import numpy as np
 import pandas as pd
 
 from sctidy import dimensionality as _dim
-from sctidy.sc_integration import _copy_uns, _mapping
-from sctidy.scanpy_workflow import _bool, _positive_int, _positive_real
+from sctidy._adata_utils import _copy_uns
+from sctidy._checks import _mapping
+from sctidy._checks import _bool_flag as _bool, _positive_int, _positive_real
 from sctidy.single_cell import _writable
 from sctidy._api_utils import single_cell_only, cluster_column, cluster_collision_error
 from sctidy._api_utils import resolve_reduction
@@ -261,7 +262,7 @@ def _run_clustering(data, *, reduction='pca_harmony', resolutions=(0.1,0.2,0.3,0
                    resolution=value,random_seed=seed,flavor=flavor,overwrite=overwrite,inplace=True)
         _dim.run_scanpy_umap(candidate,neighbors_key=neighbors_key,key_added=umap_key,min_dist=min_dist,
                       spread=spread,random_seed=seed,overwrite=overwrite,inplace=True)
-    from sctidy.scanpy_workflow import _downstream_keys
+    from sctidy._adata_utils import _downstream_keys
     affected = set(_downstream_keys(a, change='graph', key=neighbors_key, exclude=families))
     affected.update(_downstream_keys(a, change='representation', key='X_'+umap_key, exclude=families))
     for key in keys:

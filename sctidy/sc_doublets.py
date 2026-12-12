@@ -13,8 +13,8 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sample_analysis import _counts
-from sctidy.sc_features import _memory_only
+from sctidy._adata_utils import _counts
+from sctidy._adata_utils import _memory_only
 from sctidy.sc_qc import _source_name, _registry as _qc_registry
 from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._api_utils import cells_only, require_cells, single_cell_only

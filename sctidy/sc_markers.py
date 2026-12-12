@@ -15,10 +15,10 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy import _workflow
-from sctidy.sc_features import _memory_only
+from sctidy._adata_utils import _memory_only
 from sctidy.single_cell import _validate, _ids
-from sctidy.scanpy_workflow import _log_matrix, _same_axis
-from sctidy.sample_analysis import _strings
+from sctidy._adata_utils import _log_matrix, _same_axis
+from sctidy._checks import _strings
 from sctidy._api_utils import check_renamed, check_retired_stat_columns
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
@@ -1745,7 +1745,8 @@ def _long_score_markers(scores, keep_names, top_n):
 def _heatmap_data(a, *, source, scaled_source, features, groupby, facet_column):
     """DoHeatmap input of find_all_cluster_markers.R as data (features x cells, drawn order)."""
     from sctidy.single_cell import _source
-    from sctidy.scanpy_workflow import _seurat_scale, _selected_csr_columns
+    from sctidy.scanpy_workflow import _seurat_scale
+    from sctidy._adata_utils import _selected_csr_columns
     positions = pd.Index(a.var_names).get_indexer(features)
     values = None
     if scaled_source is not None:

@@ -7,9 +7,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sample_analysis import _counts
+from sctidy._adata_utils import _counts
 from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
-from sctidy.sc_features import _memory_only
+from sctidy._adata_utils import _memory_only
 from sctidy._api_utils import single_cell_only, qc_assay
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
@@ -309,7 +309,7 @@ def calculate_gene_qc(data: Data, *, source, overwrite=False, inplace=False) -> 
 
 def _copy_qc_metadata(value):
     """Detach nested metadata with the established repository helper."""
-    from sctidy.sc_integration import _copy_uns
+    from sctidy._adata_utils import _copy_uns
     return _copy_uns(value)
 
 
@@ -554,7 +554,7 @@ def add_qc_metrics(data, *, source, species=DEFAULT_SPECIES,
     >>> adata = add_qc_metrics(adata, source='layer:counts', species='human')
     """
     import re
-    from sctidy.sc_annotation_transfer import _native, _candidate
+    from sctidy._adata_utils import _native_adata as _native, _candidate
     from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import _ids
     for name, value in (('overwrite', overwrite), ('inplace', inplace),

@@ -10,8 +10,9 @@ scope and the documented differences.
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_annotation_transfer import _native
-from sctidy.visualization import _coordinates, _real
+from sctidy._adata_utils import _native_adata as _native
+from sctidy.visualization import _coordinates
+from sctidy._checks import _real
 from sctidy._rplot_scales import r_hcl_colors
 from sctidy._api_utils import parse_resolution
 from sctidy._threads import single_threaded

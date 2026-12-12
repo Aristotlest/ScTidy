@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 
 from sctidy.sc_regulon_io import _ids, _numeric
-from sctidy.sc_regulon_heatmap import _facet_factor
+from sctidy._facets import _facet_factor
 from sctidy._threads import single_threaded
-from sctidy.sc_qc_filter import _r_levels
+from sctidy._facets import _r_levels
 
 # ggplot2 scale_shape() -> scales::pal_shape(solid = TRUE): R pch 16, 17, 15, 3, 7, 8.
 R_SHAPE_PCH = (16, 17, 15, 3, 7, 8)

@@ -10,9 +10,9 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_features import _memory_only
+from sctidy._adata_utils import _memory_only
 from sctidy.single_cell import set_metadata, _validate
-from sctidy.sample_analysis import _strings
+from sctidy._checks import _strings
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 
@@ -92,7 +92,7 @@ def annotate_clusters(data, cluster_column, cluster_annotations, *,
     >>> from sctidy.sc_annotation import annotate_clusters
     >>> adata = annotate_clusters(adata, 'seurat_louvain_res_0_5', {'0': 'T cells', '1': 'B cells', '2': 'Monocytes'}, annotation_column='cell_type')
     """
-    from sctidy.sc_annotation_transfer import _native
+    from sctidy._adata_utils import _native_adata as _native
     from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:
@@ -264,7 +264,7 @@ def annotate_cells_manual(data, *, groupby, mapping, column, evidence=None,
     else:
         result = target
         # Native AnnData copies retain Python objects inside pandas uns cells.
-        from sctidy.sc_integration import _copy_uns
+        from sctidy._adata_utils import _copy_uns
         result.uns = _copy_uns(result.uns)
     new_root = result.uns.get('sctidy', {})
     if not isinstance(new_root, dict):

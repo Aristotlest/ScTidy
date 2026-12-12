@@ -22,10 +22,13 @@ import pandas as pd
 from sctidy import _fastmnn_core as core
 from sctidy._api_utils import resolve_reduction
 from sctidy._threads import single_threaded
-from sctidy.sc_annotation_transfer import _native
-from sctidy.sc_integration import _batch, _copy_uns, _mapping, _protected
-from sctidy.sc_label_prediction import _dense, _source
-from sctidy.scanpy_workflow import _bool, _target
+from sctidy._adata_utils import _native_adata as _native
+from sctidy.sc_integration import _batch, _protected
+from sctidy._adata_utils import _copy_uns
+from sctidy._checks import _mapping
+from sctidy._adata_utils import _dense, _source_axis as _source
+from sctidy._checks import _bool_flag as _bool
+from sctidy._adata_utils import _target
 from sctidy.single_cell import _columns, _ids, _writable
 
 __all__ = ['run_fastmnn']

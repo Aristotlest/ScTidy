@@ -264,11 +264,12 @@ def run_sctransform(data, *, source, library_column=None, n_cells=5000, n_genes=
     >>> from sctidy.sc_sctransform import run_sctransform
     >>> adata = run_sctransform(adata, source='layer:counts', variable_features_n=3000)
     """
-    from sctidy.sc_annotation_transfer import _native
-    from sctidy.sc_integration import _copy_uns, _mapping
+    from sctidy._adata_utils import _native_adata as _native
+    from sctidy._adata_utils import _copy_uns
+    from sctidy._checks import _mapping
     from sctidy.sc_tidy_object import sctidy_object
-    from sctidy.sample_analysis import _counts
-    from sctidy.scanpy_workflow import _target
+    from sctidy._adata_utils import _counts
+    from sctidy._adata_utils import _target
     from sctidy.single_cell import _writable
     from sctidy._sct_sampling import _select_r, _r_unique_map
     from sctidy._sct_glmgampoi_pipeline import _fit_library_v2

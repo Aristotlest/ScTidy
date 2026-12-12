@@ -12,7 +12,7 @@ import pandas as pd
 
 from sctidy._boundary import sctidy_io
 from sctidy._threads import single_threaded
-from sctidy.sc_annotation_transfer import _candidate, _native
+from sctidy._adata_utils import _candidate, _native_adata as _native
 from sctidy.sc_label_prediction import _labels
 from sctidy.single_cell import _source
 from typing import TYPE_CHECKING
@@ -179,7 +179,7 @@ def run_scanpy_label_transfer(reference, reference_label_column, query, *, query
         raise ValueError(f'transfer output already exists ({taken}); use overwrite=True')
     if _mapping(_record(b), 'defaults').get('idents') == column:
         raise ValueError('transfer output cannot overwrite active identities')
-    from sctidy.scanpy_workflow import _require_backend
+    from sctidy._checks import _require_backend
     sc = _require_backend('scanpy')
     # Only the selected matrix and the cell/feature IDs reach scanpy: no query embedding is used.
     work = ad.AnnData(X=matrix, obs=pd.DataFrame(index=b.obs_names), var=pd.DataFrame(index=b.var_names))

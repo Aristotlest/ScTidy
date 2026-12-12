@@ -15,12 +15,14 @@ from collections.abc import Mapping
 import numbers
 import numpy as np
 import pandas as pd
-from sctidy.visualization import _start, _expression, _column, _requests, _labels, _obs_column, _real
+from sctidy.visualization import _start, _expression, _column, _requests, _labels, _obs_column
+from sctidy._checks import _real
 from sctidy._threads import single_threaded
 from sctidy._r_stats import p_adjust_bh, r_wilcox_test_p
 from sctidy._api_utils import nonempty_strings
 from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data
+from sctidy._facets import _facet_name, _facet_labels, _facet_levels  # noqa: F401  (shared helper; moved)
 
 __all__ = ['plot_expression_violin', 'prepare_bulk_violin', 'plot_bulk_violin',
            'prepare_sc_violin', 'compare_sc_violin_groups', 'plot_sc_violin']
@@ -289,45 +291,11 @@ def _facet_columns(stats):
     return stats[[c for c in _FACET_R_COLUMNS if c in stats]]
 
 
-def _facet_name(facet_column):
-    if not isinstance(facet_column, str) or not facet_column.strip():
-        raise ValueError('facet_column must be None or one nonempty metadata column name')
-
-
 def _facet_n(facet_n_columns):
     if facet_n_columns is not None and (isinstance(facet_n_columns, (bool, np.bool_)) or
             not isinstance(facet_n_columns, numbers.Integral) or
             not 1 <= facet_n_columns <= np.iinfo(np.int32).max):
         raise ValueError('facet_n_columns must be None or one positive integer')
-
-
-def _facet_labels(meta, facet_column):
-    """Validate one categorical scalar facet column; return (string labels, categories or None)."""
-    _facet_name(facet_column)
-    if facet_column not in meta.columns:
-        raise ValueError(f'facet_column was not found in metadata: {facet_column}')
-    raw = meta[facet_column]
-    if isinstance(raw, pd.DataFrame):
-        raise ValueError('facet_column must contain categorical scalar labels')
-    categorical = isinstance(raw.dtype, pd.CategoricalDtype)
-    values = raw.astype(object).to_numpy()
-    missing = pd.isna(values)
-    if any(not isinstance(v, (str, numbers.Number, np.generic)) for v in values[~missing]):
-        raise ValueError('facet_column must contain categorical scalar labels')
-    if missing.any():
-        raise ValueError('facet_column labels must be nonmissing and nonblank')
-    labels = pd.Series([str(v) for v in values], index=raw.index, dtype=object)
-    if labels.str.strip().eq('').any():
-        raise ValueError('facet_column labels must be nonmissing and nonblank')
-    return labels, ([str(c) for c in raw.cat.categories] if categorical else None)
-
-
-def _facet_levels(categories, observed):
-    observed = list(dict.fromkeys(observed))
-    if categories is None:
-        return observed
-    present = set(observed)
-    return [c for c in categories if c in present]
 
 
 def _facet_tests(frame, features, facets, pairs, groups, *, cell):

@@ -20,10 +20,12 @@ from scipy import sparse
 
 from sctidy import _singler_core as core
 from sctidy._threads import single_threaded
-from sctidy.sc_annotation_transfer import _native
-from sctidy.sc_integration import _copy_uns, _mapping
-from sctidy.sc_label_prediction import _source
-from sctidy.scanpy_workflow import _bool, _target
+from sctidy._adata_utils import _native_adata as _native
+from sctidy._adata_utils import _copy_uns
+from sctidy._checks import _mapping
+from sctidy._adata_utils import _source_axis as _source
+from sctidy._checks import _bool_flag as _bool
+from sctidy._adata_utils import _target
 from sctidy.single_cell import _writable
 from sctidy._boundary import sctidy_io
 

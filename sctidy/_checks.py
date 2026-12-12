@@ -1,14 +1,16 @@
 """Small argument checks shared verbatim by several modules (core layer).
 
 Each helper keeps the exact body, error type and message of the module copies it
-replaced; those modules import it under their old private name. Checks that differ
-between modules (accepted types, exception class, return value) are kept local on
-purpose and are not merged here.
+replaced; those modules import it under their old private name. A copy that returned
+nothing is merged with a helper that returns the checked value when no caller uses the
+result. Checks that differ otherwise (accepted types, exception class, message) are kept
+local on purpose and are not merged here.
 """
 import numbers
 import warnings
 
 import numpy as np
+import pandas as pd
 
 from sctidy._threads import SKIP_PACKAGE_FRAMES
 
@@ -67,3 +69,59 @@ def _is_source_name(value):
 
 def _warn_user(message):
     warnings.warn(message, UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
+
+
+def _positive_int(value, name, minimum=1, maximum=None):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer))
+            or value < minimum or (maximum is not None and value > maximum)):
+        raise ValueError(f'{name} must be a non-bool integer in [{minimum}, {maximum}]')
+    return int(value)
+
+
+def _positive_real(value, name):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+            or not np.isfinite(value) or value <= 0):
+        raise ValueError(f'{name} must be finite positive real, not bool')
+    return float(value)
+
+
+def _real(value, name, positive=False):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+            or not np.isfinite(value) or positive and value <= 0):
+        raise ValueError(f'{name} must be finite real non-bool' + (' and positive' if positive else ''))
+    return float(value)
+
+
+def _mapping(value, label):
+    if not isinstance(value, dict):
+        raise ValueError(f'{label} must be a dict')
+    return value
+
+
+def _column(frame, name):
+    if not isinstance(name, str) or not name.strip() or name not in frame:
+        raise ValueError(f'unknown column: {name!r}')
+    return frame[name]
+
+
+def _strings(series, label, allow_na=False):
+    # Validate declared categories too: unused numeric/malformed levels are not
+    # string categories and must not be silently accepted.
+    values = (series.cat.categories if isinstance(series.dtype, pd.CategoricalDtype)
+              else series[series.notna()])
+    if any(not isinstance(x, str) or not x.strip() for x in values):
+        raise ValueError(f'{label} must contain nonempty strings (or string categories)')
+    if not allow_na and series.isna().any():
+        raise ValueError(f'{label} contains missing values')
+
+
+def _require_backend(*modules):
+    """Import only the backends required by this call, before large copies."""
+    from importlib import import_module
+    loaded = []
+    for name in modules:
+        try:
+            loaded.append(import_module(name))
+        except ImportError as exc:
+            raise ImportError(f'This operation requires {name}; no installation or fallback performed') from exc
+    return loaded[0] if len(loaded) == 1 else loaded

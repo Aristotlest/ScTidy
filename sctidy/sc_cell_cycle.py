@@ -31,12 +31,14 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, _validate, get_expression
+from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, get_expression
 from sctidy._species import DEFAULT_SPECIES, check_species, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._r_stats import r_quantile7
 from sctidy._r_random import _RRandom  # noqa: F401  (moved; re-exported)
 from sctidy._typing import Data
+from sctidy._adata_utils import _object  # noqa: F401  (shared helper; moved)
+from sctidy._checks import _integral_at_least as _int  # noqa: F401  (shared helper; moved)
 
 __all__ = ['add_module_score', 'score_cell_cycle',
            'CC_GENES_2019']
@@ -91,35 +93,12 @@ def _column_means(matrix, columns):
     return np.asarray(block, dtype=np.float64).mean(axis=1)
 
 
-def _int(value, name, minimum=1):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < minimum:
-        raise ValueError(f'{name} must be an integer >= {minimum}')
-    return int(value)
-
-
 def _seed(seed):
     if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, numbers.Integral):
         raise ValueError('seed must be an integer (R set.seed semantics)')
     if not -2**31 < int(seed) < 2**31:
         raise ValueError('seed must fit a 32-bit signed R integer')
     return int(seed)
-
-
-def _object(data, inplace):
-    from sctidy.sc_tidy_object import sctidy_object
-    if type(inplace) is not bool:
-        raise TypeError('inplace must be Python bool')
-    wrapped = isinstance(data, sctidy_object)
-    adata = data.adata if wrapped else data
-    import anndata as ad
-    if not isinstance(adata, ad.AnnData):
-        raise TypeError('data must be AnnData or sctidy_object')
-    _validate(adata)
-    if adata.isbacked:
-        raise ValueError('backed writes rejected; explicitly call to_memory() first')
-    if inplace and adata.is_view:
-        raise ValueError('view inplace writes rejected')
-    return adata, wrapped
 
 
 def _modules(features):
@@ -232,7 +211,7 @@ def _module_scores(adata, *, source, modules, pool, n_bins, n_ctrl, seed, split_
     if pool_idx.size < n_bins:
         raise ValueError('pool must contain at least n_bins features')
     matrix = expression.matrix
-    from sctidy.scanpy_workflow import _selected_csr_columns, _selected_csr_dense
+    from sctidy._adata_utils import _selected_csr_columns, _selected_csr_dense
     columns = _selected_csr_columns(matrix)
     if columns is not None:
         # scale_data(mask_var=...) CSR layer: score its exact dense equivalent,

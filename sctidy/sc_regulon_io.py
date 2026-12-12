@@ -3,17 +3,12 @@
 AUC input is an in-memory cells x regulons DataFrame (e.g. from
 ``sc_regulon_inference.run_pyscenic_aucell``); this module has no file readers.
 """
-import numbers
 
 import numpy as np
 import pandas as pd
 from sctidy._threads import single_threaded
 from sctidy.tidy_table import _table_ids as _ids, _real_values as _numeric  # noqa: F401  (moved; re-exported)
-
-
-def _positive_int(value, name):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Integral) or value < 1:
-        raise ValueError(f'{name} must be a positive integer')
+from sctidy._checks import _positive_integral as _positive_int  # noqa: F401  (shared helper; moved)
 
 
 def _auc(auc):

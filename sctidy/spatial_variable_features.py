@@ -12,8 +12,9 @@ import pandas as pd
 from scipy import sparse
 from scipy.spatial import cKDTree
 
-from sctidy.sc_annotation_transfer import _native
-from sctidy.scanpy_workflow import _source, _positive_int, _positive_real
+from sctidy._adata_utils import _native_adata as _native
+from sctidy.scanpy_workflow import _source
+from sctidy._checks import _positive_int, _positive_real
 from sctidy.single_cell import _ids
 from sctidy._threads import single_threaded
 

@@ -12,11 +12,14 @@ import warnings
 from scipy import sparse
 from scipy.spatial.distance import cdist
 
-from sctidy.sc_annotation_transfer import _native
-from sctidy.sc_label_prediction import _source, _dense, _integer, _labels
+from sctidy._adata_utils import _native_adata as _native
+from sctidy.sc_label_prediction import _labels
+from sctidy._adata_utils import _source_axis as _source, _dense
+from sctidy._checks import _positive_int as _integer
 from sctidy.single_cell import _ids
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy.sc_seurat_integration import _top_dim_features  # noqa: F401  (shared helper; moved)
 
 __all__ = ['find_transfer_anchors', 'transfer_anchor_labels', 'run_seurat_label_transfer']
 _REDUCTIONS = ('pcaproject', 'rpca', 'cca')
@@ -65,38 +68,6 @@ def _unit(x):
     if np.any(norm == 0) or not np.isfinite(norm).all():
         raise ValueError('zero/nonfinite embedding norm')
     return x / norm[:, None]
-
-
-def _top_dim_features(loadings, max_features=200):
-    """Seurat TopDimFeatures/Top(balanced=TRUE), features.per.dim=100, max.features.
-
-    R round uses ties-to-even; the feature cap is strictly exclusive.
-    Return indices into the PCA feature axis, preserving first occurrence.
-    """
-    p, d = loadings.shape
-
-    def top(n):
-        n = min(n, p)
-        result = []
-        for pc in range(d):
-            values = loadings[:, pc]
-            if n == 1:
-                indices = np.argsort(np.abs(values), kind='stable')[::-1][:1]
-            else:
-                count = int(np.rint(n / 2))
-                order = np.argsort(-values, kind='stable')
-                positive, negative = order[:count], order[-count:][::-1]
-                if positive[-1] == negative[-1]:
-                    negative = negative[:-1]
-                indices = np.r_[positive, negative]
-            result.extend(indices)
-        return np.asarray(list(dict.fromkeys(result)), dtype=np.intp)
-
-    choices = [top(n) for n in range(1, 101)]
-    eligible = [len(x) for x in choices if len(x) < max(2*d, max_features)]
-    if not eligible:
-        raise ValueError('no TopDimFeatures below max.features')
-    return choices[int(np.argmax(eligible))]
 
 
 @sctidy_io
@@ -446,7 +417,7 @@ def run_seurat_label_transfer(reference, reference_label_column, query, *,
     >>> adata = run_seurat_label_transfer(ref, 'celltype', adata, reference_source='layer:lognorm', query_source='layer:lognorm', expression_scale='LogNormalize', min_prediction_score=0.5)
     """
     from sctidy.sc_label_prediction import _mapping_threshold
-    from sctidy.sc_annotation_transfer import _candidate
+    from sctidy._adata_utils import _candidate
     from sctidy.sc_tidy_object import sctidy_object, _record, _mapping
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:

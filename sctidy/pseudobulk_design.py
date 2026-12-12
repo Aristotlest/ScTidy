@@ -14,7 +14,8 @@ import pandas as pd
 
 from sctidy.differential_expression import (_positive, _label, _STATS, _method, _fit_edger_qlf,
                                              _fit_deseq2, DE_METHOD_ALIASES)
-from sctidy.sample_analysis import _column, _strings, _counts
+from sctidy._checks import _column, _strings
+from sctidy._adata_utils import _counts
 from sctidy.single_cell import _validate, _ids, _columns, _copy_metadata, get_expression
 from sctidy._threads import single_threaded
 from sctidy.history import _record_aliases

@@ -5,7 +5,7 @@ import pandas as pd
 import statsmodels.api as sm
 
 from sctidy.spatial_analysis import _graph, _bh_full
-from sctidy.sc_annotation_transfer import _native
+from sctidy._adata_utils import _native_adata as _native
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 

@@ -6,11 +6,11 @@ from collections.abc import Sequence
 import anndata as ad
 import numpy as np
 import pandas as pd
-from scipy import sparse
 from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import single_threaded
 from sctidy._typing import Data
+from sctidy._adata_utils import _memory_only  # noqa: F401  (shared helper; moved)
 
 _OUTPUTS = ('gene_symbol', 'gene_label', 'qc_mt', 'qc_ribo', 'qc_hb')
 _RULES_VERSION = 'symbol-heuristics-2'
@@ -42,19 +42,6 @@ def _symbols(values):
         else:
             raise ValueError('symbols must be nonblank strings or NA')
     return np.array(result, dtype=object)
-
-
-def _memory_only(adata):
-    if adata.isbacked:
-        raise ValueError('backed input unsupported; call .to_memory() explicitly')
-    # Type inspection only: never coerce, inspect values, or compute lazy arrays.
-    matrices = [adata.X, *adata.layers.values(), *adata.obsm.values(),
-                *adata.obsp.values(), *adata.varm.values(), *adata.varp.values()]
-    if adata.raw is not None:
-        matrices.extend([adata.raw.X, *adata.raw.varm.values()])
-    if any(x is not None and not isinstance(x, (np.ndarray, pd.DataFrame))
-           and not sparse.issparse(x) for x in matrices):
-        raise ValueError('lazy/unsupported arrays rejected; materialize explicitly')
 
 
 def _custom_sets(value, ids):

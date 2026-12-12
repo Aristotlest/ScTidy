@@ -3,7 +3,8 @@ import warnings
 from collections.abc import Mapping
 import numpy as np
 import pandas as pd
-from sctidy.visualization import _start, _labels, _obs_column, _expression, _column, _requests, _real
+from sctidy.visualization import _start, _labels, _obs_column, _expression, _column, _requests
+from sctidy._checks import _real
 from sctidy._rplot_scales import icu_numeric_sort
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
@@ -273,7 +274,7 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
     >>> fig = plot_umap(prepared, point_size=0.3)
     """
     if plot_n_columns is not None:
-        from sctidy.sc_regulon_io import _positive_int
+        from sctidy._checks import _positive_integral as _positive_int
         _positive_int(plot_n_columns, 'plot_n_columns')
     if 'feature_panels' in prepared:
         from plotnine import ggtitle
@@ -292,7 +293,7 @@ def plot_umap(prepared, *, point_size=.5, point_alpha=.6,
     if size<0 or not 0<alpha<=1:raise ValueError('invalid point size/alpha')
     if legend_position not in ('top','bottom','left','right','none'):raise ValueError('invalid legend_position')
     if facet_n_columns is not None:
-        from sctidy.sc_regulon_io import _positive_int
+        from sctidy._checks import _positive_integral as _positive_int
         _positive_int(facet_n_columns,'facet_n_columns')
     from plotnine import (ggplot,aes,geom_point,geom_text,facet_wrap,guides,guide_legend,
         scale_color_manual,theme,element_blank,labs)

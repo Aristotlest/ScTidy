@@ -301,7 +301,7 @@ def map_umap_to_monocle3(data, umap_coordinates_file, *, overwrite=True,
     >>> from sctidy.monocle3_trajectory import map_umap_to_monocle3
     >>> mapped = map_umap_to_monocle3(adata, 'seurat_umap.csv')
     """
-    from sctidy.sc_annotation_transfer import _candidate
+    from sctidy._adata_utils import _candidate
     from sctidy.sc_tidy_object import sctidy_object
     for name, value in (('overwrite', overwrite), ('inplace', inplace)):
         if type(value) is not bool:

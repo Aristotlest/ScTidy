@@ -1,5 +1,4 @@
 """Explicit Harmony embedding adapter; no count correction or implicit workflow."""
-from copy import deepcopy
 from sctidy._vendor.harmony import UPSTREAM_VERSION
 import numbers
 
@@ -8,59 +7,11 @@ import pandas as pd
 
 from sctidy.single_cell import _writable, _columns
 from sctidy._api_utils import resolve_reduction
-from sctidy.scanpy_workflow import _bool, _positive_int, _positive_real, _target
+from sctidy._checks import _bool_flag as _bool, _positive_int, _positive_real
+from sctidy._adata_utils import _target
 from sctidy._threads import single_threaded
-
-
-def _mapping(value, label):
-    if not isinstance(value, dict):
-        raise ValueError(f'{label} must be a dict')
-    return value
-
-
-def _copy_uns(value, memo=None):
-    """Copy ordinary metadata, including pandas object cells, locally."""
-    if memo is None:
-        memo = {}
-    if id(value) in memo:
-        return memo[id(value)]
-    if isinstance(value, (pd.DataFrame, pd.Series)):
-        result = value.copy(deep=True)
-        memo[id(value)] = result
-        if isinstance(value, pd.DataFrame):
-            for column in range(value.shape[1]):
-                if value.dtypes.iloc[column] == object:
-                    for row in range(len(value)):
-                        result.iat[row, column] = _copy_uns(value.iat[row, column], memo)
-        elif value.dtype == object:
-            for row in range(len(value)):
-                result.iat[row] = _copy_uns(value.iat[row], memo)
-        result.attrs = _copy_uns(value.attrs, memo)
-        return result
-    if isinstance(value, dict):
-        result = {}
-        memo[id(value)] = result
-        for key, item in value.items():
-            result[deepcopy(key, memo)] = _copy_uns(item, memo)
-        return result
-    if isinstance(value, list):
-        result = []
-        memo[id(value)] = result
-        result.extend(_copy_uns(item, memo) for item in value)
-        return result
-    if isinstance(value, tuple):
-        items = [_copy_uns(item, memo) for item in value]
-        # A tuple may have been reached again through a mutable child.
-        if id(value) not in memo:
-            memo[id(value)] = tuple(items)
-        return memo[id(value)]
-    if isinstance(value, np.ndarray) and value.dtype.hasobject:
-        result = value.copy()
-        memo[id(value)] = result
-        for index in np.ndindex(value.shape):
-            result[index] = _copy_uns(value[index], memo)
-        return result
-    return deepcopy(value, memo)
+from sctidy._checks import _mapping  # noqa: F401  (shared helper; moved)
+from sctidy._adata_utils import _copy_uns  # noqa: F401  (shared helper; moved)
 
 
 def _protected(adata, root):

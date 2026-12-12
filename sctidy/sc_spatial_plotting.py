@@ -15,10 +15,12 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.visualization import _start, _requests, _obs_column, _labels, _real
-from sctidy.scanpy_workflow import _source, _positive_int
+from sctidy.visualization import _start, _requests, _obs_column, _labels
+from sctidy._checks import _real
+from sctidy.scanpy_workflow import _source
+from sctidy._checks import _positive_int
 from sctidy.single_cell import _select
-from sctidy.sc_integration import _copy_uns
+from sctidy._adata_utils import _copy_uns
 from sctidy._rplot_scales import (R_VIRIDIS_256, r_colour_ramp, r_color_ramp_palette, r_hue_pal, r_rescale,
                            scale_color_r_gradientn)
 from sctidy._r_random import _RUnif, _r_sample  # noqa: F401  (shared R RNG port; tests use ssp._r_sample)

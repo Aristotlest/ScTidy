@@ -506,7 +506,7 @@ def plot_monocle3_trajectory(prepared, color_column='celltype', *, facet_column=
     """
     from plotnine import ggplot, aes, geom_point, geom_segment, geom_text, labs, theme
     from sctidy._plotnine_compat import free_facet_wrap, theme_sctidy
-    from sctidy.visualization import _real
+    from sctidy._checks import _real
     prepared = _as_prepared(prepared)
     _real(point_size, 'point_size', positive=True)
     _real(trajectory_graph_segment_size, 'trajectory_graph_segment_size', positive=True)

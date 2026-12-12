@@ -23,9 +23,9 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.single_cell import _writable, _columns, _copy_metadata
-from sctidy.scanpy_workflow import (_bool, _positive_int, _positive_real, _source,
-                             _same_axis, _target, _require_backend, _warn_downstream,
-                             _selected_csr_columns, _selected_csr_dense)
+from sctidy.scanpy_workflow import _source
+from sctidy._checks import _bool_flag as _bool, _positive_int, _positive_real, _require_backend
+from sctidy._adata_utils import _same_axis, _target, _warn_downstream, _selected_csr_columns, _selected_csr_dense
 from sctidy._api_utils import accepts_sctidy_object, single_cell_only, cluster_column
 from sctidy._api_utils import record_cluster_columns, cluster_collision_error, graph_reduction
 from sctidy._api_utils import neighbors_graph_type

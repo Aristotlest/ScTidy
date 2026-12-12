@@ -7,7 +7,8 @@ import pandas as pd
 from scipy.spatial.distance import jensenshannon
 
 from sctidy._r_hclust import DIST_METHODS, LINKAGE_METHODS, r_cutree, r_dist, r_hclust, r_linkage_name
-from sctidy.sc_regulon_io import _auc, _ids, _numeric, _positive_int
+from sctidy.sc_regulon_io import _auc, _ids, _numeric
+from sctidy._checks import _positive_integral as _positive_int
 from sctidy._threads import single_threaded
 from sctidy.plot_data import _plot_data_decorator as plot_data
 

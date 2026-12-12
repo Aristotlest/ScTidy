@@ -14,7 +14,9 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy.single_cell import _validate, _ids, _columns, _copy_metadata, get_expression
-from sctidy.sample_analysis import _column, _strings, _counts, check_sample_design
+from sctidy.sample_analysis import check_sample_design
+from sctidy._checks import _column, _strings
+from sctidy._adata_utils import _counts
 from sctidy._boundary import sctidy_io
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.history import _record_aliases

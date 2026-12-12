@@ -17,9 +17,9 @@ from scipy.spatial import cKDTree
 
 from sctidy._r_kmeans import r_kmeans
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
-from sctidy.sc_annotation_transfer import _candidate, _native
+from sctidy._adata_utils import _candidate, _native_adata as _native
 from sctidy.sc_tidy_object import sctidy_object
-from sctidy.scanpy_workflow import _bool, _positive_int
+from sctidy._checks import _bool_flag as _bool, _positive_int
 from sctidy.spatial_banksy import _coordinates  # noqa: F401  (shared helper)
 from sctidy._typing import Data
 

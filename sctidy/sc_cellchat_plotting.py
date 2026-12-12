@@ -3,7 +3,7 @@ import warnings
 import numpy as np
 import pandas as pd
 from sctidy.sc_regulon_io import _numeric
-from sctidy.visualization import _real
+from sctidy._checks import _real
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 
 __all__ = ['plot_cellchat_communication_dotplot']

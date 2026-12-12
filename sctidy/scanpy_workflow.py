@@ -14,14 +14,16 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy import _workflow
-from sctidy.single_cell import (_writable, _copy_metadata, _shared_copy,
-                         _detach_target_metadata)
+from sctidy.single_cell import (_writable, _copy_metadata)
 from sctidy.single_cell import _source  # noqa: F401  (moved; re-exported)
 from sctidy.single_cell import _csr_index_dtype, _csr_selected  # moved to core for the R bridge
-from sctidy.sample_analysis import _counts, _count_source, _column, _strings
+from sctidy._adata_utils import _counts, _count_source
+from sctidy._checks import _column, _strings
 from sctidy._api_utils import accepts_sctidy_object
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._typing import Data
+from sctidy._checks import _positive_int, _positive_real, _require_backend, _bool_flag as _bool  # noqa: F401  (shared helper; moved)
+from sctidy._adata_utils import _same_axis, _log_matrix, _selected_csr_columns, _selected_csr_dense, _target, _downstream_keys, _warn_downstream  # noqa: F401  (shared helper; moved)
 
 # Reserved Scanpy HVG family: even columns absent from the current flavor
 # conflict, and are removed on explicit overwrite. Other metadata is retained.
@@ -30,11 +32,6 @@ HVG_COLUMNS = frozenset({
     'variances', 'variances_norm', 'highly_variable_rank',
     'highly_variable_nbatches', 'highly_variable_intersection',
 })
-
-
-def _bool(value, name):
-    if not isinstance(value, (bool, np.bool_)):
-        raise ValueError(f'{name} must be bool')
 
 
 def _start(adata, overwrite, copy):
@@ -62,125 +59,6 @@ def _audit(adata, operation, config):
     root['scanpy_workflow'] = workflow
     uns['sctidy'] = root
     return uns
-
-
-def _target(adata, copy):
-    """``adata`` itself (``copy=False``) or a new AnnData sharing its matrices read-only.
-
-    Callers write whole slots (``target.layers[name] = value``), never into shared arrays.
-    """
-    if not copy:
-        return adata
-    result = _shared_copy(adata)
-    _detach_target_metadata(result)
-    result.obs = _copy_metadata(adata.obs)
-    return result
-
-
-def _same_axis(adata, source):
-    _, var = _source(adata, source)
-    if not var.index.equals(adata.var_names):
-        raise ValueError('source feature IDs and order must exactly match main var (raw is not reindexed)')
-
-
-def _positive_int(value, name, minimum=1, maximum=None):
-    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer))
-            or value < minimum or (maximum is not None and value > maximum)):
-        raise ValueError(f'{name} must be a non-bool integer in [{minimum}, {maximum}]')
-    return int(value)
-
-
-def _positive_real(value, name):
-    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
-            or not np.isfinite(value) or value <= 0):
-        raise ValueError(f'{name} must be finite positive real, not bool')
-    return float(value)
-
-
-def _require_backend(*modules):
-    """Import only the backends required by this call, before large copies."""
-    from importlib import import_module
-    loaded = []
-    for name in modules:
-        try:
-            loaded.append(import_module(name))
-        except ImportError as exc:
-            raise ImportError(f'This operation requires {name}; no installation or fallback performed') from exc
-    return loaded[0] if len(loaded) == 1 else loaded
-
-
-def _downstream_keys(adata, *, change='X', key=None, exclude=()):
-    """Inspect existing native slots, not registry-only declarations or raw."""
-    affected = set()
-    broad = change in ('X', 'filter')
-    reps = set()
-    if change == 'hvg':
-        for name, info in adata.uns.items():
-            if not isinstance(info, dict) or not isinstance(info.get('params'), dict):
-                continue
-            params = info['params']
-            if (info.get('sctidy_kind') == 'pca' or 'variance_ratio' in info) and (
-                    params.get('mask_var') == 'highly_variable' or params.get('use_highly_variable') is True):
-                if 'X_' + name in adata.obsm:
-                    reps.add('X_' + name)
-                    affected.add(('obsm', 'X_' + name))
-    if broad:
-        for name, value in adata.obsm.items():
-            if getattr(value, 'dtype', None) is not None and value.dtype.kind in 'iuf':
-                reps.add(name)
-            elif isinstance(value, pd.DataFrame) and all(pd.api.types.is_numeric_dtype(t) for t in value.dtypes):
-                reps.add(name)
-    elif change == 'representation':
-        reps.add(key)
-    if broad:
-        affected.update(('obsm', name) for name in reps)
-        affected.update(('obsp', name) for name in adata.obsp)
-    graphs = set()
-    partitions = set()
-    for name, info in adata.uns.items():
-        if not isinstance(info, dict):
-            continue
-        params = info.get('params', {})
-        if not isinstance(params, dict):
-            continue
-        refs = [info.get('distances_key'), info.get('connectivities_key')]
-        if any(isinstance(ref, str) and ref in adata.obsp for ref in refs):
-            if broad or (change == 'graph' and name == key) or params.get('use_rep') in reps:
-                graphs.add(name)
-                if change != 'graph' or name != key:
-                    affected.add(('uns', name))
-                    affected.update(('obsp', ref) for ref in refs if isinstance(ref, str) and ref in adata.obsp)
-    if change == 'graph':
-        graphs.add(key)
-    for name, info in adata.uns.items():
-        if not isinstance(info, dict) or not isinstance(info.get('params', {}), dict):
-            continue
-        params = info.get('params', {})
-        graph = params.get('neighbors_key', 'neighbors')
-        kind = info.get('sctidy_kind')
-        if (kind == 'umap' or ('a' in params and 'b' in params)) and (broad or graph in graphs):
-            if 'X_' + name in adata.obsm:
-                affected.add(('obsm', 'X_' + name))
-        if (kind in ('leiden', 'louvain') or all(p in params for p in ('resolution', 'n_iterations'))) and (broad or graph in graphs):
-            if name in adata.obs:
-                partitions.add(name)
-                affected.update({('obs', name), ('uns', name)})
-    for name, info in adata.uns.items():
-        if not isinstance(info, dict) or not isinstance(info.get('params', {}), dict):
-            continue
-        params = info.get('params', {})
-        if 'names' in info and 'scores' in info and (broad or params.get('groupby') in partitions or
-                (change == 'partition' and params.get('groupby') == key)):
-            affected.add(('uns', name))
-    return sorted(affected - set(exclude))
-
-
-def _warn_downstream(adata, *, change='X', key=None, exclude=(), context=''):
-    keys = _downstream_keys(adata, change=change, key=key, exclude=exclude)
-    if keys:
-        slots = ', '.join(f'{axis}[{name!r}]' for axis, name in keys)
-        warnings.warn(f'Existing downstream results retained, not recomputed; reassess {slots}. {context}',
-                      UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
 
 
 def _copy_uns_for_target(target, uns):
@@ -668,62 +546,6 @@ def _seurat_scale(dense, design, zero_center, max_value):
     return y, rank
 
 
-def _selected_csr_columns(matrix):
-    """Stored columns of a ``scale_data(mask_var=...)``-layout CSR, else None.
-
-    That layout is a float64 CSR in which every row stores the same strictly
-    increasing, nonempty set of columns. Consumers that formerly received the
-    dense scaled layer use this to recover its exact dense equivalent; any
-    other sparse matrix keeps that consumer's sparse handling.
-    """
-    if (not sparse.issparse(matrix) or matrix.format != 'csr' or matrix.dtype != np.float64
-            or matrix.ndim != 2):
-        return None
-    n_obs, n_cols = matrix.shape
-    indptr, indices = matrix.indptr, matrix.indices
-    if n_obs < 1 or indptr.shape != (n_obs + 1,):
-        return None
-    k = int(indptr[1]) - int(indptr[0])
-    if (k < 1 or int(indptr[0]) != 0 or indices.shape != (n_obs * k,)
-            or matrix.data.shape != (n_obs * k,)
-            or not np.array_equal(indptr, np.arange(n_obs + 1, dtype=np.int64) * k)):
-        return None
-    columns = np.asarray(indices[:k], dtype=np.int64)
-    if columns[0] < 0 or columns[-1] >= n_cols or (k > 1 and not (np.diff(columns) > 0).all()):
-        return None
-    rows = indices.reshape(n_obs, k)
-    step = max(1, (1 << 22) // k)
-    for start in range(0, n_obs, step):
-        if not (rows[start:start + step] == columns).all():
-            return None
-    return columns
-
-
-def _selected_csr_dense(matrix, columns, features, order='C'):
-    """Exact dense float64 ``matrix[:, features]`` of a ``_selected_csr_columns`` CSR.
-
-    ``columns`` are its stored columns; requested features without stored
-    entries are +0.0 and ``features=None`` means all columns. Only the
-    requested columns are allocated. Unlike scipy's ``toarray()``, which adds
-    stored values into zeros and so turns a stored -0.0 into +0.0, the stored
-    bits are copied, reproducing the former dense scaled layer exactly.
-    """
-    n_obs = matrix.shape[0]
-    features = np.arange(matrix.shape[1]) if features is None else features
-    features = np.asarray(features, dtype=np.int64)
-    out = np.zeros((n_obs, features.shape[0]), dtype=np.float64, order=order)
-    if features.shape[0] == 0:
-        return out
-    block = matrix.data.reshape(n_obs, columns.shape[0])
-    pos = np.minimum(np.searchsorted(columns, features), columns.shape[0] - 1)
-    present = columns[pos] == features
-    target, take = np.flatnonzero(present), pos[present]
-    step = max(1, (1 << 22) // n_obs)
-    for start in range(0, target.shape[0], step):
-        out[:, target[start:start + step]] = block[:, take[start:start + step]]
-    return out
-
-
 @single_threaded
 @accepts_sctidy_object
 def scale_data(data: Data, *, source, layer='scaled', zero_center=True, max_value=None,
@@ -944,21 +766,6 @@ def _restore_excluded_rows(var, var_names):
             values[present] = column.reindex(var_names[present]).to_numpy()
             full[name] = values
     return full
-
-
-def _log_matrix(adata, source):
-    matrix, _ = _source(adata, source)
-    if not (isinstance(matrix, np.ndarray) or sparse.issparse(matrix)):
-        raise TypeError('source must be numpy dense or scipy sparse')
-    if matrix.dtype.kind not in 'iuf':
-        raise ValueError('source must contain real non-bool numeric values')
-    # Cast BEFORE summing duplicates, only on a copy. Then validate the logical
-    # values (not the storage fragments); never exp/densify the entire matrix.
-    result = sparse.csr_matrix(matrix, dtype=np.float64, copy=True)
-    result.sum_duplicates()
-    if not np.isfinite(result.data).all() or (result.data < 0).any():
-        raise ValueError('seurat source must be finite nonnegative natural-log1p normalized values')
-    return result
 
 
 @single_threaded

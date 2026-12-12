@@ -2,7 +2,7 @@
 import copy
 import numpy as np
 from scipy import sparse
-from sctidy.sample_analysis import _counts
+from sctidy._adata_utils import _counts
 from sctidy.single_cell import _validate
 from sctidy._sct_kernels import _fit_library
 from sctidy._sct_glmgampoi_design import _batch_design, _predictor_matrix  # noqa: F401  (moved; re-exported)

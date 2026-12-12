@@ -46,7 +46,7 @@ def _options(frame, score_names, group_column, sample_column, correlation_method
 
 def _facet(frame, facet_column, names):
     """R facet_column: validated categorical labels with R factor levels."""
-    from sctidy.expression_violin import _facet_labels, _facet_levels
+    from sctidy._facets import _facet_labels, _facet_levels
     labels, categories = _facet_labels(frame, facet_column)
     if facet_column in _RESERVED or facet_column in names:
         raise ValueError('facet_column collides with score or reserved output columns')

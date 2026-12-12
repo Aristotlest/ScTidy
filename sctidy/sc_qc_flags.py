@@ -14,7 +14,7 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_features import _memory_only
+from sctidy._adata_utils import _memory_only
 from sctidy.single_cell import _validate, _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy.sc_qc_filter import (_batches, _candidate, _log10p1, _mad_bounds, _names, _numeric,
                           _options, _positive_real, _raw_bound)

@@ -17,13 +17,12 @@ import pytest
 PACKAGE = Path(__file__).resolve().parents[1] / 'sctidy'
 NAMES = ('_bool', '_positive_int', '_real')
 KNOWN = {
-    '_bool': {'gene_positions', 'sc_annotated_heatmap', 'scanpy_workflow', 'verbs'},
-    '_positive_int': {'sc_ambient_rna', 'sc_markers', 'sc_regulon_cistarget', 'sc_regulon_io',
-                      'scanpy_workflow', 'trajectory_sample_statistics'},
-    '_real': {'fgsea_gsea', 'marker_similarity', 'sc_cellphonedb', 'sc_expression_comparison',
+    '_bool': {'gene_positions', 'sc_annotated_heatmap', 'verbs'},
+    '_positive_int': {'_checks', 'sc_ambient_rna', 'sc_markers', 'sc_regulon_cistarget',
+                      'trajectory_sample_statistics'},
+    '_real': {'_checks', 'fgsea_gsea', 'marker_similarity', 'sc_cellphonedb', 'sc_expression_comparison',
               'sc_fastmnn', 'sc_nichenet', 'sc_regulon_cistarget', 'sc_sample_density',
-              'sc_singler', 'sc_snn_clustering', 'sc_workflow', 'trajectory_differential_expression',
-              'visualization'},
+              'sc_singler', 'sc_snn_clustering', 'sc_workflow', 'trajectory_differential_expression'},
 }
 # Same name, different job: checks a whole numeric column, not one scalar argument.
 NOT_SCALAR = {('_real', 'sc_regulon_evidence')}

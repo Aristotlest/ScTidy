@@ -542,7 +542,8 @@ def _adata(data, function):
 
 def _log1p_source(a, source):
     """CSR log1p-normalized matrix and its gene names (no stored zeros)."""
-    from sctidy.scanpy_workflow import _log_matrix, _source
+    from sctidy.scanpy_workflow import _source
+    from sctidy._adata_utils import _log_matrix
     if not isinstance(source, str):
         raise ValueError("source must be 'X', 'raw' or 'layer:<key>'")
     _, var = _source(a, source)

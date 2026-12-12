@@ -11,7 +11,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.preprocessing import StandardScaler
 
 from sctidy._glmnet_binomial import GlmnetConvergenceWarning, cv_glmnet_binomial
-from sctidy.sc_regulon_io import _positive_int
+from sctidy._checks import _positive_integral as _positive_int
 from sctidy.sc_regulon_specificity import _inputs, _bound
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io

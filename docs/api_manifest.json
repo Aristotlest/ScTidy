@@ -1,4 +1,47 @@
 {
+  "_adata_utils": {
+    "public": {},
+    "private": [
+      "_memory_only",
+      "_native_adata",
+      "_object",
+      "_source_axis",
+      "_dense",
+      "_same_axis",
+      "_log_matrix",
+      "_float_count_kernel",
+      "_count_values_bad_and_max",
+      "_count_source",
+      "_counts",
+      "_selected_csr_columns",
+      "_selected_csr_dense",
+      "_target",
+      "_copy_uns",
+      "_detach",
+      "_candidate",
+      "_downstream_keys",
+      "_warn_downstream"
+    ],
+    "internal_from_imports": {
+      "_threads": [
+        "SKIP_PACKAGE_FRAMES"
+      ],
+      "sc_tidy_object": [
+        "sctidy_object"
+      ],
+      "single_cell": [
+        "_columns",
+        "_copy_metadata",
+        "_detach_target_metadata",
+        "_ids",
+        "_shared_copy",
+        "_source",
+        "_validate",
+        "get_expression"
+      ]
+    },
+    "top_level_functions": {}
+  },
   "_api_utils": {
     "public": {
       "reduction_names": "adata",
@@ -217,7 +260,14 @@
       "_whole_number",
       "_source_spec",
       "_is_source_name",
-      "_warn_user"
+      "_warn_user",
+      "_positive_int",
+      "_positive_real",
+      "_real",
+      "_mapping",
+      "_column",
+      "_strings",
+      "_require_backend"
     ],
     "internal_from_imports": {
       "_threads": [
@@ -385,6 +435,18 @@
       "gather_pairs": "gather_pairs(indptr, indices, weights, first, last, offsets)",
       "block_topk": "block_topk(gram, xx, yy, start, k, out_dist, out_idx)"
     }
+  },
+  "_facets": {
+    "public": {},
+    "private": [
+      "_r_levels",
+      "_facet_name",
+      "_facet_labels",
+      "_facet_levels",
+      "_facet_factor"
+    ],
+    "internal_from_imports": {},
+    "top_level_functions": {}
   },
   "_fastmnn_core": {
     "public": {
@@ -2449,8 +2511,15 @@
       "_fit_deseq"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_counts"
+      ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_column",
+        "_strings"
       ],
       "_deseq2_size_factors": [
         "RULE"
@@ -2463,9 +2532,6 @@
         "_record_aliases"
       ],
       "sample_analysis": [
-        "_column",
-        "_counts",
-        "_strings",
         "check_sample_design"
       ],
       "single_cell": [
@@ -2517,6 +2583,13 @@
       "_route_only"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_same_axis",
+        "_selected_csr_columns",
+        "_selected_csr_dense",
+        "_target",
+        "_warn_downstream"
+      ],
       "_api_utils": [
         "SEURAT_CLUSTER_ALGORITHMS",
         "accepts_sctidy_object",
@@ -2527,6 +2600,12 @@
         "record_cluster_columns",
         "resolve_reduction",
         "single_cell_only"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_positive_int",
+        "_positive_real",
+        "_require_backend"
       ],
       "_destiny_diffmap": [
         "METRICS",
@@ -2544,16 +2623,7 @@
         "_find_snn_clusters"
       ],
       "scanpy_workflow": [
-        "_bool",
-        "_positive_int",
-        "_positive_real",
-        "_require_backend",
-        "_same_axis",
-        "_selected_csr_columns",
-        "_selected_csr_dense",
-        "_source",
-        "_target",
-        "_warn_downstream"
+        "_source"
       ],
       "single_cell": [
         "_columns",
@@ -2623,10 +2693,7 @@
       "_cell_p",
       "_bulk_p",
       "_facet_columns",
-      "_facet_name",
       "_facet_n",
-      "_facet_labels",
-      "_facet_levels",
       "_facet_tests",
       "_facet_label_y",
       "_plot_faceted",
@@ -2646,6 +2713,14 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_real"
+      ],
+      "_facets": [
+        "_facet_labels",
+        "_facet_levels",
+        "_facet_name"
       ],
       "_plotnine_compat": [
         "free_facet_wrap"
@@ -2680,7 +2755,6 @@
         "_expression",
         "_labels",
         "_obs_column",
-        "_real",
         "_requests",
         "_start"
       ]
@@ -2741,6 +2815,9 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_require_backend"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
@@ -2759,9 +2836,6 @@
       ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_require_backend"
       ],
       "spatial_fastq": [
         "run_stereoseq_workflow",
@@ -3013,16 +3087,16 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_facets": [
+        "_facet_labels",
+        "_facet_levels"
+      ],
       "_r_stats": [
         "r_mean"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
-      ],
-      "expression_violin": [
-        "_facet_labels",
-        "_facet_levels"
       ],
       "plot_data": [
         "_plot_data_decorator"
@@ -3368,6 +3442,9 @@
       "_classify"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_native_adata"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -3384,9 +3461,6 @@
         "_integer",
         "_number",
         "select_monocle2_hvgs"
-      ],
-      "sc_annotation_transfer": [
-        "_native"
       ],
       "sc_tidy_object": [
         "sctidy_object"
@@ -3411,6 +3485,9 @@
       "_axes"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_bool_flag"
+      ],
       "_monocle2_ext_common": [
         "EXTENSION_NOTE",
         "check_trajectory"
@@ -3422,7 +3499,6 @@
         "Data"
       ],
       "sc_trajectory": [
-        "_bool",
         "_check_outputs",
         "_commit",
         "_data",
@@ -3675,6 +3751,9 @@
       "_api_utils": [
         "nonempty_strings"
       ],
+      "_facets": [
+        "_facet_factor"
+      ],
       "_gam_cs": [
         "_normalize_cs_k",
         "fit_cs"
@@ -3691,9 +3770,6 @@
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
-      ],
-      "sc_regulon_heatmap": [
-        "_facet_factor"
       ]
     },
     "top_level_functions": {
@@ -3874,20 +3950,20 @@
     },
     "private": [],
     "internal_from_imports": {
+      "_checks": [
+        "_real"
+      ],
+      "_facets": [
+        "_facet_factor"
+      ],
       "_threads": [
         "single_threaded"
       ],
       "plot_data": [
         "_plot_data_decorator"
       ],
-      "sc_regulon_heatmap": [
-        "_facet_factor"
-      ],
       "sc_regulon_io": [
         "_numeric"
-      ],
-      "visualization": [
-        "_real"
       ]
     },
     "top_level_functions": {
@@ -4149,6 +4225,9 @@
       "_obs_labels"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate"
+      ],
       "_api_utils": [
         "resolve_reduction"
       ],
@@ -4182,9 +4261,6 @@
       ],
       "plot_data": [
         "_plot_data_decorator"
-      ],
-      "sc_annotation_transfer": [
-        "_candidate"
       ],
       "sc_tidy_object": [
         "sctidy_object"
@@ -4232,6 +4308,9 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_real"
+      ],
       "_plotnine_compat": [
         "free_facet_grid",
         "free_facet_wrap",
@@ -4252,9 +4331,6 @@
       "sc_regulon_io": [
         "_ids",
         "_numeric"
-      ],
-      "visualization": [
-        "_real"
       ]
     },
     "top_level_functions": {
@@ -4613,8 +4689,15 @@
       "_design_attrs"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_counts"
+      ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_column",
+        "_strings"
       ],
       "_deseq2_size_factors": [
         "RULE"
@@ -4633,11 +4716,6 @@
       ],
       "history": [
         "_record_aliases"
-      ],
-      "sample_analysis": [
-        "_column",
-        "_counts",
-        "_strings"
       ],
       "sc_tidy_dict": [
         "sctidy_dict"
@@ -4806,19 +4884,24 @@
       "check_sample_design": "samples, *, condition, biological_unit, sample_column='sample_id', categorical_covariates=None, numeric_covariates=None, pair_column=None, reference=None"
     },
     "private": [
-      "_column",
-      "_strings",
       "_levels",
       "_factor_levels",
-      "_support",
-      "_float_count_kernel",
-      "_count_values_bad_and_max",
-      "_count_source",
-      "_counts"
+      "_support"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_COUNT_KERNEL",
+        "_count_source",
+        "_count_values_bad_and_max",
+        "_counts",
+        "_float_count_kernel"
+      ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_column",
+        "_strings"
       ],
       "_threads": [
         "single_threaded"
@@ -4831,7 +4914,6 @@
       ],
       "single_cell": [
         "_check_format",
-        "_columns",
         "_copy_metadata",
         "_ids",
         "_input_table",
@@ -4851,12 +4933,14 @@
     },
     "private": [],
     "internal_from_imports": {
+      "_checks": [
+        "_column",
+        "_strings"
+      ],
       "_threads": [
         "single_threaded"
       ],
       "sample_analysis": [
-        "_column",
-        "_strings",
         "summarize_composition"
       ],
       "single_cell": [
@@ -5008,27 +5092,31 @@
       "_column_sd_unit",
       "_neighbors",
       "_unit",
-      "_top_dim_features",
       "_weight_matrix"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_dense",
+        "_native_adata",
+        "_source_axis"
+      ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_positive_int"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
-      ],
       "sc_label_prediction": [
-        "_dense",
-        "_integer",
         "_labels",
-        "_mapping_threshold",
-        "_source"
+        "_mapping_threshold"
+      ],
+      "sc_seurat_integration": [
+        "_top_dim_features"
       ],
       "sc_tidy_object": [
         "_mapping",
@@ -5070,6 +5158,10 @@
       "_annotated_heatmap_data"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_selected_csr_columns",
+        "_selected_csr_dense"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -5086,8 +5178,6 @@
         "single_threaded"
       ],
       "scanpy_workflow": [
-        "_selected_csr_columns",
-        "_selected_csr_dense",
         "_source"
       ]
     },
@@ -5107,23 +5197,19 @@
       "_group_value"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_memory_only",
+        "_native_adata"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
-      "_threads": [
-        "single_threaded"
-      ],
-      "sample_analysis": [
+      "_checks": [
         "_strings"
       ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
-      "sc_features": [
-        "_memory_only"
-      ],
-      "sc_integration": [
-        "_copy_uns"
+      "_threads": [
+        "single_threaded"
       ],
       "sc_tidy_object": [
         "sctidy_object"
@@ -5143,19 +5229,15 @@
     "public": {
       "transfer_cell_labels": "data, source, *, columns, overwrite=True, unmatched='keep', source_only='error', missing_labels='error', inplace=False, output_column=None, fallback_column=None"
     },
-    "private": [
-      "_native",
-      "_candidate"
-    ],
+    "private": [],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_copy_uns",
+        "_native_adata"
+      ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_integration": [
-        "_copy_uns"
-      ],
-      "sc_subcluster": [
-        "_detach"
       ],
       "sc_tidy_object": [
         "_mapping",
@@ -5164,7 +5246,6 @@
       ],
       "single_cell": [
         "_ids",
-        "_validate",
         "set_metadata",
         "transfer_annotations"
       ]
@@ -5238,22 +5319,24 @@
       "_monte_carlo"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_counts"
+      ],
       "_api_utils": [
         "single_cell_only"
       ],
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_column",
+        "_strings"
+      ],
       "_r_stats": [
         "p_adjust_bh"
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sample_analysis": [
-        "_column",
-        "_counts",
-        "_strings"
       ],
       "sc_qc": [
         "_registry",
@@ -5280,9 +5363,7 @@
       "_r_probs",
       "_cut_number",
       "_column_means",
-      "_int",
       "_seed",
-      "_object",
       "_modules",
       "_splits",
       "_gene_means",
@@ -5292,6 +5373,14 @@
       "_write"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_object",
+        "_selected_csr_columns",
+        "_selected_csr_dense"
+      ],
+      "_checks": [
+        "_integral_at_least"
+      ],
       "_r_random": [
         "_RRandom"
       ],
@@ -5313,15 +5402,10 @@
       "sc_tidy_object": [
         "sctidy_object"
       ],
-      "scanpy_workflow": [
-        "_selected_csr_columns",
-        "_selected_csr_dense"
-      ],
       "single_cell": [
         "_copy_metadata",
         "_detach_target_metadata",
         "_shared_copy",
-        "_validate",
         "get_expression"
       ]
     },
@@ -5387,6 +5471,9 @@
       "_is_cellchat_result"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_real"
+      ],
       "_plotnine_compat": [
         "INK",
         "theme_sctidy"
@@ -5397,9 +5484,6 @@
       ],
       "sc_regulon_io": [
         "_numeric"
-      ],
-      "visualization": [
-        "_real"
       ]
     },
     "top_level_functions": {
@@ -5485,28 +5569,28 @@
       "_run_clustering"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_downstream_keys"
+      ],
       "_api_utils": [
         "cluster_collision_error",
         "cluster_column",
         "resolve_reduction",
         "single_cell_only"
       ],
+      "_checks": [
+        "_bool_flag",
+        "_mapping",
+        "_positive_int",
+        "_positive_real"
+      ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
         "single_threaded"
       ],
-      "sc_integration": [
-        "_copy_uns",
-        "_mapping"
-      ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_downstream_keys",
-        "_positive_int",
-        "_positive_real"
       ],
       "single_cell": [
         "_writable"
@@ -5524,11 +5608,17 @@
       "_cluster_matrix"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_native_adata"
+      ],
       "_api_utils": [
         "parse_resolution"
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_real"
       ],
       "_rplot_scales": [
         "r_hcl_colors"
@@ -5539,12 +5629,8 @@
       "plot_data": [
         "_plot_data_decorator"
       ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
       "visualization": [
-        "_coordinates",
-        "_real"
+        "_coordinates"
       ]
     },
     "top_level_functions": {
@@ -5650,6 +5736,9 @@
       "_listed"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_real"
+      ],
       "_plotnine_compat": [
         "INK",
         "free_facet_grid",
@@ -5683,7 +5772,6 @@
         "_feature_display_labels",
         "_labels",
         "_obs_column",
-        "_real",
         "_requests",
         "_start"
       ]
@@ -5709,6 +5797,10 @@
       "_annoy_build"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_counts",
+        "_memory_only"
+      ],
       "_api_utils": [
         "cells_only",
         "require_cells",
@@ -5726,12 +5818,6 @@
       "_threads": [
         "require_single_thread",
         "single_threaded"
-      ],
-      "sample_analysis": [
-        "_counts"
-      ],
-      "sc_features": [
-        "_memory_only"
       ],
       "sc_qc": [
         "_registry",
@@ -5774,6 +5860,10 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_positive_integral",
+        "_real"
+      ],
       "_plotnine_compat": [
         "theme_sctidy"
       ],
@@ -5791,15 +5881,11 @@
       "plot_data": [
         "_plot_data_decorator"
       ],
-      "sc_regulon_io": [
-        "_positive_int"
-      ],
       "visualization": [
         "_column",
         "_expression",
         "_labels",
         "_obs_column",
-        "_real",
         "_requests",
         "_start"
       ]
@@ -5856,31 +5942,29 @@
       "_representation"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_dense",
+        "_native_adata",
+        "_source_axis",
+        "_target"
+      ],
       "_api_utils": [
         "resolve_reduction"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_mapping"
       ],
       "_threads": [
         "single_threaded"
       ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
       "sc_integration": [
         "_batch",
-        "_copy_uns",
-        "_mapping",
         "_protected"
-      ],
-      "sc_label_prediction": [
-        "_dense",
-        "_source"
       ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_target"
       ],
       "single_cell": [
         "_columns",
@@ -5898,10 +5982,12 @@
     },
     "private": [
       "_symbols",
-      "_memory_only",
       "_custom_sets"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_memory_only"
+      ],
       "_species": [
         "DEFAULT_SPECIES",
         "resolve_species"
@@ -5940,15 +6026,18 @@
       "_reference_view"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_native_adata"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_require_backend"
+      ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
       ],
       "sc_label_prediction": [
         "_labels"
@@ -5957,9 +6046,6 @@
         "_mapping",
         "_record",
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_require_backend"
       ],
       "single_cell": [
         "_source"
@@ -6001,14 +6087,22 @@
       "run_harmony": "data, *, batch_column, reduction='pca', key_added='X_pca_harmony', random_seed=0, theta=None, lamb=None, sigma=0.1, n_clusters=None, max_iter_harmony=10, max_iter_kmeans=20, epsilon_harmony=None, epsilon_cluster=1e-05, backend='harmonypy', overwrite=False, inplace=False"
     },
     "private": [
-      "_mapping",
-      "_copy_uns",
       "_protected",
       "_batch"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_target"
+      ],
       "_api_utils": [
         "resolve_reduction"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_mapping",
+        "_positive_int",
+        "_positive_real"
       ],
       "_harmony_r": [
         "VERSION",
@@ -6019,12 +6113,6 @@
       ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_positive_int",
-        "_positive_real",
-        "_target"
       ],
       "single_cell": [
         "_columns",
@@ -6043,12 +6131,9 @@
       "map_query_labels": "query, *, reference_model, source, expression_scale, k=15, min_support=None, max_distance=None, batch_size=256, max_dense_bytes=268435456"
     },
     "private": [
-      "_integer",
       "_threshold",
       "_labels",
-      "_source",
       "_charge",
-      "_dense",
       "_prediction_table",
       "_mapping_integer",
       "_mapping_threshold",
@@ -6057,18 +6142,21 @@
       "_mapping_dense"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_copy_uns",
+        "_dense",
+        "_native_adata",
+        "_source_axis"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_positive_int"
+      ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
-      ],
-      "sc_integration": [
-        "_copy_uns"
       ],
       "sc_tidy_object": [
         "_mapping",
@@ -6079,7 +6167,6 @@
         "_columns",
         "_ids",
         "_validate",
-        "get_expression",
         "set_metadata"
       ]
     },
@@ -6141,12 +6228,21 @@
       "_rank_c"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_log_matrix",
+        "_memory_only",
+        "_same_axis",
+        "_selected_csr_columns"
+      ],
       "_api_utils": [
         "check_renamed",
         "check_retired_stat_columns"
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_strings"
       ],
       "_exact_kernels": [
         "count_columns",
@@ -6167,22 +6263,13 @@
       "plot_data": [
         "_make_plot_data"
       ],
-      "sample_analysis": [
-        "_strings"
-      ],
       "sc_dotplot": [
         "prepare_dotplot"
-      ],
-      "sc_features": [
-        "_memory_only"
       ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
       "scanpy_workflow": [
-        "_log_matrix",
-        "_same_axis",
-        "_selected_csr_columns",
         "_seurat_scale"
       ],
       "single_cell": [
@@ -6305,6 +6392,9 @@
       "_specificity"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_log_matrix"
+      ],
       "_api_utils": [
         "check_retired_stat_columns",
         "require_single_cell"
@@ -6346,7 +6436,6 @@
         "sctidy_object"
       ],
       "scanpy_workflow": [
-        "_log_matrix",
         "_source"
       ]
     },
@@ -6418,6 +6507,13 @@
       "_qc_gene_names"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_copy_uns",
+        "_counts",
+        "_memory_only",
+        "_native_adata"
+      ],
       "_api_utils": [
         "qc_assay",
         "single_cell_only"
@@ -6438,19 +6534,6 @@
       ],
       "_typing": [
         "Data"
-      ],
-      "sample_analysis": [
-        "_counts"
-      ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
-      ],
-      "sc_features": [
-        "_memory_only"
-      ],
-      "sc_integration": [
-        "_copy_uns"
       ],
       "sc_qc_filter": [
         "filter_qc"
@@ -6505,7 +6588,6 @@
       "_r_columns",
       "_r_qc_table",
       "_r_thresholds",
-      "_r_levels",
       "_qc_summary",
       "_qc_metric_summary",
       "_qc_batch_summary",
@@ -6519,6 +6601,10 @@
       "_qc_report_samples"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_memory_only",
+        "_warn_downstream"
+      ],
       "_api_utils": [
         "check_renamed",
         "qc_assay",
@@ -6528,14 +6614,14 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_facets": [
+        "_r_levels"
+      ],
       "_r_stats": [
         "r_mean"
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_features": [
-        "_memory_only"
       ],
       "sc_qc_plotting": [
         "_overview_limits",
@@ -6548,9 +6634,6 @@
       ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_warn_downstream"
       ],
       "single_cell": [
         "_copy_metadata",
@@ -6586,6 +6669,9 @@
       "_retention_result"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_memory_only"
+      ],
       "_api_utils": [
         "qc_assay",
         "single_cell_only"
@@ -6599,9 +6685,6 @@
       ],
       "_typing": [
         "Data"
-      ],
-      "sc_features": [
-        "_memory_only"
       ],
       "sc_qc_filter": [
         "_batches",
@@ -6653,6 +6736,15 @@
       "_api_utils": [
         "check_renamed"
       ],
+      "_checks": [
+        "_positive_integral",
+        "_real"
+      ],
+      "_facets": [
+        "_facet_labels",
+        "_facet_levels",
+        "_r_levels"
+      ],
       "_plotnine_compat": [
         "free_facet_grid",
         "free_facet_wrap"
@@ -6660,25 +6752,16 @@
       "_threads": [
         "single_threaded"
       ],
-      "expression_violin": [
-        "_facet_labels",
-        "_facet_levels"
-      ],
       "plot_data": [
         "_plot_data_decorator"
       ],
       "sc_qc_filter": [
         "_r_fixed_thresholds",
-        "_r_levels",
         "_r_native"
       ],
       "sc_regulon_io": [
         "_ids",
-        "_numeric",
-        "_positive_int"
-      ],
-      "visualization": [
-        "_real"
+        "_numeric"
       ]
     },
     "top_level_functions": {
@@ -6758,8 +6841,15 @@
       "_r_palette"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_native_adata"
+      ],
       "_checks": [
+        "_real",
         "_whole_number"
+      ],
+      "_facets": [
+        "_facet_factor"
       ],
       "_r_hclust": [
         "DIST_METHODS",
@@ -6782,18 +6872,11 @@
       "plot_data": [
         "_plot_data_decorator"
       ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
       "sc_regulon_heatmap": [
-        "_facet_factor",
         "_positive_int"
       ],
       "sc_regulon_module_plotting": [
         "_names"
-      ],
-      "visualization": [
-        "_real"
       ]
     },
     "top_level_functions": {
@@ -6890,6 +6973,9 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_positive_integral"
+      ],
       "_glmnet_binomial": [
         "GlmnetConvergenceWarning",
         "cv_glmnet_binomial"
@@ -6899,9 +6985,6 @@
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_regulon_io": [
-        "_positive_int"
       ],
       "sc_regulon_specificity": [
         "_bound",
@@ -6953,14 +7036,14 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_facets": [
+        "_facet_factor"
+      ],
       "_threads": [
         "single_threaded"
       ],
       "plot_data": [
         "_plot_data_decorator"
-      ],
-      "sc_regulon_heatmap": [
-        "_facet_factor"
       ],
       "sc_regulon_io": [
         "_auc",
@@ -6974,12 +7057,15 @@
   },
   "sc_regulon_heatmap": {
     "public": {},
-    "private": [
-      "_facet_factor"
-    ],
+    "private": [],
     "internal_from_imports": {
       "_checks": [
         "_positive_integral"
+      ],
+      "_facets": [
+        "_FACET_LABEL_ERROR",
+        "_FACET_NAME_ERROR",
+        "_facet_factor"
       ]
     },
     "top_level_functions": {}
@@ -7023,10 +7109,12 @@
       "binarize_pyscenic_activity": "auc, thresholds, *, missing_threshold='error'"
     },
     "private": [
-      "_positive_int",
       "_auc"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_positive_integral"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -7086,18 +7174,16 @@
     },
     "private": [],
     "internal_from_imports": {
+      "_facets": [
+        "_facet_factor",
+        "_r_levels"
+      ],
       "_rplot_scales": [
         "R_GREY50",
         "r_hue_pal"
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_qc_filter": [
-        "_r_levels"
-      ],
-      "sc_regulon_heatmap": [
-        "_facet_factor"
       ],
       "sc_regulon_io": [
         "_ids",
@@ -7137,6 +7223,9 @@
       "_boundary": [
         "sctidy_io"
       ],
+      "_checks": [
+        "_positive_integral"
+      ],
       "_r_hclust": [
         "r_dist"
       ],
@@ -7146,8 +7235,7 @@
       "sc_regulon_io": [
         "_auc",
         "_ids",
-        "_numeric",
-        "_positive_int"
+        "_numeric"
       ],
       "sc_regulon_specificity": [
         "_mean"
@@ -7203,6 +7291,9 @@
       "_bound"
     ],
     "internal_from_imports": {
+      "_checks": [
+        "_positive_integral"
+      ],
       "_r_hclust": [
         "DIST_METHODS",
         "LINKAGE_METHODS",
@@ -7220,8 +7311,7 @@
       "sc_regulon_io": [
         "_auc",
         "_ids",
-        "_numeric",
-        "_positive_int"
+        "_numeric"
       ]
     },
     "top_level_functions": {
@@ -7268,6 +7358,11 @@
       "_neighbor_result"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_same_axis",
+        "_selected_csr_columns",
+        "_selected_csr_dense"
+      ],
       "_api_utils": [
         "resolve_reduction"
       ],
@@ -7303,9 +7398,6 @@
         "Data"
       ],
       "scanpy_workflow": [
-        "_same_axis",
-        "_selected_csr_columns",
-        "_selected_csr_dense",
         "_source"
       ],
       "single_cell": [
@@ -7341,6 +7433,11 @@
       "_cell_names"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_counts",
+        "_detach"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -7355,20 +7452,11 @@
       "_typing": [
         "Data"
       ],
-      "sample_analysis": [
-        "_counts"
-      ],
-      "sc_integration": [
-        "_copy_uns"
-      ],
       "sc_qc": [
         "add_qc_metrics"
       ],
       "sc_qc_filter": [
         "filter_qc"
-      ],
-      "sc_subcluster": [
-        "_detach"
       ],
       "sc_tidy_object": [
         "_mapping",
@@ -7406,9 +7494,16 @@
       "_variable_features"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_counts",
+        "_native_adata",
+        "_target"
+      ],
       "_checks": [
         "_bool_flag",
-        "_integral_at_least"
+        "_integral_at_least",
+        "_mapping"
       ],
       "_sct_glmgampoi_pipeline": [
         "_fit_library_v2"
@@ -7420,21 +7515,8 @@
       "_threads": [
         "single_threaded"
       ],
-      "sample_analysis": [
-        "_counts"
-      ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
-      "sc_integration": [
-        "_copy_uns",
-        "_mapping"
-      ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_target"
       ],
       "single_cell": [
         "_writable"
@@ -7449,6 +7531,7 @@
       "run_seurat_integration": "data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None"
     },
     "private": [
+      "_top_dim_features",
       "_knn",
       "_l2norm",
       "_scale",
@@ -7466,10 +7549,21 @@
       "_user_tree"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_dense",
+        "_native_adata",
+        "_source_axis",
+        "_target"
+      ],
       "_api_utils": [
         "resolve_reduction"
       ],
       "_checks": [
+        "_bool_flag",
+        "_mapping",
+        "_positive_int",
+        "_positive_real",
         "_warn_user"
       ],
       "_r_hclust": [
@@ -7478,30 +7572,12 @@
       "_threads": [
         "single_threaded"
       ],
-      "sc_anchor_transfer": [
-        "_top_dim_features"
-      ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
       "sc_integration": [
         "_batch",
-        "_copy_uns",
-        "_mapping",
         "_protected"
-      ],
-      "sc_label_prediction": [
-        "_dense",
-        "_integer",
-        "_source"
       ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_positive_real",
-        "_target"
       ],
       "single_cell": [
         "_columns",
@@ -7525,30 +7601,26 @@
       "_real"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_native_adata",
+        "_source_axis",
+        "_target"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
-      "_threads": [
-        "single_threaded"
-      ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
-      "sc_integration": [
-        "_copy_uns",
+      "_checks": [
+        "_bool_flag",
         "_mapping"
       ],
-      "sc_label_prediction": [
-        "_source"
+      "_threads": [
+        "single_threaded"
       ],
       "sc_tidy_object": [
         "_mapping",
         "_record",
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_target"
       ],
       "single_cell": [
         "_writable"
@@ -7604,6 +7676,9 @@
       "_real"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_object"
+      ],
       "_api_utils": [
         "SEURAT_CLUSTER_ALGORITHMS",
         "cluster_collision_error",
@@ -7615,7 +7690,9 @@
         "snn_graph_type"
       ],
       "_checks": [
-        "_python_bool"
+        "_integral_at_least",
+        "_python_bool",
+        "_require_backend"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
@@ -7624,15 +7701,8 @@
       "_typing": [
         "Data"
       ],
-      "sc_cell_cycle": [
-        "_int",
-        "_object"
-      ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_require_backend"
       ],
       "single_cell": [
         "_copy_metadata",
@@ -7670,8 +7740,15 @@
       "_plot_visium"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns"
+      ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_positive_int",
+        "_real"
       ],
       "_r_random": [
         "_RUnif",
@@ -7695,14 +7772,10 @@
       "sc_embedding_plotting": [
         "_facet_values"
       ],
-      "sc_integration": [
-        "_copy_uns"
-      ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
       "scanpy_workflow": [
-        "_positive_int",
         "_source"
       ],
       "single_cell": [
@@ -7711,7 +7784,6 @@
       "visualization": [
         "_labels",
         "_obs_column",
-        "_real",
         "_requests",
         "_start"
       ]
@@ -7727,7 +7799,6 @@
       "rerun_subclustering": "data, *, groupby, groups, counts_source, resolutions, n_top_genes, n_comps, n_neighbors, output_prefix='subcluster', target_sum=10000.0, scale=False, allow_dense=False, max_dense_bytes=20000000000, integration_method='none', batch_column=None, harmony_n_clusters=None, min_dist=0.5, spread=1.0, random_seed=42, hvg_route='scanpy'"
     },
     "private": [
-      "_detach",
       "_label",
       "_selection",
       "_outputs",
@@ -7735,9 +7806,17 @@
       "_finish"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_counts",
+        "_detach"
+      ],
       "_api_utils": [
         "cluster_column",
         "record_cluster_columns"
+      ],
+      "_checks": [
+        "_mapping"
       ],
       "_threads": [
         "single_threaded"
@@ -7745,16 +7824,11 @@
       "_typing": [
         "Data"
       ],
-      "sample_analysis": [
-        "_counts"
-      ],
       "sc_clustering": [
         "_name"
       ],
       "sc_integration": [
         "_batch",
-        "_copy_uns",
-        "_mapping",
         "run_harmony"
       ],
       "sc_tidy_object": [
@@ -8332,6 +8406,13 @@
       "_commit"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_target"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_positive_int"
+      ],
       "_threads": [
         "single_threaded"
       ],
@@ -8343,11 +8424,6 @@
       ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_positive_int",
-        "_target"
       ],
       "single_cell": [
         "_copy_metadata",
@@ -8432,6 +8508,10 @@
       "_umap_spec"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_copy_uns",
+        "_counts"
+      ],
       "_api_utils": [
         "cluster_column",
         "resolve_reduction"
@@ -8440,6 +8520,7 @@
         "sctidy_io"
       ],
       "_checks": [
+        "_mapping",
         "_warn_user"
       ],
       "_threads": [
@@ -8455,9 +8536,6 @@
       "history": [
         "get_history"
       ],
-      "sample_analysis": [
-        "_counts"
-      ],
       "sc_cell_cycle": [
         "CC_GENES_2019",
         "score_cell_cycle"
@@ -8466,8 +8544,6 @@
         "_run_clustering"
       ],
       "sc_integration": [
-        "_copy_uns",
-        "_mapping",
         "run_harmony"
       ],
       "sc_snn_clustering": [
@@ -8506,16 +8582,8 @@
       "select_highly_variable": "data: Data, *, source, route=None, n_top_genes, batch_column=None, n_bins=20, span=0.3, batch_combine=None, exclude_genes=None, overwrite=False, inplace=False"
     },
     "private": [
-      "_bool",
       "_start",
       "_audit",
-      "_target",
-      "_same_axis",
-      "_positive_int",
-      "_positive_real",
-      "_require_backend",
-      "_downstream_keys",
-      "_warn_downstream",
       "_copy_uns_for_target",
       "_seurat_log_normalize",
       "_lognorm_kernel",
@@ -8527,16 +8595,32 @@
       "_seurat_consensus_order",
       "_regression_design",
       "_seurat_scale",
-      "_selected_csr_columns",
-      "_selected_csr_dense",
       "_gene_list",
       "_present_excluded",
-      "_restore_excluded_rows",
-      "_log_matrix"
+      "_restore_excluded_rows"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_count_source",
+        "_counts",
+        "_downstream_keys",
+        "_log_matrix",
+        "_same_axis",
+        "_selected_csr_columns",
+        "_selected_csr_dense",
+        "_target",
+        "_warn_downstream"
+      ],
       "_api_utils": [
         "accepts_sctidy_object"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_column",
+        "_positive_int",
+        "_positive_real",
+        "_require_backend",
+        "_strings"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",
@@ -8545,18 +8629,10 @@
       "_typing": [
         "Data"
       ],
-      "sample_analysis": [
-        "_column",
-        "_count_source",
-        "_counts",
-        "_strings"
-      ],
       "single_cell": [
         "_copy_metadata",
         "_csr_index_dtype",
         "_csr_selected",
-        "_detach_target_metadata",
-        "_shared_copy",
         "_source",
         "_writable"
       ]
@@ -8668,8 +8744,17 @@
       "_bh_full"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_native_adata"
+      ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_positive_int",
+        "_positive_real"
       ],
       "_threads": [
         "single_threaded"
@@ -8677,17 +8762,10 @@
       "_typing": [
         "Data"
       ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
-      ],
       "sc_tidy_object": [
         "sctidy_object"
       ],
       "scanpy_workflow": [
-        "_bool",
-        "_positive_int",
-        "_positive_real",
         "_source"
       ],
       "single_cell": [
@@ -8745,6 +8823,10 @@
       "_dense"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_native_adata"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -8755,10 +8837,6 @@
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
       ],
       "sc_tidy_object": [
         "_mapping",
@@ -8904,14 +8982,14 @@
       "_label_key"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_native_adata"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
       "_threads": [
         "single_threaded"
-      ],
-      "sc_annotation_transfer": [
-        "_native"
       ],
       "spatial_analysis": [
         "_bh_full",
@@ -8933,6 +9011,14 @@
       "_seurat_sparse_scale"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_candidate",
+        "_native_adata"
+      ],
+      "_checks": [
+        "_bool_flag",
+        "_positive_int"
+      ],
       "_r_kmeans": [
         "r_kmeans"
       ],
@@ -8943,16 +9029,8 @@
       "_typing": [
         "Data"
       ],
-      "sc_annotation_transfer": [
-        "_candidate",
-        "_native"
-      ],
       "sc_tidy_object": [
         "sctidy_object"
-      ],
-      "scanpy_workflow": [
-        "_bool",
-        "_positive_int"
       ],
       "spatial_banksy": [
         "_coordinates"
@@ -8975,6 +9053,9 @@
       "_sctransform"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_counts"
+      ],
       "_boundary": [
         "sctidy_io"
       ],
@@ -9003,9 +9084,6 @@
       "_threads": [
         "single_threaded"
       ],
-      "sample_analysis": [
-        "_counts"
-      ],
       "single_cell": [
         "_validate"
       ]
@@ -9028,15 +9106,17 @@
       "_density"
     ],
     "internal_from_imports": {
+      "_adata_utils": [
+        "_native_adata"
+      ],
+      "_checks": [
+        "_positive_int",
+        "_positive_real"
+      ],
       "_threads": [
         "single_threaded"
       ],
-      "sc_annotation_transfer": [
-        "_native"
-      ],
       "scanpy_workflow": [
-        "_positive_int",
-        "_positive_real",
         "_source"
       ],
       "single_cell": [
@@ -9578,7 +9658,6 @@
     "private": [
       "_start",
       "_requests",
-      "_real",
       "_numeric_selected",
       "_expression",
       "_feature_display_labels",
@@ -9599,6 +9678,9 @@
       ],
       "_boundary": [
         "sctidy_io"
+      ],
+      "_checks": [
+        "_real"
       ],
       "_threads": [
         "SKIP_PACKAGE_FRAMES",

@@ -9,12 +9,13 @@ import anndata as ad
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_features import _memory_only
+from sctidy._adata_utils import _memory_only
 from sctidy.single_cell import _validate, _ids, _copy_metadata, _detach_target_metadata
 from sctidy._api_utils import single_cell_only, qc_assay, check_renamed, require_single_cell
 from sctidy._boundary import sctidy_io
 from sctidy._threads import single_threaded
 from sctidy._r_stats import r_mean
+from sctidy._facets import _r_levels  # noqa: F401  (shared helper; moved)
 
 # Defaults follow the object's assay: nFeature_<assay>, nCount_<assay>, pct_mt.
 _COUNTS = ('nFeature_RNA', 'nCount_RNA', 'nFeature_Spatial', 'nCount_Spatial')
@@ -399,7 +400,7 @@ def _filter_qc(data, *, method, thresholds, qc_columns, batch_column, nmads, dir
                       'are not automatically excluded. Add fixed thresholds on *_unknown if needed.',
                       UserWarning, stacklevel=2)
     if not keep.all():
-        from sctidy.scanpy_workflow import _warn_downstream
+        from sctidy._adata_utils import _warn_downstream
         _warn_downstream(a, change='filter', context='filter_qc inherits induced graphs; raw retains all its features.')
     if inplace:
         if wrapper:
@@ -585,18 +586,6 @@ def _r_thresholds(report, logs, batch_column, fixed):
     out = pd.DataFrame(rows, columns=['metric', 'batch', 'method', 'scale', 'lower', 'upper'])
     out['batch'] = out['batch'].astype(object)
     return out.astype({'lower': float, 'upper': float})
-
-
-def _r_levels(series):
-    """Group/facet order of R dplyr::group_by and ggplot facets on a column.
-
-    factor -> observed levels in level order; numeric -> ascending; character ->
-    C-locale (code point) order, as dplyr>=1.1 and ggplot2 under LC_COLLATE=C.
-    """
-    if isinstance(series.dtype, pd.CategoricalDtype):
-        present = set(series.dropna())
-        return [c for c in series.cat.categories if c in present]
-    return sorted(pd.unique(series.dropna()))
 
 
 @single_threaded

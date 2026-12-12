@@ -7,7 +7,8 @@ import warnings
 from collections.abc import Mapping
 import numpy as np
 import pandas as pd
-from sctidy.visualization import _expression, _column, _labels, _obs_column, _start, _real, _requests
+from sctidy.visualization import _expression, _column, _labels, _obs_column, _start, _requests
+from sctidy._checks import _real
 from sctidy._threads import single_threaded
 from sctidy._r_stats import r_mean
 from sctidy.plot_data import _plot_data_decorator as plot_data

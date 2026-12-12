@@ -9,31 +9,16 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.single_cell import _validate, _ids, _columns, _input_table, _table, _check_format, _copy_metadata
+from sctidy.single_cell import _validate, _ids, _input_table, _table, _check_format, _copy_metadata
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data
 from sctidy._typing import Data
+from sctidy._checks import _column, _strings  # noqa: F401  (shared helper; moved)
+from sctidy._adata_utils import _COUNT_KERNEL, _float_count_kernel, _count_values_bad_and_max, _count_source, _counts  # noqa: F401  (shared helper; moved)
 
 _RESERVED = {'group', 'n_cells', 'n_total', 'n_labeled', 'n_missing',
              'denominator_n', 'proportion', 'included', 'pseudobulk_id'}
-
-
-def _column(frame, name):
-    if not isinstance(name, str) or not name.strip() or name not in frame:
-        raise ValueError(f'unknown column: {name!r}')
-    return frame[name]
-
-
-def _strings(series, label, allow_na=False):
-    # Validate declared categories too: unused numeric/malformed levels are not
-    # string categories and must not be silently accepted.
-    values = (series.cat.categories if isinstance(series.dtype, pd.CategoricalDtype)
-              else series[series.notna()])
-    if any(not isinstance(x, str) or not x.strip() for x in values):
-        raise ValueError(f'{label} must contain nonempty strings (or string categories)')
-    if not allow_na and series.isna().any():
-        raise ValueError(f'{label} contains missing values')
 
 
 def _levels(series, observed=False):
@@ -145,101 +130,6 @@ def summarize_composition(adata, *, sample_column, groupby, samples=None, groups
     table = _table(support)
     _check_format(format)                 # after column validation, as before
     return table
-
-
-_COUNT_KERNEL = []
-
-
-def _float_count_kernel():
-    """One pass over float counts: (any value not finite/nonnegative/whole/< 2**63, max)."""
-    if not _COUNT_KERNEL:
-        kernel = None
-        try:
-            import math
-            import numba
-
-            @numba.njit(cache=False)
-            def kernel(values):
-                bad = False
-                top = 0.0
-                for i in range(values.size):
-                    v = float(values[i])
-                    # NaN fails v >= 0; +inf fails the 2**63 bound.
-                    if not (v >= 0.0) or v >= 9.223372036854775808e18 or v != math.floor(v):
-                        bad = True
-                        break
-                    if v > top:
-                        top = v
-                return bad, top
-        except ImportError:
-            kernel = None
-        _COUNT_KERNEL.append(kernel)
-    return _COUNT_KERNEL[0]
-
-
-def _count_values_bad_and_max(values):
-    """Same decision as the elementwise numpy checks below, without full-size temporaries."""
-    if values.dtype.kind in 'iu':
-        if not values.size:
-            return False, 0
-        top = values.max()
-        bad = bool(values.min() < 0) if values.dtype.kind == 'i' else bool(int(top) >= 2**63)
-        return bad, int(top)
-    kernel = _float_count_kernel() if values.dtype in (np.float32, np.float64) else None
-    if kernel is not None:
-        bad, top = kernel(values)
-        return bool(bad), int(top)
-    bad = bool(not np.isfinite(values).all() or (values < 0).any()
-               or (values != np.floor(values)).any() or (values >= 2**63).any())
-    return bad, (int(values.max()) if values.size and not bad else 0)
-
-
-def _count_source(adata, source):
-    """Declared count matrix and its var, after the source/metadata/type checks of ``_counts``
-    (values are not validated here)."""
-    if adata.isbacked:
-        raise ValueError('backed data require explicit to_memory()')
-    if source == 'X':
-        matrix, var = adata.X, adata.var
-    elif source == 'raw' and adata.raw is not None:
-        matrix, var = adata.raw.X, adata.raw.var
-    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in adata.layers:
-        matrix, var = adata.layers[source[6:]], adata.var
-    else:
-        raise ValueError("source must be 'X', an existing 'layer:<key>', or available 'raw'")
-    _ids(var.index, 'source var_names')
-    _columns(var)
-    if not (isinstance(matrix, np.ndarray) or sparse.issparse(matrix)):
-        raise TypeError('counts must be dense numpy or scipy sparse')
-    return matrix, var
-
-
-def _counts(adata, source, *, copy=True):
-    """Validated counts as CSR int64 plus a var copy.
-
-    ``copy=False`` lets an int64 CSR source share its arrays with the result; the caller
-    must then treat the matrix as read-only.
-    """
-    matrix, var = _count_source(adata, source)
-    # COO exposes stored entries even for noncanonical CSR/CSC duplicates. Validate
-    # before summing duplicates or casting, so neither can overflow silently.
-    # CSR/CSC/COO ``.data`` already holds exactly those stored entries.
-    if sparse.issparse(matrix):
-        values = matrix.data if matrix.format in ('csr', 'csc', 'coo') else matrix.tocoo(copy=True).data
-    else:
-        values = matrix.ravel()
-    if values.dtype.kind not in 'iuf':
-        raise ValueError('counts must be real integer-valued numbers, not bool/complex')
-    bad, top = _count_values_bad_and_max(values)
-    if bad:
-        raise ValueError('counts must be finite nonnegative integers representable in int64')
-    # Conservative, explicit bound: total of all stored counts, not just one
-    # output entry. Python integers avoid overflow; duplicate sparse entries count.
-    limit = int(np.iinfo(np.int64).max)
-    # Exact fast path: size * max <= limit already bounds the total; otherwise sum exactly.
-    if values.size and int(values.size) * top > limit and sum(map(int, values)) > limit:
-        raise ValueError('int64 overflow bound: total stored counts exceeds int64 max (conservative)')
-    return sparse.csr_matrix(matrix.astype(np.int64, copy=copy)), _copy_metadata(var)
 
 
 @sctidy_io(wrap='input')

@@ -4,11 +4,12 @@ import warnings
 
 import numpy as np
 import pandas as pd
-from sctidy.sc_annotation_transfer import _native
+from sctidy._adata_utils import _native_adata as _native
 from sctidy._r_hclust import DIST_METHODS, LINKAGE_METHODS, r_cutree, r_dist, r_hclust, r_linkage_name
 from sctidy.sc_regulon_module_plotting import _names
-from sctidy.sc_regulon_heatmap import _facet_factor, _positive_int
-from sctidy.visualization import _real
+from sctidy.sc_regulon_heatmap import _positive_int
+from sctidy._facets import _facet_factor
+from sctidy._checks import _real
 from sctidy._threads import single_threaded
 from sctidy._checks import _whole_number as _whole  # noqa: F401  (shared helper)
 from sctidy.plot_data import _plot_data_decorator as plot_data

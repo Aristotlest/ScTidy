@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from sctidy.sc_regulon_io import _ids, _numeric
-from sctidy.visualization import _real
+from sctidy._checks import _real
 from sctidy._plotnine_compat import free_facet_wrap
 from sctidy._threads import single_threaded
 from sctidy.plot_data import _plot_data_decorator as plot_data
@@ -80,7 +80,7 @@ def _plot_facet(table,facet_column):
 
     Levels follow R factor(..., levels=droplevels levels or unique observed).
     """
-    from sctidy.expression_violin import _facet_labels,_facet_levels
+    from sctidy._facets import _facet_labels, _facet_levels
     labels,categories=_facet_labels(table,facet_column)
     return labels,_facet_levels(categories,labels)
 
@@ -189,7 +189,7 @@ def plot_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pct_mt'),
     size,alpha=_style(point_size,point_alpha)
     if plot_type not in ('violin','density'):raise ValueError('plot_type must be violin or density')
     if facet_n_columns is not None:
-        from sctidy.sc_regulon_io import _positive_int
+        from sctidy._checks import _positive_integral as _positive_int
         _positive_int(facet_n_columns,'facet_n_columns')
     if isinstance(random_seed,(bool,np.bool_)) or not isinstance(random_seed,(int,np.integer)) or not 0<=random_seed<2**32:
         raise ValueError('random_seed must be a non-bool integer in [0,2**32)')
@@ -202,7 +202,7 @@ def plot_qc_metrics(table, *, qc_columns=('nFeature_RNA','nCount_RNA','pct_mt'),
     frame['_outlier']=pd.Categorical(frame.is_outlier.map({False:'False',True:'True'}),categories=['False','True'],ordered=True)
     if batch_column is not None:
         # R facets order batches like ggplot2 ulevels: factor levels, else sorted (C collation).
-        from sctidy.sc_qc_filter import _r_levels
+        from sctidy._facets import _r_levels
         frame['_batch']=pd.Categorical(frame[batch_column],categories=_r_levels(table[batch_column]),ordered=True)
     if facet_column is not None:
         # melt stacks value_vars column-major: one full cell block per metric.

@@ -119,7 +119,8 @@ def _adata(adata):
 
 def _matrix(adata, source):
     """Cells x features matrix of ``source`` on the main var axis (never copied)."""
-    from sctidy.scanpy_workflow import _same_axis, _source
+    from sctidy.scanpy_workflow import _source
+    from sctidy._adata_utils import _same_axis
     _same_axis(adata, source)
     matrix = _source(adata, source)[0]
     if not (isinstance(matrix, np.ndarray) or sparse.issparse(matrix)):
@@ -802,7 +803,7 @@ def run_pls(adata, *, source, response, features=None, n_comps=20, method='plsr'
     """
     from sctidy._kernel_pls import kernel_pls, pls_r2_rmsep
     from sctidy._scslide_core import _row_var
-    from sctidy.scanpy_workflow import _selected_csr_columns, _selected_csr_dense
+    from sctidy._adata_utils import _selected_csr_columns, _selected_csr_dense
     _adata(adata)
     if method in ('cppls', 'spls'):
         raise NotImplementedError(f"RunPLS pls.function = '{method}' is not ported; only 'plsr' "

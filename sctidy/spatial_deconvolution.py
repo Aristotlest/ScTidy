@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from sctidy.sc_annotation_transfer import _native
+from sctidy._adata_utils import _native_adata as _native
 from sctidy.single_cell import get_expression, _ids
 from sctidy._vendor.rctd import fit, likelihood, tables
 from sctidy._r_random import _RUnif, _sample_int, _sample_int_fast
@@ -462,7 +462,7 @@ def run_rctd(reference, spatial, *, cell_type_column, reference_source,
                              doublet_threshold=float(doublet_threshold))
     if return_type == 'rctd':
         return result
-    from sctidy.sc_annotation_transfer import _candidate
+    from sctidy._adata_utils import _candidate
     from sctidy.sc_tidy_object import sctidy_object
     target = _candidate(a)
     target.obs = target.obs.drop(columns=owned_columns)

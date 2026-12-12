@@ -172,7 +172,7 @@ def plot_monocle2_gene_trends(expression, cell_metadata, feature_metadata, gene_
 
     facets = None
     if facet_column is not None:
-        from sctidy.sc_regulon_heatmap import _facet_factor
+        from sctidy._facets import _facet_factor
         facets = _facet_factor(cell_metadata, facet_column)
     selected_meta = cell_metadata.copy(deep=True)
     if facets is not None:

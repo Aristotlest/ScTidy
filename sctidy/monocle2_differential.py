@@ -615,7 +615,7 @@ def add_monocle2_custom_group(data, state_to_group, *, output_column='custom_gro
     >>> grouped = add_monocle2_custom_group(adata, {'1': 'early', '2': 'fate_a', '3': 'fate_b'}, output_column='custom_group')
     """
     from copy import deepcopy
-    from sctidy.sc_annotation_transfer import _native
+    from sctidy._adata_utils import _native_adata as _native
     from sctidy.sc_tidy_object import sctidy_object
     from sctidy.single_cell import set_metadata
 

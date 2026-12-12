@@ -36,7 +36,8 @@ import pandas as pd
 from scipy import sparse
 
 from sctidy import _seurat_louvain as _core
-from sctidy.sc_cell_cycle import _int, _object
+from sctidy._checks import _integral_at_least as _int
+from sctidy._adata_utils import _object
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy
 from sctidy._api_utils import single_cell_only, cluster_column, cluster_collision_error
 from sctidy._api_utils import resolve_reduction, record_cluster_columns, SEURAT_CLUSTER_ALGORITHMS
@@ -342,7 +343,7 @@ def _find_snn_clusters(data, *, graph_key='snn', resolutions=0.8, algorithm=1,
                       UserWarning, skip_file_prefixes=SKIP_PACKAGE_FRAMES)
     igraph_leiden = algorithm == 4 and leiden_method == 'igraph'
     if algorithm == 4:
-        from sctidy.scanpy_workflow import _require_backend
+        from sctidy._checks import _require_backend
         _require_backend(*(('igraph',) if igraph_leiden else ('igraph', 'leidenalg')))
     implementation = ('igraph_leiden_modularity_weighted' if igraph_leiden
                       else 'leidenalg_rbconfiguration_unweighted' if algorithm == 4

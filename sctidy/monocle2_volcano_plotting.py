@@ -1,7 +1,7 @@
 """Display existing Monocle2 branch comparison tables; never refit a model."""
 import numpy as np
 import pandas as pd
-from sctidy.visualization import _real
+from sctidy._checks import _real
 from sctidy._threads import single_threaded
 from sctidy.plot_data import _plot_data_decorator as plot_data
 
@@ -81,7 +81,7 @@ def prepare_monocle2_branch_volcano(differential_result, group_1_name, group_2_n
             if pair[0] in highlights:raise ValueError('duplicate highlighted gene')
             highlights[pair[0]]=pair[1]
     if facet_column is not None:
-        from sctidy.sc_regulon_heatmap import _facet_factor
+        from sctidy._facets import _facet_factor
         if 'facet_value' in out and facet_column!='facet_value':
             raise ValueError('facet_value is the generated facet column; rename the input column')
         out['facet_value']=_facet_factor(out,facet_column).array

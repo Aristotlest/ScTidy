@@ -5,7 +5,6 @@ file output, show(), or global plotting configuration. Matplotlib is optional
 until a plot is requested. Views are read-only; backed inputs require to_memory().
 """
 from collections.abc import Sequence
-import numbers
 import warnings
 
 import numpy as np
@@ -16,6 +15,7 @@ from sctidy.single_cell import _validate, _ids, _columns, _select, _source
 from sctidy._boundary import sctidy_io
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy.plot_data import _plot_data_decorator as plot_data
+from sctidy._checks import _real  # noqa: F401  (shared helper; moved)
 
 __all__ = ['summarize_expression', 'plot_embedding', 'plot_feature',
            'plot_expression_summary',
@@ -37,13 +37,6 @@ def _requests(values, name):
     if not len(result):
         raise ValueError(f'{name} cannot be empty')
     return result
-
-
-def _real(value, name, positive=False):
-    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
-            or not np.isfinite(value) or positive and value <= 0):
-        raise ValueError(f'{name} must be finite real non-bool' + (' and positive' if positive else ''))
-    return float(value)
 
 
 def _numeric_selected(value, label, allow_nan=True):

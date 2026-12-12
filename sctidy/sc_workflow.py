@@ -24,7 +24,8 @@ import pandas as pd
 
 from sctidy import _workflow
 from sctidy._threads import single_threaded
-from sctidy.sc_integration import _copy_uns, _mapping
+from sctidy._adata_utils import _copy_uns
+from sctidy._checks import _mapping
 from sctidy.single_cell import _copy_metadata, _detach_target_metadata, _shared_copy, _writable
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 from sctidy._boundary import sctidy_io
@@ -273,7 +274,7 @@ def _batch_levels(adata, batch_column):
 
 def _percentage_feature_set(adata, source, pattern):
     """Seurat PercentageFeatureSet(pattern=): 100 * matched counts / total counts (NaN at total 0)."""
-    from sctidy.sample_analysis import _counts
+    from sctidy._adata_utils import _counts
     counts, var = _counts(adata, source)
     mask = np.array([bool(re.search(pattern, gene)) for gene in var.index])
     totals = np.asarray(counts.sum(axis=1)).ravel().astype(float)

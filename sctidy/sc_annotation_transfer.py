@@ -4,36 +4,11 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 
-from sctidy.sc_integration import _copy_uns
-from sctidy.sc_subcluster import _detach
+from sctidy._adata_utils import _copy_uns
 from sctidy.sc_tidy_object import sctidy_object
-from sctidy.single_cell import _ids, _validate, transfer_annotations
+from sctidy.single_cell import _ids, transfer_annotations
 from sctidy._threads import single_threaded
-
-
-def _native(value):
-    a = value.adata if isinstance(value, sctidy_object) else value
-    _validate(a)
-    if a.isbacked:
-        raise ValueError('backed AnnData is unsupported; call .to_memory() explicitly')
-    if not a.n_obs or not a.n_vars:
-        raise ValueError('empty objects are unsupported')
-    return a
-
-
-def _candidate(a):
-    """Detach ordinary metadata, restoring aligned frames from the actual input."""
-    result = _detach(a.copy())
-    # AnnData native copying can lose DataFrame attrs in aligned mappings.
-    for axis in ('obsm', 'varm'):
-        for key, value in getattr(a, axis).items():
-            if isinstance(value, pd.DataFrame):
-                getattr(result, axis)[key] = _copy_uns(value)
-    if a.raw is not None:
-        result.raw.var.attrs = _copy_uns(a.raw.var.attrs)
-        for key, value in a.raw.varm.items():
-            result.raw.varm[key] = _copy_uns(value)
-    return result
+from sctidy._adata_utils import _native_adata as _native, _candidate  # noqa: F401  (shared helper; moved)
 
 
 @single_threaded

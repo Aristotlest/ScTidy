@@ -9,23 +9,18 @@ from scipy import sparse
 from sklearn.decomposition import PCA
 from sklearn.neighbors import NearestNeighbors
 
-from sctidy.sc_annotation_transfer import _native, _candidate
-from sctidy.sc_integration import _copy_uns
+from sctidy._adata_utils import _native_adata as _native, _candidate
+from sctidy._adata_utils import _copy_uns
 from sctidy.sc_tidy_object import sctidy_object, _record, _mapping
-from sctidy.single_cell import _ids, _validate, _columns, get_expression, set_metadata
+from sctidy.single_cell import _ids, _validate, _columns, set_metadata
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
+from sctidy._adata_utils import _source_axis as _source, _dense  # noqa: F401  (shared helper; moved)
+from sctidy._checks import _positive_int as _integer  # noqa: F401  (shared helper; moved)
 
 _FIELDS = ['winning_label', 'predicted_label', 'vote_support', 'vote_margin', 'assigned']
 _KEY = 'sctidy_label_prediction'
 _METHOD = 'reference_pca_exact_vote_v1'
-
-
-def _integer(value, name, minimum=1, maximum=None):
-    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer))
-            or value < minimum or (maximum is not None and value > maximum)):
-        raise ValueError(f'{name} must be a non-bool integer in [{minimum}, {maximum}]')
-    return int(value)
 
 
 def _threshold(value):
@@ -47,39 +42,9 @@ def _labels(values):
     raise ValueError('labels must be complete homogeneous nonblank strings or non-bool integers')
 
 
-def _source(a, source):
-    if source == 'X':
-        matrix, axis = a.X, a.var_names
-    elif source == 'raw' and a.raw is not None:
-        matrix, axis = a.raw.X, a.raw.var_names
-    elif isinstance(source, str) and source.startswith('layer:') and source[6:] in a.layers:
-        matrix, axis = a.layers[source[6:]], a.var_names
-    else:
-        raise ValueError('source must be X, existing layer:<key>, or existing raw')
-    _ids(axis, 'source feature IDs')
-    if not (isinstance(matrix, np.ndarray) or sparse.isspmatrix_csr(matrix) or sparse.isspmatrix_csc(matrix)):
-        raise TypeError('source storage must be ndarray or CSR/CSC matrix')
-    if matrix.dtype.kind not in 'iuf':
-        raise TypeError('source dtype must be real numeric, not bool/complex/object')
-    return axis
-
-
 def _charge(r, q, p, c):
     m = min(r, p)
     return 8 * (8 * (r + q) * p + 8 * m * m + 4 * (r + q) * c + 8 * r + 4 * p + 4 * c)
-
-
-def _dense(a, source, features, obs_ids=None):
-    x = get_expression(a, source=source, feature_ids=features, obs_ids=obs_ids,
-                       order='request', copy=True).matrix
-    entries = x.data if sparse.issparse(x) else x
-    if not np.isfinite(entries).all():
-        raise ValueError('selected expression contains nonfinite values')
-    x = x.toarray() if sparse.issparse(x) else x
-    x = np.array(x, dtype=np.float64, copy=True)
-    if not np.isfinite(x).all():
-        raise ValueError('float64 expression contains nonfinite values')
-    return x
 
 
 @single_threaded

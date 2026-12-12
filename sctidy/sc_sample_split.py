@@ -6,8 +6,8 @@ import warnings
 import numpy as np
 import pandas as pd
 from sctidy.single_cell import subset, _shared_copy, _writable
-from sctidy.sc_subcluster import _detach
-from sctidy.sc_integration import _copy_uns
+from sctidy._adata_utils import _detach
+from sctidy._adata_utils import _copy_uns
 from sctidy._species import DEFAULT_SPECIES, resolve_species
 from sctidy._threads import SKIP_PACKAGE_FRAMES, single_threaded
 from sctidy._boundary import sctidy_io
@@ -443,7 +443,7 @@ def subtract_cells_from_samples(samples, subsets, *, sample_column='sample_id', 
     import anndata as ad
     from scipy import sparse
     from sctidy.sc_tidy_object import sctidy_object
-    from sctidy.sample_analysis import _counts
+    from sctidy._adata_utils import _counts
 
     def native(value, label):
         value = value.adata if isinstance(value, sctidy_object) else value

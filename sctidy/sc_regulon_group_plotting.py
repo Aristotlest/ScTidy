@@ -4,7 +4,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 from sctidy.sc_regulon_io import _auc, _ids
-from sctidy.sc_regulon_heatmap import _facet_factor
+from sctidy._facets import _facet_factor
 from sctidy._threads import single_threaded
 from sctidy._boundary import sctidy_io
 from sctidy.plot_data import _plot_data_decorator as plot_data

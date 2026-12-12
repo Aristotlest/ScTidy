@@ -19,11 +19,14 @@ from scipy.spatial.distance import cdist
 from sctidy._api_utils import resolve_reduction
 from sctidy._r_hclust import r_hclust
 from sctidy._threads import single_threaded
-from sctidy.sc_anchor_transfer import _top_dim_features
-from sctidy.sc_annotation_transfer import _native
-from sctidy.sc_integration import _batch, _copy_uns, _mapping, _protected
-from sctidy.sc_label_prediction import _dense, _integer, _source
-from sctidy.scanpy_workflow import _bool, _positive_real, _target
+from sctidy._adata_utils import _native_adata as _native
+from sctidy.sc_integration import _batch, _protected
+from sctidy._adata_utils import _copy_uns
+from sctidy._checks import _mapping
+from sctidy._adata_utils import _dense, _source_axis as _source
+from sctidy._checks import _positive_int as _integer
+from sctidy._checks import _bool_flag as _bool, _positive_real
+from sctidy._adata_utils import _target
 from sctidy.single_cell import _columns, _ids, _writable
 from sctidy._checks import _warn_user as _warn  # noqa: F401  (shared helper)
 
@@ -32,6 +35,38 @@ SEURAT_VERSION = '6.0.1'
 _METHODS = {m: f'seurat_{SEURAT_VERSION}_log_normalize_{m}_integration_exact_v1'
             for m in ('cca', 'rpca')}
 _KNN_BLOCK = 2 ** 22          # distance entries per kNN block (memory bound only)
+
+
+def _top_dim_features(loadings, max_features=200):
+    """Seurat TopDimFeatures/Top(balanced=TRUE), features.per.dim=100, max.features.
+
+    R round uses ties-to-even; the feature cap is strictly exclusive.
+    Return indices into the PCA feature axis, preserving first occurrence.
+    """
+    p, d = loadings.shape
+
+    def top(n):
+        n = min(n, p)
+        result = []
+        for pc in range(d):
+            values = loadings[:, pc]
+            if n == 1:
+                indices = np.argsort(np.abs(values), kind='stable')[::-1][:1]
+            else:
+                count = int(np.rint(n / 2))
+                order = np.argsort(-values, kind='stable')
+                positive, negative = order[:count], order[-count:][::-1]
+                if positive[-1] == negative[-1]:
+                    negative = negative[:-1]
+                indices = np.r_[positive, negative]
+            result.extend(indices)
+        return np.asarray(list(dict.fromkeys(result)), dtype=np.intp)
+
+    choices = [top(n) for n in range(1, 101)]
+    eligible = [len(x) for x in choices if len(x) < max(2*d, max_features)]
+    if not eligible:
+        raise ValueError('no TopDimFeatures below max.features')
+    return choices[int(np.argmax(eligible))]
 
 
 def _knn(data, query, k):
