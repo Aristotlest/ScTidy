@@ -101,8 +101,24 @@ def _fastq_host_memory_floor(monkeypatch):
     monkeypatch.setattr(fr, '_physical_memory_gb', lambda: max(reader(), 64.0))
 
 
+# Modules that define warning categories raised in the tests. pytest-xdist's controller
+# rebuilds each worker warning in execnet receiver threads and imports the category's
+# module there; workers reporting at the same time then import e.g. pandas concurrently,
+# and Python's import deadlock avoidance can hand one thread a partially initialised
+# module (CI run 48934726296: INTERNALERROR "partially initialized module 'pandas'").
+_WARNING_MODULES = ('numpy', 'pandas', 'scipy.sparse', 'anndata', 'sklearn.exceptions',
+                    'pyparsing', 'plotnine.exceptions', 'sctidy.column_names')
+
+
 def pytest_configure(config):
     subprocess.Popen.__init__ = _guarded_popen_init
+    if getattr(config.option, 'numprocesses', None) and not hasattr(config, 'workerinput'):
+        import importlib
+        for name in _WARNING_MODULES:      # import once in the main thread of the controller
+            try:
+                importlib.import_module(name)
+            except ImportError:
+                pass
 
 
 def pytest_unconfigure(config):
