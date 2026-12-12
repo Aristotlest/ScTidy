@@ -27,7 +27,7 @@ from sctidy.core.single_cell import _validate, _ids, get_expression
 from sctidy._utils.tidy_table import _metadata_columns as _columns, _copy_metadata
 from sctidy.core._threads import single_threaded
 from sctidy.core.history import _record_aliases
-from sctidy.stats._deseq2_size_factors import RULE as POSCOUNTS_RULE
+from sctidy._kernels.deseq2_size_factors import RULE as POSCOUNTS_RULE
 from sctidy.core._boundary import sctidy_io
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:

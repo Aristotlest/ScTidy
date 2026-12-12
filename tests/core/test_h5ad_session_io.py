@@ -315,3 +315,24 @@ def test_load_session_rejects_other_files_and_warns_on_version_change(tmp_path):
         stream.write(payload)
     with pytest.raises(ValueError, match='update sctidy'):
         st.load_session(path)
+
+
+def test_session_saved_before_the_package_layout_change_loads(tmp_path):
+    # Sessions written by 0.5.3 name classes by their former flat modules (sctidy.sc_tidy_object).
+    import pickle
+    path = tmp_path / 'old.session.gz'
+    st.save_session({'a': 1}, path)
+    with gzip.open(path, 'rb') as stream:
+        header = pickle.load(stream)
+    obj = _obj()
+    payload = pickle.dumps({'obj': obj}, protocol=2)              # unframed GLOBAL opcodes
+    current = b'csctidy.core.tidy_object\nsctidy_object\n'
+    assert current in payload
+    payload = payload.replace(current, b'csctidy.sc_tidy_object\nsctidy_object\n')
+    assert b'sctidy.core.tidy_object' not in payload
+    with gzip.open(path, 'wb') as stream:
+        stream.write(pickle.dumps(header))
+        stream.write(payload)
+    loaded = st.load_session(path)['obj']
+    assert type(loaded) is sctidy_object
+    assert loaded.adata.shape == obj.adata.shape

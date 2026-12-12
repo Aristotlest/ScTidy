@@ -319,3 +319,13 @@ def test_older_non_json_output_is_read_consistently():
     table = get_history(a)
     assert list(table['output']) == ['<AnnData 2×2>', [1, 2], {'x': None}]
     assert list(table['defaults']) == [{}, {}, {}]
+
+
+@pytest.mark.parametrize('inplace', [False, True])
+def test_input_summary_is_taken_before_the_call(inplace):
+    # An inplace filter shrinks the object it records into; 'input' still shows its size before.
+    a = ad.AnnData(X=np.ones((10, 4)), obs=pd.DataFrame({'v': np.arange(10.)}, index=[f'c{i}' for i in range(10)]),
+                   var=pd.DataFrame(index=[f'g{i}' for i in range(4)]))
+    out = sctidy_object(a).filter_qc(method='fixed', thresholds={'v': (None, 5)}, inplace=inplace)
+    row = get_history(out).iloc[-1]
+    assert '10' in str(row['input']) and '10' not in str(row['output'])

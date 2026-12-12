@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- `load_session` reads sessions saved by 0.5.3 and earlier, whose classes are named by the
+  former flat module paths (for example `sctidy.sc_tidy_object`).
+- `remove_ambient_rna(method='decontx')` raises when cell barcodes are missing from the raw
+  droplets (for example prefixed by a merge) instead of counting the cells as background.
+  A one-entry `raw` mapping whose key differs from the object's `sample_id` now raises.
+- `run_omics_workflow_batch` gives each Space Ranger and SAW sample its own output root
+  `<output_dir>/<sample_id>`; the second sample of a Visium batch previously failed because
+  the root already existed.
+- Merging spatial samples keeps every slide's `uns['spatial']` library.
+- `plan_starsolo_workflow` rejects FASTQ paths containing `,`, which STAR reads as a file
+  separator.
+- `load_samples` reads a sample folder whose name ends in `_raw` or `_filtered` (for example
+  `Tumor_raw`) as that sample instead of as a raw-droplet matrix.
+- `filter_qc` defaults (`'both'` direction, log scale) apply to the `nCount_*` and
+  `nFeature_*` columns of every assay, as documented, not only RNA and Spatial.
+- `quick_cor_test(min_pct=...)` ignores explicitly stored zeros of sparse matrices, matching
+  the dense result.
+- Large `uns` arrays shared with derived results are unshared when the owner's `uns` is
+  accessed from user code, so editing them no longer changes earlier results.
+- History records the `input` summary before the call; an inplace step recorded its output
+  size as the input.
+- `sctidy_object.expression` returns cells and features in the requested order, as
+  documented.
+
+### Internal
+
+- The DESeq2 numerical helpers moved from `sctidy.stats` to `sctidy._kernels`; vendored code
+  imports only the numerical layers, checked by `tests/test_module_layers.py`.
+
 ## 0.5.3
 
 Lower memory use for steps that change only metadata; no function or parameter changed.

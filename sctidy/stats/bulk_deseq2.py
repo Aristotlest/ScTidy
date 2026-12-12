@@ -28,7 +28,7 @@ def _ratio_size_factors(counts):
 
     ``counts`` is genes x samples. No geometric-mean rescaling, as in DESeq2.
     """
-    from sctidy.stats._deseq2_size_factors import _libm, _r_median
+    from sctidy._kernels.deseq2_size_factors import _libm, _r_median
     from sctidy._kernels.glmgampoi_overdisp import _r_rowmeans
     x = np.asarray(counts, dtype=float)
     with np.errstate(divide='ignore'):

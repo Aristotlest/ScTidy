@@ -714,7 +714,10 @@ def _read_10x_sample(path, sample_id, *, matrix, gene_expression_name='Gene Expr
     ``min_features`` first, then genes by ``min_cells`` (SeuratObject order).
     """
     found, layout = _vendor_matrix(path, matrix)
-    kind = _matrix_kind([found.name]) or (matrix if layout == 'cellranger' else None)
+    # A folder named after the sample (files directly in the sample folder, as
+    # find_sample_paths returns them) carries no raw/filtered label, e.g. 'Tumor_raw'.
+    label = None if found.name == sample_id else _matrix_kind([found.name])
+    kind = label or (matrix if layout == 'cellranger' else None)
     if matrix == 'raw' and kind == 'filtered':
         raise ValueError(f"sample {sample_id}: matrix='raw' but {found} holds the filtered "
                          '(called-cell) matrix')

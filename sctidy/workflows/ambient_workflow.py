@@ -302,7 +302,14 @@ def _decontx(sample, csr, barcodes, genes, clusters, spec, raw_csr, raw_barcodes
     background = None
     record = {}
     if raw_csr is not None:
-        # As celda decontX(background=): the raw droplets that are not called cells.
+        # As celda decontX(background=): the raw droplets that are not called cells. Every cell
+        # must be among the raw droplets, else mismatched barcodes (e.g. a sample prefix) would
+        # put the cells themselves into the background.
+        absent = ~pd.Index(barcodes).isin(raw_barcodes)
+        if absent.any():
+            raise ValueError(f'sample {sample!r}: {int(absent.sum())} of {len(barcodes)} cell '
+                             'barcodes are absent from the raw droplets (e.g. '
+                             f'{barcodes[absent][0]!r}); cell and raw barcodes must match')
         empty = ~pd.Index(raw_barcodes).isin(barcodes)
         background = raw_csr[np.flatnonzero(empty)]
         if background.sum() <= 0:
@@ -596,7 +603,9 @@ def remove_ambient_rna(data, raw=None, *, method='soupx', source='layer:counts',
                 raise ValueError('data holds several sample_id values; pass a {sample_id: object} '
                                  'dict with one raw matrix per sample')
             sample = str(levels[0])
-        if isinstance(raw, Mapping) and len(raw) == 1:
+        elif isinstance(raw, Mapping) and len(raw) == 1:
+            # Without obs['sample_id'] the one raw key names the sample; with it, the key must
+            # match (_raw_spec raises otherwise) so another sample's droplets are never used.
             sample = next(iter(raw))
         samples, objects = [sample], {sample: data}
     for obj in objects.values():

@@ -13,8 +13,8 @@ for an explicit full-rank model matrix (R/core.R ``DESeq``, ``estimateDispersion
 ``fitNbinomGLMs``, ``fitNbinomGLMsOptim``; R/results.R ``results``, ``cleanContrast``, ``getContrast``,
 ``contrastAllZeroNumeric``, ``pvalueAdjustment``, ``filtered_p``; see ``SOURCE_MANIFEST.json``).
 
-Reused scTidy ports: ``poscounts`` size factors (:mod:`sctidy.stats._deseq2_size_factors`), ``varLogDispEsts``,
-the prior variance and the Gamma deviance/validity helpers (:mod:`sctidy.stats._deseq2_dispersion`),
+Reused scTidy ports: ``poscounts`` size factors (:mod:`sctidy._kernels.deseq2_size_factors`), ``varLogDispEsts``,
+the prior variance and the Gamma deviance/validity helpers (:mod:`sctidy._kernels.deseq2_dispersion`),
 R ``sum``/``mean``/
 ``quantile``/``p.adjust`` (:mod:`sctidy._r.stats`), matrixStats ``rowVars`` and base ``rowMeans``
 (:mod:`sctidy._kernels.glmgampoi_overdisp`) and R ``lowess`` (:mod:`sctidy._vendor.limma.utils`).  The C++
@@ -535,7 +535,7 @@ def _grid_fit(K, Y, x, MU, prior_mean, prior_var, use_prior):
     m = Y.shape[1]
     grid_min = math.log(1e-8)
     grid_max = math.log(max(10, m))
-    from sctidy.stats._deseq2_dispersion import _r_seq
+    from sctidy._kernels.deseq2_dispersion import _r_seq
     grid = _r_seq(grid_min, grid_max, 20)
     la = K['fit_disp_grid'](np.ascontiguousarray(Y, dtype=float), np.ascontiguousarray(x, dtype=float),
                             np.ascontiguousarray(MU, dtype=float), grid,
@@ -594,7 +594,7 @@ def _glm_gamma_identity(K, x2, y, start, epsilon=1e-8, maxit=25):
     The IRLS, deviance test and step-halving of R ``glm.fit`` with ``eta = drop(x %*% start)`` as
     R ``matprod`` and ``Cdqrls`` in the oracle operation order (:func:`kernels` ``dqrls``).  Returns
     ``(coefficients, converged)``; raises :class:`_ParametricFitError` where R stops."""
-    from sctidy.stats._deseq2_dispersion import _gamma_dev, _valid_mu
+    from sctidy._kernels.deseq2_dispersion import _gamma_dev, _valid_mu
     x2 = np.asarray(x2, dtype=float)
     y = np.asarray(y, dtype=float)
     if (y <= 0).any():
@@ -675,7 +675,7 @@ def _glm_gamma_identity(K, x2, y, start, epsilon=1e-8, maxit=25):
 
 def _parametric_dispersion_fit(K, means, disps):
     """DESeq2 1.54.0 ``parametricDispersionFit`` (R/core.R): returns ``(asymptDisp, extraPois)``."""
-    from sctidy.stats._deseq2_dispersion import _libm
+    from sctidy._kernels.deseq2_dispersion import _libm
     means = np.asarray(means, dtype=float)
     disps = np.asarray(disps, dtype=float)
     inv = 1.0 / means
@@ -826,7 +826,7 @@ def _dispersions_and_wald(K, Y, x, sf, minmu, trend=None):
     info = {}
     if trend is None:
         disp_fit, trend_info = fit_trend(K, bm, dge)
-        from sctidy.stats._deseq2_dispersion import var_log_disp_ests, prior_variance
+        from sctidy._kernels.deseq2_dispersion import var_log_disp_ests, prior_variance
         var_log = var_log_disp_ests(dge, disp_fit, MIN_DISP)
         prior_var, rule = prior_variance(dge, disp_fit, var_log, m, p, MIN_DISP)
         trend = dict(info=trend_info, var_log=var_log, prior_var=prior_var, rule=rule)
@@ -866,7 +866,7 @@ def _get_contrast(K, Y, x, sf, dispersion, beta_l2, contrast, minmu):
 
 def _pvalue_adjustment(base_mean, pvalue, alpha):
     """``pvalueAdjustment(independentFiltering = TRUE, pAdjustMethod = "BH")``."""
-    from sctidy.stats._deseq2_dispersion import _r_seq
+    from sctidy._kernels.deseq2_dispersion import _r_seq
     from sctidy._vendor.limma.utils import _r_clowess
     filt = np.asarray(base_mean, dtype=float)
     n = filt.size
@@ -947,7 +947,7 @@ def deseq2_wald(counts, design, contrast, alpha=0.1, *, size_factors=None, cooks
     if np.all(Yall == Yall[:, :1]):
         raise ValueError('all genes have equal values for all samples')
     if size_factors is None:
-        from sctidy.stats._deseq2_size_factors import deseq2_poscounts_size_factors
+        from sctidy._kernels.deseq2_size_factors import deseq2_poscounts_size_factors
         sf, _ = deseq2_poscounts_size_factors(C)
     else:
         sf = np.asarray(size_factors, dtype=float)

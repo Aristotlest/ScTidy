@@ -447,3 +447,20 @@ def test_spaceranger_version_gate_accepts_41(tmp_path,version,message):
     kw=inputs(tmp_path)
     kw['spaceranger']=str(executable(tmp_path,tmp_path,mode='fail',version=version))
     with pytest.raises(RuntimeError,match=message): sf.run_visium_workflow(**kw,run=True,load_images=False)
+
+
+def test_visium_batch_gives_each_sample_its_own_output_root(tmp_path):
+    # Space Ranger refuses an existing output root, so batch samples cannot share output_dir.
+    from sctidy.fastq.omics_workflow import run_omics_workflow_batch
+    kw=inputs(tmp_path); fq=kw.pop('fastq_dir'); kw.pop('sample_id')
+    for sid in ('A','B'):
+        for r in (1,2): (fq/f'{sid}_S1_L001_R{r}_001.fastq.gz').touch()
+    source=tmp_path/'source'; fixture_10x(source,h5=True); (source/'filtered_feature_bc_matrix').mkdir()
+    kw['spaceranger']=str(executable(tmp_path,source))
+    out=run_omics_workflow_batch({'A':fq,'B':fq},platform='visium',run=True,**kw,
+                                 matrix_file='filtered_feature_bc_matrix.h5',
+                                 positions_file='spatial/tissue_positions.csv')
+    assert out['status']=='completed' and out['failed']=={}
+    paths={sid:Path(p) for sid,p in out['sample_paths'].items()}
+    assert paths=={sid:kw['output_dir']/sid/sid/'outs' for sid in ('A','B')}
+    assert all(p.is_dir() for p in paths.values())

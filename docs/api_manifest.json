@@ -1,4 +1,64 @@
 {
+  "_kernels.deseq2_dispersion": {
+    "public": {
+      "r_mad": "values",
+      "var_log_disp_ests": "disp_gene_est, disp_fit, min_disp=MIN_DISP",
+      "kl_prior_variance": "obs_residuals, df, backend=None, details=False",
+      "prior_variance": "disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None"
+    },
+    "private": [
+      "_r_median",
+      "_gamma_dev",
+      "_valid_mu",
+      "_build_rng",
+      "_identity",
+      "_rng_kernels",
+      "_RStream",
+      "_r_seq",
+      "_hist_density",
+      "_trigamma",
+      "_loess_argmin"
+    ],
+    "internal_from_imports": {
+      "_kernels.deseq2_size_factors": [
+        "_libm"
+      ],
+      "_kernels.glmgampoi_overdisp": [
+        "_backend"
+      ],
+      "_r.random": [
+        "_RUnif"
+      ],
+      "_r.stats": [
+        "r_mean",
+        "r_sum"
+      ]
+    },
+    "top_level_functions": {
+      "r_mad": "r_mad(values)",
+      "var_log_disp_ests": "var_log_disp_ests(disp_gene_est, disp_fit, min_disp=MIN_DISP)",
+      "kl_prior_variance": "kl_prior_variance(obs_residuals, df, backend=None, details=False)",
+      "prior_variance": "prior_variance(disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None)"
+    }
+  },
+  "_kernels.deseq2_size_factors": {
+    "public": {
+      "deseq2_poscounts_size_factors": "counts"
+    },
+    "private": [
+      "_libm",
+      "_r_median"
+    ],
+    "internal_from_imports": {
+      "_r.stats": [
+        "r_mean",
+        "r_sum"
+      ]
+    },
+    "top_level_functions": {
+      "deseq2_poscounts_size_factors": "deseq2_poscounts_size_factors(counts)"
+    }
+  },
   "_kernels.glmgampoi_122": {
     "public": {
       "r_df_log": "x, m, n",
@@ -2417,6 +2477,8 @@
     "public": {
       "is_exposed": "adata",
       "expose": "adata, release=True",
+      "is_uns_exposed": "adata",
+      "expose_uns": "adata",
       "adopt": "adata",
       "is_external": "adata",
       "fingerprint": "adata",
@@ -2483,11 +2545,16 @@
       ],
       "core._threads": [
         "single_thread"
+      ],
+      "core.single_cell": [
+        "_UNS_SHARE_BYTES"
       ]
     },
     "top_level_functions": {
       "is_exposed": "is_exposed(adata)",
       "expose": "expose(adata, release=True)",
+      "is_uns_exposed": "is_uns_exposed(adata)",
+      "expose_uns": "expose_uns(adata)",
       "adopt": "adopt(adata)",
       "is_external": "is_external(adata)",
       "fingerprint": "fingerprint(adata)",
@@ -2947,6 +3014,7 @@
       "_enter_call",
       "_leave_call",
       "_native_pending",
+      "_input_summary",
       "_record_call",
       "_record_aliases",
       "_canonical_value",
@@ -3196,6 +3264,7 @@
       ],
       "core._native": [
         "is_external",
+        "is_uns_exposed",
         "strip"
       ],
       "core._threads": [
@@ -4428,6 +4497,12 @@
       "run_seurat_integration": "run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)"
     }
   },
+  "io._former_paths": {
+    "public": {},
+    "private": [],
+    "internal_from_imports": {},
+    "top_level_functions": {}
+  },
   "io._rds_reader": {
     "public": {
       "RObject": {
@@ -4649,9 +4724,15 @@
       "load_session": "path"
     },
     "private": [
+      "_Unpickler",
       "_versions"
     ],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "io._former_paths": [
+        "MODULES",
+        "NAMES"
+      ]
+    },
     "top_level_functions": {
       "save_session": "save_session(objects, path, *, overwrite=False, compress=True)",
       "load_session": "load_session(path)"
@@ -7148,66 +7229,6 @@
       "find_spatially_variable_features": "find_spatially_variable_features(data, *, source, features, coordinate_key, library_column, library, units, r_metric=5.0, n_features=2000, max_pairs=2000000)"
     }
   },
-  "stats._deseq2_dispersion": {
-    "public": {
-      "r_mad": "values",
-      "var_log_disp_ests": "disp_gene_est, disp_fit, min_disp=MIN_DISP",
-      "kl_prior_variance": "obs_residuals, df, backend=None, details=False",
-      "prior_variance": "disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None"
-    },
-    "private": [
-      "_r_median",
-      "_gamma_dev",
-      "_valid_mu",
-      "_build_rng",
-      "_identity",
-      "_rng_kernels",
-      "_RStream",
-      "_r_seq",
-      "_hist_density",
-      "_trigamma",
-      "_loess_argmin"
-    ],
-    "internal_from_imports": {
-      "_kernels.glmgampoi_overdisp": [
-        "_backend"
-      ],
-      "_r.random": [
-        "_RUnif"
-      ],
-      "_r.stats": [
-        "r_mean",
-        "r_sum"
-      ],
-      "stats._deseq2_size_factors": [
-        "_libm"
-      ]
-    },
-    "top_level_functions": {
-      "r_mad": "r_mad(values)",
-      "var_log_disp_ests": "var_log_disp_ests(disp_gene_est, disp_fit, min_disp=MIN_DISP)",
-      "kl_prior_variance": "kl_prior_variance(obs_residuals, df, backend=None, details=False)",
-      "prior_variance": "prior_variance(disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None)"
-    }
-  },
-  "stats._deseq2_size_factors": {
-    "public": {
-      "deseq2_poscounts_size_factors": "counts"
-    },
-    "private": [
-      "_libm",
-      "_r_median"
-    ],
-    "internal_from_imports": {
-      "_r.stats": [
-        "r_mean",
-        "r_sum"
-      ]
-    },
-    "top_level_functions": {
-      "deseq2_poscounts_size_factors": "deseq2_poscounts_size_factors(counts)"
-    }
-  },
   "stats._fgsea_core": {
     "public": {
       "mt_new": "seed",
@@ -7368,6 +7389,10 @@
       "_parse_comparisons"
     ],
     "internal_from_imports": {
+      "_kernels.deseq2_size_factors": [
+        "_libm",
+        "_r_median"
+      ],
       "_kernels.glmgampoi_overdisp": [
         "_r_rowmeans"
       ],
@@ -7379,10 +7404,6 @@
       ],
       "core.tidy_dict": [
         "sctidy_dict"
-      ],
-      "stats._deseq2_size_factors": [
-        "_libm",
-        "_r_median"
       ],
       "stats.bulk_limma": [
         "_bulk_frames",
@@ -7488,6 +7509,9 @@
       "_fit_deseq"
     ],
     "internal_from_imports": {
+      "_kernels.deseq2_size_factors": [
+        "RULE"
+      ],
       "_utils.checks": [
         "_column",
         "_strings"
@@ -7515,9 +7539,6 @@
         "_ids",
         "_validate",
         "get_expression"
-      ],
-      "stats._deseq2_size_factors": [
-        "RULE"
       ],
       "stats.sample_analysis": [
         "check_sample_design"
@@ -7923,6 +7944,9 @@
       "_design_attrs"
     ],
     "internal_from_imports": {
+      "_kernels.deseq2_size_factors": [
+        "RULE"
+      ],
       "_utils.checks": [
         "_column",
         "_strings"
@@ -7950,9 +7974,6 @@
       ],
       "core.tidy_dict": [
         "sctidy_dict"
-      ],
-      "stats._deseq2_size_factors": [
-        "RULE"
       ],
       "stats.differential_expression": [
         "DE_METHOD_ALIASES",

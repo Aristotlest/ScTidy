@@ -280,3 +280,21 @@ def test_unavailable_estimate_raises_with_hint(runs):
     with pytest.raises(ValueError, match=r"automatic contamination estimate unavailable.*contamination="):
         st.remove_ambient_rna(samples.pick_sub_dict('S1'), str(root / '{sample}' / 'raw'),
                               estimate_arguments={'tfidf_min': 50.0})
+
+
+def test_decontx_rejects_cells_absent_from_the_raw_droplets(runs):
+    # Mismatched barcodes would otherwise put the cells themselves into the background.
+    root, _ = runs
+    adata = _samples(root)['S1'].adata.copy()
+    adata.obs['cell_type'] = [f't{i // PER_TYPE}' for i in range(adata.n_obs)]
+    adata.obs_names = ['S1_' + b for b in adata.obs_names]
+    with pytest.raises(ValueError, match='absent from the raw droplets'):
+        st.remove_ambient_rna(adata, root / 'S1' / 'raw', method='decontx', cluster_column='cell_type')
+
+
+def test_one_raw_entry_must_match_the_sample_id(runs):
+    # A one-entry raw mapping names the sample only when obs has no sample_id.
+    root, _ = runs
+    obj = _samples(root)['S1']
+    with pytest.raises(KeyError, match="raw has no entry for sample 'S1'"):
+        st.remove_ambient_rna(obj, {'S2': root / 'S2' / 'raw'}, contamination=0.1)

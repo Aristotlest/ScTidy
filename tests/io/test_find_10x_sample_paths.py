@@ -226,3 +226,15 @@ def test_starsolo_gene_is_chosen_over_genefull(tmp_path):
     for kind in ('filtered', 'raw'):
         paths = find_sample_paths(root, platform='10x_chromium', matrix=kind)
         assert {k: Path(v) for k, v in paths.items()} == {'S1': root / 'S1' / 'Solo.out' / 'Gene' / kind}
+
+
+def test_sample_folder_named_like_a_kind_loads_as_found(tmp_path):
+    # Files directly in 'Tumor_raw': the folder name is the sample ID, not a raw/filtered label,
+    # for find_sample_paths and load_samples alike.
+    from sctidy.io.object_io import load_samples
+    _write_matrix(tmp_path / 'data' / 'Tumor_raw')
+    paths = find_sample_paths(tmp_path / 'data', platform='10x_chromium')
+    assert list(paths) == ['Tumor_raw']
+    loaded = load_samples(paths, platform='10x_chromium', min_cells=0, min_features=1,
+                          add_qc_metrics=False, return_type='anndata')
+    assert loaded['Tumor_raw'].n_obs > 0

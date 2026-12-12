@@ -910,7 +910,8 @@ class sctidy_object:
         feature_ids : default None
             Feature IDs to select, in the requested order; ``None`` keeps all features.
         copy : default True
-            Bool; return a copy instead of a view of the stored matrix.
+            Bool; ``False`` skips the extra copy of the selection (the selected matrix is already
+            new; ``True`` guarantees it shares no buffer with the stored matrix).
 
         Returns
         -------
@@ -922,7 +923,8 @@ class sctidy_object:
         """
         if source is None: source=_mapping(_record(self._adata),'defaults').get('source')
         if source is None: raise ValueError('no default source registered; provide source explicitly')
-        return get_expression(self._adata,source=source,obs_ids=obs_ids,feature_ids=feature_ids,copy=copy)
+        return get_expression(self._adata,source=source,obs_ids=obs_ids,feature_ids=feature_ids,
+                              order='request',copy=copy)
 
     def embedding(self,name=None):
         """A registered reduction or ``obsm`` key as a table aligned to cell IDs (see
@@ -7281,14 +7283,20 @@ _ANNDATA_MATRICES = frozenset({'X', 'layers', 'obsm', 'varm', 'obsp', 'varp', 'r
 def _forwarded(name, settable):
     release = name in _ANNDATA_MATRICES
 
+    def exposed(self):
+        if name == 'uns':       # uns may hold large arrays shared with other objects
+            _native.expose_uns(self._adata)
+        else:
+            _native.expose(self._adata, release)
+
     def get(self):
         if settable and _external_caller():
-            _native.expose(self._adata, release)
+            exposed(self)
         return getattr(self._adata, name)
 
     def put(self, value):
         if _external_caller():
-            _native.expose(self._adata, release)
+            exposed(self)
         setattr(self._adata, name, value)
 
     return property(get, put if settable else None,

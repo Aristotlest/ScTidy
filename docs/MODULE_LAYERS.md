@@ -23,7 +23,7 @@ scTidy modules live in subpackages of `sctidy`. Each subpackage has a level; a m
 | 6 | `communication` | CellChat, CellPhoneDB, NicheNet |
 | 6 | `workflows` | multi-sample workflows and the ambient RNA workflow |
 
-`_vendor` holds vendored third-party code and is outside the levels. The level table lives in the test file; a new subpackage must be listed there.
+`_vendor` holds vendored third-party code and is outside the levels; it may import only `_utils`, `_r`, `_kernels` and other `_vendor` packages (checked by the same test file). The level table lives in the test file; a new subpackage must be listed there.
 
 A module or subpackage whose name starts with an underscore is private (implementation detail, not public API).
 

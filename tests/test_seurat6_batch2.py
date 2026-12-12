@@ -325,3 +325,20 @@ def test_prepare_sample_object_end_to_end_structure():
                                   add_hvg=False)
     with pytest.raises(ValueError, match='variable_features'):
         ssd.prepare_sample_object(a, source='X', response='severity', variable_features=[])
+
+
+def test_quick_cor_test_ignores_stored_zeros_in_min_pct():
+    # Detection counts cells with a value > 0, so stored zeros give the dense result.
+    rng = np.random.default_rng(6)
+    dense = np.log1p(rng.poisson(0.3, (400, 50)).astype(float))   # ~26% detection, near min_pct
+    obs = pd.DataFrame({'cond': rng.choice(['a', 'b'], 400)}, index=[f'c{i}' for i in range(400)])
+    var = pd.DataFrame(index=[f'g{i}' for i in range(50)])
+    rows, cols = np.nonzero(np.ones_like(dense, dtype=bool))      # store every zero explicitly
+    stored = sparse.csr_matrix((dense[rows, cols], (rows, cols)), shape=dense.shape)
+    assert (stored.data == 0).any()
+    kw = dict(source='X', response='cond', min_pct=0.25, top_prop=0.2, min_cells=10)
+    on_dense = ssd.quick_cor_test(ad.AnnData(dense, obs=obs, var=var), **kw)
+    on_stored = ssd.quick_cor_test(ad.AnnData(stored, obs=obs, var=var), **kw)
+    assert on_dense['correlations']['all'].shape[1] < 50                # min_pct removes genes
+    assert list(on_stored['correlations']['all']) == list(on_dense['correlations']['all'])
+    assert list(on_stored['features']) == list(on_dense['features'])

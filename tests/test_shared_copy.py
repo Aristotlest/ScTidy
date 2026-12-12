@@ -325,3 +325,19 @@ def test_metadata_steps_share_matrices(name, step):
     c = step(sctidy_object(held))
     for slot, theirs in _matrices(held):
         assert not np.shares_memory(dict(_matrices(c._adata))[slot], theirs), (name, slot)
+
+
+@pytest.mark.parametrize('edit', ['adata', 'uns'])
+def test_owner_edit_of_a_large_uns_array_does_not_reach_a_derived_result(edit):
+    # The owner's uns arrays are writable but shared with results; exposing them unshares them.
+    a = _adata()
+    a.uns['img'] = np.zeros((600, 600))                        # 2.9 MB, shared by _shared_copy
+    owner = sctidy_object(a.copy())
+    derived = owner.mutate(flag=1)
+    assert np.shares_memory(derived._adata.uns['img'], owner._adata.uns['img'])
+    uns = owner.adata.uns if edit == 'adata' else owner.uns
+    uns['img'][0, 0] = 7.0
+    assert derived._adata.uns['img'][0, 0] == 0.0
+    # results derived after exposure copy the exposed arrays instead of sharing them
+    later = owner.mutate(flag=2)
+    assert not np.shares_memory(later._adata.uns['img'], owner._adata.uns['img'])

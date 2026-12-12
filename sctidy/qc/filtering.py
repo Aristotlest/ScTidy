@@ -19,7 +19,7 @@ from sctidy._r.stats import r_mean
 from sctidy._utils.facets import _r_levels
 
 # Defaults follow the object's assay: nFeature_<assay>, nCount_<assay>, pct_mt.
-_COUNTS = ('nFeature_RNA', 'nCount_RNA', 'nFeature_Spatial', 'nCount_Spatial')
+_COUNT_PREFIXES = ('nFeature_', 'nCount_')
 _PERCENTS = ('pct_mt', 'pct_rb', 'pct_hb')
 
 
@@ -126,7 +126,7 @@ def _options(method, thresholds, qc_columns, directions, log_columns, assay='RNA
         raise ValueError('mad requires thresholds=None')
     metrics = list(_default_metrics(assay)) if qc_columns is None else _names(qc_columns, 'qc_columns')
     if directions is None:
-        dirs = {m: 'both' if m in _COUNTS else 'higher' for m in metrics}
+        dirs = {m: 'both' if m.startswith(_COUNT_PREFIXES) else 'higher' for m in metrics}
     elif isinstance(directions, str):
         dirs = dict.fromkeys(metrics, directions)
     elif isinstance(directions, dict) and set(directions) == set(metrics):
@@ -135,7 +135,7 @@ def _options(method, thresholds, qc_columns, directions, log_columns, assay='RNA
         raise ValueError('directions must be scalar or dict covering exactly selected metrics')
     if any(not isinstance(d, str) or d not in _DIRECTIONS for d in dirs.values()):
         raise ValueError('directions must be both/lower/higher')
-    logs = [m for m in metrics if m in _COUNTS] if log_columns is None else _names(log_columns, 'log_columns', empty=True)
+    logs = [m for m in metrics if m.startswith(_COUNT_PREFIXES)] if log_columns is None else _names(log_columns, 'log_columns', empty=True)
     if not set(logs).issubset(metrics):
         raise ValueError('log_columns must be a subset of selected metrics')
     return metrics, dirs, logs, bounds

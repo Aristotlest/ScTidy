@@ -2,7 +2,7 @@
 
 R oracles (DESeq2 1.54.0, r46 Rscript --vanilla, shared harness ``_oracle``):
 
-(rng)   sctidy.stats._deseq2_dispersion R nmath variates after set.seed(2): norm_rand
+(rng)   sctidy._kernels.deseq2_dispersion R nmath variates after set.seed(2): norm_rand
         (Inversion), exp_rand, rgamma (a < 1, a = 1, a > 1) and the
         rchisq/rnorm pattern of estimateDispersionsPriorVar -- bitwise, both
         backends.
@@ -10,7 +10,7 @@ R oracles (DESeq2 1.54.0, r46 Rscript --vanilla, shared harness ``_oracle``):
         is installed) falls back to the mean trend while DESeq2 stays
         parametric: coefficients and dispFit of the native port's trend
         (``sctidy._vendor.deseq2._core._fit_trend_r``), varLogDispEsts and
-        dispPriorVar (``sctidy.stats._deseq2_dispersion``) equal R on DESeq2's own
+        dispPriorVar (``sctidy._kernels.deseq2_dispersion``) equal R on DESeq2's own
         gene-wise estimates (rtol 1e-10; observed bitwise, but the last bits
         are CPU-dependent).
 (b)     datasets where DESeq2's parametric fit fails and DESeq2 substitutes
@@ -48,7 +48,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.stats import _deseq2_dispersion as D
+from sctidy._kernels import deseq2_dispersion as D
 from sctidy._vendor import deseq2
 from sctidy._vendor.deseq2 import _core
 

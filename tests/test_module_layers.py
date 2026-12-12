@@ -86,6 +86,26 @@ def test_imports_point_to_the_same_or_a_lower_level():
     assert not violations, 'upward or same-level imports:\n' + '\n'.join(sorted(violations))
 
 
+# Vendored ports may use the shared numerical layers below them, never an analysis subpackage.
+VENDOR_MAY_IMPORT = {'_utils', '_r', '_kernels', '_vendor'}
+
+
+def test_vendored_code_imports_only_the_numerical_layers():
+    violations = []
+    for path in sorted((PACKAGE / '_vendor').rglob('*.py')):
+        if '__pycache__' in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            # Vendored packages keep their relative imports (level > 0, inside the package).
+            names = ([node.module or ''] if isinstance(node, ast.ImportFrom) and not node.level
+                     else [a.name for a in node.names] if isinstance(node, ast.Import) else [])
+            for name in names:
+                parts = name.split('.')
+                if parts[0] == 'sctidy' and len(parts) > 1 and parts[1] not in VENDOR_MAY_IMPORT:
+                    violations.append(f'{path.relative_to(PACKAGE)}:{node.lineno} -> {name}')
+    assert not violations, 'vendored code imports an analysis subpackage:\n' + '\n'.join(violations)
+
+
 def test_facade_does_not_import_upward_at_module_level():
     for module in FACADE:
         path = PACKAGE.joinpath(*module.split('.')).with_suffix('.py')

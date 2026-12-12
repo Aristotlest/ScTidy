@@ -681,8 +681,11 @@ def quick_cor_test(adata, *, source, response, groupby=None, cor_cutoff=None, to
         n = len(idx)
         sub = matrix[idx]
         if sparse.issparse(sub):
-            sub = sparse.csc_matrix(sub, dtype=np.float64)
-            nonzero = np.diff(sub.indptr)
+            sub = sparse.csc_matrix(sub, dtype=np.float64, copy=True)
+            sub.sum_duplicates()
+            # Cells with a positive value, as the dense branch (stored zeros do not count).
+            columns = np.repeat(np.arange(sub.shape[1]), np.diff(sub.indptr))
+            nonzero = np.bincount(columns[sub.data > 0], minlength=sub.shape[1])
             total = np.asarray(sub.sum(axis=0)).ravel()
             sumsq = np.asarray(sub.multiply(sub).sum(axis=0)).ravel()
             xy = np.asarray(sub.T @ y)

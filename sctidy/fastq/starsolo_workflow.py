@@ -170,6 +170,10 @@ def plan_starsolo_workflow(
         raise ValueError('FASTQ R1/R2 lane/chunk files must be paired')
     if len(compressed) != 1:
         raise ValueError('mixed plain and gzip FASTQ is unsupported')
+    # STAR separates the files of one mate in --readFilesIn by ','.
+    with_comma = sorted(p for p in slots.values() if ',' in p)
+    if with_comma:
+        raise ValueError(f'FASTQ paths must not contain "," (STAR --readFilesIn separator): {with_comma[0]}')
     out = Path(output_dir).resolve()
     root = out / sample_id
     if root.exists():

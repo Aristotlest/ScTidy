@@ -321,7 +321,10 @@ def run_omics_workflow_batch(
     platform : required
         Required; as in ``run_omics_workflow``, shared by all samples.
     output_dir : required
-        Output directory shared by all samples.
+        Output directory shared by all samples. Cell Ranger runs go to
+        ``<output_dir>/<sample_id>``; Space Ranger and SAW, whose output root must be new, use
+        ``<output_dir>/<sample_id>`` as each sample's root (run directory
+        ``<output_dir>/<sample_id>/<sample_id>``).
     run : default False
         Bool. ``False`` returns the plans only.
     return_result : default False
@@ -364,11 +367,18 @@ def run_omics_workflow_batch(
         clash = sorted(set(extra) & set(kwargs))
         if clash:
             raise ValueError(f'sample {sid!r} sets {clash} both per sample and as shared parameters')
-    common = dict(platform=platform, output_dir=output_dir, reader_options=reader_options)
+    common = dict(platform=platform, reader_options=reader_options)
+
+    def root(sid):
+        # Space Ranger and SAW need a new output root per run (it holds their logs and staged
+        # FASTQs); Cell Ranger runs share output_dir.
+        return output_dir if platform == '10x_chromium' else Path(output_dir) / sid
+
     plans, problems = {}, []
     for sid, extra in table.items():
         try:
-            plans[sid] = run_omics_workflow(sample_id=sid, run=False, **common, **kwargs, **extra)
+            plans[sid] = run_omics_workflow(sample_id=sid, run=False, output_dir=root(sid),
+                                            **common, **kwargs, **extra)
         except Exception as exc:
             problems.append(f'{sid}: {type(exc).__name__}: {exc}')
     if problems:
@@ -380,7 +390,7 @@ def run_omics_workflow_batch(
     for sid, extra in table.items():
         try:
             done[sid] = run_omics_workflow(sample_id=sid, run=True, return_result=return_result,
-                                           **common, **kwargs, **extra)
+                                           output_dir=root(sid), **common, **kwargs, **extra)
         except Exception as exc:
             if on_error == 'raise':
                 raise RuntimeError(f'sample {sid!r} failed after {len(done)} completed sample(s) '

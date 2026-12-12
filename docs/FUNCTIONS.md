@@ -117,13 +117,13 @@ fastqs = find_fastq_paths('fastq', platform='10x_chromium')
 run_omics_workflow_batch(samples, *, platform, output_dir, run=False, return_result=False, on_error='raise', reader_options=None, **kwargs)
 ```
 
-Runs `run_omics_workflow` for several samples of one platform. Every sample is planned first, so a sample with missing FASTQs or invalid parameters fails before any vendor tool starts; the samples then run one after another (vendor tools already use many cores, so they are not run in parallel). Each sample gets its own `<output_dir>/<sample_id>` run directory.
+Runs `run_omics_workflow` for several samples of one platform. Every sample is planned first, so a sample with missing FASTQs or invalid parameters fails before any vendor tool starts; the samples then run one after another (vendor tools already use many cores, so they are not run in parallel). Each sample gets its own run directory: `<output_dir>/<sample_id>` for Cell Ranger, `<output_dir>/<sample_id>/<sample_id>` for Space Ranger and SAW.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `samples` | — | A `{sample_id: fastq_dir}` mapping such as `find_fastq_paths` returns, a list of sample IDs (all other parameters shared; for Cell Ranger one `fastq_dir` can hold every sample because FASTQ files are selected by the `<sample_id>_S..` prefix), a `{sample_id: dict}` mapping of per-sample parameters (`None` for none), or a DataFrame with a `sample_id` column whose other columns are per-sample parameters (missing cells are left unset). |
 | `platform` | — | Required; as in `run_omics_workflow`, shared by all samples. |
-| `output_dir` | — | Output directory shared by all samples. |
+| `output_dir` | — | Output directory shared by all samples. Cell Ranger runs go to `<output_dir>/<sample_id>`; Space Ranger and SAW, whose output root must be new, use `<output_dir>/<sample_id>` as each sample's root (run directory `<output_dir>/<sample_id>/<sample_id>`). |
 | `run` | `False` | Bool. `False` returns the plans only. |
 | `return_result` | `False` | Bool. When `True` together with `run=True`, every sample result holds its `sctidy_object`. |
 | `on_error` | `'raise'` | `'raise'` stops at the first failed sample with a `RuntimeError` naming it and the completed samples; `'continue'` warns, records the error in `failed` and goes on. Outputs of completed samples are kept in both cases. |
@@ -1609,7 +1609,7 @@ Expression matrix from a registered source (see `get_expression`); sparse storag
 | `source` | `None` | `'X'`, `'raw'` or `'layer:<name>'`; `None` uses the registered default source (an error if none is registered). |
 | `obs_ids` | `None` | Cell IDs to select, in the requested order; `None` keeps all cells. |
 | `feature_ids` | `None` | Feature IDs to select, in the requested order; `None` keeps all features. |
-| `copy` | `True` | Bool; return a copy instead of a view of the stored matrix. |
+| `copy` | `True` | Bool; `False` skips the extra copy of the selection (the selected matrix is already new; `True` guarantees it shares no buffer with the stored matrix). |
 
 **Returns:** the selected expression matrix with its axes (as `get_expression`).
 

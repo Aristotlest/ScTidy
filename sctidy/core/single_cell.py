@@ -173,7 +173,7 @@ def _shared_copy(adata):
     (``sctidy_object(adata)``) has every slot copied instead, since the user can still write
     through it. The native-edit baseline is not carried over.
     """
-    from sctidy.core._native import is_external, strip
+    from sctidy.core._native import is_external, is_uns_exposed, strip
     if adata.is_view:
         result = adata.copy()
         strip(result)
@@ -189,7 +189,7 @@ def _shared_copy(adata):
 
     result = ad.AnnData(
         X=None if adata.X is None else share(adata.X), obs=adata.obs.copy(), var=adata.var.copy(),
-        uns=_uns_copy(adata.uns, not exposed), obsm=slots(adata.obsm), varm=slots(adata.varm),
+        uns=_uns_copy(adata.uns, not (exposed or is_uns_exposed(adata))), obsm=slots(adata.obsm), varm=slots(adata.varm),
         obsp=slots(adata.obsp), varp=slots(adata.varp), layers=slots(adata.layers))
     if adata.raw is not None:
         raw = adata.raw

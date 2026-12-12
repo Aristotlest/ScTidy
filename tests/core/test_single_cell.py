@@ -228,6 +228,13 @@ class SingleCellTests(unittest.TestCase):
         request.matrix.data[:] = -1
         self.assertEqual(self.a.raw.X[3, 3], 15)
 
+    def test_object_expression_keeps_the_requested_order(self):
+        from sctidy.core.tidy_object import sctidy_object
+        e = sctidy_object(self.a).expression(source='raw', obs_ids=['c4', 'c2'], feature_ids=['raw_extra', 'g1'])
+        self.assertEqual(list(e.obs_ids), ['c4', 'c2'])
+        self.assertEqual(list(e.feature_ids), ['raw_extra', 'g1'])
+        self.assert_matrix(e.matrix, [[15, 12], [7, 4]])
+
     def test_expression_id_validation(self):
         for bad in [[], ['c1', 'c1'], ['missing'], [None], [True], [1], [''], 'c1']:
             with self.subTest(bad=bad), self.assertRaises(ValueError):

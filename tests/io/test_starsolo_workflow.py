@@ -249,3 +249,11 @@ def test_starsolo_and_samtools_get_minimal_env(tmp_path,monkeypatch):
     assert all(envs[0][k]=='1' for k in ve.THREAD_NAMES)
     assert not {'SCTIDY_TEST_API_KEY','SCTIDY_TEST_UNLISTED','MRO_SCTIDY_TEST'}&set(envs[0])
     assert 'log_redaction' not in p
+
+
+def test_comma_in_a_fastq_path_is_rejected(tmp_path):
+    # STAR separates the files of one mate in --readFilesIn by ','.
+    fq,ref,g,w=inputs(tmp_path)
+    moved=tmp_path/'run 1,lane2'; shutil.copytree(fq,moved)
+    with pytest.raises(ValueError,match='must not contain ","'):
+        sw.plan_starsolo_workflow('S1',moved,g,w,tmp_path/'out',chemistry='10x_3prime_v2')

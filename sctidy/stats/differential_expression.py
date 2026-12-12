@@ -22,7 +22,7 @@ from sctidy.core._boundary import sctidy_io
 from sctidy._utils.paths import SKIP_PACKAGE_FRAMES
 from sctidy.core._threads import single_threaded
 from sctidy.core.history import _record_aliases
-from sctidy.stats._deseq2_size_factors import RULE as POSCOUNTS_RULE
+from sctidy._kernels.deseq2_size_factors import RULE as POSCOUNTS_RULE
 
 _STATS = ['base_mean', 'log2_fold_change', 'lfc_se', 'stat', 'p_value', 'fdr']
 # Output column -> key in the vendored DESeq2 results dict (DESeq2 R names); the port keeps

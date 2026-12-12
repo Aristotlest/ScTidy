@@ -187,10 +187,11 @@ def single_threaded(function: Function) -> Function:
     @functools.wraps(function)
     def wrapper(*args, **kwargs):
         outermost = _history._enter_call()
-        pending = ()
+        pending, before = (), None
         try:
             if outermost:  # native AnnData edits since the last step, stored with the result
                 pending = _history._native_pending(args, kwargs)
+                before = _history._input_summary(function, args, kwargs)
             _enter()
             try:
                 result = function(*args, **kwargs)
@@ -199,7 +200,7 @@ def single_threaded(function: Function) -> Function:
         finally:
             _history._leave_call()
         if outermost:  # only the outermost successful call is recorded
-            _history._record_call(function, args, kwargs, result, pending)
+            _history._record_call(function, args, kwargs, result, pending, before)
         return result
     return wrapper
 

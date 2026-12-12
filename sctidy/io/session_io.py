@@ -27,6 +27,20 @@ _PACKAGES = ('sctidy', 'anndata', 'numpy', 'pandas', 'scipy', 'plotnine', 'matpl
 _GZIP_MAGIC = b'\x1f\x8b'
 
 
+class _Unpickler(pickle.Unpickler):
+    """Resolves scTidy classes and functions saved under their 0.5.x module paths."""
+
+    def find_class(self, module, name):
+        try:
+            return super().find_class(module, name)
+        except (ImportError, AttributeError):
+            from sctidy.io._former_paths import MODULES, NAMES
+            target = NAMES.get(f'{module}:{name}') or MODULES.get(module)
+            if target is None:
+                raise
+            return super().find_class(target, name)
+
+
 def _versions():
     from importlib import metadata
     out = {'python': '.'.join(map(str, sys.version_info[:3]))}
@@ -147,7 +161,7 @@ def load_session(path):
                           'objects may load incompletely or behave differently', UserWarning, stacklevel=2)
         import cloudpickle  # noqa: F401  (by-value functions in the payload refer to it)
         try:
-            return pickle.load(stream)
+            return _Unpickler(stream).load()
         except Exception as exc:
             if changed:
                 exc.add_note(f'saved with: {"; ".join(changed)}; load it in the saving environment')

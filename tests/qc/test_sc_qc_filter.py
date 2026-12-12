@@ -306,3 +306,12 @@ def test_raw_cutoff_overflow_is_unbounded():
     a=fixture([0.,1.,2.,3.,1e300])
     b=run(a,qc_columns=['q'],log_columns=['q'],n_mads=1e308)
     assert np.isposinf(record(b)['thresholds'].raw_upper.iloc[0])
+
+
+def test_count_columns_of_any_assay_default_to_both_and_log():
+    # nCount_*/nFeature_* of any assay (e.g. ADT), as documented, not only RNA/Spatial.
+    a=fixture([0.,9.,99.,999.,9999.]); a.obs['nCount_ADT']=a.obs.q; a.obs['nFeature_ADT']=a.obs.q
+    a.obs['pct_mt']=np.arange(5.)
+    b=run(a,qc_columns=['nCount_ADT','nFeature_ADT','pct_mt'])
+    assert record(b)['config']['directions']=={'nCount_ADT':'both','nFeature_ADT':'both','pct_mt':'higher'}
+    assert record(b)['config']['log_columns']==['nCount_ADT','nFeature_ADT']

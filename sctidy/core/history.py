@@ -116,16 +116,38 @@ def _native_pending(args, kwargs):
         return []
 
 
-def _record_call(function, args, kwargs, result, pending=()):
+def _input_summary(function, args, kwargs):
+    """Summary of a call's first object argument, read before the call (an inplace call may
+    change it); None when recording is off or nothing can be summarised."""
+    global _last_error
+    if not _enabled:
+        return None
+    try:
+        bound = _signature(function).bind(*args, **kwargs)
+    except TypeError:
+        return None
+    try:
+        types = _object_types()
+        for name, value in bound.arguments.items():
+            value = _canonical_value(function, name, value)
+            if _adata_of(value, types) is not None:
+                return _summarise(value)
+    except Exception as exc:  # history must never break an analysis call
+        _last_error = exc
+    return None
+
+
+def _record_call(function, args, kwargs, result, pending=(), input_summary=None):
     """Record a successful outermost call; never raises, never alters ``result``.
 
-    ``pending`` (``_native_pending`` before the call) is stored first in each result's history.
+    ``pending`` (``_native_pending`` before the call) is stored first in each result's history;
+    ``input_summary`` (``_input_summary`` before the call) is the recorded input.
     """
     global _last_error
     if not _enabled:
         return
     try:
-        _record(function, args, kwargs, result, pending)
+        _record(function, args, kwargs, result, pending, input_summary)
     except Exception as exc:  # history must never break an analysis call
         _last_error = exc
 
@@ -212,7 +234,7 @@ def _is_default(value, default):
     return False
 
 
-def _record(function, args, kwargs, result, pending=()):
+def _record(function, args, kwargs, result, pending=(), input_summary=None):
     global _session_counter
     signature = _signature(function)
     try:
@@ -260,7 +282,8 @@ def _record(function, args, kwargs, result, pending=()):
     entry = {
         'function': function.__qualname__,
         'module': function.__module__,
-        'input': _summarise(primary) if primary is not None else '',
+        'input': (input_summary if input_summary is not None
+                  else _summarise(primary) if primary is not None else ''),
         'output': _params_json(_summarise(result)),
         'params': _params_json(params),
         'defaults': _params_json(defaults),
@@ -304,7 +327,7 @@ def _record(function, args, kwargs, result, pending=()):
         _native.after_record(adata, own)
 
 
-def _record_native(function, name, args, kwargs, source, result, base):
+def _record_native(function, name, args, kwargs, source, result, base, input_summary=None):
     """Record ``sctidy_object.native(function, ...)``: ``function(source_copy, *args, **kwargs)``
     gave ``result``, whose history is ``base`` plus this step. Explicit arguments go to
     ``params``, the other defaults to ``defaults``."""
@@ -353,7 +376,7 @@ def _record_native(function, name, args, kwargs, source, result, base):
         entry = {
             'function': name,
             'module': getattr(function, '__module__', None) or '',
-            'input': _summarise(source),
+            'input': input_summary if input_summary is not None else _summarise(source),
             'output': _params_json(_summarise(result)),
             'params': _params_json(params),
             'defaults': _params_json(defaults),

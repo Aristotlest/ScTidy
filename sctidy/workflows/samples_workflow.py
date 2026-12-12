@@ -140,6 +140,20 @@ def _merge_samples(samples, batch_column):
                    if isinstance(part.uns.get('sctidy'), Mapping) and part.uns['sctidy']}
         if records:
             merged.uns['sctidy'] = {'samples': records}
+        # Spatial libraries (scale factors, images, coordinate metadata) are keyed by
+        # library_id, as squidpy/scanpy expect after concatenating slides.
+        spatial = {}
+        for name, part in zip(names, parts):
+            libraries = part.uns.get('spatial')
+            if not isinstance(libraries, Mapping):
+                continue
+            for library, entry in libraries.items():
+                if library in spatial:
+                    raise ValueError(f"sample {name!r} repeats uns['spatial'] library {library!r} "
+                                     'of an earlier sample; library IDs must be unique')
+                spatial[library] = entry
+        if spatial:
+            merged.uns['spatial'] = spatial
         workflow = _shared_workflow(dict(zip(names, parts)))
         if workflow is not None:   # the samples' workflow carries over to the merged object
             merged.uns.setdefault('sctidy', {})['defaults'] = {'workflow': workflow}

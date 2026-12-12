@@ -45,6 +45,7 @@ from scipy import sparse
 BASELINE = 'native_baseline'
 UNTRACKED = 'untracked_modification'
 _EXPOSED = '_sctidy_exposed'
+_UNS_EXPOSED = '_sctidy_uns_exposed'
 # id -> weak reference of AnnData objects adopted by ``adopt`` (not stored in the object, so its
 # pickle, copy and attributes stay exactly as the user made them).
 _ADOPTED = {}
@@ -129,12 +130,17 @@ def _free(holder, key, state):
                 _free_array(parts, part, state)
 
 
-def _uns_holders(mapping):
-    """Read-only array aliases in nested ``uns`` dicts (see ``single_cell._uns_copy``)."""
+def _uns_holders(mapping, share_bytes=None):
+    """Arrays in nested ``uns`` dicts that ``single_cell._uns_copy`` may share: read-only
+    aliases, and the writable arrays large enough to have been aliased by a derived object."""
+    if share_bytes is None:
+        from sctidy.core.single_cell import _UNS_SHARE_BYTES as share_bytes
     for key, value in list(mapping.items()):
         if isinstance(value, Mapping):
-            yield from _uns_holders(value)
-        elif type(value) is np.ndarray and not value.flags.writeable and value.base is not None:
+            yield from _uns_holders(value, share_bytes)
+        elif type(value) is np.ndarray and value.dtype != object and (
+                (not value.flags.writeable and value.base is not None)
+                or value.nbytes >= share_bytes):
             yield mapping, key
 
 
@@ -187,6 +193,26 @@ def expose(adata, release=True):
             _set_baseline(adata, _dumps(fingerprint(adata)))
         except Exception as exc:
             history._last_error = exc
+
+
+def is_uns_exposed(adata):
+    """True when user code can write into ``adata.uns`` (``expose`` or ``expose_uns``)."""
+    return is_exposed(adata) or bool(vars(adata).get(_UNS_EXPOSED))
+
+
+def expose_uns(adata):
+    """``obj.uns`` from user code: ``expose(adata, False)``, and ``uns`` arrays shared with
+    another scTidy object are copied first (and not shared with objects derived later), since
+    the user can write into them in place."""
+    if not is_uns_exposed(adata) and not adata.is_view and not adata.isbacked:
+        try:
+            state = {'collected': False}
+            for holder, key in list(_uns_holders(adata.uns)):
+                _free(holder, key, state)
+        except Exception as exc:   # never break access; shared arrays then stay read-only
+            _history()._last_error = exc
+        vars(adata)[_UNS_EXPOSED] = True
+    expose(adata, False)
 
 
 def adopt(adata):
@@ -791,6 +817,7 @@ def run_native(obj, function, args, kwargs, inplace):
     history = _history()
     untracked = detect(source)          # edits made before this call, stored with its result
     base = history._history_of(source)
+    before = history._summarise(source) if history._enabled else None   # inplace may change it
     if inplace:
         expose(source)                  # writable slots; the baseline catches a failed call
         target = source
@@ -812,7 +839,7 @@ def run_native(obj, function, args, kwargs, inplace):
             base = history._history_of(out)
         except Exception as exc:
             history._last_error = exc
-    history._record_native(function, name, args, kwargs, source, out, base)
+    history._record_native(function, name, args, kwargs, source, out, base, before)
     if inplace:
         obj._adata = out
         if out is not source:

@@ -537,3 +537,19 @@ def test_leiden_method_argument_checks():
     with pytest.raises(ValueError, match="route='seurat' only"):
         run_samples_clustering(a, route='scanpy', dims=10, resolutions=[0.5],
                                leiden_method='igraph')
+
+
+def test_mapping_merge_keeps_each_slides_spatial_library():
+    # concat drops uns; uns['spatial'] is keyed by library_id, as squidpy/scanpy expect.
+    from sctidy.workflows.samples_workflow import _merge_samples
+    a = _adata(('s1', 's2'), per=10)
+    parts = {name: a[a.obs.sample_id == name].copy() for name in ('s1', 's2')}
+    for name, part in parts.items():
+        part.uns['spatial'] = {name: {'scalefactors': {'tissue_hires_scalef': 0.5},
+                                      'images': {'hires': np.zeros((4, 4, 3))}}}
+    merged = _merge_samples(parts, 'sample_id')
+    assert list(merged.uns['spatial']) == ['s1', 's2']
+    assert merged.uns['spatial']['s2']['scalefactors'] == {'tissue_hires_scalef': 0.5}
+    parts['s2'].uns['spatial'] = {'s1': parts['s2'].uns['spatial']['s2']}
+    with pytest.raises(ValueError, match="repeats uns\\['spatial'\\] library 's1'"):
+        _merge_samples(parts, 'sample_id')

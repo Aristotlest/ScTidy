@@ -1,6 +1,6 @@
 """DESeq2 1.54.0 poscounts size factors used by the pseudobulk DESeq2 route (native port).
 
-(a) R oracle: sctidy.stats._deseq2_size_factors.deseq2_poscounts_size_factors equals
+(a) R oracle: sctidy._kernels.deseq2_size_factors.deseq2_poscounts_size_factors equals
     sizeFactors(estimateSizeFactors(dds, type = "poscounts")) of DESeq2 1.54.0
     (rtol 1e-14) on a 4 x 5 reproducer, a random sparse matrix with many genes
     whose log nonzero geometric mean is <= 0, and a matrix with all-zero genes.
@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sctidy.stats._deseq2_size_factors import deseq2_poscounts_size_factors
+from sctidy._kernels.deseq2_size_factors import deseq2_poscounts_size_factors
 
 RSCRIPT = _paths.RSCRIPT
 HAS_R = os.path.exists(RSCRIPT)

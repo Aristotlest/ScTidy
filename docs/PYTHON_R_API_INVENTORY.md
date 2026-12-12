@@ -253,9 +253,9 @@ Class (not a top-level function): `FeatherRankingDatabase`
 }
 ```
 
-### `stats/_deseq2_dispersion.py`
+### `_kernels/deseq2_dispersion.py`
 
-Source: [stats/_deseq2_dispersion.py](../sctidy/stats/_deseq2_dispersion.py); private module (internal implementation).
+Source: [_kernels/deseq2_dispersion.py](../sctidy/_kernels/deseq2_dispersion.py); private module (internal implementation).
 
 ```python
 r_mad(values)
@@ -264,9 +264,9 @@ kl_prior_variance(obs_residuals, df, backend=None, details=False)
 prior_variance(disp_gene_est, disp_fit, var_log_disp, m, p, min_disp=MIN_DISP, backend=None)
 ```
 
-### `stats/_deseq2_size_factors.py`
+### `_kernels/deseq2_size_factors.py`
 
-Source: [stats/_deseq2_size_factors.py](../sctidy/stats/_deseq2_size_factors.py); private module (internal implementation).
+Source: [_kernels/deseq2_size_factors.py](../sctidy/_kernels/deseq2_size_factors.py); private module (internal implementation).
 
 ```python
 deseq2_poscounts_size_factors(counts)
