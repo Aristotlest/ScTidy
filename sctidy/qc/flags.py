@@ -45,6 +45,23 @@ _REVIEW_DEFAULT = ('nCount_RNA', 'nFeature_RNA', 'nCount_Spatial', 'nFeature_Spa
 _FLAG_KEYS = {'sources', 'defaults', 'qc', 'qc_flags', 'qc_flag_filter'}
 
 
+def _recorded_metrics(root):
+    """QC metrics of the ``flag_sc_qc`` runs recorded in ``root`` and in its merged samples."""
+    found = set()
+    if not isinstance(root, dict):
+        return found
+    record = root.get('qc_flags')
+    config = record.get('config') if isinstance(record, dict) else None
+    previous = config.get('qc_columns') if isinstance(config, dict) else None
+    if isinstance(previous, (list, tuple, np.ndarray)):
+        found.update(m for m in previous if isinstance(m, str))
+    samples = root.get('samples')
+    if isinstance(samples, dict):           # load_samples / merge: one record per sample
+        for entry in samples.values():
+            found |= _recorded_metrics(entry)
+    return found
+
+
 def _root(a, overwrite, record_key):
     root = a.uns.get('sctidy', {})
     if not isinstance(root, dict):
@@ -210,12 +227,10 @@ def flag_sc_qc(data, *, method='mad', thresholds=None, qc_columns=None,
         status[m][upper & ~na] = 'review' if m in review else 'high'
     obs = a.obs.copy(deep=True) if inplace else _copy_metadata(a.obs)
     if overwrite:
-        # Drop this run's outputs and the per-metric columns of the recorded previous run only;
-        # other obs columns that merely share the prefix are user data.
-        config = root.get('qc_flags', {}).get('config', {})
-        previous = config.get('qc_columns', []) if isinstance(config, dict) else []
-        previous = [] if isinstance(previous, str) else previous
-        owned = set(outputs) | {_PREFIX + m for m in previous if isinstance(m, str)}
+        # Drop this run's outputs and the per-metric columns of the recorded previous runs only
+        # (also those of the samples merged into this object); other obs columns that merely
+        # share the prefix are user data.
+        owned = set(outputs) | {_PREFIX + m for m in _recorded_metrics(root)}
         obs = obs.drop(columns=[c for c in obs if c in owned])
     fail = np.zeros(a.n_obs, dtype=bool)
     review_flag = np.zeros(a.n_obs, dtype=bool)

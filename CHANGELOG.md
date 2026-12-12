@@ -4,36 +4,57 @@
 
 ### Fixes
 
+- The flat module paths of 0.5.3 and earlier keep working after the move into subpackages:
+  `import sctidy.verbs`, `from sctidy import history` or
+  `from sctidy.pipeline_interactive import enable_pipeline` import an alias of the new module
+  (`sctidy.core.verbs`, ...) with a FutureWarning naming it, and `params('dimensionality.run_pca')`
+  resolves the former dotted name. The former paths will be removed in a later version.
 - `load_session` reads sessions saved by 0.5.3 and earlier, whose classes are named by the
-  former flat module paths (for example `sctidy.sc_tidy_object`).
+  former flat module paths (for example `sctidy.sc_tidy_object`), including functions saved by
+  value that use a former module (`tv = sctidy.verbs`) and the helpers that moved to another
+  module than their former one.
 - `remove_ambient_rna(method='decontx')` raises when cell barcodes are missing from the raw
   droplets (for example prefixed by a merge) instead of counting the cells as background.
   A one-entry `raw` mapping whose key differs from the object's `sample_id` now raises.
 - `run_omics_workflow_batch` gives each Space Ranger and SAW sample its own output root
   `<output_dir>/<sample_id>`; the second sample of a Visium batch previously failed because
   the root already existed.
-- Merging spatial samples keeps every slide's `uns['spatial']` library.
+- Merging spatial samples keeps every slide's `uns['spatial']` library. A library ID that an
+  earlier sample already uses (two slides read as `'spatial'`) takes the sample name, with a
+  warning, and `obs['library_id']` follows.
 - `plan_starsolo_workflow` rejects FASTQ paths containing `,`, which STAR reads as a file
   separator.
 - `load_samples` reads a sample folder whose name ends in `_raw` or `_filtered` (for example
-  `Tumor_raw`) as that sample instead of as a raw-droplet matrix.
+  `Tumor_raw`) as that sample instead of as a raw-droplet matrix, under any sample ID; only the
+  vendor names (`raw_feature_bc_matrix`, Cell Ranger multi `sample_raw_feature_bc_matrix`,
+  STARsolo `raw`) label a folder passed directly.
 - `filter_qc` defaults (`'both'` direction, log scale) apply to the `nCount_*` and
   `nFeature_*` columns of every assay, as documented, not only RNA and Spatial.
 - `quick_cor_test(min_pct=...)` ignores explicitly stored zeros of sparse matrices, matching
   the dense result.
 - Large `uns` arrays shared with derived results are unshared when the owner's `uns` is
-  accessed from user code, so editing them no longer changes earlier results.
+  accessed from user code, so editing them no longer changes earlier results. Assigning
+  `obj.uns = {...}` does not copy the arrays it replaces.
 - History records the `input` summary before the call; an inplace step recorded its output
   size as the input.
 - `sctidy_object.expression` returns cells and features in the requested order, as
   documented.
 - `flag_sc_qc(overwrite=True)` drops only its own flag columns and those of the recorded
-  previous run; other `qc_flag_*` columns, such as user annotations, are kept.
+  previous runs, including the per-sample runs of merged samples; other `qc_flag_*` columns,
+  such as user annotations, are kept.
 - The `select_highly_variable` docstring describes `exclude_genes` as implemented: genes are
   masked before the computation and the `n_top_genes` are refilled from the remaining genes.
 
 ### Internal
 
+- The table of former module paths is `sctidy._utils.former_paths` (dependency-free layer), so
+  the import alias, `params` and `load_session` share it.
+- `test_nlminb_matches_r_bitwise` accepts message 3 or 5 for gradient-only fits that end on a
+  bound: R reads an uninitialised value there (`DD7DGB`), and its message changed between R
+  processes under pytest-xdist. All other fields are still compared bitwise.
+- The inmoose oracle test in `tests/stats/test_gsva_score_comparison.py` restores scTidy's
+  `df.type` after importing inmoose, whose DataFrame accessor of that name otherwise replaced
+  it for the later tests of the same process.
 - `scripts/source_inventory.py` shows module paths (`stats/overrepresentation.py`) in
   `docs/PYTHON_R_API_INVENTORY.md`, which is regenerated for the subpackage layout.
 - The DESeq2 numerical helpers moved from `sctidy.stats` to `sctidy._kernels`; vendored code

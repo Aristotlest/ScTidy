@@ -873,6 +873,12 @@
     "internal_from_imports": {},
     "top_level_functions": {}
   },
+  "_utils.former_paths": {
+    "public": {},
+    "private": [],
+    "internal_from_imports": {},
+    "top_level_functions": {}
+  },
   "_utils.icu_han_order": {
     "public": {},
     "private": [],
@@ -2478,7 +2484,7 @@
       "is_exposed": "adata",
       "expose": "adata, release=True",
       "is_uns_exposed": "adata",
-      "expose_uns": "adata",
+      "expose_uns": "adata, unshare=True",
       "adopt": "adata",
       "is_external": "adata",
       "fingerprint": "adata",
@@ -2554,7 +2560,7 @@
       "is_exposed": "is_exposed(adata)",
       "expose": "expose(adata, release=True)",
       "is_uns_exposed": "is_uns_exposed(adata)",
-      "expose_uns": "expose_uns(adata)",
+      "expose_uns": "expose_uns(adata, unshare=True)",
       "adopt": "adopt(adata)",
       "is_external": "is_external(adata)",
       "fingerprint": "fingerprint(adata)",
@@ -2887,7 +2893,12 @@
       "_Finder",
       "_install"
     ],
-    "internal_from_imports": {},
+    "internal_from_imports": {
+      "_utils.former_paths": [
+        "MODULES",
+        "NAMES"
+      ]
+    },
     "top_level_functions": {
       "params": "params(function, parameter=None)"
     }
@@ -4497,12 +4508,6 @@
       "run_seurat_integration": "run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)"
     }
   },
-  "io._former_paths": {
-    "public": {},
-    "private": [],
-    "internal_from_imports": {},
-    "top_level_functions": {}
-  },
   "io._rds_reader": {
     "public": {
       "RObject": {
@@ -4725,10 +4730,11 @@
     },
     "private": [
       "_Unpickler",
+      "_subimport",
       "_versions"
     ],
     "internal_from_imports": {
-      "io._former_paths": [
+      "_utils.former_paths": [
         "MODULES",
         "NAMES"
       ]
@@ -5929,6 +5935,7 @@
       "summarize_cell_retention": "data, *, sample_column=None"
     },
     "private": [
+      "_recorded_metrics",
       "_root",
       "_review_set",
       "_audit",
@@ -9877,6 +9884,7 @@
       "_name",
       "_strings",
       "_private_copy",
+      "_unique_spatial_libraries",
       "_merge_samples",
       "_shared_workflow",
       "_set_workflow_on",

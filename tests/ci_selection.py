@@ -72,6 +72,7 @@ CI_TEST_FILES = [
     'tests/pp/test_feature_statistics.py',
     'tests/io/test_find_10x_sample_paths.py',
     'tests/annotation/test_find_all_cluster_markers_r_oracle.py',
+    'tests/test_former_module_paths.py',
     'tests/core/test_function_params.py',
     'tests/_r/test_gam_contract.py',
     'tests/_r/test_gam_cs.py',

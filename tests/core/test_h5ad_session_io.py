@@ -336,3 +336,45 @@ def test_session_saved_before_the_package_layout_change_loads(tmp_path):
     loaded = st.load_session(path)['obj']
     assert type(loaded) is sctidy_object
     assert loaded.adata.shape == obj.adata.shape
+
+
+def _rewrite_session_payload(path, payload):
+    import pickle
+    with gzip.open(path, 'rb') as stream:
+        header = pickle.load(stream)
+    with gzip.open(path, 'wb') as stream:
+        stream.write(pickle.dumps(header))
+        stream.write(payload)
+
+
+def test_session_with_a_lambda_using_a_former_module_loads(tmp_path):
+    # cloudpickle stores a module global of a by-value function as subimport('<module>').
+    import cloudpickle
+    from sctidy.core import verbs
+    namespace = {'__name__': '__main__', 'tv': verbs}
+    exec('f = lambda: tv.filter', namespace)
+    payload = cloudpickle.dumps({'f': namespace['f']}, protocol=2)     # BINUNICODE: 4-byte lengths
+    current = b'X\x11\x00\x00\x00sctidy.core.verbs'
+    assert current in payload and b'subimport' in payload
+    payload = payload.replace(current, b'X\x0c\x00\x00\x00sctidy.verbs')
+    path = tmp_path / 'old.session.gz'
+    st.save_session({'a': 1}, path)
+    _rewrite_session_payload(path, payload)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', FutureWarning)                 # no former-path warning
+        loaded = st.load_session(path)
+    assert loaded['f']() is verbs.filter
+
+
+def test_session_naming_a_function_moved_out_of_its_former_module_loads(tmp_path):
+    import functools
+    import pickle
+    from sctidy.clustering.snn_clusters import _resolutions
+    payload = pickle.dumps({'f': functools.partial(_resolutions, [0.5])}, protocol=2)
+    current = b'csctidy.clustering.snn_clusters\n_resolutions\n'
+    assert current in payload
+    payload = payload.replace(current, b'csctidy.sc_snn_clustering\n_resolutions\n')
+    path = tmp_path / 'old.session.gz'
+    st.save_session({'a': 1}, path)
+    _rewrite_session_payload(path, payload)
+    assert st.load_session(path)['f'].func is _resolutions

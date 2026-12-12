@@ -238,3 +238,16 @@ def test_sample_folder_named_like_a_kind_loads_as_found(tmp_path):
     loaded = load_samples(paths, platform='10x_chromium', min_cells=0, min_features=1,
                           add_qc_metrics=False, return_type='anndata')
     assert loaded['Tumor_raw'].n_obs > 0
+    # The same folder under another sample ID; a vendor-named folder passed directly keeps its label.
+    loaded = load_samples({'T1': tmp_path / 'data' / 'Tumor_raw'}, platform='10x_chromium',
+                          min_cells=0, min_features=1, add_qc_metrics=False, return_type='anndata')
+    assert loaded['T1'].n_obs > 0
+    _write_matrix(tmp_path / 'outs' / 'raw_feature_bc_matrix')
+    with pytest.raises(ValueError, match='holds raw'):
+        load_samples({'T1': tmp_path / 'outs' / 'raw_feature_bc_matrix'}, platform='10x_chromium',
+                     min_cells=0, min_features=1, add_qc_metrics=False, return_type='anndata')
+    _write_matrix(tmp_path / 'multi' / 'sample_raw_feature_bc_matrix')   # Cell Ranger multi name
+    with pytest.raises(ValueError, match='holds raw'):
+        load_samples({'T1': tmp_path / 'multi' / 'sample_raw_feature_bc_matrix'},
+                     platform='10x_chromium', min_cells=0, min_features=1, add_qc_metrics=False,
+                     return_type='anndata')

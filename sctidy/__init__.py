@@ -194,6 +194,64 @@ def __dir__():
     return sorted(set(globals()) | set(_LAZY_EXPORTS))
 
 
+class _FormerModuleFinder:
+    """Imports the flat module paths of scTidy <= 0.5.3 (``sctidy.verbs``, ``sctidy.sc_qc``, ...).
+
+    The former name becomes a small alias module whose attributes resolve in the subpackage
+    module that now holds them (``sctidy._utils.former_paths``), with a FutureWarning naming the
+    new path. It is the last finder on ``sys.meta_path``, so it only sees names nothing else
+    can import.
+    """
+
+    @classmethod
+    def find_spec(cls, fullname, path=None, target=None):
+        if not fullname.startswith('sctidy.') or fullname.count('.') != 1:
+            return None
+        from sctidy._utils.former_paths import MODULES
+        if fullname not in MODULES:
+            return None
+        from importlib.machinery import ModuleSpec
+        return ModuleSpec(fullname, cls)
+
+    @staticmethod
+    def create_module(spec):
+        return None
+
+    @staticmethod
+    def exec_module(module):
+        import warnings
+        from importlib import import_module
+        from sctidy._utils.former_paths import MODULES, NAMES
+        name = module.__name__
+        target = import_module(MODULES[name])
+        warnings.warn(f'{name} is the scTidy 0.5.3 module path; import {target.__name__} '
+                      'instead (the former path will be removed in a later version)',
+                      FutureWarning, stacklevel=2)
+
+        def __getattr__(attribute):
+            if attribute.startswith('__') and attribute.endswith('__'):
+                raise AttributeError(f'module {name!r} has no attribute {attribute!r}')
+            moved = NAMES.get(f'{name}:{attribute}')
+            owner = import_module(moved) if moved else target
+            try:
+                return getattr(owner, attribute)
+            except AttributeError:
+                raise AttributeError(f'module {name!r} has no attribute {attribute!r}') from None
+
+        module.__getattr__ = __getattr__
+        module.__dir__ = lambda: sorted(set(dir(target)))
+        module.__doc__ = f'Former path of {target.__name__} (scTidy <= 0.5.3).'
+        if hasattr(target, '__all__'):
+            module.__all__ = list(target.__all__)
+
+
+def _install_former_module_finder():
+    import sys
+    if not any(isinstance(finder, type) and finder.__name__ == '_FormerModuleFinder'
+               for finder in sys.meta_path):
+        sys.meta_path.append(_FormerModuleFinder)
+
+
 def _register_pandas_methods():
     # df.peek(): attached only once pandas is loaded, so the root import stays light.
     from sctidy.core._pandas_methods import register as register
@@ -206,3 +264,4 @@ _install_params()
 del _install_params
 
 _register_pandas_methods()
+_install_former_module_finder()

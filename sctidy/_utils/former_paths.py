@@ -3,8 +3,9 @@
 ``load_session`` resolves the classes and functions a 0.5.x session file names by these
 tables. ``MODULES`` maps a former module to its subpackage module; ``NAMES`` maps a
 ``'former_module:name'`` whose definition moved to another module than ``MODULES`` gives.
-Generated from ``git diff -M v0.5.3`` and the definitions in both trees; do not edit by hand
-unless a module moves again.
+Generated from ``git diff -M v0.5.3`` and the top-level definitions (functions, classes and
+module constants) in both trees; do not edit by hand unless a module moves again. The same tables
+let ``import sctidy.<former module>`` keep working (``sctidy._FormerModuleFinder``).
 """
 
 MODULES = {
@@ -12,6 +13,7 @@ MODULES = {
     'sctidy._boundary': 'sctidy.core._boundary',
     'sctidy._cellchat_native': 'sctidy.communication._cellchat_native',
     'sctidy._cellphonedb_native': 'sctidy.communication._cellphonedb_native',
+    'sctidy._checks': 'sctidy._utils.checks',
     'sctidy._ctxcore_native': 'sctidy.regulon._ctxcore_native',
     'sctidy._deseq2_dispersion': 'sctidy._kernels.deseq2_dispersion',
     'sctidy._deseq2_size_factors': 'sctidy._kernels.deseq2_size_factors',
@@ -178,6 +180,7 @@ MODULES = {
     'sctidy.sc_regulon_elastic_net': 'sctidy.regulon.elastic_net',
     'sctidy.sc_regulon_evidence': 'sctidy.regulon.evidence',
     'sctidy.sc_regulon_group_plotting': 'sctidy.regulon.group_plotting',
+    'sctidy.sc_regulon_heatmap': 'sctidy._utils.facets',
     'sctidy.sc_regulon_inference': 'sctidy.regulon.inference',
     'sctidy.sc_regulon_io': 'sctidy.regulon.regulon_io',
     'sctidy.sc_regulon_module_plotting': 'sctidy.regulon.module_plotting',
@@ -235,6 +238,11 @@ NAMES = {
     'sctidy._checks:_source_spec': 'sctidy._utils.checks',
     'sctidy._checks:_warn_user': 'sctidy._utils.checks',
     'sctidy._checks:_whole_number': 'sctidy._utils.checks',
+    'sctidy._threads:SKIP_PACKAGE_FRAMES': 'sctidy._utils.paths',
+    'sctidy.dimensionality:CLUSTER_METHODS': 'sctidy.clustering.graph_clusters',
+    'sctidy.dimensionality:_CLUSTER_DEFAULTS': 'sctidy.clustering.graph_clusters',
+    'sctidy.dimensionality:_C_SEED_MAX': 'sctidy.clustering.graph_clusters',
+    'sctidy.dimensionality:_FLAVOR_METHODS': 'sctidy.clustering.graph_clusters',
     'sctidy.dimensionality:_c_seed': 'sctidy.clustering.graph_clusters',
     'sctidy.dimensionality:_cluster_flavor': 'sctidy.clustering.graph_clusters',
     'sctidy.dimensionality:_cluster_leiden': 'sctidy.clustering.graph_clusters',
@@ -244,11 +252,14 @@ NAMES = {
     'sctidy.dimensionality:_flavor_backend': 'sctidy.clustering.graph_clusters',
     'sctidy.dimensionality:_pkg_resources_shim': 'sctidy.clustering.graph_clusters',
     'sctidy.dimensionality:find_clusters': 'sctidy.clustering.graph_clusters',
+    'sctidy.sample_analysis:_COUNT_KERNEL': 'sctidy.core._adata_utils',
     'sctidy.sample_analysis:_count_source': 'sctidy.core._adata_utils',
     'sctidy.sample_analysis:_count_values_bad_and_max': 'sctidy.core._adata_utils',
     'sctidy.sample_analysis:_float_count_kernel': 'sctidy.core._adata_utils',
     'sctidy.sc_regulon_heatmap:_facet_factor': 'sctidy._utils.facets',
+    'sctidy.sc_regulon_io:_positive_int': 'sctidy._utils.checks',
     'sctidy.sc_snn_clustering:_find_snn_clusters': 'sctidy.clustering.snn_clusters',
+    'sctidy.sc_snn_clustering:_resolutions': 'sctidy.clustering.snn_clusters',
     'sctidy.scanpy_workflow:_downstream_keys': 'sctidy.core._adata_utils',
     'sctidy.scanpy_workflow:_selected_csr_columns': 'sctidy.core._adata_utils',
     'sctidy.scanpy_workflow:_selected_csr_dense': 'sctidy.core._adata_utils',

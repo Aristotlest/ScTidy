@@ -90,6 +90,38 @@ def _private_copy(adata):
     return target
 
 
+def _unique_spatial_libraries(names, parts):
+    """Renames an ``uns['spatial']`` library that repeats one of an earlier sample.
+
+    Slides read with the same library ID (scanpy's default 'spatial', or one Space Ranger
+    ``--id``) are merged under the sample name instead; ``obs['library_id']`` follows.
+    """
+    seen = set()
+    for name, part in zip(names, parts):
+        libraries = part.uns.get('spatial')
+        if not isinstance(libraries, Mapping):
+            continue
+        renamed = {}
+        for library in libraries:
+            new = library
+            if new in seen:
+                new, suffix = name, 1
+                while new in seen or new in libraries:
+                    new, suffix = f'{name}_{suffix}', suffix + 1
+                renamed[library] = new
+            seen.add(new)
+        if not renamed:
+            continue
+        part.uns['spatial'] = {renamed.get(k, k): v for k, v in libraries.items()}
+        if 'library_id' in part.obs:
+            column = part.obs['library_id']
+            part.obs['library_id'] = column.astype(object).map(lambda v: renamed.get(v, v)).astype(
+                'category' if isinstance(column.dtype, pd.CategoricalDtype) else object)
+        _warn(f"Sample {name}: uns['spatial'] library "
+              + ', '.join(f'{old!r} -> {new!r}' for old, new in renamed.items())
+              + ' renamed; an earlier sample uses the same library ID.')
+
+
 def _merge_samples(samples, batch_column):
     """Concatenate a {sample_id: AnnData} mapping like Seurat merge(add.cell.ids=names)."""
     from sctidy.core.tidy_object import sctidy_object
@@ -127,6 +159,8 @@ def _merge_samples(samples, batch_column):
     for part in parts[1:]:
         if not part.var_names.equals(features):
             features = features.append(part.var_names[~part.var_names.isin(features)])
+    if len(parts) > 1:
+        _unique_spatial_libraries(names, parts)
     if len(parts) == 1:
         merged = parts[0]
     else:
@@ -147,11 +181,7 @@ def _merge_samples(samples, batch_column):
             libraries = part.uns.get('spatial')
             if not isinstance(libraries, Mapping):
                 continue
-            for library, entry in libraries.items():
-                if library in spatial:
-                    raise ValueError(f"sample {name!r} repeats uns['spatial'] library {library!r} "
-                                     'of an earlier sample; library IDs must be unique')
-                spatial[library] = entry
+            spatial.update(libraries)        # unique across samples (_unique_spatial_libraries)
         if spatial:
             merged.uns['spatial'] = spatial
         workflow = _shared_workflow(dict(zip(names, parts)))

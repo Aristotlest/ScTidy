@@ -341,3 +341,21 @@ def test_owner_edit_of_a_large_uns_array_does_not_reach_a_derived_result(edit):
     # results derived after exposure copy the exposed arrays instead of sharing them
     later = owner.mutate(flag=2)
     assert not np.shares_memory(later._adata.uns['img'], owner._adata.uns['img'])
+
+
+def test_assigning_uns_keeps_the_dropped_arrays_shared_and_marks_the_new_dict_user_held():
+    # obj.uns = {...} replaces the dict: the arrays it drops are not copied first, and the new
+    # dict (held by the user) is copied, not shared, by results derived later.
+    a = _adata()
+    a.uns['img'] = np.zeros((600, 600))
+    owner = sctidy_object(a.copy())
+    derived = owner.mutate(flag=1)
+    old = owner._adata.uns
+    shared = old['img']
+    assert np.shares_memory(derived._adata.uns['img'], shared)
+    owner.uns = {'img': np.ones((600, 600))}
+    assert old['img'] is shared                           # not replaced by a throwaway copy
+    later = owner.mutate(flag=2)
+    assert not np.shares_memory(later._adata.uns['img'], owner._adata.uns['img'])
+    owner._adata.uns['img'][0, 0] = 7.0
+    assert later._adata.uns['img'][0, 0] == 1.0

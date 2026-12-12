@@ -134,6 +134,9 @@ NLMINB_CASES = {
 }
 
 
+_PINNED_MESSAGES = {'X-convergence (3)', 'both X-convergence and relative convergence (5)'}
+
+
 def test_nlminb_matches_r_bitwise(tmp_path):
     out = tmp_path/'nlminb.tsv'
     _rscript(tmp_path, 'nlminb.R', NLMINB_R, out)
@@ -148,6 +151,13 @@ def test_nlminb_matches_r_bitwise(tmp_path):
                r['evaluations'][0], r['evaluations'][1], r['message'])
         R = rows[name]
         want = (_hex(R[1]), _hex(R[2]), int(R[3]), int(R[4]), int(R[5]), int(R[6]), R[7])
+        # With a gradient only, a fit that ends with the parameter pinned at a bound runs
+        # DD7DGB with KA < 0, PC <= 0, where R reads NRED uninitialised (see sctidy._r.nlminb):
+        # R's message is then 3 or 5 from one R process to the next (seen under pytest-xdist).
+        # Every other field stays bitwise.
+        pinned = h is None and r['par'] in (lo, up)
+        if pinned and got[:6] == want[:6] and {got[6], want[6]} <= _PINNED_MESSAGES:
+            continue
         if got != want:
             mismatches.append((name, got, want))
     assert not mismatches, mismatches

@@ -28,17 +28,22 @@ _GZIP_MAGIC = b'\x1f\x8b'
 
 
 class _Unpickler(pickle.Unpickler):
-    """Resolves scTidy classes and functions saved under their 0.5.x module paths."""
+    """Resolves scTidy modules, classes and functions saved under their 0.5.x module paths."""
 
     def find_class(self, module, name):
-        try:
-            return super().find_class(module, name)
-        except (ImportError, AttributeError):
-            from sctidy.io._former_paths import MODULES, NAMES
-            target = NAMES.get(f'{module}:{name}') or MODULES.get(module)
-            if target is None:
-                raise
-            return super().find_class(target, name)
+        from sctidy._utils.former_paths import MODULES, NAMES
+        if module.startswith('cloudpickle') and name == 'subimport':
+            # cloudpickle pickles a module referenced by a by-value function (a lambda using
+            # ``tv = sctidy.verbs``) as subimport('<module name>').
+            return _subimport
+        target = NAMES.get(f'{module}:{name}') or MODULES.get(module)
+        return super().find_class(target or module, name)
+
+
+def _subimport(name):
+    from importlib import import_module
+    from sctidy._utils.former_paths import MODULES
+    return import_module(MODULES.get(name, name))
 
 
 def _versions():

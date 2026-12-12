@@ -469,6 +469,12 @@ Source: [_utils/facets.py](../sctidy/_utils/facets.py); private module (internal
 
 No public top-level function definitions.
 
+### `_utils/former_paths.py`
+
+Source: [_utils/former_paths.py](../sctidy/_utils/former_paths.py); private module (internal implementation).
+
+No public top-level function definitions.
+
 ### `_utils/icu_han_order.py`
 
 Source: [_utils/icu_han_order.py](../sctidy/_utils/icu_han_order.py); private module (internal implementation).
@@ -932,7 +938,7 @@ Source: [core/_native.py](../sctidy/core/_native.py); private module (internal i
 is_exposed(adata)
 expose(adata, release=True)
 is_uns_exposed(adata)
-expose_uns(adata)
+expose_uns(adata, unshare=True)
 adopt(adata)
 is_external(adata)
 fingerprint(adata)
@@ -1559,12 +1565,6 @@ Source: [integration/seurat_integration.py](../sctidy/integration/seurat_integra
 ```python
 run_seurat_integration(data, *, source, batch_column, method='cca', reduction='pca', features=None, dims=30, k_anchor=5, k_score=30, k_filter=None, max_features=200, l2_norm=True, dims_to_integrate=None, k_weight=100, sd_weight=1.0, reference=None, sample_tree=None, preserve_order=False, weight_reduction=None, normalization_method='LogNormalize', nn_method='exact', key_added=None, overwrite=False, inplace=False, max_dense_bytes=4294967296, scale_source=None)
 ```
-
-### `io/_former_paths.py`
-
-Source: [io/_former_paths.py](../sctidy/io/_former_paths.py); private module (internal implementation).
-
-No public top-level function definitions.
 
 ### `io/_rds_reader.py`
 

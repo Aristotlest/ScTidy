@@ -4,7 +4,7 @@ scTidy modules live in subpackages of `sctidy`. Each subpackage has a level; a m
 
 | Level | Subpackage | Contents |
 | --- | --- | --- |
-| 0 | `_utils` | dependency-free helpers: argument checks, editor type variables, tidy-table helpers, facet order, package paths |
+| 0 | `_utils` | dependency-free helpers: argument checks, editor type variables, tidy-table helpers, facet order, package paths, the 0.5.3 module path table |
 | 1 | `_r` | Python ports of R numerical routines (`stats`, RNG, `hclust`, `kmeans`, `nlminb`, `smooth.spline`, qvalue, glmnet, kernel PLS, GAM) |
 | 2 | `core` | `sctidy_object` / `sctidy_dict`, tidy verbs, history and methods text, metadata accessors (`single_cell`), step records, plot data, parameter tables, h5ad conversion, workflow profiles, gene annotation |
 | 2 | `_kernels` | shared numerical kernels: glmGamPoi, SCTransform, Seurat Louvain |

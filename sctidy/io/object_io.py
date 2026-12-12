@@ -327,6 +327,9 @@ def _is_10x_matrix_dir(path):
 
 _KIND_TOKEN = re.compile(r'(?:^|[._-])(raw|filtered)(?=$|[._-])', re.IGNORECASE)
 _MATRIX_KINDS = ('filtered', 'raw')
+# Vendor matrix names: Cell Ranger (multi prefixes 'sample_'), Cell Ranger 2 and STARsolo.
+_VENDOR_KIND_SUFFIXES = tuple(f'{k}_{stem}' for k in _MATRIX_KINDS
+                              for stem in ('feature_bc_matrix', 'gene_bc_matrices'))
 
 
 def _matrix_kind(parts):
@@ -714,9 +717,12 @@ def _read_10x_sample(path, sample_id, *, matrix, gene_expression_name='Gene Expr
     ``min_features`` first, then genes by ``min_cells`` (SeuratObject order).
     """
     found, layout = _vendor_matrix(path, matrix)
-    # A folder named after the sample (files directly in the sample folder, as
-    # find_sample_paths returns them) carries no raw/filtered label, e.g. 'Tumor_raw'.
-    label = None if found.name == sample_id else _matrix_kind([found.name])
+    # Only vendor names label the folder that was passed itself ('raw_feature_bc_matrix',
+    # STARsolo 'raw'); a folder the user named, e.g. 'Tumor_raw', carries no raw/filtered label.
+    given = Path(path)
+    stem = found.name.removesuffix('.h5')
+    vendor = stem in _MATRIX_KINDS or stem.endswith(_VENDOR_KIND_SUFFIXES)
+    label = _matrix_kind([found.name]) if found != given or vendor else None
     kind = label or (matrix if layout == 'cellranger' else None)
     if matrix == 'raw' and kind == 'filtered':
         raise ValueError(f"sample {sample_id}: matrix='raw' but {found} holds the filtered "

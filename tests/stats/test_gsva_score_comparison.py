@@ -147,10 +147,22 @@ class TestScoreComparison(unittest.TestCase):
         self.assertTrue(out['statistics'].p_value.isna().all())
 
 
+def _import_inmoose_limma():
+    # Importing inmoose registers a pandas DataFrame accessor named 'type' (inmoose.deseq2), which
+    # replaces scTidy's df.type for every later test in the process; only limma is used here.
+    import pandas as pd
+    before = pd.DataFrame.__dict__.get('type')
+    try:
+        return pytest.importorskip('inmoose.limma')
+    finally:
+        if before is not None:
+            pd.DataFrame.type = before
+
+
 @pytest.mark.parametrize('paired', [False, True])
 def test_equals_inmoose_when_residual_df_is_shared(paired):
     """Former inmoose 0.8.1 backend: identical statistics when every row shares one mask."""
-    inmoose = pytest.importorskip('inmoose.limma')
+    inmoose = _import_inmoose_limma()
     t = TestScoreComparison()
     t.setUp()
     m = t.m.copy()

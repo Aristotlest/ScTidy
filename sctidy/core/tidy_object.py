@@ -7284,9 +7284,9 @@ _ANNDATA_MATRICES = frozenset({'X', 'layers', 'obsm', 'varm', 'obsp', 'varp', 'r
 def _forwarded(name, settable):
     release = name in _ANNDATA_MATRICES
 
-    def exposed(self):
+    def exposed(self, replaced=False):
         if name == 'uns':       # uns may hold large arrays shared with other objects
-            _native.expose_uns(self._adata)
+            _native.expose_uns(self._adata, unshare=not replaced)
         else:
             _native.expose(self._adata, release)
 
@@ -7297,7 +7297,7 @@ def _forwarded(name, settable):
 
     def put(self, value):
         if _external_caller():
-            exposed(self)
+            exposed(self, replaced=True)
         setattr(self._adata, name, value)
 
     return property(get, put if settable else None,

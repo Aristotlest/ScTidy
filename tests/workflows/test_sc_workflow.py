@@ -550,6 +550,14 @@ def test_mapping_merge_keeps_each_slides_spatial_library():
     merged = _merge_samples(parts, 'sample_id')
     assert list(merged.uns['spatial']) == ['s1', 's2']
     assert merged.uns['spatial']['s2']['scalefactors'] == {'tissue_hires_scalef': 0.5}
-    parts['s2'].uns['spatial'] = {'s1': parts['s2'].uns['spatial']['s2']}
-    with pytest.raises(ValueError, match="repeats uns\\['spatial'\\] library 's1'"):
-        _merge_samples(parts, 'sample_id')
+    # Slides read with one library ID (scanpy's 'spatial'): the later one takes its sample name.
+    for name, part in parts.items():
+        part.uns['spatial'] = {'spatial': {'images': {'hires': np.full((4, 4, 3), float(name[1]))}}}
+        part.obs['library_id'] = pd.Categorical(['spatial'] * part.n_obs)
+    with pytest.warns(UserWarning, match="library 'spatial' -> 's2' renamed"):
+        merged = _merge_samples(parts, 'sample_id')
+    assert list(merged.uns['spatial']) == ['spatial', 's2']
+    assert merged.uns['spatial']['s2']['images']['hires'][0, 0, 0] == 2.0
+    by_sample = merged.obs.groupby('sample_id', observed=True)['library_id'].unique()
+    assert [list(v) for v in by_sample] == [['spatial'], ['s2']]
+    assert list(parts['s2'].uns['spatial']) == ['spatial']          # the input is not renamed

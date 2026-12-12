@@ -25,7 +25,7 @@ def params(function, parameter=None):
 
     ``function`` is the function or method itself (``st.find_clusters``,
     ``sctidy_object.run_pca``, ``obj.run_pca``) or its name (``'find_clusters'``,
-    ``'dimensionality.run_pca'``, ``'sctidy_object.run_pca'``). The ``self`` of a method is
+    ``'pp.dimensionality.run_pca'``, ``'sctidy_object.run_pca'``). The ``self`` of a method is
     left out. For the functions whose route follows the workflow profile (``set_workflow``),
     one column per profile gives the value a parameter left ``None`` takes under that profile.
     ``function.params(...)`` is the same call.
@@ -35,9 +35,9 @@ def params(function, parameter=None):
     function : required
         The function or method (``st.find_clusters``, ``sctidy_object.run_pca``, ``obj.run_pca``,
         ``df.f_filter``) or its name: a top-level name (``'find_clusters'``), ``'module.function'``
-        (``'dimensionality.run_pca'``, optionally with ``sctidy.`` in front) or
-        ``'sctidy_object.method'``. A class or a non-callable raises ``TypeError``; an unknown name
-        raises ``KeyError``.
+        (``'pp.dimensionality.run_pca'``, optionally with ``sctidy.`` in front; the 0.5.3 module
+        names such as ``'dimensionality.run_pca'`` resolve as well) or ``'sctidy_object.method'``.
+        A class or a non-callable raises ``TypeError``; an unknown name raises ``KeyError``.
     parameter : default None
         A parameter name or a list of names to keep, in that order (``'**kwargs'`` or ``'kwargs'``
         for starred parameters); ``None`` keeps all. An unknown name raises ``KeyError`` listing
@@ -139,8 +139,11 @@ def _lookup(name):
         if head in sctidy._LAZY_EXPORTS:                 # sctidy_object.run_pca
             owner = getattr(sctidy, head)
         else:
+            from sctidy._utils.former_paths import MODULES, NAMES   # 0.5.3 names ('sc_qc.filter_qc')
+            module = f'sctidy.{head}'
+            module = NAMES.get(f'{module}:{tail}') or MODULES.get(module, module)
             try:
-                owner = import_module(f'sctidy.{head}')
+                owner = import_module(module)
             except ImportError:
                 owner = None
         value = vars(owner).get(tail) if owner is not None and hasattr(owner, '__dict__') else None

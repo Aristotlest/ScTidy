@@ -152,6 +152,24 @@ class QCFlagTests(unittest.TestCase):
         self.assertEqual(sorted(flags), ['qc_flag_manual', 'qc_flag_pct_mt', 'qc_flag_reasons',
                                          'qc_flag_severity'])
 
+    def test_overwrite_after_merge_drops_the_samples_flag_columns(self):
+        # After merging, each sample's flag record sits under uns['sctidy']['samples']; a rerun
+        # with fewer metrics must not keep a stale per-metric column next to the new qc_flag.
+        from sctidy.workflows.samples_workflow import _merge_samples
+        a = flag_fixture()
+        parts = {name: self.fixed(a[a.obs['sample'] == name].copy()) for name in ('s1', 's2')}
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', UserWarning)
+            merged = _merge_samples(parts, 'sample_id')
+        self.assertNotIn('qc_flags', merged.uns['sctidy'])
+        self.assertIn('qc_flag_nCount_RNA', merged.obs)
+        merged.obs['qc_flag_manual'] = True
+        again = self.run_flags(merged, method='fixed', thresholds={'pct_mt': (None, 20)},
+                               missing='flag', overwrite=True)
+        flags = [c for c in again.obs if c.startswith('qc_flag_')]
+        self.assertEqual(sorted(flags), ['qc_flag_manual', 'qc_flag_pct_mt', 'qc_flag_reasons',
+                                         'qc_flag_severity'])
+
     def test_high_counts_review_not_fail_or_doublet(self):
         a = flag_fixture()
         out = self.fixed(a)

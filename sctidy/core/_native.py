@@ -200,17 +200,20 @@ def is_uns_exposed(adata):
     return is_exposed(adata) or bool(vars(adata).get(_UNS_EXPOSED))
 
 
-def expose_uns(adata):
+def expose_uns(adata, unshare=True):
     """``obj.uns`` from user code: ``expose(adata, False)``, and ``uns`` arrays shared with
     another scTidy object are copied first (and not shared with objects derived later), since
-    the user can write into them in place."""
+    the user can write into them in place. ``unshare=False`` (``obj.uns = ...``, which replaces
+    the whole dict) only marks ``uns`` as user-held: the arrays about to be dropped are not
+    copied."""
     if not is_uns_exposed(adata) and not adata.is_view and not adata.isbacked:
-        try:
-            state = {'collected': False}
-            for holder, key in list(_uns_holders(adata.uns)):
-                _free(holder, key, state)
-        except Exception as exc:   # never break access; shared arrays then stay read-only
-            _history()._last_error = exc
+        if unshare:
+            try:
+                state = {'collected': False}
+                for holder, key in list(_uns_holders(adata.uns)):
+                    _free(holder, key, state)
+            except Exception as exc:   # never break access; shared arrays then stay read-only
+                _history()._last_error = exc
         vars(adata)[_UNS_EXPOSED] = True
     expose(adata, False)
 
